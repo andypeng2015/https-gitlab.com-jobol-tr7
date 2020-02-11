@@ -87,10 +87,10 @@ static int stricmp(const char *s1, const char *s2)
 #endif /* __APPLE__ */
 
 #if USE_STRLWR
-static const char *strlwr(char *s) {
-  const char *p=s;
+static char *strlwr(char *s) {
+  char *p = s;
   while(*s) {
-    *s=tolower(*s);
+    *s = tolower(*s);
     s++;
   }
   return p;
