@@ -175,7 +175,7 @@ double rvalue(pointer p);
 int is_integer(pointer p);
 int is_real(pointer p);
 int is_character(pointer p);
-long charvalue(pointer p);
+int charvalue(pointer p);
 int is_vector(pointer p);
 
 int is_port(pointer p);

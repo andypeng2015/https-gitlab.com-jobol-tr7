@@ -198,7 +198,7 @@ INTERFACE double rvalue(pointer p)    { return (!num_is_integer(p)?(p)->_object.
 #define rvalue_unchecked(p)       ((p)->_object._number.value.rvalue)
 #define set_num_integer(p)   (p)->_object._number.is_fixnum=1;
 #define set_num_real(p)      (p)->_object._number.is_fixnum=0;
-INTERFACE  long charvalue(pointer p)  { return ivalue_unchecked(p); }
+INTERFACE  int charvalue(pointer p)  { return (int)ivalue_unchecked(p); }
 
 INTERFACE INLINE int is_port(pointer p)     { return (type(p)==T_PORT); }
 INTERFACE INLINE int is_inport(pointer p)  { return is_port(p) && p->_object._port->kind & port_input; }
@@ -3347,29 +3347,25 @@ static pointer opexe_2(scheme *sc, enum scheme_opcodes op) {
        }
 
      case OP_CHAR2INT: { /* char->integer */
-          char c;
-          c=(char)ivalue(car(sc->args));
-          s_return(sc,mk_integer(sc,(unsigned char)c));
+          int c = charvalue(car(sc->args));
+          s_return(sc,mk_integer(sc,c));
      }
 
      case OP_INT2CHAR: { /* integer->char */
-          unsigned char c;
-          c=(unsigned char)ivalue(car(sc->args));
-          s_return(sc,mk_character(sc,(char)c));
+          int c = ivalue(car(sc->args));
+          s_return(sc,mk_character(sc,c));
      }
 
-     case OP_CHARUPCASE: {
-          unsigned char c;
-          c=(unsigned char)ivalue(car(sc->args));
-          c=toupper(c);
-          s_return(sc,mk_character(sc,(char)c));
+     case OP_CHARUPCASE: /* char-upcase */ {
+          int c = charvalue(car(sc->args));
+          c = toupper(c);
+          s_return(sc,mk_character(sc,c));
      }
 
-     case OP_CHARDNCASE: {
-          unsigned char c;
-          c=(unsigned char)ivalue(car(sc->args));
-          c=tolower(c);
-          s_return(sc,mk_character(sc,(char)c));
+     case OP_CHARDNCASE: /* char-downcase */ {
+          int c = charvalue(car(sc->args));
+          c = tolower(c);
+          s_return(sc,mk_character(sc,c));
      }
 
      case OP_STR2SYM:  /* string->symbol */
@@ -3705,15 +3701,15 @@ static pointer opexe_3(scheme *sc, enum scheme_opcodes op) {
      case OP_CHARP:     /* char? */
           s_retbool(is_character(car(sc->args)));
      case OP_CHARAP:     /* char-alphabetic? */
-          s_retbool(Cisalpha(ivalue(car(sc->args))));
+          s_retbool(Cisalpha(charvalue(car(sc->args))));
      case OP_CHARNP:     /* char-numeric? */
-          s_retbool(Cisdigit(ivalue(car(sc->args))));
+          s_retbool(Cisdigit(charvalue(car(sc->args))));
      case OP_CHARWP:     /* char-whitespace? */
-          s_retbool(Cisspace(ivalue(car(sc->args))));
+          s_retbool(Cisspace(charvalue(car(sc->args))));
      case OP_CHARUP:     /* char-upper-case? */
-          s_retbool(Cisupper(ivalue(car(sc->args))));
+          s_retbool(Cisupper(charvalue(car(sc->args))));
      case OP_CHARLP:     /* char-lower-case? */
-          s_retbool(Cislower(ivalue(car(sc->args))));
+          s_retbool(Cislower(charvalue(car(sc->args))));
      case OP_PORTP:     /* port? */
           s_retbool(is_port(car(sc->args)));
      case OP_INPORTP:     /* input-port? */
