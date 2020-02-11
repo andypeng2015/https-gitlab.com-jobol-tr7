@@ -1,8 +1,8 @@
 # Makefile for TinyScheme
 # Time-stamp: <2002-06-24 14:13:27 gildea>
 
-#CC = gcc -fpic -pedantic
-CC = tcc -fPIC
+CC = gcc -fpic -pedantic
+#CC = tcc -fPIC
 DEBUG=-g -Wall -Wno-char-subscripts -O
 Osuf=o
 SOsuf=so
@@ -14,8 +14,8 @@ RM= -rm -f
 AR= ar crs
 
 # Linux
-#LD = gcc
-LD = tcc
+LD = gcc
+#LD = tcc
 LDFLAGS = -shared
 DEBUG=-g -Wno-char-subscripts -O
 SYS_LIBS= -ldl -lm
