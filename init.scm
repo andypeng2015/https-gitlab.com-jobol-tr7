@@ -154,7 +154,7 @@
 (define (number->string n . base)
     (atom->string n (if (null? base) 10 (car base))))
 
-
+(define char-foldcase char-downcase)
 (define (char-cmp? cmp a b)
      (cmp (char->integer a) (char->integer b)))
 (define (char-ci-cmp? cmp a b)
