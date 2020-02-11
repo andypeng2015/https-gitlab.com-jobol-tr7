@@ -63,7 +63,7 @@
  *  Basic memory allocation units
  */
 
-#define banner "TinyScheme 1.41"
+#define banner "Tiny Scheme R7RS 7.0"
 
 #include <string.h>
 #include <stdlib.h>
@@ -98,7 +98,7 @@ static char *strlwr(char *s) {
 #endif
 
 #ifndef prompt
-# define prompt "ts> "
+# define prompt "tsr7> "
 #endif
 
 #ifndef InitFile
