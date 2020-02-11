@@ -72,16 +72,17 @@
 static int stricmp(const char *s1, const char *s2)
 {
   unsigned char c1, c2;
-  do {
+  for(;;) {
     c1 = tolower(*s1);
     c2 = tolower(*s2);
     if (c1 < c2)
       return -1;
-    else if (c1 > c2)
+    if (c1 > c2)
       return 1;
+    if (c1 == 0)
+      return 0;
     s1++, s2++;
-  } while (c1 != 0);
-  return 0;
+  }
 }
 #endif /* __APPLE__ */
 
