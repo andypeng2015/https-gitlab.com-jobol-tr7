@@ -1161,28 +1161,40 @@ static pointer mk_sharp_const(scheme *sc, char *name) {
           x = binary_decode(name+1);
           return (mk_integer(sc, x));
      } else if (*name == '\\') { /* #\w (character) */
-          int c=0;
-          if(stricmp(name+1,"space")==0) {
-               c=' ';
-          } else if(stricmp(name+1,"newline")==0) {
-               c='\n';
-          } else if(stricmp(name+1,"return")==0) {
-               c='\r';
-          } else if(stricmp(name+1,"tab")==0) {
-               c='\t';
-     } else if(name[1]=='x' && name[2]!=0) {
-          int c1=0;
-          if(sscanf(name+2,"%x",(unsigned int *)&c1)==1 && c1 < UCHAR_MAX) {
-               c=c1;
-          } else {
+          int c = 0;
+          if (name[1] == 0)
                return sc->NIL;
-     }
+          if (name[2] == 0) {
+               c = name[1];
+          } else if(stricmp(name+1,"space") == 0) {
+               c = ' ';
+          } else if(strcmp(name+1,"newline") == 0) {
+               c = '\n';
+          } else if(strcmp(name+1,"return") == 0) {
+               c = '\r';
+          } else if(strcmp(name+1,"tab") == 0) {
+               c = '\t';
+          } else if(strcmp(name+1,"alarm") == 0) {
+               c = '\x07';
+          } else if(strcmp(name+1,"backspace") == 0) {
+               c = '\x08';
+          } else if(strcmp(name+1,"delete") == 0) {
+               c = '\x7f';
+          } else if(strcmp(name+1,"escape") == 0) {
+               c = '\x1b';
+          } else if(strcmp(name+1,"null") == 0) {
+               c = 0;
+          } else if(name[1]=='x' && name[2]!=0) {
+               int c1=0;
+               if(sscanf(name+2,"%x",(unsigned int *)&c1)==1 && c1 < UCHAR_MAX) {
+                    c=c1;
+               } else {
+                    return sc->NIL;
+               }
 #if USE_ASCII_NAMES
           } else if(is_ascii_name(name+1,&c)) {
                /* nothing */
 #endif
-          } else if(name[2]==0) {
-               c=name[1];
           } else {
                return sc->NIL;
           }
@@ -1988,6 +2000,21 @@ static void atom2str(scheme *sc, pointer l, int f, char **pp, int *plen) {
                     break;
                case '\t':
                     p = "#\\tab";
+                    break;
+               case '\x07':
+                    p = "#\\alarm";
+                    break;
+               case '\x08':
+                    p = "#\\backspace";
+                    break;
+               case '\x7f':
+                    p = "#\\delete";
+                    break;
+               case '\x1b':
+                    p = "#\\escape";
+                    break;
+               case 0:
+                    p = "#\\null";
                     break;
                default:
 #if USE_ASCII_NAMES
