@@ -310,12 +310,12 @@ static const char *charnames[32]={
 static int is_ascii_name(const char *name, int *pc) {
   int i;
   for(i=0; i<32; i++) {
-     if(stricmp(name,charnames[i])==0) {
+     if(strcmp(name,charnames[i])==0) {
           *pc=i;
           return 1;
      }
   }
-  if(stricmp(name,"del")==0) {
+  if(strcmp(name,"del")==0) {
      *pc=127;
      return 1;
   }
@@ -851,8 +851,8 @@ static INLINE tr7_t oblist_find_by_name(scheme *sc, const char *name)
   location = hash_fn(name, ivalue_unchecked(sc->oblist));
   for (x = vector_elem(sc->oblist, location); x != sc->NIL; x = cdr(x)) {
     s = symname(car(x));
-    /* case-insensitive, per R5RS section 2. */
-    if(stricmp(name, s) == 0) {
+    /* case-sensitive, per R7RS section 2.1 */
+    if(strcmp(name, s) == 0) {
       return car(x);
     }
   }
@@ -887,8 +887,8 @@ static INLINE tr7_t oblist_find_by_name(scheme *sc, const char *name)
 
      for (x = sc->oblist; x != sc->NIL; x = cdr(x)) {
         s = symname(car(x));
-        /* case-insensitive, per R5RS section 2. */
-        if(stricmp(name, s) == 0) {
+        /* case-sensitive, per R7RS section 2.1 */
+        if(strcmp(name, s) == 0) {
           return car(x);
         }
      }
@@ -917,7 +917,7 @@ static tr7_t mk_port(scheme *sc, port *p) {
   tr7_t x = get_cell(sc, sc->NIL, sc->NIL);
 
   typeflag(x) = T_PORT|T_ATOM;
-  x->_object._port=p;
+  x->_object._port = p;
   return (x);
 }
 
@@ -925,7 +925,7 @@ tr7_t mk_foreign_func(scheme *sc, foreign_func f) {
   tr7_t x = get_cell(sc, sc->NIL, sc->NIL);
 
   typeflag(x) = (T_FOREIGN | T_ATOM);
-  x->_object._ff=f;
+  x->_object._ff = f;
   return (x);
 }
 
@@ -933,7 +933,7 @@ INTERFACE tr7_t mk_character(scheme *sc, int c) {
   tr7_t x = get_cell(sc,sc->NIL, sc->NIL);
 
   typeflag(x) = (T_CHARACTER | T_ATOM);
-  ivalue_unchecked(x)= c;
+  ivalue_unchecked(x) = c;
   set_num_integer(x);
   return (x);
 }
@@ -1166,7 +1166,7 @@ static tr7_t mk_sharp_const(scheme *sc, char *name) {
                return sc->NIL;
           if (name[2] == 0) {
                c = name[1];
-          } else if(stricmp(name+1,"space") == 0) {
+          } else if(strcmp(name+1,"space") == 0) {
                c = ' ';
           } else if(strcmp(name+1,"newline") == 0) {
                c = '\n';
