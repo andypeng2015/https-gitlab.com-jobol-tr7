@@ -2509,6 +2509,48 @@ static INLINE void dump_stack_mark(scheme *sc)
 }
 #endif
 
+static int is_list(scheme *sc, tr7_t a)
+{ return list_length(sc,a) >= 0; }
+
+/* Result is:
+   proper list: length
+   circular list: -1
+   not even a pair: -2
+   dotted list: -2 minus length before dot
+*/
+int list_length(scheme *sc, tr7_t a) {
+    int i=0;
+    tr7_t slow, fast;
+
+    slow = fast = a;
+    while (1)
+    {
+        if (fast == sc->NIL)
+                return i;
+        if (!is_pair(fast))
+                return -2 - i;
+        fast = cdr(fast);
+        ++i;
+        if (fast == sc->NIL)
+                return i;
+        if (!is_pair(fast))
+                return -2 - i;
+        ++i;
+        fast = cdr(fast);
+
+        /* Safe because we would have already returned if `fast'
+           encountered a non-pair. */
+        slow = cdr(slow);
+        if (fast == slow)
+        {
+            /* the fast tr7_t has looped back around and caught up
+               with the slow tr7_t, hence the structure is circular,
+               not of finite length, and therefore not a list */
+            return -1;
+        }
+    }
+}
+
 #define s_retbool(tf)    s_return(sc,(tf) ? sc->T : sc->F)
 
 static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op) {
@@ -3609,48 +3651,6 @@ static tr7_t opexe_2(scheme *sc, enum scheme_opcodes op) {
           Error_0(sc,sc->strbuff);
      }
      return sc->T;
-}
-
-static int is_list(scheme *sc, tr7_t a)
-{ return list_length(sc,a) >= 0; }
-
-/* Result is:
-   proper list: length
-   circular list: -1
-   not even a pair: -2
-   dotted list: -2 minus length before dot
-*/
-int list_length(scheme *sc, tr7_t a) {
-    int i=0;
-    tr7_t slow, fast;
-
-    slow = fast = a;
-    while (1)
-    {
-        if (fast == sc->NIL)
-                return i;
-        if (!is_pair(fast))
-                return -2 - i;
-        fast = cdr(fast);
-        ++i;
-        if (fast == sc->NIL)
-                return i;
-        if (!is_pair(fast))
-                return -2 - i;
-        ++i;
-        fast = cdr(fast);
-
-        /* Safe because we would have already returned if `fast'
-           encountered a non-pair. */
-        slow = cdr(slow);
-        if (fast == slow)
-        {
-            /* the fast tr7_t has looped back around and caught up
-               with the slow tr7_t, hence the structure is circular,
-               not of finite length, and therefore not a list */
-            return -1;
-        }
-    }
 }
 
 static tr7_t opexe_3(scheme *sc, enum scheme_opcodes op) {
