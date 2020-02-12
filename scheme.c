@@ -63,7 +63,7 @@
  *  Basic memory allocation units
  */
 
-#define banner "Tiny Scheme R7RS 7.0"
+#define banner "TinyR7 0.01"
 
 #include <string.h>
 #include <stdlib.h>
@@ -98,7 +98,7 @@ static char *strlwr(char *s) {
 #endif
 
 #ifndef prompt
-# define prompt "tsr7> "
+# define prompt "tr7> "
 #endif
 
 #ifndef InitFile
@@ -169,13 +169,16 @@ static num num_one;
 
 INTERFACE INLINE int is_string(tr7_t p)     { return (type(p)==T_STRING); }
 #define strvalue(p)      ((p)->_object._string._svalue)
-#define strlength(p)        ((p)->_object._string._length)
+#define strlength(p)     ((p)->_object._string._length)
+INTERFACE INLINE char *string_value(tr7_t p) { return strvalue(p); }
 
 INTERFACE static int is_list(scheme *sc, tr7_t p);
+
 INTERFACE INLINE int is_vector(tr7_t p)    { return (type(p)==T_VECTOR); }
 INTERFACE static void fill_vector(tr7_t vec, tr7_t obj);
 INTERFACE static tr7_t vector_elem(tr7_t vec, int ielem);
 INTERFACE static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a);
+
 INTERFACE INLINE int is_number(tr7_t p)    { return (type(p)==T_NUMBER); }
 INTERFACE INLINE int is_integer(tr7_t p) {
   if (!is_number(p))
@@ -184,13 +187,9 @@ INTERFACE INLINE int is_integer(tr7_t p) {
       return 1;
   return 0;
 }
-
 INTERFACE INLINE int is_real(tr7_t p) {
   return is_number(p) && (!(p)->_object._number.is_fixnum);
 }
-
-INTERFACE INLINE int is_character(tr7_t p) { return (type(p)==T_CHARACTER); }
-INTERFACE INLINE char *string_value(tr7_t p) { return strvalue(p); }
 INLINE num nvalue(tr7_t p)       { return ((p)->_object._number); }
 INTERFACE long ivalue(tr7_t p)      { return (num_is_integer(p)?(p)->_object._number.value.ivalue:(long)(p)->_object._number.value.rvalue); }
 INTERFACE double rvalue(tr7_t p)    { return (!num_is_integer(p)?(p)->_object._number.value.rvalue:(double)(p)->_object._number.value.ivalue); }
@@ -198,6 +197,8 @@ INTERFACE double rvalue(tr7_t p)    { return (!num_is_integer(p)?(p)->_object._n
 #define rvalue_unchecked(p)       ((p)->_object._number.value.rvalue)
 #define set_num_integer(p)   (p)->_object._number.is_fixnum=1;
 #define set_num_real(p)      (p)->_object._number.is_fixnum=0;
+
+INTERFACE INLINE int is_character(tr7_t p) { return (type(p)==T_CHARACTER); }
 INTERFACE  int charvalue(tr7_t p)  { return (int)ivalue_unchecked(p); }
 
 INTERFACE INLINE int is_port(tr7_t p)     { return (type(p)==T_PORT); }
@@ -214,6 +215,7 @@ INTERFACE tr7_t set_cdr(tr7_t p, tr7_t q) { return cdr(p)=q; }
 
 INTERFACE INLINE int is_symbol(tr7_t p)   { return (type(p)==T_SYMBOL); }
 INTERFACE INLINE char *symname(tr7_t p)   { return strvalue(car(p)); }
+
 #if USE_PLIST
 SCHEME_EXPORT INLINE int hasprop(tr7_t p)     { return (typeflag(p)&T_SYMBOL); }
 #define symprop(p)       cdr(p)
@@ -3876,6 +3878,7 @@ static tr7_t opexe_4(scheme *sc, enum scheme_opcodes op) {
                s_return(sc,sc->NIL);
           }
 #endif /* USE_PLIST */
+
      case OP_QUIT:       /* quit */
           if(is_pair(sc->args)) {
                sc->retcode=ivalue(car(sc->args));
