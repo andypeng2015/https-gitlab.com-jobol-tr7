@@ -2376,12 +2376,7 @@ static tr7_t _Error_1(scheme *sc, const char *s, tr7_t a) {
 #define Error_0(sc,s)    return _Error_1(sc,s,0)
 
 /* Too small to turn into function */
-# define  BEGIN     do {
-# define  END  } while (0)
-#define s_goto(sc,a) BEGIN                                  \
-    sc->op = (int)(a);                                      \
-    return sc->T; END
-
+#define s_goto(sc,a) do{ sc->op = (int)(a); return sc->T; }while(0)
 #define s_return(sc,a) return _s_return(sc,a)
 
 #ifndef USE_SCHEME_STACK
