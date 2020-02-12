@@ -75,51 +75,51 @@ int tracing;
 #define CELL_NSEGMENT   10    /* # of segments for cells */
 #endif
 char *alloc_seg[CELL_NSEGMENT];
-pointer cell_seg[CELL_NSEGMENT];
+tr7_t cell_seg[CELL_NSEGMENT];
 int     last_cell_seg;
 
 /* We use 4 registers. */
-pointer args;            /* register for arguments of function */
-pointer envir;           /* stack register for current environment */
-pointer code;            /* register for current code */
-pointer dump;            /* stack register for next evaluation */
+tr7_t args;            /* register for arguments of function */
+tr7_t envir;           /* stack register for current environment */
+tr7_t code;            /* register for current code */
+tr7_t dump;            /* stack register for next evaluation */
 
 int interactive_repl;    /* are we in an interactive REPL? */
 
 struct cell _sink;
-pointer sink;            /* when mem. alloc. fails */
+tr7_t sink;            /* when mem. alloc. fails */
 struct cell _NIL;
-pointer NIL;             /* special cell representing empty cell */
+tr7_t NIL;             /* special cell representing empty cell */
 struct cell _HASHT;
-pointer T;               /* special cell representing #t */
+tr7_t T;               /* special cell representing #t */
 struct cell _HASHF;
-pointer F;               /* special cell representing #f */
+tr7_t F;               /* special cell representing #f */
 struct cell _EOF_OBJ;
-pointer EOF_OBJ;         /* special cell representing end-of-file object */
-pointer oblist;          /* pointer to symbol table */
-pointer global_env;      /* pointer to global environment */
-pointer c_nest;          /* stack for nested calls from C */
+tr7_t EOF_OBJ;         /* special cell representing end-of-file object */
+tr7_t oblist;          /* tr7_t to symbol table */
+tr7_t global_env;      /* tr7_t to global environment */
+tr7_t c_nest;          /* stack for nested calls from C */
 
 /* global pointers to special symbols */
-pointer LAMBDA;               /* pointer to syntax lambda */
-pointer QUOTE;           /* pointer to syntax quote */
+tr7_t LAMBDA;               /* tr7_t to syntax lambda */
+tr7_t QUOTE;           /* tr7_t to syntax quote */
 
-pointer QQUOTE;               /* pointer to symbol quasiquote */
-pointer UNQUOTE;         /* pointer to symbol unquote */
-pointer UNQUOTESP;       /* pointer to symbol unquote-splicing */
-pointer FEED_TO;         /* => */
-pointer COLON_HOOK;      /* *colon-hook* */
-pointer ERROR_HOOK;      /* *error-hook* */
-pointer SHARP_HOOK;  /* *sharp-hook* */
-pointer COMPILE_HOOK;  /* *compile-hook* */
+tr7_t QQUOTE;               /* tr7_t to symbol quasiquote */
+tr7_t UNQUOTE;         /* tr7_t to symbol unquote */
+tr7_t UNQUOTESP;       /* tr7_t to symbol unquote-splicing */
+tr7_t FEED_TO;         /* => */
+tr7_t COLON_HOOK;      /* *colon-hook* */
+tr7_t ERROR_HOOK;      /* *error-hook* */
+tr7_t SHARP_HOOK;  /* *sharp-hook* */
+tr7_t COMPILE_HOOK;  /* *compile-hook* */
 
-pointer free_cell;       /* pointer to top of free cells */
+tr7_t free_cell;       /* tr7_t to top of free cells */
 long    fcells;          /* # of free cells */
 
-pointer inport;
-pointer outport;
-pointer save_inport;
-pointer loadport;
+tr7_t inport;
+tr7_t outport;
+tr7_t save_inport;
+tr7_t loadport;
 
 #ifndef MAXFIL
 #define MAXFIL 64
@@ -144,14 +144,14 @@ char    strbuff[STRBUFFSIZE];
 FILE *tmpfp;
 int tok;
 int print_flag;
-pointer value;
+tr7_t value;
 int op;
 
 void *ext_data;     /* For the benefit of foreign functions */
 long gensym_cnt;
 
 struct scheme_interface *vptr;
-void *dump_base;    /* pointer to base of allocated dump stack */
+void *dump_base;    /* tr7_t to base of allocated dump stack */
 int dump_size;      /* number of frames allocated for dump stack */
 };
 
@@ -166,46 +166,46 @@ enum scheme_opcodes {
 #define cons(sc,a,b) _cons(sc,a,b,0)
 #define immutable_cons(sc,a,b) _cons(sc,a,b,1)
 
-int is_string(pointer p);
-char *string_value(pointer p);
-int is_number(pointer p);
-num nvalue(pointer p);
-long ivalue(pointer p);
-double rvalue(pointer p);
-int is_integer(pointer p);
-int is_real(pointer p);
-int is_character(pointer p);
-int charvalue(pointer p);
-int is_vector(pointer p);
+int is_string(tr7_t p);
+char *string_value(tr7_t p);
+int is_number(tr7_t p);
+num nvalue(tr7_t p);
+long ivalue(tr7_t p);
+double rvalue(tr7_t p);
+int is_integer(tr7_t p);
+int is_real(tr7_t p);
+int is_character(tr7_t p);
+int charvalue(tr7_t p);
+int is_vector(tr7_t p);
 
-int is_port(pointer p);
+int is_port(tr7_t p);
 
-int is_pair(pointer p);
-pointer pair_car(pointer p);
-pointer pair_cdr(pointer p);
-pointer set_car(pointer p, pointer q);
-pointer set_cdr(pointer p, pointer q);
+int is_pair(tr7_t p);
+tr7_t pair_car(tr7_t p);
+tr7_t pair_cdr(tr7_t p);
+tr7_t set_car(tr7_t p, tr7_t q);
+tr7_t set_cdr(tr7_t p, tr7_t q);
 
-int is_symbol(pointer p);
-char *symname(pointer p);
-int hasprop(pointer p);
+int is_symbol(tr7_t p);
+char *symname(tr7_t p);
+int hasprop(tr7_t p);
 
-int is_syntax(pointer p);
-int is_proc(pointer p);
-int is_foreign(pointer p);
-char *syntaxname(pointer p);
-int is_closure(pointer p);
+int is_syntax(tr7_t p);
+int is_proc(tr7_t p);
+int is_foreign(tr7_t p);
+char *syntaxname(tr7_t p);
+int is_closure(tr7_t p);
 #ifdef USE_MACRO
-int is_macro(pointer p);
+int is_macro(tr7_t p);
 #endif
-pointer closure_code(pointer p);
-pointer closure_env(pointer p);
+tr7_t closure_code(tr7_t p);
+tr7_t closure_env(tr7_t p);
 
-int is_continuation(pointer p);
-int is_promise(pointer p);
-int is_environment(pointer p);
-int is_immutable(pointer p);
-void setimmutable(pointer p);
+int is_continuation(tr7_t p);
+int is_promise(tr7_t p);
+int is_environment(tr7_t p);
+int is_immutable(tr7_t p);
+void setimmutable(tr7_t p);
 
 #ifdef __cplusplus
 }

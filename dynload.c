@@ -87,10 +87,10 @@ static void dl_detach(HMODULE mo) {
 }
 #endif
 
-pointer scm_load_ext(scheme *sc, pointer args)
+tr7_t scm_load_ext(scheme *sc, tr7_t args)
 {
-   pointer first_arg;
-   pointer retval;
+   tr7_t first_arg;
+   tr7_t retval;
    char filename[MAXPATHLEN], init_fn[MAXPATHLEN+6];
    char *name;
    HMODULE dll_handle;

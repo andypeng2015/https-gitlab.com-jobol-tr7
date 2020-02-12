@@ -302,7 +302,7 @@ Please read accompanying file COPYING.
      The user can add foreign functions in C. For example, a function
      that squares its argument:
 
-          pointer square(scheme *sc, pointer args) {
+          tr7_t square(scheme *sc, tr7_t args) {
            if(args!=sc->NIL) {
                if(sc->isnumber(sc->pair_car(args))) {
                     double v=sc->rvalue(sc->pair_car(args));

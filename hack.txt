@@ -39,7 +39,7 @@ X       T_LAST_SYSTEM_TYPE=14
      Then, some helper macros would be useful. Go to where is_string()
      and the rest are defined and add:
 
->     INTERFACE INLINE int is_memblock(pointer p)     { return (type(p)==T_MEMBLOCK); }
+>     INTERFACE INLINE int is_memblock(tr7_t p)     { return (type(p)==T_MEMBLOCK); }
 
      This actually is a function, because it is meant to be exported by
      scheme.h. If no foreign function will ever manipulate a memory block,
@@ -56,15 +56,15 @@ X       T_LAST_SYSTEM_TYPE=14
 |              int   _keynum;
 |         } _string;
 
-     We can use _svalue to hold the actual pointer and _keynum to hold its
+     We can use _svalue to hold the actual tr7_t and _keynum to hold its
      length. If we couln't reuse existing fields, we could always add other
      alternatives in union _object.
 
      We then proceed to write the function that actually makes a new block.
      For conformance reasons, we name it mk_memblock
 
->     static pointer mk_memblock(scheme *sc, int len, char fill) {
->          pointer x;
+>     static tr7_t mk_memblock(scheme *sc, int len, char fill) {
+>          tr7_t x;
 >          char *p=(char*)sc->malloc(len);
 >
 >          if(p==0) {
@@ -83,7 +83,7 @@ X       T_LAST_SYSTEM_TYPE=14
      is reclaimed during garbage collection. There is a placeholder for
      that staff, function finalize_cell(), currently handling strings only.
 
-|     static void finalize_cell(scheme *sc, pointer a) {
+|     static void finalize_cell(scheme *sc, tr7_t a) {
 |       if(is_string(a)) {
 |          sc->free(strvalue(a));
 >       } else if(is_memblock(a)) {
