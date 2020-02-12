@@ -1,7 +1,7 @@
 # Makefile for TinyScheme
 # Time-stamp: <2002-06-24 14:13:27 gildea>
 
-CC = gcc -fpic -pedantic
+CC = gcc -fpic
 #CC = tcc -fPIC
 DEBUG=-g -Wall -Wno-char-subscripts -O
 Osuf=o
@@ -19,7 +19,7 @@ LD = gcc
 LDFLAGS = -shared
 DEBUG=-g -Wno-char-subscripts -O
 SYS_LIBS= -ldl -lm
-PLATFORM_FEATURES= -DSUN_DL=1
+PLATFORM_FEATURES= 
 
 # Cygwin
 #PLATFORM_FEATURES = -DUSE_STRLWR=0
