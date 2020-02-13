@@ -4,6 +4,9 @@
 #define _SCHEME_H
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <stdbool.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -108,7 +111,23 @@ extern "C" {
 #endif
 
 typedef struct scheme scheme;
+
+#define TYPE_TR7_ORIGIN  1
+#define TYPE_TR7_STRUCT  2 /* strict but don't work, to be used for debigging */
+#define TYPE_TR7_INTPTR  3 /* weak but goal at the end */
+
+#define TYPE_TR7 TYPE_TR7_ORIGIN
+
+#if TYPE_TR7 == TYPE_TR7_STRUCT
+typedef struct {
+	struct cell *cell;
+	intptr_t any;
+} tr7_t;
+#elif TYPE_TR7 == TYPE_TR7_INTPTR
+typedef intptr_t tr7_t;
+#else
 typedef struct cell *tr7_t;
+#endif
 
 typedef void * (*func_alloc)(size_t);
 typedef void (*func_dealloc)(void *);

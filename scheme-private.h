@@ -52,11 +52,12 @@ struct cell {
     port *_port;
     foreign_func _ff;
     struct {
-      struct cell *_car;
-      struct cell *_cdr;
+      tr7_t _car;
+      tr7_t _cdr;
     } _cons;
   } _object;
 };
+typedef struct cell *cell_t;
 
 struct scheme {
 /* arrays for segments */
@@ -75,7 +76,7 @@ int tracing;
 #define CELL_NSEGMENT   10    /* # of segments for cells */
 #endif
 char *alloc_seg[CELL_NSEGMENT];
-tr7_t cell_seg[CELL_NSEGMENT];
+cell_t cell_seg[CELL_NSEGMENT];
 int     last_cell_seg;
 
 /* We use 4 registers. */
@@ -87,7 +88,7 @@ tr7_t dump;            /* stack register for next evaluation */
 int interactive_repl;    /* are we in an interactive REPL? */
 
 struct cell _sink;
-tr7_t sink;            /* when mem. alloc. fails */
+cell_t sink;            /* when mem. alloc. fails */
 struct cell _NIL;
 tr7_t NIL;             /* special cell representing empty cell */
 struct cell _HASHT;
@@ -113,7 +114,7 @@ tr7_t ERROR_HOOK;      /* *error-hook* */
 tr7_t SHARP_HOOK;  /* *sharp-hook* */
 tr7_t COMPILE_HOOK;  /* *compile-hook* */
 
-tr7_t free_cell;       /* tr7_t to top of free cells */
+cell_t free_cell;       /* tr7_t to top of free cells */
 long    fcells;          /* # of free cells */
 
 tr7_t inport;
