@@ -74,7 +74,7 @@ extern "C" {
 #endif
 
 #ifndef USE_PLIST
-# define USE_PLIST 0
+# define USE_PLIST 1
 #endif
 
 /* To force system errors through user-defined error handling (see *error-hook*) */
@@ -103,7 +103,7 @@ extern "C" {
 #endif
 
 #ifndef USE_INTERFACE
-# define USE_INTERFACE 0
+# define USE_INTERFACE 1
 #endif
 
 #ifndef SHOW_ERROR_LINE   /* Show error line in file */
@@ -113,21 +113,32 @@ extern "C" {
 typedef struct scheme scheme;
 
 #define TYPE_TR7_ORIGIN  1
-#define TYPE_TR7_STRUCT  2 /* strict but don't work, to be used for debigging */
+#define TYPE_TR7_UNION   2 /* strict but don't work, to be used for debigging */
 #define TYPE_TR7_INTPTR  3 /* weak but goal at the end */
 
-#define TYPE_TR7 TYPE_TR7_ORIGIN
+#define TYPE_TR7 TYPE_TR7_INTPTR
 
-#if TYPE_TR7 == TYPE_TR7_STRUCT
-typedef struct {
+typedef struct cell *cell_t;
+#if TYPE_TR7 == TYPE_TR7_UNION
+typedef union {
 	struct cell *cell;
 	intptr_t any;
 } tr7_t;
 #elif TYPE_TR7 == TYPE_TR7_INTPTR
 typedef intptr_t tr7_t;
 #else
-typedef struct cell *tr7_t;
+typedef cell_t tr7_t;
 #endif
+#if TYPE_TR7 == TYPE_TR7_UNION
+static inline tr7_t  tr7of(cell_t cell) { tr7_t r; r.cell = cell; return r; }
+static inline cell_t cellof(tr7_t tr7) { return tr7.cell; }
+#define tr7eq(a,b)   ((a).any == (b).any)
+#else
+#  define tr7of(p)   ((tr7_t)(p))
+#  define cellof(t)  ((struct cell*)(t))
+#  define tr7eq(a,b) ((a) == (b))
+#endif
+
 
 typedef void * (*func_alloc)(size_t);
 typedef void (*func_dealloc)(void *);

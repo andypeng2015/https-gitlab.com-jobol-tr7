@@ -96,7 +96,7 @@ tr7_t scm_load_ext(scheme *sc, tr7_t args)
    HMODULE dll_handle;
    void (*module_init)(scheme *sc);
 
-   if ((args != sc->NIL) && is_string((first_arg = pair_car(args)))) {
+   if (!tr7eq(sc->NIL, args) && is_string((first_arg = pair_car(args)))) {
       name = string_value(first_arg);
       make_filename(name,filename);
       make_init_fn(name,init_fn);

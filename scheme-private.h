@@ -57,7 +57,6 @@ struct cell {
     } _cons;
   } _object;
 };
-typedef struct cell *cell_t;
 
 struct scheme {
 /* arrays for segments */
