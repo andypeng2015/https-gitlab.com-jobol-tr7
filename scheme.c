@@ -4368,9 +4368,10 @@ static void Eval_Cycle(scheme *sc, enum scheme_opcodes op) {
            pcd->name,
            pcd->min_arity==pcd->max_arity?"":" at most",
            pcd->max_arity);
-        ok=0;
+        ok = 0;
       }
       else {
+        ok = 1;
         if (pcd->arg_tests_encoding != 0) {
           /* it is asserted that max_arity == 0 implies arg_tests_encoding == 0 */
           i = 0;
@@ -4390,9 +4391,7 @@ static void Eval_Cycle(scheme *sc, enum scheme_opcodes op) {
             arglist = cdr(arglist);
             i++;
           } while(i < n);
-          if (i == n)
-            ok = 1;
-          else {
+          if (i < n) {
             snprintf(msg, STRBUFFSIZE, "%s: argument %d must be: %s",
                 pcd->name,
                 i+1,

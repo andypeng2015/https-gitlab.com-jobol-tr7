@@ -110,15 +110,18 @@ extern "C" {
 # define SHOW_ERROR_LINE 1
 #endif
 
-typedef struct scheme scheme;
+/*****************************************************************************/
 
 #define TYPE_TR7_ORIGIN  1
 #define TYPE_TR7_UNION   2 /* strict but don't work, to be used for debigging */
 #define TYPE_TR7_INTPTR  3 /* weak but goal at the end */
 
-#define TYPE_TR7 TYPE_TR7_INTPTR
+//#define TYPE_TR7 TYPE_TR7_ORIGIN
+#define TYPE_TR7 TYPE_TR7_UNION
+//#define TYPE_TR7 TYPE_TR7_INTPTR
 
 typedef struct cell *cell_t;
+
 #if TYPE_TR7 == TYPE_TR7_UNION
 typedef union {
 	struct cell *cell;
@@ -129,6 +132,7 @@ typedef intptr_t tr7_t;
 #else
 typedef cell_t tr7_t;
 #endif
+
 #if TYPE_TR7 == TYPE_TR7_UNION
 static inline tr7_t  tr7of(cell_t cell) { tr7_t r; r.cell = cell; return r; }
 static inline cell_t cellof(tr7_t tr7) { return tr7.cell; }
@@ -139,9 +143,7 @@ static inline cell_t cellof(tr7_t tr7) { return tr7.cell; }
 #  define tr7eq(a,b) ((a) == (b))
 #endif
 
-
-typedef void * (*func_alloc)(size_t);
-typedef void (*func_dealloc)(void *);
+/*****************************************************************************/
 
 /* num, for generic arithmetic */
 typedef struct num {
@@ -151,6 +153,11 @@ typedef struct num {
           double rvalue;
      } value;
 } num;
+
+
+typedef struct scheme scheme;
+typedef void * (*func_alloc)(size_t);
+typedef void (*func_dealloc)(void *);
 
 SCHEME_EXPORT scheme *scheme_init_new(void);
 SCHEME_EXPORT scheme *scheme_init_new_custom_alloc(func_alloc malloc, func_dealloc free);
