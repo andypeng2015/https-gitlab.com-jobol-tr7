@@ -1,4 +1,5 @@
 ;;; testing of tr7
+;(tracing 1)
 
 ;;; special characters
 (for-each (lambda (x) (write x) (newline))

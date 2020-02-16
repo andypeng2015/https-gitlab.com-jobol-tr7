@@ -348,7 +348,6 @@ static int alloc_cellseg(scheme *sc, int n);
 static long binary_decode(const char *s);
 
 static INLINE cell_t get_cell(scheme *sc, tr7_t a, tr7_t b);
-static cell_t _get_cell(scheme *sc, tr7_t a, tr7_t b);
 static tr7_t reserve_cells(scheme *sc, int n);
 static cell_t get_consecutive_cells(scheme *sc, int n);
 static void finalize_cell(scheme *sc, cell_t a);
@@ -572,6 +571,8 @@ static long binary_decode(const char *s) {
  return x;
 }
 
+
+
 /* allocate new cell segment */
 static int alloc_cellseg(scheme *sc, int n) {
      cell_t newp;
@@ -598,7 +599,7 @@ static int alloc_cellseg(scheme *sc, int n) {
          if(((unsigned long)cp)%adj!=0) {
            cp=(char*)(adj*((unsigned long)cp/adj+1));
          }
-         /* insert new segment in address order TODO: IMPROVE */
+         /* insert new segment in address order */
          newp = (cell_t)cp;
          while (i > 0 && sc->cell_seg[i - 1] > newp) {
              sc->cell_seg[i] = sc->cell_seg[i - 1];
@@ -627,17 +628,6 @@ static int alloc_cellseg(scheme *sc, int n) {
      return n;
 }
 
-static INLINE cell_t get_cell_x(scheme *sc, tr7_t a, tr7_t b) {
-  if (!cell_is_nil(sc->free_cell)) {
-    cell_t x = sc->free_cell;
-    sc->free_cell = cellof(cellcdr(x));
-    --sc->fcells;
-    return (x);
-  }
-  return _get_cell (sc, a, b);
-}
-
-
 /* get new cell.  parameter a, b is marked by gc. */
 static cell_t _get_cell(scheme *sc, tr7_t a, tr7_t b) {
   cell_t x;
@@ -663,6 +653,17 @@ static cell_t _get_cell(scheme *sc, tr7_t a, tr7_t b) {
   --sc->fcells;
   return (x);
 }
+
+static INLINE cell_t get_cell_x(scheme *sc, tr7_t a, tr7_t b) {
+  if (!cell_is_nil(sc->free_cell)) {
+    cell_t x = sc->free_cell;
+    sc->free_cell = cellof(cellcdr(x));
+    --sc->fcells;
+    return (x);
+  }
+  return _get_cell (sc, a, b);
+}
+
 
 /* make sure that there is a given number of cells free */
 static tr7_t reserve_cells(scheme *sc, int n) {
@@ -691,12 +692,9 @@ static tr7_t reserve_cells(scheme *sc, int n) {
 }
 
 static int count_consecutive_cells(cell_t x, int needed) {
- int n=1;
- while(cellof(cellcdr(x))==x+1) {
+ int n;
+ for (n = 1 ; n < needed && cellof(cellcdr(x)) == x+1 ; n++)
      x=cellof(cellcdr(x));
-     n++;
-     if(n>needed) return n;
- }
  return n;
 }
 
@@ -980,8 +978,9 @@ INTERFACE tr7_t mk_empty_string(scheme *sc, int len, char fill) {
      return tr7of(x);
 }
 
-INTERFACE static tr7_t mk_vector(scheme *sc, int len)
-{ return get_vector_object(sc,len,sc->NIL); }
+INTERFACE static tr7_t mk_vector(scheme *sc, int len) {
+   return get_vector_object(sc,len,sc->NIL);
+}
 
 INTERFACE static void fill_vector(tr7_t vec, tr7_t obj) {
      int i;
@@ -2537,7 +2536,7 @@ static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op) {
      case OP_READ_INTERNAL:       /* internal read */
           sc->tok = token(sc);
           if(sc->tok==TOK_EOF)
-        { s_return(sc,sc->EOF_OBJ); }
+             { s_return(sc,sc->EOF_OBJ); }
           s_goto(sc,OP_RDSEXPR);
 
      case OP_GENSYM:
