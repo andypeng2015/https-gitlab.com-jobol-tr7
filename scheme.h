@@ -111,6 +111,22 @@ extern "C" {
 #endif
 
 /*****************************************************************************/
+/* kinding tr7 */
+
+#define TR7_MASK_KIND      0x07   /* mask for the kinds */
+#define TR7_MASK_INT       0x03   /* mask for integers */
+#define TR7_MASK_PTR       0x02   /* mask for pointers */
+
+#define TR7_KIND_EINT      0x00   /* even integers */
+#define TR7_KIND_SP        0x01   /* specials */
+#define TR7_KIND_CONS      0x02   /* cons */
+#define TR7_KIND_DBL       0x03   /* doubles */
+#define TR7_KIND_OINT      0x04   /* odd integers */
+#define TR7_KIND_CHAR      0x05   /* char */
+#define TR7_KIND_RESERVED  0x06   /* ? */
+#define TR7_KIND_OTHER     0x07   /* other kinds */
+
+/*****************************************************************************/
 
 #define TYPE_TR7_ORIGIN  1
 #define TYPE_TR7_UNION   2 /* strict but don't work, to be used for debigging */
@@ -134,14 +150,51 @@ typedef cell_t tr7_t;
 #endif
 
 #if TYPE_TR7 == TYPE_TR7_UNION
-static inline tr7_t  tr7of(cell_t cell) { tr7_t r; r.cell = cell; return r; }
-static inline cell_t cellof(tr7_t tr7) { return tr7.cell; }
-#define tr7eq(a,b)   ((a).any == (b).any)
+static inline tr7_t     i2tr7(intptr_t i)  { tr7_t r; r.any = i; return r; }
+static inline tr7_t     tr7of(cell_t cell) { tr7_t r; r.cell = cell; return r; }
+#  define cellof(t)   ((t).cell)
+#  define tr72i(t)    ((t).any)
+#  define tr7eq(a,b)  ((a).any == (b).any)
 #else
-#  define tr7of(p)   ((tr7_t)(p))
-#  define cellof(t)  ((struct cell*)(t))
-#  define tr7eq(a,b) ((a) == (b))
+#  define i2tr7(i)    ((tr7_t)(intptr_t)(i))
+#  define tr7of(p)    ((tr7_t)(p))
+#  define cellof(t)   ((struct cell*)(t))
+#  define tr72i(t)    ((intptr_t)(t))
+#  define tr7eq(a,b)  ((a) == (b))
 #endif
+
+#define tr7_kind(t)       (tr72i(t) & TR7_MASK_KIND)
+#define tr7_is_ptr(t)     ((tr72i(t) & TR7_MASK_PTR) != 0)
+
+/*****************************************************************************/
+/* very special values */
+
+#define TR7_MASK_VSP      (0x38 | TR7_MASK_KIND)
+#define TR7_MASK_VSPFAL   (0x30 | TR7_MASK_KIND)
+#define TR7_MASK_VSPEOL   (0x28 | TR7_MASK_KIND)
+#define TR7_VSP_FALSE     (0x00 | TR7_KIND_SP)
+#define TR7_VSP_NOT_FALSE (0x10 | TR7_KIND_SP)
+#define TR7_VSP_EOL       (0x00 | TR7_KIND_SP)
+#define TR7_VSP_NOT_EOL   (0x08 | TR7_KIND_SP)
+
+#define TR7_FALSE         (TR7_VSP_NOT_EOL | TR7_VSP_FALSE)
+#define TR7_NIL           (TR7_VSP_EOL     | TR7_VSP_FALSE)
+#define TR7_EMPTY         (TR7_VSP_EOL     | TR7_VSP_NOT_FALSE)
+#define TR7_TRUE          (TR7_VSP_NOT_EOL | TR7_VSP_NOT_FALSE)
+
+#define tr7_NIL           i2tr7(TR7_NIL)
+#define tr7_EMPTY         i2tr7(TR7_EMPTY)
+#define tr7_FALSE         i2tr7(TR7_FALSE)
+#define tr7_TRUE          i2tr7(TR7_TRUE)
+
+#define tr7_is_NIL(t)     (tr72i(t) == TR7_NIL)
+#define tr7_is_EMPTY(t)   (tr72i(t) == TR7_EMPTY)
+#define tr7_is_FALSE(t)   (tr72i(t) == TR7_FALSE)
+#define tr7_is_TRUE(t)    (tr72i(t) == TR7_TRUE)
+
+#define tr7_is_false(t)   ((tr72i(t) & TR7_MASK_VSPFAL) == TR7_VSP_FALSE)
+#define tr7_is_true(t)    (!tr7_is_false(t))
+#define tr7_is_eol(t)     ((tr72i(t) & TR7_MASK_VSPEOL) == TR7_VSP_EOL)
 
 /*****************************************************************************/
 
