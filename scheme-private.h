@@ -44,6 +44,7 @@ typedef struct port {
 struct cell {
   unsigned int _flag;
   union {
+    cell_t _next;
     struct {
       char   *_svalue;
       int   _length;
@@ -88,12 +89,14 @@ int interactive_repl;    /* are we in an interactive REPL? */
 
 struct cell _sink;
 cell_t sink;            /* when mem. alloc. fails */
+#if 0
 struct cell _NIL;
 tr7_t NIL;             /* special cell representing empty cell */
 struct cell _HASHT;
 tr7_t T;               /* special cell representing #t */
 struct cell _HASHF;
 tr7_t F;               /* special cell representing #f */
+#endif
 struct cell _EOF_OBJ;
 tr7_t EOF_OBJ;         /* special cell representing end-of-file object */
 tr7_t oblist;          /* tr7_t to symbol table */

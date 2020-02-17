@@ -3,7 +3,7 @@
 
 CC = gcc -fpic
 #CC = tcc -fPIC
-DEBUG=-g -Wall -Wextra -Wno-char-subscripts
+DEBUG=-g -Wall -Wextra -Wno-char-subscripts -Wno-switch
 Osuf=o
 SOsuf=so
 LIBsuf=a
@@ -17,7 +17,6 @@ AR= ar crs
 LD = gcc
 #LD = tcc
 LDFLAGS = -shared
-DEBUG=-g -Wno-char-subscripts -O
 SYS_LIBS= -ldl -lm
 PLATFORM_FEATURES= 
 

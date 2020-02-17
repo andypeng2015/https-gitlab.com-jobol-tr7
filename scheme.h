@@ -129,72 +129,55 @@ extern "C" {
 /*****************************************************************************/
 
 #define TYPE_TR7_ORIGIN  1
-#define TYPE_TR7_UNION   2 /* strict but don't work, to be used for debigging */
-#define TYPE_TR7_INTPTR  3 /* weak but goal at the end */
+#define TYPE_TR7_INTPTR  2 /* weak but goal at the end */
 
-//#define TYPE_TR7 TYPE_TR7_ORIGIN
-#define TYPE_TR7 TYPE_TR7_UNION
+#define TYPE_TR7 TYPE_TR7_ORIGIN
 //#define TYPE_TR7 TYPE_TR7_INTPTR
 
 typedef struct cell *cell_t;
 
-#if TYPE_TR7 == TYPE_TR7_UNION
-typedef union {
-	struct cell *cell;
-	intptr_t any;
-} tr7_t;
-#elif TYPE_TR7 == TYPE_TR7_INTPTR
+#if TYPE_TR7 == TYPE_TR7_INTPTR
 typedef intptr_t tr7_t;
 #else
 typedef cell_t tr7_t;
 #endif
 
-#if TYPE_TR7 == TYPE_TR7_UNION
-static inline tr7_t     i2tr7(intptr_t i)  { tr7_t r; r.any = i; return r; }
-static inline tr7_t     tr7of(cell_t cell) { tr7_t r; r.cell = cell; return r; }
-#  define cellof(t)   ((t).cell)
-#  define tr72i(t)    ((t).any)
-#  define tr7eq(a,b)  ((a).any == (b).any)
-#else
-#  define i2tr7(i)    ((tr7_t)(intptr_t)(i))
-#  define tr7of(p)    ((tr7_t)(p))
-#  define cellof(t)   ((struct cell*)(t))
-#  define tr72i(t)    ((intptr_t)(t))
-#  define tr7eq(a,b)  ((a) == (b))
-#endif
+#define i2tr7(i)    ((tr7_t)(intptr_t)(i))
+#define tr7of(p)    ((tr7_t)(p))
+#define tr72i(t)    ((intptr_t)(t))
+#define cellof(t)   ((struct cell*)(tr72i(t)&~(intptr_t)TR7_MASK_KIND))
+#define tr7eq(a,b)  ((a) == (b))
 
 #define tr7_kind(t)       (tr72i(t) & TR7_MASK_KIND)
-#define tr7_is_ptr(t)     ((tr72i(t) & TR7_MASK_PTR) != 0)
+//#define tr7_is_ptr(t)     ((tr72i(t) & TR7_MASK_PTR) != 0)
+#define tr7_is_ptr(t)     ((t) && (tr72i(t) & TR7_MASK_KIND) == 0) /* temporary */
 
 /*****************************************************************************/
 /* very special values */
 
 #define TR7_MASK_VSP      (0x38 | TR7_MASK_KIND)
 #define TR7_MASK_VSPFAL   (0x30 | TR7_MASK_KIND)
-#define TR7_MASK_VSPEOL   (0x28 | TR7_MASK_KIND)
+#define TR7_MASK_VSPNULL  (0x28 | TR7_MASK_KIND)
 #define TR7_VSP_FALSE     (0x00 | TR7_KIND_SP)
 #define TR7_VSP_NOT_FALSE (0x10 | TR7_KIND_SP)
-#define TR7_VSP_EOL       (0x00 | TR7_KIND_SP)
-#define TR7_VSP_NOT_EOL   (0x08 | TR7_KIND_SP)
+#define TR7_VSP_NULL      (0x00 | TR7_KIND_SP)
+#define TR7_VSP_NOT_NULL  (0x08 | TR7_KIND_SP)
 
-#define TR7_FALSE         (TR7_VSP_NOT_EOL | TR7_VSP_FALSE)
-#define TR7_NIL           (TR7_VSP_EOL     | TR7_VSP_FALSE)
-#define TR7_EMPTY         (TR7_VSP_EOL     | TR7_VSP_NOT_FALSE)
-#define TR7_TRUE          (TR7_VSP_NOT_EOL | TR7_VSP_NOT_FALSE)
+#define TR7_FALSE         (TR7_VSP_NOT_NULL | TR7_VSP_FALSE)
+#define TR7_TRUE          (TR7_VSP_NOT_NULL | TR7_VSP_NOT_FALSE)
+#define TR7_NIL           (TR7_VSP_NULL     | TR7_VSP_NOT_FALSE)
 
 #define tr7_NIL           i2tr7(TR7_NIL)
-#define tr7_EMPTY         i2tr7(TR7_EMPTY)
 #define tr7_FALSE         i2tr7(TR7_FALSE)
 #define tr7_TRUE          i2tr7(TR7_TRUE)
 
 #define tr7_is_NIL(t)     (tr72i(t) == TR7_NIL)
-#define tr7_is_EMPTY(t)   (tr72i(t) == TR7_EMPTY)
 #define tr7_is_FALSE(t)   (tr72i(t) == TR7_FALSE)
 #define tr7_is_TRUE(t)    (tr72i(t) == TR7_TRUE)
 
 #define tr7_is_false(t)   ((tr72i(t) & TR7_MASK_VSPFAL) == TR7_VSP_FALSE)
 #define tr7_is_true(t)    (!tr7_is_false(t))
-#define tr7_is_eol(t)     ((tr72i(t) & TR7_MASK_VSPEOL) == TR7_VSP_EOL)
+#define tr7_is_null(t)    ((tr72i(t) & TR7_MASK_VSPNULL) == TR7_VSP_NULL)
 
 /*****************************************************************************/
 
