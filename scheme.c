@@ -208,6 +208,7 @@ INTERFACE static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a);
 #define rvalue_unchecked(p)       cell_rvalue_unchecked(celloftr7(p))
 #define set_num_integer(p)        cell_set_num_integer(celloftr7(p))
 #define set_num_real(p)           cell_set_num_real(celloftr7(p))
+
 INTERFACE INLINE int is_number(tr7_t p)
 {
    return tr7_is_ptr(p) && (type(p) == T_NUMBER);
@@ -246,12 +247,12 @@ INTERFACE double rvalue(tr7_t p)
 
 INTERFACE INLINE int is_character(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_CHARACTER);
+   return tr7_is_char(p);
 }
 
 INTERFACE int charvalue(tr7_t p)
 {
-   return (int) ivalue_unchecked(p);
+   return (int)tr7_value(p);
 }
 
 INTERFACE INLINE int is_port(tr7_t p)
@@ -1071,14 +1072,9 @@ tr7_t mk_foreign_func(scheme * sc, foreign_func f)
    return tr7ofcell(x);
 }
 
-INTERFACE tr7_t mk_character(scheme * sc, int c)
+INTERFACE tr7_t mk_character(int c)
 {
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
-
-   cellflag(x) = (T_CHARACTER | T_ATOM);
-   cell_ivalue_unchecked(x) = c;
-   cell_set_num_integer(x);
-   return tr7ofcell(x);
+   return tr7_make(c, TR7_KIND_CHAR);
 }
 
 /* get number atom (integer) */
@@ -1380,7 +1376,7 @@ static tr7_t mk_sharp_const(scheme * sc, char *name)
       else {
          return tr7_NIL;
       }
-      return mk_character(sc, c);
+      return mk_character(c);
    }
    else
       return (tr7_NIL);
@@ -3665,19 +3661,19 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
 
    case OP_INT2CHAR:{          /* integer->char */
          int c = ivalue(car(sc->args));
-         s_return(sc, mk_character(sc, c));
+         s_return(sc, mk_character(c));
       }
 
    case OP_CHARUPCASE:         /* char-upcase */  {
          int c = charvalue(car(sc->args));
          c = toupper(c);
-         s_return(sc, mk_character(sc, c));
+         s_return(sc, mk_character(c));
       }
 
    case OP_CHARDNCASE:         /* char-downcase */  {
          int c = charvalue(car(sc->args));
          c = tolower(c);
-         s_return(sc, mk_character(sc, c));
+         s_return(sc, mk_character(c));
       }
 
    case OP_STR2SYM:            /* string->symbol */
@@ -3782,7 +3778,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
             Error_1(sc, "string-ref: out of bounds:", cadr(sc->args));
          }
 
-         s_return(sc, mk_character(sc, ((unsigned char *) str)[index]));
+         s_return(sc, mk_character(((unsigned char *) str)[index]));
       }
 
    case OP_STRSET:{            /* string-set! */
@@ -4355,7 +4351,7 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
          if (sc->op == OP_PEEK_CHAR) {
             backchar(sc, c);
          }
-         s_return(sc, mk_character(sc, c));
+         s_return(sc, mk_character(c));
       }
 
    case OP_CHAR_READY:         /* char-ready? */  {

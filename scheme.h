@@ -129,6 +129,7 @@ extern "C" {
 /*****************************************************************************/
 /* kinding tr7 */
 
+#define TR7_WIDTH_KIND     3    /* bit count for mask of kinds */
 #define TR7_MASK_KIND      0x07 /* mask for the kinds */
 #define TR7_MASK_INT       0x03 /* mask for integers */
 #define TR7_MASK_PTR       0x02 /* mask for pointers */
@@ -150,10 +151,13 @@ extern "C" {
 #define poftr7(t)         ((void*)(p2i(t)&~(intptr_t)TR7_MASK_KIND))
 
 #define tr7_kind(t)       (p2i(t) & TR7_MASK_KIND)
+#define tr7_value(t)      (p2i(t) >> TR7_WIDTH_KIND)
+#define tr7_make(v,k)     i2tr7(((intptr_t)(v) << TR7_WIDTH_KIND) | (intptr_t)(k))
 #define tr7_is_kind(t,k)  (tr7_kind(t) == k)
 #define tr7_is_ptr(t)     ((p2i(t) & TR7_MASK_PTR) != 0)
 #define tr7_is_int(t)     ((p2i(t) & TR7_MASK_INT) == TR7_KIND_INT)
 #define tr7_is_pair(t)    tr7_is_kind(t, TR7_KIND_PAIR)
+#define tr7_is_char(t)    tr7_is_kind(t, TR7_KIND_CHAR)
 #define tr7_is_cell(t)    tr7_is_kind(t, TR7_KIND_CELL)
 
 #define tr7ofkind(p,k)    i2tr7(p2i(p) | (k))
@@ -232,7 +236,7 @@ extern "C" {
    tr7_t mk_string(scheme * sc, const char *str);
    tr7_t mk_counted_string(scheme * sc, const char *str, int len);
    tr7_t mk_empty_string(scheme * sc, int len, char fill);
-   tr7_t mk_character(scheme * sc, int c);
+   tr7_t mk_character(int c);
    tr7_t mk_foreign_func(scheme * sc, foreign_func f);
    void putstr(scheme * sc, const char *s);
    int list_length(tr7_t a);
@@ -251,7 +255,7 @@ extern "C" {
        tr7_t(*gensym) (scheme * sc);
        tr7_t(*mk_string) (scheme * sc, const char *str);
        tr7_t(*mk_counted_string) (scheme * sc, const char *str, int len);
-       tr7_t(*mk_character) (scheme * sc, int c);
+       tr7_t(*mk_character) (int c);
        tr7_t(*mk_vector) (scheme * sc, int len);
        tr7_t(*mk_foreign_func) (scheme * sc, foreign_func f);
       void (*putstr)(scheme * sc, const char *s);
