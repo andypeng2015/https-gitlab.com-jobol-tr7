@@ -111,6 +111,22 @@ extern "C" {
 #endif
 
 /*****************************************************************************/
+
+#define TYPE_TR7_ORIGIN  1
+#define TYPE_TR7_INTPTR  2 /* weak but goal at the end */
+
+#define TYPE_TR7 TYPE_TR7_ORIGIN
+//#define TYPE_TR7 TYPE_TR7_INTPTR
+
+typedef struct cell *cell_t;
+
+#if TYPE_TR7 == TYPE_TR7_INTPTR
+typedef intptr_t tr7_t;
+#else
+typedef cell_t tr7_t;
+#endif
+
+/*****************************************************************************/
 /* kinding tr7 */
 
 #define TR7_MASK_KIND      0x07   /* mask for the kinds */
@@ -127,20 +143,6 @@ extern "C" {
 #define TR7_KIND_OTHER     0x07   /* other kinds */
 
 /*****************************************************************************/
-
-#define TYPE_TR7_ORIGIN  1
-#define TYPE_TR7_INTPTR  2 /* weak but goal at the end */
-
-#define TYPE_TR7 TYPE_TR7_ORIGIN
-//#define TYPE_TR7 TYPE_TR7_INTPTR
-
-typedef struct cell *cell_t;
-
-#if TYPE_TR7 == TYPE_TR7_INTPTR
-typedef intptr_t tr7_t;
-#else
-typedef cell_t tr7_t;
-#endif
 
 #define i2tr7(i)    ((tr7_t)(intptr_t)(i))
 #define tr7of(p)    ((tr7_t)(p))

@@ -40,6 +40,17 @@ typedef struct port {
   } rep;
 } port;
 
+/* header structure */
+typedef intptr_t tr7_head_t;
+
+#define TR7_WIDTH_HEADFLAGS  8
+#define TR7_MASK_HEADFLAGS   ((1 << TR7_WIDTH_HEAD) - 1)
+#define tr7_head_flags(x)    ((x) & TR7_MASK_HEADFLAGS)
+#define tr7_head_value(x)    ((x) >> TR7_WIDTH_HEADFLAGS)
+#define tr7_make_head(v,f)   (((v) << TR7_WIDTH_HEADFLAGS) | (f))
+#define tr7_head_setf(h,f)   tr7_make_head(tr7_head_value(h),f)
+#define tr7_head_setv(h,v)   tr7_make_head(v,tr7_head_flags(h))
+
 /* cons structure */
 typedef
    struct {
