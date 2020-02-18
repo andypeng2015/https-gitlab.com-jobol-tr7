@@ -89,14 +89,6 @@ int interactive_repl;    /* are we in an interactive REPL? */
 
 struct cell _sink;
 cell_t sink;            /* when mem. alloc. fails */
-#if 0
-struct cell _NIL;
-tr7_t NIL;             /* special cell representing empty cell */
-struct cell _HASHT;
-tr7_t T;               /* special cell representing #t */
-struct cell _HASHF;
-tr7_t F;               /* special cell representing #f */
-#endif
 struct cell _EOF_OBJ;
 tr7_t EOF_OBJ;         /* special cell representing end-of-file object */
 tr7_t oblist;          /* tr7_t to symbol table */
@@ -104,20 +96,20 @@ tr7_t global_env;      /* tr7_t to global environment */
 tr7_t c_nest;          /* stack for nested calls from C */
 
 /* global pointers to special symbols */
-tr7_t LAMBDA;               /* tr7_t to syntax lambda */
+tr7_t LAMBDA;          /* tr7_t to syntax lambda */
 tr7_t QUOTE;           /* tr7_t to syntax quote */
 
-tr7_t QQUOTE;               /* tr7_t to symbol quasiquote */
+tr7_t QQUOTE;          /* tr7_t to symbol quasiquote */
 tr7_t UNQUOTE;         /* tr7_t to symbol unquote */
 tr7_t UNQUOTESP;       /* tr7_t to symbol unquote-splicing */
 tr7_t FEED_TO;         /* => */
 tr7_t COLON_HOOK;      /* *colon-hook* */
 tr7_t ERROR_HOOK;      /* *error-hook* */
-tr7_t SHARP_HOOK;  /* *sharp-hook* */
-tr7_t COMPILE_HOOK;  /* *compile-hook* */
+tr7_t SHARP_HOOK;      /* *sharp-hook* */
+tr7_t COMPILE_HOOK;    /* *compile-hook* */
 
-cell_t free_cell;       /* tr7_t to top of free cells */
-long    fcells;          /* # of free cells */
+cell_t free_cell;      /* tr7_t to top of free cells */
+long    fcells;        /* # of free cells */
 
 tr7_t inport;
 tr7_t outport;

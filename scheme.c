@@ -179,7 +179,7 @@ INTERFACE INLINE int is_string(tr7_t p)     { return tr7_is_ptr(p) && (type(p)==
 #define strlength(p)       cell_strlength(cellof(p))
 INTERFACE INLINE char *string_value(tr7_t p) { return strvalue(p); }
 
-INTERFACE static int is_list(scheme *sc, tr7_t p);
+INTERFACE static int is_list(tr7_t p);
 
 #define cell_is_vector(c) (celltype(c)==T_VECTOR)
 INTERFACE INLINE int is_vector(tr7_t p)    { return tr7_is_ptr(p) && cell_is_vector(cellof(p)); }
@@ -353,7 +353,6 @@ static cell_t get_consecutive_cells(scheme *sc, int n);
 static void finalize_cell(scheme *sc, cell_t a);
 static int count_consecutive_cells(cell_t x, int needed);
 
-static tr7_t find_slot_in_env(scheme *sc, tr7_t env, tr7_t sym, int all);
 static tr7_t mk_number(scheme *sc, num n);
 static char *store_string(scheme *sc, int len, const char *str, char fill);
 static tr7_t mk_vector(scheme *sc, int len);
@@ -383,7 +382,6 @@ static tr7_t mk_proc(scheme *sc, enum scheme_opcodes op);
 static tr7_t mk_closure(scheme *sc, tr7_t c, tr7_t e);
 static tr7_t mk_continuation(scheme *sc, tr7_t d);
 static tr7_t reverse(scheme *sc, tr7_t a);
-static tr7_t reverse_in_place(scheme *sc, tr7_t term, tr7_t list);
 static tr7_t revappend(scheme *sc, tr7_t a, tr7_t b);
 static void dump_stack_mark(scheme *);
 static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op);
@@ -2054,7 +2052,7 @@ static tr7_t reverse(scheme *sc, tr7_t a) {
 }
 
 /* reverse list --- in-place */
-static tr7_t reverse_in_place(scheme *sc, tr7_t term, tr7_t list) {
+static tr7_t reverse_in_place(tr7_t term, tr7_t list) {
      tr7_t p = list, result = term, q;
 
      while (!is_nil(p)) {
@@ -2175,7 +2173,7 @@ static INLINE void new_slot_spec_in_env(scheme *sc, tr7_t env,
   }
 }
 
-static tr7_t find_slot_in_env(scheme *sc, tr7_t env, tr7_t hdl, int all)
+static tr7_t find_slot_in_env(tr7_t env, tr7_t hdl, int all)
 {
   tr7_t x,y;
   int location;
@@ -2204,7 +2202,7 @@ static INLINE void new_slot_in_env(scheme *sc, tr7_t variable, tr7_t value)
   new_slot_spec_in_env(sc, sc->envir, variable, value);
 }
 
-static INLINE void set_slot_in_env(scheme *sc, tr7_t slot, tr7_t value)
+static INLINE void set_slot_in_env(tr7_t slot, tr7_t value)
 {
   cdr(slot) = value;
 }
@@ -2245,7 +2243,7 @@ static tr7_t _Error_1(scheme *sc, const char *s, tr7_t a) {
 #endif
 
 #if USE_ERROR_HOOK
-     x=find_slot_in_env(sc,sc->envir,hdl,1);
+    x = find_slot_in_env(sc->envir,hdl,1);
     if (!is_nil(x)) {
          if(!tr7eq(a,tr7of(0))) {
                sc->code = cons(sc, cons(sc, sc->QUOTE, cons(sc,(a), tr7_NIL)), tr7_NIL);
@@ -2403,8 +2401,8 @@ static INLINE void dump_stack_mark(scheme *sc)
 }
 #endif
 
-static int is_list(scheme *sc, tr7_t a)
-{ return list_length(sc,a) >= 0; }
+static int is_list(tr7_t a)
+{ return list_length(a) >= 0; }
 
 /* Result is:
    proper list: length
@@ -2412,7 +2410,7 @@ static int is_list(scheme *sc, tr7_t a)
    not even a pair: -2
    dotted list: -2 minus length before dot
 */
-int list_length(scheme *sc, tr7_t a) {
+int list_length(tr7_t a) {
     int i=0;
     tr7_t slow, fast;
 
@@ -2542,7 +2540,7 @@ static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op) {
      case OP_REAL_EVAL:
 #endif
           if (is_symbol(sc->code)) {    /* symbol */
-               x=find_slot_in_env(sc,sc->envir,sc->code,1);
+               x=find_slot_in_env(sc->envir,sc->code,1);
                if (!is_nil(x)) {
                     s_return(sc,slot_value_in_env(x));
                } else {
@@ -2581,7 +2579,7 @@ static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op) {
                sc->args = tr7_NIL;
                s_goto(sc,OP_EVAL);
           } else {  /* end */
-               sc->args = reverse_in_place(sc, tr7_NIL, sc->args);
+               sc->args = reverse_in_place(tr7_NIL, sc->args);
                sc->code = car(sc->args);
                sc->args = cdr(sc->args);
                s_goto(sc,OP_APPLY);
@@ -2658,7 +2656,7 @@ static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op) {
           /* If the hook is defined, apply it to sc->code, otherwise
              set sc->value fall thru */
           {
-               tr7_t f=find_slot_in_env(sc,sc->envir,sc->COMPILE_HOOK,1);
+               tr7_t f=find_slot_in_env(sc->envir,sc->COMPILE_HOOK,1);
                if(is_nil(f)) {
                     sc->value = sc->code;
                     /* Fallthru */
@@ -2713,9 +2711,9 @@ static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op) {
           s_goto(sc,OP_EVAL);
 
      case OP_DEF1:  /* define */
-          x=find_slot_in_env(sc,sc->envir,sc->code,0);
+          x=find_slot_in_env(sc->envir,sc->code,0);
           if (!is_nil(x)) {
-               set_slot_in_env(sc, x, sc->value);
+               set_slot_in_env(x, sc->value);
           } else {
                new_slot_in_env(sc, sc->code, sc->value);
           }
@@ -2727,7 +2725,7 @@ static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op) {
           if(!is_nil(cdr(sc->args))) {
                x=cadr(sc->args);
           }
-          s_retbool(!is_nil(find_slot_in_env(sc,x,car(sc->args),1)));
+          s_retbool(!is_nil(find_slot_in_env(x,car(sc->args),1)));
 
      case OP_SET0:       /* set! */
           if(is_immutable(car(sc->code)))
@@ -2737,9 +2735,9 @@ static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op) {
           s_goto(sc,OP_EVAL);
 
      case OP_SET1:       /* set! */
-          y=find_slot_in_env(sc,sc->envir,sc->code,1);
+          y=find_slot_in_env(sc->envir,sc->code,1);
           if (!is_nil(y)) {
-               set_slot_in_env(sc, y, sc->value);
+               set_slot_in_env(y, sc->value);
                s_return(sc,sc->value);
           } else {
                Error_1(sc,"set!: unbound variable:", sc->code);
@@ -2787,7 +2785,7 @@ static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op) {
                sc->args = tr7_NIL;
                s_goto(sc,OP_EVAL);
           } else {  /* end */
-               sc->args = reverse_in_place(sc, tr7_NIL, sc->args);
+               sc->args = reverse_in_place(tr7_NIL, sc->args);
                sc->code = car(sc->args);
                sc->args = cdr(sc->args);
                s_goto(sc,OP_LET2);
@@ -2803,11 +2801,11 @@ static tr7_t opexe_0(scheme *sc, enum scheme_opcodes op) {
                for (x = cadr(sc->code), sc->args = tr7_NIL; !is_nil(x); x = cdr(x)) {
                     if (!is_pair(x))
                         Error_1(sc, "Bad syntax of binding in let :", x);
-                    if (!is_list(sc, car(x)))
+                    if (!is_list(car(x)))
                         Error_1(sc, "Bad syntax of binding in let :", car(x));
                     sc->args = cons(sc, caar(x), sc->args);
                }
-               x = mk_closure(sc, cons(sc, reverse_in_place(sc, tr7_NIL, sc->args), cddr(sc->code)), sc->envir);
+               x = mk_closure(sc, cons(sc, reverse_in_place(tr7_NIL, sc->args), cddr(sc->code)), sc->envir);
                new_slot_in_env(sc, car(sc->code), x);
                sc->code = cddr(sc->code);
                sc->args = tr7_NIL;
@@ -2877,7 +2875,7 @@ static tr7_t opexe_1(scheme *sc, enum scheme_opcodes op) {
                sc->args = tr7_NIL;
                s_goto(sc,OP_EVAL);
           } else {  /* end */
-               sc->args = reverse_in_place(sc, tr7_NIL, sc->args);
+               sc->args = reverse_in_place(tr7_NIL, sc->args);
                sc->code = car(sc->args);
                sc->args = cdr(sc->args);
                s_goto(sc,OP_LET2REC);
@@ -2993,9 +2991,9 @@ static tr7_t opexe_1(scheme *sc, enum scheme_opcodes op) {
 
      case OP_MACRO1:     /* macro */
           typeflag(sc->value) = T_MACRO;
-          x = find_slot_in_env(sc, sc->envir, sc->code, 0);
+          x = find_slot_in_env(sc->envir, sc->code, 0);
           if (!is_nil(x)) {
-               set_slot_in_env(sc, x, sc->value);
+               set_slot_in_env(x, sc->value);
           } else {
                new_slot_in_env(sc, sc->code, sc->value);
           }
@@ -3480,7 +3478,7 @@ static tr7_t opexe_2(scheme *sc, enum scheme_opcodes op) {
      case OP_VECTOR: {   /* vector */
           int i;
           tr7_t vec;
-          int len=list_length(sc,sc->args);
+          int len=list_length(sc->args);
           if(len<0) {
                Error_1(sc,"vector: not a proper list:",sc->args);
           }
@@ -3624,7 +3622,7 @@ static tr7_t opexe_3(scheme *sc, enum scheme_opcodes op) {
      case OP_PAIRP:       /* pair? */
           s_retbool(is_pair(car(sc->args)));
      case OP_LISTP:       /* list? */
-       s_retbool(list_length(sc,car(sc->args)) >= 0);
+       s_retbool(list_length(car(sc->args)) >= 0);
 
      case OP_ENVP:        /* environment? */
           s_retbool(is_environment(car(sc->args)));
@@ -3739,7 +3737,7 @@ static tr7_t opexe_4(scheme *sc, enum scheme_opcodes op) {
               }
           }
 
-          s_return(sc, reverse_in_place(sc, car(y), x));
+          s_return(sc, reverse_in_place(car(y), x));
 
 #if USE_PLIST
      case OP_PUT:        /* put */
@@ -4015,7 +4013,7 @@ static tr7_t opexe_5(scheme *sc, enum scheme_opcodes op) {
                setimmutable(x);
                s_return(sc,x);
           case TOK_SHARP: {
-               tr7_t f=find_slot_in_env(sc,sc->envir,sc->SHARP_HOOK,1);
+               tr7_t f=find_slot_in_env(sc->envir,sc->SHARP_HOOK,1);
                if(is_nil(f)) {
                     Error_0(sc,"undefined sharp expression");
                } else {
@@ -4057,7 +4055,7 @@ static tr7_t opexe_5(scheme *sc, enum scheme_opcodes op) {
                   sc->load_stack[sc->file_i].rep.stdio.curr_line++;
 #endif
                sc->nesting_stack[sc->file_i]--;
-               s_return(sc,reverse_in_place(sc, tr7_NIL, sc->args));
+               s_return(sc,reverse_in_place(tr7_NIL, sc->args));
           } else if (sc->tok == TOK_DOT) {
                s_save(sc,OP_RDDOT, sc->args, tr7_NIL);
                sc->tok = token(sc);
@@ -4073,7 +4071,7 @@ static tr7_t opexe_5(scheme *sc, enum scheme_opcodes op) {
                Error_0(sc,"syntax error: illegal dot expression");
           } else {
                sc->nesting_stack[sc->file_i]--;
-               s_return(sc,reverse_in_place(sc, sc->value, sc->args));
+               s_return(sc,reverse_in_place(sc->value, sc->args));
           }
 
      case OP_RDQUOTE:
@@ -4191,7 +4189,7 @@ static tr7_t opexe_6(scheme *sc, enum scheme_opcodes op) {
 
      switch (op) {
      case OP_LIST_LENGTH:     /* length */   /* a.k */
-          v=list_length(sc,car(sc->args));
+          v=list_length(car(sc->args));
           if(v<0) {
                Error_1(sc,"length: not a list:",car(sc->args));
           }
@@ -4327,7 +4325,7 @@ static void Eval_Cycle(scheme *sc, enum scheme_opcodes op) {
     op_code_info *pcd = dispatch_table + sc->op;
     if (pcd->name != 0) { /* if built-in function, check arguments */
       arglist = sc->args;
-      n = list_length(sc, arglist);
+      n = list_length(arglist);
       /* Check number of arguments */
       if(n < pcd->min_arity) {
         snprintf(msg, STRBUFFSIZE, "%s: needs%s %d argument(s)",
@@ -4768,9 +4766,9 @@ void scheme_load_string(scheme *sc, const char *cmd) {
 void scheme_define(scheme *sc, tr7_t envir, tr7_t symbol, tr7_t value) {
      tr7_t x;
 
-     x=find_slot_in_env(sc,envir,symbol,0);
+     x=find_slot_in_env(envir,symbol,0);
      if (!is_nil(x)) {
-          set_slot_in_env(sc, x, value);
+          set_slot_in_env(x, value);
      } else {
           new_slot_spec_in_env(sc, envir, symbol, value);
      }
@@ -4923,7 +4921,7 @@ int main(int argc, char **argv) {
         tr7_t value=mk_string(&sc,*argv);
         args=cons(&sc,value,args);
       }
-      args=reverse_in_place(&sc,tr7_NIL,args);
+      args = reverse_in_place(tr7_NIL, args);
       scheme_define(&sc,sc.global_env,mk_symbol(&sc,"*args*"),args);
 
     } else {

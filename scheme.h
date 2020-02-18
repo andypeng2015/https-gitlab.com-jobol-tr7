@@ -226,7 +226,7 @@ tr7_t mk_empty_string(scheme *sc, int len, char fill);
 tr7_t mk_character(scheme *sc, int c);
 tr7_t mk_foreign_func(scheme *sc, foreign_func f);
 void putstr(scheme *sc, const char *s);
-int list_length(scheme *sc, tr7_t a);
+int list_length(tr7_t a);
 int eqv(tr7_t a, tr7_t b);
 
 
@@ -258,9 +258,9 @@ struct scheme_interface {
   int (*is_real)(tr7_t p);
   int (*is_character)(tr7_t p);
   int (*charvalue)(tr7_t p);
-  int (*is_list)(scheme *sc, tr7_t p);
+  int (*is_list)(tr7_t p);
   int (*is_vector)(tr7_t p);
-  int (*list_length)(scheme *sc, tr7_t vec);
+  int (*list_length)(tr7_t vec);
   long (*vector_length)(tr7_t vec);
   void (*fill_vector)(tr7_t vec, tr7_t elem);
   tr7_t (*vector_elem)(tr7_t vec, int ielem);
