@@ -7,6 +7,6 @@
 
 #include "scheme-private.h"
 
-SCHEME_EXPORT tr7_t scm_load_ext(scheme *sc, tr7_t arglist);
+SCHEME_EXPORT tr7_t scm_load_ext(scheme * sc, tr7_t arglist);
 
 #endif
