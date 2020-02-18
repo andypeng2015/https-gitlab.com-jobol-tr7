@@ -140,18 +140,21 @@ extern "C" {
 #define TR7_KIND_OINT      0x04 /* odd integers */
 #define TR7_KIND_CHAR      0x05 /* char */
 #define TR7_KIND_RESERVED  0x06 /* ? */
-#define TR7_KIND_OTHER     0x07 /* other kinds */
+#define TR7_KIND_CELL      0x07 /* a cell kinds */
 
 /*****************************************************************************/
 
-#define i2tr7(i)    ((tr7_t)(intptr_t)(i))
-#define tr7of(p)    ((tr7_t)(p))
-#define tr72i(t)    ((intptr_t)(t))
-#define cellof(t)   ((struct cell*)(tr72i(t)&~(intptr_t)TR7_MASK_KIND))
-#define tr7eq(a,b)  ((a) == (b))
+#define i2tr7(i)          ((tr7_t)(intptr_t)(i))
+#define tr72i(t)          ((intptr_t)(t))
+
+#define tr7ofcell(p)      ((tr7_t)(p))
+#define celloftr7(t)      ((struct cell*)(tr72i(t)&~(intptr_t)TR7_MASK_KIND))
+#define tr7eq(a,b)        ((a) == (b))
 
 #define tr7_kind(t)       (tr72i(t) & TR7_MASK_KIND)
+#define tr7_is_kind(t,k)  (tr7_kind(t) == k)
 //#define tr7_is_ptr(t)     ((tr72i(t) & TR7_MASK_PTR) != 0)
+#define tr7_is_ptr(t)     ((t) && (tr72i(t) & TR7_MASK_KIND) == 0)      /* temporary */
 #define tr7_is_ptr(t)     ((t) && (tr72i(t) & TR7_MASK_KIND) == 0)      /* temporary */
 
 /*****************************************************************************/
