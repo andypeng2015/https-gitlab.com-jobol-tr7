@@ -220,8 +220,8 @@ INTERFACE INLINE int is_inport(tr7_t p)  { return is_port(p) && portof(p)->kind 
 INTERFACE INLINE int is_outport(tr7_t p) { return is_port(p) && portof(p)->kind & port_output; }
 
 INTERFACE INLINE int is_pair(tr7_t p)     { return tr7_is_ptr(p) && (type(p)==T_PAIR); }
-#define cellcar(c)       ((c)->_object._cons._car)
-#define cellcdr(c)       ((c)->_object._cons._cdr)
+#define cellcar(c)       ((c)->_object.cons.car)
+#define cellcdr(c)       ((c)->_object.cons.cdr)
 #define car(p)           cellcar(cellof(p))
 #define cdr(p)           cellcdr(cellof(p))
 INTERFACE tr7_t pair_car(tr7_t p)   { return car(p); }

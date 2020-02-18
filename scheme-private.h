@@ -40,6 +40,14 @@ typedef struct port {
   } rep;
 } port;
 
+/* cons structure */
+typedef
+   struct {
+      tr7_t car;
+      tr7_t cdr;
+   }
+   tr7_pair_t;
+
 /* cell structure */
 struct cell {
   unsigned int _flag;
@@ -52,10 +60,7 @@ struct cell {
     num _number;
     port *_port;
     foreign_func _ff;
-    struct {
-      tr7_t _car;
-      tr7_t _cdr;
-    } _cons;
+    tr7_pair_t cons;
   } _object;
 };
 
