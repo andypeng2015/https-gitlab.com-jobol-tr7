@@ -164,9 +164,9 @@ static INLINE int num_is_integer(tr7_t p)
 static num num_zero;
 static num num_one;
 
-#define is_nil(t)      tr7_is_NIL(t)
-#define CELL_NIL       ((cell_t)0)
-#define cell_is_nil(c) ((c) == CELL_NIL)
+#define is_nil(t)        tr7_is_NIL(t)
+#define CELL_NIL         ((cell_t)0)
+#define cell_is_nil(c)   ((c) == CELL_NIL)
 
 /* macros for cell operations */
 #define cellflag(c)      ((c)->_flag)
