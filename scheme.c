@@ -1303,9 +1303,9 @@ static tr7_t mk_sharp_const(scheme * sc, char *name)
    long x;
    char tmp[STRBUFFSIZE];
 
-   if (!strcmp(name, "t"))
+   if (!strcmp(name, "t") || !strcmp(name, "true"))
       return (tr7_TRUE);
-   else if (!strcmp(name, "f"))
+   else if (!strcmp(name, "f") || !strcmp(name, "false"))
       return (tr7_FALSE);
    else if (*name == 'o') {     /* #o (octal) */
       snprintf(tmp, STRBUFFSIZE, "0%s", name + 1);
