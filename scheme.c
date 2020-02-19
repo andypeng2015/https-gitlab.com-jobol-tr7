@@ -2158,16 +2158,16 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
 {
    char *p;
 
-   if (tr7eq(l, tr7_NIL)) {
+   if (tr7_is_NIL(l)) {
       p = "()";
    }
-   else if (tr7eq(l, tr7_TRUE)) {
+   else if (tr7_is_TRUE(l)) {
       p = "#t";
    }
-   else if (tr7eq(l, tr7_FALSE)) {
+   else if (tr7_is_FALSE(l)) {
       p = "#f";
    }
-   else if (tr7eq(l, sc->EOF_OBJ)) {
+   else if (tr7_is_EOF(l)) {
       p = "#<EOF>";
    }
    else if (is_port(l)) {
@@ -2834,7 +2834,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
    case OP_READ_INTERNAL:      /* internal read */
       sc->tok = token(sc);
       if (sc->tok == TOK_EOF) {
-         s_return(sc, sc->EOF_OBJ);
+         s_return(sc, tr7_EOF);
       }
       s_goto(sc, OP_RDSEXPR);
 
@@ -3937,12 +3937,11 @@ static tr7_t opexe_3(scheme * sc, enum scheme_opcodes op)
    case OP_NOT:                /* not */
       s_retbool(is_false(car(sc->args)));
    case OP_BOOLP:              /* boolean? */
-      s_retbool(tr7eq(car(sc->args), tr7_FALSE)
-                || tr7eq(car(sc->args), tr7_TRUE));
+      s_retbool(tr7_is_boolean(car(sc->args)));
    case OP_EOFOBJP:            /* boolean? */
-      s_retbool(tr7eq(car(sc->args), sc->EOF_OBJ));
+      s_retbool(tr7_is_eof(car(sc->args)));
    case OP_NULLP:              /* null? */
-      s_retbool(is_nil(car(sc->args)));
+      s_retbool(tr7_is_nil(car(sc->args)));
    case OP_NUMEQ:              /* = */
    case OP_LESS:               /* < */
    case OP_GRE:                /* > */
@@ -4346,7 +4345,7 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
          }
          c = inchar(sc);
          if (c == EOF) {
-            s_return(sc, sc->EOF_OBJ);
+            s_return(sc, tr7_EOF);
          }
          if (sc->op == OP_PEEK_CHAR) {
             backchar(sc, c);
@@ -4375,7 +4374,7 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
    case OP_RDSEXPR:
       switch (sc->tok) {
       case TOK_EOF:
-         s_return(sc, sc->EOF_OBJ);
+         s_return(sc, tr7_EOF);
       case TOK_VEC:
          s_save(sc, OP_RDVEC, tr7_NIL, tr7_NIL);
          /* fall through */
@@ -4459,7 +4458,7 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
           }
 */
          if (sc->tok == TOK_EOF) {
-            s_return(sc, sc->EOF_OBJ);
+            s_return(sc, tr7_EOF);
          }
          else if (sc->tok == TOK_RPAREN) {
             int c = inchar(sc);
@@ -5025,8 +5024,6 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->free = free;
    sc->last_cell_seg = -1;
    sc->sink = &sc->_sink;
-   sc->EOF_OBJ = tr7ofcell(&sc->_EOF_OBJ);
-   typeflag(sc->EOF_OBJ) = 0;
    sc->free_cell = CELL_NIL;
    sc->fcells = 0;
    sc->no_memory = 0;

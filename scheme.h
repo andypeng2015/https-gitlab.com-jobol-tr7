@@ -136,7 +136,7 @@ extern "C" {
 
 #define TR7_KIND_INT       0x00 /* any integers */
 #define TR7_KIND_EINT      0x00 /* even integers */
-#define TR7_KIND_SP        0x01 /* specials */
+#define TR7_KIND_SPECIAL   0x01 /* specials */
 #define TR7_KIND_PAIR      0x02 /* pair */
 #define TR7_KIND_DBL       0x03 /* doubles */
 #define TR7_KIND_OINT      0x04 /* odd integers */
@@ -166,31 +166,34 @@ extern "C" {
 #define tr7eq(a,b)        ((a) == (b))
 
 /*****************************************************************************/
-/* very special values */
+/* very special values                                                       */
+/* structure: xx...xxx0VBkkk, where V=value, B=bool?, kkk=kind                */
 
-#define TR7_MASK_VSP      (0x38 | TR7_MASK_KIND)
-#define TR7_MASK_VSPFAL   (0x30 | TR7_MASK_KIND)
-#define TR7_MASK_VSPNULL  (0x28 | TR7_MASK_KIND)
-#define TR7_VSP_FALSE     (0x00 | TR7_KIND_SP)
-#define TR7_VSP_NOT_FALSE (0x10 | TR7_KIND_SP)
-#define TR7_VSP_NULL      (0x00 | TR7_KIND_SP)
-#define TR7_VSP_NOT_NULL  (0x08 | TR7_KIND_SP)
+#define TR7_MASK_VERYSPE  (0x38 | TR7_MASK_KIND)
 
-#define TR7_FALSE         (TR7_VSP_NOT_NULL | TR7_VSP_FALSE)
-#define TR7_TRUE          (TR7_VSP_NOT_NULL | TR7_VSP_NOT_FALSE)
-#define TR7_NIL           (TR7_VSP_NULL     | TR7_VSP_NOT_FALSE)
+#define TR7_MASK_BOOLEAN  (0x28 | TR7_MASK_KIND)
+#define TR7_BOOLEAN       (0x08 | TR7_KIND_SPECIAL)
+
+#define TR7_NIL           (0x00 | TR7_KIND_SPECIAL)
+#define TR7_FALSE         (0x08 | TR7_KIND_SPECIAL)
+#define TR7_TRUE          (0x18 | TR7_KIND_SPECIAL)
+#define TR7_EOF           (0x10 | TR7_KIND_SPECIAL)
 
 #define tr7_NIL           i2tr7(TR7_NIL)
 #define tr7_FALSE         i2tr7(TR7_FALSE)
 #define tr7_TRUE          i2tr7(TR7_TRUE)
+#define tr7_EOF           i2tr7(TR7_EOF)
 
 #define tr7_is_NIL(t)     (p2i(t) == TR7_NIL)
 #define tr7_is_FALSE(t)   (p2i(t) == TR7_FALSE)
 #define tr7_is_TRUE(t)    (p2i(t) == TR7_TRUE)
+#define tr7_is_EOF(t)     (p2i(t) == TR7_EOF)
 
-#define tr7_is_false(t)   ((p2i(t) & TR7_MASK_VSPFAL) == TR7_VSP_FALSE)
+#define tr7_is_nil(t)     (tr7_is_NIL(t))
+#define tr7_is_false(t)   (tr7_is_FALSE(t))
 #define tr7_is_true(t)    (!tr7_is_false(t))
-#define tr7_is_null(t)    ((p2i(t) & TR7_MASK_VSPNULL) == TR7_VSP_NULL)
+#define tr7_is_boolean(t) ((p2i(t) & TR7_MASK_BOOLEAN) == TR7_BOOLEAN)
+#define tr7_is_eof(t)     (tr7_is_EOF(t))
 
 /*****************************************************************************/
 

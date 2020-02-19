@@ -104,8 +104,6 @@ extern "C" {
 
       struct cell _sink;
       cell_t sink;              /* when mem. alloc. fails */
-      struct cell _EOF_OBJ;
-      tr7_t EOF_OBJ;            /* special cell representing end-of-file object */
       tr7_t oblist;             /* tr7_t to symbol table */
       tr7_t global_env;         /* tr7_t to global environment */
       tr7_t c_nest;             /* stack for nested calls from C */
