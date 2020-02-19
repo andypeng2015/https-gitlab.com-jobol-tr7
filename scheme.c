@@ -3938,8 +3938,10 @@ static tr7_t opexe_3(scheme * sc, enum scheme_opcodes op)
       s_retbool(is_false(car(sc->args)));
    case OP_BOOLP:              /* boolean? */
       s_retbool(tr7_is_boolean(car(sc->args)));
-   case OP_EOFOBJP:            /* boolean? */
+   case OP_EOFOBJP:            /* eof-object? */
       s_retbool(tr7_is_eof(car(sc->args)));
+   case OP_EOFOBJ:             /* eof-object */
+      s_return(sc, tr7_EOF);
    case OP_NULLP:              /* null? */
       s_retbool(tr7_is_nil(car(sc->args)));
    case OP_NUMEQ:              /* = */
