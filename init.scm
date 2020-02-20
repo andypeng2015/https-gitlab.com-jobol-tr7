@@ -1,4 +1,6 @@
 ;    Initialization file for TinySCHEME 1.41
+(gc-verbose #t)
+(tracing 0)
 
 ; Per R5RS, up to four deep compositions should be defined
 (define (caar x) (car (car x)))

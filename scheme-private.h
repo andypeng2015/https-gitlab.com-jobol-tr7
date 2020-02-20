@@ -79,7 +79,8 @@ extern "C" {
       uint32_t *given;
       uint32_t *marked;
       cell_t cells;
-      size_t count;
+      cell_t frees;
+      int count;
    };
 
    struct scheme {
@@ -100,7 +101,6 @@ extern "C" {
       int last_cell_seg;
       struct memseg *segments[CELL_NSEGMENT];
       cell_t cell_seg[CELL_NSEGMENT];
-      cell_t free_cell;         /* tr7_t to top of free cells */
       long fcells;              /* # of free cells */
       char gc_verbose;          /* if gc_verbose is not zero, print gc status */
       char no_memory;           /* Whether mem. alloc. has failed */
