@@ -498,11 +498,9 @@ static int file_interactive(scheme * sc);
 static INLINE int is_one_of(char *s, int c);
 static long binary_decode(const char *s);
 
-static INLINE cell_t get_cell(scheme * sc, tr7_t a, tr7_t b);
 static tr7_t reserve_cells(scheme * sc, int n);
 static cell_t get_consecutive_cells(scheme * sc, int n);
 static void finalize_cell(scheme * sc, cell_t a);
-static int count_consecutive_cells(cell_t x, int needed);
 
 static tr7_t mk_number(scheme * sc, num n);
 static char *store_string(scheme * sc, int len, const char *str, char fill);
@@ -844,18 +842,19 @@ static int alloc_cellseg(scheme * sc, int n)
    return n;
 }
 
-/* get new cell.  parameter a, b is marked by gc. */
-static cell_t _get_cell(scheme * sc, tr7_t a, tr7_t b)
+/* get one new cell.  parameter a, b is marked by gc. */
+static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
 {
+   int min_to_be_recovered;
    cell_t x;
 
-   if (sc->no_memory) {
-      return sc->sink;
-   }
-
-   if (cell_is_nil(sc->free_cell)) {
-      const int min_to_be_recovered = sc->last_cell_seg * 8;
+   x = sc->free_cell;
+   if (cell_is_nil(x)) {
+      if (sc->no_memory) {
+         return sc->sink;
+      }
       gc(sc, a, b);
+      min_to_be_recovered = sc->last_cell_seg * 8;
       if (sc->fcells < min_to_be_recovered || cell_is_nil(sc->free_cell)) {
          /* if only a few recovered, get more to avoid fruitless gc's */
          if (!alloc_cellseg(sc, 1) && cell_is_nil(sc->free_cell)) {
@@ -863,22 +862,11 @@ static cell_t _get_cell(scheme * sc, tr7_t a, tr7_t b)
             return sc->sink;
          }
       }
+      x = sc->free_cell;
    }
-   x = sc->free_cell;
    sc->free_cell = x->_object._next;
    --sc->fcells;
    return x;
-}
-
-static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
-{
-   if (!cell_is_nil(sc->free_cell)) {
-      cell_t x = sc->free_cell;
-      sc->free_cell = x->_object._next;
-      --sc->fcells;
-      return (x);
-   }
-   return _get_cell(sc, a, b);
 }
 
 
