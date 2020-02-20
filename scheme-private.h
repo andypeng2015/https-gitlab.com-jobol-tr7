@@ -74,6 +74,13 @@ extern "C" {
       } _object;
    };
 
+   struct memseg {
+      uint32_t *given;
+      uint32_t *marked;
+      cell_t cells;
+      ssize_t count;
+   };
+
    struct scheme {
 /* arrays for segments */
       func_alloc malloc;
@@ -83,16 +90,20 @@ extern "C" {
       int retcode;
       int tracing;
 
-
 #ifndef CELL_SEGSIZE
 #define CELL_SEGSIZE    5000    /* # of cells in one segment */
 #endif
 #ifndef CELL_NSEGMENT
 #define CELL_NSEGMENT   10      /* # of segments for cells */
 #endif
+      struct memseg *segments[CELL_NSEGMENT];
       char *alloc_seg[CELL_NSEGMENT];
       cell_t cell_seg[CELL_NSEGMENT];
       int last_cell_seg;
+      cell_t free_cell;         /* tr7_t to top of free cells */
+      long fcells;              /* # of free cells */
+      char gc_verbose;          /* if gc_verbose is not zero, print gc status */
+      char no_memory;           /* Whether mem. alloc. has failed */
 
 /* We use 4 registers. */
       tr7_t args;               /* register for arguments of function */
@@ -121,9 +132,6 @@ extern "C" {
       tr7_t SHARP_HOOK;         /* *sharp-hook* */
       tr7_t COMPILE_HOOK;       /* *compile-hook* */
 
-      cell_t free_cell;         /* tr7_t to top of free cells */
-      long fcells;              /* # of free cells */
-
       tr7_t inport;
       tr7_t outport;
       tr7_t save_inport;
@@ -136,9 +144,6 @@ extern "C" {
       int nesting_stack[MAXFIL];
       int file_i;
       int nesting;
-
-      char gc_verbose;          /* if gc_verbose is not zero, print gc status */
-      char no_memory;           /* Whether mem. alloc. has failed */
 
 #ifndef LINESIZE
 #define LINESIZE 1024

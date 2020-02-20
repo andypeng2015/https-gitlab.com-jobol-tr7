@@ -747,7 +747,50 @@ static long binary_decode(const char *s)
    return x;
 }
 
+static struct memseg *alloc_one_segment(scheme * sc)
+{
+   cell_t newp;
+   cell_t last;
+   cell_t p;
+   char *cp;
+   long i;
+   int k;
+   size_t adj = ADJ;
 
+   if (adj < sizeof(struct cell)) {
+      adj = sizeof(struct cell);
+   }
+
+  cp = (char *) sc->malloc(sizeof(struct memseg) + CELL_SEGSIZE * sizeof(struct cell) + adj);
+  if (cp == 0)
+     return 0;
+  i = ++sc->last_cell_seg;
+  sc->alloc_seg[i] = cp;
+  /* adjust in TYPE_BITS-bit boundary */
+  if (((unsigned long) cp) % adj != 0) {
+     cp = (char *) (adj * ((unsigned long) cp / adj + 1));
+  }
+  sc->cell_seg[i] = newp;
+  sc->fcells += CELL_SEGSIZE;
+  last = newp + CELL_SEGSIZE - 1;
+  for (p = newp; p <= last; p++) {
+     p->_object._next = p + 1;
+  }
+  /* insert new cells in address order on free list */
+  if (cell_is_nil(sc->free_cell) || p <= sc->free_cell) {
+     last->_object._next = sc->free_cell;
+     sc->free_cell = newp;
+  }
+  else {
+     p = sc->free_cell;
+     while (!cell_is_nil(p->_object._next)
+            && newp > p->_object._next)
+        p = p->_object._next;
+     last->_object._next = p->_object._next;
+     p->_object._next = newp;
+  }
+
+}
 
 /* allocate new cell segments */
 static int alloc_cellseg(scheme * sc, int n)
