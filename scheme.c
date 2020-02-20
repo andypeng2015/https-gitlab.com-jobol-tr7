@@ -161,8 +161,7 @@ static INLINE int num_is_integer(tr7_t p)
    return (celloftr7(p)->_object._number.is_fixnum);
 }
 
-static num num_zero;
-static num num_one;
+#define INIT_INUM(v,i) ((v).is_fixnum = 1, (v).value.ivalue = i)
 
 #define is_nil(t)        tr7_is_NIL(t)
 #define CELL_NIL         ((cell_t)0)
@@ -3545,14 +3544,14 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
 #endif
 
    case OP_ADD:                /* + */
-      v = num_zero;
+      INIT_INUM(v, 0);
       for (x = sc->args; !is_nil(x); x = cdr(x)) {
          v = num_add(v, nvalue(car(x)));
       }
       s_return(sc, mk_number(sc, v));
 
    case OP_MUL:                /* * */
-      v = num_one;
+      INIT_INUM(v, 1);
       for (x = sc->args; !is_nil(x); x = cdr(x)) {
          v = num_mul(v, nvalue(car(x)));
       }
@@ -3561,7 +3560,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
    case OP_SUB:                /* - */
       if (is_nil(cdr(sc->args))) {
          x = sc->args;
-         v = num_zero;
+         INIT_INUM(v, 0);
       }
       else {
          x = cdr(sc->args);
@@ -3575,7 +3574,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
    case OP_DIV:                /* / */
       if (is_nil(cdr(sc->args))) {
          x = sc->args;
-         v = num_one;
+         INIT_INUM(v, 1);
       }
       else {
          x = cdr(sc->args);
@@ -3593,7 +3592,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
    case OP_INTDIV:             /* quotient */
       if (is_nil(cdr(sc->args))) {
          x = sc->args;
-         v = num_one;
+         INIT_INUM(v, 1);
       }
       else {
          x = cdr(sc->args);
@@ -5012,11 +5011,6 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
 {
    int i, n = sizeof(dispatch_table) / sizeof(dispatch_table[0]);
    tr7_t x;
-
-   num_zero.is_fixnum = 1;
-   num_zero.value.ivalue = 0;
-   num_one.is_fixnum = 1;
-   num_one.value.ivalue = 1;
 
 #if USE_INTERFACE
    sc->vptr = &vtbl;
