@@ -749,7 +749,7 @@ static long binary_decode(const char *s)
 
 
 
-/* allocate new cell segment */
+/* allocate new cell segments */
 static int alloc_cellseg(scheme * sc, int n)
 {
    cell_t newp;
@@ -4830,24 +4830,24 @@ static void assign_syntax(scheme * sc, char *name)
    typeflag(x) |= T_SYNTAX;
 }
 
-static void assign_proc(scheme * sc, enum scheme_opcodes op, char *name)
+static void init_syntaxs(scheme * sc)
 {
-   tr7_t x, y;
-
-   x = mk_symbol(sc, name);
-   y = mk_proc(sc, op);
-   new_slot_in_env(sc, x, y);
-}
-
-static tr7_t mk_proc(scheme * sc, enum scheme_opcodes op)
-{
-   cell_t y;
-
-   y = get_cell(sc, tr7_NIL, tr7_NIL);
-   cellflag(y) = (T_PROC | T_ATOM);
-   cell_ivalue_unchecked(y) = (long) op;
-   cell_set_num_integer(y);
-   return tr7ofcell(y);
+   assign_syntax(sc, "if");
+   assign_syntax(sc, "or");
+   assign_syntax(sc, "and");
+   assign_syntax(sc, "let");
+   assign_syntax(sc, "case");
+   assign_syntax(sc, "cond");
+   assign_syntax(sc, "let*");
+   assign_syntax(sc, "set!");
+   assign_syntax(sc, "begin");
+   assign_syntax(sc, "delay");
+   assign_syntax(sc, "macro");
+   assign_syntax(sc, "quote");
+   assign_syntax(sc, "define");
+   assign_syntax(sc, "lambda");
+   assign_syntax(sc, "letrec");
+   assign_syntax(sc, "cons-stream");
 }
 
 /* Hard-coded for the given keywords. Remember to rewrite if more are added! */
@@ -4889,16 +4889,36 @@ static int syntaxnum(tr7_t p)
       }
    case 6:
       switch (s[2]) {
-      case 'm':
-         return OP_LAMBDA;      /* lambda */
       case 'f':
          return OP_DEF0;        /* define */
+      case 'm':
+         return OP_LAMBDA;      /* lambda */
       default:
          return OP_LET0REC;     /* letrec */
       }
    default:
       return OP_C0STREAM;       /* cons-stream */
    }
+}
+
+static void assign_proc(scheme * sc, enum scheme_opcodes op, char *name)
+{
+   tr7_t x, y;
+
+   x = mk_symbol(sc, name);
+   y = mk_proc(sc, op);
+   new_slot_in_env(sc, x, y);
+}
+
+static tr7_t mk_proc(scheme * sc, enum scheme_opcodes op)
+{
+   cell_t y;
+
+   y = get_cell(sc, tr7_NIL, tr7_NIL);
+   cellflag(y) = (T_PROC | T_ATOM);
+   cell_ivalue_unchecked(y) = (long) op;
+   cell_set_num_integer(y);
+   return tr7ofcell(y);
 }
 
 /* initialization of TinyScheme */
@@ -5060,22 +5080,7 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    x = mk_symbol(sc, "else");
    new_slot_in_env(sc, x, tr7_TRUE);
 
-   assign_syntax(sc, "lambda");
-   assign_syntax(sc, "quote");
-   assign_syntax(sc, "define");
-   assign_syntax(sc, "if");
-   assign_syntax(sc, "begin");
-   assign_syntax(sc, "set!");
-   assign_syntax(sc, "let");
-   assign_syntax(sc, "let*");
-   assign_syntax(sc, "letrec");
-   assign_syntax(sc, "cond");
-   assign_syntax(sc, "delay");
-   assign_syntax(sc, "and");
-   assign_syntax(sc, "or");
-   assign_syntax(sc, "cons-stream");
-   assign_syntax(sc, "macro");
-   assign_syntax(sc, "case");
+   init_syntaxs(sc);
 
    for (i = 0; i < n; i++) {
       if (dispatch_table[i].name != 0) {
