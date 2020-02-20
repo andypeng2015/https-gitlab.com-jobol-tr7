@@ -74,11 +74,12 @@ extern "C" {
       } _object;
    };
 
+   /* memseg, TODO (if possible at the end): remove every thing except cells */
    struct memseg {
       uint32_t *given;
       uint32_t *marked;
       cell_t cells;
-      ssize_t count;
+      size_t count;
    };
 
    struct scheme {
@@ -96,10 +97,9 @@ extern "C" {
 #ifndef CELL_NSEGMENT
 #define CELL_NSEGMENT   10      /* # of segments for cells */
 #endif
-      struct memseg *segments[CELL_NSEGMENT];
-      char *alloc_seg[CELL_NSEGMENT];
-      cell_t cell_seg[CELL_NSEGMENT];
       int last_cell_seg;
+      struct memseg *segments[CELL_NSEGMENT];
+      cell_t cell_seg[CELL_NSEGMENT];
       cell_t free_cell;         /* tr7_t to top of free cells */
       long fcells;              /* # of free cells */
       char gc_verbose;          /* if gc_verbose is not zero, print gc status */

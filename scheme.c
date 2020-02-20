@@ -747,49 +747,54 @@ static long binary_decode(const char *s)
    return x;
 }
 
-static struct memseg *alloc_one_segment(scheme * sc)
+/* allocates a memseg of count cells */
+static struct memseg *alloc_memseg(scheme * sc, size_t count)
 {
-   cell_t newp;
+   struct memseg *ms;
    cell_t last;
    cell_t p;
    char *cp;
-   long i;
-   int k;
-   size_t adj = ADJ;
+   size_t adj;
+   size_t size;
+   size_t nru32;
 
-   if (adj < sizeof(struct cell)) {
-      adj = sizeof(struct cell);
+   /* compute sizes */
+   adj = ADJ < sizeof(struct cell) ? sizeof(struct cell) : ADJ;
+   nru32 = (count + 31) >> 5; /* ((count + 31) / 32) */
+   size = sizeof(struct memseg);
+   size += nru32 << (2 + 1); /* 2 * nru32 * sizeof(uint32_t) */
+   size += count * sizeof(struct cell);
+   size += adj;
+
+   /* allocates */
+   ms = (struct memseg*)sc->malloc(size);
+   if (ms == 0)
+      return 0;
+
+   /* init bit fields */
+   ms->given = (uint32_t*)(&ms[1]);
+   ms->marked = &ms->given[nru32];
+   memset(ms->given, 0, nru32 << 2); /* nothing given */
+
+   /* adjust in TYPE_BITS-bit boundary */
+   cp = (char*)&ms->marked[nru32];
+   if (((uintptr_t) cp) % adj != 0) {
+      cp = (char *) (adj * ((uintptr_t) cp / adj + 1));
    }
 
-  cp = (char *) sc->malloc(sizeof(struct memseg) + CELL_SEGSIZE * sizeof(struct cell) + adj);
-  if (cp == 0)
-     return 0;
-  i = ++sc->last_cell_seg;
-  sc->alloc_seg[i] = cp;
-  /* adjust in TYPE_BITS-bit boundary */
-  if (((unsigned long) cp) % adj != 0) {
-     cp = (char *) (adj * ((unsigned long) cp / adj + 1));
-  }
-  sc->cell_seg[i] = newp;
-  sc->fcells += CELL_SEGSIZE;
-  last = newp + CELL_SEGSIZE - 1;
-  for (p = newp; p <= last; p++) {
-     p->_object._next = p + 1;
-  }
-  /* insert new cells in address order on free list */
-  if (cell_is_nil(sc->free_cell) || p <= sc->free_cell) {
-     last->_object._next = sc->free_cell;
-     sc->free_cell = newp;
-  }
-  else {
-     p = sc->free_cell;
-     while (!cell_is_nil(p->_object._next)
-            && newp > p->_object._next)
-        p = p->_object._next;
-     last->_object._next = p->_object._next;
-     p->_object._next = newp;
-  }
+   /* set the cell entry */
+   ms->cells = (cell_t)cp;
+   ms->count = count;
 
+   /* init entries */
+   p = ms->cells;
+   last = &p[count - 1];;
+   while (p != last)
+      p = p->_object._next = p + 1;
+   p->_object._next = 0;
+
+   /* end */
+   return ms;
 }
 
 /* allocate new cell segments */
@@ -798,39 +803,29 @@ static int alloc_cellseg(scheme * sc, int n)
    cell_t newp;
    cell_t last;
    cell_t p;
-   char *cp;
    long i;
    int k;
-   size_t adj = ADJ;
-
-   if (adj < sizeof(struct cell)) {
-      adj = sizeof(struct cell);
-   }
+   struct memseg *ms;
 
    for (k = 0; k < n; k++) {
       if (sc->last_cell_seg >= CELL_NSEGMENT - 1)
          return k;
-      cp = (char *) sc->malloc(CELL_SEGSIZE * sizeof(struct cell) + adj);
-      if (cp == 0)
+      ms = alloc_memseg(sc, CELL_SEGSIZE);
+      if (ms == 0)
          return k;
+
       i = ++sc->last_cell_seg;
-      sc->alloc_seg[i] = cp;
-      /* adjust in TYPE_BITS-bit boundary */
-      if (((unsigned long) cp) % adj != 0) {
-         cp = (char *) (adj * ((unsigned long) cp / adj + 1));
-      }
+      sc->segments[i] = ms;
+
       /* insert new segment in address order */
-      newp = (cell_t) cp;
+      newp = ms->cells;
       while (i > 0 && sc->cell_seg[i - 1] > newp) {
          sc->cell_seg[i] = sc->cell_seg[i - 1];
          i = i - 1;
       }
       sc->cell_seg[i] = newp;
-      sc->fcells += CELL_SEGSIZE;
-      last = newp + CELL_SEGSIZE - 1;
-      for (p = newp; p <= last; p++) {
-         p->_object._next = p + 1;
-      }
+      last = newp + ms->count - 1;
+
       /* insert new cells in address order on free list */
       if (cell_is_nil(sc->free_cell) || p <= sc->free_cell) {
          last->_object._next = sc->free_cell;
@@ -844,6 +839,7 @@ static int alloc_cellseg(scheme * sc, int n)
          last->_object._next = p->_object._next;
          p->_object._next = newp;
       }
+      sc->fcells += ms->count;
    }
    return n;
 }
@@ -5203,7 +5199,7 @@ void scheme_deinit(scheme * sc)
    gc(sc, tr7_NIL, tr7_NIL);
 
    for (i = 0; i <= sc->last_cell_seg; i++) {
-      sc->free(sc->alloc_seg[i]);
+      sc->free(sc->segments[i]);
    }
 
 #if SHOW_ERROR_LINE
