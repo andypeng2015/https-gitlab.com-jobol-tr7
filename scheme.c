@@ -498,7 +498,6 @@ static int file_interactive(scheme * sc);
 static INLINE int is_one_of(char *s, int c);
 static long binary_decode(const char *s);
 
-static tr7_t reserve_cells(scheme * sc, int n);
 static cell_t get_consecutive_cells(scheme * sc, int n);
 static void finalize_cell(scheme * sc, cell_t a);
 
@@ -843,58 +842,50 @@ static int alloc_cellseg(scheme * sc, int n)
 }
 
 /* get one new cell.  parameter a, b is marked by gc. */
-static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
+static int _reserve(scheme * sc, tr7_t a, tr7_t b, int n)
 {
-   int min_to_be_recovered;
-   cell_t x;
-
-   x = sc->free_cell;
-   if (cell_is_nil(x)) {
-      if (sc->no_memory) {
-         return sc->sink;
-      }
-      gc(sc, a, b);
-      min_to_be_recovered = sc->last_cell_seg * 8;
-      if (sc->fcells < min_to_be_recovered || cell_is_nil(sc->free_cell)) {
-         /* if only a few recovered, get more to avoid fruitless gc's */
-         if (!alloc_cellseg(sc, 1) && cell_is_nil(sc->free_cell)) {
-            sc->no_memory = 1;
-            return sc->sink;
-         }
-      }
-      x = sc->free_cell;
-   }
-   sc->free_cell = x->_object._next;
-   --sc->fcells;
-   return x;
-}
-
-
-/* make sure that there is a given number of cells free */
-static tr7_t reserve_cells(scheme * sc, int n)
-{
-   if (sc->no_memory) {
-      return tr7_NIL;
-   }
-
    /* Are there enough cells available? */
    if (sc->fcells < n) {
+      if (sc->no_memory) {
+         return 0;
+      }
+
       /* If not, try gc'ing some */
-      gc(sc, tr7_NIL, tr7_NIL);
+      gc(sc, a, b);
       if (sc->fcells < n) {
          /* If there still aren't, try getting more heap */
          if (!alloc_cellseg(sc, 1)) {
             sc->no_memory = 1;
-            return tr7_NIL;
+            return 0;
+         }
+         if (sc->fcells < n) {
+            /* If all fail, report failure */
+            sc->no_memory = 1;
+            return 0;
          }
       }
-      if (sc->fcells < n) {
-         /* If all fail, report failure */
-         sc->no_memory = 1;
-         return tr7_NIL;
-      }
    }
-   return (tr7_TRUE);
+   return 1;
+}
+
+/* make sure that there is a given number of cells free */
+static tr7_t reserve_cells(scheme * sc, int n)
+{
+   return _reserve(sc, tr7_NIL, tr7_NIL, n) ? tr7_TRUE : tr7_FALSE;
+}
+
+/* get one new cell.  parameter a, b is marked by gc. */
+static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
+{
+   cell_t x;
+
+   if (!_reserve(sc, a, b, 1))
+      return sc->sink;
+
+   x = sc->free_cell;
+   sc->free_cell = x->_object._next;
+   --sc->fcells;
+   return x;
 }
 
 static int count_consecutive_cells(cell_t x, int needed)
