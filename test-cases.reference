@@ -7,6 +7,7 @@ gc...done: 9941 cells were recovered.
 gc...done: 9890 cells were recovered.
 gc...done: 9531 cells were recovered.
 gc...done: 9442 cells were recovered.
+gc...done: 9354 cells were recovered.
 #\alarm
 #\backspace
 #\delete
@@ -16,6 +17,7 @@ gc...done: 9442 cells were recovered.
 #\return
 #\space
 #\tab
+gc...done: 9333 cells were recovered.
 #\alarm
 #\backspace
 #\delete
@@ -26,8 +28,13 @@ gc...done: 9442 cells were recovered.
 #\space
 #\tab
 #\a
+gc...done: 9363 cells were recovered.
 #\space
 #\(
 #\)
 #\"
 #\'
+15
+120
+15.7
+gc...done: 9396 cells were recovered.

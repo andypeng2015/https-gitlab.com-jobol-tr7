@@ -1,4 +1,5 @@
 ;;; testing of tr7
+(gc-verbose #t)
 ;(tracing 1)
 
 ;;; special characters
@@ -9,3 +10,13 @@
 		#\a #\  #\( #\) #\" #\'
 	))
 
+;;; integers
+(for-each (lambda (x) (write x) (newline))
+   (list
+      (+ 1 2 3 4 5)
+      (* 1 2 3 4 5)
+      (* 3.14 5)
+   ))
+
+;;; at end
+(gc)

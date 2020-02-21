@@ -169,11 +169,6 @@ static double round_per_R5RS(double x);
 #endif
 static int is_zero_double(double x);
 
-static INLINE int num_is_integer(tr7_t p)
-{
-   return (celloftr7(p)->_object._number.is_fixnum);
-}
-
 #define INIT_INUM(v,i) ((v).is_fixnum = 1, (v).value.ivalue = i)
 #define cell_ivalue_unchecked(c)  ((c)->_object._number.value.ivalue)
 #define cell_rvalue_unchecked(c)  ((c)->_object._number.value.rvalue)
@@ -198,6 +193,12 @@ INTERFACE INLINE int is_number(tr7_t t)
    }
 }
 
+static INLINE int num_is_integer(tr7_t t)
+{
+   return tr7_is_int(t) || (
+      tr7_is_cell(t) && type(t) == T_NUMBER && celloftr7(t)->_object._number.is_fixnum));
+}
+
 static inline void _nvalue(tr7_t t, num *n)
 {
    switch(tr7_kind(t)) {
@@ -212,7 +213,6 @@ static inline void _nvalue(tr7_t t, num *n)
       break;
    case TR7_KIND_CELL:
       *n = celloftr7(t)->_object._number;
-      break;
       break;
    }
 }
