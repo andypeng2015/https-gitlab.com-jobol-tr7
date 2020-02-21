@@ -1,13 +1,11 @@
-gc...done: 12667 cells were recovered.
-gc...done: 11724 cells were recovered.
-gc...done: 10721 cells were recovered.
-gc...done: 10637 cells were recovered.
-gc...done: 10422 cells were recovered.
-gc...done: 9941 cells were recovered.
-gc...done: 9890 cells were recovered.
-gc...done: 9531 cells were recovered.
-gc...done: 9442 cells were recovered.
-gc...done: 9354 cells were recovered.
+gc...done: 12486 cells were recovered.
+gc...done: 11427 cells were recovered.
+gc...done: 10620 cells were recovered.
+gc...done: 10716 cells were recovered.
+gc...done: 9983 cells were recovered.
+gc...done: 9986 cells were recovered.
+gc...done: 9538 cells were recovered.
+gc...done: 9598 cells were recovered.
 #\alarm
 #\backspace
 #\delete
@@ -16,8 +14,8 @@ gc...done: 9354 cells were recovered.
 #\null
 #\return
 #\space
+gc...done: 9389 cells were recovered.
 #\tab
-gc...done: 9333 cells were recovered.
 #\alarm
 #\backspace
 #\delete
@@ -28,7 +26,7 @@ gc...done: 9333 cells were recovered.
 #\space
 #\tab
 #\a
-gc...done: 9363 cells were recovered.
+gc...done: 9395 cells were recovered.
 #\space
 #\(
 #\)
@@ -37,4 +35,4 @@ gc...done: 9363 cells were recovered.
 15
 120
 15.7
-gc...done: 9396 cells were recovered.
+gc...done: 9440 cells were recovered.

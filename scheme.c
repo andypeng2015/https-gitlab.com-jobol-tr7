@@ -151,6 +151,12 @@ enum scheme_types {
 
 /*****************************************************************************/
 
+static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b);
+static cell_t get_consecutive_cells(scheme * sc, int n);
+static void push_recent_alloc(scheme * sc, tr7_t recent, tr7_t extra);
+
+/*****************************************************************************/
+
 static num num_add(num a, num b);
 static num num_mul(num a, num b);
 static num num_div(num a, num b);
@@ -174,10 +180,41 @@ static int is_zero_double(double x);
 #define cell_rvalue_unchecked(c)  ((c)->_object._number.value.rvalue)
 #define cell_set_num_integer(c)   ((c)->_object._number.is_fixnum=1)
 #define cell_set_num_real(c)      ((c)->_object._number.is_fixnum=0)
-#define ivalue_unchecked(p)       cell_ivalue_unchecked(celloftr7(p))
-#define rvalue_unchecked(p)       cell_rvalue_unchecked(celloftr7(p))
-#define set_num_integer(p)        cell_set_num_integer(celloftr7(p))
-#define set_num_real(p)           cell_set_num_real(celloftr7(p))
+
+/* get number atom (integer) */
+INTERFACE tr7_t mk_integer(scheme * sc, long num)
+{
+#if 0
+   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+
+   cellflag(x) = (T_NUMBER | T_ATOM);
+   cell_ivalue_unchecked(x) = num;
+   cell_set_num_integer(x);
+   return tr7ofcell(x);
+#else
+   return tr7_make(num, TR7_KIND_INT);
+#endif
+}
+
+INTERFACE tr7_t mk_real(scheme * sc, double n)
+{
+   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+
+   cellflag(x) = (T_NUMBER | T_ATOM);
+   cell_rvalue_unchecked(x) = n;
+   cell_set_num_real(x);
+   return tr7ofcell(x);
+}
+
+static tr7_t mk_number(scheme * sc, num n)
+{
+   if (n.is_fixnum) {
+      return mk_integer(sc, n.value.ivalue);
+   }
+   else {
+      return mk_real(sc, n.value.rvalue);
+   }
+}
 
 INTERFACE INLINE int is_number(tr7_t t)
 {
@@ -196,25 +233,7 @@ INTERFACE INLINE int is_number(tr7_t t)
 static INLINE int num_is_integer(tr7_t t)
 {
    return tr7_is_int(t) || (
-      tr7_is_cell(t) && type(t) == T_NUMBER && celloftr7(t)->_object._number.is_fixnum));
-}
-
-static inline void _nvalue(tr7_t t, num *n)
-{
-   switch(tr7_kind(t)) {
-   case TR7_KIND_EINT:
-   case TR7_KIND_OINT:
-      n->is_fixnum = 1;
-      n->value.ivalue = (long)tr7_value(t);
-      break;
-   case TR7_KIND_DOUBLE:
-      n->is_fixnum = 0;
-      n->value.rvalue = *(double*)poftr7(t);
-      break;
-   case TR7_KIND_CELL:
-      *n = celloftr7(t)->_object._number;
-      break;
-   }
+      tr7_is_cell(t) && type(t) == T_NUMBER && celloftr7(t)->_object._number.is_fixnum);
 }
 
 INTERFACE INLINE int is_integer(tr7_t p)
@@ -234,89 +253,144 @@ INTERFACE INLINE int is_real(tr7_t p)
 INLINE num nvalue(tr7_t t)
 {
    num n;
-   _nvalue(t, &n);
+   switch(tr7_kind(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      n.is_fixnum = 1;
+      n.value.ivalue = (long)tr7_value(t);
+      break;
+   case TR7_KIND_DOUBLE:
+      n.is_fixnum = 0;
+      n.value.rvalue = *(double*)poftr7(t);
+      break;
+   case TR7_KIND_CELL:
+      return celloftr7(t)->_object._number;
+   }
    return n;
 }
 
-INTERFACE long ivalue(tr7_t p)
+INTERFACE long ivalue(tr7_t t)
 {
-   return (num_is_integer(p) ? ivalue_unchecked(p) : (long)
-           rvalue_unchecked(p));
+   num n = nvalue(t);
+   return n.is_fixnum ? n.value.ivalue : (long)n.value.rvalue;
 }
 
-INTERFACE double rvalue(tr7_t p)
+INTERFACE double rvalue(tr7_t t)
 {
-   return (!num_is_integer(p) ? rvalue_unchecked(p) : (double)
-           ivalue_unchecked(p));
+   num n = nvalue(t);
+   return n.is_fixnum ? (double)n.value.ivalue : n.value.rvalue;
 }
+
+/* r <- a + b */
+static num num_add(num a, num b)
+{
+   num r;
+   if (a.is_fixnum) {
+      if (b.is_fixnum) {
+         r.value.ivalue = a.value.ivalue + b.value.ivalue;
+         r.is_fixnum = 1;
+      } else {
+         r.value.rvalue = (double)a.value.ivalue + b.value.rvalue;
+         r.is_fixnum = 0;
+      }
+   } else {
+      r.value.rvalue = a.value.rvalue +
+          (b.is_fixnum ? (double)b.value.ivalue : b.value.rvalue);
+      r.is_fixnum = 0;
+   }
+   return r;
+}
+
+/* r <- a - b */
+static num num_sub(num a, num b)
+{
+   num r;
+   if (a.is_fixnum) {
+      if (b.is_fixnum) {
+         r.value.ivalue = a.value.ivalue - b.value.ivalue;
+         r.is_fixnum = 1;
+      } else {
+         r.value.rvalue = (double)a.value.ivalue - b.value.rvalue;
+         r.is_fixnum = 0;
+      }
+   } else {
+      r.value.rvalue = a.value.rvalue -
+          (b.is_fixnum ? (double)b.value.ivalue : b.value.rvalue);
+      r.is_fixnum = 0;
+   }
+   return r;
+}
+
+/* r <- a * b */
+static num num_mul(num a, num b)
+{
+   num r;
+   if (a.is_fixnum) {
+      if (b.is_fixnum) {
+         r.value.ivalue = a.value.ivalue * b.value.ivalue;
+         r.is_fixnum = 1;
+      } else {
+         r.value.rvalue = (double)a.value.ivalue * b.value.rvalue;
+         r.is_fixnum = 0;
+      }
+   } else {
+      r.value.rvalue = a.value.rvalue *
+          (b.is_fixnum ? (double)b.value.ivalue : b.value.rvalue);
+      r.is_fixnum = 0;
+   }
+   return r;
+}
+
+/* r <- a / b */
+static num num_div(num a, num b)
+{
+   num r;
+   ldiv_t d;
+   if (a.is_fixnum) {
+      if (b.is_fixnum) {
+         d = ldiv(a.value.ivalue, b.value.ivalue);
+         if (d.rem == 0) {
+            r.value.ivalue = d.quot;
+            r.is_fixnum = 1;
+         } else {
+            r.value.rvalue = (double)a.value.ivalue / (double)b.value.ivalue;
+            r.is_fixnum = 0;
+         }
+      } else {
+         r.value.rvalue = (double)a.value.ivalue / b.value.rvalue;
+         r.is_fixnum = 0;
+      }
+   } else {
+      r.value.rvalue = a.value.rvalue /
+          (b.is_fixnum ? (double)b.value.ivalue : b.value.rvalue);
+      r.is_fixnum = 0;
+   }
+   return r;
+}
+
+/* r <- a // b */
+static num num_intdiv(num a, num b)
+{
+   num r;
+   if (a.is_fixnum) {
+      if (b.is_fixnum) {
+         r.value.ivalue = a.value.ivalue / b.value.ivalue;
+         r.is_fixnum = 1;
+      } else {
+         r.value.rvalue = (double)a.value.ivalue / b.value.rvalue;
+         r.is_fixnum = 0;
+      }
+   } else {
+      r.value.rvalue = a.value.rvalue /
+          (b.is_fixnum ? (double)b.value.ivalue : b.value.rvalue);
+      r.is_fixnum = 0;
+   }
+   return r;
+}
+
 
 #define num_ivalue(n)       (n.is_fixnum?(n).value.ivalue:(long)(n).value.rvalue)
 #define num_rvalue(n)       (!n.is_fixnum?(n).value.rvalue:(double)(n).value.ivalue)
-
-static num num_add(num a, num b)
-{
-   num ret;
-   ret.is_fixnum = a.is_fixnum && b.is_fixnum;
-   if (ret.is_fixnum) {
-      ret.value.ivalue = a.value.ivalue + b.value.ivalue;
-   }
-   else {
-      ret.value.rvalue = num_rvalue(a) + num_rvalue(b);
-   }
-   return ret;
-}
-
-static num num_mul(num a, num b)
-{
-   num ret;
-   ret.is_fixnum = a.is_fixnum && b.is_fixnum;
-   if (ret.is_fixnum) {
-      ret.value.ivalue = a.value.ivalue * b.value.ivalue;
-   }
-   else {
-      ret.value.rvalue = num_rvalue(a) * num_rvalue(b);
-   }
-   return ret;
-}
-
-static num num_div(num a, num b)
-{
-   num ret;
-   ret.is_fixnum = a.is_fixnum && b.is_fixnum && a.value.ivalue % b.value.ivalue == 0;
-   if (ret.is_fixnum) {
-      ret.value.ivalue = a.value.ivalue / b.value.ivalue;
-   }
-   else {
-      ret.value.rvalue = num_rvalue(a) / num_rvalue(b);
-   }
-   return ret;
-}
-
-static num num_intdiv(num a, num b)
-{
-   num ret;
-   ret.is_fixnum = a.is_fixnum && b.is_fixnum;
-   if (ret.is_fixnum) {
-      ret.value.ivalue = a.value.ivalue / b.value.ivalue;
-   }
-   else {
-      ret.value.rvalue = num_rvalue(a) / num_rvalue(b);
-   }
-   return ret;
-}
-
-static num num_sub(num a, num b)
-{
-   num ret;
-   ret.is_fixnum = a.is_fixnum && b.is_fixnum;
-   if (ret.is_fixnum) {
-      ret.value.ivalue = a.value.ivalue - b.value.ivalue;
-   }
-   else {
-      ret.value.rvalue = num_rvalue(a) - num_rvalue(b);
-   }
-   return ret;
-}
 
 static num num_rem(num a, num b)
 {
@@ -438,6 +512,31 @@ static int is_zero_double(double x)
 }
 
 /*****************************************************************************/
+#define cellcar(c)       ((c)->_object.cons.car)
+#define cellcdr(c)       ((c)->_object.cons.cdr)
+#define car(p)           cellcar(celloftr7(p))
+#define cdr(p)           cellcdr(celloftr7(p))
+INTERFACE tr7_t pair_car(tr7_t p)
+{
+   return car(p);
+}
+
+INTERFACE tr7_t pair_cdr(tr7_t p)
+{
+   return cdr(p);
+}
+
+INTERFACE tr7_t set_car(tr7_t p, tr7_t q)
+{
+   return car(p) = q;
+}
+
+INTERFACE tr7_t set_cdr(tr7_t p, tr7_t q)
+{
+   return cdr(p) = q;
+}
+
+/*****************************************************************************/
 
 INTERFACE INLINE int is_string(tr7_t p)
 {
@@ -458,16 +557,70 @@ INTERFACE INLINE char *string_value(tr7_t p)
 INTERFACE static int is_list(tr7_t p);
 
 /*****************************************************************************/
+#define cellvectorlength(c)   ((c)->_object._number.value.ivalue)
+#define vectorlength(t)       cellvectorlength(celloftr7(t))
+#define cell_is_vector(c)     (celltype(c)==T_VECTOR)
 
-#define cell_is_vector(c) (celltype(c)==T_VECTOR)
 INTERFACE INLINE int is_vector(tr7_t p)
 {
    return tr7_is_ptr(p) && cell_is_vector(celloftr7(p));
 }
 
-INTERFACE static void fill_vector(tr7_t vec, tr7_t obj);
-INTERFACE static tr7_t vector_elem(tr7_t vec, int ielem);
-INTERFACE static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a);
+INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
+{
+   int i;
+   int num = ivalue(vec) / 2 + ivalue(vec) % 2;
+   for (i = 0; i < num; i++) {
+      tr7_t x = tr7ofcell(celloftr7(vec) + i + 1);
+      typeflag(x) = T_PAIR;
+      setimmutable(x);
+      car(x) = obj;
+      cdr(x) = obj;
+   }
+}
+
+INTERFACE static tr7_t vector_elem(tr7_t vec, int ielem)
+{
+   int n = ielem / 2;
+   tr7_t x = tr7ofcell(celloftr7(vec) + n + 1);
+   if (ielem % 2 == 0) {
+      return car(x);
+   }
+   else {
+      return cdr(x);
+   }
+}
+
+INTERFACE static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
+{
+   int n = ielem / 2;
+   tr7_t x = tr7ofcell(celloftr7(vec) + n + 1);
+   if (ielem % 2 == 0) {
+      return car(x) = a;
+   }
+   else {
+      return cdr(x) = a;
+   }
+}
+
+static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
+{
+   cell_t cells = get_consecutive_cells(sc, len / 2 + len % 2 + 1);
+   if (sc->no_memory) {
+      return tr7ofcell(sc->sink);
+   }
+   /* Record it as a vector so that gc understands it. */
+   cellflag(cells) = (T_VECTOR | T_ATOM);
+   cellvectorlength(cells) = len;
+   fill_vector(tr7ofcell(cells), init);
+   push_recent_alloc(sc, tr7ofcell(cells), tr7_NIL);
+   return tr7ofcell(cells);
+}
+
+INTERFACE static tr7_t mk_vector(scheme * sc, int len)
+{
+   return get_vector_object(sc, len, tr7_NIL);
+}
 
 /*****************************************************************************/
 
@@ -505,31 +658,6 @@ INTERFACE INLINE int is_pair(tr7_t p)
 }
 
 /*****************************************************************************/
-#define cellcar(c)       ((c)->_object.cons.car)
-#define cellcdr(c)       ((c)->_object.cons.cdr)
-#define car(p)           cellcar(celloftr7(p))
-#define cdr(p)           cellcdr(celloftr7(p))
-INTERFACE tr7_t pair_car(tr7_t p)
-{
-   return car(p);
-}
-
-INTERFACE tr7_t pair_cdr(tr7_t p)
-{
-   return cdr(p);
-}
-
-INTERFACE tr7_t set_car(tr7_t p, tr7_t q)
-{
-   return car(p) = q;
-}
-
-INTERFACE tr7_t set_cdr(tr7_t p, tr7_t q)
-{
-   return cdr(p) = q;
-}
-
-/*****************************************************************************/
 INTERFACE INLINE int is_symbol(tr7_t p)
 {
    return tr7_is_ptr(p) && (type(p) == T_SYMBOL);
@@ -562,12 +690,27 @@ INTERFACE INLINE char *syntaxname(tr7_t p)
 }
 
 /*****************************************************************************/
+
+#define cellprocnum(c)   ((c)->_object._number.value.ivalue)
+#define procnum(t)       cellprocnum(celloftr7(t))
+#define cell_is_proc(c)  (celltype(c)==T_VECTOR)
+
 INTERFACE INLINE int is_proc(tr7_t p)
 {
    return tr7_is_ptr(p) && (type(p) == T_PROC);
 }
 
-#define procnum(p)       ivalue(p)
+
+static tr7_t mk_proc(scheme * sc, enum scheme_opcodes op)
+{
+   cell_t y;
+
+   y = get_cell(sc, tr7_NIL, tr7_NIL);
+   cellflag(y) = (T_PROC | T_ATOM);
+   cellprocnum(y) = (long) op;
+   return tr7ofcell(y);
+}
+
 static const char *procname(tr7_t x);
 
 /*****************************************************************************/
@@ -739,7 +882,6 @@ static int file_interactive(scheme * sc);
 static INLINE int is_one_of(char *s, int c);
 static long binary_decode(const char *s);
 
-static cell_t get_consecutive_cells(scheme * sc, int n);
 
 static tr7_t mk_number(scheme * sc, num n);
 static char *store_string(scheme * sc, int len, const char *str, char fill);
@@ -1024,21 +1166,6 @@ static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
    return cell;
 }
 
-static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
-{
-   cell_t cells = get_consecutive_cells(sc, len / 2 + len % 2 + 1);
-   if (sc->no_memory) {
-      return tr7ofcell(sc->sink);
-   }
-   /* Record it as a vector so that gc understands it. */
-   cellflag(cells) = (T_VECTOR | T_ATOM);
-   cell_ivalue_unchecked(cells) = len;
-   cell_set_num_integer(cells);
-   fill_vector(tr7ofcell(cells), init);
-   push_recent_alloc(sc, tr7ofcell(cells), tr7_NIL);
-   return tr7ofcell(cells);
-}
-
 static INLINE void ok_to_freely_gc(scheme * sc)
 {
    cellcar(sc->sink) = tr7_NIL;
@@ -1080,7 +1207,7 @@ static tr7_t oblist_add_by_name(scheme * sc, const char *name)
    typeflag(x) = T_SYMBOL;
    setimmutable(car(x));
 
-   location = hash_fn(name, ivalue_unchecked(sc->oblist));
+   location = hash_fn(name, vectorlength(sc->oblist));
    set_vector_elem(sc->oblist, location, immutable_cons(sc, x, vector_elem(sc->oblist, location)));
    return x;
 }
@@ -1091,7 +1218,7 @@ static INLINE tr7_t oblist_find_by_name(scheme * sc, const char *name)
    tr7_t x;
    char *s;
 
-   location = hash_fn(name, ivalue_unchecked(sc->oblist));
+   location = hash_fn(name, vectorlength(sc->oblist));
    for (x = vector_elem(sc->oblist, location); !is_nil(x); x = cdr(x)) {
       s = symname(car(x));
       /* case-sensitive, per R7RS section 2.1 */
@@ -1108,7 +1235,7 @@ static tr7_t oblist_all_symbols(scheme * sc)
    tr7_t x;
    tr7_t ob_list = tr7_NIL;
 
-   for (i = 0; i < ivalue_unchecked(sc->oblist); i++) {
+   for (i = 0; i < vectorlength(sc->oblist); i++) {
       for (x = vector_elem(sc->oblist, i); !is_nil(x); x = cdr(x)) {
          ob_list = cons(sc, x, ob_list);
       }
@@ -1137,37 +1264,6 @@ tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 INTERFACE tr7_t mk_character(int c)
 {
    return tr7_make(c, TR7_KIND_CHAR);
-}
-
-/* get number atom (integer) */
-INTERFACE tr7_t mk_integer(scheme * sc, long num)
-{
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
-
-   cellflag(x) = (T_NUMBER | T_ATOM);
-   cell_ivalue_unchecked(x) = num;
-   cell_set_num_integer(x);
-   return tr7ofcell(x);
-}
-
-INTERFACE tr7_t mk_real(scheme * sc, double n)
-{
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
-
-   cellflag(x) = (T_NUMBER | T_ATOM);
-   cell_rvalue_unchecked(x) = n;
-   cell_set_num_real(x);
-   return tr7ofcell(x);
-}
-
-static tr7_t mk_number(scheme * sc, num n)
-{
-   if (n.is_fixnum) {
-      return mk_integer(sc, n.value.ivalue);
-   }
-   else {
-      return mk_real(sc, n.value.rvalue);
-   }
 }
 
 /* allocate name to string area */
@@ -1212,48 +1308,6 @@ INTERFACE tr7_t mk_empty_string(scheme * sc, int len, char fill)
    cell_strvalue(x) = store_string(sc, len, 0, fill);
    cell_strlength(x) = len;
    return tr7ofcell(x);
-}
-
-INTERFACE static tr7_t mk_vector(scheme * sc, int len)
-{
-   return get_vector_object(sc, len, tr7_NIL);
-}
-
-INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
-{
-   int i;
-   int num = ivalue(vec) / 2 + ivalue(vec) % 2;
-   for (i = 0; i < num; i++) {
-      tr7_t x = tr7ofcell(celloftr7(vec) + i + 1);
-      typeflag(x) = T_PAIR;
-      setimmutable(x);
-      car(x) = obj;
-      cdr(x) = obj;
-   }
-}
-
-INTERFACE static tr7_t vector_elem(tr7_t vec, int ielem)
-{
-   int n = ielem / 2;
-   tr7_t x = tr7ofcell(celloftr7(vec) + n + 1);
-   if (ielem % 2 == 0) {
-      return car(x);
-   }
-   else {
-      return cdr(x);
-   }
-}
-
-INTERFACE static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
-{
-   int n = ielem / 2;
-   tr7_t x = tr7ofcell(celloftr7(vec) + n + 1);
-   if (ielem % 2 == 0) {
-      return car(x) = a;
-   }
-   else {
-      return cdr(x) = a;
-   }
 }
 
 /* get new symbol */
@@ -1490,7 +1544,7 @@ E2:
 
    if (cell_is_vector(p)) {
       int i;
-      int num = cell_ivalue_unchecked(p) / 2 + cell_ivalue_unchecked(p) % 2;
+      int num = cellvectorlength(p) / 2 + cellvectorlength(p) % 2;
       for (i = 0; i < num; i++) {
          /* Vector cells will be treated like ordinary cells */
          mark(sc, tr7ofcell(p + 1 + i));
@@ -2263,11 +2317,12 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
    else if (is_number(l)) {
       p = sc->strbuff;
       if (f <= 1 || f == 10) {  /* f is the base for numbers if > 1 */
-         if (num_is_integer(l)) {
-            snprintf(p, STRBUFFSIZE, "%ld", ivalue_unchecked(l));
+         num n = nvalue(l);
+         if (n.is_fixnum) {
+            snprintf(p, STRBUFFSIZE, "%ld", n.value.ivalue);
          }
          else {
-            snprintf(p, STRBUFFSIZE, "%.10g", rvalue_unchecked(l));
+            snprintf(p, STRBUFFSIZE, "%.10g", n.value.rvalue);
             /* r5rs says there must be a '.' (unless 'e'?) */
             f = strcspn(p, ".e");
             if (p[f] == 0) {
@@ -2576,7 +2631,7 @@ static INLINE void new_slot_spec_in_env(scheme * sc, tr7_t env, tr7_t variable, 
    tr7_t slot = immutable_cons(sc, variable, value);
 
    if (is_vector(car(env))) {
-      int location = hash_fn(symname(variable), ivalue_unchecked(car(env)));
+      int location = hash_fn(symname(variable), vectorlength(car(env)));
 
       set_vector_elem(car(env), location, immutable_cons(sc, slot, vector_elem(car(env), location)));
    }
@@ -2592,7 +2647,7 @@ static tr7_t find_slot_in_env(tr7_t env, tr7_t hdl, int all)
 
    for (x = env; !is_nil(x); x = cdr(x)) {
       if (is_vector(car(x))) {
-         location = hash_fn(symname(hdl), ivalue_unchecked(car(x)));
+         location = hash_fn(symname(hdl), vectorlength(car(x)));
          y = vector_elem(car(x), location);
       }
       else {
@@ -3522,11 +3577,12 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
 #if USE_MATH
    case OP_INEX2EX:            /* inexact->exact */
       x = car(sc->args);
-      if (num_is_integer(x)) {
+      v = nvalue(x);
+      if (v.is_fixnum) {
          s_return(sc, x);
       }
-      else if (modf(rvalue_unchecked(x), &dd) == 0.0) {
-         s_return(sc, mk_integer(sc, ivalue(x)));
+      else if (modf(v.value.rvalue, &dd) == 0.0) {
+         s_return(sc, mk_integer(sc, (long)dd));
       }
       else {
          Error_1(sc, "inexact->exact: not integral:", x);
@@ -3772,7 +3828,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
          if (!is_nil(cdr(sc->args))) {
             /* we know cadr(sc->args) is a natural number */
             /* see if it is 2, 8, 10, or 16, or error */
-            pf = ivalue_unchecked(cadr(sc->args));
+            pf = ivalue(cadr(sc->args));
             if (pf == 16 || pf == 10 || pf == 8 || pf == 2) {
                /* base is OK */
             }
@@ -3814,7 +3870,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
          if (!is_nil(cdr(sc->args))) {
             /* we know cadr(sc->args) is a natural number */
             /* see if it is 2, 8, 10, or 16, or error */
-            pf = ivalue_unchecked(cadr(sc->args));
+            pf = ivalue(cadr(sc->args));
             if (is_number(x)
                 && (pf == 16 || pf == 10 || pf == 8 || pf == 2)) {
                /* base is OK */
@@ -4673,16 +4729,16 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
          s_return(sc, tr7_TRUE);
       }
    case OP_PVECFROM:{
-         int i = ivalue_unchecked(cdr(sc->args));
+         int i = ivalue(cdr(sc->args));
          tr7_t vec = car(sc->args);
-         int len = ivalue_unchecked(vec);
+         int len = vectorlength(vec);
          if (i == len) {
             putstr(sc, ")");
             s_return(sc, tr7_TRUE);
          }
          else {
             tr7_t elem = vector_elem(vec, i);
-            ivalue_unchecked(cdr(sc->args)) = i + 1;
+            cdr(sc->args) = mk_integer(sc, i + 1);
             s_save(sc, OP_PVECFROM, sc->args, tr7_NIL);
             sc->args = elem;
             if (i > 0)
@@ -4996,17 +5052,6 @@ static void assign_proc(scheme * sc, enum scheme_opcodes op, char *name)
    x = mk_symbol(sc, name);
    y = mk_proc(sc, op);
    new_slot_in_env(sc, x, y);
-}
-
-static tr7_t mk_proc(scheme * sc, enum scheme_opcodes op)
-{
-   cell_t y;
-
-   y = get_cell(sc, tr7_NIL, tr7_NIL);
-   cellflag(y) = (T_PROC | T_ATOM);
-   cell_ivalue_unchecked(y) = (long) op;
-   cell_set_num_integer(y);
-   return tr7ofcell(y);
 }
 
 /* initialization of TinyScheme */

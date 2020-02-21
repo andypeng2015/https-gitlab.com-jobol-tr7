@@ -4,20 +4,19 @@ TODO LIST (higher on top)
 high
 ----
 
-- make in-tr7 integers
 - make in-tr7 doubles
 - make in-tr7 pairs
-
 
 medium
 ------
 
-- make in-proc unless
-- make in-proc when
 - split banks with or without given for finalizing
 
 
 low
 ---
 
+- make in-proc unless
+- make in-proc when
+- optimize in-int operations (no shift)
 - publish
