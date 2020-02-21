@@ -138,7 +138,7 @@ extern "C" {
 #define TR7_KIND_EINT      0x00 /* even integers */
 #define TR7_KIND_SPECIAL   0x01 /* specials */
 #define TR7_KIND_PAIR      0x02 /* pair */
-#define TR7_KIND_DBL       0x03 /* doubles */
+#define TR7_KIND_DOUBLE    0x03 /* doubles */
 #define TR7_KIND_OINT      0x04 /* odd integers */
 #define TR7_KIND_CHAR      0x05 /* char */
 #define TR7_KIND_RESERVED  0x06 /* ? */
