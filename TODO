@@ -11,6 +11,9 @@ medium
 ------
 
 - split banks with or without given for finalizing
+- add structures
+- one big switch
+- improve dump/stack (meaning ...)
 
 
 low

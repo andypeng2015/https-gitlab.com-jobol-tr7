@@ -1,6 +1,6 @@
 
 
-                       TinySCHEME Version 1.41
+                       TR7 Version 0.00
 
                     "Safe if used as prescribed"
                     -- Philip K. Dick, "Ubik"
@@ -9,22 +9,25 @@ This software is open source, covered by a BSD-style license.
 Please read accompanying file COPYING.
 -------------------------------------------------------------------------------
 
-     This Scheme interpreter is based on MiniSCHEME version 0.85k4
+     This Scheme interpreter is based on TinySCHEME Version 1.41
+     Original credits in file TinySCHEMETribute.txt.
+
+     TinyScheme interpreter is based on MiniSCHEME version 0.85k4
      (see miniscm.tar.gz in the Scheme Repository)
      Original credits in file MiniSCHEMETribute.txt.
 
-     D. Souflis (dsouflis@acm.org)
+     Whose is the next?
 
 -------------------------------------------------------------------------------
-     What is TinyScheme?
-     -------------------
+     What is TR7?
+     ------------
 
-     TinyScheme is a lightweight Scheme interpreter that implements as large
-     a subset of R5RS as was possible without getting very large and
+     TR7 is a lightweight Scheme interpreter that implements as large
+     a subset of R7RS as was possible without getting very large and
      complicated. It is meant to be used as an embedded scripting interpreter
      for other programs. As such, it does not offer IDEs or extensive toolkits
      although it does sport a small top-level loop, included conditionally.
-     A lot of functionality in TinyScheme is included conditionally, to allow
+     A lot of functionality in TR7 is included conditionally, to allow
      developers freedom in balancing features and footprint.
 
      As an embedded interpreter, it allows multiple interpreter states to
