@@ -500,33 +500,33 @@
                         `,vars)))))
       do-macro)))
 
-;;;; generic-member
-(define (generic-member cmp obj lst)
-  (cond
-    ((null? lst) #f)
-    ((cmp obj (car lst)) lst)
-    (else (generic-member cmp obj (cdr lst)))))
-
+;;;; member
 (define (memq obj lst)
-     (generic-member eq? obj lst))
+   (member obj lst eq?))
 (define (memv obj lst)
-     (generic-member eqv? obj lst))
-(define (member obj lst)
-     (generic-member equal? obj lst))
+   (member obj lst eqv?))
+(define (member obj lst . cmp)
+   (letrec ((m (lambda (o l c)
+                (if (null? l)
+                    #f
+                    (if (c o (car l))
+                       l
+                       (m o (cdr l) c))))))
+         (m obj lst (if (null? cmp) equal? (car cmp)))))
 
-;;;; generic-assoc
-(define (generic-assoc cmp obj alst)
-     (cond
-          ((null? alst) #f)
-          ((cmp obj (caar alst)) (car alst))
-          (else (generic-assoc cmp obj (cdr alst)))))
-
-(define (assq obj alst)
-     (generic-assoc eq? obj alst))
+;;;; assoc (assq is an OP)
+;(define (assq obj alst)
+;     (assoc eq? obj alst eq?))
 (define (assv obj alst)
-     (generic-assoc eqv? obj alst))
-(define (assoc obj alst)
-     (generic-assoc equal? obj alst))
+     (assoc eqv? obj alst eqv?))
+(define (assoc obj alst . cmp)
+   (letrec ((a (lambda (o l c)
+                (if (null? l)
+                    #f
+                    (if (c o (caar l))
+                       (car l)
+                       (a o (cdr l) c))))))
+         (a obj alst (if (null? cmp) equal? (car cmp)))))
 
 (define (acons x y z) (cons (cons x y) z))
 

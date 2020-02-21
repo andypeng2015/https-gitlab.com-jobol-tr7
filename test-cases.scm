@@ -18,5 +18,17 @@
       (* 3.14 5)
    ))
 
+(for-each (lambda (x) (write x) (newline))
+   (list
+(memq 'a '(a b c))
+(memq 'b '(a b c))
+(memq 'a '(b c d))
+(memq (list 'a) '(b (a) c))
+(member (list 'a) '(b (a) c))
+(member "B" '("a" "b" "c") string-ci=?)
+(memq 101 '(100 101 102))
+(memv 101 '(100 101 102))
+))
+
 ;;; at end
 (gc)

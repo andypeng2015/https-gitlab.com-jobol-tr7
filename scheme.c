@@ -4815,6 +4815,7 @@ static void Eval_Cycle(scheme * sc, enum scheme_opcodes op)
    const char *t;
    tr7_t arglist;
    tr7_t arg;
+   tr7_t r;
 
    sc->op = op;
    for (;;) {
@@ -4867,7 +4868,8 @@ static void Eval_Cycle(scheme * sc, enum scheme_opcodes op)
          }
       }
       ok_to_freely_gc(sc);
-      if (is_nil(pcd->func(sc, (enum scheme_opcodes) sc->op))) {
+      r = pcd->func(sc, (enum scheme_opcodes) sc->op);
+      if (is_nil(r)) {
          return;
       }
       if (sc->no_memory) {
