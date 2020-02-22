@@ -184,16 +184,8 @@ static int is_zero_double(double x);
 /* get number atom (integer) */
 INTERFACE tr7_t mk_integer(scheme * sc, long num)
 {
-#if 0
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
-
-   cellflag(x) = (T_NUMBER | T_ATOM);
-   cell_ivalue_unchecked(x) = num;
-   cell_set_num_integer(x);
-   return tr7ofcell(x);
-#else
+   /* TODO shift to long integer if overflow */
    return tr7_make(num, TR7_KIND_INT);
-#endif
 }
 
 INTERFACE tr7_t mk_real(scheme * sc, double n)
@@ -1050,27 +1042,6 @@ static tr7_t reserve_cells(scheme * sc, int n)
    return _reserve(sc, tr7_NIL, tr7_NIL, n) ? tr7_TRUE : tr7_FALSE;
 }
 
-/* get one new cell.  parameter a, b is marked by gc. */
-static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
-{
-   struct memseg *ms;
-   cell_t x;
-   int i;
-
-   if (!_reserve(sc, a, b, 1))
-      return sc->sink;
-
-   i = 0;
-   while(cell_is_nil(x = (ms = sc->segments[i])->frees))
-      i++;
-
-   ms->frees = x->_object._next;
-   --sc->fcells;
-   i = (int)(x - ms->cells);
-   ms->given[i >> 5] |= ((uint32_t)1) << (i & 31);
-   return x;
-}
-
 static cell_t find_consecutive_cells(scheme * sc, int n)
 {
    struct memseg *ms;
@@ -1103,7 +1074,7 @@ static cell_t find_consecutive_cells(scheme * sc, int n)
    return CELL_NIL;
 }
 
-static cell_t get_consecutive_cells(scheme * sc, int n)
+static cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
 {
    cell_t x;
 
@@ -1112,13 +1083,15 @@ static cell_t get_consecutive_cells(scheme * sc, int n)
    }
 
    /* Are there any cells available? */
-   x = find_consecutive_cells(sc, n);
-   if (!cell_is_nil(x)) {
-      return x;
+   if (n < sc->fcells) {
+      x = find_consecutive_cells(sc, n);
+      if (!cell_is_nil(x)) {
+         return x;
+      }
    }
 
    /* If not, try gc'ing some */
-   gc(sc, tr7_NIL, tr7_NIL);
+   gc(sc, a, b);
    x = find_consecutive_cells(sc, n);
    if (!cell_is_nil(x)) {
       return x;
@@ -1138,6 +1111,17 @@ static cell_t get_consecutive_cells(scheme * sc, int n)
    /* If all fail, report failure */
    sc->no_memory = 1;
    return sc->sink;
+}
+
+static cell_t get_consecutive_cells(scheme * sc, int n)
+{
+   return get_cells(sc, tr7_NIL, tr7_NIL, n);
+}
+
+/* get one new cell.  parameter a, b is marked by gc. */
+static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
+{
+   return get_cells(sc, a, b, 1);
 }
 
 /* To retain recent allocs before interpreter knows about them -
@@ -5083,11 +5067,15 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
 #if USE_INTERFACE
    sc->vptr = &vtbl;
 #endif
+   /* init sink */
    sc->gensym_cnt = 0;
    sc->malloc = malloc;
    sc->free = free;
    sc->last_cell_seg = -1;
    sc->sink = &sc->_sink;
+   cellflag(sc->sink) = T_PAIR;
+   cellcar(sc->sink) = tr7_NIL;
+   cellcdr(sc->sink) = tr7_NIL;
    sc->fcells = 0;
    sc->no_memory = 0;
    sc->inport = tr7_NIL;
@@ -5113,9 +5101,6 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->code = tr7_NIL;
    sc->tracing = 0;
 
-   /* init sink */
-   cellflag(sc->sink) = T_PAIR;
-   cellcar(sc->sink) = tr7_NIL;
    /* init c_nest */
    sc->c_nest = tr7_NIL;
 
