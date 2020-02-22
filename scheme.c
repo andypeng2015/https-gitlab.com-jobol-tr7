@@ -153,7 +153,7 @@ enum scheme_types {
 
 static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b);
 static cell_t get_consecutive_cells(scheme * sc, int n);
-static void push_recent_alloc(scheme * sc, tr7_t recent, tr7_t extra);
+static void push_recent_alloc(scheme * sc, tr7_t recent);
 
 /*****************************************************************************/
 
@@ -605,7 +605,7 @@ static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
    cellflag(cells) = (T_VECTOR | T_ATOM);
    cellvectorlength(cells) = len;
    fill_vector(tr7ofcell(cells), init);
-   push_recent_alloc(sc, tr7ofcell(cells), tr7_NIL);
+   push_recent_alloc(sc, tr7ofcell(cells));
    return tr7ofcell(cells);
 }
 
@@ -644,6 +644,7 @@ INTERFACE INLINE int is_outport(tr7_t p)
    return is_port(p) && portof(p)->kind & port_output;
 }
 
+/*****************************************************************************/
 INTERFACE INLINE int is_pair(tr7_t p)
 {
    return tr7_is_ptr(p) && (type(p) == T_PAIR);
@@ -1127,13 +1128,21 @@ static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
 /* To retain recent allocs before interpreter knows about them -
    Tehom */
 
-static void push_recent_alloc(scheme * sc, tr7_t recent, tr7_t extra)
+static void push_recent_alloc(scheme * sc, tr7_t recent)
 {
-   cell_t holder = get_cell_x(sc, recent, extra);
-   cellflag(holder) = T_PAIR | T_IMMUTABLE;
-   cellcar(holder) = recent;
-   cellcdr(holder) = cellcar(sc->sink);
-   cellcar(sc->sink) = tr7ofcell(holder);
+   if (!sc->no_recent) {
+      int i = sc->recent_count++;
+      if (i < NRECENTS)
+         sc->recents[i] = recent;
+      else {
+fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
+         cell_t holder = get_cell_x(sc, recent, tr7_NIL);
+         cellflag(holder) = T_PAIR | T_IMMUTABLE;
+         cellcar(holder) = recent;
+         cellcdr(holder) = cellcar(sc->sink);
+         cellcar(sc->sink) = tr7ofcell(holder);
+      }
+   }
 }
 
 
@@ -1146,12 +1155,13 @@ static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
    cellflag(cell) = T_PAIR;
    cellcar(cell) = a;
    cellcdr(cell) = b;
-   push_recent_alloc(sc, tr7ofcell(cell), tr7_NIL);
+   push_recent_alloc(sc, tr7ofcell(cell));
    return cell;
 }
 
 static INLINE void ok_to_freely_gc(scheme * sc)
 {
+   sc->recent_count = 0;
    cellcar(sc->sink) = tr7_NIL;
 }
 
@@ -1603,6 +1613,9 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
    mark(sc, sc->loadport);
 
    /* Mark recent objects the interpreter doesn't know about yet. */
+   i = sc->recent_count;
+   while (i)
+      mark(sc, sc->recents[--i]);
    mark(sc, cellcar(sc->sink));
    /* Mark any older stuff above nested C calls */
    mark(sc, sc->c_nest);
@@ -2985,7 +2998,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       }
       else if (is_foreign(sc->code)) {
          /* Keep nested calls from GC'ing the arglist */
-         push_recent_alloc(sc, sc->args, tr7_NIL);
+         push_recent_alloc(sc, sc->args);
          x = celloftr7(sc->code)->_object._ff(sc, sc->args);
          s_return(sc, x);
       }
@@ -5096,6 +5109,9 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
       sc->no_memory = 1;
       return 0;
    }
+
+   sc->no_recent = 1; /* dont record recents during init */
+   sc->recent_count = 0;
    sc->gc_verbose = 0;
    dump_stack_initialize(sc);
    sc->code = tr7_NIL;
@@ -5132,6 +5148,7 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->SHARP_HOOK = mk_symbol(sc, "*sharp-hook*");
    sc->COMPILE_HOOK = mk_symbol(sc, "*compile-hook*");
 
+   sc->no_recent = 0; /* init done, record recents */
    return !sc->no_memory;
 }
 
@@ -5296,8 +5313,17 @@ tr7_t scheme_apply0(scheme * sc, const char *procname)
 
 void save_from_C_call(scheme * sc)
 {
-   tr7_t saved_data = cons(sc,
-                           car(sc->sink),
+static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
+   int n;
+   tr7_t saved_data;
+   tr7_t recents;
+
+   recents = car(sc->sink);
+   n = min(sc->recent_count, NRECENTS);
+   while(n)
+      recents = cons(sc, sc->recents[--n], recent);
+   saved_data = cons(sc,
+                           recents,
                            cons(sc,
                                 sc->envir,
                                 sc->dump));
@@ -5310,6 +5336,11 @@ void save_from_C_call(scheme * sc)
 
 void restore_from_C_call(scheme * sc)
 {
+   tr7_t recents = caar(sc->nest);
+   while (!is_nil(recents)) {
+      push_recent_alloc(sc, car(recents));
+      recents = cdr(recents);
+   }
    car(sc->sink) = caar(sc->c_nest);
    sc->envir = cadar(sc->c_nest);
    sc->dump = cdr(cdar(sc->c_nest));

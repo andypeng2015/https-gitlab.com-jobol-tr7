@@ -1,11 +1,7 @@
-gc...done: 12487 cells were recovered.
-gc...done: 11428 cells were recovered.
-gc...done: 10621 cells were recovered.
-gc...done: 10717 cells were recovered.
-gc...done: 9966 cells were recovered.
-gc...done: 9984 cells were recovered.
-gc...done: 9535 cells were recovered.
-gc...done: 9568 cells were recovered.
+gc...done: 11187 cells were recovered.
+gc...done: 10478 cells were recovered.
+gc...done: 9850 cells were recovered.
+gc...done: 9319 cells were recovered.
 #\alarm
  => #\alarm
 
@@ -24,7 +20,6 @@ gc...done: 9568 cells were recovered.
 #\null
  => #\null
 
-gc...done: 9236 cells were recovered.
 #\return
  => #\return
 
@@ -53,8 +48,7 @@ gc...done: 9236 cells were recovered.
  => #\null
 
 #\return
- => gc...done: 9244 cells were recovered.
-#\return
+ => #\return
 
 #\space
  => #\space
@@ -62,6 +56,7 @@ gc...done: 9236 cells were recovered.
 #\tab
  => #\tab
 
+gc...done: 9265 cells were recovered.
 #\a
  => #\a
 
@@ -83,7 +78,6 @@ gc...done: 9236 cells were recovered.
 (+ 1 2 3 4 5)
  => 15
 
-gc...done: 9272 cells were recovered.
 (* 1 2 3 4 5)
  => 120
 
@@ -102,10 +96,10 @@ gc...done: 9272 cells were recovered.
 (memq (list 'a) '(b (a) c))
  => #f
 
-gc...done: 9292 cells were recovered.
 (member (list 'a) '(b (a) c))
  => ((a) c)
 
+gc...done: 9282 cells were recovered.
 (member "B" '("a" "b" "c") string-ci=?)
  => ("b" "c")
 

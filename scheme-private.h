@@ -105,6 +105,13 @@ extern "C" {
       char gc_verbose;          /* if gc_verbose is not zero, print gc status */
       char no_memory;           /* Whether mem. alloc. has failed */
 
+#ifndef NRECENTS
+#define NRECENTS 15
+#endif
+      char no_recent;           /* set to avoid recent recording */
+      int recent_count;         /* count of recent pushed */
+      tr7_t recents[NRECENTS];  /* the recents recorded */
+
 /* We use 4 registers. */
       tr7_t args;               /* register for arguments of function */
       tr7_t envir;              /* stack register for current environment */
