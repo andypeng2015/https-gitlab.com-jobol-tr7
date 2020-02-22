@@ -1,5 +1,6 @@
 ;;; testing of tr7
 (gc-verbose #t)
+(gc)
 ;(tracing 1)
 
 ;;; special characters
@@ -11,6 +12,8 @@
          (display " => ")
          (write v)
          (newline)
+         (newline)
+         (gc)
          (newline)
       )
    )
@@ -35,4 +38,3 @@
    ))
 
 ;;; at end
-(gc)

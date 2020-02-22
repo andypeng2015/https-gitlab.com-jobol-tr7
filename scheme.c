@@ -684,24 +684,18 @@ INTERFACE INLINE char *syntaxname(tr7_t p)
 
 /*****************************************************************************/
 
-#define cellprocnum(c)   ((c)->_object._number.value.ivalue)
-#define procnum(t)       cellprocnum(celloftr7(t))
-#define cell_is_proc(c)  (celltype(c)==T_VECTOR)
+#define procnum(t)       ((enum scheme_opcodes)(p2i(t) >> TR7_WIDTH_PROC))
 
-INTERFACE INLINE int is_proc(tr7_t p)
+
+INTERFACE INLINE int is_proc(tr7_t t)
 {
-   return tr7_is_ptr(p) && (type(p) == T_PROC);
+   return ((p2i(t) & TR7_MASK_PROC) == TR7_PROC);
 }
 
 
 static tr7_t mk_proc(scheme * sc, enum scheme_opcodes op)
 {
-   cell_t y;
-
-   y = get_cell(sc, tr7_NIL, tr7_NIL);
-   cellflag(y) = (T_PROC | T_ATOM);
-   cellprocnum(y) = (long) op;
-   return tr7ofcell(y);
+   return i2tr7((((int)op) << TR7_WIDTH_PROC) | TR7_PROC);
 }
 
 static const char *procname(tr7_t x);
@@ -1586,6 +1580,7 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
    cell_t x, y;
    int i, j;
    size_t nru32;
+   long prev;
 
    if (sc->gc_verbose) {
       putstr(sc, "gc...");
@@ -1625,6 +1620,7 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
    mark(sc, b);
 
    /* garbage collect */
+   prev = sc->fcells;
    sc->fcells = 0;
    /* free-list is kept sorted by address so as to maintain consecutive
       ranges, if possible, for use with vectors. Here we scan the cells
@@ -1653,7 +1649,7 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
 
    if (sc->gc_verbose) {
       char msg[80];
-      snprintf(msg, 80, "done: %ld cells were recovered.\n", sc->fcells);
+      snprintf(msg, 80, "done: %ld cells were recovered, %ld free now.\n", (sc->fcells - prev), sc->fcells);
       putstr(sc, msg);
    }
 }
@@ -2429,7 +2425,7 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
    }
    else if (is_proc(l)) {
       p = sc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<%s PROCEDURE %ld>", procname(l), procnum(l));
+      snprintf(p, STRBUFFSIZE, "#<%s PROCEDURE %ld>", procname(l), (long)procnum(l));
    }
    else if (is_macro(l)) {
       p = "#<MACRO>";
@@ -2442,7 +2438,7 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
    }
    else if (is_foreign(l)) {
       p = sc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<FOREIGN PROCEDURE %ld>", procnum(l));
+      snprintf(p, STRBUFFSIZE, "#<FOREIGN PROCEDURE %ld>", 0L /* TODO: it was procnum(l) */);
    }
    else if (is_continuation(l)) {
       p = "#<CONTINUATION>";

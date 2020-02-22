@@ -168,6 +168,7 @@ extern "C" {
 /* structure: xx...xxx0VBkkk, where V=value, B=bool?, kkk=kind                */
 
 #define TR7_MASK_VERYSPE  (0x38 | TR7_MASK_KIND)
+#define TR7_WIDTH_VERYSPE (3 + TR7_WIDTH_KIND)
 
 #define TR7_MASK_BOOLEAN  (0x28 | TR7_MASK_KIND)
 #define TR7_BOOLEAN       (0x08 | TR7_KIND_SPECIAL)
@@ -192,6 +193,12 @@ extern "C" {
 #define tr7_is_true(t)    (!tr7_is_false(t))
 #define tr7_is_boolean(t) ((p2i(t) & TR7_MASK_BOOLEAN) == TR7_BOOLEAN)
 #define tr7_is_eof(t)     (tr7_is_EOF(t))
+
+/*****************************************************************************/
+
+#define TR7_MASK_PROC     TR7_MASK_VERYSPE
+#define TR7_WIDTH_PROC    TR7_WIDTH_VERYSPE
+#define TR7_PROC          (0x20 | TR7_KIND_SPECIAL)
 
 /*****************************************************************************/
 

@@ -1,112 +1,179 @@
-gc...done: 11187 cells were recovered.
-gc...done: 10478 cells were recovered.
-gc...done: 9850 cells were recovered.
-gc...done: 9319 cells were recovered.
+gc...done: 11282 cells were recovered, 11283 free now.
+gc...done: 10557 cells were recovered, 10558 free now.
+gc...done: 9929 cells were recovered, 9930 free now.
+gc...done: 8724 cells were recovered, 9552 free now.
 #\alarm
  => #\alarm
+
+gc...done: 1097 cells were recovered, 9352 free now.
 
 #\backspace
  => #\backspace
 
+gc...done: 500 cells were recovered, 9353 free now.
+
 #\delete
  => #\delete
+
+gc...done: 500 cells were recovered, 9354 free now.
 
 #\escape
  => #\escape
 
+gc...done: 500 cells were recovered, 9355 free now.
+
 #\newline
  => #\newline
+
+gc...done: 500 cells were recovered, 9356 free now.
 
 #\null
  => #\null
 
+gc...done: 500 cells were recovered, 9357 free now.
+
 #\return
  => #\return
+
+gc...done: 500 cells were recovered, 9358 free now.
 
 #\space
  => #\space
 
+gc...done: 500 cells were recovered, 9359 free now.
+
 #\tab
  => #\tab
+
+gc...done: 500 cells were recovered, 9360 free now.
 
 #\alarm
  => #\alarm
 
+gc...done: 500 cells were recovered, 9361 free now.
+
 #\backspace
  => #\backspace
+
+gc...done: 500 cells were recovered, 9362 free now.
 
 #\delete
  => #\delete
 
+gc...done: 500 cells were recovered, 9363 free now.
+
 #\escape
  => #\escape
+
+gc...done: 500 cells were recovered, 9364 free now.
 
 #\newline
  => #\newline
 
+gc...done: 500 cells were recovered, 9365 free now.
+
 #\null
  => #\null
+
+gc...done: 500 cells were recovered, 9366 free now.
 
 #\return
  => #\return
 
+gc...done: 500 cells were recovered, 9367 free now.
+
 #\space
  => #\space
+
+gc...done: 500 cells were recovered, 9368 free now.
 
 #\tab
  => #\tab
 
-gc...done: 9265 cells were recovered.
+gc...done: 500 cells were recovered, 9369 free now.
+
 #\a
  => #\a
 
+gc...done: 500 cells were recovered, 9370 free now.
+
 #\space
  => #\space
+
+gc...done: 500 cells were recovered, 9371 free now.
 
 #\(
  => #\(
 
+gc...done: 500 cells were recovered, 9372 free now.
+
 #\)
  => #\)
+
+gc...done: 500 cells were recovered, 9373 free now.
 
 #\"
  => #\"
 
+gc...done: 500 cells were recovered, 9374 free now.
+
 #\'
  => #\'
+
+gc...done: 500 cells were recovered, 9375 free now.
 
 (+ 1 2 3 4 5)
  => 15
 
+gc...done: 554 cells were recovered, 9376 free now.
+
 (* 1 2 3 4 5)
  => 120
+
+gc...done: 560 cells were recovered, 9383 free now.
 
 (* 3.14 5)
  => 15.7
 
+gc...done: 533 cells were recovered, 9389 free now.
+
 (memq 'a '(a b c))
  => (a b c)
+
+gc...done: 714 cells were recovered, 9395 free now.
 
 (memq 'b '(a b c))
  => (b c)
 
+gc...done: 795 cells were recovered, 9406 free now.
+
 (memq 'a '(b c d))
  => #f
+
+gc...done: 918 cells were recovered, 9417 free now.
 
 (memq (list 'a) '(b (a) c))
  => #f
 
+gc...done: 943 cells were recovered, 9428 free now.
+
 (member (list 'a) '(b (a) c))
  => ((a) c)
 
-gc...done: 9282 cells were recovered.
+gc...done: 1068 cells were recovered, 9442 free now.
+
 (member "B" '("a" "b" "c") string-ci=?)
  => ("b" "c")
+
+gc...done: 1478 cells were recovered, 9456 free now.
 
 (memq 101 '(100 101 102))
  => (101 102)
 
+gc...done: 798 cells were recovered, 9470 free now.
+
 (memv 101 '(100 101 102))
  => (101 102)
 
-gc...done: 9424 cells were recovered.
+gc...done: 793 cells were recovered, 9479 free now.
+
