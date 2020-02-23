@@ -1649,7 +1649,7 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
 
    if (sc->gc_verbose) {
       char msg[80];
-      snprintf(msg, 80, "done: %ld cells were recovered, %ld free now.\n", (sc->fcells - prev), sc->fcells);
+      snprintf(msg, 80, "done: %ld cells were recovered (%ld), %ld free now.\n", (sc->fcells - prev), (long)((sizeof(struct cell))*(sc->fcells - prev)), sc->fcells);
       putstr(sc, msg);
    }
 }
