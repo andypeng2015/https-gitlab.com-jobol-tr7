@@ -109,6 +109,13 @@ extern "C" {
 #endif
 
 /*****************************************************************************/
+/* basic tools */
+
+#define p2i(t)            ((intptr_t)(t))
+#define i2p(i)            ((void*)(intptr_t)(i))
+
+/*****************************************************************************/
+/* defining tr7_t type */
 
 #define TYPE_TR7_ORIGIN  1
 #define TYPE_TR7_INTPTR  2      /* weak but goal at the end */
@@ -124,48 +131,61 @@ extern "C" {
    typedef cell_t tr7_t;
 #endif
 
+#define i2tr7(i)          ((tr7_t)i2p(i))
+#define tr7eq(a,b)        ((a) == (b))
+
 /*****************************************************************************/
 /* kinding tr7 */
 
 #define TR7_WIDTH_KIND     3    /* bit count for mask of kinds */
 #define TR7_MASK_KIND      0x07 /* mask for the kinds */
-#define TR7_MASK_INT       0x03 /* mask for integers */
-#define TR7_MASK_PTR       0x02 /* mask for pointers */
 
-#define TR7_KIND_INT       0x00 /* any integers */
-#define TR7_KIND_EINT      0x00 /* even integers */
+#define TR7_KIND_PAIR      0x00 /* pair */
 #define TR7_KIND_SPECIAL   0x01 /* specials */
-#define TR7_KIND_PAIR      0x02 /* pair */
-#define TR7_KIND_DOUBLE    0x03 /* doubles */
-#define TR7_KIND_OINT      0x04 /* odd integers */
+#define TR7_KIND_CELL      0x02 /* a cell kinds */
+#define TR7_KIND_EINT      0x03 /* even integers */
+#define TR7_KIND_REAL      0x04 /* real */
 #define TR7_KIND_CHAR      0x05 /* char */
 #define TR7_KIND_RESERVED  0x06 /* ? */
-#define TR7_KIND_CELL      0x07 /* a cell kinds */
-
-/*****************************************************************************/
-
-#define i2tr7(i)          ((tr7_t)(intptr_t)(i))
-#define p2i(t)            ((intptr_t)(t))
-#define poftr7(t)         ((void*)(p2i(t)&~(intptr_t)TR7_MASK_KIND))
+#define TR7_KIND_OINT      0x07 /* odd integers */
 
 #define tr7_kind(t)       (p2i(t) & TR7_MASK_KIND)
-#define tr7_value(t)      (p2i(t) >> TR7_WIDTH_KIND)
-#define tr7_make(v,k)     i2tr7(((intptr_t)(v) << TR7_WIDTH_KIND) | (intptr_t)(k))
-#define tr7_is_kind(t,k)  (tr7_kind(t) == k)
-#define tr7_is_ptr(t)     ((p2i(t) & TR7_MASK_PTR) != 0)
-#define tr7_is_int(t)     ((p2i(t) & TR7_MASK_INT) == TR7_KIND_INT)
-#define tr7_is_pair(t)    tr7_is_kind(t, TR7_KIND_PAIR)
-#define tr7_is_char(t)    tr7_is_kind(t, TR7_KIND_CHAR)
-#define tr7_is_cell(t)    tr7_is_kind(t, TR7_KIND_CELL)
+#define tr7_value_sh(t)   (p2i(t) >> TR7_WIDTH_KIND)
+#define tr7_value_eq(t)   (p2i(t) & ~(intptr_t)TR7_MASK_KIND)
+#define tr7_make_sh(v,k)  i2tr7(((intptr_t)(v) << TR7_WIDTH_KIND) | (intptr_t)(k))
+#define tr7_make_eq(v,k)  i2tr7((intptr_t)(v) | (intptr_t)(k))
 
-#define tr7ofkind(p,k)    i2tr7(p2i(p) | (k))
-#define tr7ofcell(p)      tr7ofkind(p, TR7_KIND_CELL)
-#define celloftr7(t)      ((struct cell*)poftr7(t))
-#define tr7eq(a,b)        ((a) == (b))
+#define tr7_is_kind(t,k)  (tr7_kind(t) == (k))
 
 /*****************************************************************************/
-/* very special values                                                       */
-/* structure: xx...xxx0VBkkk, where V=value, B=bool?, kkk=kind                */
+/* kind group of: pointers */
+
+#define TR7_MASK_PTR       0x01 /* mask for pointers */
+#define TR7_PTR            0x00 /* masked value for pointers */
+
+#define tr7_is_ptr(t)     ((p2i(t) & TR7_MASK_PTR) == TR7_PTR)
+#define tr7_ptr_value(t)  ((void*)tr7_value_eq(t))
+
+/*****************************************************************************/
+/* kind group of: integers */
+
+#define TR7_WIDTH_INT      2
+#define TR7_MASK_INT       0x03 /* mask for integers */
+#define TR7_INT            0x03 /* masked value for integers */
+
+#define tr7_is_int(t)     ((p2i(t) & TR7_MASK_INT) == TR7_INT)
+#define tr7_int_value(t)  (p2i(t) >> TR7_WIDTH_INT)
+#define tr7_make_int(v)   tr7_make_eq((v) << TR7_WIDTH_INT, TR7_INT)
+
+/*****************************************************************************/
+/* kind group of: characters */
+
+#define tr7_is_char(t)    tr7_is_kind(t, TR7_KIND_CHAR)
+#define tr7_char_value(v) tr7_value_sh(v)
+#define tr7_make_char(v)  tr7_make_sh(v, TR7_KIND_CHAR)
+
+/*****************************************************************************/
+/* kind group of: very special: nil, true, false, eof */
 
 #define TR7_MASK_VERYSPE  (0x38 | TR7_MASK_KIND)
 #define TR7_WIDTH_VERYSPE (3 + TR7_WIDTH_KIND)
@@ -195,10 +215,24 @@ extern "C" {
 #define tr7_is_eof(t)     (tr7_is_EOF(t))
 
 /*****************************************************************************/
+/* kind group of: proc */
 
 #define TR7_MASK_PROC     TR7_MASK_VERYSPE
 #define TR7_WIDTH_PROC    TR7_WIDTH_VERYSPE
 #define TR7_PROC          (0x20 | TR7_KIND_SPECIAL)
+
+#define tr7_is_proc(t)    ((p2i(t) & TR7_MASK_PROC) == TR7_PROC)
+#define tr7_proc_value(t) (p2i(t) >> TR7_WIDTH_PROC)
+#define tr7_make_proc(v)  tr7_make_eq((v) << TR7_WIDTH_PROC, TR7_PROC)
+
+/*****************************************************************************/
+
+#define tr7_is_pair(t)    tr7_is_kind(t, TR7_KIND_PAIR)
+#define tr7_is_cell(t)    tr7_is_kind(t, TR7_KIND_CELL)
+
+#define tr7ofcell(p)      tr7_make_eq(p, TR7_KIND_CELL)
+#define celloftr7(t)      ((struct cell*)tr7_ptr_value(t))
+#define pairoftr7(t)      ((struct cell*)tr7_ptr_value(t))
 
 /*****************************************************************************/
 

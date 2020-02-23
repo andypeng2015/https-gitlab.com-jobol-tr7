@@ -185,7 +185,7 @@ static int is_zero_double(double x);
 INTERFACE tr7_t mk_integer(scheme * sc, long num)
 {
    /* TODO shift to long integer if overflow */
-   return tr7_make(num, TR7_KIND_INT);
+   return tr7_make_int(num);
 }
 
 INTERFACE tr7_t mk_real(scheme * sc, double n)
@@ -213,7 +213,7 @@ INTERFACE INLINE int is_number(tr7_t t)
    switch(tr7_kind(t)) {
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
-   case TR7_KIND_DOUBLE:
+   case TR7_KIND_REAL:
       return 1;
    case TR7_KIND_CELL:
       return type(t) == T_NUMBER;
@@ -249,11 +249,11 @@ INLINE num nvalue(tr7_t t)
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
       n.is_fixnum = 1;
-      n.value.ivalue = (long)tr7_value(t);
+      n.value.ivalue = (long)tr7_int_value(t);
       break;
-   case TR7_KIND_DOUBLE:
+   case TR7_KIND_REAL:
       n.is_fixnum = 0;
-      n.value.rvalue = *(double*)poftr7(t);
+      n.value.rvalue = *(double*)tr7_ptr_value(t);
       break;
    case TR7_KIND_CELL:
       return celloftr7(t)->_object._number;
@@ -623,7 +623,7 @@ INTERFACE INLINE int is_character(tr7_t p)
 
 INTERFACE int charvalue(tr7_t p)
 {
-   return (int)tr7_value(p);
+   return (int)tr7_char_value(p);
 }
 
 /*****************************************************************************/
@@ -684,18 +684,18 @@ INTERFACE INLINE char *syntaxname(tr7_t p)
 
 /*****************************************************************************/
 
-#define procnum(t)       ((enum scheme_opcodes)(p2i(t) >> TR7_WIDTH_PROC))
+#define procnum(t)       ((enum scheme_opcodes)tr7_proc_value(t))
 
 
 INTERFACE INLINE int is_proc(tr7_t t)
 {
-   return ((p2i(t) & TR7_MASK_PROC) == TR7_PROC);
+   return tr7_is_proc(t);
 }
 
 
 static tr7_t mk_proc(scheme * sc, enum scheme_opcodes op)
 {
-   return i2tr7((((int)op) << TR7_WIDTH_PROC) | TR7_PROC);
+   return tr7_make_proc((int)op);
 }
 
 static const char *procname(tr7_t x);
@@ -1251,7 +1251,7 @@ tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 
 INTERFACE tr7_t mk_character(int c)
 {
-   return tr7_make(c, TR7_KIND_CHAR);
+   return tr7_make_char(c);
 }
 
 /* allocate name to string area */
