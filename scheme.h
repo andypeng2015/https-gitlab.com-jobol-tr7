@@ -165,6 +165,7 @@ extern "C" {
 
 #define tr7_is_ptr(t)     ((p2i(t) & TR7_MASK_PTR) == TR7_PTR)
 #define tr7_ptr_value(t)  ((void*)tr7_value_eq(t))
+#define tr7_make_ptr(p,k) tr7_make_eq(p,k)
 
 /*****************************************************************************/
 /* kind group of: integers */
@@ -226,13 +227,28 @@ extern "C" {
 #define tr7_make_proc(v)  tr7_make_eq((v) << TR7_WIDTH_PROC, TR7_PROC)
 
 /*****************************************************************************/
+/* kind group of: pair */
 
 #define tr7_is_pair(t)    tr7_is_kind(t, TR7_KIND_PAIR)
-#define tr7_is_cell(t)    tr7_is_kind(t, TR7_KIND_CELL)
+#if TR7_KIND_PAIR
+#define tr7_pair_value(t) ((struct cell*)tr7_ptr_value(t))
+#define tr7_make_pair(p)  tr7_make_ptr(p,TR7_KIND_PAIR)
+#else
+#define tr7_pair_value(t) ((struct cell*)(t))
+#define tr7_make_pair(p)  ((tr7_t)(p))
+#endif
 
-#define tr7ofcell(p)      tr7_make_eq(p, TR7_KIND_CELL)
+/*****************************************************************************/
+/* kind group of: cell */
+
+#define tr7_is_cell(t)    tr7_is_kind(t, TR7_KIND_CELL)
+#define tr7_cell_value(t) ((struct cell*)tr7_ptr_value(t))
+#define tr7_make_cell(p)  tr7_make_ptr(p,TR7_KIND_CELL)
+
+/*
+*/
+#define tr7ofcell(p)      tr7_make_ptr(p,TR7_KIND_CELL)
 #define celloftr7(t)      ((struct cell*)tr7_ptr_value(t))
-#define pairoftr7(t)      ((struct cell*)tr7_ptr_value(t))
 
 /*****************************************************************************/
 
@@ -270,7 +286,7 @@ extern "C" {
 
    typedef tr7_t(*foreign_func) (scheme *, tr7_t);
 
-   tr7_t _cons(scheme * sc, tr7_t a, tr7_t b, int immutable);
+   tr7_t _cons(scheme * sc, tr7_t a, tr7_t b);
    tr7_t mk_integer(scheme * sc, long num);
    tr7_t mk_real(scheme * sc, double num);
    tr7_t mk_symbol(scheme * sc, const char *name);

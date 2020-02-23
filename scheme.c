@@ -114,12 +114,12 @@ enum scheme_types {
    T_STRING = 1,
    T_NUMBER = 2,
    T_SYMBOL = 3,
-   T_PROC = 4,
+//   T_PROC = 4,
    T_PAIR = 5,
    T_CLOSURE = 6,
    T_CONTINUATION = 7,
    T_FOREIGN = 8,
-   T_CHARACTER = 9,
+//   T_CHARACTER = 9,
    T_PORT = 10,
    T_VECTOR = 11,
    T_MACRO = 12,
@@ -504,10 +504,11 @@ static int is_zero_double(double x)
 }
 
 /*****************************************************************************/
-#define cellcar(c)       ((c)->_object.cons.car)
-#define cellcdr(c)       ((c)->_object.cons.cdr)
-#define car(p)           cellcar(celloftr7(p))
-#define cdr(p)           cellcdr(celloftr7(p))
+#define paircar(c)       ((c)->_object.cons.car)
+#define paircdr(c)       ((c)->_object.cons.cdr)
+#define car(p)           paircar(celloftr7(p))
+#define cdr(p)           paircdr(celloftr7(p))
+
 INTERFACE tr7_t pair_car(tr7_t p)
 {
    return car(p);
@@ -528,11 +529,27 @@ INTERFACE tr7_t set_cdr(tr7_t p, tr7_t q)
    return cdr(p) = q;
 }
 
+INTERFACE INLINE int is_pair(tr7_t p)
+{
+   return tr7_is_ptr(p) && (type(p) == T_PAIR);
+}
+
+/* get new cons cell */
+tr7_t _cons(scheme * sc, tr7_t a, tr7_t b)
+{
+   cell_t x = get_cell(sc, a, b);
+
+   cellflag(x) = T_PAIR;
+   paircar(x) = a;
+   paircdr(x) = b;
+   return tr7ofcell(x);
+}
+
 /*****************************************************************************/
 
 INTERFACE INLINE int is_string(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_STRING);
+   return tr7_is_cell(p) && (type(p) == T_STRING);
 }
 
 #define cell_strvalue(c)   ((c)->_object._string._svalue)
@@ -555,7 +572,7 @@ INTERFACE static int is_list(tr7_t p);
 
 INTERFACE INLINE int is_vector(tr7_t p)
 {
-   return tr7_is_ptr(p) && cell_is_vector(celloftr7(p));
+   return tr7_is_cell(p) && cell_is_vector(celloftr7(p));
 }
 
 INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
@@ -564,8 +581,6 @@ INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
    int num = ivalue(vec) / 2 + ivalue(vec) % 2;
    for (i = 0; i < num; i++) {
       tr7_t x = tr7ofcell(celloftr7(vec) + i + 1);
-      typeflag(x) = T_PAIR;
-      setimmutable(x);
       car(x) = obj;
       cdr(x) = obj;
    }
@@ -629,7 +644,7 @@ INTERFACE int charvalue(tr7_t p)
 /*****************************************************************************/
 INTERFACE INLINE int is_port(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_PORT);
+   return tr7_is_cell(p) && (type(p) == T_PORT);
 }
 
 #define cellportof(p) ((p)->_object._port)
@@ -645,15 +660,9 @@ INTERFACE INLINE int is_outport(tr7_t p)
 }
 
 /*****************************************************************************/
-INTERFACE INLINE int is_pair(tr7_t p)
-{
-   return tr7_is_ptr(p) && (type(p) == T_PAIR);
-}
-
-/*****************************************************************************/
 INTERFACE INLINE int is_symbol(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_SYMBOL);
+   return tr7_is_cell(p) && (type(p) == T_SYMBOL);
 }
 
 INTERFACE INLINE char *symname(tr7_t p)
@@ -674,7 +683,7 @@ SCHEME_EXPORT INLINE int hasprop(tr7_t p)
 /*****************************************************************************/
 INTERFACE INLINE int is_syntax(tr7_t p)
 {
-   return tr7_is_ptr(p) && (typeflag(p) & T_SYNTAX);
+   return tr7_is_cell(p) && (typeflag(p) & T_SYNTAX);
 }
 
 INTERFACE INLINE char *syntaxname(tr7_t p)
@@ -703,13 +712,13 @@ static const char *procname(tr7_t x);
 /*****************************************************************************/
 INTERFACE INLINE int is_foreign(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_FOREIGN);
+   return tr7_is_cell(p) && (type(p) == T_FOREIGN);
 }
 
 /*****************************************************************************/
 INTERFACE INLINE int is_closure(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_CLOSURE);
+   return tr7_is_cell(p) && (type(p) == T_CLOSURE);
 }
 
 INTERFACE INLINE tr7_t closure_code(tr7_t p)
@@ -725,29 +734,29 @@ INTERFACE INLINE tr7_t closure_env(tr7_t p)
 /*****************************************************************************/
 INTERFACE INLINE int is_macro(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_MACRO);
+   return tr7_is_cell(p) && (type(p) == T_MACRO);
 }
 
 /*****************************************************************************/
 INTERFACE INLINE int is_continuation(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_CONTINUATION);
+   return tr7_is_cell(p) && (type(p) == T_CONTINUATION);
 }
 
-#define cell_cont_dump(p)     cellcdr(p)
+#define cell_cont_dump(p)     paircdr(p)
 #define cont_dump(p)          cdr(p)
 
 /*****************************************************************************/
 /* To do: promise should be forced ONCE only */
 INTERFACE INLINE int is_promise(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_PROMISE);
+   return tr7_is_cell(p) && (type(p) == T_PROMISE);
 }
 
 /*****************************************************************************/
 INTERFACE INLINE int is_environment(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_ENVIRONMENT);
+   return tr7_is_cell(p) && (type(p) == T_ENVIRONMENT);
 }
 
 #define setenvironment(p)    typeflag(p) = T_ENVIRONMENT
@@ -758,15 +767,16 @@ INTERFACE INLINE int is_environment(tr7_t p)
 #define clratom(c)       cellflag(p) &= CLRATOM
 
 /*****************************************************************************/
-INTERFACE INLINE int is_immutable(tr7_t p)
+INTERFACE INLINE int is_immutable(tr7_t t)
 {
-   return tr7_is_ptr(p) && (typeflag(p) & T_IMMUTABLE);
+   return tr7_is_cell(t) && (typeflag(t) & T_IMMUTABLE);
 }
 
 /*#define setimmutable(p)  typeflag(p) |= T_IMMUTABLE*/
-INTERFACE INLINE void setimmutable(tr7_t p)
+INTERFACE INLINE void setimmutable(tr7_t t)
 {
-   typeflag(p) |= T_IMMUTABLE;
+   if (tr7_is_cell(t))
+      typeflag(t) |= T_IMMUTABLE;
 }
 
 /*****************************************************************************/
@@ -1132,9 +1142,9 @@ static void push_recent_alloc(scheme * sc, tr7_t recent)
 fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
          cell_t holder = get_cell_x(sc, recent, tr7_NIL);
          cellflag(holder) = T_PAIR | T_IMMUTABLE;
-         cellcar(holder) = recent;
-         cellcdr(holder) = cellcar(sc->sink);
-         cellcar(sc->sink) = tr7ofcell(holder);
+         paircar(holder) = recent;
+         paircdr(holder) = paircar(sc->sink);
+         paircar(sc->sink) = tr7ofcell(holder);
       }
    }
 }
@@ -1147,8 +1157,8 @@ static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
       think they are garbage. */
    /* Tentatively record it as a pair so gc understands it. */
    cellflag(cell) = T_PAIR;
-   cellcar(cell) = a;
-   cellcdr(cell) = b;
+   paircar(cell) = a;
+   paircdr(cell) = b;
    push_recent_alloc(sc, tr7ofcell(cell));
    return cell;
 }
@@ -1156,25 +1166,11 @@ static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
 static INLINE void ok_to_freely_gc(scheme * sc)
 {
    sc->recent_count = 0;
-   cellcar(sc->sink) = tr7_NIL;
+   paircar(sc->sink) = tr7_NIL;
 }
 
 
 /* Medium level cell allocation */
-
-/* get new cons cell */
-tr7_t _cons(scheme * sc, tr7_t a, tr7_t b, int immutable)
-{
-   cell_t x = get_cell(sc, a, b);
-
-   cellflag(x) = T_PAIR;
-   if (immutable) {
-      setimmutable(tr7ofcell(x));
-   }
-   cellcar(x) = a;
-   cellcdr(x) = b;
-   return tr7ofcell(x);
-}
 
 /* ========== oblist implementation  ========== */
 
@@ -1191,12 +1187,11 @@ static tr7_t oblist_add_by_name(scheme * sc, const char *name)
    tr7_t x;
    int location;
 
-   x = immutable_cons(sc, mk_string(sc, name), tr7_NIL);
+   x = cons(sc, mk_string(sc, name), tr7_NIL);
    typeflag(x) = T_SYMBOL;
-   setimmutable(car(x));
 
    location = hash_fn(name, vectorlength(sc->oblist));
-   set_vector_elem(sc->oblist, location, immutable_cons(sc, x, vector_elem(sc->oblist, location)));
+   set_vector_elem(sc->oblist, location, cons(sc, x, vector_elem(sc->oblist, location)));
    return x;
 }
 
@@ -1542,16 +1537,16 @@ E2:
       goto E6;
 
    /* E4: down car */
-   a = cellcar(p);
+   a = paircar(p);
    if (tr7_is_ptr(a)) {
       setatom(p);               /* a note that we have moved car */
-      cellcar(p) = tr7ofcell(t);
+      paircar(p) = tr7ofcell(t);
       t = p;
       goto E2;
    }
- E5:a = cellcdr(p);            /* down cdr */
+ E5:a = paircdr(p);            /* down cdr */
    if (tr7_is_ptr(a)) {
-      cellcdr(p) = tr7ofcell(t);
+      paircdr(p) = tr7ofcell(t);
       t = p;
       goto E2;
    }
@@ -1562,13 +1557,13 @@ E2:
    p = t;
    if (is_atom(p)) {
       clratom(p);
-      t = celloftr7(cellcar(p));
-      cellcar(p) = a;
+      t = celloftr7(paircar(p));
+      paircar(p) = a;
       goto E5;
    }
    else {
-      t = celloftr7(cellcdr(p));
-      cellcdr(p) = a;
+      t = celloftr7(paircdr(p));
+      paircdr(p) = a;
       goto E6;
    }
 }
@@ -1611,7 +1606,7 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
    i = sc->recent_count;
    while (i)
       mark(sc, sc->recents[--i]);
-   mark(sc, cellcar(sc->sink));
+   mark(sc, paircar(sc->sink));
    /* Mark any older stuff above nested C calls */
    mark(sc, sc->c_nest);
 
@@ -2458,8 +2453,8 @@ static tr7_t mk_closure(scheme * sc, tr7_t c, tr7_t e)
    cell_t x = get_cell(sc, c, e);
 
    cellflag(x) = T_CLOSURE;
-   cellcar(x) = c;
-   cellcdr(x) = e;
+   paircar(x) = c;
+   paircdr(x) = e;
    return tr7ofcell(x);
 }
 
@@ -2615,21 +2610,21 @@ static void new_frame_in_env(scheme * sc, tr7_t old_env)
       new_frame = tr7_NIL;
    }
 
-   sc->envir = immutable_cons(sc, new_frame, old_env);
+   sc->envir = cons(sc, new_frame, old_env);
    setenvironment(sc->envir);
 }
 
 static INLINE void new_slot_spec_in_env(scheme * sc, tr7_t env, tr7_t variable, tr7_t value)
 {
-   tr7_t slot = immutable_cons(sc, variable, value);
+   tr7_t slot = cons(sc, variable, value);
 
    if (is_vector(car(env))) {
       int location = hash_fn(symname(variable), vectorlength(car(env)));
 
-      set_vector_elem(car(env), location, immutable_cons(sc, slot, vector_elem(car(env), location)));
+      set_vector_elem(car(env), location, cons(sc, slot, vector_elem(car(env), location)));
    }
    else {
-      car(env) = immutable_cons(sc, slot, car(env));
+      car(env) = cons(sc, slot, car(env));
    }
 }
 
@@ -2714,7 +2709,6 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
          sc->code = tr7_NIL;
       }
       sc->code = cons(sc, mk_string(sc, str), sc->code);
-      setimmutable(car(sc->code));
       sc->code = cons(sc, slot_value_in_env(x), sc->code);
       sc->op = (int) OP_EVAL;
       return tr7_TRUE;
@@ -2728,7 +2722,6 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
       sc->args = tr7_NIL;
    }
    sc->args = cons(sc, mk_string(sc, str), sc->args);
-   setimmutable(car(sc->args));
    sc->op = (int) OP_ERR0;
    return tr7_TRUE;
 }
@@ -4971,7 +4964,7 @@ INTERFACE static tr7_t s_cons(scheme * sc, tr7_t a, tr7_t b)
 
 INTERFACE static tr7_t s_immutable_cons(scheme * sc, tr7_t a, tr7_t b)
 {
-   return immutable_cons(sc, a, b);
+   return cons(sc, a, b);
 }
 
 static struct scheme_interface vtbl = {
@@ -5083,8 +5076,8 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->last_cell_seg = -1;
    sc->sink = &sc->_sink;
    cellflag(sc->sink) = T_PAIR;
-   cellcar(sc->sink) = tr7_NIL;
-   cellcdr(sc->sink) = tr7_NIL;
+   paircar(sc->sink) = tr7_NIL;
+   paircdr(sc->sink) = tr7_NIL;
    sc->fcells = 0;
    sc->no_memory = 0;
    sc->inport = tr7_NIL;

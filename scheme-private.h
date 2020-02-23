@@ -183,8 +183,7 @@ extern "C" {
    };
 
 
-#define cons(sc,a,b) _cons(sc,a,b,0)
-#define immutable_cons(sc,a,b) _cons(sc,a,b,1)
+#define cons(sc,a,b) _cons(sc,a,b)
 
    int is_string(tr7_t p);
    char *string_value(tr7_t p);
