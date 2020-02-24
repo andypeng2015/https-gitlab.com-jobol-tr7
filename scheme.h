@@ -227,6 +227,13 @@ extern "C" {
 #define tr7_make_proc(v)  tr7_make_eq((v) << TR7_WIDTH_PROC, TR7_PROC)
 
 /*****************************************************************************/
+/* kind group of: real */
+
+#define tr7_is_real(t)    tr7_is_kind(t, TR7_KIND_REAL)
+#define tr7_real_value(t) ((struct cell*)tr7_ptr_value(t))
+#define tr7_make_real(p)  tr7_make_ptr(p,TR7_KIND_REAL)
+
+/*****************************************************************************/
 /* kind group of: pair */
 
 #define tr7_is_pair(t)    tr7_is_kind(t, TR7_KIND_PAIR)

@@ -193,9 +193,8 @@ INTERFACE tr7_t mk_real(scheme * sc, double n)
    cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
    cellflag(x) = (T_NUMBER | T_ATOM);
-   cell_rvalue_unchecked(x) = n;
-   cell_set_num_real(x);
-   return tr7ofcell(x);
+   x->_object._number.value.rvalue = n;
+   return tr7_make_real(x);
 }
 
 static tr7_t mk_number(scheme * sc, num n)
@@ -215,8 +214,6 @@ INTERFACE INLINE int is_number(tr7_t t)
    case TR7_KIND_OINT:
    case TR7_KIND_REAL:
       return 1;
-   case TR7_KIND_CELL:
-      return type(t) == T_NUMBER;
    default:
       return 0;
    }
@@ -224,22 +221,26 @@ INTERFACE INLINE int is_number(tr7_t t)
 
 static INLINE int num_is_integer(tr7_t t)
 {
-   return tr7_is_int(t) || (
-      tr7_is_cell(t) && type(t) == T_NUMBER && celloftr7(t)->_object._number.is_fixnum);
+   return tr7_is_int(t);
 }
 
-INTERFACE INLINE int is_integer(tr7_t p)
+INTERFACE INLINE int is_integer(tr7_t t)
 {
-   if (!is_number(p))
-      return 0;
-   if (num_is_integer(p) || (double) ivalue(p) == rvalue(p))
+   double x;
+   switch(tr7_kind(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
       return 1;
-   return 0;
+   case TR7_KIND_REAL:
+      return fabs(modf(tr7_real_value(t)->_object._number.value.rvalue, &x)) == 0.0;
+   default:
+      return 0;
+   }
 }
 
-INTERFACE INLINE int is_real(tr7_t p)
+INTERFACE INLINE int is_real(tr7_t t)
 {
-   return is_number(p) && (!celloftr7(p)->_object._number.is_fixnum);
+   return tr7_is_real(t);
 }
 
 INLINE num nvalue(tr7_t t)
@@ -253,10 +254,10 @@ INLINE num nvalue(tr7_t t)
       break;
    case TR7_KIND_REAL:
       n.is_fixnum = 0;
-      n.value.rvalue = *(double*)tr7_ptr_value(t);
+      n.value.rvalue = tr7_real_value(t)->_object._number.value.rvalue;
       break;
-   case TR7_KIND_CELL:
-      return celloftr7(t)->_object._number;
+   default:
+      break;
    }
    return n;
 }
@@ -504,10 +505,10 @@ static int is_zero_double(double x)
 }
 
 /*****************************************************************************/
-#define paircar(c)       ((c)->_object.cons.car)
-#define paircdr(c)       ((c)->_object.cons.cdr)
-#define car(p)           paircar(celloftr7(p))
-#define cdr(p)           paircdr(celloftr7(p))
+#define cellcar(c)       ((c)->_object.cons.car)
+#define cellcdr(c)       ((c)->_object.cons.cdr)
+#define car(p)           cellcar(celloftr7(p))
+#define cdr(p)           cellcdr(celloftr7(p))
 
 INTERFACE tr7_t pair_car(tr7_t p)
 {
@@ -540,8 +541,8 @@ tr7_t _cons(scheme * sc, tr7_t a, tr7_t b)
    cell_t x = get_cell(sc, a, b);
 
    cellflag(x) = T_PAIR;
-   paircar(x) = a;
-   paircdr(x) = b;
+   cellcar(x) = a;
+   cellcdr(x) = b;
    return tr7ofcell(x);
 }
 
@@ -578,7 +579,7 @@ INTERFACE INLINE int is_vector(tr7_t p)
 INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
 {
    int i;
-   int num = ivalue(vec) / 2 + ivalue(vec) % 2;
+   int num = vectorlength(vec) / 2 + vectorlength(vec) % 2;
    for (i = 0; i < num; i++) {
       tr7_t x = tr7ofcell(celloftr7(vec) + i + 1);
       car(x) = obj;
@@ -743,7 +744,7 @@ INTERFACE INLINE int is_continuation(tr7_t p)
    return tr7_is_cell(p) && (type(p) == T_CONTINUATION);
 }
 
-#define cell_cont_dump(p)     paircdr(p)
+#define cell_cont_dump(p)     cellcdr(p)
 #define cont_dump(p)          cdr(p)
 
 /*****************************************************************************/
@@ -762,9 +763,9 @@ INTERFACE INLINE int is_environment(tr7_t p)
 #define setenvironment(p)    typeflag(p) = T_ENVIRONMENT
 
 /*****************************************************************************/
-#define is_atom(c)       (cellflag(p) & T_ATOM)
-#define setatom(c)       cellflag(p) |= T_ATOM
-#define clratom(c)       cellflag(p) &= CLRATOM
+#define is_atom(c)       (cellflag(c) & T_ATOM)
+#define setatom(c)       cellflag(c) |= T_ATOM
+#define clratom(c)       cellflag(c) &= CLRATOM
 
 /*****************************************************************************/
 INTERFACE INLINE int is_immutable(tr7_t t)
@@ -1142,9 +1143,9 @@ static void push_recent_alloc(scheme * sc, tr7_t recent)
 fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
          cell_t holder = get_cell_x(sc, recent, tr7_NIL);
          cellflag(holder) = T_PAIR | T_IMMUTABLE;
-         paircar(holder) = recent;
-         paircdr(holder) = paircar(sc->sink);
-         paircar(sc->sink) = tr7ofcell(holder);
+         cellcar(holder) = recent;
+         cellcdr(holder) = cellcar(sc->sink);
+         cellcar(sc->sink) = tr7ofcell(holder);
       }
    }
 }
@@ -1157,8 +1158,8 @@ static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
       think they are garbage. */
    /* Tentatively record it as a pair so gc understands it. */
    cellflag(cell) = T_PAIR;
-   paircar(cell) = a;
-   paircdr(cell) = b;
+   cellcar(cell) = a;
+   cellcdr(cell) = b;
    push_recent_alloc(sc, tr7ofcell(cell));
    return cell;
 }
@@ -1166,7 +1167,7 @@ static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
 static INLINE void ok_to_freely_gc(scheme * sc)
 {
    sc->recent_count = 0;
-   paircar(sc->sink) = tr7_NIL;
+   cellcar(sc->sink) = tr7_NIL;
 }
 
 
@@ -1496,6 +1497,29 @@ static void finalize_cell(scheme * sc, cell_t a)
    }
 }
 
+static int setmarked(scheme * sc, cell_t c, int count)
+{
+   struct memseg *ms;
+   int i;
+   int j;
+
+   for (i = sc->last_cell_seg; i >= 0; i--) {
+      ms = sc->segments[i];
+      if (ms->cells <= c && c < &ms->cells[ms->count]) {
+         i = (int)(c - ms->cells);
+         if (ms->marked[i >> 5] & (((uint32_t)1) << (i & 31)))
+            return 1;
+         j = i + count;
+         while(i < j) { /* TODO: improve me */
+            ms->marked[i >> 5] |= ((uint32_t)1) << (i & 31);
+            i++;
+         }
+         return 0;
+      }
+   }
+   return 0;
+}
+
 /*--
  *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
  *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
@@ -1503,67 +1527,66 @@ static void finalize_cell(scheme * sc, cell_t a)
  */
 static void mark(scheme * sc, tr7_t a)
 {
-   cell_t t, p;
-   struct memseg *ms;
-   int i;
+   cell_t c;
+   tr7_t t, x;
 
    /* acts only on pointers */
    if (!tr7_is_ptr(a))
       return;
 
-   t = 0;
+   t = tr7_NIL;
 E2:
-   p = celloftr7(a);
-   for (i = sc->last_cell_seg; i >= 0; i--) {
-      ms = sc->segments[i];
-      if (ms->cells <= p && p < &ms->cells[ms->count]) {
-         i = (int)(p - ms->cells);
-         if (ms->marked[i >> 5] & (((uint32_t)1) << (i & 31)))
-            goto E6;
-         ms->marked[i >> 5] |= ((uint32_t)1) << (i & 31);
-         break;
-      }
-   }
+   c = celloftr7(a);
+   if (setmarked(sc, c, 1))
+      goto E6;
 
-   if (cell_is_vector(p)) {
+   if (cell_is_vector(c)) {
       int i;
-      int num = cellvectorlength(p) / 2 + cellvectorlength(p) % 2;
+      int num = cellvectorlength(c) / 2 + cellvectorlength(c) % 2;
       for (i = 0; i < num; i++) {
          /* Vector cells will be treated like ordinary cells */
-         mark(sc, tr7ofcell(p + 1 + i));
+         mark(sc, tr7ofcell(c + 1 + i));
       }
    }
-   if (is_atom(p))
+   if (is_atom(c))
       goto E6;
 
    /* E4: down car */
-   a = paircar(p);
-   if (tr7_is_ptr(a)) {
-      setatom(p);               /* a note that we have moved car */
-      paircar(p) = tr7ofcell(t);
-      t = p;
+   x = cellcar(c);
+   if (tr7_is_ptr(x)) {
+      setatom(c);               /* a note that we have moved car */
+      cellcar(c) = t;
+      t = a;
+      a = x;
       goto E2;
    }
- E5:a = paircdr(p);            /* down cdr */
-   if (tr7_is_ptr(a)) {
-      paircdr(p) = tr7ofcell(t);
-      t = p;
+ E5:
+   x = cellcdr(c);            /* down cdr */
+   if (tr7_is_ptr(x)) {
+      cellcdr(c) = t;
+      t = a;
+      a = x;
       goto E2;
    }
+
  E6:                           /* up.  Undo the link switching from steps E4 and E5. */
-   if (!t)
+   if (is_nil(t))
       return;
-   a = tr7ofcell(p);
-   p = t;
-   if (is_atom(p)) {
-      clratom(p);
-      t = celloftr7(paircar(p));
-      paircar(p) = a;
+
+   c = celloftr7(t);
+   if (is_atom(c)) {
+      clratom(c);
+      x = cellcar(c);
+      cellcar(c) = a;
+      a = t;
+      t = x;
       goto E5;
    }
    else {
-      t = celloftr7(paircdr(p));
-      paircdr(p) = a;
+      x = cellcdr(c);
+      cellcdr(c) = a;
+      a = t;
+      t = x;
       goto E6;
    }
 }
@@ -1606,7 +1629,7 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
    i = sc->recent_count;
    while (i)
       mark(sc, sc->recents[--i]);
-   mark(sc, paircar(sc->sink));
+   mark(sc, cellcar(sc->sink));
    /* Mark any older stuff above nested C calls */
    mark(sc, sc->c_nest);
 
@@ -2453,8 +2476,8 @@ static tr7_t mk_closure(scheme * sc, tr7_t c, tr7_t e)
    cell_t x = get_cell(sc, c, e);
 
    cellflag(x) = T_CLOSURE;
-   paircar(x) = c;
-   paircdr(x) = e;
+   cellcar(x) = c;
+   cellcdr(x) = e;
    return tr7ofcell(x);
 }
 
@@ -5076,8 +5099,8 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->last_cell_seg = -1;
    sc->sink = &sc->_sink;
    cellflag(sc->sink) = T_PAIR;
-   paircar(sc->sink) = tr7_NIL;
-   paircdr(sc->sink) = tr7_NIL;
+   cellcar(sc->sink) = tr7_NIL;
+   cellcdr(sc->sink) = tr7_NIL;
    sc->fcells = 0;
    sc->no_memory = 0;
    sc->inport = tr7_NIL;
