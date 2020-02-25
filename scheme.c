@@ -2712,7 +2712,7 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
 #if USE_ERROR_HOOK
    x = find_slot_in_env(sc->envir, hdl, 1);
    if (!is_nil(x)) {
-      if (!tr7eq(a, tr7_make_cell(0))) {
+      if (!is_nil(a)) {
          sc->code = cons(sc, cons(sc, sc->QUOTE, cons(sc, (a), tr7_NIL)), tr7_NIL);
       }
       else {
@@ -2725,7 +2725,7 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
    }
 #endif
 
-   if (!tr7eq(a, tr7_make_cell(0))) {
+   if (!is_nil(a)) {
       sc->args = cons(sc, (a), tr7_NIL);
    }
    else {
@@ -2737,7 +2737,7 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
 }
 
 #define Error_1(sc,s, a) return _Error_1(sc,s,a)
-#define _Error_0(sc,s)   _Error_1(sc,s,tr7_make_cell(0))
+#define _Error_0(sc,s)   _Error_1(sc,s,tr7_NIL)
 #define Error_0(sc,s)    return _Error_0(sc,s)
 
 /* Too small to turn into function */
@@ -3298,27 +3298,28 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
 
    case OP_COND1:              /* cond */
       if (is_true(sc->value)) {
-         if (is_nil((sc->code = cdar(sc->code)))) {
+         x = sc->code = cdar(sc->code);
+         if (is_nil(x)) {
             s_return(sc, sc->value);
          }
-         if (tr7eq(sc->code, tr7_make_cell(0))
-             || tr7eq(car(sc->code), sc->FEED_TO)) {
-            if (!is_pair(cdr(sc->code))) {
+         if (tr7eq(car(x), sc->FEED_TO)) {
+            if (!is_pair(cdr(x))) {
                Error_0(sc, "syntax error in cond");
             }
-            x = cons(sc, sc->QUOTE, cons(sc, sc->value, tr7_NIL));
-            sc->code = cons(sc, cadr(sc->code), cons(sc, x, tr7_NIL));
+            y = cons(sc, sc->QUOTE, cons(sc, sc->value, tr7_NIL));
+            sc->code = cons(sc, cadr(x), cons(sc, y, tr7_NIL));
             s_goto(sc, OP_EVAL);
          }
          s_goto(sc, OP_BEGIN);
       }
       else {
-         if (is_nil((sc->code = cdr(sc->code)))) {
+         x = sc->code = cdr(sc->code);
+         if (is_nil(x)) {
             s_return(sc, tr7_NIL);
          }
          else {
-            s_save(sc, OP_COND1, tr7_NIL, sc->code);
-            sc->code = caar(sc->code);
+            s_save(sc, OP_COND1, tr7_NIL, x);
+            sc->code = caar(x);
             s_goto(sc, OP_EVAL);
          }
       }
