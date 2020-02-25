@@ -111,8 +111,9 @@ static char *strlwr(char *s)
 #endif
 
 enum scheme_types {
+   T_NONE = 0,
    T_STRING = 1,
-   T_NUMBER = 2,
+//   T_NUMBER = 2,
    T_SYMBOL = 3,
 //   T_PROC = 4,
    T_PAIR = 5,
@@ -192,7 +193,7 @@ INTERFACE tr7_t mk_real(scheme * sc, double n)
 {
    cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
-   cellflag(x) = (T_NUMBER | T_ATOM);
+   cellflag(x) = (T_NONE | T_ATOM);
    x->_object._number.value.rvalue = n;
    return tr7_make_real(x);
 }
