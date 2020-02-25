@@ -252,11 +252,6 @@ extern "C" {
 #define tr7_cell_value(t) ((struct cell*)tr7_ptr_value(t))
 #define tr7_make_cell(p)  tr7_make_ptr(p,TR7_KIND_CELL)
 
-/*
-*/
-#define tr7ofcell(p)      tr7_make_ptr(p,TR7_KIND_CELL)
-#define celloftr7(t)      ((struct cell*)tr7_ptr_value(t))
-
 /*****************************************************************************/
 
 /* num, for generic arithmetic */

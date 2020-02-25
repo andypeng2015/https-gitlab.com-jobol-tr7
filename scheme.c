@@ -544,7 +544,7 @@ tr7_t _cons(scheme * sc, tr7_t a, tr7_t b)
    cellflag(x) = T_PAIR;
    cellcar(x) = a;
    cellcdr(x) = b;
-   return tr7ofcell(x);
+   return tr7_make_cell(x);
 }
 
 /*****************************************************************************/
@@ -579,36 +579,36 @@ INTERFACE INLINE int is_vector(tr7_t p)
 
 INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
 {
-   int i;
-   int num = (vectorlength(vec) + 1) / 2;
+   cell_t x = tr7_cell_value(vec);
+   int i = cellvectorlength(x);
+   int num = (i + 1) / 2;
    for (i = 1; i <= num; i++) {
-      tr7_t x = tr7ofcell(tr7_cell_value(vec) + i);
-      car(x) = obj;
-      cdr(x) = obj;
+      cellcar(&x[i]) = obj;
+      cellcdr(&x[i]) = obj;
    }
 }
 
 INTERFACE static tr7_t vector_elem(tr7_t vec, int ielem)
 {
    int n = ielem / 2;
-   tr7_t x = tr7ofcell(tr7_cell_value(vec) + n + 1);
+   cell_t x = tr7_cell_value(vec) + n + 1;
    if (ielem % 2 == 0) {
-      return car(x);
+      return cellcar(x);
    }
    else {
-      return cdr(x);
+      return cellcdr(x);
    }
 }
 
 INTERFACE static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
 {
    int n = ielem / 2;
-   tr7_t x = tr7ofcell(tr7_cell_value(vec) + n + 1);
+   cell_t x = tr7_cell_value(vec) + n + 1;
    if (ielem % 2 == 0) {
-      return car(x) = a;
+      return cellcar(x) = a;
    }
    else {
-      return cdr(x) = a;
+      return cellcdr(x) = a;
    }
 }
 
@@ -616,14 +616,14 @@ static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
 {
    cell_t cells = get_consecutive_cells(sc, len / 2 + len % 2 + 1);
    if (sc->no_memory) {
-      return tr7ofcell(sc->sink);
+      return tr7_make_cell(sc->sink);
    }
    /* Record it as a vector so that gc understands it. */
    cellflag(cells) = (T_VECTOR | T_ATOM);
    cellvectorlength(cells) = len;
-   fill_vector(tr7ofcell(cells), init);
-   push_recent_alloc(sc, tr7ofcell(cells));
-   return tr7ofcell(cells);
+   fill_vector(tr7_make_cell(cells), init);
+   push_recent_alloc(sc, tr7_make_cell(cells));
+   return tr7_make_cell(cells);
 }
 
 INTERFACE static tr7_t mk_vector(scheme * sc, int len)
@@ -1146,7 +1146,7 @@ fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
          cellflag(holder) = T_PAIR | T_IMMUTABLE;
          cellcar(holder) = recent;
          cellcdr(holder) = cellcar(sc->sink);
-         cellcar(sc->sink) = tr7ofcell(holder);
+         cellcar(sc->sink) = tr7_make_cell(holder);
       }
    }
 }
@@ -1161,7 +1161,7 @@ static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
    cellflag(cell) = T_PAIR;
    cellcar(cell) = a;
    cellcdr(cell) = b;
-   push_recent_alloc(sc, tr7ofcell(cell));
+   push_recent_alloc(sc, tr7_make_cell(cell));
    return cell;
 }
 
@@ -1234,7 +1234,7 @@ static tr7_t mk_port(scheme * sc, port * p)
 
    cellflag(x) = T_PORT | T_ATOM;
    cellportof(x) = p;
-   return tr7ofcell(x);
+   return tr7_make_cell(x);
 }
 
 tr7_t mk_foreign_func(scheme * sc, foreign_func f)
@@ -1243,7 +1243,7 @@ tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 
    cellflag(x) = (T_FOREIGN | T_ATOM);
    x->_object._ff = f;
-   return tr7ofcell(x);
+   return tr7_make_cell(x);
 }
 
 INTERFACE tr7_t mk_character(int c)
@@ -1283,7 +1283,7 @@ INTERFACE tr7_t mk_counted_string(scheme * sc, const char *str, int len)
    cellflag(x) = (T_STRING | T_ATOM);
    cell_strvalue(x) = store_string(sc, len, str, 0);
    cell_strlength(x) = len;
-   return tr7ofcell(x);
+   return tr7_make_cell(x);
 }
 
 INTERFACE tr7_t mk_empty_string(scheme * sc, int len, char fill)
@@ -1292,7 +1292,7 @@ INTERFACE tr7_t mk_empty_string(scheme * sc, int len, char fill)
    cellflag(x) = (T_STRING | T_ATOM);
    cell_strvalue(x) = store_string(sc, len, 0, fill);
    cell_strlength(x) = len;
-   return tr7ofcell(x);
+   return tr7_make_cell(x);
 }
 
 /* get new symbol */
@@ -1487,12 +1487,12 @@ static tr7_t mk_sharp_const(scheme * sc, char *name)
 
 static void finalize_cell(scheme * sc, cell_t a)
 {
-   if (is_string(tr7ofcell(a))) {
+   if (is_string(tr7_make_cell(a))) {
       sc->free(cell_strvalue(a));
    }
-   else if (is_port(tr7ofcell(a))) {
+   else if (is_port(tr7_make_cell(a))) {
       if (cellportof(a)->kind & port_file && cellportof(a)->rep.stdio.closeit) {
-         port_close(sc, tr7ofcell(a), port_input | port_output);
+         port_close(sc, tr7_make_cell(a), port_input | port_output);
       }
       sc->free(cellportof(a));
    }
@@ -2480,7 +2480,7 @@ static tr7_t mk_closure(scheme * sc, tr7_t c, tr7_t e)
    cellflag(x) = T_CLOSURE;
    cellcar(x) = c;
    cellcdr(x) = e;
-   return tr7ofcell(x);
+   return tr7_make_cell(x);
 }
 
 /* make continuation. */
@@ -2490,7 +2490,7 @@ static tr7_t mk_continuation(scheme * sc, tr7_t d)
 
    cellflag(x) = T_CONTINUATION;
    cell_cont_dump(x) = d;
-   return tr7ofcell(x);
+   return tr7_make_cell(x);
 }
 
 static tr7_t list_star(scheme * sc, tr7_t d)
@@ -2727,7 +2727,7 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
 #if USE_ERROR_HOOK
    x = find_slot_in_env(sc->envir, hdl, 1);
    if (!is_nil(x)) {
-      if (!tr7eq(a, tr7ofcell(0))) {
+      if (!tr7eq(a, tr7_make_cell(0))) {
          sc->code = cons(sc, cons(sc, sc->QUOTE, cons(sc, (a), tr7_NIL)), tr7_NIL);
       }
       else {
@@ -2740,7 +2740,7 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
    }
 #endif
 
-   if (!tr7eq(a, tr7ofcell(0))) {
+   if (!tr7eq(a, tr7_make_cell(0))) {
       sc->args = cons(sc, (a), tr7_NIL);
    }
    else {
@@ -2752,7 +2752,7 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
 }
 
 #define Error_1(sc,s, a) return _Error_1(sc,s,a)
-#define _Error_0(sc,s)   _Error_1(sc,s,tr7ofcell(0))
+#define _Error_0(sc,s)   _Error_1(sc,s,tr7_make_cell(0))
 #define Error_0(sc,s)    return _Error_0(sc,s)
 
 /* Too small to turn into function */
@@ -3316,7 +3316,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
          if (is_nil((sc->code = cdar(sc->code)))) {
             s_return(sc, sc->value);
          }
-         if (tr7eq(sc->code, tr7ofcell(0))
+         if (tr7eq(sc->code, tr7_make_cell(0))
              || tr7eq(car(sc->code), sc->FEED_TO)) {
             if (!is_pair(cdr(sc->code))) {
                Error_0(sc, "syntax error in cond");
@@ -3928,7 +3928,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
          }
          vec = mk_vector(sc, len);
          if (sc->no_memory) {
-            s_return(sc, tr7ofcell(sc->sink));
+            s_return(sc, tr7_make_cell(sc->sink));
          }
          for (x = sc->args, i = 0; is_pair(x); x = cdr(x), i++) {
             set_vector_elem(vec, i, car(x));
@@ -3948,7 +3948,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
          }
          vec = mk_vector(sc, len);
          if (sc->no_memory) {
-            s_return(sc, tr7ofcell(sc->sink));
+            s_return(sc, tr7_make_cell(sc->sink));
          }
          if (!is_nil(fill)) {
             fill_vector(vec, fill);
