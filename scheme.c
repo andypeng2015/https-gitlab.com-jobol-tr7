@@ -2565,40 +2565,18 @@ static tr7_t revappend(scheme * sc, tr7_t a, tr7_t b)
 /* equivalence of atoms */
 int eqv(tr7_t a, tr7_t b)
 {
+   if (tr7eq(a, b))
+      return 1;
+
    if (is_string(a)) {
       if (is_string(b))
          return (strvalue(a) == strvalue(b));
-      else
-         return (0);
    }
    else if (is_number(a)) {
-      if (is_number(b)) {
-         if (num_is_integer(a) == num_is_integer(b))
-            return num_eq(nvalue(a), nvalue(b));
-      }
-      return (0);
+      if (is_number(b))
+         return num_eq(nvalue(a), nvalue(b)); /*TODO: optimize for reals */
    }
-   else if (is_character(a)) {
-      if (is_character(b))
-         return charvalue(a) == charvalue(b);
-      else
-         return (0);
-   }
-   else if (is_port(a)) {
-      if (is_port(b))
-         return tr7eq(a, b);
-      else
-         return (0);
-   }
-   else if (is_proc(a)) {
-      if (is_proc(b))
-         return procnum(a) == procnum(b);
-      else
-         return (0);
-   }
-   else {
-      return tr7eq(a, b);
-   }
+   return 0;
 }
 
 /* true or false value macro */
