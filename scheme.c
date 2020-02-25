@@ -511,6 +511,34 @@ static int is_zero_double(double x)
 #define car(p)           cellcar(tr7_cell_value(p))
 #define cdr(p)           cellcdr(tr7_cell_value(p))
 
+#define caar(p)          car(car(p))
+#define cadr(p)          car(cdr(p))
+#define cdar(p)          cdr(car(p))
+#define cddr(p)          cdr(cdr(p))
+#define cadar(p)         car(cdr(car(p)))
+#define caddr(p)         car(cdr(cdr(p)))
+#define cdaar(p)         cdr(car(car(p)))
+#define cadaar(p)        car(cdr(car(car(p))))
+#define cadddr(p)        car(cdr(cdr(cdr(p))))
+#define cddddr(p)        cdr(cdr(cdr(cdr(p))))
+
+#define cons3(sc,a,b,c)            cons(sc,a,cons(sc,b,c))
+#define cons4(sc,a,b,c,d)          cons(sc,a,cons3(sc,b,c,d))
+#define cons5(sc,a,b,c,d,e)        cons(sc,a,cons4(sc,b,c,d,e))
+#define cons6(sc,a,b,c,d,e,f)      cons(sc,a,cons5(sc,b,c,d,e,f))
+#define cons7(sc,a,b,c,d,e,f,g)    cons(sc,a,cons6(sc,b,c,d,e,f,g))
+#define cons8(sc,a,b,c,d,e,f,g,h)  cons(sc,a,cons7(sc,b,c,d,e,f,g,h))
+
+#define list1(sc,a)                cons(sc,a,tr7_NIL)
+#define list2(sc,a,b)              cons3(sc,a,b,tr7_NIL)
+#define list3(sc,a,b,c)            cons4(sc,a,b,c,tr7_NIL)
+#define list4(sc,a,b,c,d)          cons5(sc,a,b,c,d,tr7_NIL)
+#define list5(sc,a,b,c,d,e)        cons6(sc,a,b,c,d,e,tr7_NIL)
+#define list6(sc,a,b,c,d,e,f)      cons7(sc,a,b,c,d,e,f,tr7_NIL)
+#define list7(sc,a,b,c,d,e,f,g)    cons8(sc,a,b,c,d,e,f,g,tr7_NIL)
+
+/*****************************************************************************/
+
 INTERFACE tr7_t pair_car(tr7_t p)
 {
    return car(p);
@@ -808,18 +836,6 @@ INTERFACE INLINE void setimmutable(tr7_t t)
    if (tr7_is_cell(t))
       typeflag(t) |= T_IMMUTABLE;
 }
-
-/*****************************************************************************/
-#define caar(p)          car(car(p))
-#define cadr(p)          car(cdr(p))
-#define cdar(p)          cdr(car(p))
-#define cddr(p)          cdr(cdr(p))
-#define cadar(p)         car(cdr(car(p)))
-#define caddr(p)         car(cdr(cdr(p)))
-#define cdaar(p)         cdr(car(car(p)))
-#define cadaar(p)        car(cdr(car(car(p))))
-#define cadddr(p)        car(cdr(cdr(cdr(p))))
-#define cddddr(p)        cdr(cdr(cdr(cdr(p))))
 
 /*****************************************************************************/
 static INLINE int Cisalpha(int c)
@@ -1372,7 +1388,7 @@ static tr7_t mk_atom(scheme * sc, char *q)
 #if USE_COLON_HOOK
    if ((p = strstr(q, "::")) != 0) {
       *p = 0;
-      return cons(sc, sc->COLON_HOOK, cons(sc, cons(sc, sc->QUOTE, cons(sc, mk_atom(sc, p + 2), tr7_NIL)), cons(sc, mk_symbol(sc, strlwr(q)), tr7_NIL)));
+      return list3(sc, sc->COLON_HOOK, list2(sc, sc->QUOTE, mk_atom(sc, p + 2)), mk_symbol(sc, strlwr(q)));
    }
 #endif
 
@@ -2721,7 +2737,8 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
    x = find_slot_in_env(sc->envir, hdl, 1);
    if (!is_nil(x)) {
       if (!is_nil(a)) {
-         sc->code = cons(sc, cons(sc, sc->QUOTE, cons(sc, (a), tr7_NIL)), tr7_NIL);
+         /*sc->code = cons(sc, cons(sc, sc->QUOTE, cons(sc, (a), tr7_NIL)), tr7_NIL);*/
+         sc->code = list1(sc, list2(sc, sc->QUOTE, (a)));
       }
       else {
          sc->code = tr7_NIL;
@@ -2769,22 +2786,31 @@ static void dump_stack_free(scheme * sc)
 
 static tr7_t _s_return(scheme * sc, tr7_t a)
 {
-   sc->value = (a);
-   if (is_nil(sc->dump))
+   /* TODO: create a type */
+   tr7_t d = sc->dump;
+   sc->value = a;
+   if (is_nil(d))
       return tr7_NIL;
-   sc->op = ivalue(car(sc->dump));
-   sc->args = cadr(sc->dump);
-   sc->envir = caddr(sc->dump);
-   sc->code = cadddr(sc->dump);
-   sc->dump = cddddr(sc->dump);
+   sc->op = ivalue(car(d));
+   d = cdr(d);
+   sc->args = car(d);
+   d = cdr(d);
+   sc->envir = car(d);
+   d = cdr(d);
+   sc->code = car(d);
+   d = cdr(d);
+   sc->dump = d;
    return tr7_TRUE;
 }
 
 static void s_save(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code)
 {
-   sc->dump = cons(sc, sc->envir, cons(sc, (code), sc->dump));
-   sc->dump = cons(sc, (args), sc->dump);
-   sc->dump = cons(sc, mk_integer(sc, (long) (op)), sc->dump);
+   sc->dump = cons5(sc,
+                   mk_integer(sc, (long)op),
+                   args,
+                   sc->envir,
+                   code,
+                   sc->dump);
 }
 
 static INLINE void dump_stack_mark(scheme * sc)
@@ -3100,7 +3126,8 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
 
       if (is_pair(car(sc->code))) {
          x = caar(sc->code);
-         sc->code = cons(sc, sc->LAMBDA, cons(sc, cdar(sc->code), cdr(sc->code)));
+         /* sc->code = cons(sc, sc->LAMBDA, cons(sc, cdar(sc->code), cdr(sc->code))); */
+         sc->code = cons3(sc, sc->LAMBDA, cdar(sc->code), cdr(sc->code));
       }
       else {
          x = car(sc->code);
@@ -3314,8 +3341,10 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
             if (!is_pair(cdr(x))) {
                Error_0(sc, "syntax error in cond");
             }
-            y = cons(sc, sc->QUOTE, cons(sc, sc->value, tr7_NIL));
-            sc->code = cons(sc, cadr(x), cons(sc, y, tr7_NIL));
+            /*y = cons(sc, sc->QUOTE, cons(sc, sc->value, tr7_NIL));
+            sc->code = cons(sc, cadr(x), cons(sc, y, tr7_NIL));*/
+            y = list2(sc, sc->QUOTE, sc->value);
+            sc->code = list2(sc, cadr(x), y);
             s_goto(sc, OP_EVAL);
          }
          s_goto(sc, OP_BEGIN);
@@ -3391,7 +3420,8 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
    case OP_MACRO0:             /* macro */
       if (is_pair(car(sc->code))) {
          x = caar(sc->code);
-         sc->code = cons(sc, sc->LAMBDA, cons(sc, cdar(sc->code), cdr(sc->code)));
+         /*sc->code = cons(sc, sc->LAMBDA, cons(sc, cdar(sc->code), cdr(sc->code)));*/
+         sc->code = cons3(sc, sc->LAMBDA, cdar(sc->code), cdr(sc->code));
       }
       else {
          x = car(sc->code);
@@ -4553,19 +4583,25 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_RDQUOTE:
-      s_return(sc, cons(sc, sc->QUOTE, cons(sc, sc->value, tr7_NIL)));
+      /*s_return(sc, cons(sc, sc->QUOTE, cons(sc, sc->value, tr7_NIL)));*/
+      s_return(sc, list2(sc, sc->QUOTE, sc->value));
 
    case OP_RDQQUOTE:
-      s_return(sc, cons(sc, sc->QQUOTE, cons(sc, sc->value, tr7_NIL)));
+      /*s_return(sc, cons(sc, sc->QQUOTE, cons(sc, sc->value, tr7_NIL)));*/
+      s_return(sc, list2(sc, sc->QQUOTE, sc->value));
 
    case OP_RDQQUOTEVEC:
-      s_return(sc, cons(sc, mk_symbol(sc, "apply"), cons(sc, mk_symbol(sc, "vector"), cons(sc, cons(sc, sc->QQUOTE, cons(sc, sc->value, tr7_NIL)), tr7_NIL))));
+      /*s_return(sc, cons(sc, mk_symbol(sc, "apply"), cons(sc, mk_symbol(sc, "vector"), cons(sc, cons(sc, sc->QQUOTE, cons(sc, sc->value, tr7_NIL)), tr7_NIL))));*/
+      s_return(sc, list3(sc, mk_symbol(sc, "apply"), mk_symbol(sc, "vector"),
+            list2(sc, sc->QQUOTE, sc->value)));
 
    case OP_RDUNQUOTE:
-      s_return(sc, cons(sc, sc->UNQUOTE, cons(sc, sc->value, tr7_NIL)));
+      /*s_return(sc, cons(sc, sc->UNQUOTE, cons(sc, sc->value, tr7_NIL)));*/
+      s_return(sc, list2(sc, sc->UNQUOTE, sc->value));
 
    case OP_RDUQTSP:
-      s_return(sc, cons(sc, sc->UNQUOTESP, cons(sc, sc->value, tr7_NIL)));
+      /*s_return(sc, cons(sc, sc->UNQUOTESP, cons(sc, sc->value, tr7_NIL)));*/
+      s_return(sc, list2(sc, sc->UNQUOTESP, sc->value));
 
    case OP_RDVEC:
       /*sc->code=cons(sc,mk_proc(sc,OP_VECTOR),sc->value);
