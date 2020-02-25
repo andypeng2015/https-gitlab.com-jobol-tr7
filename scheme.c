@@ -579,9 +579,9 @@ INTERFACE INLINE int is_vector(tr7_t p)
 INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
 {
    int i;
-   int num = vectorlength(vec) / 2 + vectorlength(vec) % 2;
-   for (i = 0; i < num; i++) {
-      tr7_t x = tr7ofcell(celloftr7(vec) + i + 1);
+   int num = (vectorlength(vec) + 1) / 2;
+   for (i = 1; i <= num; i++) {
+      tr7_t x = tr7ofcell(celloftr7(vec) + i);
       car(x) = obj;
       cdr(x) = obj;
    }
@@ -1541,11 +1541,12 @@ E2:
       goto E6;
 
    if (cell_is_vector(c)) {
-      int i;
-      int num = cellvectorlength(c) / 2 + cellvectorlength(c) % 2;
-      for (i = 0; i < num; i++) {
-         /* Vector cells will be treated like ordinary cells */
-         mark(sc, tr7ofcell(c + 1 + i));
+      int i = cellvectorlength(c);
+      int num = (i + 1) / 2;
+      setmarked(sc, c + 1, num);
+      for (i = 1; i <= num; i++) {
+         mark(sc, cellcar(&c[i]));
+         mark(sc, cellcdr(&c[i]));
       }
    }
    if (is_atom(c))
@@ -3955,14 +3956,14 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_VECLEN:             /* vector-length */
-      s_return(sc, mk_integer(sc, ivalue(car(sc->args))));
+      s_return(sc, mk_integer(sc, vectorlength(car(sc->args))));
 
    case OP_VECREF:{            /* vector-ref */
          int index;
 
          index = ivalue(cadr(sc->args));
 
-         if (index >= ivalue(car(sc->args))) {
+         if (index >= vectorlength(car(sc->args))) {
             Error_1(sc, "vector-ref: out of bounds:", cadr(sc->args));
          }
 
@@ -3977,7 +3978,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
          }
 
          index = ivalue(cadr(sc->args));
-         if (index >= ivalue(car(sc->args))) {
+         if (index >= vectorlength(car(sc->args))) {
             Error_1(sc, "vector-set!: out of bounds:", cadr(sc->args));
          }
 
