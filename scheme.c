@@ -146,9 +146,9 @@ enum scheme_types {
 
 /* macros for cell operations */
 #define cellflag(c)      ((c)->_flag)
-#define typeflag(p)      cellflag(celloftr7(p))
+#define typeflag(p)      cellflag(tr7_cell_value(p))
 #define celltype(c)      (cellflag(c)&T_MASKTYPE)
-#define type(p)          celltype(celloftr7(p))
+#define type(p)          celltype(tr7_cell_value(p))
 
 /*****************************************************************************/
 
@@ -508,8 +508,8 @@ static int is_zero_double(double x)
 /*****************************************************************************/
 #define cellcar(c)       ((c)->_object.cons.car)
 #define cellcdr(c)       ((c)->_object.cons.cdr)
-#define car(p)           cellcar(celloftr7(p))
-#define cdr(p)           cellcdr(celloftr7(p))
+#define car(p)           cellcar(tr7_cell_value(p))
+#define cdr(p)           cellcdr(tr7_cell_value(p))
 
 INTERFACE tr7_t pair_car(tr7_t p)
 {
@@ -556,8 +556,8 @@ INTERFACE INLINE int is_string(tr7_t p)
 
 #define cell_strvalue(c)   ((c)->_object._string._svalue)
 #define cell_strlength(c)  ((c)->_object._string._length)
-#define strvalue(p)        cell_strvalue(celloftr7(p))
-#define strlength(p)       cell_strlength(celloftr7(p))
+#define strvalue(p)        cell_strvalue(tr7_cell_value(p))
+#define strlength(p)       cell_strlength(tr7_cell_value(p))
 INTERFACE INLINE char *string_value(tr7_t p)
 {
    return strvalue(p);
@@ -569,12 +569,12 @@ INTERFACE static int is_list(tr7_t p);
 
 /*****************************************************************************/
 #define cellvectorlength(c)   ((c)->_object._number.value.ivalue)
-#define vectorlength(t)       cellvectorlength(celloftr7(t))
+#define vectorlength(t)       cellvectorlength(tr7_cell_value(t))
 #define cell_is_vector(c)     (celltype(c)==T_VECTOR)
 
 INTERFACE INLINE int is_vector(tr7_t p)
 {
-   return tr7_is_cell(p) && cell_is_vector(celloftr7(p));
+   return tr7_is_cell(p) && cell_is_vector(tr7_cell_value(p));
 }
 
 INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
@@ -582,7 +582,7 @@ INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
    int i;
    int num = (vectorlength(vec) + 1) / 2;
    for (i = 1; i <= num; i++) {
-      tr7_t x = tr7ofcell(celloftr7(vec) + i);
+      tr7_t x = tr7ofcell(tr7_cell_value(vec) + i);
       car(x) = obj;
       cdr(x) = obj;
    }
@@ -591,7 +591,7 @@ INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
 INTERFACE static tr7_t vector_elem(tr7_t vec, int ielem)
 {
    int n = ielem / 2;
-   tr7_t x = tr7ofcell(celloftr7(vec) + n + 1);
+   tr7_t x = tr7ofcell(tr7_cell_value(vec) + n + 1);
    if (ielem % 2 == 0) {
       return car(x);
    }
@@ -603,7 +603,7 @@ INTERFACE static tr7_t vector_elem(tr7_t vec, int ielem)
 INTERFACE static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
 {
    int n = ielem / 2;
-   tr7_t x = tr7ofcell(celloftr7(vec) + n + 1);
+   tr7_t x = tr7ofcell(tr7_cell_value(vec) + n + 1);
    if (ielem % 2 == 0) {
       return car(x) = a;
    }
@@ -650,7 +650,7 @@ INTERFACE INLINE int is_port(tr7_t p)
 }
 
 #define cellportof(p) ((p)->_object._port)
-#define portof(p)     cellportof(celloftr7(p))
+#define portof(p)     cellportof(tr7_cell_value(p))
 INTERFACE INLINE int is_inport(tr7_t p)
 {
    return is_port(p) && portof(p)->kind & port_input;
@@ -1537,7 +1537,7 @@ static void mark(scheme * sc, tr7_t a)
 
    t = tr7_NIL;
 E2:
-   c = celloftr7(a);
+   c = tr7_cell_value(a);
    if (setmarked(sc, c, 1))
       goto E6;
 
@@ -1575,7 +1575,7 @@ E2:
    if (is_nil(t))
       return;
 
-   c = celloftr7(t);
+   c = tr7_cell_value(t);
    if (is_atom(c)) {
       clratom(c);
       x = cellcar(c);
@@ -3013,7 +3013,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       else if (is_foreign(sc->code)) {
          /* Keep nested calls from GC'ing the arglist */
          push_recent_alloc(sc, sc->args);
-         x = celloftr7(sc->code)->_object._ff(sc, sc->args);
+         x = tr7_cell_value(sc->code)->_object._ff(sc, sc->args);
          s_return(sc, x);
       }
       else if (is_closure(sc->code) || is_macro(sc->code)
@@ -4119,7 +4119,7 @@ static tr7_t opexe_4(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
-      memcpy(celloftr7(sc->code), celloftr7(sc->value), sizeof(struct cell));
+      memcpy(tr7_cell_value(sc->code), tr7_cell_value(sc->value), sizeof(struct cell));
       s_return(sc, sc->value);
 
    case OP_WRITE:              /* write */
