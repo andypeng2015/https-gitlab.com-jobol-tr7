@@ -733,6 +733,17 @@ INTERFACE INLINE tr7_t closure_env(tr7_t p)
    return cdr(p);
 }
 
+/* make closure. c is code. e is environment */
+static tr7_t mk_closure(scheme * sc, tr7_t c, tr7_t e)
+{
+   cell_t x = get_cell(sc, c, e);
+
+   cellflag(x) = T_CLOSURE;
+   cellcar(x) = c;
+   cellcdr(x) = e;
+   return tr7_make_cell(x);
+}
+
 /*****************************************************************************/
 INTERFACE INLINE int is_macro(tr7_t p)
 {
@@ -740,19 +751,36 @@ INTERFACE INLINE int is_macro(tr7_t p)
 }
 
 /*****************************************************************************/
+#define cell_cont_dump(p)     cellcdr(p)
+#define cont_dump(p)          cdr(p)
+
 INTERFACE INLINE int is_continuation(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_CONTINUATION);
 }
 
-#define cell_cont_dump(p)     cellcdr(p)
-#define cont_dump(p)          cdr(p)
+/* make continuation. */
+static tr7_t mk_continuation(scheme * sc, tr7_t d)
+{
+   cell_t x = get_cell(sc, tr7_NIL, d);
+
+   cellflag(x) = T_CONTINUATION;
+   cell_cont_dump(x) = d;
+   return tr7_make_cell(x);
+}
 
 /*****************************************************************************/
 /* To do: promise should be forced ONCE only */
 INTERFACE INLINE int is_promise(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_PROMISE);
+}
+
+static tr7_t mk_promise(scheme * sc)
+{
+      tr7_t x = mk_closure(sc, cons(sc, tr7_NIL, sc->code), sc->envir);
+      typeflag(x) = T_PROMISE;
+      return x;
 }
 
 /*****************************************************************************/
@@ -2472,27 +2500,6 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
 
 /* ========== Routines for Evaluation Cycle ========== */
 
-/* make closure. c is code. e is environment */
-static tr7_t mk_closure(scheme * sc, tr7_t c, tr7_t e)
-{
-   cell_t x = get_cell(sc, c, e);
-
-   cellflag(x) = T_CLOSURE;
-   cellcar(x) = c;
-   cellcdr(x) = e;
-   return tr7_make_cell(x);
-}
-
-/* make continuation. */
-static tr7_t mk_continuation(scheme * sc, tr7_t d)
-{
-   cell_t x = get_cell(sc, tr7_NIL, d);
-
-   cellflag(x) = T_CONTINUATION;
-   cell_cont_dump(x) = d;
-   return tr7_make_cell(x);
-}
-
 static tr7_t list_star(scheme * sc, tr7_t d)
 {
    tr7_t p, q;
@@ -3339,8 +3346,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_DELAY:              /* delay */
-      x = mk_closure(sc, cons(sc, tr7_NIL, sc->code), sc->envir);
-      typeflag(x) = T_PROMISE;
+      x = mk_promise(sc);
       s_return(sc, x);
 
    case OP_AND0:               /* and */
@@ -3392,8 +3398,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
 
    case OP_C1STREAM:           /* cons-stream */
       sc->args = sc->value;     /* save sc->value to register sc->args for gc */
-      x = mk_closure(sc, cons(sc, tr7_NIL, sc->code), sc->envir);
-      typeflag(x) = T_PROMISE;
+      x = mk_promise(sc);
       s_return(sc, cons(sc, sc->args, x));
 
    case OP_MACRO0:             /* macro */
