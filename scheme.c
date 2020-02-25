@@ -1559,12 +1559,27 @@ static void mark(scheme * sc, tr7_t a)
    cell_t c;
    tr7_t t, x;
 
-   /* acts only on pointers */
-   if (!tr7_is_ptr(a))
-      return;
-
    t = tr7_NIL;
 E2:
+   /* inspect what to mark */
+   switch(tr7_kind(a)) {
+   case TR7_KIND_PAIR:
+      goto E6;
+   case TR7_KIND_CELL:
+      goto ECELL;
+   case TR7_KIND_REAL:
+      setmarked(sc, tr7_real_value(a), 1);
+      goto E6;
+   case TR7_KIND_RESERVED:
+   case TR7_KIND_SPECIAL:
+   case TR7_KIND_EINT:
+   case TR7_KIND_CHAR:
+   case TR7_KIND_OINT:
+   default:
+      goto E6;
+   }
+
+ECELL:
    c = tr7_cell_value(a);
    if (setmarked(sc, c, 1))
       goto E6;
@@ -1578,22 +1593,12 @@ E2:
          mark(sc, cellcdr(&c[i]));
       }
    }
-   if (is_atom(c))
-      goto E6;
-
-   /* E4: down car */
-   x = cellcar(c);
-   if (tr7_is_ptr(x)) {
+   else if (!is_atom(c)) {
+      /* down car */
       setatom(c);               /* a note that we have moved car */
+      x = cellcar(c);
       cellcar(c) = t;
-      t = a;
-      a = x;
-      goto E2;
-   }
- E5:
-   x = cellcdr(c);            /* down cdr */
-   if (tr7_is_ptr(x)) {
-      cellcdr(c) = t;
+      /* down */
       t = a;
       a = x;
       goto E2;
@@ -1604,21 +1609,24 @@ E2:
       return;
 
    c = tr7_cell_value(t);
-   if (is_atom(c)) {
-      clratom(c);
-      x = cellcar(c);
-      cellcar(c) = a;
-      a = t;
-      t = x;
-      goto E5;
-   }
-   else {
+   if (!is_atom(c)) {
+      /* restore cdr */
       x = cellcdr(c);
       cellcdr(c) = a;
+      /* up */
       a = t;
       t = x;
       goto E6;
    }
+
+   /* restore car and down cdr */
+   clratom(c);
+   x = cellcar(c);
+   cellcar(c) = a;
+   a = cellcdr(c);
+   cellcdr(c) = x;
+
+   goto E2;
 }
 
 /* garbage collection. parameter a, b is marked. */
