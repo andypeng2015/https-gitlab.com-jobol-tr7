@@ -1040,13 +1040,13 @@ static int alloc_cellseg(scheme * sc, int n)
    struct memseg *ms;
 
    for (k = 0; k < n; k++) {
-      if (sc->last_cell_seg >= CELL_NSEGMENT - 1)
+      if (sc->cell_seg_count >= CELL_NSEGMENT)
          return k;
       ms = alloc_memseg(sc, CELL_SEGSIZE);
       if (ms == 0)
          return k;
 
-      i = ++sc->last_cell_seg;
+      i = sc->cell_seg_count++;
       sc->segments[i] = ms;
 
       /* insert new segment in address order */
@@ -1100,8 +1100,9 @@ static cell_t find_consecutive_cells(scheme * sc, int n)
    int c;
    int i;
 
-   i = sc->last_cell_seg;
-   while(i >= 0) {
+   i = sc->cell_seg_count;
+   while(i > 0) {
+      i--;
       ms = sc->segments[i];
       px = &ms->frees;
       while(!cell_is_nil(x = *px)) {
@@ -1120,7 +1121,6 @@ static cell_t find_consecutive_cells(scheme * sc, int n)
          }
          px = &(x->_object._next);
       }
-      i--;
    }
    return CELL_NIL;
 }
@@ -1548,8 +1548,9 @@ static int setmarked(scheme * sc, cell_t c, int count)
    int i;
    int j;
 
-   for (i = sc->last_cell_seg; i >= 0; i--) {
-      ms = sc->segments[i];
+   i = sc->cell_seg_count;
+   while (i > 0) {
+      ms = sc->segments[--i];
       if (ms->cells <= c && c < &ms->cells[ms->count]) {
          i = (int)(c - ms->cells);
          if (ms->marked[i >> 5] & (((uint32_t)1) << (i & 31)))
@@ -1658,8 +1659,9 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
       putstr(sc, "gc...");
    }
 
-   for (i = sc->last_cell_seg; i >= 0; i--) {
-      ms = sc->segments[i];
+   i = sc->cell_seg_count;
+   while (i > 0) {
+      ms = sc->segments[--i];
       nru32 = (ms->count + 31) >> 5; /* ((count + 31) / 32) */
       memset(ms->marked, 0, nru32 << 2); /* nothing marked */   
    }
@@ -1699,8 +1701,9 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
       (which are also kept sorted by address) downwards to build the
       free-list in sorted order.
     */
-   for (i = sc->last_cell_seg; i >= 0; i--) {
-      ms = sc->segments[i];
+   i = sc->cell_seg_count;
+   while (i > 0) {
+      ms = sc->segments[--i];
       x = CELL_NIL;
       j = ms->count;
       while(j) {
@@ -1726,7 +1729,7 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
                 (long)((sizeof(struct cell))*(sc->fcells - prev)),
                 sc->fcells,
                 (long)(sc->fcells * (long)sizeof(struct cell)),
-                (long)((1 + sc->last_cell_seg) * (long)sizeof(struct cell) * CELL_SEGSIZE)
+                (long)(sc->cell_seg_count * (long)sizeof(struct cell) * CELL_SEGSIZE)
           );
       putstr(sc, msg);
    }
@@ -5132,7 +5135,7 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->gensym_cnt = 0;
    sc->malloc = malloc;
    sc->free = free;
-   sc->last_cell_seg = -1;
+   sc->cell_seg_count = 0;
    sc->sink = &sc->_sink;
    cellflag(sc->sink) = T_PAIR;
    cellcar(sc->sink) = tr7_NIL;
@@ -5256,7 +5259,7 @@ void scheme_deinit(scheme * sc)
    sc->gc_verbose = 0;
    gc(sc, tr7_NIL, tr7_NIL);
 
-   for (i = 0; i <= sc->last_cell_seg; i++) {
+   for (i = 0; i < sc->cell_seg_count; i++) {
       sc->free(sc->segments[i]);
    }
 

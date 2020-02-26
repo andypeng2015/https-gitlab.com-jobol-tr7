@@ -98,7 +98,7 @@ extern "C" {
 #ifndef CELL_NSEGMENT
 #define CELL_NSEGMENT   10      /* # of segments for cells */
 #endif
-      int last_cell_seg;
+      int cell_seg_count;
       struct memseg *segments[CELL_NSEGMENT];
       cell_t cell_seg[CELL_NSEGMENT];
       long fcells;              /* # of free cells */
