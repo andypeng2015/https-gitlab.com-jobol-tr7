@@ -98,6 +98,20 @@ static char *strlwr(char *s)
 }
 #endif
 
+static int hash_fn(const char *key, int table_size)
+{
+   unsigned int hashed = 0;
+   const char *c;
+   int bits_per_int = sizeof(unsigned int) * 8;
+
+   for (c = key; *c; c++) {
+      /* letters have about 5 bits in them */
+      hashed = (hashed << 5) | (hashed >> (bits_per_int - 5));
+      hashed ^= *c;
+   }
+   return hashed % table_size;
+}
+
 #ifndef prompt
 #define prompt "tr7> "
 #endif
@@ -151,6 +165,8 @@ enum scheme_types {
 static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b);
 static cell_t get_consecutive_cells(scheme * sc, int n);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
+static tr7_t oblist_find_by_name(scheme * sc, const char *name);
+static tr7_t oblist_add_by_name(scheme * sc, const char *name);
 
 /*****************************************************************************/
 
@@ -524,14 +540,6 @@ static int is_zero_double(double x)
 #define cons7(sc,a,b,c,d,e,f,g)    cons(sc,a,cons6(sc,b,c,d,e,f,g))
 #define cons8(sc,a,b,c,d,e,f,g,h)  cons(sc,a,cons7(sc,b,c,d,e,f,g,h))
 
-#define list1(sc,a)                cons(sc,a,tr7_NIL)
-#define list2(sc,a,b)              cons3(sc,a,b,tr7_NIL)
-#define list3(sc,a,b,c)            cons4(sc,a,b,c,tr7_NIL)
-#define list4(sc,a,b,c,d)          cons5(sc,a,b,c,d,tr7_NIL)
-#define list5(sc,a,b,c,d,e)        cons6(sc,a,b,c,d,e,tr7_NIL)
-#define list6(sc,a,b,c,d,e,f)      cons7(sc,a,b,c,d,e,f,tr7_NIL)
-#define list7(sc,a,b,c,d,e,f,g)    cons8(sc,a,b,c,d,e,f,g,tr7_NIL)
-
 /*****************************************************************************/
 
 INTERFACE tr7_t pair_car(tr7_t p)
@@ -572,6 +580,59 @@ tr7_t _cons(scheme * sc, tr7_t a, tr7_t b)
 
 /*****************************************************************************/
 
+#define list1(sc,a)                cons(sc,a,tr7_NIL)
+#define list2(sc,a,b)              cons3(sc,a,b,tr7_NIL)
+#define list3(sc,a,b,c)            cons4(sc,a,b,c,tr7_NIL)
+#define list4(sc,a,b,c,d)          cons5(sc,a,b,c,d,tr7_NIL)
+#define list5(sc,a,b,c,d,e)        cons6(sc,a,b,c,d,e,tr7_NIL)
+#define list6(sc,a,b,c,d,e,f)      cons7(sc,a,b,c,d,e,f,tr7_NIL)
+#define list7(sc,a,b,c,d,e,f,g)    cons8(sc,a,b,c,d,e,f,g,tr7_NIL)
+
+/* Result is:
+   proper list: length
+   circular list: -1
+   not even a pair: -2
+   dotted list: -2 minus length before dot
+*/
+int list_length(tr7_t a)
+{
+   int i = 0;
+   tr7_t slow, fast;
+
+   slow = fast = a;
+   while (1) {
+      if (tr7_is_nil(fast))
+         return i;
+      if (!is_pair(fast))
+         return -2 - i;
+      fast = cdr(fast);
+      ++i;
+      if (tr7_is_nil(fast))
+         return i;
+      if (!is_pair(fast))
+         return -2 - i;
+      ++i;
+      fast = cdr(fast);
+
+      /* Safe because we would have already returned if `fast'
+         encountered a non-pair. */
+      slow = cdr(slow);
+      if (tr7eq(fast, slow)) {
+         /* the fast tr7_t has looped back around and caught up
+            with the slow tr7_t, hence the structure is circular,
+            not of finite length, and therefore not a list */
+         return -1;
+      }
+   }
+}
+
+static int is_list(tr7_t a)
+{
+   return list_length(a) >= 0;
+}
+
+/*****************************************************************************/
+
 INTERFACE INLINE int is_string(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_STRING);
@@ -586,9 +647,47 @@ INTERFACE INLINE char *string_value(tr7_t p)
    return strvalue(p);
 }
 
-/*****************************************************************************/
+/* allocate name to string area */
+static char *store_string(scheme * sc, int len_str, const char *str, char fill)
+{
+   char *q;
 
-INTERFACE static int is_list(tr7_t p);
+   q = (char *) sc->malloc(len_str + 1);
+   if (q == 0) {
+      sc->no_memory = 1;
+      return sc->strbuff;
+   }
+   if (len_str) {
+      if (str != 0) {
+         memcpy(q, str, len_str);
+      }
+      else {
+         memset(q, fill, len_str);
+      }
+   }
+   q[len_str] = 0;
+   return q;
+}
+
+INTERFACE tr7_t mk_counted_string(scheme * sc, const char *str, int len)
+{
+   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+   cellflag(x) = (T_STRING | T_ATOM);
+   cell_strvalue(x) = store_string(sc, len, str, 0);
+   cell_strlength(x) = len;
+   return tr7_make_cell(x);
+}
+
+INTERFACE tr7_t mk_empty_string(scheme * sc, int len, char fill)
+{
+   return mk_counted_string(sc, 0, 0);
+}
+
+/* get new string */
+INTERFACE tr7_t mk_string(scheme * sc, const char *str)
+{
+   return mk_counted_string(sc, str, strlen(str));
+}
 
 /*****************************************************************************/
 #define cellvectorlength(c)   ((c)->_object._number.value.ivalue)
@@ -666,6 +765,11 @@ INTERFACE int charvalue(tr7_t p)
    return (int)tr7_char_value(p);
 }
 
+INTERFACE tr7_t mk_character(int c)
+{
+   return tr7_make_char(c);
+}
+
 /*****************************************************************************/
 INTERFACE INLINE int is_port(tr7_t p)
 {
@@ -684,6 +788,15 @@ INTERFACE INLINE int is_outport(tr7_t p)
    return is_port(p) && portof(p)->kind & port_output;
 }
 
+static tr7_t mk_port(scheme * sc, port * p)
+{
+   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+
+   cellflag(x) = T_PORT | T_ATOM;
+   cellportof(x) = p;
+   return tr7_make_cell(x);
+}
+
 /*****************************************************************************/
 INTERFACE INLINE int is_symbol(tr7_t p)
 {
@@ -693,6 +806,45 @@ INTERFACE INLINE int is_symbol(tr7_t p)
 INTERFACE INLINE char *symname(tr7_t p)
 {
    return strvalue(car(p));
+}
+
+/* get new symbol */
+INTERFACE tr7_t mk_symbol(scheme * sc, const char *name)
+{
+   tr7_t x;
+
+   /* first check oblist */
+   x = oblist_find_by_name(sc, name);
+   if (!tr7_is_nil(x)) {
+      return (x);
+   }
+   else {
+      x = oblist_add_by_name(sc, name);
+      return (x);
+   }
+}
+
+INTERFACE tr7_t gensym(scheme * sc)
+{
+   tr7_t x;
+   char name[40];
+
+   for (; sc->gensym_cnt < LONG_MAX; sc->gensym_cnt++) {
+      snprintf(name, 40, "gensym-%ld", sc->gensym_cnt);
+
+      /* first check oblist */
+      x = oblist_find_by_name(sc, name);
+
+      if (!tr7_is_nil(x)) {
+         continue;
+      }
+      else {
+         x = oblist_add_by_name(sc, name);
+         return (x);
+      }
+   }
+
+   return tr7_NIL;
 }
 
 /*****************************************************************************/
@@ -738,6 +890,15 @@ static const char *procname(tr7_t x);
 INTERFACE INLINE int is_foreign(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_FOREIGN);
+}
+
+tr7_t mk_foreign_func(scheme * sc, foreign_func f)
+{
+   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+
+   cellflag(x) = (T_FOREIGN | T_ATOM);
+   x->_object._ff = f;
+   return tr7_make_cell(x);
 }
 
 /*****************************************************************************/
@@ -918,7 +1079,6 @@ static int file_push(scheme * sc, const char *fname);
 static void file_pop(scheme * sc);
 static int file_interactive(scheme * sc);
 static INLINE int is_one_of(char *s, int c);
-static long binary_decode(const char *s);
 
 
 static tr7_t mk_number(scheme * sc, num n);
@@ -964,19 +1124,6 @@ static int syntaxnum(tr7_t p);
 static void assign_proc(scheme * sc, enum scheme_opcodes, char *name);
 
 /*****************************************************************************/
-static long binary_decode(const char *s)
-{
-   long x = 0;
-
-   while (*s != 0 && (*s == '1' || *s == '0')) {
-      x <<= 1;
-      x += *s - '0';
-      s++;
-   }
-
-   return x;
-}
-
 /* allocates a memseg of count cells */
 static struct memseg *alloc_memseg(scheme * sc, size_t count)
 {
@@ -1215,7 +1362,6 @@ static INLINE void ok_to_freely_gc(scheme * sc)
 
 /* ========== oblist implementation  ========== */
 
-static int hash_fn(const char *key, int table_size);
 
 static tr7_t oblist_initial_value(scheme * sc)
 {
@@ -1267,110 +1413,17 @@ static tr7_t oblist_all_symbols(scheme * sc)
    return ob_list;
 }
 
-static tr7_t mk_port(scheme * sc, port * p)
+static long binary_decode(const char *s)
 {
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+   long x = 0;
 
-   cellflag(x) = T_PORT | T_ATOM;
-   cellportof(x) = p;
-   return tr7_make_cell(x);
-}
-
-tr7_t mk_foreign_func(scheme * sc, foreign_func f)
-{
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
-
-   cellflag(x) = (T_FOREIGN | T_ATOM);
-   x->_object._ff = f;
-   return tr7_make_cell(x);
-}
-
-INTERFACE tr7_t mk_character(int c)
-{
-   return tr7_make_char(c);
-}
-
-/* allocate name to string area */
-static char *store_string(scheme * sc, int len_str, const char *str, char fill)
-{
-   char *q;
-
-   q = (char *) sc->malloc(len_str + 1);
-   if (q == 0) {
-      sc->no_memory = 1;
-      return sc->strbuff;
-   }
-   if (str != 0) {
-      snprintf(q, len_str + 1, "%s", str);
-   }
-   else {
-      memset(q, fill, len_str);
-      q[len_str] = 0;
-   }
-   return (q);
-}
-
-/* get new string */
-INTERFACE tr7_t mk_string(scheme * sc, const char *str)
-{
-   return mk_counted_string(sc, str, strlen(str));
-}
-
-INTERFACE tr7_t mk_counted_string(scheme * sc, const char *str, int len)
-{
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
-   cellflag(x) = (T_STRING | T_ATOM);
-   cell_strvalue(x) = store_string(sc, len, str, 0);
-   cell_strlength(x) = len;
-   return tr7_make_cell(x);
-}
-
-INTERFACE tr7_t mk_empty_string(scheme * sc, int len, char fill)
-{
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
-   cellflag(x) = (T_STRING | T_ATOM);
-   cell_strvalue(x) = store_string(sc, len, 0, fill);
-   cell_strlength(x) = len;
-   return tr7_make_cell(x);
-}
-
-/* get new symbol */
-INTERFACE tr7_t mk_symbol(scheme * sc, const char *name)
-{
-   tr7_t x;
-
-   /* first check oblist */
-   x = oblist_find_by_name(sc, name);
-   if (!tr7_is_nil(x)) {
-      return (x);
-   }
-   else {
-      x = oblist_add_by_name(sc, name);
-      return (x);
-   }
-}
-
-INTERFACE tr7_t gensym(scheme * sc)
-{
-   tr7_t x;
-   char name[40];
-
-   for (; sc->gensym_cnt < LONG_MAX; sc->gensym_cnt++) {
-      snprintf(name, 40, "gensym-%ld", sc->gensym_cnt);
-
-      /* first check oblist */
-      x = oblist_find_by_name(sc, name);
-
-      if (!tr7_is_nil(x)) {
-         continue;
-      }
-      else {
-         x = oblist_add_by_name(sc, name);
-         return (x);
-      }
+   while (*s != 0 && (*s == '1' || *s == '0')) {
+      x <<= 1;
+      x += *s - '0';
+      s++;
    }
 
-   return tr7_NIL;
+   return x;
 }
 
 /* make symbol or number atom from string */
@@ -2615,20 +2668,6 @@ int eqv(tr7_t a, tr7_t b)
 
 /* ========== Environment implementation  ========== */
 
-static int hash_fn(const char *key, int table_size)
-{
-   unsigned int hashed = 0;
-   const char *c;
-   int bits_per_int = sizeof(unsigned int) * 8;
-
-   for (c = key; *c; c++) {
-      /* letters have about 5 bits in them */
-      hashed = (hashed << 5) | (hashed >> (bits_per_int - 5));
-      hashed ^= *c;
-   }
-   return hashed % table_size;
-}
-
 /*
  * In this implementation, each frame of the environment may be
  * a hash table: a vector of alists hashed by variable name.
@@ -2821,49 +2860,6 @@ static void s_save(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code)
 static INLINE void dump_stack_mark(scheme * sc)
 {
    mark(sc, sc->dump);
-}
-
-static int is_list(tr7_t a)
-{
-   return list_length(a) >= 0;
-}
-
-/* Result is:
-   proper list: length
-   circular list: -1
-   not even a pair: -2
-   dotted list: -2 minus length before dot
-*/
-int list_length(tr7_t a)
-{
-   int i = 0;
-   tr7_t slow, fast;
-
-   slow = fast = a;
-   while (1) {
-      if (tr7_is_nil(fast))
-         return i;
-      if (!is_pair(fast))
-         return -2 - i;
-      fast = cdr(fast);
-      ++i;
-      if (tr7_is_nil(fast))
-         return i;
-      if (!is_pair(fast))
-         return -2 - i;
-      ++i;
-      fast = cdr(fast);
-
-      /* Safe because we would have already returned if `fast'
-         encountered a non-pair. */
-      slow = cdr(slow);
-      if (tr7eq(fast, slow)) {
-         /* the fast tr7_t has looped back around and caught up
-            with the slow tr7_t, hence the structure is circular,
-            not of finite length, and therefore not a list */
-         return -1;
-      }
-   }
 }
 
 #define s_retbool(tf)    s_return(sc,(tf) ? tr7_TRUE : tr7_FALSE)
@@ -3773,6 +3769,11 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
    case OP_STR2SYM:            /* string->symbol */
       s_return(sc, mk_symbol(sc, strvalue(car(sc->args))));
 
+   case OP_SYM2STR:            /* symbol->string */
+      x = mk_string(sc, symname(car(sc->args)));
+      setimmutable(x);
+      s_return(sc, x);
+
    case OP_STR2ATOM:           /* string->atom */  {
          char *s = strvalue(car(sc->args));
          long pf = 0;
@@ -3809,11 +3810,6 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
             }
          }
       }
-
-   case OP_SYM2STR:            /* symbol->string */
-      x = mk_string(sc, symname(car(sc->args)));
-      setimmutable(x);
-      s_return(sc, x);
 
    case OP_ATOM2STR:           /* atom->string */  {
          long pf = 0;
