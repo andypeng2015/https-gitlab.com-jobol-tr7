@@ -607,21 +607,16 @@ int list_length(tr7_t a)
          return -2 - i;
       fast = cdr(fast);
       ++i;
-      if (tr7_is_nil(fast))
-         return i;
-      if (!is_pair(fast))
-         return -2 - i;
-      ++i;
-      fast = cdr(fast);
-
-      /* Safe because we would have already returned if `fast'
-         encountered a non-pair. */
-      slow = cdr(slow);
-      if (tr7eq(fast, slow)) {
-         /* the fast tr7_t has looped back around and caught up
-            with the slow tr7_t, hence the structure is circular,
-            not of finite length, and therefore not a list */
-         return -1;
+      if ((i & 1) == 0) { /* TODO check if using & 3 works */
+         /* Safe because we would have already returned if `fast'
+            encountered a non-pair. */
+         slow = cdr(slow);
+         if (tr7eq(fast, slow)) {
+            /* the fast tr7_t has looped back around and caught up
+               with the slow tr7_t, hence the structure is circular,
+               not of finite length, and therefore not a list */
+            return -1;
+         }
       }
    }
 }
@@ -1412,6 +1407,8 @@ static tr7_t oblist_all_symbols(scheme * sc)
    }
    return ob_list;
 }
+
+/* ========== atoms implementation  ========== */
 
 static long binary_decode(const char *s)
 {
