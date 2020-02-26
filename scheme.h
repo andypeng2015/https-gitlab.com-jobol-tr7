@@ -145,7 +145,7 @@ extern "C" {
 #define TR7_KIND_CELL      0x02 /* a cell kinds */
 #define TR7_KIND_EINT      0x03 /* even integers */
 #define TR7_KIND_REAL      0x04 /* real */
-#define TR7_KIND_CHAR      0x05 /* char */
+#define TR7_KIND_CHAR      0x05 /* char (optional, if not defined becomes VSP4)*/
 #define TR7_KIND_RESERVED  0x06 /* ? */
 #define TR7_KIND_OINT      0x07 /* odd integers */
 
@@ -186,48 +186,61 @@ extern "C" {
 #define tr7_make_int(v)   tr7_make_eq((v) << TR7_WIDTH_INT, TR7_INT)
 
 /*****************************************************************************/
-/* kind group of: characters */
+/* kind group of: definition of very special (VSP) true, false, eof, proc, char, ... */
 
-#define tr7_is_char(t)    tr7_is_kind(t, TR7_KIND_CHAR)
-#define tr7_char_value(v) tr7_value_sh(v)
-#define tr7_make_char(v)  tr7_make_sh(v, TR7_KIND_CHAR)
+#define TR7_MASK_VSP      (0x38 | TR7_MASK_KIND)
+#define TR7_WIDTH_VSP     (3 + TR7_WIDTH_KIND)
 
-/*****************************************************************************/
-/* kind group of: very special: nil, true, false, eof */
+#define TR7_VSP_0         (0x00 | TR7_KIND_SPECIAL)
+#define TR7_VSP_1         (0x08 | TR7_KIND_SPECIAL)
+#define TR7_VSP_2         (0x10 | TR7_KIND_SPECIAL)
+#define TR7_VSP_3         (0x18 | TR7_KIND_SPECIAL)
+#define TR7_VSP_4         (0x20 | TR7_KIND_SPECIAL)
+#define TR7_VSP_5         (0x28 | TR7_KIND_SPECIAL)
+#define TR7_VSP_6         (0x30 | TR7_KIND_SPECIAL)
+#define TR7_VSP_7         (0x38 | TR7_KIND_SPECIAL)
 
-#define TR7_MASK_VERYSPE  (0x38 | TR7_MASK_KIND)
-#define TR7_WIDTH_VERYSPE (3 + TR7_WIDTH_KIND)
-
-#define TR7_MASK_BOOLEAN  (0x28 | TR7_MASK_KIND)
-#define TR7_BOOLEAN       (0x08 | TR7_KIND_SPECIAL)
-
-#define TR7_FALSE         (0x08 | TR7_KIND_SPECIAL)
-#define TR7_TRUE          (0x18 | TR7_KIND_SPECIAL)
-#define TR7_EOF           (0x10 | TR7_KIND_SPECIAL)
+#define TR7_FALSE         TR7_VSP_0
+#define TR7_TRUE          TR7_VSP_1
+#define TR7_EOF           TR7_VSP_2
 
 #define tr7_FALSE         i2tr7(TR7_FALSE)
 #define tr7_TRUE          i2tr7(TR7_TRUE)
 #define tr7_EOF           i2tr7(TR7_EOF)
 
-#define tr7_is_FALSE(t)   (p2i(t) == TR7_FALSE)
-#define tr7_is_TRUE(t)    (p2i(t) == TR7_TRUE)
-#define tr7_is_EOF(t)     (p2i(t) == TR7_EOF)
+#define tr7_is_false(t)   (p2i(t) == TR7_FALSE)
+#define tr7_is_true(t)    (p2i(t) == TR7_TRUE)
+#define tr7_is_boolean(t) (tr7_is_false(t) || tr7_is_true(t))
 
-#define tr7_is_false(t)   (tr7_is_FALSE(t))
-#define tr7_is_true(t)    (!tr7_is_false(t))
-#define tr7_is_boolean(t) ((p2i(t) & TR7_MASK_BOOLEAN) == TR7_BOOLEAN)
-#define tr7_is_eof(t)     (tr7_is_EOF(t))
+#define tr7_is_eof(t)     (p2i(t) == TR7_EOF)
 
 /*****************************************************************************/
 /* kind group of: proc */
 
-#define TR7_MASK_PROC     TR7_MASK_VERYSPE
-#define TR7_WIDTH_PROC    TR7_WIDTH_VERYSPE
-#define TR7_PROC          (0x20 | TR7_KIND_SPECIAL)
+#define TR7_MASK_PROC     TR7_MASK_VSP
+#define TR7_WIDTH_PROC    TR7_WIDTH_VSP
+#define TR7_PROC          TR7_VSP_3
 
 #define tr7_is_proc(t)    ((p2i(t) & TR7_MASK_PROC) == TR7_PROC)
 #define tr7_proc_value(t) (p2i(t) >> TR7_WIDTH_PROC)
 #define tr7_make_proc(v)  tr7_make_eq((v) << TR7_WIDTH_PROC, TR7_PROC)
+
+/*****************************************************************************/
+/* kind group of: characters */
+
+#if defined(TR7_KIND_CHAR)
+#  define TR7_MASK_CHAR     TR7_MASK_KIND
+#  define TR7_WIDTH_CHAR    TR7_WIDTH_KIND
+#  define TR7_CHAR          TR7_KIND_CHAR
+#else
+#  define TR7_MASK_CHAR     TR7_MASK_VSP
+#  define TR7_WIDTH_CHAR    TR7_WIDTH_VSP
+#  define TR7_CHAR          TR7_VSP_4
+#endif
+
+#define tr7_is_char(t)    ((p2i(t) & TR7_MASK_CHAR) == TR7_CHAR)
+#define tr7_char_value(t) (p2i(t) >> TR7_WIDTH_CHAR)
+#define tr7_make_char(v)  tr7_make_eq((v) << TR7_WIDTH_CHAR, TR7_CHAR)
 
 /*****************************************************************************/
 /* kind group of: real */

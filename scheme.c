@@ -378,7 +378,6 @@ static num num_intdiv(num a, num b)
    return r;
 }
 
-
 #define num_ivalue(n)       (n.is_fixnum?(n).value.ivalue:(long)(n).value.rvalue)
 #define num_rvalue(n)       (!n.is_fixnum?(n).value.rvalue:(double)(n).value.ivalue)
 
@@ -1583,10 +1582,11 @@ E2:
    case TR7_KIND_REAL:
       setmarked(sc, tr7_real_value(a), 1);
       goto E6;
-   case TR7_KIND_RESERVED:
    case TR7_KIND_SPECIAL:
    case TR7_KIND_EINT:
+#if defined(TR7_KIND_CHAR)
    case TR7_KIND_CHAR:
+#endif
    case TR7_KIND_OINT:
    default:
       goto E6;
@@ -2372,13 +2372,13 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
    if (tr7_is_nil(l)) {
       p = "()";
    }
-   else if (tr7_is_TRUE(l)) {
+   else if (tr7_is_true(l)) {
       p = "#t";
    }
-   else if (tr7_is_FALSE(l)) {
+   else if (tr7_is_false(l)) {
       p = "#f";
    }
-   else if (tr7_is_EOF(l)) {
+   else if (tr7_is_eof(l)) {
       p = "#<EOF>";
    }
    else if (is_port(l)) {
@@ -4280,7 +4280,7 @@ static tr7_t opexe_4(scheme * sc, enum scheme_opcodes op)
       {
          int was = sc->gc_verbose;
 
-         sc->gc_verbose = tr7_is_true(car(sc->args));
+         sc->gc_verbose = !tr7_is_false(car(sc->args));
          s_retbool(was);
       }
 
