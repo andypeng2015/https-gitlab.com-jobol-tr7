@@ -626,15 +626,16 @@ static int is_list(tr7_t a)
 
 /*****************************************************************************/
 
+#define cell_strvalue(c)   ((c)->_object._string._svalue)
+#define cell_strlength(c)  ((c)->_object._string._length)
+#define strvalue(p)        cell_strvalue(tr7_cell_value(p))
+#define strlength(p)       cell_strlength(tr7_cell_value(p))
+
 INTERFACE INLINE int is_string(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_STRING);
 }
 
-#define cell_strvalue(c)   ((c)->_object._string._svalue)
-#define cell_strlength(c)  ((c)->_object._string._length)
-#define strvalue(p)        cell_strvalue(tr7_cell_value(p))
-#define strlength(p)       cell_strlength(tr7_cell_value(p))
 INTERFACE INLINE char *string_value(tr7_t p)
 {
    return strvalue(p);
@@ -791,6 +792,12 @@ static tr7_t mk_port(scheme * sc, port * p)
 }
 
 /*****************************************************************************/
+
+#define cell_symvalue(c)   ((c)->_object._string._svalue)
+#define cell_symlength(c)  ((c)->_object._string._length)
+#define symvalue(p)        cell_symvalue(tr7_cell_value(p))
+#define symlength(p)       cell_symlength(tr7_cell_value(p))
+
 INTERFACE INLINE int is_symbol(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_SYMBOL);
@@ -798,7 +805,7 @@ INTERFACE INLINE int is_symbol(tr7_t p)
 
 INTERFACE INLINE char *symname(tr7_t p)
 {
-   return strvalue(car(p));
+   return symvalue(p);
 }
 
 /* returns the new symbol */
@@ -806,8 +813,8 @@ static tr7_t mk_symbol(scheme * sc, const char *name)
 {
    tr7_t x;
 
-   x = cons(sc, mk_string(sc, name), tr7_NIL);
-   typeflag(x) = T_SYMBOL;
+   x = mk_string(sc, name);
+   typeflag(x) = (T_ATOM | T_SYMBOL);
 
    return x;
 }
@@ -1562,14 +1569,19 @@ static tr7_t mk_sharp_const(scheme * sc, char *name)
 
 static void finalize_cell(scheme * sc, cell_t a)
 {
-   if (is_string(tr7_make_cell(a))) {
+   switch (celltype(a)) {
+   case T_STRING:
+   case T_SYMBOL:
       sc->free(cell_strvalue(a));
-   }
-   else if (is_port(tr7_make_cell(a))) {
+      break;
+   case T_PORT:
       if (cellportof(a)->kind & port_file && cellportof(a)->rep.stdio.closeit) {
          port_close(sc, tr7_make_cell(a), port_input | port_output);
       }
       sc->free(cellportof(a));
+      break;
+   default:
+      break;
    }
 }
 
@@ -4935,8 +4947,8 @@ static void init_syntaxs(scheme * sc)
 /* Hard-coded for the given keywords. Remember to rewrite if more are added! */
 static int syntaxnum(tr7_t p)
 {
-   const char *s = strvalue(car(p));
-   switch (strlength(car(p))) {
+   const char *s = symvalue(p);
+   switch (symlength(p)) {
    case 2:
       if (s[0] == 'i')
          return OP_IF0;         /* if */
