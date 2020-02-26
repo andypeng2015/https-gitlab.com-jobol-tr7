@@ -165,8 +165,6 @@ enum scheme_types {
 static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b);
 static cell_t get_consecutive_cells(scheme * sc, int n);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
-static tr7_t oblist_find_by_name(scheme * sc, const char *name);
-static tr7_t oblist_add_by_name(scheme * sc, const char *name);
 
 /*****************************************************************************/
 
@@ -803,20 +801,66 @@ INTERFACE INLINE char *symname(tr7_t p)
    return strvalue(car(p));
 }
 
-/* get new symbol */
-INTERFACE tr7_t mk_symbol(scheme * sc, const char *name)
+/* returns the new symbol */
+static tr7_t mk_symbol(scheme * sc, const char *name)
 {
    tr7_t x;
 
-   /* first check oblist */
-   x = oblist_find_by_name(sc, name);
-   if (!tr7_is_nil(x)) {
-      return (x);
+   x = cons(sc, mk_string(sc, name), tr7_NIL);
+   typeflag(x) = T_SYMBOL;
+
+   return x;
+}
+
+static tr7_t oblist_initial_value(scheme * sc)
+{
+   return mk_vector(sc, 461);   /* probably should be bigger */
+}
+
+static tr7_t oblist_get(scheme * sc, const char *name, int create)
+{
+   int location;
+   tr7_t x, h, s;
+   char *n;
+
+   location = hash_fn(name, vectorlength(sc->oblist));
+   h = x = vector_elem(sc->oblist, location);
+   while (!tr7_is_nil(x)) {
+      s = car(x);
+      n = symname(s);
+      /* case-sensitive, per R7RS section 2.1 */
+      if (strcmp(name, n) == 0) {
+         return s;
+      }
+      x = cdr(x);
    }
+   if (!create)
+      s = tr7_NIL;
    else {
-      x = oblist_add_by_name(sc, name);
-      return (x);
+      s = mk_symbol(sc, name);
+      set_vector_elem(sc->oblist, location, cons(sc, s, h));
    }
+   return s;
+}
+
+/* get new symbol */
+INTERFACE tr7_t get_symbol(scheme * sc, const char *name)
+{
+   return oblist_get(sc, name, 1);
+}
+
+static tr7_t oblist_all_symbols(scheme * sc)
+{
+   int i;
+   tr7_t x;
+   tr7_t ob_list = tr7_NIL;
+
+   for (i = 0; i < vectorlength(sc->oblist); i++) {
+      for (x = vector_elem(sc->oblist, i); !tr7_is_nil(x); x = cdr(x)) {
+         ob_list = cons(sc, x, ob_list);
+      }
+   }
+   return ob_list;
 }
 
 INTERFACE tr7_t gensym(scheme * sc)
@@ -828,15 +872,10 @@ INTERFACE tr7_t gensym(scheme * sc)
       snprintf(name, 40, "gensym-%ld", sc->gensym_cnt);
 
       /* first check oblist */
-      x = oblist_find_by_name(sc, name);
+      x = oblist_get(sc, name, 0);
 
-      if (!tr7_is_nil(x)) {
-         continue;
-      }
-      else {
-         x = oblist_add_by_name(sc, name);
-         return (x);
-      }
+      if (tr7_is_nil(x))
+         return oblist_get(sc, name, 1);
    }
 
    return tr7_NIL;
@@ -1355,59 +1394,6 @@ static INLINE void ok_to_freely_gc(scheme * sc)
 
 /* Medium level cell allocation */
 
-/* ========== oblist implementation  ========== */
-
-
-static tr7_t oblist_initial_value(scheme * sc)
-{
-   return mk_vector(sc, 461);   /* probably should be bigger */
-}
-
-/* returns the new symbol */
-static tr7_t oblist_add_by_name(scheme * sc, const char *name)
-{
-   tr7_t x;
-   int location;
-
-   x = cons(sc, mk_string(sc, name), tr7_NIL);
-   typeflag(x) = T_SYMBOL;
-
-   location = hash_fn(name, vectorlength(sc->oblist));
-   set_vector_elem(sc->oblist, location, cons(sc, x, vector_elem(sc->oblist, location)));
-   return x;
-}
-
-static INLINE tr7_t oblist_find_by_name(scheme * sc, const char *name)
-{
-   int location;
-   tr7_t x;
-   char *s;
-
-   location = hash_fn(name, vectorlength(sc->oblist));
-   for (x = vector_elem(sc->oblist, location); !tr7_is_nil(x); x = cdr(x)) {
-      s = symname(car(x));
-      /* case-sensitive, per R7RS section 2.1 */
-      if (strcmp(name, s) == 0) {
-         return car(x);
-      }
-   }
-   return tr7_NIL;
-}
-
-static tr7_t oblist_all_symbols(scheme * sc)
-{
-   int i;
-   tr7_t x;
-   tr7_t ob_list = tr7_NIL;
-
-   for (i = 0; i < vectorlength(sc->oblist); i++) {
-      for (x = vector_elem(sc->oblist, i); !tr7_is_nil(x); x = cdr(x)) {
-         ob_list = cons(sc, x, ob_list);
-      }
-   }
-   return ob_list;
-}
-
 /* ========== atoms implementation  ========== */
 
 static long binary_decode(const char *s)
@@ -1433,7 +1419,7 @@ static tr7_t mk_atom(scheme * sc, char *q)
 #if USE_COLON_HOOK
    if ((p = strstr(q, "::")) != 0) {
       *p = 0;
-      return list3(sc, sc->COLON_HOOK, list2(sc, sc->QUOTE, mk_atom(sc, p + 2)), mk_symbol(sc, strlwr(q)));
+      return list3(sc, sc->COLON_HOOK, list2(sc, sc->QUOTE, mk_atom(sc, p + 2)), get_symbol(sc, strlwr(q)));
    }
 #endif
 
@@ -1446,18 +1432,18 @@ static tr7_t mk_atom(scheme * sc, char *q)
          c = *p++;
       }
       if (!isdigit(c)) {
-         return (mk_symbol(sc, strlwr(q)));
+         return (get_symbol(sc, strlwr(q)));
       }
    }
    else if (c == '.') {
       has_dec_point = 1;
       c = *p++;
       if (!isdigit(c)) {
-         return (mk_symbol(sc, strlwr(q)));
+         return (get_symbol(sc, strlwr(q)));
       }
    }
    else if (!isdigit(c)) {
-      return (mk_symbol(sc, strlwr(q)));
+      return (get_symbol(sc, strlwr(q)));
    }
 
    for (; (c = *p) != 0; ++p) {
@@ -1478,7 +1464,7 @@ static tr7_t mk_atom(scheme * sc, char *q)
                }
             }
          }
-         return (mk_symbol(sc, strlwr(q)));
+         return (get_symbol(sc, strlwr(q)));
       }
    }
    if (has_dec_point) {
@@ -3764,7 +3750,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_STR2SYM:            /* string->symbol */
-      s_return(sc, mk_symbol(sc, strvalue(car(sc->args))));
+      s_return(sc, get_symbol(sc, strvalue(car(sc->args))));
 
    case OP_SYM2STR:            /* symbol->string */
       x = mk_string(sc, symname(car(sc->args)));
@@ -4589,8 +4575,8 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
       s_return(sc, list2(sc, sc->QQUOTE, sc->value));
 
    case OP_RDQQUOTEVEC:
-      /*s_return(sc, cons(sc, mk_symbol(sc, "apply"), cons(sc, mk_symbol(sc, "vector"), cons(sc, cons(sc, sc->QQUOTE, cons(sc, sc->value, tr7_NIL)), tr7_NIL))));*/
-      s_return(sc, list3(sc, mk_symbol(sc, "apply"), mk_symbol(sc, "vector"),
+      /*s_return(sc, cons(sc, get_symbol(sc, "apply"), cons(sc, get_symbol(sc, "vector"), cons(sc, cons(sc, sc->QQUOTE, cons(sc, sc->value, tr7_NIL)), tr7_NIL))));*/
+      s_return(sc, list3(sc, get_symbol(sc, "apply"), get_symbol(sc, "vector"),
             list2(sc, sc->QQUOTE, sc->value)));
 
    case OP_RDUNQUOTE:
@@ -4922,7 +4908,7 @@ static void assign_syntax(scheme * sc, char *name)
 {
    tr7_t x;
 
-   x = oblist_add_by_name(sc, name);
+   x = get_symbol(sc, name);
    typeflag(x) |= T_SYNTAX;
 }
 
@@ -5001,7 +4987,7 @@ static void assign_proc(scheme * sc, enum scheme_opcodes op, char *name)
 {
    tr7_t x, y;
 
-   x = mk_symbol(sc, name);
+   x = get_symbol(sc, name);
    y = mk_proc(sc, op);
    new_slot_in_env(sc, x, y);
 }
@@ -5025,7 +5011,7 @@ static struct scheme_interface vtbl = {
    reserve_cells,
    mk_integer,
    mk_real,
-   mk_symbol,
+   get_symbol,
    gensym,
    mk_string,
    mk_counted_string,
@@ -5165,7 +5151,7 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    new_frame_in_env(sc, tr7_NIL);
    sc->global_env = sc->envir;
    /* init else */
-   x = mk_symbol(sc, "else");
+   x = get_symbol(sc, "else");
    new_slot_in_env(sc, x, tr7_TRUE);
 
    init_syntaxs(sc);
@@ -5177,16 +5163,16 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    }
 
    /* initialization of global pointers to special symbols */
-   sc->LAMBDA = mk_symbol(sc, "lambda");
-   sc->QUOTE = mk_symbol(sc, "quote");
-   sc->QQUOTE = mk_symbol(sc, "quasiquote");
-   sc->UNQUOTE = mk_symbol(sc, "unquote");
-   sc->UNQUOTESP = mk_symbol(sc, "unquote-splicing");
-   sc->FEED_TO = mk_symbol(sc, "=>");
-   sc->COLON_HOOK = mk_symbol(sc, "*colon-hook*");
-   sc->ERROR_HOOK = mk_symbol(sc, "*error-hook*");
-   sc->SHARP_HOOK = mk_symbol(sc, "*sharp-hook*");
-   sc->COMPILE_HOOK = mk_symbol(sc, "*compile-hook*");
+   sc->LAMBDA = get_symbol(sc, "lambda");
+   sc->QUOTE = get_symbol(sc, "quote");
+   sc->QQUOTE = get_symbol(sc, "quasiquote");
+   sc->UNQUOTE = get_symbol(sc, "unquote");
+   sc->UNQUOTESP = get_symbol(sc, "unquote-splicing");
+   sc->FEED_TO = get_symbol(sc, "=>");
+   sc->COLON_HOOK = get_symbol(sc, "*colon-hook*");
+   sc->ERROR_HOOK = get_symbol(sc, "*error-hook*");
+   sc->SHARP_HOOK = get_symbol(sc, "*sharp-hook*");
+   sc->COMPILE_HOOK = get_symbol(sc, "*compile-hook*");
 
    sc->no_recent = 0; /* init done, record recents */
    return !sc->no_memory;
@@ -5335,7 +5321,7 @@ void scheme_define(scheme * sc, tr7_t envir, tr7_t symbol, tr7_t value)
 #if !STANDALONE
 void scheme_register_foreign_func(scheme * sc, scheme_registerable * sr)
 {
-   scheme_define(sc, sc->global_env, mk_symbol(sc, sr->name), mk_foreign_func(sc, sr->f));
+   scheme_define(sc, sc->global_env, get_symbol(sc, sr->name), mk_foreign_func(sc, sr->f));
 }
 
 void scheme_register_foreign_func_list(scheme * sc, scheme_registerable * list, int count)
@@ -5348,7 +5334,7 @@ void scheme_register_foreign_func_list(scheme * sc, scheme_registerable * list, 
 
 tr7_t scheme_apply0(scheme * sc, const char *procname)
 {
-   return scheme_eval(sc, cons(sc, mk_symbol(sc, procname), tr7_NIL));
+   return scheme_eval(sc, cons(sc, get_symbol(sc, procname), tr7_NIL));
 }
 
 void save_from_C_call(scheme * sc)
@@ -5467,7 +5453,7 @@ int main(int argc, char **argv)
    scheme_set_input_port_file(&sc, stdin);
    scheme_set_output_port_file(&sc, stdout);
 #if USE_DL
-   scheme_define(&sc, sc.global_env, mk_symbol(&sc, "load-extension"), mk_foreign_func(&sc, scm_load_ext));
+   scheme_define(&sc, sc.global_env, get_symbol(&sc, "load-extension"), mk_foreign_func(&sc, scm_load_ext));
 #endif
    argv++;
    if (access(file_name, 0) != 0) {
@@ -5495,7 +5481,7 @@ int main(int argc, char **argv)
             args = cons(&sc, value, args);
          }
          args = reverse_in_place(tr7_NIL, args);
-         scheme_define(&sc, sc.global_env, mk_symbol(&sc, "*args*"), args);
+         scheme_define(&sc, sc.global_env, get_symbol(&sc, "*args*"), args);
 
       }
       else {

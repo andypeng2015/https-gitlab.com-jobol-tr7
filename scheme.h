@@ -307,7 +307,7 @@ extern "C" {
    tr7_t _cons(scheme * sc, tr7_t a, tr7_t b);
    tr7_t mk_integer(scheme * sc, long num);
    tr7_t mk_real(scheme * sc, double num);
-   tr7_t mk_symbol(scheme * sc, const char *name);
+   tr7_t get_symbol(scheme * sc, const char *name);
    tr7_t gensym(scheme * sc);
    tr7_t mk_string(scheme * sc, const char *str);
    tr7_t mk_counted_string(scheme * sc, const char *str, int len);
@@ -327,7 +327,7 @@ extern "C" {
        tr7_t(*reserve_cells) (scheme * sc, int n);
        tr7_t(*mk_integer) (scheme * sc, long num);
        tr7_t(*mk_real) (scheme * sc, double num);
-       tr7_t(*mk_symbol) (scheme * sc, const char *name);
+       tr7_t(*get_symbol) (scheme * sc, const char *name);
        tr7_t(*gensym) (scheme * sc);
        tr7_t(*mk_string) (scheme * sc, const char *str);
        tr7_t(*mk_counted_string) (scheme * sc, const char *str, int len);
