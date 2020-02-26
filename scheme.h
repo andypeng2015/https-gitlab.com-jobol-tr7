@@ -158,6 +158,13 @@ extern "C" {
 #define tr7_is_kind(t,k)  (tr7_kind(t) == (k))
 
 /*****************************************************************************/
+/* kind group of: singleton NIL */
+
+#define TR7_NIL           (0x00)
+#define tr7_NIL           i2tr7(TR7_NIL)
+#define tr7_is_nil(t)     (p2i(t) == TR7_NIL)
+
+/*****************************************************************************/
 /* kind group of: pointers */
 
 #define TR7_MASK_PTR       0x01 /* mask for pointers */
@@ -194,22 +201,18 @@ extern "C" {
 #define TR7_MASK_BOOLEAN  (0x28 | TR7_MASK_KIND)
 #define TR7_BOOLEAN       (0x08 | TR7_KIND_SPECIAL)
 
-#define TR7_NIL           (0x00 | TR7_KIND_SPECIAL)
 #define TR7_FALSE         (0x08 | TR7_KIND_SPECIAL)
 #define TR7_TRUE          (0x18 | TR7_KIND_SPECIAL)
 #define TR7_EOF           (0x10 | TR7_KIND_SPECIAL)
 
-#define tr7_NIL           i2tr7(TR7_NIL)
 #define tr7_FALSE         i2tr7(TR7_FALSE)
 #define tr7_TRUE          i2tr7(TR7_TRUE)
 #define tr7_EOF           i2tr7(TR7_EOF)
 
-#define tr7_is_NIL(t)     (p2i(t) == TR7_NIL)
 #define tr7_is_FALSE(t)   (p2i(t) == TR7_FALSE)
 #define tr7_is_TRUE(t)    (p2i(t) == TR7_TRUE)
 #define tr7_is_EOF(t)     (p2i(t) == TR7_EOF)
 
-#define tr7_is_nil(t)     (tr7_is_NIL(t))
 #define tr7_is_false(t)   (tr7_is_FALSE(t))
 #define tr7_is_true(t)    (!tr7_is_false(t))
 #define tr7_is_boolean(t) ((p2i(t) & TR7_MASK_BOOLEAN) == TR7_BOOLEAN)

@@ -140,10 +140,6 @@ enum scheme_types {
 
 /*****************************************************************************/
 
-#define is_nil(t)        tr7_is_NIL(t)
-#define CELL_NIL         ((cell_t)0)
-#define cell_is_nil(c)   ((c) == CELL_NIL)
-
 /* macros for cell operations */
 #define cellflag(c)      ((c)->_flag)
 #define typeflag(p)      cellflag(tr7_cell_value(p))
@@ -561,7 +557,7 @@ INTERFACE tr7_t set_cdr(tr7_t p, tr7_t q)
 
 INTERFACE INLINE int is_pair(tr7_t p)
 {
-   return tr7_is_ptr(p) && (type(p) == T_PAIR);
+   return tr7_is_ptr(p) && !tr7_is_nil(p) && (type(p) == T_PAIR);
 }
 
 /* get new cons cell */
@@ -1026,7 +1022,7 @@ static struct memseg *alloc_memseg(scheme * sc, size_t count)
    last = &p[count - 1];;
    while (p != last)
       p = p->_object._next = p + 1;
-   p->_object._next = CELL_NIL;
+   p->_object._next = NULL;
 
    /* end */
    return ms;
@@ -1105,7 +1101,7 @@ static cell_t find_consecutive_cells(scheme * sc, int n)
       i--;
       ms = sc->segments[i];
       px = &ms->frees;
-      while(!cell_is_nil(x = *px)) {
+      while((x = *px) != NULL) {
          c = 1;
          y = x;
          while (c < n && y->_object._next == (z = y + 1)) {
@@ -1122,7 +1118,7 @@ static cell_t find_consecutive_cells(scheme * sc, int n)
          px = &(x->_object._next);
       }
    }
-   return CELL_NIL;
+   return NULL;
 }
 
 static cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
@@ -1136,7 +1132,7 @@ static cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
    /* Are there any cells available? */
    if (n < sc->fcells) {
       x = find_consecutive_cells(sc, n);
-      if (!cell_is_nil(x)) {
+      if (x != NULL) {
          return x;
       }
    }
@@ -1144,7 +1140,7 @@ static cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
    /* If not, try gc'ing some */
    gc(sc, a, b);
    x = find_consecutive_cells(sc, n);
-   if (!cell_is_nil(x)) {
+   if (x != NULL) {
       return x;
    }
 
@@ -1155,7 +1151,7 @@ static cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
    }
 
    x = find_consecutive_cells(sc, n);
-   if (!cell_is_nil(x)) {
+   if (x != NULL) {
       return x;
    }
 
@@ -1248,7 +1244,7 @@ static INLINE tr7_t oblist_find_by_name(scheme * sc, const char *name)
    char *s;
 
    location = hash_fn(name, vectorlength(sc->oblist));
-   for (x = vector_elem(sc->oblist, location); !is_nil(x); x = cdr(x)) {
+   for (x = vector_elem(sc->oblist, location); !tr7_is_nil(x); x = cdr(x)) {
       s = symname(car(x));
       /* case-sensitive, per R7RS section 2.1 */
       if (strcmp(name, s) == 0) {
@@ -1265,7 +1261,7 @@ static tr7_t oblist_all_symbols(scheme * sc)
    tr7_t ob_list = tr7_NIL;
 
    for (i = 0; i < vectorlength(sc->oblist); i++) {
-      for (x = vector_elem(sc->oblist, i); !is_nil(x); x = cdr(x)) {
+      for (x = vector_elem(sc->oblist, i); !tr7_is_nil(x); x = cdr(x)) {
          ob_list = cons(sc, x, ob_list);
       }
    }
@@ -1346,7 +1342,7 @@ INTERFACE tr7_t mk_symbol(scheme * sc, const char *name)
 
    /* first check oblist */
    x = oblist_find_by_name(sc, name);
-   if (!is_nil(x)) {
+   if (!tr7_is_nil(x)) {
       return (x);
    }
    else {
@@ -1366,7 +1362,7 @@ INTERFACE tr7_t gensym(scheme * sc)
       /* first check oblist */
       x = oblist_find_by_name(sc, name);
 
-      if (!is_nil(x)) {
+      if (!tr7_is_nil(x)) {
          continue;
       }
       else {
@@ -1622,7 +1618,7 @@ ECELL:
    }
 
  E6:                           /* up.  Undo the link switching from steps E4 and E5. */
-   if (is_nil(t))
+   if (tr7_is_nil(t))
       return;
 
    c = tr7_cell_value(t);
@@ -1704,7 +1700,7 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
    i = sc->cell_seg_count;
    while (i > 0) {
       ms = sc->segments[--i];
-      x = CELL_NIL;
+      x = NULL;
       j = ms->count;
       while(j) {
          j--;
@@ -2304,7 +2300,7 @@ static int token(scheme * sc)
 }
 
 /* ========== Routines for Printing ========== */
-#define   ok_abbrev(x)   (is_pair(x) && is_nil(cdr(x)))
+#define   ok_abbrev(x)   (is_pair(x) && tr7_is_nil(cdr(x)))
 
 static void printslashstring(scheme * sc, char *p, int len)
 {
@@ -2373,7 +2369,7 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
 {
    char *p;
 
-   if (tr7_is_NIL(l)) {
+   if (tr7_is_nil(l)) {
       p = "()";
    }
    else if (tr7_is_TRUE(l)) {
@@ -2536,14 +2532,14 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
 static tr7_t list_star(scheme * sc, tr7_t d)
 {
    tr7_t p, q;
-   if (is_nil(cdr(d))) {
+   if (tr7_is_nil(cdr(d))) {
       return car(d);
    }
    p = cons(sc, car(d), cdr(d));
    q = p;
-   while (!is_nil(cdr(cdr(p)))) {
+   while (!tr7_is_nil(cdr(cdr(p)))) {
       d = cons(sc, car(p), cdr(p));
-      if (!is_nil(cdr(cdr(p)))) {
+      if (!tr7_is_nil(cdr(cdr(p)))) {
          p = cdr(d);
       }
    }
@@ -2568,7 +2564,7 @@ static tr7_t reverse_in_place(tr7_t term, tr7_t list)
 {
    tr7_t p = list, result = term, q;
 
-   while (!is_nil(p)) {
+   while (!tr7_is_nil(p)) {
       q = cdr(p);
       cdr(p) = result;
       result = p;
@@ -2588,7 +2584,7 @@ static tr7_t revappend(scheme * sc, tr7_t a, tr7_t b)
       p = cdr(p);
    }
 
-   if (is_nil(p)) {
+   if (tr7_is_nil(p)) {
       return result;
    }
 
@@ -2646,7 +2642,7 @@ static void new_frame_in_env(scheme * sc, tr7_t old_env)
    tr7_t new_frame;
 
    /* The interaction-environment has about 300 variables in it. */
-   if (is_nil(old_env)) {
+   if (tr7_is_nil(old_env)) {
       new_frame = mk_vector(sc, 461);
    }
    else {
@@ -2676,7 +2672,7 @@ static tr7_t find_slot_in_env(tr7_t env, tr7_t hdl, int all)
    tr7_t x, y;
    int location;
 
-   for (x = env; !is_nil(x); x = cdr(x)) {
+   for (x = env; !tr7_is_nil(x); x = cdr(x)) {
       if (is_vector(car(x))) {
          location = hash_fn(symname(hdl), vectorlength(car(x)));
          y = vector_elem(car(x), location);
@@ -2684,7 +2680,7 @@ static tr7_t find_slot_in_env(tr7_t env, tr7_t hdl, int all)
       else {
          y = car(x);
       }
-      for (; !is_nil(y); y = cdr(y)) {
+      for (; !tr7_is_nil(y); y = cdr(y)) {
          if (tr7eq(caar(y), hdl)) {
             return car(y);
          }
@@ -2744,8 +2740,8 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
 
 #if USE_ERROR_HOOK
    x = find_slot_in_env(sc->envir, hdl, 1);
-   if (!is_nil(x)) {
-      if (!is_nil(a)) {
+   if (!tr7_is_nil(x)) {
+      if (!tr7_is_nil(a)) {
          /*sc->code = cons(sc, cons(sc, sc->QUOTE, cons(sc, (a), tr7_NIL)), tr7_NIL);*/
          sc->code = list1(sc, list2(sc, sc->QUOTE, (a)));
       }
@@ -2759,7 +2755,7 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
    }
 #endif
 
-   if (!is_nil(a)) {
+   if (!tr7_is_nil(a)) {
       sc->args = cons(sc, (a), tr7_NIL);
    }
    else {
@@ -2798,7 +2794,7 @@ static tr7_t _s_return(scheme * sc, tr7_t a)
    /* TODO: create a type */
    tr7_t d = sc->dump;
    sc->value = a;
-   if (is_nil(d))
+   if (tr7_is_nil(d))
       return tr7_NIL;
    sc->op = ivalue(car(d));
    d = cdr(d);
@@ -2845,13 +2841,13 @@ int list_length(tr7_t a)
 
    slow = fast = a;
    while (1) {
-      if (is_nil(fast))
+      if (tr7_is_nil(fast))
          return i;
       if (!is_pair(fast))
          return -2 - i;
       fast = cdr(fast);
       ++i;
-      if (is_nil(fast))
+      if (tr7_is_nil(fast))
          return i;
       if (!is_pair(fast))
          return -2 - i;
@@ -2965,7 +2961,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
 #endif
       if (is_symbol(sc->code)) {        /* symbol */
          x = find_slot_in_env(sc->envir, sc->code, 1);
-         if (!is_nil(x)) {
+         if (!tr7_is_nil(x)) {
             s_return(sc, slot_value_in_env(x));
          }
          else {
@@ -3050,16 +3046,16 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
          /* make environment */
          new_frame_in_env(sc, closure_env(sc->code));
          for (x = car(closure_code(sc->code)), y = sc->args; is_pair(x); x = cdr(x), y = cdr(y)) {
-            if (is_nil(y)) {
+            if (tr7_is_nil(y)) {
                Error_0(sc, "not enough arguments");
             }
             else {
                new_slot_in_env(sc, car(x), car(y));
             }
          }
-         if (is_nil(x)) {
+         if (tr7_is_nil(x)) {
           /*--
-                     * if (!is_nil(y)) {
+                     * if (!tr7_is_nil(y)) {
                      *   Error_0(sc,"too many arguments");
                      * }
                      */
@@ -3075,7 +3071,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       }
       else if (is_continuation(sc->code)) {     /* CONTINUATION */
          sc->dump = cont_dump(sc->code);
-         s_return(sc, !is_nil(sc->args) ? car(sc->args) : tr7_NIL);
+         s_return(sc, !tr7_is_nil(sc->args) ? car(sc->args) : tr7_NIL);
       }
       else {
          Error_0(sc, "illegal function");
@@ -3091,7 +3087,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
          set sc->value fall thru */
       {
          tr7_t f = find_slot_in_env(sc->envir, sc->COMPILE_HOOK, 1);
-         if (is_nil(f)) {
+         if (tr7_is_nil(f)) {
             sc->value = sc->code;
             /* Fallthru */
          }
@@ -3118,7 +3114,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       if (tr7eq(car(x), sc->LAMBDA)) {
          x = cdr(x);
       }
-      if (is_nil(cdr(sc->args))) {
+      if (tr7_is_nil(cdr(sc->args))) {
          y = sc->envir;
       }
       else {
@@ -3150,7 +3146,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
 
    case OP_DEF1:               /* define */
       x = find_slot_in_env(sc->envir, sc->code, 0);
-      if (!is_nil(x)) {
+      if (!tr7_is_nil(x)) {
          set_slot_in_env(x, sc->value);
       }
       else {
@@ -3161,10 +3157,10 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
 
    case OP_DEFP:               /* defined? */
       x = sc->envir;
-      if (!is_nil(cdr(sc->args))) {
+      if (!tr7_is_nil(cdr(sc->args))) {
          x = cadr(sc->args);
       }
-      s_retbool(!is_nil(find_slot_in_env(x, car(sc->args), 1)));
+      s_retbool(!tr7_is_nil(find_slot_in_env(x, car(sc->args), 1)));
 
    case OP_SET0:               /* set! */
       if (is_immutable(car(sc->code)))
@@ -3175,7 +3171,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
 
    case OP_SET1:               /* set! */
       y = find_slot_in_env(sc->envir, sc->code, 1);
-      if (!is_nil(y)) {
+      if (!tr7_is_nil(y)) {
          set_slot_in_env(y, sc->value);
          s_return(sc, sc->value);
       }
@@ -3188,7 +3184,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       if (!is_pair(sc->code)) {
          s_return(sc, sc->code);
       }
-      if (!is_nil(cdr(sc->code))) {
+      if (!tr7_is_nil(cdr(sc->code))) {
          s_save(sc, OP_BEGIN, tr7_NIL, cdr(sc->code));
       }
       sc->code = car(sc->code);
@@ -3233,11 +3229,11 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
 
    case OP_LET2:               /* let */
       new_frame_in_env(sc, sc->envir);
-      for (x = is_symbol(car(sc->code)) ? cadr(sc->code) : car(sc->code), y = sc->args; !is_nil(y); x = cdr(x), y = cdr(y)) {
+      for (x = is_symbol(car(sc->code)) ? cadr(sc->code) : car(sc->code), y = sc->args; !tr7_is_nil(y); x = cdr(x), y = cdr(y)) {
          new_slot_in_env(sc, caar(x), car(y));
       }
       if (is_symbol(car(sc->code))) {   /* named let */
-         for (x = cadr(sc->code), sc->args = tr7_NIL; !is_nil(x); x = cdr(x)) {
+         for (x = cadr(sc->code), sc->args = tr7_NIL; !tr7_is_nil(x); x = cdr(x)) {
             if (!is_pair(x))
                Error_1(sc, "Bad syntax of binding in let :", x);
             if (!is_list(car(x)))
@@ -3256,7 +3252,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_BEGIN);
 
    case OP_LET0AST:            /* let* */
-      if (is_nil(car(sc->code))) {
+      if (tr7_is_nil(car(sc->code))) {
          new_frame_in_env(sc, sc->envir);
          sc->code = cdr(sc->code);
          s_goto(sc, OP_BEGIN);
@@ -3325,7 +3321,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_LET2REC:            /* letrec */
-      for (x = car(sc->code), y = sc->args; !is_nil(y); x = cdr(x), y = cdr(y)) {
+      for (x = car(sc->code), y = sc->args; !tr7_is_nil(y); x = cdr(x), y = cdr(y)) {
          new_slot_in_env(sc, caar(x), car(y));
       }
       sc->code = cdr(sc->code);
@@ -3343,7 +3339,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
    case OP_COND1:              /* cond */
       if (is_true(sc->value)) {
          x = sc->code = cdar(sc->code);
-         if (is_nil(x)) {
+         if (tr7_is_nil(x)) {
             s_return(sc, sc->value);
          }
          if (tr7eq(car(x), sc->FEED_TO)) {
@@ -3360,7 +3356,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
       }
       else {
          x = sc->code = cdr(sc->code);
-         if (is_nil(x)) {
+         if (tr7_is_nil(x)) {
             s_return(sc, tr7_NIL);
          }
          else {
@@ -3375,7 +3371,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
       s_return(sc, x);
 
    case OP_AND0:               /* and */
-      if (is_nil(sc->code)) {
+      if (tr7_is_nil(sc->code)) {
          s_return(sc, tr7_TRUE);
       }
       s_save(sc, OP_AND1, tr7_NIL, cdr(sc->code));
@@ -3386,7 +3382,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
       if (is_false(sc->value)) {
          s_return(sc, sc->value);
       }
-      else if (is_nil(sc->code)) {
+      else if (tr7_is_nil(sc->code)) {
          s_return(sc, sc->value);
       }
       else {
@@ -3396,7 +3392,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_OR0:                /* or */
-      if (is_nil(sc->code)) {
+      if (tr7_is_nil(sc->code)) {
          s_return(sc, tr7_FALSE);
       }
       s_save(sc, OP_OR1, tr7_NIL, cdr(sc->code));
@@ -3407,7 +3403,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
       if (is_true(sc->value)) {
          s_return(sc, sc->value);
       }
-      else if (is_nil(sc->code)) {
+      else if (tr7_is_nil(sc->code)) {
          s_return(sc, sc->value);
       }
       else {
@@ -3445,7 +3441,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
    case OP_MACRO1:             /* macro */
       typeflag(sc->value) = T_MACRO;
       x = find_slot_in_env(sc->envir, sc->code, 0);
-      if (!is_nil(x)) {
+      if (!tr7_is_nil(x)) {
          set_slot_in_env(x, sc->value);
       }
       else {
@@ -3459,20 +3455,20 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_CASE1:              /* case */
-      for (x = sc->code; !is_nil(x); x = cdr(x)) {
+      for (x = sc->code; !tr7_is_nil(x); x = cdr(x)) {
          if (!is_pair(y = caar(x))) {
             break;
          }
-         for (; !is_nil(y); y = cdr(y)) {
+         for (; !tr7_is_nil(y); y = cdr(y)) {
             if (eqv(car(y), sc->value)) {
                break;
             }
          }
-         if (!is_nil(y)) {
+         if (!tr7_is_nil(y)) {
             break;
          }
       }
-      if (!is_nil(x)) {
+      if (!tr7_is_nil(x)) {
          if (is_pair(caar(x))) {
             sc->code = cdar(x);
             s_goto(sc, OP_BEGIN);
@@ -3502,7 +3498,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_APPLY);
 
    case OP_PEVAL:              /* eval */
-      if (!is_nil(cdr(sc->args))) {
+      if (!tr7_is_nil(cdr(sc->args))) {
          sc->envir = cadr(sc->args);
       }
       sc->code = car(sc->args);
@@ -3573,7 +3569,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
 
    case OP_ATAN:
       x = car(sc->args);
-      if (is_nil(cdr(sc->args))) {
+      if (tr7_is_nil(cdr(sc->args))) {
          s_return(sc, mk_real(sc, atan(rvalue(x))));
       }
       else {
@@ -3644,20 +3640,20 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
 
    case OP_ADD:                /* + */
       INIT_INUM(v, 0);
-      for (x = sc->args; !is_nil(x); x = cdr(x)) {
+      for (x = sc->args; !tr7_is_nil(x); x = cdr(x)) {
          v = num_add(v, nvalue(car(x)));
       }
       s_return(sc, mk_number(sc, v));
 
    case OP_MUL:                /* * */
       INIT_INUM(v, 1);
-      for (x = sc->args; !is_nil(x); x = cdr(x)) {
+      for (x = sc->args; !tr7_is_nil(x); x = cdr(x)) {
          v = num_mul(v, nvalue(car(x)));
       }
       s_return(sc, mk_number(sc, v));
 
    case OP_SUB:                /* - */
-      if (is_nil(cdr(sc->args))) {
+      if (tr7_is_nil(cdr(sc->args))) {
          x = sc->args;
          INIT_INUM(v, 0);
       }
@@ -3665,13 +3661,13 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
          x = cdr(sc->args);
          v = nvalue(car(sc->args));
       }
-      for (; !is_nil(x); x = cdr(x)) {
+      for (; !tr7_is_nil(x); x = cdr(x)) {
          v = num_sub(v, nvalue(car(x)));
       }
       s_return(sc, mk_number(sc, v));
 
    case OP_DIV:                /* / */
-      if (is_nil(cdr(sc->args))) {
+      if (tr7_is_nil(cdr(sc->args))) {
          x = sc->args;
          INIT_INUM(v, 1);
       }
@@ -3679,7 +3675,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
          x = cdr(sc->args);
          v = nvalue(car(sc->args));
       }
-      for (; !is_nil(x); x = cdr(x)) {
+      for (; !tr7_is_nil(x); x = cdr(x)) {
          if (!is_zero_double(rvalue(car(x))))
             v = num_div(v, nvalue(car(x)));
          else {
@@ -3689,7 +3685,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
       s_return(sc, mk_number(sc, v));
 
    case OP_INTDIV:             /* quotient */
-      if (is_nil(cdr(sc->args))) {
+      if (tr7_is_nil(cdr(sc->args))) {
          x = sc->args;
          INIT_INUM(v, 1);
       }
@@ -3697,7 +3693,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
          x = cdr(sc->args);
          v = nvalue(car(sc->args));
       }
-      for (; !is_nil(x); x = cdr(x)) {
+      for (; !tr7_is_nil(x); x = cdr(x)) {
          if (ivalue(car(x)) != 0)
             v = num_intdiv(v, nvalue(car(x)));
          else {
@@ -3780,7 +3776,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
    case OP_STR2ATOM:           /* string->atom */  {
          char *s = strvalue(car(sc->args));
          long pf = 0;
-         if (!is_nil(cdr(sc->args))) {
+         if (!tr7_is_nil(cdr(sc->args))) {
             /* we know cadr(sc->args) is a natural number */
             /* see if it is 2, 8, 10, or 16, or error */
             pf = ivalue(cadr(sc->args));
@@ -3822,7 +3818,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
    case OP_ATOM2STR:           /* atom->string */  {
          long pf = 0;
          x = car(sc->args);
-         if (!is_nil(cdr(sc->args))) {
+         if (!tr7_is_nil(cdr(sc->args))) {
             /* we know cadr(sc->args) is a natural number */
             /* see if it is 2, 8, 10, or 16, or error */
             pf = ivalue(cadr(sc->args));
@@ -3855,7 +3851,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
 
          len = ivalue(car(sc->args));
 
-         if (!is_nil(cdr(sc->args))) {
+         if (!tr7_is_nil(cdr(sc->args))) {
             fill = charvalue(cadr(sc->args));
          }
          s_return(sc, mk_empty_string(sc, len, (char) fill));
@@ -3907,12 +3903,12 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
          char *pos;
 
          /* compute needed length for new string */
-         for (x = sc->args; !is_nil(x); x = cdr(x)) {
+         for (x = sc->args; !tr7_is_nil(x); x = cdr(x)) {
             len += strlength(car(x));
          }
          newstr = mk_empty_string(sc, len, ' ');
          /* store the contents of the argument strings into the new string */
-         for (pos = strvalue(newstr), x = sc->args; !is_nil(x); pos += strlength(car(x)), x = cdr(x)) {
+         for (pos = strvalue(newstr), x = sc->args; !tr7_is_nil(x); pos += strlength(car(x)), x = cdr(x)) {
             memcpy(pos, strvalue(car(x)), strlength(car(x)));
          }
          s_return(sc, newstr);
@@ -3932,7 +3928,7 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
             Error_1(sc, "substring: start out of bounds:", cadr(sc->args));
          }
 
-         if (!is_nil(cddr(sc->args))) {
+         if (!tr7_is_nil(cddr(sc->args))) {
             index1 = ivalue(caddr(sc->args));
             if (index1 > strlength(car(sc->args)) || index1 < index0) {
                Error_1(sc, "substring: end out of bounds:", caddr(sc->args));
@@ -3974,14 +3970,14 @@ static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op)
 
          len = ivalue(car(sc->args));
 
-         if (!is_nil(cdr(sc->args))) {
+         if (!tr7_is_nil(cdr(sc->args))) {
             fill = cadr(sc->args);
          }
          vec = mk_vector(sc, len);
          if (sc->no_memory) {
             s_return(sc, tr7_make_cell(sc->sink));
          }
-         if (!is_nil(fill)) {
+         if (!tr7_is_nil(fill)) {
             fill_vector(vec, fill);
          }
          s_return(sc, vec);
@@ -4068,7 +4064,7 @@ static tr7_t opexe_3(scheme * sc, enum scheme_opcodes op)
       v = nvalue(car(x));
       x = cdr(x);
 
-      for (; !is_nil(x); x = cdr(x)) {
+      for (; !tr7_is_nil(x); x = cdr(x)) {
          if (!comp_func(v, nvalue(car(x)))) {
             s_retbool(0);
          }
@@ -4196,7 +4192,7 @@ static tr7_t opexe_4(scheme * sc, enum scheme_opcodes op)
 
    case OP_ERR1:               /* error */
       putstr(sc, " ");
-      if (!is_nil(sc->args)) {
+      if (!tr7_is_nil(sc->args)) {
          s_save(sc, OP_ERR1, cdr(sc->args), tr7_NIL);
          sc->args = car(sc->args);
          sc->print_flag = 1;
@@ -4227,7 +4223,7 @@ static tr7_t opexe_4(scheme * sc, enum scheme_opcodes op)
 
       /* cdr() in the while condition is not a typo. If car() */
       /* is used (append '() 'a) will return the wrong result. */
-      while (!is_nil(cdr(y))) {
+      while (!tr7_is_nil(cdr(y))) {
          x = revappend(sc, x, car(y));
          y = cdr(y);
          if (tr7eq(x, tr7_FALSE)) {
@@ -4242,12 +4238,12 @@ static tr7_t opexe_4(scheme * sc, enum scheme_opcodes op)
       if (!hasprop(car(sc->args)) || !hasprop(cadr(sc->args))) {
          Error_0(sc, "illegal use of put");
       }
-      for (x = symprop(car(sc->args)), y = cadr(sc->args); !is_nil(x); x = cdr(x)) {
+      for (x = symprop(car(sc->args)), y = cadr(sc->args); !tr7_is_nil(x); x = cdr(x)) {
          if (tr7eq(caar(x), y)) {
             break;
          }
       }
-      if (!is_nil(x))
+      if (!tr7_is_nil(x))
          cdar(x) = caddr(sc->args);
       else
          symprop(car(sc->args)) = cons(sc, cons(sc, y, caddr(sc->args)), symprop(car(sc->args)));
@@ -4257,12 +4253,12 @@ static tr7_t opexe_4(scheme * sc, enum scheme_opcodes op)
       if (!hasprop(car(sc->args)) || !hasprop(cadr(sc->args))) {
          Error_0(sc, "illegal use of get");
       }
-      for (x = symprop(car(sc->args)), y = cadr(sc->args); !is_nil(x); x = cdr(x)) {
+      for (x = symprop(car(sc->args)), y = cadr(sc->args); !tr7_is_nil(x); x = cdr(x)) {
          if (tr7eq(caar(x), y)) {
             break;
          }
       }
-      if (!is_nil(x)) {
+      if (!tr7_is_nil(x)) {
          s_return(sc, cdar(x));
       }
       else {
@@ -4321,7 +4317,7 @@ static tr7_t opexe_4(scheme * sc, enum scheme_opcodes op)
             break;
          }
          p = port_from_filename(sc, strvalue(car(sc->args)), prop);
-         if (is_nil(p)) {
+         if (tr7_is_nil(p)) {
             s_return(sc, tr7_FALSE);
          }
          s_return(sc, p);
@@ -4341,22 +4337,22 @@ static tr7_t opexe_4(scheme * sc, enum scheme_opcodes op)
             break;
          }
          p = port_from_string(sc, strvalue(car(sc->args)), strvalue(car(sc->args)) + strlength(car(sc->args)), prop);
-         if (is_nil(p)) {
+         if (tr7_is_nil(p)) {
             s_return(sc, tr7_FALSE);
          }
          s_return(sc, p);
       }
    case OP_OPEN_OUTSTRING:     /* open-output-string */  {
          tr7_t p;
-         if (is_nil(car(sc->args))) {
+         if (tr7_is_nil(car(sc->args))) {
             p = port_from_scratch(sc);
-            if (is_nil(p)) {
+            if (tr7_is_nil(p)) {
                s_return(sc, tr7_FALSE);
             }
          }
          else {
             p = port_from_string(sc, strvalue(car(sc->args)), strvalue(car(sc->args)) + strlength(car(sc->args)), port_output);
-            if (is_nil(p)) {
+            if (tr7_is_nil(p)) {
                s_return(sc, tr7_FALSE);
             }
          }
@@ -4525,7 +4521,7 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
          s_return(sc, x);
       case TOK_SHARP:{
             tr7_t f = find_slot_in_env(sc->envir, sc->SHARP_HOOK, 1);
-            if (is_nil(f)) {
+            if (tr7_is_nil(f)) {
                Error_0(sc, "undefined sharp expression");
             }
             else {
@@ -4535,7 +4531,7 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
          }
       case TOK_SHARP_CONST:
          x = mk_sharp_const(sc, readstr_upto(sc, DELIMITERS));
-         if (is_nil(x)) {
+         if (tr7_is_nil(x)) {
             Error_0(sc, "undefined sharp expression");
          }
          else {
@@ -4682,7 +4678,7 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
          s_goto(sc, OP_P0LIST);
       }
       else {
-         if (!is_nil(sc->args)) {
+         if (!tr7_is_nil(sc->args)) {
             putstr(sc, " . ");
             printatom(sc, sc->args, sc->print_flag);
          }
@@ -4748,7 +4744,7 @@ static tr7_t opexe_6(scheme * sc, enum scheme_opcodes op)
 
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
       sc->args = car(sc->args);
-      if (is_nil(sc->args)) {
+      if (tr7_is_nil(sc->args)) {
          s_return(sc, tr7_FALSE);
       }
       else if (is_closure(sc->args)) {
@@ -4890,7 +4886,7 @@ static void Eval_Cycle(scheme * sc, enum scheme_opcodes op)
                   arg = car(arglist);
                   j = (int) t[0];
                   if (j == TST_LIST[0]) {
-                     if (!is_nil(arg) && !is_pair(arg))
+                     if (!tr7_is_nil(arg) && !is_pair(arg))
                         break;
                   }
                   else {
@@ -4909,7 +4905,7 @@ static void Eval_Cycle(scheme * sc, enum scheme_opcodes op)
             }
          }
          if (!ok) {
-            if (is_nil(_Error_0(sc, msg))) {
+            if (tr7_is_nil(_Error_0(sc, msg))) {
                return;
             }
             pcd = dispatch_table + sc->op;
@@ -4917,7 +4913,7 @@ static void Eval_Cycle(scheme * sc, enum scheme_opcodes op)
       }
       ok_to_freely_gc(sc);
       r = pcd->func(sc, (enum scheme_opcodes) sc->op);
-      if (is_nil(r)) {
+      if (tr7_is_nil(r)) {
          return;
       }
       if (sc->no_memory) {
@@ -5335,7 +5331,7 @@ void scheme_define(scheme * sc, tr7_t envir, tr7_t symbol, tr7_t value)
    tr7_t x;
 
    x = find_slot_in_env(envir, symbol, 0);
-   if (!is_nil(x)) {
+   if (!tr7_is_nil(x)) {
       set_slot_in_env(x, value);
    }
    else {
@@ -5388,7 +5384,7 @@ static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
 void restore_from_C_call(scheme * sc)
 {
    tr7_t recents = caar(sc->nest);
-   while (!is_nil(recents)) {
+   while (!tr7_is_nil(recents)) {
       push_recent_alloc(sc, car(recents));
       recents = cdr(recents);
    }
