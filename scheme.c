@@ -1243,39 +1243,6 @@ static int alloc_cellseg(scheme * sc, int n)
    return n;
 }
 
-/* get one new cell.  parameter a, b is marked by gc. */
-static int _reserve(scheme * sc, tr7_t a, tr7_t b, int n)
-{
-   /* Are there enough cells available? */
-   if (sc->fcells < n) {
-      if (sc->no_memory) {
-         return 0;
-      }
-
-      /* If not, try gc'ing some */
-      gc(sc, a, b);
-      if (sc->fcells < n) {
-         /* If there still aren't, try getting more heap */
-         if (!alloc_cellseg(sc, 1)) {
-            sc->no_memory = 1;
-            return 0;
-         }
-         if (sc->fcells < n) {
-            /* If all fail, report failure */
-            sc->no_memory = 1;
-            return 0;
-         }
-      }
-   }
-   return 1;
-}
-
-/* make sure that there is a given number of cells free */
-static tr7_t reserve_cells(scheme * sc, int n)
-{
-   return _reserve(sc, tr7_NIL, tr7_NIL, n) ? tr7_TRUE : tr7_FALSE;
-}
-
 static cell_t find_consecutive_cells(scheme * sc, int n)
 {
    struct memseg *ms;
@@ -3158,10 +3125,11 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_SET1:               /* set! */
-      if (!environment_set(sc, sc->envir, sc->code, sc->value, 0)) {
+      if (environment_set(sc, sc->envir, sc->code, sc->value, 0)) {
+         s_return(sc, sc->value);
+      } else {
          Error_1(sc, "set!: unbound variable:", sc->code);
       }
-
 
    case OP_BEGIN:              /* begin */
       if (!is_pair(sc->code)) {
@@ -4989,80 +4957,6 @@ static void assign_proc(scheme * sc, enum scheme_opcodes op, char *name)
 }
 
 /* initialization of TinyScheme */
-#if USE_INTERFACE
-INTERFACE static tr7_t s_cons(scheme * sc, tr7_t a, tr7_t b)
-{
-   return cons(sc, a, b);
-}
-
-INTERFACE static tr7_t s_immutable_cons(scheme * sc, tr7_t a, tr7_t b)
-{
-   return cons(sc, a, b);
-}
-
-static struct scheme_interface vtbl = {
-   scheme_define,
-   s_cons,
-   s_immutable_cons,
-   reserve_cells,
-   mk_integer,
-   mk_real,
-   get_symbol,
-   gensym,
-   mk_string,
-   mk_counted_string,
-   mk_character,
-   mk_vector,
-   mk_foreign_func,
-   putstr,
-   putcharacter,
-
-   is_string,
-   string_value,
-   is_number,
-   nvalue,
-   ivalue,
-   rvalue,
-   is_integer,
-   is_real,
-   is_character,
-   charvalue,
-   is_list,
-   is_vector,
-   list_length,
-   ivalue,
-   fill_vector,
-   vector_elem,
-   set_vector_elem,
-   is_port,
-   is_pair,
-   pair_car,
-   pair_cdr,
-   set_car,
-   set_cdr,
-
-   is_symbol,
-   symname,
-
-   is_syntax,
-   is_proc,
-   is_foreign,
-   syntaxname,
-   is_closure,
-   is_macro,
-   closure_code,
-   closure_env,
-
-   is_continuation,
-   is_promise,
-   is_environment,
-   is_immutable,
-   setimmutable,
-
-   scheme_load_file,
-   scheme_load_string
-};
-#endif
 
 scheme *scheme_init_new()
 {
@@ -5099,9 +4993,6 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    int i, n = sizeof(dispatch_table) / sizeof(dispatch_table[0]);
    tr7_t x;
 
-#if USE_INTERFACE
-   sc->vptr = &vtbl;
-#endif
    /* init sink */
    sc->gensym_cnt = 0;
    sc->malloc = malloc;
