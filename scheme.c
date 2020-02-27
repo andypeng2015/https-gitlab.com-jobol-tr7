@@ -38,9 +38,6 @@
 #endif
 #endif
 
-/* Used for documentation purposes, to signal functions in 'interface' */
-#define INTERFACE
-
 #define TOK_EOF     (-1)
 #define TOK_LPAREN  0
 #define TOK_RPAREN  1
@@ -280,13 +277,13 @@ static int is_zero_double(double x);
 #define cell_set_num_real(c)      ((c)->_object._number.is_fixnum=0)
 
 /* get number atom (integer) */
-INTERFACE tr7_t mk_integer(scheme * sc, long num)
+tr7_t mk_integer(scheme * sc, long num)
 {
    /* TODO shift to long integer if overflow */
    return tr7_make_int(num);
 }
 
-INTERFACE tr7_t mk_real(scheme * sc, double n)
+tr7_t mk_real(scheme * sc, double n)
 {
    cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
@@ -305,7 +302,7 @@ static tr7_t mk_number(scheme * sc, num n)
    }
 }
 
-INTERFACE INLINE int is_number(tr7_t t)
+INLINE int is_number(tr7_t t)
 {
    switch(tr7_kind(t)) {
    case TR7_KIND_EINT:
@@ -322,7 +319,7 @@ static INLINE int num_is_integer(tr7_t t)
    return tr7_is_int(t);
 }
 
-INTERFACE INLINE int is_integer(tr7_t t)
+INLINE int is_integer(tr7_t t)
 {
    double x;
    switch(tr7_kind(t)) {
@@ -336,7 +333,7 @@ INTERFACE INLINE int is_integer(tr7_t t)
    }
 }
 
-INTERFACE INLINE int is_real(tr7_t t)
+INLINE int is_real(tr7_t t)
 {
    return tr7_is_real(t);
 }
@@ -360,13 +357,13 @@ INLINE num nvalue(tr7_t t)
    return n;
 }
 
-INTERFACE long ivalue(tr7_t t)
+long ivalue(tr7_t t)
 {
    num n = nvalue(t);
    return n.is_fixnum ? n.value.ivalue : (long)n.value.rvalue;
 }
 
-INTERFACE double rvalue(tr7_t t)
+double rvalue(tr7_t t)
 {
    num n = nvalue(t);
    return n.is_fixnum ? (double)n.value.ivalue : n.value.rvalue;
@@ -627,27 +624,27 @@ static int is_zero_double(double x)
 
 /*****************************************************************************/
 
-INTERFACE tr7_t pair_car(tr7_t p)
+tr7_t pair_car(tr7_t p)
 {
    return car(p);
 }
 
-INTERFACE tr7_t pair_cdr(tr7_t p)
+tr7_t pair_cdr(tr7_t p)
 {
    return cdr(p);
 }
 
-INTERFACE tr7_t set_car(tr7_t p, tr7_t q)
+tr7_t set_car(tr7_t p, tr7_t q)
 {
    return car(p) = q;
 }
 
-INTERFACE tr7_t set_cdr(tr7_t p, tr7_t q)
+tr7_t set_cdr(tr7_t p, tr7_t q)
 {
    return cdr(p) = q;
 }
 
-INTERFACE INLINE int is_pair(tr7_t p)
+INLINE int is_pair(tr7_t p)
 {
    return tr7_is_ptr(p) && !tr7_is_nil(p) && (type(p) == T_PAIR);
 }
@@ -718,12 +715,12 @@ static int is_list(tr7_t a)
 #define strvalue(p)        cell_strvalue(tr7_cell_value(p))
 #define strlength(p)       cell_strlength(tr7_cell_value(p))
 
-INTERFACE INLINE int is_string(tr7_t p)
+INLINE int is_string(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_STRING);
 }
 
-INTERFACE INLINE char *string_value(tr7_t p)
+INLINE char *string_value(tr7_t p)
 {
    return strvalue(p);
 }
@@ -750,7 +747,7 @@ static char *store_string(scheme * sc, int len_str, const char *str, char fill)
    return q;
 }
 
-INTERFACE tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
+tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
 {
    cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
    cellflag(x) = (T_STRING | T_ATOM);
@@ -759,18 +756,18 @@ INTERFACE tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, ch
    return tr7_make_cell(x);
 }
 
-INTERFACE tr7_t mk_counted_string(scheme * sc, const char *str, int len)
+tr7_t mk_counted_string(scheme * sc, const char *str, int len)
 {
    return mk_counted_string_fill(sc, str, len, 0);
 }
 
-INTERFACE tr7_t mk_empty_string(scheme * sc, int len, char fill)
+tr7_t mk_empty_string(scheme * sc, int len, char fill)
 {
    return mk_counted_string_fill(sc, 0, len, fill);
 }
 
 /* get new string */
-INTERFACE tr7_t mk_string(scheme * sc, const char *str)
+tr7_t mk_string(scheme * sc, const char *str)
 {
    return mk_counted_string_fill(sc, str, strlen(str), 0);
 }
@@ -785,12 +782,12 @@ static void finalize_string(scheme * sc, cell_t a)
 #define vectorlength(t)       cellvectorlength(tr7_cell_value(t))
 #define cell_is_vector(c)     (celltype(c)==T_VECTOR)
 
-INTERFACE INLINE int is_vector(tr7_t p)
+INLINE int is_vector(tr7_t p)
 {
    return tr7_is_cell(p) && cell_is_vector(tr7_cell_value(p));
 }
 
-INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
+static void fill_vector(tr7_t vec, tr7_t obj)
 {
    cell_t x = tr7_cell_value(vec);
    int i = cellvectorlength(x);
@@ -801,7 +798,7 @@ INTERFACE static void fill_vector(tr7_t vec, tr7_t obj)
    }
 }
 
-INTERFACE static tr7_t vector_elem(tr7_t vec, int ielem)
+static tr7_t vector_elem(tr7_t vec, int ielem)
 {
    int n = ielem / 2;
    cell_t x = tr7_cell_value(vec) + n + 1;
@@ -813,7 +810,7 @@ INTERFACE static tr7_t vector_elem(tr7_t vec, int ielem)
    }
 }
 
-INTERFACE static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
+static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
 {
    int n = ielem / 2;
    cell_t x = tr7_cell_value(vec) + n + 1;
@@ -839,24 +836,24 @@ static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
    return tr7_make_cell(cells);
 }
 
-INTERFACE static tr7_t mk_vector(scheme * sc, int len)
+static tr7_t mk_vector(scheme * sc, int len)
 {
    return get_vector_object(sc, len, tr7_NIL);
 }
 
 /*****************************************************************************/
 
-INTERFACE INLINE int is_character(tr7_t p)
+INLINE int is_character(tr7_t p)
 {
    return tr7_is_char(p);
 }
 
-INTERFACE int charvalue(tr7_t p)
+int charvalue(tr7_t p)
 {
    return (int)tr7_char_value(p);
 }
 
-INTERFACE tr7_t mk_character(int c)
+tr7_t mk_character(int c)
 {
    return tr7_make_char(c);
 }
@@ -868,12 +865,12 @@ INTERFACE tr7_t mk_character(int c)
 #define symvalue(p)        cell_symvalue(tr7_cell_value(p))
 #define symlength(p)       cell_symlength(tr7_cell_value(p))
 
-INTERFACE INLINE int is_symbol(tr7_t p)
+INLINE int is_symbol(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_SYMBOL);
 }
 
-INTERFACE INLINE char *symname(tr7_t p)
+INLINE char *symname(tr7_t p)
 {
    return symvalue(p);
 }
@@ -926,7 +923,7 @@ static tr7_t oblist_get(scheme * sc, const char *name, int create)
 }
 
 /* get new symbol */
-INTERFACE tr7_t get_symbol(scheme * sc, const char *name)
+tr7_t get_symbol(scheme * sc, const char *name)
 {
    return oblist_get(sc, name, 1);
 }
@@ -945,7 +942,7 @@ static tr7_t oblist_all_symbols(scheme * sc)
    return ob_list;
 }
 
-INTERFACE tr7_t gensym(scheme * sc)
+tr7_t gensym(scheme * sc)
 {
    tr7_t x;
    char name[40];
@@ -968,7 +965,7 @@ INTERFACE tr7_t gensym(scheme * sc)
 /* The interaction-environment has about 300 variables in it. */
 #define ENVIRONMENT_BASE_SIZE    461
 
-INTERFACE INLINE int is_environment(tr7_t p)
+INLINE int is_environment(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_ENVIRONMENT);
 }
@@ -1002,12 +999,12 @@ SCHEME_EXPORT INLINE int hasprop(tr7_t p)
 #endif
 
 /*****************************************************************************/
-INTERFACE INLINE int is_syntax(tr7_t p)
+INLINE int is_syntax(tr7_t p)
 {
    return tr7_is_cell(p) && (typeflag(p) & T_SYNTAX);
 }
 
-INTERFACE INLINE char *syntaxname(tr7_t p)
+INLINE char *syntaxname(tr7_t p)
 {
    return strvalue(car(p));
 }
@@ -1017,7 +1014,7 @@ INTERFACE INLINE char *syntaxname(tr7_t p)
 #define procnum(t)       ((enum scheme_opcodes)tr7_proc_value(t))
 
 
-INTERFACE INLINE int is_proc(tr7_t t)
+INLINE int is_proc(tr7_t t)
 {
    return tr7_is_proc(t);
 }
@@ -1031,7 +1028,7 @@ static tr7_t mk_proc(scheme * sc, enum scheme_opcodes op)
 static const char *procname(tr7_t x);
 
 /*****************************************************************************/
-INTERFACE INLINE int is_foreign(tr7_t p)
+INLINE int is_foreign(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_FOREIGN);
 }
@@ -1046,17 +1043,17 @@ tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 }
 
 /*****************************************************************************/
-INTERFACE INLINE int is_closure(tr7_t p)
+INLINE int is_closure(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_CLOSURE);
 }
 
-INTERFACE INLINE tr7_t closure_code(tr7_t p)
+INLINE tr7_t closure_code(tr7_t p)
 {
    return car(p);
 }
 
-INTERFACE INLINE tr7_t closure_env(tr7_t p)
+INLINE tr7_t closure_env(tr7_t p)
 {
    return cdr(p);
 }
@@ -1073,7 +1070,7 @@ static tr7_t mk_closure(scheme * sc, tr7_t c, tr7_t e)
 }
 
 /*****************************************************************************/
-INTERFACE INLINE int is_macro(tr7_t p)
+INLINE int is_macro(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_MACRO);
 }
@@ -1082,7 +1079,7 @@ INTERFACE INLINE int is_macro(tr7_t p)
 #define cell_cont_dump(p)     cellcdr(p)
 #define cont_dump(p)          cdr(p)
 
-INTERFACE INLINE int is_continuation(tr7_t p)
+INLINE int is_continuation(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_CONTINUATION);
 }
@@ -1099,7 +1096,7 @@ static tr7_t mk_continuation(scheme * sc, tr7_t d)
 
 /*****************************************************************************/
 /* To do: promise should be forced ONCE only */
-INTERFACE INLINE int is_promise(tr7_t p)
+INLINE int is_promise(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_PROMISE);
 }
@@ -1117,32 +1114,32 @@ static tr7_t mk_promise(scheme * sc)
 #define clratom(c)       cellflag(c) &= CLRATOM
 
 /*****************************************************************************/
-INTERFACE INLINE int is_immutable(tr7_t t)
+INLINE int is_immutable(tr7_t t)
 {
    return tr7_is_cell(t) && (typeflag(t) & T_IMMUTABLE);
 }
 
 /*#define setimmutable(p)  typeflag(p) |= T_IMMUTABLE*/
-INTERFACE INLINE void setimmutable(tr7_t t)
+INLINE void setimmutable(tr7_t t)
 {
    if (tr7_is_cell(t))
       typeflag(t) |= T_IMMUTABLE;
 }
 
 /*****************************************************************************/
-INTERFACE INLINE int is_port(tr7_t p)
+INLINE int is_port(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_PORT);
 }
 
 #define cellportof(p) ((p)->_object._port)
 #define portof(p)     cellportof(tr7_cell_value(p))
-INTERFACE INLINE int is_inport(tr7_t p)
+INLINE int is_inport(tr7_t p)
 {
    return is_port(p) && portof(p)->kind & port_input;
 }
 
-INTERFACE INLINE int is_outport(tr7_t p)
+INLINE int is_outport(tr7_t p)
 {
    return is_port(p) && portof(p)->kind & port_output;
 }
@@ -1998,7 +1995,7 @@ static int realloc_port_string(scheme * sc, port * p)
    }
 }
 
-INTERFACE void putstr(scheme * sc, const char *s)
+void putstr(scheme * sc, const char *s)
 {
    port *pt = portof(sc->outport);
    if (pt->kind & port_file) {
@@ -2034,7 +2031,7 @@ static void putchars(scheme * sc, const char *s, int len)
    }
 }
 
-INTERFACE void putcharacter(scheme * sc, int c)
+void putcharacter(scheme * sc, int c)
 {
    port *pt = portof(sc->outport);
    if (pt->kind & port_file) {
