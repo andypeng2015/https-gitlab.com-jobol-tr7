@@ -11,6 +11,16 @@
 extern "C" {
 #endif
 
+/* num, for generic arithmetic */
+   typedef struct num {
+      char is_fixnum;
+      union {
+         long ivalue;
+         double rvalue;
+      } value;
+   } num;
+
+
    enum scheme_port_kind {
       port_free = 0,
       port_file = 1,

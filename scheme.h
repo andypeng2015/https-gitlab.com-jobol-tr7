@@ -270,16 +270,6 @@ extern "C" {
 
 /*****************************************************************************/
 
-/* num, for generic arithmetic */
-   typedef struct num {
-      char is_fixnum;
-      union {
-         long ivalue;
-         double rvalue;
-      } value;
-   } num;
-
-
    typedef struct scheme scheme;
    typedef void *(*func_alloc)(size_t);
    typedef void (*func_dealloc)(void *);
