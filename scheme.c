@@ -112,6 +112,88 @@ static int hash_fn(const char *key, int table_size)
    return hashed % table_size;
 }
 
+/*****************************************************************************/
+static INLINE int Cisalpha(int c)
+{
+   return isascii(c) && isalpha(c);
+}
+
+static INLINE int Cisdigit(int c)
+{
+   return isascii(c) && isdigit(c);
+}
+
+static INLINE int Cisspace(int c)
+{
+   return isascii(c) && isspace(c);
+}
+
+static INLINE int Cisupper(int c)
+{
+   return isascii(c) && isupper(c);
+}
+
+static INLINE int Cislower(int c)
+{
+   return isascii(c) && islower(c);
+}
+
+/*****************************************************************************/
+#if USE_ASCII_NAMES
+static const char *charnames[32] = {
+   "nul",
+   "soh",
+   "stx",
+   "etx",
+   "eot",
+   "enq",
+   "ack",
+   "bel",
+   "bs",
+   "ht",
+   "lf",
+   "vt",
+   "ff",
+   "cr",
+   "so",
+   "si",
+   "dle",
+   "dc1",
+   "dc2",
+   "dc3",
+   "dc4",
+   "nak",
+   "syn",
+   "etb",
+   "can",
+   "em",
+   "sub",
+   "esc",
+   "fs",
+   "gs",
+   "rs",
+   "us"
+};
+
+static int is_ascii_name(const char *name, int *pc)
+{
+   int i;
+   for (i = 0; i < 32; i++) {
+      if (strcmp(name, charnames[i]) == 0) {
+         *pc = i;
+         return 1;
+      }
+   }
+   if (strcmp(name, "del") == 0) {
+      *pc = 127;
+      return 1;
+   }
+   return 0;
+}
+
+#endif
+
+
 #ifndef prompt
 #define prompt "tr7> "
 #endif
@@ -165,6 +247,14 @@ enum scheme_types {
 static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b);
 static cell_t get_consecutive_cells(scheme * sc, int n);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
+static void port_close(scheme * sc, tr7_t p, int flag);
+static void gc(scheme * sc, tr7_t a, tr7_t b);
+static void dump_stack_mark(scheme *);
+static port *port_rep_from_file(scheme * sc, FILE *, int prop);
+static int basic_inchar(port * pt);
+static INLINE int is_one_of(char *s, int c);
+static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen);
+static int syntaxnum(tr7_t p);
 
 /*****************************************************************************/
 
@@ -688,6 +778,9 @@ INTERFACE tr7_t mk_string(scheme * sc, const char *str)
    return mk_counted_string_fill(sc, str, strlen(str), 0);
 }
 
+static void finalize_string(scheme * sc, cell_t a)
+{
+   sc->free(cell_strvalue(a));
 }
 
 /*****************************************************************************/
@@ -772,33 +865,6 @@ INTERFACE tr7_t mk_character(int c)
 }
 
 /*****************************************************************************/
-INTERFACE INLINE int is_port(tr7_t p)
-{
-   return tr7_is_cell(p) && (type(p) == T_PORT);
-}
-
-#define cellportof(p) ((p)->_object._port)
-#define portof(p)     cellportof(tr7_cell_value(p))
-INTERFACE INLINE int is_inport(tr7_t p)
-{
-   return is_port(p) && portof(p)->kind & port_input;
-}
-
-INTERFACE INLINE int is_outport(tr7_t p)
-{
-   return is_port(p) && portof(p)->kind & port_output;
-}
-
-static tr7_t mk_port(scheme * sc, port * p)
-{
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
-
-   cellflag(x) = T_PORT | T_ATOM;
-   cellportof(x) = p;
-   return tr7_make_cell(x);
-}
-
-/*****************************************************************************/
 
 #define cell_symvalue(c)   ((c)->_object._string._svalue)
 #define cell_symlength(c)  ((c)->_object._string._length)
@@ -824,6 +890,11 @@ static tr7_t mk_symbol(scheme * sc, const char *name)
    typeflag(x) = (T_ATOM | T_SYMBOL);
 
    return x;
+}
+
+static void finalize_symbol(scheme * sc, cell_t a)
+{
+   sc->free(cell_symvalue(a));
 }
 
 static tr7_t oblist_initial_value(scheme * sc)
@@ -1042,134 +1113,39 @@ INTERFACE INLINE void setimmutable(tr7_t t)
 }
 
 /*****************************************************************************/
-static INLINE int Cisalpha(int c)
+INTERFACE INLINE int is_port(tr7_t p)
 {
-   return isascii(c) && isalpha(c);
+   return tr7_is_cell(p) && (type(p) == T_PORT);
 }
 
-static INLINE int Cisdigit(int c)
+#define cellportof(p) ((p)->_object._port)
+#define portof(p)     cellportof(tr7_cell_value(p))
+INTERFACE INLINE int is_inport(tr7_t p)
 {
-   return isascii(c) && isdigit(c);
+   return is_port(p) && portof(p)->kind & port_input;
 }
 
-static INLINE int Cisspace(int c)
+INTERFACE INLINE int is_outport(tr7_t p)
 {
-   return isascii(c) && isspace(c);
+   return is_port(p) && portof(p)->kind & port_output;
 }
 
-static INLINE int Cisupper(int c)
+static tr7_t mk_port(scheme * sc, port * p)
 {
-   return isascii(c) && isupper(c);
+   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+
+   cellflag(x) = T_PORT | T_ATOM;
+   cellportof(x) = p;
+   return tr7_make_cell(x);
 }
 
-static INLINE int Cislower(int c)
+static void finalize_port(scheme * sc, cell_t a)
 {
-   return isascii(c) && islower(c);
-}
-
-/*****************************************************************************/
-#if USE_ASCII_NAMES
-static const char *charnames[32] = {
-   "nul",
-   "soh",
-   "stx",
-   "etx",
-   "eot",
-   "enq",
-   "ack",
-   "bel",
-   "bs",
-   "ht",
-   "lf",
-   "vt",
-   "ff",
-   "cr",
-   "so",
-   "si",
-   "dle",
-   "dc1",
-   "dc2",
-   "dc3",
-   "dc4",
-   "nak",
-   "syn",
-   "etb",
-   "can",
-   "em",
-   "sub",
-   "esc",
-   "fs",
-   "gs",
-   "rs",
-   "us"
-};
-
-static int is_ascii_name(const char *name, int *pc)
-{
-   int i;
-   for (i = 0; i < 32; i++) {
-      if (strcmp(name, charnames[i]) == 0) {
-         *pc = i;
-         return 1;
-      }
+   if (cellportof(a)->kind & port_file && cellportof(a)->rep.stdio.closeit) {
+      port_close(sc, tr7_make_cell(a), port_input | port_output);
    }
-   if (strcmp(name, "del") == 0) {
-      *pc = 127;
-      return 1;
-   }
-   return 0;
+   sc->free(cellportof(a));
 }
-
-#endif
-
-/*****************************************************************************/
-static int file_push(scheme * sc, const char *fname);
-static void file_pop(scheme * sc);
-static int file_interactive(scheme * sc);
-static INLINE int is_one_of(char *s, int c);
-
-
-static tr7_t mk_number(scheme * sc, num n);
-static char *store_string(scheme * sc, int len, const char *str, char fill);
-static tr7_t mk_vector(scheme * sc, int len);
-static tr7_t mk_atom(scheme * sc, char *q);
-static tr7_t mk_sharp_const(scheme * sc, char *name);
-static tr7_t mk_port(scheme * sc, port * p);
-static tr7_t port_from_filename(scheme * sc, const char *fn, int prop);
-static tr7_t port_from_file(scheme * sc, FILE *, int prop);
-static tr7_t port_from_string(scheme * sc, char *start, char *past_the_end, int prop);
-static port *port_rep_from_filename(scheme * sc, const char *fn, int prop);
-static port *port_rep_from_file(scheme * sc, FILE *, int prop);
-static port *port_rep_from_string(scheme * sc, char *start, char *past_the_end, int prop);
-static void port_close(scheme * sc, tr7_t p, int flag);
-static void gc(scheme * sc, tr7_t a, tr7_t b);
-static int basic_inchar(port * pt);
-static int inchar(scheme * sc);
-static void backchar(scheme * sc, int c);
-static char *readstr_upto(scheme * sc, char *delim);
-static tr7_t readstrexp(scheme * sc);
-static INLINE int skipspace(scheme * sc);
-static int token(scheme * sc);
-static void printslashstring(scheme * sc, char *s, int len);
-static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen);
-static void printatom(scheme * sc, tr7_t l, int f);
-static tr7_t mk_proc(scheme * sc, enum scheme_opcodes op);
-static tr7_t mk_closure(scheme * sc, tr7_t c, tr7_t e);
-static tr7_t mk_continuation(scheme * sc, tr7_t d);
-static tr7_t reverse(scheme * sc, tr7_t a);
-static tr7_t revappend(scheme * sc, tr7_t a, tr7_t b);
-static void dump_stack_mark(scheme *);
-static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op);
-static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op);
-static tr7_t opexe_2(scheme * sc, enum scheme_opcodes op);
-static tr7_t opexe_3(scheme * sc, enum scheme_opcodes op);
-static tr7_t opexe_4(scheme * sc, enum scheme_opcodes op);
-static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op);
-static tr7_t opexe_6(scheme * sc, enum scheme_opcodes op);
-static void Eval_Cycle(scheme * sc, enum scheme_opcodes op);
-static void assign_syntax(scheme * sc, char *name);
-static int syntaxnum(tr7_t p);
-static void assign_proc(scheme * sc, enum scheme_opcodes, char *name);
 
 /*****************************************************************************/
 /* allocates a memseg of count cells */
@@ -1405,8 +1381,217 @@ static INLINE void ok_to_freely_gc(scheme * sc)
    cellcar(sc->sink) = tr7_NIL;
 }
 
+/* ========== garbage collector ========== */
 
-/* Medium level cell allocation */
+static int setmarked(scheme * sc, cell_t c, int count)
+{
+   struct memseg *ms;
+   int i;
+   int j;
+
+   i = sc->cell_seg_count;
+   while (i > 0) {
+      ms = sc->segments[--i];
+      if (ms->cells <= c && c < &ms->cells[ms->count]) {
+         i = (int)(c - ms->cells);
+         if (ms->marked[i >> 5] & (((uint32_t)1) << (i & 31)))
+            return 1;
+         j = i + count;
+         while(i < j) { /* TODO: improve me */
+            ms->marked[i >> 5] |= ((uint32_t)1) << (i & 31);
+            i++;
+         }
+         return 0;
+      }
+   }
+   return 0;
+}
+
+/*--
+ *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
+ *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
+ *  for marking.
+ */
+static void mark(scheme * sc, tr7_t a)
+{
+   cell_t c;
+   tr7_t t, x;
+
+   t = tr7_NIL;
+E2:
+   /* inspect what to mark */
+   switch(tr7_kind(a)) {
+   case TR7_KIND_PAIR:
+      goto E6;
+   case TR7_KIND_CELL:
+      goto ECELL;
+   case TR7_KIND_REAL:
+      setmarked(sc, tr7_real_value(a), 1);
+      goto E6;
+   case TR7_KIND_SPECIAL:
+   case TR7_KIND_EINT:
+#if defined(TR7_KIND_CHAR)
+   case TR7_KIND_CHAR:
+#endif
+   case TR7_KIND_OINT:
+   default:
+      goto E6;
+   }
+
+ECELL:
+   c = tr7_cell_value(a);
+   if (setmarked(sc, c, 1))
+      goto E6;
+
+   if (cell_is_vector(c)) {
+      int i = cellvectorlength(c);
+      int num = (i + 1) / 2;
+      setmarked(sc, c + 1, num);
+      for (i = 1; i <= num; i++) {
+         mark(sc, cellcar(&c[i]));
+         mark(sc, cellcdr(&c[i]));
+      }
+   }
+   else if (!is_atom(c)) {
+      /* down car */
+      setatom(c);               /* a note that we have moved car */
+      x = cellcar(c);
+      cellcar(c) = t;
+      /* down */
+      t = a;
+      a = x;
+      goto E2;
+   }
+
+ E6:                           /* up.  Undo the link switching from steps E4 and E5. */
+   if (tr7_is_nil(t))
+      return;
+
+   c = tr7_cell_value(t);
+   if (!is_atom(c)) {
+      /* restore cdr */
+      x = cellcdr(c);
+      cellcdr(c) = a;
+      /* up */
+      a = t;
+      t = x;
+      goto E6;
+   }
+
+   /* restore car and down cdr */
+   clratom(c);
+   x = cellcar(c);
+   cellcar(c) = a;
+   a = cellcdr(c);
+   cellcdr(c) = x;
+
+   goto E2;
+}
+
+/* garbage collection. parameter a, b is marked. */
+static void gc(scheme * sc, tr7_t a, tr7_t b)
+{
+   struct memseg *ms;
+   cell_t x, y;
+   int i, j, ji;
+   uint32_t jm;
+   size_t nru32;
+   long prev;
+
+   if (sc->gc_verbose) {
+      putstr(sc, "gc...");
+   }
+
+   i = sc->cell_seg_count;
+   while (i > 0) {
+      ms = sc->segments[--i];
+      nru32 = (ms->count + 31) >> 5; /* ((count + 31) / 32) */
+      memset(ms->marked, 0, nru32 << 2); /* nothing marked */   
+   }
+
+   /* mark system globals */
+   mark(sc, sc->oblist);
+   mark(sc, sc->global_env);
+
+   /* mark current registers */
+   mark(sc, sc->args);
+   mark(sc, sc->envir);
+   mark(sc, sc->code);
+   dump_stack_mark(sc);
+   mark(sc, sc->value);
+   mark(sc, sc->inport);
+   mark(sc, sc->save_inport);
+   mark(sc, sc->outport);
+   mark(sc, sc->loadport);
+
+   /* Mark recent objects the interpreter doesn't know about yet. */
+   i = sc->recent_count;
+   while (i)
+      mark(sc, sc->recents[--i]);
+   mark(sc, cellcar(sc->sink));
+   /* Mark any older stuff above nested C calls */
+   mark(sc, sc->c_nest);
+
+   /* mark variables a, b */
+   mark(sc, a);
+   mark(sc, b);
+
+   /* garbage collect */
+   prev = sc->fcells;
+   sc->fcells = 0;
+   /* free-list is kept sorted by address so as to maintain consecutive
+      ranges, if possible, for use with vectors. Here we scan the cells
+      (which are also kept sorted by address) downwards to build the
+      free-list in sorted order.
+    */
+   i = sc->cell_seg_count;
+   while (i > 0) {
+      ms = sc->segments[--i];
+      x = NULL;
+      j = ms->count;
+      while(j) {
+         j--;
+         ji = j >> 5;
+         jm = ((uint32_t)1) << (j & 31);
+         if (!(ms->marked[ji] & jm)) {
+            y = &ms->cells[j];
+            if (ms->given[ji] & jm) {
+               ms->given[ji] &= ~jm;
+               /* add cases here for finalizing */
+               switch (celltype(y)) {
+               case T_STRING:
+                  finalize_string(sc, y);
+                  break;
+               case T_SYMBOL:
+                  finalize_symbol(sc, y);
+                  break;
+               case T_PORT:
+                  finalize_port(sc, y);
+                  break;
+               default:
+                  break;
+               }
+            }
+            ++sc->fcells;
+            y->_object._next = x;
+            x = y;
+         }
+      }
+      ms->frees = x;
+   }
+
+   if (sc->gc_verbose) {
+      char msg[80];
+      snprintf(msg, 80, "done: %ld cells were recovered (%ld), %ld free now (%ld/%ld).\n",
+                (sc->fcells - prev),
+                (long)((sizeof(struct cell))*(sc->fcells - prev)),
+                sc->fcells,
+                (long)(sc->fcells * (long)sizeof(struct cell)),
+                (long)(sc->cell_seg_count * (long)sizeof(struct cell) * CELL_SEGSIZE)
+          );
+      putstr(sc, msg);
+   }
+}
 
 /* ========== atoms implementation  ========== */
 
@@ -1570,220 +1755,6 @@ static tr7_t mk_sharp_const(scheme * sc, char *name)
    }
    else
       return (tr7_NIL);
-}
-
-/* ========== garbage collector ========== */
-
-static void finalize_cell(scheme * sc, cell_t a)
-{
-   switch (celltype(a)) {
-   case T_STRING:
-   case T_SYMBOL:
-      sc->free(cell_strvalue(a));
-      break;
-   case T_PORT:
-      if (cellportof(a)->kind & port_file && cellportof(a)->rep.stdio.closeit) {
-         port_close(sc, tr7_make_cell(a), port_input | port_output);
-      }
-      sc->free(cellportof(a));
-      break;
-   default:
-      break;
-   }
-}
-
-static int setmarked(scheme * sc, cell_t c, int count)
-{
-   struct memseg *ms;
-   int i;
-   int j;
-
-   i = sc->cell_seg_count;
-   while (i > 0) {
-      ms = sc->segments[--i];
-      if (ms->cells <= c && c < &ms->cells[ms->count]) {
-         i = (int)(c - ms->cells);
-         if (ms->marked[i >> 5] & (((uint32_t)1) << (i & 31)))
-            return 1;
-         j = i + count;
-         while(i < j) { /* TODO: improve me */
-            ms->marked[i >> 5] |= ((uint32_t)1) << (i & 31);
-            i++;
-         }
-         return 0;
-      }
-   }
-   return 0;
-}
-
-/*--
- *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
- *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
- *  for marking.
- */
-static void mark(scheme * sc, tr7_t a)
-{
-   cell_t c;
-   tr7_t t, x;
-
-   t = tr7_NIL;
-E2:
-   /* inspect what to mark */
-   switch(tr7_kind(a)) {
-   case TR7_KIND_PAIR:
-      goto E6;
-   case TR7_KIND_CELL:
-      goto ECELL;
-   case TR7_KIND_REAL:
-      setmarked(sc, tr7_real_value(a), 1);
-      goto E6;
-   case TR7_KIND_SPECIAL:
-   case TR7_KIND_EINT:
-#if defined(TR7_KIND_CHAR)
-   case TR7_KIND_CHAR:
-#endif
-   case TR7_KIND_OINT:
-   default:
-      goto E6;
-   }
-
-ECELL:
-   c = tr7_cell_value(a);
-   if (setmarked(sc, c, 1))
-      goto E6;
-
-   if (cell_is_vector(c)) {
-      int i = cellvectorlength(c);
-      int num = (i + 1) / 2;
-      setmarked(sc, c + 1, num);
-      for (i = 1; i <= num; i++) {
-         mark(sc, cellcar(&c[i]));
-         mark(sc, cellcdr(&c[i]));
-      }
-   }
-   else if (!is_atom(c)) {
-      /* down car */
-      setatom(c);               /* a note that we have moved car */
-      x = cellcar(c);
-      cellcar(c) = t;
-      /* down */
-      t = a;
-      a = x;
-      goto E2;
-   }
-
- E6:                           /* up.  Undo the link switching from steps E4 and E5. */
-   if (tr7_is_nil(t))
-      return;
-
-   c = tr7_cell_value(t);
-   if (!is_atom(c)) {
-      /* restore cdr */
-      x = cellcdr(c);
-      cellcdr(c) = a;
-      /* up */
-      a = t;
-      t = x;
-      goto E6;
-   }
-
-   /* restore car and down cdr */
-   clratom(c);
-   x = cellcar(c);
-   cellcar(c) = a;
-   a = cellcdr(c);
-   cellcdr(c) = x;
-
-   goto E2;
-}
-
-/* garbage collection. parameter a, b is marked. */
-static void gc(scheme * sc, tr7_t a, tr7_t b)
-{
-   struct memseg *ms;
-   cell_t x, y;
-   int i, j;
-   size_t nru32;
-   long prev;
-
-   if (sc->gc_verbose) {
-      putstr(sc, "gc...");
-   }
-
-   i = sc->cell_seg_count;
-   while (i > 0) {
-      ms = sc->segments[--i];
-      nru32 = (ms->count + 31) >> 5; /* ((count + 31) / 32) */
-      memset(ms->marked, 0, nru32 << 2); /* nothing marked */   
-   }
-
-   /* mark system globals */
-   mark(sc, sc->oblist);
-   mark(sc, sc->global_env);
-
-   /* mark current registers */
-   mark(sc, sc->args);
-   mark(sc, sc->envir);
-   mark(sc, sc->code);
-   dump_stack_mark(sc);
-   mark(sc, sc->value);
-   mark(sc, sc->inport);
-   mark(sc, sc->save_inport);
-   mark(sc, sc->outport);
-   mark(sc, sc->loadport);
-
-   /* Mark recent objects the interpreter doesn't know about yet. */
-   i = sc->recent_count;
-   while (i)
-      mark(sc, sc->recents[--i]);
-   mark(sc, cellcar(sc->sink));
-   /* Mark any older stuff above nested C calls */
-   mark(sc, sc->c_nest);
-
-   /* mark variables a, b */
-   mark(sc, a);
-   mark(sc, b);
-
-   /* garbage collect */
-   prev = sc->fcells;
-   sc->fcells = 0;
-   /* free-list is kept sorted by address so as to maintain consecutive
-      ranges, if possible, for use with vectors. Here we scan the cells
-      (which are also kept sorted by address) downwards to build the
-      free-list in sorted order.
-    */
-   i = sc->cell_seg_count;
-   while (i > 0) {
-      ms = sc->segments[--i];
-      x = NULL;
-      j = ms->count;
-      while(j) {
-         j--;
-         if (!(ms->marked[j >> 5] & (((uint32_t)1) << (j & 31)))) {
-            y = &ms->cells[j];
-            if (ms->given[j >> 5] & (((uint32_t)1) << (j & 31))) {
-               finalize_cell(sc, y);
-               ms->given[j >> 5] &= ~(((uint32_t)1) << (j & 31));
-            }
-            ++sc->fcells;
-            y->_object._next = x;
-            x = y;
-         }
-      }
-      ms->frees = x;
-   }
-
-   if (sc->gc_verbose) {
-      char msg[80];
-      snprintf(msg, 80, "done: %ld cells were recovered (%ld), %ld free now (%ld/%ld).\n",
-                (sc->fcells - prev),
-                (long)((sizeof(struct cell))*(sc->fcells - prev)),
-                sc->fcells,
-                (long)(sc->fcells * (long)sizeof(struct cell)),
-                (long)(sc->cell_seg_count * (long)sizeof(struct cell) * CELL_SEGSIZE)
-          );
-      putstr(sc, msg);
-   }
 }
 
 /* ========== Routines for Reading ========== */
