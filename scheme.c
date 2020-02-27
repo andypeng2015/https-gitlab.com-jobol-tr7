@@ -209,20 +209,17 @@ static int is_ascii_name(const char *name, int *pc)
 enum scheme_types {
    T_NONE = 0,
    T_STRING = 1,
-//   T_NUMBER = 2,
-   T_SYMBOL = 3,
-//   T_PROC = 4,
-   T_PAIR = 5,
-   T_CLOSURE = 6,
-   T_CONTINUATION = 7,
-   T_FOREIGN = 8,
-//   T_CHARACTER = 9,
-   T_PORT = 10,
-   T_VECTOR = 11,
-   T_MACRO = 12,
-   T_PROMISE = 13,
-   T_ENVIRONMENT = 14,
-   T_LAST_SYSTEM_TYPE = 14
+   T_SYMBOL = 2,
+   T_PAIR = 3,
+   T_CLOSURE = 4,
+   T_CONTINUATION = 5,
+   T_FOREIGN = 6,
+   T_PORT = 7,
+   T_VECTOR = 8,
+   T_MACRO = 9,
+   T_PROMISE = 10,
+   T_ENVIRONMENT = 11,
+   T_LAST_SYSTEM_TYPE = 11
 };
 
 /* ADJ is enough slack to align cells in a TYPE_BITS-bit boundary */
