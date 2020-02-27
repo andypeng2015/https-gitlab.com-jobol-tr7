@@ -663,24 +663,31 @@ static char *store_string(scheme * sc, int len_str, const char *str, char fill)
    return q;
 }
 
-INTERFACE tr7_t mk_counted_string(scheme * sc, const char *str, int len)
+INTERFACE tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
 {
    cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
    cellflag(x) = (T_STRING | T_ATOM);
-   cell_strvalue(x) = store_string(sc, len, str, 0);
+   cell_strvalue(x) = store_string(sc, len, str, fill);
    cell_strlength(x) = len;
    return tr7_make_cell(x);
 }
 
+INTERFACE tr7_t mk_counted_string(scheme * sc, const char *str, int len)
+{
+   return mk_counted_string_fill(sc, str, len, 0);
+}
+
 INTERFACE tr7_t mk_empty_string(scheme * sc, int len, char fill)
 {
-   return mk_counted_string(sc, 0, 0);
+   return mk_counted_string_fill(sc, 0, len, fill);
 }
 
 /* get new string */
 INTERFACE tr7_t mk_string(scheme * sc, const char *str)
 {
-   return mk_counted_string(sc, str, strlen(str));
+   return mk_counted_string_fill(sc, str, strlen(str), 0);
+}
+
 }
 
 /*****************************************************************************/
