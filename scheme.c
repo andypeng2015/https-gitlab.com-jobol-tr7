@@ -1471,19 +1471,23 @@ static int setmarked(scheme * sc, cell_t c, int count)
 static void mark(scheme * sc, tr7_t a)
 {
    cell_t c;
-   tr7_t t, x;
+   tr7_t t;
+   tr7_t x;
+   int i;
+   int num;
 
    t = tr7_NIL;
-E2:
+
+mark_a:
    /* inspect what to mark */
    switch(tr7_kind(a)) {
    case TR7_KIND_PAIR:
-      goto E6;
+      goto mark_next;
    case TR7_KIND_CELL:
-      goto ECELL;
+      goto mark_cell;
    case TR7_KIND_REAL:
       setmarked(sc, tr7_real_value(a), 1);
-      goto E6;
+      goto mark_next;
    case TR7_KIND_SPECIAL:
    case TR7_KIND_EINT:
 #if defined(TR7_KIND_CHAR)
@@ -1491,57 +1495,73 @@ E2:
 #endif
    case TR7_KIND_OINT:
    default:
-      goto E6;
+      goto mark_next;
    }
 
-ECELL:
+mark_cell:
    c = tr7_cell_value(a);
    if (setmarked(sc, c, 1))
-      goto E6;
+      goto mark_next;
 
-   if (cell_is_vector(c)) {
-      int i = cellvectorlength(c);
-      int num = (i + 1) / 2;
+   switch (celltype(c)) {
+   case T_PAIR:
+   case T_CLOSURE:
+   case T_CONTINUATION:
+   case T_MACRO:
+   case T_PROMISE:
+   case T_ENVIRONMENT:
+      goto mark_like_pair;
+   case T_VECTOR:
+      i = cellvectorlength(c);
+      num = (i + 1) / 2;
       setmarked(sc, c + 1, num);
       for (i = 1; i <= num; i++) {
          mark(sc, cellcar(&c[i]));
          mark(sc, cellcdr(&c[i]));
       }
-   }
-   else if (!is_atom(c)) {
-      /* down car */
-      setatom(c);               /* a note that we have moved car */
-      x = cellcar(c);
-      cellcar(c) = t;
-      /* down */
-      t = a;
-      a = x;
-      goto E2;
+      goto mark_next;
+   case T_NONE:
+   case T_STRING:
+   case T_SYMBOL:
+   case T_FOREIGN:
+   case T_PORT:
+   default:
+      goto mark_next;
    }
 
- E6:                           /* up.  Undo the link switching from steps E4 and E5. */
+mark_like_pair:
+   /* down car */
+   x = cellcar(c);
+   cellcar(c) = t;
+   /* down */
+   t = i2tr7(p2i(a) ^ TR7_MASK_PTR); /* note that moved car */
+   a = x;
+   goto mark_a;
+   
+ mark_next:                     /* up.  Undo the link switching from steps E4 and E5. */
    if (tr7_is_nil(t))
       return;
 
-   c = tr7_cell_value(t);
-   if (!is_atom(c)) {
+   if (tr7_is_ptr(t)) {
+      c = tr7_cell_value(t);
       /* restore cdr */
       x = cellcdr(c);
       cellcdr(c) = a;
       /* up */
       a = t;
       t = x;
-      goto E6;
+      goto mark_next;
    }
 
    /* restore car and down cdr */
-   clratom(c);
+   t = i2tr7(p2i(t) ^ TR7_MASK_PTR); /* remove the mark */
+   c = tr7_cell_value(t);
    x = cellcar(c);
    cellcar(c) = a;
    a = cellcdr(c);
    cellcdr(c) = x;
 
-   goto E2;
+   goto mark_a;
 }
 
 /* garbage collection. parameter a, b is marked. */
