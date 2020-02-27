@@ -228,9 +228,9 @@ enum scheme_types {
 /* ADJ is enough slack to align cells in a TYPE_BITS-bit boundary */
 #define ADJ 32
 #define TYPE_BITS 5
-#define T_MASKTYPE      31      /* 0000000000011111 */
-#define T_SYNTAX      4096      /* 0001000000000000 */
-#define T_IMMUTABLE   8192      /* 0010000000000000 */
+#define T_MASKTYPE      31    /* 0000000000011111 */
+#define T_SYNTAX      4096    /* 0001000000000000 */
+#define T_IMMUTABLE   8192    /* 0010000000000000 */
 #define T_ATOM       16384    /* 0100000000000000 */    /* only for gc */
 #define CLRATOM      49151    /* 1011111111111111 */    /* only for gc */
 
@@ -967,6 +967,34 @@ INTERFACE tr7_t gensym(scheme * sc)
 }
 
 /*****************************************************************************/
+
+/* The interaction-environment has about 300 variables in it. */
+#define ENVIRONMENT_BASE_SIZE    461
+
+INTERFACE INLINE int is_environment(tr7_t p)
+{
+   return tr7_is_cell(p) && (type(p) == T_ENVIRONMENT);
+}
+
+tr7_t mk_environment(scheme * sc, tr7_t lower)
+{
+   tr7_t upper;
+   tr7_t env;
+
+   if (tr7_is_nil(lower)) {
+      upper = mk_vector(sc, 461);
+   }
+   else {
+      upper = tr7_NIL; /* empty list */
+   }
+
+   env = cons(sc, upper, lower);
+   typeflag(env) = T_ENVIRONMENT;
+
+   return env;
+}
+
+/*****************************************************************************/
 #if USE_PLIST
 SCHEME_EXPORT INLINE int hasprop(tr7_t p)
 {
@@ -1085,14 +1113,6 @@ static tr7_t mk_promise(scheme * sc)
       typeflag(x) = T_PROMISE;
       return x;
 }
-
-/*****************************************************************************/
-INTERFACE INLINE int is_environment(tr7_t p)
-{
-   return tr7_is_cell(p) && (type(p) == T_ENVIRONMENT);
-}
-
-#define setenvironment(p)    typeflag(p) = T_ENVIRONMENT
 
 /*****************************************************************************/
 #define is_atom(c)       (cellflag(c) & T_ATOM)
@@ -2649,75 +2669,88 @@ int eqv(tr7_t a, tr7_t b)
  * speed to out-weigh the cost of making a new vector.
  */
 
-static void new_frame_in_env(scheme * sc, tr7_t old_env)
+static void new_frame_in_env(scheme * sc)
 {
-   tr7_t new_frame;
-
-   /* The interaction-environment has about 300 variables in it. */
-   if (tr7_is_nil(old_env)) {
-      new_frame = mk_vector(sc, 461);
-   }
-   else {
-      new_frame = tr7_NIL;
-   }
-
-   sc->envir = cons(sc, new_frame, old_env);
-   setenvironment(sc->envir);
+   sc->envir = mk_environment(sc, sc->envir);
 }
 
-static INLINE void new_slot_spec_in_env(scheme * sc, tr7_t env, tr7_t variable, tr7_t value)
+static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value, int all)
 {
-   tr7_t slot = cons(sc, variable, value);
-
-   if (is_vector(car(env))) {
-      int location = hash_fn(symname(variable), vectorlength(car(env)));
-
-      set_vector_elem(car(env), location, cons(sc, slot, vector_elem(car(env), location)));
-   }
-   else {
-      car(env) = cons(sc, slot, car(env));
-   }
-}
-
-static tr7_t find_slot_in_env(tr7_t env, tr7_t hdl, int all)
-{
-   tr7_t x, y;
+   tr7_t y;
    int location;
 
-   for (x = env; !tr7_is_nil(x); x = cdr(x)) {
-      if (is_vector(car(x))) {
-         location = hash_fn(symname(hdl), vectorlength(car(x)));
-         y = vector_elem(car(x), location);
+   while (!tr7_is_nil(env)) {
+      y = car(env);
+      if (is_vector(y)) {
+         location = hash_fn(symname(symbol), vectorlength(y));
+         y = vector_elem(y, location);
       }
-      else {
-         y = car(x);
-      }
-      for (; !tr7_is_nil(y); y = cdr(y)) {
-         if (tr7eq(caar(y), hdl)) {
-            return car(y);
+      while (!tr7_is_nil(y)) {
+         if (tr7eq(caar(y), symbol)) {
+             *value = cdar(y);
+             return 1;
          }
+         y = cdr(y);
       }
       if (!all) {
-         return tr7_NIL;
+         break;
       }
+      env = cdr(env);
    }
-   return tr7_NIL;
+   return 0;
+}
+
+static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, int create)
+{
+   tr7_t h, y;
+   int location=0;
+
+   while (!tr7_is_nil(env)) {
+      y = car(env);
+      if (is_vector(y)) {
+         location = hash_fn(symname(symbol), vectorlength(y));
+         y = vector_elem(y, location);
+      }
+      h = y;
+      while (!tr7_is_nil(y)) {
+         if (tr7eq(caar(y), symbol)) {
+             cdar(y) = value;
+             return 1;
+         }
+         y = cdr(y);
+      }
+      if (create) {
+         h = cons(sc, cons(sc, symbol, value), h);
+         y = car(env);
+         if (is_vector(y)) {
+            set_vector_elem(y, location, h);
+         } else {
+            car(env) = h;
+         }
+         return 1;
+      }
+      env = cdr(env);
+   }
+   return 0;
 }
 
 static INLINE void new_slot_in_env(scheme * sc, tr7_t variable, tr7_t value)
 {
-   new_slot_spec_in_env(sc, sc->envir, variable, value);
+   environment_set(sc, sc->envir, variable, value, 1);
 }
 
-static INLINE void set_slot_in_env(tr7_t slot, tr7_t value)
-{
-   cdr(slot) = value;
-}
 
-static INLINE tr7_t slot_value_in_env(tr7_t slot)
-{
-   return cdr(slot);
-}
+
+
+
+
+
+
+
+
+
+
+
 
 /* ========== Evaluation Cycle ========== */
 
@@ -2751,17 +2784,15 @@ static tr7_t _Error_1(scheme * sc, const char *s, tr7_t a)
 #endif
 
 #if USE_ERROR_HOOK
-   x = find_slot_in_env(sc->envir, hdl, 1);
-   if (!tr7_is_nil(x)) {
+   if (environment_get(sc->envir, hdl, &x, 1)) {
       if (!tr7_is_nil(a)) {
-         /*sc->code = cons(sc, cons(sc, sc->QUOTE, cons(sc, (a), tr7_NIL)), tr7_NIL);*/
          sc->code = list1(sc, list2(sc, sc->QUOTE, (a)));
       }
       else {
          sc->code = tr7_NIL;
       }
       sc->code = cons(sc, mk_string(sc, str), sc->code);
-      sc->code = cons(sc, slot_value_in_env(x), sc->code);
+      sc->code = cons(sc, x, sc->code);
       sc->op = (int) OP_EVAL;
       return tr7_TRUE;
    }
@@ -2929,9 +2960,8 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
    case OP_REAL_EVAL:
 #endif
       if (is_symbol(sc->code)) {        /* symbol */
-         x = find_slot_in_env(sc->envir, sc->code, 1);
-         if (!tr7_is_nil(x)) {
-            s_return(sc, slot_value_in_env(x));
+         if (environment_get(sc->envir, sc->code, &x, 1)) {
+            s_return(sc, x);
          }
          else {
             Error_1(sc, "eval: unbound variable:", sc->code);
@@ -3013,7 +3043,8 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
                || is_promise(sc->code)) {       /* CLOSURE */
          /* Should not accept promise */
          /* make environment */
-         new_frame_in_env(sc, closure_env(sc->code));
+         sc->envir = closure_env(sc->code);
+         new_frame_in_env(sc);
          for (x = car(closure_code(sc->code)), y = sc->args; is_pair(x); x = cdr(x), y = cdr(y)) {
             if (tr7_is_nil(y)) {
                Error_0(sc, "not enough arguments");
@@ -3054,18 +3085,15 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
    case OP_LAMBDA:             /* lambda */
       /* If the hook is defined, apply it to sc->code, otherwise
          set sc->value fall thru */
-      {
-         tr7_t f = find_slot_in_env(sc->envir, sc->COMPILE_HOOK, 1);
-         if (tr7_is_nil(f)) {
-            sc->value = sc->code;
-            /* Fallthru */
-         }
-         else {
-            s_save(sc, OP_LAMBDA1, sc->args, sc->code);
-            sc->args = cons(sc, sc->code, tr7_NIL);
-            sc->code = slot_value_in_env(f);
-            s_goto(sc, OP_APPLY);
-         }
+      if (!environment_get(sc->envir, sc->COMPILE_HOOK, &x, 1)) {
+         sc->value = sc->code;
+         /* Fallthru */
+      }
+      else {
+         s_save(sc, OP_LAMBDA1, sc->args, sc->code);
+         sc->args = cons(sc, sc->code, tr7_NIL);
+         sc->code = x;
+         s_goto(sc, OP_APPLY);
       }
       /* fall through */
 
@@ -3114,13 +3142,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_DEF1:               /* define */
-      x = find_slot_in_env(sc->envir, sc->code, 0);
-      if (!tr7_is_nil(x)) {
-         set_slot_in_env(x, sc->value);
-      }
-      else {
-         new_slot_in_env(sc, sc->code, sc->value);
-      }
+      environment_set(sc, sc->envir, sc->code, sc->value, 1);
       s_return(sc, sc->code);
 
 
@@ -3129,7 +3151,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       if (!tr7_is_nil(cdr(sc->args))) {
          x = cadr(sc->args);
       }
-      s_retbool(!tr7_is_nil(find_slot_in_env(x, car(sc->args), 1)));
+      s_retbool(environment_get(x, car(sc->args), &y, 1));
 
    case OP_SET0:               /* set! */
       if (is_immutable(car(sc->code)))
@@ -3139,12 +3161,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_SET1:               /* set! */
-      y = find_slot_in_env(sc->envir, sc->code, 1);
-      if (!tr7_is_nil(y)) {
-         set_slot_in_env(y, sc->value);
-         s_return(sc, sc->value);
-      }
-      else {
+      if (!environment_set(sc, sc->envir, sc->code, sc->value, 0)) {
          Error_1(sc, "set!: unbound variable:", sc->code);
       }
 
@@ -3197,7 +3214,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_LET2:               /* let */
-      new_frame_in_env(sc, sc->envir);
+      new_frame_in_env(sc);
       for (x = is_symbol(car(sc->code)) ? cadr(sc->code) : car(sc->code), y = sc->args; !tr7_is_nil(y); x = cdr(x), y = cdr(y)) {
          new_slot_in_env(sc, caar(x), car(y));
       }
@@ -3222,7 +3239,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
 
    case OP_LET0AST:            /* let* */
       if (tr7_is_nil(car(sc->code))) {
-         new_frame_in_env(sc, sc->envir);
+         new_frame_in_env(sc);
          sc->code = cdr(sc->code);
          s_goto(sc, OP_BEGIN);
       }
@@ -3235,7 +3252,7 @@ static tr7_t opexe_0(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_LET1AST:            /* let* (make new frame) */
-      new_frame_in_env(sc, sc->envir);
+      new_frame_in_env(sc);
       s_goto(sc, OP_LET2AST);
 
    case OP_LET2AST:            /* let* (calculate parameters) */
@@ -3265,7 +3282,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_LET0REC:            /* letrec */
-      new_frame_in_env(sc, sc->envir);
+      new_frame_in_env(sc);
       sc->args = tr7_NIL;
       sc->value = sc->code;
       sc->code = car(sc->code);
@@ -3409,13 +3426,7 @@ static tr7_t opexe_1(scheme * sc, enum scheme_opcodes op)
 
    case OP_MACRO1:             /* macro */
       typeflag(sc->value) = T_MACRO;
-      x = find_slot_in_env(sc->envir, sc->code, 0);
-      if (!tr7_is_nil(x)) {
-         set_slot_in_env(x, sc->value);
-      }
-      else {
-         new_slot_in_env(sc, sc->code, sc->value);
-      }
+      environment_set(sc, sc->envir, sc->code, sc->value, 1);
       s_return(sc, sc->code);
 
    case OP_CASE0:              /* case */
@@ -4488,15 +4499,13 @@ static tr7_t opexe_5(scheme * sc, enum scheme_opcodes op)
          }
          setimmutable(x);
          s_return(sc, x);
-      case TOK_SHARP:{
-            tr7_t f = find_slot_in_env(sc->envir, sc->SHARP_HOOK, 1);
-            if (tr7_is_nil(f)) {
-               Error_0(sc, "undefined sharp expression");
-            }
-            else {
-               sc->code = cons(sc, slot_value_in_env(f), tr7_NIL);
-               s_goto(sc, OP_EVAL);
-            }
+      case TOK_SHARP:
+         if (!environment_get(sc->envir, sc->SHARP_HOOK, &x, 1)) {
+            Error_0(sc, "undefined sharp expression");
+         }
+         else {
+            sc->code = cons(sc, x, tr7_NIL);
+            s_goto(sc, OP_EVAL);
          }
       case TOK_SHARP_CONST:
          x = mk_sharp_const(sc, readstr_upto(sc, DELIMITERS));
@@ -5138,11 +5147,11 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
 
    sc->oblist = oblist_initial_value(sc);
    /* init global_env */
-   new_frame_in_env(sc, tr7_NIL);
-   sc->global_env = sc->envir;
+   sc->global_env = mk_environment(sc, tr7_NIL);
+   sc->envir = sc->global_env;
    /* init else */
    x = get_symbol(sc, "else");
-   new_slot_in_env(sc, x, tr7_TRUE);
+   new_slot_in_env(sc, x, tr7_TRUE); /* should really else be #t ? */
 
    init_syntaxs(sc);
 
@@ -5297,15 +5306,7 @@ void scheme_load_string(scheme * sc, const char *cmd)
 
 void scheme_define(scheme * sc, tr7_t envir, tr7_t symbol, tr7_t value)
 {
-   tr7_t x;
-
-   x = find_slot_in_env(envir, symbol, 0);
-   if (!tr7_is_nil(x)) {
-      set_slot_in_env(x, value);
-   }
-   else {
-      new_slot_spec_in_env(sc, envir, symbol, value);
-   }
+   environment_set(sc, envir, symbol, value, 1);
 }
 
 #if !STANDALONE
