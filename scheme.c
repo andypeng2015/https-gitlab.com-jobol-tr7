@@ -1006,7 +1006,82 @@ INLINE int is_syntax(tr7_t p)
 
 INLINE char *syntaxname(tr7_t p)
 {
-   return strvalue(car(p));
+   return symname(p);
+}
+
+static void assign_syntax(scheme * sc, const char *name)
+{
+   tr7_t x;
+
+   x = get_symbol(sc, name);
+   typeflag(x) |= T_SYNTAX;
+}
+
+static const char *syntaxic_words[] = {
+   /*   2 */ "if", "or",
+   /*   3 */ "and", "let",
+   /*   4 */ "case", "cond", "let*", "set!",
+   /*   5 */ "begin", "delay", "macro", "quote",
+   /*   6 */ "define", "lambda", "letrec",
+   /*  11 */ "cons-stream"
+};
+
+static void init_syntaxs(scheme * sc)
+{
+   int i = (int)(sizeof syntaxic_words / sizeof *syntaxic_words);
+   while (i)
+      assign_syntax(sc, syntaxic_words[--i]);
+}
+
+/* Hard-coded for the given keywords. Remember to rewrite if more are added! */
+static int syntaxnum(tr7_t p)
+{
+   const char *s = symvalue(p);
+   switch (symlength(p)) {
+   case 2:
+      if (s[0] == 'i')
+         return OP_IF0;         /* if */
+      else
+         return OP_OR0;         /* or */
+   case 3:
+      if (s[0] == 'a')
+         return OP_AND0;        /* and */
+      else
+         return OP_LET0;        /* let */
+   case 4:
+      switch (s[3]) {
+      case 'e':
+         return OP_CASE0;       /* case */
+      case 'd':
+         return OP_COND0;       /* cond */
+      case '*':
+         return OP_LET0AST;     /* let* */
+      default:
+         return OP_SET0;        /* set! */
+      }
+   case 5:
+      switch (s[2]) {
+      case 'g':
+         return OP_BEGIN;       /* begin */
+      case 'l':
+         return OP_DELAY;       /* delay */
+      case 'c':
+         return OP_MACRO0;      /* macro */
+      default:
+         return OP_QUOTE;       /* quote */
+      }
+   case 6:
+      switch (s[2]) {
+      case 'f':
+         return OP_DEF0;        /* define */
+      case 'm':
+         return OP_LAMBDA;      /* lambda */
+      default:
+         return OP_LET0REC;     /* letrec */
+      }
+   default:
+      return OP_C0STREAM;       /* cons-stream */
+   }
 }
 
 /*****************************************************************************/
@@ -4788,6 +4863,15 @@ static const char *procname(tr7_t x)
    return name;
 }
 
+static void assign_proc(scheme * sc, enum scheme_opcodes op, char *name)
+{
+   tr7_t x, y;
+
+   x = get_symbol(sc, name);
+   y = mk_proc(sc, op);
+   new_slot_in_env(sc, x, y);
+}
+
 /* kernel of this interpreter */
 static void Eval_Cycle(scheme * sc, enum scheme_opcodes op)
 {
@@ -4864,94 +4948,6 @@ static void Eval_Cycle(scheme * sc, enum scheme_opcodes op)
 }
 
 /* ========== Initialization of internal keywords ========== */
-
-static void assign_syntax(scheme * sc, char *name)
-{
-   tr7_t x;
-
-   x = get_symbol(sc, name);
-   typeflag(x) |= T_SYNTAX;
-}
-
-static void init_syntaxs(scheme * sc)
-{
-   assign_syntax(sc, "if");
-   assign_syntax(sc, "or");
-   assign_syntax(sc, "and");
-   assign_syntax(sc, "let");
-   assign_syntax(sc, "case");
-   assign_syntax(sc, "cond");
-   assign_syntax(sc, "let*");
-   assign_syntax(sc, "set!");
-   assign_syntax(sc, "begin");
-   assign_syntax(sc, "delay");
-   assign_syntax(sc, "macro");
-   assign_syntax(sc, "quote");
-   assign_syntax(sc, "define");
-   assign_syntax(sc, "lambda");
-   assign_syntax(sc, "letrec");
-   assign_syntax(sc, "cons-stream");
-}
-
-/* Hard-coded for the given keywords. Remember to rewrite if more are added! */
-static int syntaxnum(tr7_t p)
-{
-   const char *s = symvalue(p);
-   switch (symlength(p)) {
-   case 2:
-      if (s[0] == 'i')
-         return OP_IF0;         /* if */
-      else
-         return OP_OR0;         /* or */
-   case 3:
-      if (s[0] == 'a')
-         return OP_AND0;        /* and */
-      else
-         return OP_LET0;        /* let */
-   case 4:
-      switch (s[3]) {
-      case 'e':
-         return OP_CASE0;       /* case */
-      case 'd':
-         return OP_COND0;       /* cond */
-      case '*':
-         return OP_LET0AST;     /* let* */
-      default:
-         return OP_SET0;        /* set! */
-      }
-   case 5:
-      switch (s[2]) {
-      case 'g':
-         return OP_BEGIN;       /* begin */
-      case 'l':
-         return OP_DELAY;       /* delay */
-      case 'c':
-         return OP_MACRO0;      /* macro */
-      default:
-         return OP_QUOTE;       /* quote */
-      }
-   case 6:
-      switch (s[2]) {
-      case 'f':
-         return OP_DEF0;        /* define */
-      case 'm':
-         return OP_LAMBDA;      /* lambda */
-      default:
-         return OP_LET0REC;     /* letrec */
-      }
-   default:
-      return OP_C0STREAM;       /* cons-stream */
-   }
-}
-
-static void assign_proc(scheme * sc, enum scheme_opcodes op, char *name)
-{
-   tr7_t x, y;
-
-   x = get_symbol(sc, name);
-   y = mk_proc(sc, op);
-   new_slot_in_env(sc, x, y);
-}
 
 /* initialization of TinyScheme */
 
