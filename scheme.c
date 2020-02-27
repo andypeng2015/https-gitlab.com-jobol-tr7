@@ -225,8 +225,6 @@ enum scheme_types {
 #define T_MASKTYPE      31    /* 0000000000011111 */
 #define T_SYNTAX      4096    /* 0001000000000000 */
 #define T_IMMUTABLE   8192    /* 0010000000000000 */
-#define T_ATOM       16384    /* 0100000000000000 */    /* only for gc */
-#define CLRATOM      49151    /* 1011111111111111 */    /* only for gc */
 
 /*****************************************************************************/
 
@@ -287,7 +285,7 @@ tr7_t mk_real(scheme * sc, double n)
 {
    cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
-   cellflag(x) = (T_NONE | T_ATOM);
+   cellflag(x) = T_NONE;
    x->_object._number.value.rvalue = n;
    return tr7_make_real(x);
 }
@@ -750,7 +748,7 @@ static char *store_string(scheme * sc, int len_str, const char *str, char fill)
 tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
 {
    cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
-   cellflag(x) = (T_STRING | T_ATOM);
+   cellflag(x) = T_STRING;
    cell_strvalue(x) = store_string(sc, len, str, fill);
    cell_strlength(x) = len;
    return tr7_make_cell(x);
@@ -829,7 +827,7 @@ static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
       return tr7_make_cell(sc->sink);
    }
    /* Record it as a vector so that gc understands it. */
-   cellflag(cells) = (T_VECTOR | T_ATOM);
+   cellflag(cells) = T_VECTOR;
    cellvectorlength(cells) = len;
    fill_vector(tr7_make_cell(cells), init);
    push_recent_alloc(sc, tr7_make_cell(cells));
@@ -881,7 +879,7 @@ static tr7_t mk_symbol(scheme * sc, const char *name)
    tr7_t x;
 
    x = mk_string(sc, name);
-   typeflag(x) = (T_ATOM | T_SYMBOL);
+   typeflag(x) = T_SYMBOL;
 
    return x;
 }
@@ -1112,7 +1110,7 @@ tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 {
    cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
-   cellflag(x) = (T_FOREIGN | T_ATOM);
+   cellflag(x) = T_FOREIGN;
    x->_object._ff = f;
    return tr7_make_cell(x);
 }
@@ -1184,11 +1182,6 @@ static tr7_t mk_promise(scheme * sc)
 }
 
 /*****************************************************************************/
-#define is_atom(c)       (cellflag(c) & T_ATOM)
-#define setatom(c)       cellflag(c) |= T_ATOM
-#define clratom(c)       cellflag(c) &= CLRATOM
-
-/*****************************************************************************/
 INLINE int is_immutable(tr7_t t)
 {
    return tr7_is_cell(t) && (typeflag(t) & T_IMMUTABLE);
@@ -1223,7 +1216,7 @@ static tr7_t mk_port(scheme * sc, port * p)
 {
    cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
-   cellflag(x) = T_PORT | T_ATOM;
+   cellflag(x) = T_PORT;
    cellportof(x) = p;
    return tr7_make_cell(x);
 }
@@ -5119,16 +5112,16 @@ void scheme_deinit(scheme * sc)
    sc->args = tr7_NIL;
    sc->value = tr7_NIL;
    if (is_port(sc->inport)) {
-      typeflag(sc->inport) = T_ATOM;
+      typeflag(sc->inport) = T_NONE;
    }
    sc->inport = tr7_NIL;
    sc->outport = tr7_NIL;
    if (is_port(sc->save_inport)) {
-      typeflag(sc->save_inport) = T_ATOM;
+      typeflag(sc->save_inport) = T_NONE;
    }
    sc->save_inport = tr7_NIL;
    if (is_port(sc->loadport)) {
-      typeflag(sc->loadport) = T_ATOM;
+      typeflag(sc->loadport) = T_NONE;
    }
    sc->loadport = tr7_NIL;
    sc->gc_verbose = 0;
@@ -5178,7 +5171,7 @@ void scheme_load_named_file(scheme * sc, FILE * fin, const char *filename)
    sc->inport = sc->loadport;
    sc->args = mk_integer(sc, sc->file_i);
    Eval_Cycle(sc, OP_T0LVL);
-   typeflag(sc->loadport) = T_ATOM;
+   typeflag(sc->loadport) = T_NONE;
    if (sc->retcode == 0) {
       sc->retcode = sc->nesting != 0;
    }
@@ -5199,7 +5192,7 @@ void scheme_load_string(scheme * sc, const char *cmd)
    sc->inport = sc->loadport;
    sc->args = mk_integer(sc, sc->file_i);
    Eval_Cycle(sc, OP_T0LVL);
-   typeflag(sc->loadport) = T_ATOM;
+   typeflag(sc->loadport) = T_NONE;
    if (sc->retcode == 0) {
       sc->retcode = sc->nesting != 0;
    }
