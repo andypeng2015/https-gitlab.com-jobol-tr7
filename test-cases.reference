@@ -1,179 +1,200 @@
+Errors encountered reading init.scm
 gc...done: 11514 cells were recovered (276336), 11515 free now (276360/360000).
 gc...done: 10789 cells were recovered (258936), 10790 free now (258960/360000).
-gc...done: 10132 cells were recovered (243168), 10133 free now (243192/360000).
-gc...done: 8057 cells were recovered (193368), 9940 free now (238560/360000).
+Error: (init.scm : 599) eval: unbound variable: gensym 
+gc...done: 1497 cells were recovered (35928), 10587 free now (254088/360000).
 #\alarm
  => #\alarm
 
-gc...done: 1097 cells were recovered (26328), 9741 free now (233784/360000).
+gc...done: 1169 cells were recovered (28056), 10370 free now (248880/360000).
 
 #\backspace
  => #\backspace
 
-gc...done: 500 cells were recovered (12000), 9742 free now (233808/360000).
+gc...done: 500 cells were recovered (12000), 10371 free now (248904/360000).
 
 #\delete
  => #\delete
 
-gc...done: 500 cells were recovered (12000), 9743 free now (233832/360000).
+gc...done: 500 cells were recovered (12000), 10372 free now (248928/360000).
 
 #\escape
  => #\escape
 
-gc...done: 500 cells were recovered (12000), 9744 free now (233856/360000).
+gc...done: 500 cells were recovered (12000), 10373 free now (248952/360000).
 
 #\newline
  => #\newline
 
-gc...done: 500 cells were recovered (12000), 9745 free now (233880/360000).
+gc...done: 500 cells were recovered (12000), 10374 free now (248976/360000).
 
 #\null
  => #\null
 
-gc...done: 500 cells were recovered (12000), 9746 free now (233904/360000).
+gc...done: 500 cells were recovered (12000), 10375 free now (249000/360000).
 
 #\return
  => #\return
 
-gc...done: 500 cells were recovered (12000), 9747 free now (233928/360000).
+gc...done: 500 cells were recovered (12000), 10376 free now (249024/360000).
 
 #\space
  => #\space
 
-gc...done: 500 cells were recovered (12000), 9748 free now (233952/360000).
+gc...done: 500 cells were recovered (12000), 10377 free now (249048/360000).
 
 #\tab
  => #\tab
 
-gc...done: 500 cells were recovered (12000), 9749 free now (233976/360000).
+gc...done: 500 cells were recovered (12000), 10378 free now (249072/360000).
 
 #\alarm
  => #\alarm
 
-gc...done: 500 cells were recovered (12000), 9750 free now (234000/360000).
+gc...done: 500 cells were recovered (12000), 10379 free now (249096/360000).
 
 #\backspace
  => #\backspace
 
-gc...done: 500 cells were recovered (12000), 9751 free now (234024/360000).
+gc...done: 500 cells were recovered (12000), 10380 free now (249120/360000).
 
 #\delete
  => #\delete
 
-gc...done: 500 cells were recovered (12000), 9752 free now (234048/360000).
+gc...done: 500 cells were recovered (12000), 10381 free now (249144/360000).
 
 #\escape
  => #\escape
 
-gc...done: 500 cells were recovered (12000), 9753 free now (234072/360000).
+gc...done: 500 cells were recovered (12000), 10382 free now (249168/360000).
 
 #\newline
  => #\newline
 
-gc...done: 500 cells were recovered (12000), 9754 free now (234096/360000).
+gc...done: 500 cells were recovered (12000), 10383 free now (249192/360000).
 
 #\null
  => #\null
 
-gc...done: 500 cells were recovered (12000), 9755 free now (234120/360000).
+gc...done: 500 cells were recovered (12000), 10384 free now (249216/360000).
 
 #\return
  => #\return
 
-gc...done: 500 cells were recovered (12000), 9756 free now (234144/360000).
+gc...done: 500 cells were recovered (12000), 10385 free now (249240/360000).
 
 #\space
  => #\space
 
-gc...done: 500 cells were recovered (12000), 9757 free now (234168/360000).
+gc...done: 500 cells were recovered (12000), 10386 free now (249264/360000).
 
 #\tab
  => #\tab
 
-gc...done: 500 cells were recovered (12000), 9758 free now (234192/360000).
+gc...done: 500 cells were recovered (12000), 10387 free now (249288/360000).
 
 #\a
  => #\a
 
-gc...done: 500 cells were recovered (12000), 9759 free now (234216/360000).
+gc...done: 500 cells were recovered (12000), 10388 free now (249312/360000).
 
 #\space
  => #\space
 
-gc...done: 500 cells were recovered (12000), 9760 free now (234240/360000).
+gc...done: 500 cells were recovered (12000), 10389 free now (249336/360000).
 
 #\(
  => #\(
 
-gc...done: 500 cells were recovered (12000), 9761 free now (234264/360000).
+gc...done: 500 cells were recovered (12000), 10390 free now (249360/360000).
 
 #\)
  => #\)
 
-gc...done: 500 cells were recovered (12000), 9762 free now (234288/360000).
+gc...done: 500 cells were recovered (12000), 10391 free now (249384/360000).
 
 #\"
  => #\"
 
-gc...done: 500 cells were recovered (12000), 9763 free now (234312/360000).
+gc...done: 500 cells were recovered (12000), 10392 free now (249408/360000).
 
 #\'
  => #\'
 
-gc...done: 500 cells were recovered (12000), 9764 free now (234336/360000).
+gc...done: 500 cells were recovered (12000), 10393 free now (249432/360000).
 
 (+ 1 2 3 4 5)
  => 15
 
-gc...done: 554 cells were recovered (13296), 9765 free now (234360/360000).
+gc...done: 554 cells were recovered (13296), 10394 free now (249456/360000).
 
 (* 1 2 3 4 5)
  => 120
 
-gc...done: 560 cells were recovered (13440), 9772 free now (234528/360000).
+gc...done: 560 cells were recovered (13440), 10401 free now (249624/360000).
 
 (* 3.14 5)
  => 15.7
 
-gc...done: 533 cells were recovered (12792), 9778 free now (234672/360000).
+gc...done: 533 cells were recovered (12792), 10407 free now (249768/360000).
 
 (memq 'a '(a b c))
  => (a b c)
 
-gc...done: 714 cells were recovered (17136), 9784 free now (234816/360000).
+gc...done: 714 cells were recovered (17136), 10413 free now (249912/360000).
 
 (memq 'b '(a b c))
  => (b c)
 
-gc...done: 795 cells were recovered (19080), 9795 free now (235080/360000).
+gc...done: 795 cells were recovered (19080), 10424 free now (250176/360000).
 
 (memq 'a '(b c d))
  => #f
 
-gc...done: 918 cells were recovered (22032), 9806 free now (235344/360000).
+gc...done: 918 cells were recovered (22032), 10435 free now (250440/360000).
 
 (memq (list 'a) '(b (a) c))
  => #f
 
-gc...done: 943 cells were recovered (22632), 9817 free now (235608/360000).
+gc...done: 943 cells were recovered (22632), 10446 free now (250704/360000).
 
 (member (list 'a) '(b (a) c))
  => ((a) c)
 
-gc...done: 1068 cells were recovered (25632), 9831 free now (235944/360000).
+gc...done: 1068 cells were recovered (25632), 10460 free now (251040/360000).
 
 (member "B" '("a" "b" "c") string-ci=?)
  => ("b" "c")
 
-gc...done: 1478 cells were recovered (35472), 9845 free now (236280/360000).
+gc...done: 1478 cells were recovered (35472), 10474 free now (251376/360000).
 
 (memq 101 '(100 101 102))
  => (101 102)
 
-gc...done: 798 cells were recovered (19152), 9859 free now (236616/360000).
+gc...done: 798 cells were recovered (19152), 10488 free now (251712/360000).
 
 (memv 101 '(100 101 102))
  => (101 102)
 
-gc...done: 793 cells were recovered (19032), 9868 free now (236832/360000).
+gc...done: 793 cells were recovered (19032), 10497 free now (251928/360000).
+
+(if #t 1)
+ => 1
+
+gc...done: 524 cells were recovered (12576), 10506 free now (252144/360000).
+
+(if #f 1)
+ => #f
+
+gc...done: 519 cells were recovered (12456), 10510 free now (252240/360000).
+
+(if #f 1 2)
+ => 2
+
+gc...done: 523 cells were recovered (12552), 10514 free now (252336/360000).
+
+(if #f 1 2)
+ => 2
+
+gc...done: 524 cells were recovered (12576), 10519 free now (252456/360000).
 

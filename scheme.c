@@ -2687,8 +2687,8 @@ int eqv(tr7_t a, tr7_t b)
 
 /* true or false value macro */
 /* () is #t in R5RS */
-#define is_true(p)       (!is_false(p))
-#define is_false(p)      tr7eq((p),tr7_FALSE)
+#define is_as_false(p)      tr7_is_false(p)
+#define is_as_true(p)       (!tr7_is_false(p))
 
 /* ========== Environment implementation  ========== */
 
@@ -3202,15 +3202,17 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_IF0:                /* if */
+      if (!is_pair(sc->code))
+         Error_0(sc, "if: without <test>");
       x = cdr(sc->code);
       if (tr7_is_nil(x))
-         Error_0(sc, "if: without clause");
+         Error_0(sc, "if: without <consequent>");
       s_save(sc, OP_IF1, tr7_NIL, x);
       sc->code = car(sc->code);
       s_goto(sc, OP_EVAL);
 
    case OP_IF1:                /* if */
-      if (is_true(sc->value))
+      if (is_as_true(sc->value))
          sc->code = car(sc->code);
       else {
          x = cdr(sc->code);
@@ -3354,7 +3356,7 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_COND1:              /* cond */
-      if (is_true(sc->value)) {
+      if (is_as_true(sc->value)) {
          x = sc->code = cdar(sc->code);
          if (tr7_is_nil(x)) {
             s_return(sc, sc->value);
@@ -3396,7 +3398,7 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_AND1:               /* and */
-      if (is_false(sc->value)) {
+      if (is_as_false(sc->value)) {
          s_return(sc, sc->value);
       }
       else if (tr7_is_nil(sc->code)) {
@@ -3417,7 +3419,7 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_OR1:                /* or */
-      if (is_true(sc->value)) {
+      if (is_as_true(sc->value)) {
          s_return(sc, sc->value);
       }
       else if (tr7_is_nil(sc->code)) {
@@ -3495,7 +3497,7 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_CASE2:              /* case */
-      if (is_true(sc->value)) {
+      if (is_as_true(sc->value)) {
          s_goto(sc, OP_BEGIN);
       }
       else {
@@ -4040,7 +4042,7 @@ static int opexe_3(scheme * sc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_NOT:                /* not */
-      s_retbool(is_false(car(sc->args)));
+      s_retbool(is_as_false(car(sc->args)));
    case OP_BOOLP:              /* boolean? */
       s_retbool(tr7_is_boolean(car(sc->args)));
    case OP_EOFOBJP:            /* eof-object? */

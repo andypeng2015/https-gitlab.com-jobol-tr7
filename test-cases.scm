@@ -35,6 +35,11 @@
 	(member "B" '("a" "b" "c") string-ci=?)
 	(memq 101 '(100 101 102))
 	(memv 101 '(100 101 102))
+
+	(if #t 1)
+	(if #f 1)
+	(if #f 1 2)
+	(if #f 1 2)
    ))
 
 ;;; at end
