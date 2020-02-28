@@ -3223,16 +3223,22 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_IF0:                /* if */
-      s_save(sc, OP_IF1, tr7_NIL, cdr(sc->code));
+      x = cdr(sc->code);
+      if (tr7_is_nil(x))
+         Error_0(sc, "if: without clause");
+      s_save(sc, OP_IF1, tr7_NIL, x);
       sc->code = car(sc->code);
       s_goto(sc, OP_EVAL);
 
    case OP_IF1:                /* if */
       if (is_true(sc->value))
          sc->code = car(sc->code);
-      else
-         sc->code = cadr(sc->code);     /* (if #f 1) ==> () because
-                                         * car(tr7_NIL) = tr7_NIL */
+      else {
+         x = cdr(sc->code);
+         if (tr7_is_nil(x))
+            s_return(sc, tr7_FALSE);
+         sc->code = cadr(sc->code);
+      }
       s_goto(sc, OP_EVAL);
 
    case OP_LET0:               /* let */
