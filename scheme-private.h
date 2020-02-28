@@ -178,7 +178,6 @@ extern "C" {
       int op;
 
       void *ext_data;           /* For the benefit of foreign functions */
-      long gensym_cnt;
 
       void *dump_base;          /* tr7_t to base of allocated dump stack */
       int dump_size;            /* number of frames allocated for dump stack */

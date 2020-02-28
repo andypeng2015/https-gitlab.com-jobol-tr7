@@ -940,24 +940,6 @@ static tr7_t oblist_all_symbols(scheme * sc)
    return ob_list;
 }
 
-tr7_t gensym(scheme * sc)
-{
-   tr7_t x;
-   char name[40];
-
-   for (; sc->gensym_cnt < LONG_MAX; sc->gensym_cnt++) {
-      snprintf(name, 40, "gensym-%ld", sc->gensym_cnt);
-
-      /* first check oblist */
-      x = oblist_get(sc, name, 0);
-
-      if (tr7_is_nil(x))
-         return oblist_get(sc, name, 1);
-   }
-
-   return tr7_NIL;
-}
-
 /*****************************************************************************/
 
 /* The interaction-environment has about 300 variables in it. */
@@ -2972,9 +2954,6 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          s_return(sc, tr7_EOF);
       }
       s_goto(sc, OP_RDSEXPR);
-
-   case OP_GENSYM:
-      s_return(sc, gensym(sc));
 
    case OP_VALUEPRINT:         /* print evaluation result */
       /* OP_VALUEPRINT is always pushed, because when changing from
@@ -5002,7 +4981,6 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    tr7_t x;
 
    /* init sink */
-   sc->gensym_cnt = 0;
    sc->malloc = malloc;
    sc->free = free;
    sc->cell_seg_count = 0;
