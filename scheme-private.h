@@ -191,8 +191,6 @@ extern "C" {
    };
 
 
-#define cons(sc,a,b) _cons(sc,a,b)
-
    int is_string(tr7_t p);
    char *string_value(tr7_t p);
    int is_number(tr7_t p);

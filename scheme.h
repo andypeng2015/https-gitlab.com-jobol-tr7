@@ -124,6 +124,8 @@ extern "C" {
 //#define TYPE_TR7 TYPE_TR7_INTPTR
 
    typedef struct cell *cell_t;
+   typedef struct cell *pair_t;
+   typedef struct cell *real_t;
 
 #if TYPE_TR7 == TYPE_TR7_INTPTR
    typedef intptr_t tr7_t;
@@ -246,7 +248,7 @@ extern "C" {
 /* kind group of: real */
 
 #define tr7_is_real(t)    tr7_is_kind(t, TR7_KIND_REAL)
-#define tr7_real_value(t) ((struct cell*)tr7_ptr_value(t))
+#define tr7_real_value(t) ((real_t)tr7_ptr_value(t))
 #define tr7_make_real(p)  tr7_make_ptr(p,TR7_KIND_REAL)
 
 /*****************************************************************************/
@@ -254,10 +256,10 @@ extern "C" {
 
 #define tr7_is_pair(t)    tr7_is_kind(t, TR7_KIND_PAIR)
 #if TR7_KIND_PAIR
-#define tr7_pair_value(t) ((struct cell*)tr7_ptr_value(t))
+#define tr7_pair_value(t) ((pair_t)tr7_ptr_value(t))
 #define tr7_make_pair(p)  tr7_make_ptr(p,TR7_KIND_PAIR)
 #else
-#define tr7_pair_value(t) ((struct cell*)(t))
+#define tr7_pair_value(t) ((pair_t)(t))
 #define tr7_make_pair(p)  ((tr7_t)(p))
 #endif
 
@@ -265,7 +267,7 @@ extern "C" {
 /* kind group of: cell */
 
 #define tr7_is_cell(t)    tr7_is_kind(t, TR7_KIND_CELL)
-#define tr7_cell_value(t) ((struct cell*)tr7_ptr_value(t))
+#define tr7_cell_value(t) ((cell_t)tr7_ptr_value(t))
 #define tr7_make_cell(p)  tr7_make_ptr(p,TR7_KIND_CELL)
 
 /*****************************************************************************/
@@ -294,7 +296,7 @@ extern "C" {
 
    typedef tr7_t(*foreign_func) (scheme *, tr7_t);
 
-   tr7_t _cons(scheme * sc, tr7_t a, tr7_t b);
+   tr7_t cons(scheme * sc, tr7_t a, tr7_t b);
    tr7_t mk_integer(scheme * sc, long num);
    tr7_t mk_real(scheme * sc, double num);
    tr7_t get_symbol(scheme * sc, const char *name);

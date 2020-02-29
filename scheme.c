@@ -236,7 +236,9 @@ enum scheme_types {
 
 /*****************************************************************************/
 
+static pair_t get_pair(scheme * sc, tr7_t a, tr7_t b);
 static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b);
+static real_t get_real(scheme * sc, double a);
 static cell_t get_consecutive_cells(scheme * sc, int n);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
 static void port_close(scheme * sc, tr7_t p, int flag);
@@ -283,10 +285,7 @@ tr7_t mk_integer(scheme * sc, long num)
 
 tr7_t mk_real(scheme * sc, double n)
 {
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
-
-   cellflag(x) = T_NONE;
-   x->_object._number.value.rvalue = n;
+   real_t x = get_real(sc, n);
    return tr7_make_real(x);
 }
 
@@ -644,18 +643,16 @@ tr7_t set_cdr(tr7_t p, tr7_t q)
 
 INLINE int is_pair(tr7_t p)
 {
-   return tr7_is_ptr(p) && !tr7_is_nil(p) && (type(p) == T_PAIR);
+   return tr7_is_cell(p) && !tr7_is_nil(p) && (type(p) == T_PAIR);
+//   return tr7_is_pair(p) && !tr7_is_nil(p) && (type(p) == T_PAIR);
 }
 
 /* get new cons cell */
-tr7_t _cons(scheme * sc, tr7_t a, tr7_t b)
+tr7_t cons(scheme * sc, tr7_t a, tr7_t b)
 {
-   cell_t x = get_cell(sc, a, b);
-
-   cellflag(x) = T_PAIR;
-   cellcar(x) = a;
-   cellcdr(x) = b;
-   return tr7_make_cell(x);
+   pair_t p = get_pair(sc, a, b);
+   return tr7_make_cell(p);
+//   return tr7_make_pair(p);
 }
 
 /*****************************************************************************/
@@ -1392,7 +1389,6 @@ fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
    }
 }
 
-
 static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
 {
    cell_t cell = get_cell_x(sc, a, b);
@@ -1404,6 +1400,21 @@ static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
    cellcdr(cell) = b;
    push_recent_alloc(sc, tr7_make_cell(cell));
    return cell;
+}
+
+static pair_t get_pair(scheme * sc, tr7_t a, tr7_t b)
+{
+   return (pair_t)get_cell(sc, a, b);
+}
+
+static real_t get_real(scheme * sc, double a)
+{
+   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+
+   cellflag(x) = T_NONE;
+   x->_object._number.value.rvalue = a;
+
+   return (real_t)x;
 }
 
 static INLINE void ok_to_freely_gc(scheme * sc)
