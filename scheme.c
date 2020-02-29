@@ -2716,7 +2716,7 @@ static void new_frame_in_env(scheme * sc)
    sc->envir = mk_environment(sc, sc->envir);
 }
 
-static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value, int all)
+static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
 {
    tr7_t y;
    int location;
@@ -2733,9 +2733,6 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value, int all)
              return 1;
          }
          y = cdr(y);
-      }
-      if (!all) {
-         break;
       }
       env = cdr(env);
    }
@@ -2827,7 +2824,7 @@ static int _Error_1(scheme * sc, const char *s, tr7_t a)
    t = mk_string(sc, str);
 
 #if USE_ERROR_HOOK
-   if (environment_get(sc->envir, sc->ERROR_HOOK, &x, 1)) {
+   if (environment_get(sc->envir, sc->ERROR_HOOK, &x)) {
       y = tr7_NIL;
       if (!tr7_is_nil(a)) {
          y = cons(sc, list2(sc, sc->QUOTE, a), y);
@@ -2995,7 +2992,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
    case OP_REAL_EVAL:
 #endif
       if (is_symbol(sc->code)) {        /* symbol */
-         if (environment_get(sc->envir, sc->code, &x, 1)) {
+         if (environment_get(sc->envir, sc->code, &x)) {
             s_return(sc, x);
          }
          else {
@@ -3120,7 +3117,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
    case OP_LAMBDA:             /* lambda */
       /* If the hook is defined, apply it to sc->code, otherwise
          set sc->value fall thru */
-      if (!environment_get(sc->envir, sc->COMPILE_HOOK, &x, 1)) {
+      if (!environment_get(sc->envir, sc->COMPILE_HOOK, &x)) {
          sc->value = sc->code;
          /* Fallthru */
       }
@@ -3186,7 +3183,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       if (!tr7_is_nil(cdr(sc->args))) {
          x = cadr(sc->args);
       }
-      s_retbool(environment_get(x, car(sc->args), &y, 1));
+      s_retbool(environment_get(x, car(sc->args), &y));
 
    case OP_SET0:               /* set! */
       if (is_immutable(car(sc->code)))
@@ -3455,7 +3452,6 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
    case OP_MACRO0:             /* macro */
       if (is_pair(car(sc->code))) {
          x = caar(sc->code);
-         /*sc->code = cons(sc, sc->LAMBDA, cons(sc, cdar(sc->code), cdr(sc->code)));*/
          sc->code = cons3(sc, sc->LAMBDA, cdar(sc->code), cdr(sc->code));
       }
       else {
@@ -4544,7 +4540,7 @@ static int opexe_5(scheme * sc, enum scheme_opcodes op)
          setimmutable(x);
          s_return(sc, x);
       case TOK_SHARP:
-         if (!environment_get(sc->envir, sc->SHARP_HOOK, &x, 1)) {
+         if (!environment_get(sc->envir, sc->SHARP_HOOK, &x)) {
             Error_0(sc, "undefined sharp expression");
          }
          else {
