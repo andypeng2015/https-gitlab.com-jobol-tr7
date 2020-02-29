@@ -174,7 +174,7 @@ extern "C" {
 
 #define tr7_is_ptr(t)     ((p2i(t) & TR7_MASK_PTR) == TR7_PTR)
 #define tr7_ptr_value(t)  ((void*)tr7_value_eq(t))
-#define tr7_make_ptr(p,k) tr7_make_eq(p,k)
+#define tr7_from_ptr(p,k) tr7_make_eq(p,k)
 
 /*****************************************************************************/
 /* kind group of: integers */
@@ -185,7 +185,7 @@ extern "C" {
 
 #define tr7_is_int(t)     ((p2i(t) & TR7_MASK_INT) == TR7_INT)
 #define tr7_int_value(t)  (p2i(t) >> TR7_WIDTH_INT)
-#define tr7_make_int(v)   tr7_make_eq((v) << TR7_WIDTH_INT, TR7_INT)
+#define tr7_from_int(v)   tr7_make_eq((v) << TR7_WIDTH_INT, TR7_INT)
 
 /*****************************************************************************/
 /* kind group of: definition of very special (VSP) true, false, eof, proc, char, ... */
@@ -225,7 +225,7 @@ extern "C" {
 
 #define tr7_is_proc(t)    ((p2i(t) & TR7_MASK_PROC) == TR7_PROC)
 #define tr7_proc_value(t) (p2i(t) >> TR7_WIDTH_PROC)
-#define tr7_make_proc(v)  tr7_make_eq((v) << TR7_WIDTH_PROC, TR7_PROC)
+#define tr7_from_proc(v)  tr7_make_eq((v) << TR7_WIDTH_PROC, TR7_PROC)
 
 /*****************************************************************************/
 /* kind group of: characters */
@@ -242,14 +242,14 @@ extern "C" {
 
 #define tr7_is_char(t)    ((p2i(t) & TR7_MASK_CHAR) == TR7_CHAR)
 #define tr7_char_value(t) (p2i(t) >> TR7_WIDTH_CHAR)
-#define tr7_make_char(v)  tr7_make_eq((v) << TR7_WIDTH_CHAR, TR7_CHAR)
+#define tr7_from_char(v)  tr7_make_eq((v) << TR7_WIDTH_CHAR, TR7_CHAR)
 
 /*****************************************************************************/
 /* kind group of: real */
 
 #define tr7_is_real(t)    tr7_is_kind(t, TR7_KIND_REAL)
 #define tr7_real_value(t) ((real_t)tr7_ptr_value(t))
-#define tr7_make_real(p)  tr7_make_ptr(p,TR7_KIND_REAL)
+#define tr7_from_real(p)  tr7_from_ptr(p,TR7_KIND_REAL)
 
 /*****************************************************************************/
 /* kind group of: pair */
@@ -257,10 +257,10 @@ extern "C" {
 #define tr7_is_pair(t)    tr7_is_kind(t, TR7_KIND_PAIR)
 #if TR7_KIND_PAIR
 #define tr7_pair_value(t) ((pair_t)tr7_ptr_value(t))
-#define tr7_make_pair(p)  tr7_make_ptr(p,TR7_KIND_PAIR)
+#define tr7_from_pair(p)  tr7_from_ptr(p,TR7_KIND_PAIR)
 #else
 #define tr7_pair_value(t) ((pair_t)(t))
-#define tr7_make_pair(p)  ((tr7_t)(p))
+#define tr7_from_pair(p)  ((tr7_t)(p))
 #endif
 
 /*****************************************************************************/
@@ -268,7 +268,7 @@ extern "C" {
 
 #define tr7_is_cell(t)    tr7_is_kind(t, TR7_KIND_CELL)
 #define tr7_cell_value(t) ((cell_t)tr7_ptr_value(t))
-#define tr7_make_cell(p)  tr7_make_ptr(p,TR7_KIND_CELL)
+#define tr7_from_cell(p)  tr7_from_ptr(p,TR7_KIND_CELL)
 
 /*****************************************************************************/
 
