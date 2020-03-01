@@ -271,10 +271,10 @@ static double round_per_R5RS(double x);
 static int is_zero_double(double x);
 
 #define INIT_INUM(v,i) ((v).is_fixnum = 1, (v).value.ivalue = i)
-#define cell_ivalue_unchecked(c)  ((c)->_object._number.value.ivalue)
-#define cell_rvalue_unchecked(c)  ((c)->_object._number.value.rvalue)
-#define cell_set_num_integer(c)   ((c)->_object._number.is_fixnum=1)
-#define cell_set_num_real(c)      ((c)->_object._number.is_fixnum=0)
+#define cell_ivalue_unchecked(c)  ((c)->_number._number.value.ivalue)
+#define cell_rvalue_unchecked(c)  ((c)->_number._number.value.rvalue)
+#define cell_set_num_integer(c)   ((c)->_number._number.is_fixnum=1)
+#define cell_set_num_real(c)      ((c)->_number._number.is_fixnum=0)
 
 /* get number atom (integer) */
 tr7_t mk_integer(scheme * sc, long num)
@@ -324,7 +324,7 @@ INLINE int is_integer(tr7_t t)
    case TR7_KIND_OINT:
       return 1;
    case TR7_KIND_REAL:
-      return fabs(modf(tr7_real_value(t)->_object._number.value.rvalue, &x)) == 0.0;
+      return fabs(modf(tr7_real_value(t)->_number._number.value.rvalue, &x)) == 0.0;
    default:
       return 0;
    }
@@ -346,7 +346,7 @@ INLINE num nvalue(tr7_t t)
       break;
    case TR7_KIND_REAL:
       n.is_fixnum = 0;
-      n.value.rvalue = tr7_real_value(t)->_object._number.value.rvalue;
+      n.value.rvalue = tr7_real_value(t)->_number._number.value.rvalue;
       break;
    default:
       break;
@@ -596,8 +596,8 @@ static int is_zero_double(double x)
 }
 
 /*****************************************************************************/
-#define cellcar(c)       ((c)->_object.pair.car)
-#define cellcdr(c)       ((c)->_object.pair.cdr)
+#define cellcar(c)       ((c)->_pair.pair.car)
+#define cellcdr(c)       ((c)->_pair.pair.cdr)
 #define car(p)           cellcar(tr7_cell_value(p))
 #define cdr(p)           cellcdr(tr7_cell_value(p))
 
@@ -705,8 +705,8 @@ static int is_list(tr7_t a)
 
 /*****************************************************************************/
 
-#define cell_strvalue(c)   ((c)->_object._string._svalue)
-#define cell_strlength(c)  ((c)->_object._string._length)
+#define cell_strvalue(c)   ((c)->_string._svalue)
+#define cell_strlength(c)  ((c)->_string._length)
 #define strvalue(p)        cell_strvalue(tr7_cell_value(p))
 #define strlength(p)       cell_strlength(tr7_cell_value(p))
 
@@ -773,7 +773,7 @@ static void finalize_string(scheme * sc, tr7_cell_t a)
 }
 
 /*****************************************************************************/
-#define cellvectorlength(c)   ((c)->_object._number.value.ivalue)
+#define cellvectorlength(c)   ((c)->_number._number.value.ivalue)
 #define vectorlength(t)       cellvectorlength(tr7_cell_value(t))
 #define cell_is_vector(c)     (celltype(c)==T_VECTOR)
 
@@ -855,8 +855,8 @@ tr7_t mk_character(int c)
 
 /*****************************************************************************/
 
-#define cell_symvalue(c)   ((c)->_object._string._svalue)
-#define cell_symlength(c)  ((c)->_object._string._length)
+#define cell_symvalue(c)   ((c)->_string._svalue)
+#define cell_symlength(c)  ((c)->_string._length)
 #define symvalue(p)        cell_symvalue(tr7_cell_value(p))
 #define symlength(p)       cell_symlength(tr7_cell_value(p))
 
@@ -1096,7 +1096,7 @@ tr7_t mk_foreign_func(scheme * sc, foreign_func f)
    tr7_cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
    cellflag(x) = T_FOREIGN;
-   x->_object._ff = f;
+   x->_ff._ff = f;
    return tr7_from_cell(x);
 }
 
@@ -1179,7 +1179,7 @@ INLINE int is_port(tr7_t p)
    return tr7_is_cell(p) && (type(p) == T_PORT);
 }
 
-#define cellportof(p) ((p)->_object._port)
+#define cellportof(p) ((p)->_port._port)
 #define portof(p)     cellportof(tr7_cell_value(p))
 INLINE int is_inport(tr7_t p)
 {
@@ -1221,11 +1221,11 @@ static struct memseg *alloc_memseg(scheme * sc, size_t count)
    size_t nru32;
 
    /* compute sizes */
-   adj = ADJ < sizeof(struct tr7_cell) ? sizeof(struct tr7_cell) : ADJ;
+   adj = ADJ < sizeof(union tr7_cell) ? sizeof(union tr7_cell) : ADJ;
    nru32 = (count + 31) >> 5; /* ((count + 31) / 32) */
    size = sizeof(struct memseg);
    size += nru32 << (2 + 1); /* 2 * nru32 * sizeof(uint32_t) */
-   size += count * sizeof(struct tr7_cell);
+   size += count * sizeof(union tr7_cell);
    size += adj;
 
    /* allocates */
@@ -1252,8 +1252,8 @@ static struct memseg *alloc_memseg(scheme * sc, size_t count)
    p = ms->cells;
    last = &p[count - 1];;
    while (p != last)
-      p = p->_object._next = p + 1;
-   p->_object._next = NULL;
+      p = p->_next = p + 1;
+   p->_next = NULL;
 
    /* end */
    return ms;
@@ -1302,18 +1302,18 @@ static tr7_cell_t find_consecutive_cells(scheme * sc, int n)
       while((x = *px) != NULL) {
          c = 1;
          y = x;
-         while (c < n && y->_object._next == (z = y + 1)) {
+         while (c < n && y->_next == (z = y + 1)) {
             y = z;
             c++;
          }
          if (c >= n) {
-            *px = y->_object._next;
+            *px = y->_next;
             sc->fcells -= n;
             i = (int)(x - ms->cells);
             ms->given[i >> 5] |= ((uint32_t)1) << (i & 31);
             return x;
          }
-         px = &(x->_object._next);
+         px = &(x->_next);
       }
    }
    return NULL;
@@ -1412,7 +1412,7 @@ static real_t get_real(scheme * sc, double a)
    tr7_cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
    cellflag(x) = T_NONE;
-   x->_object._number.value.rvalue = a;
+   x->_number._number.value.rvalue = a;
 
    return (real_t)x;
 }
@@ -1635,7 +1635,7 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
                }
             }
             ++sc->fcells;
-            y->_object._next = x;
+            y->_next = x;
             x = y;
          }
       }
@@ -1646,10 +1646,10 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
       char msg[80];
       snprintf(msg, 80, "done: %ld cells were recovered (%ld), %ld free now (%ld/%ld).\n",
                 (sc->fcells - prev),
-                (long)((sizeof(struct tr7_cell))*(sc->fcells - prev)),
+                (long)((sizeof(union tr7_cell))*(sc->fcells - prev)),
                 sc->fcells,
-                (long)(sc->fcells * (long)sizeof(struct tr7_cell)),
-                (long)(sc->cell_seg_count * (long)sizeof(struct tr7_cell) * CELL_SEGSIZE)
+                (long)(sc->fcells * (long)sizeof(union tr7_cell)),
+                (long)(sc->cell_seg_count * (long)sizeof(union tr7_cell) * CELL_SEGSIZE)
           );
       putstr(sc, msg);
    }
@@ -3068,7 +3068,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       else if (is_foreign(sc->code)) {
          /* Keep nested calls from GC'ing the arglist */
          push_recent_alloc(sc, sc->args);
-         x = tr7_cell_value(sc->code)->_object._ff(sc, sc->args);
+         x = tr7_cell_value(sc->code)->_ff._ff(sc, sc->args);
          s_return(sc, x);
       }
       else if (is_closure(sc->code) || is_macro(sc->code)
@@ -4166,7 +4166,7 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
-      memcpy(tr7_cell_value(sc->code), tr7_cell_value(sc->value), sizeof(struct tr7_cell));
+      memcpy(tr7_cell_value(sc->code), tr7_cell_value(sc->value), sizeof(union tr7_cell));
       s_return(sc, sc->value);
 
    case OP_WRITE:              /* write */

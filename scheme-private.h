@@ -68,19 +68,40 @@ extern "C" {
    };
 
 /* cell structure */
-   struct tr7_cell {
-      unsigned int _flag;
-      union {
-         tr7_cell_t _next;
-         struct {
-            char *_svalue;
-            int _length;
-         } _string;
+   union tr7_cell {
+      tr7_head_t _flag;
+      tr7_cell_t _next;
+      struct {
+         tr7_head_t _flag;
+         char *_svalue;
+         int _length;
+      } _string;
+/*
+      struct {
+         tr7_head_t _flag;
+         double _real;
+      } _real;
+*/
+      struct {
+         tr7_head_t _flag;
          num _number;
+      } _number;
+      struct {
+         tr7_head_t _flag;
          port *_port;
+      } _port;
+      struct {
+         tr7_head_t _flag;
          foreign_func _ff;
+      } _ff;
+      struct {
+         tr7_head_t _flag;
          struct tr7_pair pair;
-      } _object;
+      } _pair;
+      struct {
+         tr7_head_t _flag;
+         tr7_t items[2];
+      } _items;
    };
 
    /* memseg, TODO (if possible at the end): remove every thing except cells */
@@ -129,7 +150,7 @@ extern "C" {
 
       int interactive_repl;     /* are we in an interactive REPL? */
 
-      struct tr7_cell _sink;
+      union tr7_cell _sink;
       tr7_cell_t sink;              /* when mem. alloc. fails */
       tr7_t oblist;             /* tr7_t to symbol table */
       tr7_t global_env;         /* tr7_t to global environment */
