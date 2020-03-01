@@ -237,7 +237,8 @@ enum scheme_types {
 /*****************************************************************************/
 
 static pair_t get_pair(scheme * sc, tr7_t a, tr7_t b);
-static tr7_cell_t get_cell(scheme * sc, tr7_t a, tr7_t b);
+
+static tr7_cell_t get_cell(scheme * sc);
 static real_t get_real(scheme * sc, double a);
 static tr7_cell_t get_consecutive_cells(scheme * sc, int n);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
@@ -744,7 +745,7 @@ static char *store_string(scheme * sc, int len_str, const char *str, char fill)
 
 tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
 {
-   tr7_cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+   tr7_cell_t x = get_cell(sc);
    cellflag(x) = T_STRING;
    cell_strvalue(x) = store_string(sc, len, str, fill);
    cell_strlength(x) = len;
@@ -1093,7 +1094,7 @@ INLINE int is_foreign(tr7_t p)
 
 tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 {
-   tr7_cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+   tr7_cell_t x = get_cell(sc);
 
    cellflag(x) = T_FOREIGN;
    x->_ff._ff = f;
@@ -1119,7 +1120,7 @@ INLINE tr7_t closure_env(tr7_t p)
 /* make closure. c is code. e is environment */
 static tr7_t mk_closure(scheme * sc, tr7_t c, tr7_t e)
 {
-   tr7_cell_t x = get_cell(sc, c, e);
+   tr7_cell_t x = get_cell(sc);
 
    cellflag(x) = T_CLOSURE;
    cellcar(x) = c;
@@ -1139,7 +1140,7 @@ INLINE int is_continuation(tr7_t p)
 /* make continuation. */
 static tr7_t mk_continuation(scheme * sc, tr7_t d)
 {
-   tr7_cell_t x = get_cell(sc, tr7_NIL, d);
+   tr7_cell_t x = get_cell(sc);
 
    cellflag(x) = T_CONTINUATION;
    cell_cont_dump(x) = d;
@@ -1193,7 +1194,7 @@ INLINE int is_outport(tr7_t p)
 
 static tr7_t mk_port(scheme * sc, port * p)
 {
-   tr7_cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+   tr7_cell_t x = get_cell(sc);
 
    cellflag(x) = T_PORT;
    cellportof(x) = p;
@@ -1364,57 +1365,59 @@ static tr7_cell_t get_consecutive_cells(scheme * sc, int n)
 }
 
 /* get one new cell.  parameter a, b is marked by gc. */
-static INLINE tr7_cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
+static INLINE tr7_cell_t get_cell_x(scheme * sc, tr7_t last)
 {
-   return get_cells(sc, a, b, 1);
+   return get_cells(sc, last, tr7_NIL, 1);
 }
 
 /* To retain recent allocs before interpreter knows about them -
    Tehom */
 
-static void push_recent_alloc(scheme * sc, tr7_t recent)
+static void push_recent_alloc(scheme * sc, tr7_t last)
 {
    if (!sc->no_recent) {
       int i = sc->recent_count++;
       if (i < NRECENTS)
-         sc->recents[i] = recent;
+         sc->recents[i] = last;
       else {
 fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
-         tr7_cell_t holder = get_cell_x(sc, recent, tr7_NIL);
-         cellflag(holder) = T_PAIR | T_IMMUTABLE;
-         cellcar(holder) = recent;
+         tr7_cell_t holder = get_cell_x(sc, last);
+         cellflag(holder) = T_PAIR;
+         cellcar(holder) = last;
          cellcdr(holder) = cellcar(sc->sink);
          cellcar(sc->sink) = tr7_from_cell(holder);
       }
    }
 }
 
-static tr7_cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
+static tr7_cell_t get_cell(scheme * sc)
 {
-   tr7_cell_t cell = get_cell_x(sc, a, b);
+   tr7_cell_t cell = get_cell_x(sc, tr7_NIL);
    /* For right now, include "a" and "b" in "cell" so that gc doesn't
       think they are garbage. */
    /* Tentatively record it as a pair so gc understands it. */
-   cellflag(cell) = T_PAIR;
-   cellcar(cell) = a;
-   cellcdr(cell) = b;
+   cellflag(cell) = T_NONE;
    push_recent_alloc(sc, tr7_from_cell(cell));
    return cell;
 }
 
 static pair_t get_pair(scheme * sc, tr7_t a, tr7_t b)
 {
-   return (pair_t)get_cell(sc, a, b);
+   tr7_cell_t cell = get_cell(sc);
+   cellflag(cell) = T_PAIR;
+   cellcar(cell) = a;
+   cellcdr(cell) = b;
+   return cell;
 }
 
 static real_t get_real(scheme * sc, double a)
 {
-   tr7_cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+   tr7_cell_t x = get_cell(sc);
 
    cellflag(x) = T_NONE;
    x->_number._number.value.rvalue = a;
 
-   return (real_t)x;
+   return x;
 }
 
 static INLINE void ok_to_freely_gc(scheme * sc)
@@ -5213,7 +5216,6 @@ tr7_t scheme_apply0(scheme * sc, const char *procname)
 
 void save_from_C_call(scheme * sc)
 {
-static INLINE tr7_cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
    int n;
    tr7_t saved_data;
    tr7_t recents;
