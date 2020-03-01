@@ -62,11 +62,10 @@ extern "C" {
 #define tr7_head_setv(h,v)   tr7_make_head(v,tr7_head_flags(h))
 
 /* cons structure */
-   typedef
-       struct {
+   struct tr7_pair {
       tr7_t car;
       tr7_t cdr;
-   } tr7_pair_t;
+   };
 
 /* cell structure */
    struct tr7_cell {
@@ -80,7 +79,7 @@ extern "C" {
          num _number;
          port *_port;
          foreign_func _ff;
-         tr7_pair_t cons;
+         struct tr7_pair pair;
       } _object;
    };
 

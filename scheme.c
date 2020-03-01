@@ -596,8 +596,8 @@ static int is_zero_double(double x)
 }
 
 /*****************************************************************************/
-#define cellcar(c)       ((c)->_object.cons.car)
-#define cellcdr(c)       ((c)->_object.cons.cdr)
+#define cellcar(c)       ((c)->_object.pair.car)
+#define cellcdr(c)       ((c)->_object.pair.cdr)
 #define car(p)           cellcar(tr7_cell_value(p))
 #define cdr(p)           cellcdr(tr7_cell_value(p))
 
