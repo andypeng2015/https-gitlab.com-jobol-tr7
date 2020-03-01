@@ -237,9 +237,9 @@ enum scheme_types {
 /*****************************************************************************/
 
 static pair_t get_pair(scheme * sc, tr7_t a, tr7_t b);
-static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b);
+static tr7_cell_t get_cell(scheme * sc, tr7_t a, tr7_t b);
 static real_t get_real(scheme * sc, double a);
-static cell_t get_consecutive_cells(scheme * sc, int n);
+static tr7_cell_t get_consecutive_cells(scheme * sc, int n);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
 static void port_close(scheme * sc, tr7_t p, int flag);
 static void gc(scheme * sc, tr7_t a, tr7_t b);
@@ -744,7 +744,7 @@ static char *store_string(scheme * sc, int len_str, const char *str, char fill)
 
 tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
 {
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+   tr7_cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
    cellflag(x) = T_STRING;
    cell_strvalue(x) = store_string(sc, len, str, fill);
    cell_strlength(x) = len;
@@ -767,7 +767,7 @@ tr7_t mk_string(scheme * sc, const char *str)
    return mk_counted_string_fill(sc, str, strlen(str), 0);
 }
 
-static void finalize_string(scheme * sc, cell_t a)
+static void finalize_string(scheme * sc, tr7_cell_t a)
 {
    sc->free(cell_strvalue(a));
 }
@@ -784,7 +784,7 @@ INLINE int is_vector(tr7_t p)
 
 static void fill_vector(tr7_t vec, tr7_t obj)
 {
-   cell_t x = tr7_cell_value(vec);
+   tr7_cell_t x = tr7_cell_value(vec);
    int i = cellvectorlength(x);
    int num = (i + 1) / 2;
    for (i = 1; i <= num; i++) {
@@ -796,7 +796,7 @@ static void fill_vector(tr7_t vec, tr7_t obj)
 static tr7_t vector_elem(tr7_t vec, int ielem)
 {
    int n = ielem / 2;
-   cell_t x = tr7_cell_value(vec) + n + 1;
+   tr7_cell_t x = tr7_cell_value(vec) + n + 1;
    if (ielem % 2 == 0) {
       return cellcar(x);
    }
@@ -808,7 +808,7 @@ static tr7_t vector_elem(tr7_t vec, int ielem)
 static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
 {
    int n = ielem / 2;
-   cell_t x = tr7_cell_value(vec) + n + 1;
+   tr7_cell_t x = tr7_cell_value(vec) + n + 1;
    if (ielem % 2 == 0) {
       return cellcar(x) = a;
    }
@@ -819,7 +819,7 @@ static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
 
 static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
 {
-   cell_t cells = get_consecutive_cells(sc, len / 2 + len % 2 + 1);
+   tr7_cell_t cells = get_consecutive_cells(sc, len / 2 + len % 2 + 1);
    if (sc->no_memory) {
       return tr7_from_cell(sc->sink);
    }
@@ -881,7 +881,7 @@ static tr7_t mk_symbol(scheme * sc, const char *name)
    return x;
 }
 
-static void finalize_symbol(scheme * sc, cell_t a)
+static void finalize_symbol(scheme * sc, tr7_cell_t a)
 {
    sc->free(cell_symvalue(a));
 }
@@ -1093,7 +1093,7 @@ INLINE int is_foreign(tr7_t p)
 
 tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 {
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+   tr7_cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
    cellflag(x) = T_FOREIGN;
    x->_object._ff = f;
@@ -1119,7 +1119,7 @@ INLINE tr7_t closure_env(tr7_t p)
 /* make closure. c is code. e is environment */
 static tr7_t mk_closure(scheme * sc, tr7_t c, tr7_t e)
 {
-   cell_t x = get_cell(sc, c, e);
+   tr7_cell_t x = get_cell(sc, c, e);
 
    cellflag(x) = T_CLOSURE;
    cellcar(x) = c;
@@ -1139,7 +1139,7 @@ INLINE int is_continuation(tr7_t p)
 /* make continuation. */
 static tr7_t mk_continuation(scheme * sc, tr7_t d)
 {
-   cell_t x = get_cell(sc, tr7_NIL, d);
+   tr7_cell_t x = get_cell(sc, tr7_NIL, d);
 
    cellflag(x) = T_CONTINUATION;
    cell_cont_dump(x) = d;
@@ -1193,14 +1193,14 @@ INLINE int is_outport(tr7_t p)
 
 static tr7_t mk_port(scheme * sc, port * p)
 {
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+   tr7_cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
    cellflag(x) = T_PORT;
    cellportof(x) = p;
    return tr7_from_cell(x);
 }
 
-static void finalize_port(scheme * sc, cell_t a)
+static void finalize_port(scheme * sc, tr7_cell_t a)
 {
    if (cellportof(a)->kind & port_file && cellportof(a)->rep.stdio.closeit) {
       port_close(sc, tr7_from_cell(a), port_input | port_output);
@@ -1213,19 +1213,19 @@ static void finalize_port(scheme * sc, cell_t a)
 static struct memseg *alloc_memseg(scheme * sc, size_t count)
 {
    struct memseg *ms;
-   cell_t last;
-   cell_t p;
+   tr7_cell_t last;
+   tr7_cell_t p;
    char *cp;
    size_t adj;
    size_t size;
    size_t nru32;
 
    /* compute sizes */
-   adj = ADJ < sizeof(struct cell) ? sizeof(struct cell) : ADJ;
+   adj = ADJ < sizeof(struct tr7_cell) ? sizeof(struct tr7_cell) : ADJ;
    nru32 = (count + 31) >> 5; /* ((count + 31) / 32) */
    size = sizeof(struct memseg);
    size += nru32 << (2 + 1); /* 2 * nru32 * sizeof(uint32_t) */
-   size += count * sizeof(struct cell);
+   size += count * sizeof(struct tr7_cell);
    size += adj;
 
    /* allocates */
@@ -1245,7 +1245,7 @@ static struct memseg *alloc_memseg(scheme * sc, size_t count)
    }
 
    /* set the cell entry */
-   ms->frees = ms->cells = (cell_t)cp;
+   ms->frees = ms->cells = (tr7_cell_t)cp;
    ms->count = count;
 
    /* init entries */
@@ -1287,10 +1287,10 @@ static int alloc_cellseg(scheme * sc, int n)
    return n;
 }
 
-static cell_t find_consecutive_cells(scheme * sc, int n)
+static tr7_cell_t find_consecutive_cells(scheme * sc, int n)
 {
    struct memseg *ms;
-   cell_t *px, x, y, z;
+   tr7_cell_t *px, x, y, z;
    int c;
    int i;
 
@@ -1319,9 +1319,9 @@ static cell_t find_consecutive_cells(scheme * sc, int n)
    return NULL;
 }
 
-static cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
+static tr7_cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
 {
-   cell_t x;
+   tr7_cell_t x;
 
    if (sc->no_memory) {
       return sc->sink;
@@ -1358,13 +1358,13 @@ static cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
    return sc->sink;
 }
 
-static cell_t get_consecutive_cells(scheme * sc, int n)
+static tr7_cell_t get_consecutive_cells(scheme * sc, int n)
 {
    return get_cells(sc, tr7_NIL, tr7_NIL, n);
 }
 
 /* get one new cell.  parameter a, b is marked by gc. */
-static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
+static INLINE tr7_cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
 {
    return get_cells(sc, a, b, 1);
 }
@@ -1380,7 +1380,7 @@ static void push_recent_alloc(scheme * sc, tr7_t recent)
          sc->recents[i] = recent;
       else {
 fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
-         cell_t holder = get_cell_x(sc, recent, tr7_NIL);
+         tr7_cell_t holder = get_cell_x(sc, recent, tr7_NIL);
          cellflag(holder) = T_PAIR | T_IMMUTABLE;
          cellcar(holder) = recent;
          cellcdr(holder) = cellcar(sc->sink);
@@ -1389,9 +1389,9 @@ fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
    }
 }
 
-static cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
+static tr7_cell_t get_cell(scheme * sc, tr7_t a, tr7_t b)
 {
-   cell_t cell = get_cell_x(sc, a, b);
+   tr7_cell_t cell = get_cell_x(sc, a, b);
    /* For right now, include "a" and "b" in "cell" so that gc doesn't
       think they are garbage. */
    /* Tentatively record it as a pair so gc understands it. */
@@ -1409,7 +1409,7 @@ static pair_t get_pair(scheme * sc, tr7_t a, tr7_t b)
 
 static real_t get_real(scheme * sc, double a)
 {
-   cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
+   tr7_cell_t x = get_cell(sc, tr7_NIL, tr7_NIL);
 
    cellflag(x) = T_NONE;
    x->_object._number.value.rvalue = a;
@@ -1425,7 +1425,7 @@ static INLINE void ok_to_freely_gc(scheme * sc)
 
 /* ========== garbage collector ========== */
 
-static int setmarked(scheme * sc, cell_t c, int count)
+static int setmarked(scheme * sc, tr7_cell_t c, int count)
 {
    struct memseg *ms;
    int i;
@@ -1456,7 +1456,7 @@ static int setmarked(scheme * sc, cell_t c, int count)
  */
 static void mark(scheme * sc, tr7_t a)
 {
-   cell_t c;
+   tr7_cell_t c;
    tr7_t t;
    tr7_t x;
    int i;
@@ -1554,7 +1554,7 @@ mark_like_pair:
 static void gc(scheme * sc, tr7_t a, tr7_t b)
 {
    struct memseg *ms;
-   cell_t x, y;
+   tr7_cell_t x, y;
    int i, j, ji;
    uint32_t jm;
    size_t nru32;
@@ -1646,10 +1646,10 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
       char msg[80];
       snprintf(msg, 80, "done: %ld cells were recovered (%ld), %ld free now (%ld/%ld).\n",
                 (sc->fcells - prev),
-                (long)((sizeof(struct cell))*(sc->fcells - prev)),
+                (long)((sizeof(struct tr7_cell))*(sc->fcells - prev)),
                 sc->fcells,
-                (long)(sc->fcells * (long)sizeof(struct cell)),
-                (long)(sc->cell_seg_count * (long)sizeof(struct cell) * CELL_SEGSIZE)
+                (long)(sc->fcells * (long)sizeof(struct tr7_cell)),
+                (long)(sc->cell_seg_count * (long)sizeof(struct tr7_cell) * CELL_SEGSIZE)
           );
       putstr(sc, msg);
    }
@@ -4166,7 +4166,7 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
-      memcpy(tr7_cell_value(sc->code), tr7_cell_value(sc->value), sizeof(struct cell));
+      memcpy(tr7_cell_value(sc->code), tr7_cell_value(sc->value), sizeof(struct tr7_cell));
       s_return(sc, sc->value);
 
    case OP_WRITE:              /* write */
@@ -5213,7 +5213,7 @@ tr7_t scheme_apply0(scheme * sc, const char *procname)
 
 void save_from_C_call(scheme * sc)
 {
-static INLINE cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
+static INLINE tr7_cell_t get_cell_x(scheme * sc, tr7_t a, tr7_t b)
    int n;
    tr7_t saved_data;
    tr7_t recents;

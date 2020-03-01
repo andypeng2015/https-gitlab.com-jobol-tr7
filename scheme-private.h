@@ -69,10 +69,10 @@ extern "C" {
    } tr7_pair_t;
 
 /* cell structure */
-   struct cell {
+   struct tr7_cell {
       unsigned int _flag;
       union {
-         cell_t _next;
+         tr7_cell_t _next;
          struct {
             char *_svalue;
             int _length;
@@ -88,8 +88,8 @@ extern "C" {
    struct memseg {
       uint32_t *given;
       uint32_t *marked;
-      cell_t cells;
-      cell_t frees;
+      tr7_cell_t cells;
+      tr7_cell_t frees;
       int count;
    };
 
@@ -110,7 +110,7 @@ extern "C" {
 #endif
       int cell_seg_count;
       struct memseg *segments[CELL_NSEGMENT];
-      cell_t cell_seg[CELL_NSEGMENT];
+      tr7_cell_t cell_seg[CELL_NSEGMENT];
       long fcells;              /* # of free cells */
       char gc_verbose;          /* if gc_verbose is not zero, print gc status */
       char no_memory;           /* Whether mem. alloc. has failed */
@@ -130,8 +130,8 @@ extern "C" {
 
       int interactive_repl;     /* are we in an interactive REPL? */
 
-      struct cell _sink;
-      cell_t sink;              /* when mem. alloc. fails */
+      struct tr7_cell _sink;
+      tr7_cell_t sink;              /* when mem. alloc. fails */
       tr7_t oblist;             /* tr7_t to symbol table */
       tr7_t global_env;         /* tr7_t to global environment */
       tr7_t c_nest;             /* stack for nested calls from C */

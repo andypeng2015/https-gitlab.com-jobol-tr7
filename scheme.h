@@ -123,14 +123,14 @@ extern "C" {
 #define TYPE_TR7 TYPE_TR7_ORIGIN
 //#define TYPE_TR7 TYPE_TR7_INTPTR
 
-   typedef struct cell *cell_t;
-   typedef struct cell *pair_t;
-   typedef struct cell *real_t;
+   typedef struct tr7_cell *tr7_cell_t;
+   typedef struct tr7_cell *pair_t;
+   typedef struct tr7_cell *real_t;
 
 #if TYPE_TR7 == TYPE_TR7_INTPTR
    typedef intptr_t tr7_t;
 #else
-   typedef cell_t tr7_t;
+   typedef tr7_cell_t tr7_t;
 #endif
 
 #define i2tr7(i)          ((tr7_t)i2p(i))
@@ -267,7 +267,7 @@ extern "C" {
 /* kind group of: cell */
 
 #define tr7_is_cell(t)    tr7_is_kind(t, TR7_KIND_CELL)
-#define tr7_cell_value(t) ((cell_t)tr7_ptr_value(t))
+#define tr7_cell_value(t) ((tr7_cell_t)tr7_ptr_value(t))
 #define tr7_from_cell(p)  tr7_from_ptr(p,TR7_KIND_CELL)
 
 /*****************************************************************************/
