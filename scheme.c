@@ -38,8 +38,6 @@
 #endif
 #endif
 
-#define SYMBOL_DICTIONARY_SIZE 461
-
 #define TOK_EOF     (-1)
 #define TOK_LPAREN  0
 #define TOK_RPAREN  1
@@ -858,6 +856,8 @@ tr7_t mk_character(int c)
 
 /*****************************************************************************/
 
+#define SYMBOL_DICTIONARY_SIZE 461
+
 #define cell_symvalue(c)   ((c)->_string._svalue)
 #define cell_symlength(c)  ((c)->_string._length)
 #define symvalue(p)        cell_symvalue(tr7_cell_value(p))
@@ -945,6 +945,12 @@ static tr7_t oblist_all_symbols(scheme * sc)
 /* The interaction-environment has about 300 variables in it. */
 #define ENVIRONMENT_BASE_SIZE    461
 
+#define cellenvupper(c)  ((c)->_env._upper)
+#define cellenvlower(c)  ((c)->_env._lower)
+#define envupper(t)      cellenvupper(tr7_cell_value(t))
+#define envlower(t)      cellenvlower(tr7_cell_value(t))
+
+
 INLINE int is_environment(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_ENVIRONMENT);
@@ -952,8 +958,8 @@ INLINE int is_environment(tr7_t p)
 
 tr7_t mk_environment(scheme * sc, tr7_t lower)
 {
+   tr7_cell_t x;
    tr7_t upper;
-   tr7_t env;
 
    if (tr7_is_nil(lower)) {
       upper = mk_vector(sc, 461);
@@ -962,10 +968,12 @@ tr7_t mk_environment(scheme * sc, tr7_t lower)
       upper = tr7_NIL; /* empty list */
    }
 
-   env = cons(sc, upper, lower);
-   typeflag(env) = T_ENVIRONMENT;
+   x = get_cell(sc);
+   cellflag(x) = T_ENVIRONMENT;
+   cellenvupper(x) = upper;
+   cellenvlower(x) = lower;
 
-   return env;
+   return tr7_from_cell(x);
 }
 
 /*****************************************************************************/
@@ -2727,7 +2735,7 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
    int location;
 
    while (!tr7_is_nil(env)) {
-      y = car(env);
+      y = envupper(env);
       if (is_vector(y)) {
          location = hash_fn(symname(symbol), vectorlength(y));
          y = vector_elem(y, location);
@@ -2739,7 +2747,7 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
          }
          y = cdr(y);
       }
-      env = cdr(env);
+      env = envlower(env);
    }
    return 0;
 }
@@ -2750,7 +2758,7 @@ static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, in
    int location=0;
 
    while (!tr7_is_nil(env)) {
-      y = car(env);
+      y = envupper(env);
       if (is_vector(y)) {
          location = hash_fn(symname(symbol), vectorlength(y));
          y = vector_elem(y, location);
@@ -2765,15 +2773,15 @@ static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, in
       }
       if (create) {
          h = cons(sc, cons(sc, symbol, value), h);
-         y = car(env);
+         y = envupper(env);
          if (is_vector(y)) {
             set_vector_elem(y, location, h);
          } else {
-            car(env) = h;
+            envupper(env) = h;
          }
          return 1;
       }
-      env = cdr(env);
+      env = envlower(env);
    }
    return 0;
 }
@@ -2782,18 +2790,6 @@ static INLINE void new_slot_in_env(scheme * sc, tr7_t variable, tr7_t value)
 {
    environment_set(sc, sc->envir, variable, value, 1);
 }
-
-
-
-
-
-
-
-
-
-
-
-
 
 
 /* ========== Evaluation Cycle ========== */

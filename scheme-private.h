@@ -100,6 +100,11 @@ extern "C" {
       } _pair;
       struct {
          tr7_head_t _flag;
+         tr7_t _upper;
+         tr7_t _lower;
+      } _env;
+      struct {
+         tr7_head_t _flag;
          tr7_t items[];
       } _items;
    };

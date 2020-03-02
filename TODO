@@ -14,6 +14,7 @@ medium
 - add structures
 - one big switch
 - improve dump/stack (meaning ...)
+- make env items triplet (symbol, value, next)
 
 
 low
