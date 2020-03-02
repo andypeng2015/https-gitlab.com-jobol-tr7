@@ -91,4 +91,33 @@ x
 
 (cond ((assv 'b '((a 1) (b 2))) => cadr)
       (else #f))
+;;;; section 4.2.5
+
+(force (delay (+ 1 2)))
+(let ((p (delay (+ 1 2))))
+     (list (force p) (force p)))
+
+(define integers
+   (letrec ((next
+        (lambda (n)
+            (delay (cons n (next (+ n 1)))))))
+      (next 0)))
+
+(define head
+   (lambda (stream) (car (force stream))))
+(define tail
+   (lambda (stream) (cdr (force stream))))
+(head (tail (tail integers)))
+
+(define (stream-filter p? s)
+   (delay-force
+      (if (null? (force s))
+         (delay ’())
+         (let ((h (car (force s)))
+               (t (cdr (force s))))
+            (if (p? h)
+               (delay (cons h (stream-filter p? t)))
+               (stream-filter p? t))))))
+
+(head (tail (tail (stream-filter odd? integers))))
 

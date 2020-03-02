@@ -3084,20 +3084,24 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          /* make environment */
          sc->envir = closure_env(sc->code);
          new_frame_in_env(sc);
-         for (x = car(closure_code(sc->code)), y = sc->args; is_pair(x); x = cdr(x), y = cdr(y)) {
+         x = car(closure_code(sc->code));
+         y = sc->args;
+         while (is_pair(x)) {
             if (tr7_is_nil(y)) {
                Error_0(sc, "not enough arguments");
             }
             else {
                new_slot_in_env(sc, car(x), car(y));
             }
+            x = cdr(x);
+            y = cdr(y);
          }
          if (tr7_is_nil(x)) {
           /*--
-                     * if (!tr7_is_nil(y)) {
-                     *   Error_0(sc,"too many arguments");
-                     * }
-                     */
+           * if (!tr7_is_nil(y)) {
+           *   Error_0(sc,"too many arguments");
+           * }
+           */
          }
          else if (is_symbol(x))
             new_slot_in_env(sc, x, y);
