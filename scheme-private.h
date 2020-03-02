@@ -111,6 +111,10 @@ extern "C" {
       } _closure;
       struct {
          tr7_head_t _flag;
+         tr7_t _dump;
+      } _continuation;
+      struct {
+         tr7_head_t _flag;
          tr7_t items[];
       } _items;
    };

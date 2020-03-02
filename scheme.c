@@ -1144,8 +1144,8 @@ static tr7_t mk_closure(scheme * sc, tr7_t code, tr7_t env)
 }
 
 /*****************************************************************************/
-#define cell_cont_dump(p)     cellcdr(p)
-#define cont_dump(p)          cdr(p)
+#define cell_cont_dump(c)     ((c)->_continuation._dump)
+#define cont_dump(t)          cell_cont_dump(tr7_cell_value(t))
 
 INLINE int is_continuation(tr7_t p)
 {
@@ -1164,6 +1164,7 @@ static tr7_t mk_continuation(scheme * sc, tr7_t d)
 
 /*****************************************************************************/
 /* To do: promise should be forced ONCE only */
+
 INLINE int is_promise(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_PROMISE);
