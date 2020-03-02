@@ -38,6 +38,8 @@
 #endif
 #endif
 
+#define SYMBOL_DICTIONARY_SIZE 461
+
 #define TOK_EOF     (-1)
 #define TOK_LPAREN  0
 #define TOK_RPAREN  1
@@ -887,9 +889,9 @@ static void finalize_symbol(scheme * sc, tr7_cell_t a)
    sc->free(cell_symvalue(a));
 }
 
-static tr7_t oblist_initial_value(scheme * sc)
+static tr7_t oblist_initial_value(scheme * sc, int size)
 {
-   return mk_vector(sc, 461);   /* probably should be bigger */
+   return mk_vector(sc, size);   /* probably should be bigger */
 }
 
 static tr7_t oblist_get(scheme * sc, const char *name, int create)
@@ -5031,7 +5033,7 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    /* init c_nest */
    sc->c_nest = tr7_NIL;
 
-   sc->oblist = oblist_initial_value(sc);
+   sc->oblist = oblist_initial_value(sc, SYMBOL_DICTIONARY_SIZE);
    /* init global_env */
    sc->global_env = mk_environment(sc, tr7_NIL);
    sc->envir = sc->global_env;

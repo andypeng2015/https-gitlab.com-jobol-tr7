@@ -4,8 +4,8 @@ TODO LIST (higher on top)
 high
 ----
 
-- make in-tr7 doubles
 - make in-tr7 pairs
+- redo symbol and string immutable
 
 medium
 ------
