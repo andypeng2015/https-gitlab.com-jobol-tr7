@@ -96,13 +96,19 @@ extern "C" {
       } _ff;
       struct {
          tr7_head_t _flag;
-         struct tr7_pair pair;
+         tr7_t _car;
+         tr7_t _cdr;
       } _pair;
       struct {
          tr7_head_t _flag;
          tr7_t _upper;
          tr7_t _lower;
       } _env;
+      struct {
+         tr7_head_t _flag;
+         tr7_t _code;
+         tr7_t _env;
+      } _closure;
       struct {
          tr7_head_t _flag;
          tr7_t items[];

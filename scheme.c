@@ -597,8 +597,8 @@ static int is_zero_double(double x)
 }
 
 /*****************************************************************************/
-#define cellcar(c)       ((c)->_pair.pair.car)
-#define cellcdr(c)       ((c)->_pair.pair.cdr)
+#define cellcar(c)       ((c)->_pair._car)
+#define cellcdr(c)       ((c)->_pair._cdr)
 #define car(p)           cellcar(tr7_cell_value(p))
 #define cdr(p)           cellcdr(tr7_cell_value(p))
 
@@ -1112,6 +1112,11 @@ tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 }
 
 /*****************************************************************************/
+#define cellclocode(c)  ((c)->_closure._code)
+#define cellcloenv(c)   ((c)->_closure._env)
+#define clocode(t)      cellclocode(tr7_cell_value(t))
+#define cloenv(t)       cellcloenv(tr7_cell_value(t))
+
 INLINE int is_closure(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_CLOSURE);
@@ -1119,22 +1124,22 @@ INLINE int is_closure(tr7_t p)
 
 INLINE tr7_t closure_code(tr7_t p)
 {
-   return car(p);
+   return clocode(p);
 }
 
 INLINE tr7_t closure_env(tr7_t p)
 {
-   return cdr(p);
+   return cloenv(p);
 }
 
 /* make closure. c is code. e is environment */
-static tr7_t mk_closure(scheme * sc, tr7_t c, tr7_t e)
+static tr7_t mk_closure(scheme * sc, tr7_t code, tr7_t env)
 {
    tr7_cell_t x = get_cell(sc);
 
    cellflag(x) = T_CLOSURE;
-   cellcar(x) = c;
-   cellcdr(x) = e;
+   cellclocode(x) = code;
+   cellcloenv(x) = env;
    return tr7_from_cell(x);
 }
 
