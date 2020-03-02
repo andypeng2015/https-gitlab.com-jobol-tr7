@@ -236,10 +236,10 @@ enum scheme_types {
 
 /*****************************************************************************/
 
-static pair_t get_pair(scheme * sc, tr7_t a, tr7_t b);
-
+static tr7_pair_t get_pair(scheme * sc, tr7_t a, tr7_t b);
 static tr7_cell_t get_cell(scheme * sc);
-static real_t get_real(scheme * sc, double a);
+static tr7_real_t get_real(scheme * sc, double a);
+
 static tr7_cell_t get_consecutive_cells(scheme * sc, int n);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
 static void port_close(scheme * sc, tr7_t p, int flag);
@@ -286,7 +286,7 @@ tr7_t mk_integer(scheme * sc, long num)
 
 tr7_t mk_real(scheme * sc, double n)
 {
-   real_t x = get_real(sc, n);
+   tr7_real_t x = get_real(sc, n);
    return tr7_from_real(x);
 }
 
@@ -651,7 +651,7 @@ INLINE int is_pair(tr7_t p)
 /* get new cons cell */
 tr7_t cons(scheme * sc, tr7_t a, tr7_t b)
 {
-   pair_t p = get_pair(sc, a, b);
+   tr7_pair_t p = get_pair(sc, a, b);
    return tr7_from_cell(p);
 //   return tr7_from_pair(p);
 }
@@ -1401,7 +1401,7 @@ static tr7_cell_t get_cell(scheme * sc)
    return cell;
 }
 
-static pair_t get_pair(scheme * sc, tr7_t a, tr7_t b)
+static tr7_pair_t get_pair(scheme * sc, tr7_t a, tr7_t b)
 {
    tr7_cell_t cell = get_cell(sc);
    cellflag(cell) = T_PAIR;
@@ -1410,7 +1410,7 @@ static pair_t get_pair(scheme * sc, tr7_t a, tr7_t b)
    return cell;
 }
 
-static real_t get_real(scheme * sc, double a)
+static tr7_real_t get_real(scheme * sc, double a)
 {
    tr7_cell_t x = get_cell(sc);
 

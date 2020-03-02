@@ -124,8 +124,8 @@ extern "C" {
 //#define TYPE_TR7 TYPE_TR7_INTPTR
 
    typedef union tr7_cell *tr7_cell_t;
-   typedef union tr7_cell *pair_t;
-   typedef union tr7_cell *real_t;
+   typedef union tr7_cell *tr7_pair_t;
+   typedef union tr7_cell *tr7_real_t;
 
 #if TYPE_TR7 == TYPE_TR7_INTPTR
    typedef intptr_t tr7_t;
@@ -248,7 +248,7 @@ extern "C" {
 /* kind group of: real */
 
 #define tr7_is_real(t)    tr7_is_kind(t, TR7_KIND_REAL)
-#define tr7_real_value(t) ((real_t)tr7_ptr_value(t))
+#define tr7_real_value(t) ((tr7_real_t)tr7_ptr_value(t))
 #define tr7_from_real(p)  tr7_from_ptr(p,TR7_KIND_REAL)
 
 /*****************************************************************************/
@@ -256,10 +256,10 @@ extern "C" {
 
 #define tr7_is_pair(t)    tr7_is_kind(t, TR7_KIND_PAIR)
 #if TR7_KIND_PAIR
-#define tr7_pair_value(t) ((pair_t)tr7_ptr_value(t))
+#define tr7_pair_value(t) ((tr7_pair_t)tr7_ptr_value(t))
 #define tr7_from_pair(p)  tr7_from_ptr(p,TR7_KIND_PAIR)
 #else
-#define tr7_pair_value(t) ((pair_t)(t))
+#define tr7_pair_value(t) ((tr7_pair_t)(t))
 #define tr7_from_pair(p)  ((tr7_t)(p))
 #endif
 
