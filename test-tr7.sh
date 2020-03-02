@@ -3,5 +3,12 @@
 ./scheme test-cases.scm >& test-cases.result
 diff test-cases.reference test-cases.result
 e=$?
-test "$e" -eq 0 && echo SUCCESS || echo FAILURE
-exit $e
+./scheme < ref.scm >& ref.resu
+diff ref.ref ref.resu
+f=$?
+if test "$e" -eq 0 -a "$f" -eq 0; then
+   echo SUCCESS
+   exit 0
+fi
+echo FAILURE
+exit 1

@@ -51,6 +51,10 @@
      `(if ,(cadr form) (begin ,@(cddr form))))
 
 ; DEFINE-MACRO Contributed by Andy Gaynor
+(define (gensym)
+  (let ((x 0))
+    (set! x (+ x 1))
+    (string->symbol (string-append "@gensym@" (number->string x)))))
 (macro (define-macro dform)
   (if (symbol? (cadr dform))
     `(macro ,@(cdr dform))
@@ -516,9 +520,9 @@
 
 ;;;; assoc (assq is an OP)
 ;(define (assq obj alst)
-;     (assoc eq? obj alst eq?))
+;     (assoc obj alst eq?))
 (define (assv obj alst)
-     (assoc eqv? obj alst eqv?))
+     (assoc obj alst eqv?))
 (define (assoc obj alst . cmp)
    (letrec ((a (lambda (o l c)
                 (if (null? l)

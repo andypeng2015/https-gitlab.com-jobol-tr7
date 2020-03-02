@@ -1,0 +1,44 @@
+TinyR7 0.01gc...done: 11532 cells were recovered (276768), 11533 free now (276792/360000).
+gc...done: 10785 cells were recovered (258840), 10786 free now (258864/360000).
+gc...done: 10150 cells were recovered (243600), 10151 free now (243624/360000).
+
+tr7> fact
+tr7> x
+tr7> 28
+tr7> a
+tr7> #(a b c)
+tr7> (+ 1 2)
+tr7> a
+tr7> #(a b c)
+tr7> ()
+tr7> (+ 1 2)
+tr7> 'a
+tr7> 'a
+tr7> 145932
+tr7> 145932
+tr7> "abc"
+tr7> "abc"
+tr7> #(a 10)
+tr7> #t
+tr7> #t
+tr7> 7
+tr7> 12
+tr7> #<CLOSURE>
+tr7> 8
+tr7> reverse-subtract
+tr7> 3
+tr7> add4
+tr7> 10
+tr7> (3 4 5 6)
+tr7> (5 6)
+tr7> yes
+tr7> no
+tr7> 1
+tr7> x
+tr7> 3
+tr7> 4
+tr7> 5
+tr7> greater
+tr7> equal
+tr7> 2
+tr7> #<EOF>
