@@ -223,8 +223,8 @@ enum scheme_types {
 #define ADJ 32
 #define TYPE_BITS 5
 #define T_MASKTYPE      31    /* 0000000000011111 */
-#define T_SYNTAX      4096    /* 0001000000000000 */
-#define T_IMMUTABLE   8192    /* 0010000000000000 */
+#define T_SYNTAX        32    /* 0000000000100000 */
+#define T_IMMUTABLE     64    /* 0000000001000000 */
 
 /*****************************************************************************/
 
@@ -1163,18 +1163,53 @@ static tr7_t mk_continuation(scheme * sc, tr7_t d)
 }
 
 /*****************************************************************************/
-/* To do: promise should be forced ONCE only */
+#define cellproval(c)   ((c)->_promise._code_or_value)
+#define cellprocode(c)  ((c)->_promise._code_or_value)
+#define cellproenv(c)   ((c)->_promise._env)
+#define proval(t)       cellproval(tr7_cell_value(t))
+#define procode(t)      cellprocode(tr7_cell_value(t))
+#define proenv(t)       cellproenv(tr7_cell_value(t))
 
 INLINE int is_promise(tr7_t p)
 {
    return tr7_is_cell(p) && (type(p) == T_PROMISE);
 }
 
-static tr7_t mk_promise(scheme * sc)
+INLINE int promise_has_value(tr7_t p)
 {
-      tr7_t x = mk_closure(sc, cons(sc, tr7_NIL, sc->code), sc->envir);
-      typeflag(x) = T_PROMISE;
-      return x;
+   return typeflag(p) & T_IMMUTABLE;
+}
+
+INLINE tr7_t promise_value(tr7_t p)
+{
+   return proval(p);
+}
+
+INLINE void promise_set_value(tr7_t p, tr7_t v)
+{
+   typeflag(p) |= T_IMMUTABLE;
+   proval(p) = v;
+   cellproenv(p) = tr7_NIL;
+}
+
+INLINE tr7_t promise_code(tr7_t p)
+{
+   return procode(p);
+}
+
+INLINE tr7_t promise_env(tr7_t p)
+{
+   return proenv(p);
+}
+
+static tr7_t mk_promise(scheme * sc, tr7_t code, tr7_t env)
+{
+   tr7_cell_t x = get_cell(sc);
+
+   cellflag(x) = T_PROMISE;
+   cellprocode(x) = code;
+   cellproenv(x) = env;
+   return tr7_from_cell(x);
 }
 
 /*****************************************************************************/
@@ -3078,9 +3113,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          x = tr7_cell_value(sc->code)->_ff._ff(sc, sc->args);
          s_return(sc, x);
       }
-      else if (is_closure(sc->code) || is_macro(sc->code)
-               || is_promise(sc->code)) {       /* CLOSURE */
-         /* Should not accept promise */
+      else if (is_closure(sc->code) || is_macro(sc->code)) {       /* CLOSURE */
          /* make environment */
          sc->envir = closure_env(sc->code);
          new_frame_in_env(sc);
@@ -3405,7 +3438,7 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_DELAY:              /* delay */
-      x = mk_promise(sc);
+      x = mk_promise(sc, sc->code, sc->envir);
       s_return(sc, x);
 
    case OP_AND0:               /* and */
@@ -3457,7 +3490,7 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
 
    case OP_C1STREAM:           /* cons-stream */
       sc->args = sc->value;     /* save sc->value to register sc->args for gc */
-      x = mk_promise(sc);
+      x = mk_promise(sc, sc->code, sc->envir);
       s_return(sc, cons(sc, sc->args, x));
 
    case OP_MACRO0:             /* macro */
@@ -4165,19 +4198,23 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_FORCE:              /* force */
-      sc->code = car(sc->args);
-      if (is_promise(sc->code)) {
-         /* Should change type to closure here */
-         s_save(sc, OP_SAVE_FORCED, tr7_NIL, sc->code);
-         sc->args = tr7_NIL;
-         s_goto(sc, OP_APPLY);
+      x = car(sc->args);
+      if (is_promise(x)) {
+         if (promise_has_value(x))
+            x = promise_value(x);
+         else {
+            s_save(sc, OP_SAVE_FORCED, tr7_NIL, x);
+            sc->envir = promise_env(x);
+            /* new_frame_in_env(sc); PROBABLY NOT NEEDED.... */
+            sc->code = promise_code(x);
+            sc->args = tr7_NIL;
+            s_goto(sc, OP_BEGIN);
+         }
       }
-      else {
-         s_return(sc, sc->code);
-      }
+      s_return(sc, x);
 
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
-      memcpy(tr7_cell_value(sc->code), tr7_cell_value(sc->value), sizeof(union tr7_cell));
+      promise_set_value(sc->code, sc->value);
       s_return(sc, sc->value);
 
    case OP_WRITE:              /* write */

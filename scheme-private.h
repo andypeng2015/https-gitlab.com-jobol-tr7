@@ -67,56 +67,87 @@ extern "C" {
       tr7_t cdr;
    };
 
-/* cell structure */
+/* cell is an union of types */
    union tr7_cell {
+
+      /* common case except GC */
       tr7_head_t _flag;
-      tr7_cell_t _next;
+
+      /* strings */
       struct {
          tr7_head_t _flag;
          char *_svalue;
          int _length;
       } _string;
+
+      /*  */
 /*
       struct {
          tr7_head_t _flag;
          double _real;
       } _real;
 */
+
+      /* numbers (obsolete, to remove) */
       struct {
          tr7_head_t _flag;
          num _number;
       } _number;
+
+      /* port */
       struct {
          tr7_head_t _flag;
          port *_port;
       } _port;
+
+      /* foreign function */
       struct {
          tr7_head_t _flag;
          foreign_func _ff;
       } _ff;
+
+      /* pair in cell */
       struct {
          tr7_head_t _flag;
          tr7_t _car;
          tr7_t _cdr;
       } _pair;
+
+      /* environment */
       struct {
          tr7_head_t _flag;
-         tr7_t _upper;
-         tr7_t _lower;
+         tr7_t _upper; /* on top */
+         tr7_t _lower; /* below */
       } _env;
+
+      /* closure */
       struct {
          tr7_head_t _flag;
          tr7_t _code;
          tr7_t _env;
       } _closure;
+
+      /* continuation */
       struct {
          tr7_head_t _flag;
          tr7_t _dump;
       } _continuation;
+
+      /* promise */
+      struct {
+         tr7_head_t _flag;
+         tr7_t _code_or_value;
+         tr7_t _env;
+      } _promise;
+
+      /* generic */
       struct {
          tr7_head_t _flag;
          tr7_t items[];
       } _items;
+
+      /* specific to GC */
+      tr7_cell_t _next;
    };
 
    /* memseg, TODO (if possible at the end): remove every thing except cells */
