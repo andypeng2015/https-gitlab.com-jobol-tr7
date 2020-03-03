@@ -2,4 +2,5 @@
 *.so
 *.a
 test-cases.result
+ref.resu
 scheme

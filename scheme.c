@@ -253,19 +253,6 @@ static int syntaxnum(tr7_t p);
 
 /*****************************************************************************/
 
-static num num_add(num a, num b);
-static num num_mul(num a, num b);
-static num num_div(num a, num b);
-static num num_intdiv(num a, num b);
-static num num_sub(num a, num b);
-static num num_rem(num a, num b);
-static num num_mod(num a, num b);
-static int num_eq(num a, num b);
-static int num_gt(num a, num b);
-static int num_ge(num a, num b);
-static int num_lt(num a, num b);
-static int num_le(num a, num b);
-
 #if USE_MATH
 static double round_per_R5RS(double x);
 #endif
@@ -529,25 +516,6 @@ static int num_eq(num a, num b)
    return ret;
 }
 
-
-static int num_gt(num a, num b)
-{
-   int ret;
-   int is_fixnum = a.is_fixnum && b.is_fixnum;
-   if (is_fixnum) {
-      ret = a.value.ivalue > b.value.ivalue;
-   }
-   else {
-      ret = num_rvalue(a) > num_rvalue(b);
-   }
-   return ret;
-}
-
-static int num_ge(num a, num b)
-{
-   return !num_lt(a, b);
-}
-
 static int num_lt(num a, num b)
 {
    int ret;
@@ -561,10 +529,9 @@ static int num_lt(num a, num b)
    return ret;
 }
 
-static int num_le(num a, num b)
-{
-   return !num_gt(a, b);
-}
+static int num_gt(num a, num b) { return num_lt(b, a); }
+static int num_ge(num a, num b) { return !num_lt(a, b); }
+static int num_le(num a, num b) { return !num_lt(b, a); }
 
 #if USE_MATH
 /* Round to nearest. Round to even if midway */
@@ -4115,27 +4082,21 @@ static int opexe_3(scheme * sc, enum scheme_opcodes op)
    case OP_NULLP:              /* null? */
       s_retbool(tr7_is_nil(car(sc->args)));
    case OP_NUMEQ:              /* = */
+      comp_func = num_eq;
+      goto compare;
    case OP_LESS:               /* < */
+      comp_func = num_lt;
+      goto compare;
    case OP_GRE:                /* > */
+      comp_func = num_gt;
+      goto compare;
    case OP_LEQ:                /* <= */
+      comp_func = num_le;
+      goto compare;
    case OP_GEQ:                /* >= */
-      switch (op) {
-      case OP_NUMEQ:
-         comp_func = num_eq;
-         break;
-      case OP_LESS:
-         comp_func = num_lt;
-         break;
-      case OP_GRE:
-         comp_func = num_gt;
-         break;
-      case OP_LEQ:
-         comp_func = num_le;
-         break;
-      case OP_GEQ:
-         comp_func = num_ge;
-         break;
-      }
+      comp_func = num_ge;
+      goto compare;
+compare:
       x = sc->args;
       v = nvalue(car(x));
       x = cdr(x);
