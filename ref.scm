@@ -102,7 +102,6 @@ x
         (lambda (n)
             (delay (cons n (next (+ n 1)))))))
       (next 0)))
-
 (define head
    (lambda (stream) (car (force stream))))
 (define tail

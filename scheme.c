@@ -1185,11 +1185,11 @@ INLINE tr7_t promise_value(tr7_t p)
    return proval(p);
 }
 
-INLINE void promise_set_value(tr7_t p, tr7_t v)
+INLINE void promise_set_value(tr7_t p, tr7_t value)
 {
    typeflag(p) |= T_IMMUTABLE;
-   proval(p) = v;
-   cellproenv(p) = tr7_NIL;
+   proval(p) = value;
+   proenv(p) = tr7_NIL;
 }
 
 INLINE tr7_t promise_code(tr7_t p)
@@ -1209,6 +1209,16 @@ static tr7_t mk_promise(scheme * sc, tr7_t code, tr7_t env)
    cellflag(x) = T_PROMISE;
    cellprocode(x) = code;
    cellproenv(x) = env;
+   return tr7_from_cell(x);
+}
+
+static tr7_t mk_promise_value(scheme * sc, tr7_t value)
+{
+   tr7_cell_t x = get_cell(sc);
+
+   cellflag(x) = T_PROMISE | T_IMMUTABLE;
+   cellprocode(x) = value;
+   cellproenv(x) = tr7_NIL;
    return tr7_from_cell(x);
 }
 
@@ -1508,14 +1518,16 @@ static int setmarked(scheme * sc, tr7_cell_t c, int count)
  *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
  *  for marking.
  */
-static void mark(scheme * sc, tr7_t a)
+static void mark(scheme * sc, tr7_t o)
 {
    tr7_cell_t c;
+   tr7_t a;
    tr7_t t;
    tr7_t x;
    int i;
    int num;
 
+   a = o;
    t = tr7_NIL;
 
 mark_a:
@@ -4197,6 +4209,9 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
    tr7_t x, y;
 
    switch (op) {
+   case OP_PROMISEP:           /* promise? */
+      s_retbool(is_promise(car(sc->args)));
+
    case OP_FORCE:              /* force */
       x = car(sc->args);
       if (is_promise(x)) {
@@ -4205,7 +4220,7 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
          else {
             s_save(sc, OP_SAVE_FORCED, tr7_NIL, x);
             sc->envir = promise_env(x);
-            /* new_frame_in_env(sc); PROBABLY NOT NEEDED.... */
+            /* new_frame_in_env(sc); */
             sc->code = promise_code(x);
             sc->args = tr7_NIL;
             s_goto(sc, OP_BEGIN);
@@ -4216,6 +4231,10 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
       promise_set_value(sc->code, sc->value);
       s_return(sc, sc->value);
+
+   case OP_MKPROMISE:
+      x = car(sc->args);
+      s_return(sc, mk_promise_value(sc, x));
 
    case OP_WRITE:              /* write */
    case OP_DISPLAY:            /* display */

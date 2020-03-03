@@ -132,8 +132,11 @@
     _OP_DEF(opexe_3, "vector?", 1, 1, TST_ANY, OP_VECTORP)
     _OP_DEF(opexe_3, "eq?", 2, 2, TST_ANY, OP_EQ)
     _OP_DEF(opexe_3, "eqv?", 2, 2, TST_ANY, OP_EQV)
+    _OP_DEF(opexe_4, "promise?", 1, 1, TST_ANY, OP_PROMISEP)
     _OP_DEF(opexe_4, "force", 1, 1, TST_ANY, OP_FORCE)
+/*    _OP_DEF(opexe_4, "delay-force", 1, 1, TST_ANY, OP_DELAYFORCE) */
     _OP_DEF(opexe_4, 0, 0, 0, 0, OP_SAVE_FORCED)
+    _OP_DEF(opexe_4, "make-promise", 1, 1, TST_ANY, OP_MKPROMISE)
     _OP_DEF(opexe_4, "write", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE)
     _OP_DEF(opexe_4, "write-char", 1, 2, TST_CHAR TST_OUTPORT, OP_WRITE_CHAR)
     _OP_DEF(opexe_4, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)

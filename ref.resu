@@ -1,6 +1,6 @@
-TinyR7 0.01gc...done: 11532 cells were recovered (276768), 11533 free now (276792/360000).
-gc...done: 10785 cells were recovered (258840), 10786 free now (258864/360000).
-gc...done: 10150 cells were recovered (243600), 10151 free now (243624/360000).
+TinyR7 0.01gc...done: 11528 cells were recovered (276672), 11529 free now (276696/360000).
+gc...done: 10781 cells were recovered (258744), 10782 free now (258768/360000).
+gc...done: 10138 cells were recovered (243312), 10139 free now (243336/360000).
 
 tr7> fact
 tr7> x
