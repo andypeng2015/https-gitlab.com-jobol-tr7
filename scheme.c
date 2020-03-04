@@ -869,18 +869,18 @@ static tr7_t oblist_initial_value(scheme * sc, int size)
 
 static tr7_t oblist_get(scheme * sc, const char *name, int create)
 {
-   int nocase;
+   int (*cmp)(const char*, const char*);
    int location;
    tr7_t x, h, s;
    char *n;
 
    location = hash_fn(name, vectorlength(sc->oblist));
    h = x = vector_elem(sc->oblist, location);
+   cmp = sc->foldcase ? stricmp : strcmp;
    while (!tr7_is_nil(x)) {
       s = car(x);
       n = symname(s);
-      /* case-sensitive, per R7RS section 2.1 */
-      if (strcmp(name, n) == 0) {
+      if (cmp(name, n) == 0) {
          return s;
       }
       x = cdr(x);
@@ -5063,6 +5063,7 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    /* init c_nest */
    sc->c_nest = tr7_NIL;
 
+   sc->foldcase = 0;
    sc->oblist = oblist_initial_value(sc, SYMBOL_DICTIONARY_SIZE);
    /* init global_env */
    sc->global_env = mk_environment(sc, tr7_NIL);

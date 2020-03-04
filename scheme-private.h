@@ -201,6 +201,7 @@ extern "C" {
       tr7_t oblist;             /* tr7_t to symbol table */
       tr7_t global_env;         /* tr7_t to global environment */
       tr7_t c_nest;             /* stack for nested calls from C */
+      int foldcase;             /* should fold the case or no */
 
 /* global pointers to special symbols */
       tr7_t LAMBDA;             /* tr7_t to syntax lambda */
