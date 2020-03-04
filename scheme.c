@@ -232,6 +232,9 @@ enum scheme_types {
 #define T_SYNTAX        32    /* 0000000000100000 */
 #define T_IMMUTABLE     64    /* 0000000001000000 */
 
+#define T_SET_MARKIDX(x,v) (((x)&~(3<<7))|((v)<<7))
+#define T_GET_MARKIDX(x)   (((x)>>7)&3)
+
 /*****************************************************************************/
 
 /* macros for cell operations */
@@ -1498,6 +1501,7 @@ static int setmarked(scheme * sc, tr7_cell_t c, int count)
 static void mark(scheme * sc, tr7_t o)
 {
    tr7_cell_t c;
+   tr7_pair_t p;
    tr7_t a;
    tr7_t t;
    tr7_t x;
@@ -1533,13 +1537,13 @@ mark_a:
    goto mark_next;
 
 mark_pair:
-   c = tr7_cell_value(a);
-   if (setmarked(sc, c, 1))
+   p = tr7_pair_value(a);
+   if (setmarked(sc, p, 1))
       goto mark_next;
 
    /* down car */
-   x = cellcar(c);
-   cellcar(c) = t;
+   x = cellcar(p);
+   cellcar(p) = t;
    /* down */
    t = i2tr7(p2i(a) ^ TR7_MASK_PTR); /* note that moved car */
    a = x;
@@ -1553,11 +1557,12 @@ mark_cell:
    switch (celltype(c)) {
    case T_PAIR:
    case T_CLOSURE:
-   case T_CONTINUATION:
+   case T_CONTINUATION: /* TODO check if i=0 works for continuations */
    case T_MACRO:
    case T_PROMISE:
    case T_ENVIRONMENT:
-      goto mark_like_pair;
+      i = 1;
+      goto mark_cell_items;
    case T_VECTOR:
       i = cellvectorlength(c);
       num = (i + 1) / 2;
@@ -1576,12 +1581,11 @@ mark_cell:
       goto mark_next;
    }
 
-mark_like_pair:
-   /* down car */
-   x = cellcar(c);
-   cellcar(c) = t;
-   /* down */
-   t = i2tr7(p2i(a) ^ TR7_MASK_PTR); /* note that moved car */
+mark_cell_items:
+   cellflag(c) = T_SET_MARKIDX(cellflag(c),i);
+   x = c->_items.items[i];
+   c->_items.items[i] = t;
+   t = a;
    a = x;
    goto mark_a;
 
@@ -1592,19 +1596,37 @@ mark_next:                     /* up.  Undo the link switching from steps E4 and
    if (!tr7_is_ptr(t)) {
       /* restore car and down cdr */
       t = i2tr7(p2i(t) ^ TR7_MASK_PTR); /* remove the mark */
-      c = tr7_cell_value(t);
-      x = cellcar(c);
-      cellcar(c) = a;
-      a = cellcdr(c);
-      cellcdr(c) = x;
+      p = tr7_pair_value(t);
+      x = cellcar(p);
+      cellcar(p) = a;
+      a = cellcdr(p);
+      cellcdr(p) = x;
       goto mark_a;
    }
 
+   if (tr7_is_pair(t)) {
+      p = tr7_pair_value(t);
+      /* restore cdr */
+      x = cellcdr(p);
+      cellcdr(p) = a;
+      /* up */
+      a = t;
+      t = x;
+      goto mark_next;
+   }
+
    c = tr7_cell_value(t);
-   /* restore cdr */
-   x = cellcdr(c);
-   cellcdr(c) = a;
-   /* up */
+   i = T_GET_MARKIDX(cellflag(c));
+   x = c->_items.items[i];
+   c->_items.items[i] = a;
+   if (i > 0) {
+      i--;
+      cellflag(c) = T_SET_MARKIDX(cellflag(c),i);
+      a = c->_items.items[i];
+      c->_items.items[i] = x;
+      goto mark_a;
+   }
+
    a = t;
    t = x;
    goto mark_next;
