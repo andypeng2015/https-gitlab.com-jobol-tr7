@@ -572,8 +572,11 @@ static int is_zero_double(double x)
 /*****************************************************************************/
 #define cellcar(c)       ((c)->_pair._car)
 #define cellcdr(c)       ((c)->_pair._cdr)
-#define car(p)           cellcar(tr7_cell_value(p))
-#define cdr(p)           cellcdr(tr7_cell_value(p))
+
+#define paircar(c)       ((c)->_pair._car) /* TODO: switch to pair */
+#define paircdr(c)       ((c)->_pair._cdr) /* TODO: switch to pair */
+#define car(p)           paircar(tr7_cell_value(p)) /* TODO: switch to pair */
+#define cdr(p)           paircdr(tr7_cell_value(p)) /* TODO: switch to pair */
 
 #define caar(p)          car(car(p))
 #define cadr(p)          car(cdr(p))
@@ -1505,10 +1508,14 @@ static void mark(scheme * sc, tr7_t o)
    t = tr7_NIL;
 
 mark_a:
+   /* special NIL case */
+   if (tr7_is_nil(a))
+      goto mark_next;
+
    /* inspect what to mark */
    switch(tr7_kind(a)) {
    case TR7_KIND_PAIR:
-      goto mark_next;
+      goto mark_pair;
    case TR7_KIND_CELL:
       goto mark_cell;
    case TR7_KIND_REAL:
@@ -1521,8 +1528,22 @@ mark_a:
 #endif
    case TR7_KIND_OINT:
    default:
-      goto mark_next;
+      break;
    }
+   goto mark_next;
+
+mark_pair:
+   c = tr7_cell_value(a);
+   if (setmarked(sc, c, 1))
+      goto mark_next;
+
+   /* down car */
+   x = cellcar(c);
+   cellcar(c) = t;
+   /* down */
+   t = i2tr7(p2i(a) ^ TR7_MASK_PTR); /* note that moved car */
+   a = x;
+   goto mark_a;
 
 mark_cell:
    c = tr7_cell_value(a);
@@ -1563,31 +1584,30 @@ mark_like_pair:
    t = i2tr7(p2i(a) ^ TR7_MASK_PTR); /* note that moved car */
    a = x;
    goto mark_a;
-   
- mark_next:                     /* up.  Undo the link switching from steps E4 and E5. */
+
+mark_next:                     /* up.  Undo the link switching from steps E4 and E5. */
    if (tr7_is_nil(t))
       return;
 
-   if (tr7_is_ptr(t)) {
+   if (!tr7_is_ptr(t)) {
+      /* restore car and down cdr */
+      t = i2tr7(p2i(t) ^ TR7_MASK_PTR); /* remove the mark */
       c = tr7_cell_value(t);
-      /* restore cdr */
-      x = cellcdr(c);
-      cellcdr(c) = a;
-      /* up */
-      a = t;
-      t = x;
-      goto mark_next;
+      x = cellcar(c);
+      cellcar(c) = a;
+      a = cellcdr(c);
+      cellcdr(c) = x;
+      goto mark_a;
    }
 
-   /* restore car and down cdr */
-   t = i2tr7(p2i(t) ^ TR7_MASK_PTR); /* remove the mark */
    c = tr7_cell_value(t);
-   x = cellcar(c);
-   cellcar(c) = a;
-   a = cellcdr(c);
-   cellcdr(c) = x;
-
-   goto mark_a;
+   /* restore cdr */
+   x = cellcdr(c);
+   cellcdr(c) = a;
+   /* up */
+   a = t;
+   t = x;
+   goto mark_next;
 }
 
 /* garbage collection. parameter a, b is marked. */
