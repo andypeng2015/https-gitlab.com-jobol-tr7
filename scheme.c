@@ -97,15 +97,21 @@ static char *strlwr(char *s)
 
 static int hash_fn(const char *key, int table_size)
 {
-   unsigned int hashed = 0;
-   const char *c;
-   int bits_per_int = sizeof(unsigned int) * 8;
+   unsigned int hashed;
+   const char *i;
+   char c;
 
-   for (c = key; *c; c++) {
-      /* letters have about 5 bits in them */
-      hashed = (hashed << 5) | (hashed >> (bits_per_int - 5));
-      hashed ^= *c;
+   i = key;
+   if (!(c = *i))
+      hashed = 0;
+   else {
+      hashed = tolower(c);
+      while ((c = *++i)) {
+         hashed = (hashed << 5) | (hashed >> (sizeof(unsigned int) * CHAR_BIT - 5));
+         hashed ^= tolower(c);
+      }
    }
+
    return hashed % table_size;
 }
 
@@ -863,6 +869,7 @@ static tr7_t oblist_initial_value(scheme * sc, int size)
 
 static tr7_t oblist_get(scheme * sc, const char *name, int create)
 {
+   int nocase;
    int location;
    tr7_t x, h, s;
    char *n;
