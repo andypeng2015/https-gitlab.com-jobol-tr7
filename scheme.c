@@ -252,7 +252,7 @@ static tr7_real_t get_real(scheme * sc, double a);
 static tr7_cell_t get_consecutive_cells(scheme * sc, int n);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
 static void port_close(scheme * sc, tr7_t p, int flag);
-static void gc(scheme * sc, tr7_t a, tr7_t b);
+static void gc(scheme * sc, tr7_t a);
 static void dump_stack_mark(scheme *);
 static port *port_rep_from_file(scheme * sc, FILE *, int prop);
 static int basic_inchar(port * pt);
@@ -576,10 +576,10 @@ static int is_zero_double(double x)
 #define cellcar(c)       ((c)->_pair._car)
 #define cellcdr(c)       ((c)->_pair._cdr)
 
-#define paircar(c)       ((c)->_pair._car) /* TODO: switch to pair */
-#define paircdr(c)       ((c)->_pair._cdr) /* TODO: switch to pair */
-#define car(p)           paircar(tr7_cell_value(p)) /* TODO: switch to pair */
-#define cdr(p)           paircdr(tr7_cell_value(p)) /* TODO: switch to pair */
+#define paircar(c)       ((c)->car)
+#define paircdr(c)       ((c)->cdr)
+#define car(p)           paircar(tr7_pair_value(p))
+#define cdr(p)           paircdr(tr7_pair_value(p))
 
 #define caar(p)          car(car(p))
 #define cadr(p)          car(cdr(p))
@@ -633,7 +633,6 @@ tr7_t cons(scheme * sc, tr7_t a, tr7_t b)
    tr7_pair_t p = get_pair(sc);
    paircar(p) = a;
    paircdr(p) = b;
-   cellflag(p) = T_NONE;
    return tr7_from_pair(p);
 }
 #else
@@ -1347,7 +1346,7 @@ static int alloc_cellseg(scheme * sc, int n)
    return n;
 }
 
-static tr7_cell_t find_consecutive_cells(scheme * sc, int n)
+static tr7_cell_t find_consecutive_cells(scheme * sc, int n, int final)
 {
    struct memseg *ms;
    tr7_cell_t *px, x, y, z;
@@ -1369,8 +1368,10 @@ static tr7_cell_t find_consecutive_cells(scheme * sc, int n)
          if (c >= n) {
             *px = y->_next;
             sc->fcells -= n;
-            i = (int)(x - ms->cells);
-            ms->given[i >> 5] |= ((uint32_t)1) << (i & 31);
+            if (final) {
+               i = (int)(x - ms->cells);
+               ms->given[i >> 5] |= ((uint32_t)1) << (i & 31);
+            }
             return x;
          }
          px = &(x->_next);
@@ -1379,7 +1380,7 @@ static tr7_cell_t find_consecutive_cells(scheme * sc, int n)
    return NULL;
 }
 
-static tr7_cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
+static tr7_cell_t get_cells(scheme * sc, tr7_t a, int n, int final)
 {
    tr7_cell_t x;
 
@@ -1389,15 +1390,15 @@ static tr7_cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
 
    /* Are there any cells available? */
    if (n < sc->fcells) {
-      x = find_consecutive_cells(sc, n);
+      x = find_consecutive_cells(sc, n, final);
       if (x != NULL) {
          return x;
       }
    }
 
    /* If not, try gc'ing some */
-   gc(sc, a, b);
-   x = find_consecutive_cells(sc, n);
+   gc(sc, a);
+   x = find_consecutive_cells(sc, n, final);
    if (x != NULL) {
       return x;
    }
@@ -1408,7 +1409,7 @@ static tr7_cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
       return sc->sink;
    }
 
-   x = find_consecutive_cells(sc, n);
+   x = find_consecutive_cells(sc, n, final);
    if (x != NULL) {
       return x;
    }
@@ -1420,13 +1421,18 @@ static tr7_cell_t get_cells(scheme * sc, tr7_t a, tr7_t b, int n)
 
 static tr7_cell_t get_consecutive_cells(scheme * sc, int n)
 {
-   return get_cells(sc, tr7_NIL, tr7_NIL, n);
+   return get_cells(sc, tr7_NIL, n, 0);
 }
 
 /* get one new cell.  parameter a, b is marked by gc. */
 static INLINE tr7_cell_t get_cell_x(scheme * sc, tr7_t last)
 {
-   return get_cells(sc, last, tr7_NIL, 1);
+   return get_cells(sc, last, 1, 1);
+}
+
+static INLINE tr7_pair_t get_pair_x(scheme * sc, tr7_t last)
+{
+   return (tr7_pair_t)get_cells(sc, last, 1, 0);
 }
 
 /* To retain recent allocs before interpreter knows about them -
@@ -1440,10 +1446,9 @@ static void push_recent_alloc(scheme * sc, tr7_t last)
          sc->recents[i] = last;
       else {
 fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
-         tr7_cell_t holder = get_cell_x(sc, last);
-         cellflag(holder) = T_PAIR;
-         cellcar(holder) = last;
-         cellcdr(holder) = cellcar(sc->sink);
+         tr7_pair_t holder = get_pair_x(sc, last);
+         paircar(holder) = last;
+         paircdr(holder) = cellcar(sc->sink);
          cellcar(sc->sink) = tr7_from_cell(holder);
       }
    }
@@ -1452,9 +1457,6 @@ fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
 static tr7_cell_t get_cell(scheme * sc)
 {
    tr7_cell_t cell = get_cell_x(sc, tr7_NIL);
-   /* For right now, include "a" and "b" in "cell" so that gc doesn't
-      think they are garbage. */
-   /* Tentatively record it as a pair so gc understands it. */
    cellflag(cell) = T_NONE;
    push_recent_alloc(sc, tr7_from_cell(cell));
    return cell;
@@ -1462,7 +1464,9 @@ static tr7_cell_t get_cell(scheme * sc)
 
 static tr7_pair_t get_pair(scheme * sc)
 {
-   return (tr7_pair_t)get_cell(sc);
+   tr7_pair_t pair = get_pair_x(sc, tr7_NIL);
+   push_recent_alloc(sc, tr7_from_pair(pair));
+   return pair;
 }
 
 static tr7_real_t get_real(scheme * sc, double a)
@@ -1552,12 +1556,12 @@ mark_a:
 
 mark_pair:
    p = tr7_pair_value(a);
-   if (setmarked(sc, p, 1))
+   if (setmarked(sc, (tr7_cell_t)p, 1))
       goto mark_next;
 
    /* down car */
-   x = cellcar(p);
-   cellcar(p) = t;
+   x = paircar(p);
+   paircar(p) = t;
    /* down */
    t = i2tr7(p2i(a) ^ TR7_MASK_PTR); /* note that moved car */
    a = x;
@@ -1611,18 +1615,18 @@ mark_next:                     /* up.  Undo the link switching from steps E4 and
       /* restore car and down cdr */
       t = i2tr7(p2i(t) ^ TR7_MASK_PTR); /* remove the mark */
       p = tr7_pair_value(t);
-      x = cellcar(p);
-      cellcar(p) = a;
-      a = cellcdr(p);
-      cellcdr(p) = x;
+      x = paircar(p);
+      paircar(p) = a;
+      a = paircdr(p);
+      paircdr(p) = x;
       goto mark_a;
    }
 
    if (tr7_is_pair(t)) {
       p = tr7_pair_value(t);
       /* restore cdr */
-      x = cellcdr(p);
-      cellcdr(p) = a;
+      x = paircdr(p);
+      paircdr(p) = a;
       /* up */
       a = t;
       t = x;
@@ -1646,8 +1650,8 @@ mark_next:                     /* up.  Undo the link switching from steps E4 and
    goto mark_next;
 }
 
-/* garbage collection. parameter a, b is marked. */
-static void gc(scheme * sc, tr7_t a, tr7_t b)
+/* garbage collection. parameter a is marked. */
+static void gc(scheme * sc, tr7_t a)
 {
    struct memseg *ms;
    tr7_cell_t x, y;
@@ -1666,6 +1670,9 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
       nru32 = (ms->count + 31) >> 5; /* ((count + 31) / 32) */
       memset(ms->marked, 0, nru32 << 2); /* nothing marked */   
    }
+
+   /* mark variables a */
+   mark(sc, a);
 
    /* mark system globals */
    mark(sc, sc->oblist);
@@ -1689,10 +1696,6 @@ static void gc(scheme * sc, tr7_t a, tr7_t b)
    mark(sc, cellcar(sc->sink));
    /* Mark any older stuff above nested C calls */
    mark(sc, sc->c_nest);
-
-   /* mark variables a, b */
-   mark(sc, a);
-   mark(sc, b);
 
    /* garbage collect */
    prev = sc->fcells;
@@ -4384,7 +4387,7 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
       return 1;
 
    case OP_GC:                 /* gc */
-      gc(sc, tr7_NIL, tr7_NIL);
+      gc(sc, tr7_NIL);
       s_return(sc, tr7_TRUE);
 
    case OP_GCVERB:             /* gc-verbose */
@@ -5206,7 +5209,7 @@ void scheme_deinit(scheme * sc)
    }
    sc->loadport = tr7_NIL;
    sc->gc_verbose = 0;
-   gc(sc, tr7_NIL, tr7_NIL);
+   gc(sc, tr7_NIL);
 
    for (i = 0; i < sc->cell_seg_count; i++) {
       sc->free(sc->segments[i]);
