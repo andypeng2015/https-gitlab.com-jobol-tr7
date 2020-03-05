@@ -622,7 +622,6 @@ tr7_t set_cdr(tr7_t p, tr7_t q)
    return cdr(p) = q;
 }
 
-#if 1
 INLINE int is_pair(tr7_t p)
 {
    return tr7_is_pair(p) && !tr7_is_nil(p);
@@ -636,22 +635,6 @@ tr7_t cons(scheme * sc, tr7_t a, tr7_t b)
    paircdr(p) = b;
    return tr7_from_pair(p);
 }
-#else
-INLINE int is_pair(tr7_t p)
-{
-   return tr7_is_cell(p) && !tr7_is_nil(p) && (type(p) == T_PAIR);
-}
-
-/* get new cons cell */
-tr7_t cons(scheme * sc, tr7_t a, tr7_t b)
-{
-   tr7_cell_t p = (tr7_cell_t)get_pair(sc);
-   cellflag(cell) = T_PAIR;
-   cellcar(cell) = a;
-   cellcdr(cell) = b;
-   return tr7_from_cell(p);
-}
-#endif
 
 /*****************************************************************************/
 
@@ -1425,17 +1408,6 @@ static tr7_cell_t get_consecutive_cells(scheme * sc, int n)
    return get_cells(sc, tr7_NIL, n, 0);
 }
 
-/* get one new cell.  parameter a, b is marked by gc. */
-static INLINE tr7_cell_t get_cell_x(scheme * sc, tr7_t last)
-{
-   return get_cells(sc, last, 1, 1);
-}
-
-static INLINE tr7_pair_t get_pair_x(scheme * sc, tr7_t last)
-{
-   return (tr7_pair_t)get_cells(sc, last, 1, 0);
-}
-
 /* To retain recent allocs before interpreter knows about them -
    Tehom */
 
@@ -1447,7 +1419,7 @@ static void push_recent_alloc(scheme * sc, tr7_t last)
          sc->recents[i] = last;
       else {
 fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
-         tr7_pair_t holder = get_pair_x(sc, last);
+         tr7_pair_t holder = (tr7_pair_t)get_cells(sc, last, 1, 0);
          paircar(holder) = last;
          paircdr(holder) = cellcar(sc->sink);
          cellcar(sc->sink) = tr7_from_cell(holder);
@@ -1457,7 +1429,7 @@ fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
 
 static tr7_cell_t get_cell(scheme * sc)
 {
-   tr7_cell_t cell = get_cell_x(sc, tr7_NIL);
+   tr7_cell_t cell = get_cells(sc, tr7_NIL, 1, 1);
    cellflag(cell) = T_NONE;
    push_recent_alloc(sc, tr7_from_cell(cell));
    return cell;
@@ -1465,7 +1437,7 @@ static tr7_cell_t get_cell(scheme * sc)
 
 static tr7_pair_t get_pair(scheme * sc)
 {
-   tr7_pair_t pair = get_pair_x(sc, tr7_NIL);
+   tr7_pair_t pair = (tr7_pair_t)get_cells(sc, tr7_NIL, 1, 0);
    push_recent_alloc(sc, tr7_from_pair(pair));
    return pair;
 }
