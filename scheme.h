@@ -125,7 +125,7 @@ extern "C" {
 
    typedef struct tr7_pair *tr7_pair_t;
    typedef union  tr7_cell *tr7_cell_t;
-   typedef union  tr7_cell *tr7_real_t;
+   typedef double          *tr7_real_t;
 
 #if TYPE_TR7 == TYPE_TR7_INTPTR
    typedef intptr_t tr7_t;

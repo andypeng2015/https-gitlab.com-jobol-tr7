@@ -247,7 +247,7 @@ enum scheme_types {
 
 static tr7_pair_t get_pair(scheme * sc);
 static tr7_cell_t get_cell(scheme * sc);
-static tr7_real_t get_real(scheme * sc, double a);
+static tr7_real_t get_real(scheme * sc);
 
 static tr7_cell_t get_consecutive_cells(scheme * sc, int n);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
@@ -282,7 +282,8 @@ tr7_t mk_integer(scheme * sc, long num)
 
 tr7_t mk_real(scheme * sc, double n)
 {
-   tr7_real_t x = get_real(sc, n);
+   tr7_real_t x = get_real(sc);
+   *x = n;
    return tr7_from_real(x);
 }
 
@@ -321,7 +322,7 @@ INLINE int is_integer(tr7_t t)
    case TR7_KIND_OINT:
       return 1;
    case TR7_KIND_REAL:
-      return fabs(modf(tr7_real_value(t)->_number._number.value.rvalue, &x)) == 0.0;
+      return fabs(modf(*tr7_real_value(t), &x)) == 0.0;
    default:
       return 0;
    }
@@ -343,7 +344,7 @@ INLINE num nvalue(tr7_t t)
       break;
    case TR7_KIND_REAL:
       n.is_fixnum = 0;
-      n.value.rvalue = tr7_real_value(t)->_number._number.value.rvalue;
+      n.value.rvalue = *tr7_real_value(t);
       break;
    default:
       break;
@@ -1469,14 +1470,11 @@ static tr7_pair_t get_pair(scheme * sc)
    return pair;
 }
 
-static tr7_real_t get_real(scheme * sc, double a)
+static tr7_real_t get_real(scheme * sc)
 {
-   tr7_cell_t x = get_cell(sc);
-
-   cellflag(x) = T_NONE;
-   x->_number._number.value.rvalue = a;
-
-   return x;
+   tr7_real_t real = (tr7_real_t)get_cells(sc, tr7_NIL, 1, 0);
+   push_recent_alloc(sc, tr7_from_real(real));
+   return real;
 }
 
 static INLINE void ok_to_freely_gc(scheme * sc)
@@ -1541,7 +1539,7 @@ mark_a:
    case TR7_KIND_CELL:
       goto mark_cell;
    case TR7_KIND_REAL:
-      setmarked(sc, tr7_real_value(a), 1);
+      setmarked(sc, (tr7_cell_t)tr7_real_value(a), 1);
       goto mark_next;
    case TR7_KIND_SPECIAL:
    case TR7_KIND_EINT:
