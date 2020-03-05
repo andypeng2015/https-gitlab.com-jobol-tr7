@@ -754,7 +754,7 @@ static void finalize_string(scheme * sc, tr7_cell_t a)
 }
 
 /*****************************************************************************/
-#define cellvectorlength(c)   ((c)->_number._number.value.ivalue)
+#define cellvectorlength(c)   tr7_head_value((c)->_pair._flag)
 #define vectorlength(t)       cellvectorlength(tr7_cell_value(t))
 #define cell_is_vector(c)     (celltype(c)==T_VECTOR)
 
@@ -805,8 +805,7 @@ static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
       return tr7_from_cell(sc->sink);
    }
    /* Record it as a vector so that gc understands it. */
-   cellflag(cells) = T_VECTOR;
-   cellvectorlength(cells) = len;
+   cellflag(cells) = tr7_make_head(len, T_VECTOR);
    fill_vector(tr7_from_cell(cells), init);
    push_recent_alloc(sc, tr7_from_cell(cells));
    return tr7_from_cell(cells);

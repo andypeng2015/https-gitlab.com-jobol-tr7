@@ -53,7 +53,7 @@ extern "C" {
 /* header structure */
    typedef intptr_t tr7_head_t;
 
-#define TR7_WIDTH_HEADFLAGS  8
+#define TR7_WIDTH_HEADFLAGS  10
 #define TR7_MASK_HEADFLAGS   ((1 << TR7_WIDTH_HEAD) - 1)
 #define tr7_head_flags(x)    ((x) & TR7_MASK_HEADFLAGS)
 #define tr7_head_value(x)    ((x) >> TR7_WIDTH_HEADFLAGS)
@@ -70,7 +70,7 @@ extern "C" {
 /* cell is an union of types */
    union tr7_cell {
 
-      /* common case except GC */
+      /* most common case */
       tr7_head_t _flag;
 
       /* strings */
@@ -79,20 +79,6 @@ extern "C" {
          char *_svalue;
          int _length;
       } _string;
-
-      /*  */
-/*
-      struct {
-         tr7_head_t _flag;
-         double _real;
-      } _real;
-*/
-
-      /* numbers (obsolete, to remove) */
-      struct {
-         tr7_head_t _flag;
-         num _number;
-      } _number;
 
       /* port */
       struct {
