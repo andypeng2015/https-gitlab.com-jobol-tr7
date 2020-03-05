@@ -245,7 +245,7 @@ enum scheme_types {
 
 /*****************************************************************************/
 
-static tr7_pair_t get_pair(scheme * sc, tr7_t a, tr7_t b);
+static tr7_pair_t get_pair(scheme * sc);
 static tr7_cell_t get_cell(scheme * sc);
 static tr7_real_t get_real(scheme * sc, double a);
 
@@ -621,19 +621,37 @@ tr7_t set_cdr(tr7_t p, tr7_t q)
    return cdr(p) = q;
 }
 
+#if 1
 INLINE int is_pair(tr7_t p)
 {
-   return tr7_is_cell(p) && !tr7_is_nil(p) && (type(p) == T_PAIR);
-//   return tr7_is_pair(p) && !tr7_is_nil(p) && (type(p) == T_PAIR);
+   return tr7_is_pair(p) && !tr7_is_nil(p);
 }
 
 /* get new cons cell */
 tr7_t cons(scheme * sc, tr7_t a, tr7_t b)
 {
-   tr7_pair_t p = get_pair(sc, a, b);
-   return tr7_from_cell(p);
-//   return tr7_from_pair(p);
+   tr7_pair_t p = get_pair(sc);
+   paircar(p) = a;
+   paircdr(p) = b;
+   cellflag(p) = T_NONE;
+   return tr7_from_pair(p);
 }
+#else
+INLINE int is_pair(tr7_t p)
+{
+   return tr7_is_cell(p) && !tr7_is_nil(p) && (type(p) == T_PAIR);
+}
+
+/* get new cons cell */
+tr7_t cons(scheme * sc, tr7_t a, tr7_t b)
+{
+   tr7_cell_t p = (tr7_cell_t)get_pair(sc);
+   cellflag(cell) = T_PAIR;
+   cellcar(cell) = a;
+   cellcdr(cell) = b;
+   return tr7_from_cell(p);
+}
+#endif
 
 /*****************************************************************************/
 
@@ -1442,13 +1460,9 @@ static tr7_cell_t get_cell(scheme * sc)
    return cell;
 }
 
-static tr7_pair_t get_pair(scheme * sc, tr7_t a, tr7_t b)
+static tr7_pair_t get_pair(scheme * sc)
 {
-   tr7_cell_t cell = get_cell(sc);
-   cellflag(cell) = T_PAIR;
-   cellcar(cell) = a;
-   cellcdr(cell) = b;
-   return cell;
+   return (tr7_pair_t)get_cell(sc);
 }
 
 static tr7_real_t get_real(scheme * sc, double a)
