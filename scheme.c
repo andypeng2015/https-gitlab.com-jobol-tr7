@@ -783,23 +783,20 @@ static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
    return x->vector.items[ielem] = a;
 }
 
-static tr7_cell_t get_cells(scheme * sc, int n, int final);
-static tr7_cell_t get_consecutive_cells(scheme * sc, int n)
-{
-   return get_cells(sc, n, 0);
-}
-
+static tr7_item_t get_items(scheme * sc, int n, int final);
 static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
 {
-   tr7_cell_t cells = get_consecutive_cells(sc, len / 2 + len % 2 + 1);
-   if (sc->no_memory) {
+   tr7_t result;
+   tr7_cell_t vec = (tr7_cell_t)get_items(sc, 1 + len, 0);
+   if (vec == NULL) {
       return tr7_NIL;
    }
    /* Record it as a vector so that gc understands it. */
-   cellflag(cells) = tr7_make_head(len, T_VECTOR);
-   fill_vector(tr7_from_cell(cells), init);
-   push_recent_alloc(sc, tr7_from_cell(cells));
-   return tr7_from_cell(cells);
+   vec->vector.head = tr7_make_head(len, T_VECTOR);
+   result = tr7_from_cell(vec);
+   fill_vector(result, init);
+   push_recent_alloc(sc, result);
+   return result;
 }
 
 static tr7_t mk_vector(scheme * sc, int len)
@@ -1384,11 +1381,6 @@ static tr7_item_t get_items(scheme * sc, int n, int final)
    return NULL;
 }
 
-static tr7_cell_t get_cells(scheme * sc, int n, int final)
-{
-   return (tr7_cell_t)get_items(sc, 3*n, final);
-}
-
 /* To retain recent allocs before interpreter knows about them -
    Tehom */
 
@@ -1403,7 +1395,7 @@ fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
          tr7_pair_t holder;
          tr7_t scdr = paircdr(&sc->_sink);
          paircdr(&sc->_sink) = last;
-         holder = (tr7_pair_t)get_cells(sc, 1, 0);
+         holder = (tr7_pair_t)get_items(sc, 3, 0);
          paircar(holder) = last;
          paircdr(holder) = tr7_NIL;
          if (tr7_is_nil(scdr)) {
@@ -1414,6 +1406,18 @@ fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
          paircdr(&sc->_sink) = tr7_from_pair(holder);
       }
    }
+}
+
+static INLINE void ok_to_freely_gc(scheme * sc)
+{
+   sc->recent_count = 0;
+   paircar(&sc->_sink) = tr7_NIL;
+   paircdr(&sc->_sink) = tr7_NIL;
+}
+
+static tr7_cell_t get_cells(scheme * sc, int n, int final)
+{
+   return (tr7_cell_t)get_items(sc, 3*n, final);
 }
 
 static tr7_cell_t get_cell(scheme * sc)
@@ -1436,13 +1440,6 @@ static tr7_real_t get_real(scheme * sc)
    tr7_real_t real = (tr7_real_t)get_cells(sc, 1, 0);
    push_recent_alloc(sc, tr7_from_real(real));
    return real;
-}
-
-static INLINE void ok_to_freely_gc(scheme * sc)
-{
-   sc->recent_count = 0;
-   paircar(&sc->_sink) = tr7_NIL;
-   paircdr(&sc->_sink) = tr7_NIL;
 }
 
 /* ========== garbage collector ========== */
@@ -1487,7 +1484,6 @@ static void mark(scheme * sc, tr7_t o)
    tr7_t t;
    tr7_t x;
    int i;
-   int num;
 
    a = o;
    t = tr7_NIL;
@@ -1532,7 +1528,7 @@ mark_pair:
 
 mark_cell:
    c = tr7_cell_value(a);
-   if (setmarked(sc, (tr7_item_t)c, 3))
+   if (setmarked(sc, (tr7_item_t)c, 1))
       goto mark_next;
 
    switch (celltype(c)) {
@@ -1542,12 +1538,12 @@ mark_cell:
    case T_MACRO:
    case T_PROMISE:
    case T_ENVIRONMENT:
+      setmarked(sc, ((tr7_item_t)c) + 1, 2);
       i = 1;
       goto mark_cell_items;
    case T_VECTOR:
       i = cellvectorlength(c);
-      num = (i + 1) / 2;
-      setmarked(sc, (tr7_item_t)(c + 1), 3 * num);
+      setmarked(sc, ((tr7_item_t)c) + 1, i);
       while (i)
          mark(sc, c->vector.items[--i]);
       goto mark_next;
@@ -1557,6 +1553,7 @@ mark_cell:
    case T_FOREIGN:
    case T_PORT:
    default:
+      setmarked(sc, ((tr7_item_t)c) + 1, 2);
       goto mark_next;
    }
 

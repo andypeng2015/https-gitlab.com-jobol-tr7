@@ -1,6 +1,6 @@
-TinyR7 0.01gc...done: 34584 items were recovered (276672), 34587 free now (276696/360000).
-gc...done: 32343 items were recovered (258744), 32346 free now (258768/360000).
-gc...done: 30414 items were recovered (243312), 30417 free now (243336/360000).
+TinyR7 0.01gc...done: 34920 items were recovered (279360), 34923 free now (279384/360000).
+gc...done: 32697 items were recovered (261576), 32700 free now (261600/360000).
+gc...done: 30678 items were recovered (245424), 30681 free now (245448/360000).
 
 tr7> fact
 tr7> x
