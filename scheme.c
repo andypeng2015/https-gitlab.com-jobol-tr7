@@ -1484,6 +1484,9 @@ static int setmarked(scheme * sc, tr7_cell_t c, int count)
  *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
  *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
  *  for marking.
+ *  Note that for cells other than vector, the vector structure is used
+ *  to access the items of the cell and flag is used to record where
+ *  backchaining is done.
  */
 static void mark(scheme * sc, tr7_t o)
 {
@@ -1570,8 +1573,8 @@ mark_cell:
 
 mark_cell_items:
    cellflag(c) = T_SET_MARKIDX(cellflag(c),i);
-   x = c->_items.items[i];
-   c->_items.items[i] = t;
+   x = c->vector.items[i];
+   c->vector.items[i] = t;
    t = a;
    a = x;
    goto mark_a;
@@ -1604,13 +1607,13 @@ mark_next:                     /* up.  Undo the link switching from steps E4 and
 
    c = tr7_cell_value(t);
    i = T_GET_MARKIDX(cellflag(c));
-   x = c->_items.items[i];
-   c->_items.items[i] = a;
+   x = c->vector.items[i];
+   c->vector.items[i] = a;
    if (i > 0) {
       i--;
       cellflag(c) = T_SET_MARKIDX(cellflag(c),i);
-      a = c->_items.items[i];
-      c->_items.items[i] = x;
+      a = c->vector.items[i];
+      c->vector.items[i] = x;
       goto mark_a;
    }
 

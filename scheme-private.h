@@ -57,14 +57,83 @@ extern "C" {
 #define TR7_MASK_HEADFLAGS   ((tr7_head_t)((1 << TR7_WIDTH_HEAD) - 1))
 #define tr7_head_flags(x)    ((x) & TR7_MASK_HEADFLAGS)
 #define tr7_head_value(x)    ((x) >> TR7_WIDTH_HEADFLAGS)
+#define tr7_head_uvalue(x)   (((uintptr_t)(x)) >> TR7_WIDTH_HEADFLAGS)
 #define tr7_make_head(v,f)   (((v) << TR7_WIDTH_HEADFLAGS) | (f))
 #define tr7_head_setf(h,f)   (((h)&~TR7_MASK_HEADFLAGS)|(f))
 #define tr7_head_setv(h,v)   tr7_make_head(v,tr7_head_flags(h))
+
+/* item union */
+   typedef union tr7_item *tr7_item_t;
+
+   union tr7_item {
+      tr7_head_t head;
+      tr7_t      item;
+      tr7_item_t other;
+   };
 
 /* cons structure */
    struct tr7_pair {
       tr7_t car;
       tr7_t cdr;
+   };
+
+   /* strings */
+   struct tr7_string {
+      tr7_head_t _flag;
+      char *_svalue;
+      int _length;
+   };
+
+   /* port */
+   struct tr7_port {
+      tr7_head_t _flag;
+      port *_port;
+   };
+
+   /* foreign function */
+   struct tr7_ff {
+      tr7_head_t _flag;
+      foreign_func _ff;
+   };
+
+   /* pair in cell */
+   struct tr7_cellpair {
+      tr7_head_t _flag;
+      tr7_t _car;
+      tr7_t _cdr;
+   };
+
+   /* environment */
+   struct tr7_environment {
+      tr7_head_t _flag;
+      tr7_t _upper; /* on top */
+      tr7_t _lower; /* below */
+   };
+
+   /* closure */
+   struct tr7_closure {
+      tr7_head_t _flag;
+      tr7_t _code;
+      tr7_t _env;
+   };
+
+   /* continuation */
+   struct tr7_continuation {
+      tr7_head_t _flag;
+      tr7_t _dump;
+   };
+
+   /* promise */
+   struct tr7_promise {
+      tr7_head_t _flag;
+      tr7_t _code_or_value;
+      tr7_t _env;
+   };
+
+   /* vector */
+   struct tr7_vector {
+      tr7_head_t _flag;
+      tr7_t items[];
    };
 
 /* cell is an union of types */
@@ -74,69 +143,40 @@ extern "C" {
       tr7_head_t _flag;
 
       /* strings */
-      struct {
-         tr7_head_t _flag;
-         char *_svalue;
-         int _length;
-      } _string;
+      struct tr7_string _string;
 
       /* port */
-      struct {
-         tr7_head_t _flag;
-         port *_port;
-      } _port;
+      struct tr7_port _port;
 
       /* foreign function */
-      struct {
-         tr7_head_t _flag;
-         foreign_func _ff;
-      } _ff;
+      struct tr7_ff _ff;
 
       /* pair in cell */
-      struct {
-         tr7_head_t _flag;
-         tr7_t _car;
-         tr7_t _cdr;
-      } _pair;
+      struct tr7_cellpair _pair;
 
       /* environment */
-      struct {
-         tr7_head_t _flag;
-         tr7_t _upper; /* on top */
-         tr7_t _lower; /* below */
-      } _env;
+      struct tr7_environment _env;
 
       /* closure */
-      struct {
-         tr7_head_t _flag;
-         tr7_t _code;
-         tr7_t _env;
-      } _closure;
+      struct tr7_closure _closure;
 
       /* continuation */
-      struct {
-         tr7_head_t _flag;
-         tr7_t _dump;
-      } _continuation;
+      struct tr7_continuation _continuation;
 
       /* promise */
-      struct {
-         tr7_head_t _flag;
-         tr7_t _code_or_value;
-         tr7_t _env;
-      } _promise;
+      struct tr7_promise _promise;
 
-      /* generic */
-      struct {
-         tr7_head_t _flag;
-         tr7_t items[];
-      } _items;
+      /* vector */
+      struct tr7_vector vector;
 
       /* specific to GC */
       tr7_cell_t _next;
    };
 
-   /* memseg, TODO (if possible at the end): remove every thing except cells */
+   /*
+    *  memseg, TODO (if possible at the end):
+    *   remove every thing except cells
+   */
    struct memseg {
       uint32_t *given;
       uint32_t *marked;
