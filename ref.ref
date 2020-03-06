@@ -41,6 +41,20 @@ tr7> 5
 tr7> greater
 tr7> equal
 tr7> 2
+tr7> composite
+tr7> ()
+tr7> other
+tr7> #t
+tr7> #f
+tr7> (f g)
+tr7> #t
+tr7> #t
+tr7> #t
+tr7> #f
+tr7> (b c)
+tr7> #f
+tr7> 12#t
+tr7> #f
 tr7> 3
 tr7> (3 3)
 tr7> integers

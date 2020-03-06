@@ -1039,12 +1039,6 @@ static int syntaxnum(tr7_t p)
 }
 
 /*****************************************************************************/
-INLINE int is_macro(tr7_t p)
-{
-   return is_cell_type(p, T_MACRO);
-}
-
-/*****************************************************************************/
 
 #define procnum(t)       ((enum scheme_opcodes)tr7_proc_value(t))
 
@@ -1107,6 +1101,19 @@ static tr7_t mk_closure(scheme * sc, tr7_t code, tr7_t env)
    cellclocode(x) = code;
    cellcloenv(x) = env;
    return tr7_from_cell(x);
+}
+
+/*****************************************************************************/
+INLINE int is_macro(tr7_t p)
+{
+   return is_cell_type(p, T_MACRO);
+}
+
+tr7_t mk_macro(scheme * sc, tr7_t p)
+{
+   if (is_cell_type(p, T_CLOSURE))
+       cellflag(tr7_cell_value(p)) = T_MACRO;
+   return p;
 }
 
 /*****************************************************************************/
@@ -1194,7 +1201,6 @@ INLINE int is_immutable(tr7_t t)
    return tr7_is_cell(t) && (typeflag(t) & T_IMMUTABLE);
 }
 
-/*#define setimmutable(p)  typeflag(p) |= T_IMMUTABLE*/
 INLINE void setimmutable(tr7_t t)
 {
    if (tr7_is_cell(t))
@@ -3505,12 +3511,12 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
       s_return(sc, cons(sc, sc->args, x));
 
    case OP_MACRO0:             /* macro */
-      if (is_pair(car(sc->code))) {
-         x = caar(sc->code);
-         sc->code = cons3(sc, sc->LAMBDA, cdar(sc->code), cdr(sc->code));
+      x = car(sc->code);
+      if (is_pair(x)) {
+         sc->code = cons3(sc, sc->LAMBDA, cdr(x), cdr(sc->code));
+         x = car(x);
       }
       else {
-         x = car(sc->code);
          sc->code = cadr(sc->code);
       }
       if (!is_symbol(x)) {
@@ -3520,7 +3526,7 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_MACRO1:             /* macro */
-      typeflag(sc->value) = T_MACRO;
+      x = mk_macro(sc, sc->value);
       environment_set(sc, sc->envir, sc->code, sc->value, 1);
       s_return(sc, sc->code);
 
@@ -4835,10 +4841,6 @@ static int opexe_6(scheme * sc, enum scheme_opcodes op)
          s_return(sc, tr7_FALSE);
       }
    case OP_CLOSUREP:           /* closure? */
-      /*
-       * Note, macro object is also a closure.
-       * Therefore, (closure? <#MACRO>) ==> #t
-       */
       s_retbool(is_closure(car(sc->args)));
    case OP_MACROP:             /* macro? */
       s_retbool(is_macro(car(sc->args)));

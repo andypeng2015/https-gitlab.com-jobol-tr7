@@ -92,6 +92,41 @@ x
 (cond ((assv 'b '((a 1) (b 2))) => cadr)
       (else #f))
 
+(case (* 2 3)
+      ((2 3 5 7) 'prime)
+      ((1 4 6 8 9) 'composite))
+
+(case (car '(c d))
+	((a) 'a)
+	((b) 'b))
+
+(case (car '(c d))
+      ((a e i o u) 'vowel)
+      ((w y) 'semivowel)
+      (else 'other))
+;todo;  (else => (lambda (x) x)))
+
+(and (= 2 2) (> 2 1))
+(and (= 2 2) (< 2 1))
+(and 1 2 'c '(f g))
+(and)
+
+(or (= 2 2) (> 2 1))
+(or (= 2 2) (< 2 1))
+(or #f #f #f)
+(or (memq 'b '(a b c))
+       (/ 3 0))
+(or)
+
+(when (= 1 1.0)
+   (display "1")
+   (display "2"))
+
+(unless (= 1 1.0)
+   (display "1")
+   (display "2"))
+
+
 ;;;; section 4.2.5
 
 (force (delay (+ 1 2)))
