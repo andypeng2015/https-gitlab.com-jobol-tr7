@@ -132,7 +132,7 @@ extern "C" {
 
    /* vector */
    struct tr7_vector {
-      tr7_head_t _flag;
+      tr7_head_t head;
       tr7_t items[];
    };
 
@@ -152,7 +152,7 @@ extern "C" {
       struct tr7_ff _ff;
 
       /* pair in cell */
-      struct tr7_cellpair _pair;
+      //struct tr7_cellpair _pair;
 
       /* environment */
       struct tr7_environment _env;
@@ -222,8 +222,8 @@ extern "C" {
 
       int interactive_repl;     /* are we in an interactive REPL? */
 
-      union tr7_cell _sink;
-      tr7_cell_t sink;              /* when mem. alloc. fails */
+      struct tr7_pair _sink;
+      tr7_t sink;               /* when mem. alloc. fails */
       tr7_t oblist;             /* tr7_t to symbol table */
       tr7_t global_env;         /* tr7_t to global environment */
       tr7_t c_nest;             /* stack for nested calls from C */
