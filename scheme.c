@@ -1294,9 +1294,9 @@ static int alloc_cellseg(scheme * sc, int n)
    struct memseg *ms;
 
    for (k = 0; k < n; k++) {
-      if (sc->segment_count >= CELL_NSEGMENT)
+      if (sc->segment_count >= ITEM_NSEGMENT)
          return k;
-      ms = alloc_memseg(sc, 3 * CELL_SEGSIZE);
+      ms = alloc_memseg(sc, ITEM_SEGSIZE);
       if (ms == 0)
          return k;
 
@@ -1709,7 +1709,7 @@ static void gc(scheme * sc)
                 (long)((sizeof(union tr7_item))*(sc->free_items - prev)),
                 sc->free_items,
                 (long)(sc->free_items * (long)sizeof(union tr7_item)),
-                (long)(sc->segment_count * (long)sizeof(union tr7_item) * 3 * CELL_SEGSIZE)
+                (long)(sc->segment_count * (long)sizeof(union tr7_item) * ITEM_SEGSIZE)
           );
       putstr(sc, msg);
    }

@@ -193,14 +193,14 @@ extern "C" {
       int retcode;
       int tracing;
 
-#ifndef CELL_SEGSIZE
-#define CELL_SEGSIZE    5000    /* # of cells in one segment */
+#ifndef ITEM_SEGSIZE
+#define ITEM_SEGSIZE    15000    /* # of items in one segment */
 #endif
-#ifndef CELL_NSEGMENT
-#define CELL_NSEGMENT   10      /* # of segments for cells */
+#ifndef ITEM_NSEGMENT
+#define ITEM_NSEGMENT   10      /* # of segments for items */
 #endif
       int segment_count;
-      struct memseg *segments[CELL_NSEGMENT];
+      struct memseg *segments[ITEM_NSEGMENT];
       long free_items;          /* # of free items */
       char gc_verbose;          /* if gc_verbose is not zero, print gc status */
       char no_memory;           /* Whether mem. alloc. has failed */
