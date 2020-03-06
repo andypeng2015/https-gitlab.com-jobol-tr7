@@ -2723,13 +2723,13 @@ static tr7_t reverse_in_place(tr7_t term, tr7_t list)
 {
    tr7_t p = list, result = term, q;
 
-   while (!tr7_is_nil(p)) {
+   while (is_pair(p)) {
       q = cdr(p);
       cdr(p) = result;
       result = p;
       p = q;
    }
-   return (result);
+   return result;
 }
 
 /* append list -- produce new list (in reverse order) */
