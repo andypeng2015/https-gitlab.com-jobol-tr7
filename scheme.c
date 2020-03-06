@@ -1248,24 +1248,21 @@ static void finalize_port(scheme * sc, tr7_cell_t a)
 }
 
 /*****************************************************************************/
-/* allocates a memseg of count cells */
+/* allocates a memseg of count items */
+
 static struct memseg *alloc_memseg(scheme * sc, size_t count)
 {
    struct memseg *ms;
-   tr7_cell_t last;
-   tr7_cell_t p;
-   char *cp;
-   size_t adj;
+   tr7_item_t last;
+   tr7_item_t p;
    size_t size;
    size_t nru32;
 
    /* compute sizes */
-   adj = ADJ < sizeof(union tr7_cell) ? sizeof(union tr7_cell) : ADJ;
    nru32 = (count + 31) >> 5; /* ((count + 31) / 32) */
    size = sizeof(struct memseg);
    size += nru32 << (2 + 1); /* 2 * nru32 * sizeof(uint32_t) */
-   size += count * sizeof(union tr7_cell);
-   size += adj;
+   size += count * sizeof(union tr7_item);
 
    /* allocates */
    ms = (struct memseg*)sc->malloc(size);
@@ -1273,26 +1270,17 @@ static struct memseg *alloc_memseg(scheme * sc, size_t count)
       return 0;
 
    /* init bit fields */
-   ms->given = (uint32_t*)(&ms[1]);
-   ms->marked = &ms->given[nru32];
-   memset(ms->given, 0, nru32 << 2); /* nothing given */
-
-   /* adjust in TYPE_BITS-bit boundary */
-   cp = (char*)&ms->marked[nru32];
-   if (((uintptr_t) cp) % adj != 0) {
-      cp = (char *) (adj * ((uintptr_t) cp / adj + 1));
-   }
-
-   /* set the cell entry */
-   ms->frees = ms->cells = (tr7_cell_t)cp;
    ms->count = count;
+   ms->frees = p = &ms->items[0];
+   last = &p[count];
+   ms->marked = (uint32_t*)last--;
+   ms->final = &ms->marked[nru32];
+   memset(ms->final, 0, nru32 << 2); /* no given final */
 
    /* init entries */
-   p = ms->cells;
-   last = &p[count - 1];;
    while (p != last)
-      p = p->_next = p + 1;
-   p->_next = NULL;
+      p = (p->item = p + 1);
+   p->item = NULL;
 
    /* end */
    return ms;
@@ -1306,34 +1294,31 @@ static int alloc_cellseg(scheme * sc, int n)
    struct memseg *ms;
 
    for (k = 0; k < n; k++) {
-      if (sc->cell_seg_count >= CELL_NSEGMENT)
+      if (sc->segment_count >= CELL_NSEGMENT)
          return k;
-      ms = alloc_memseg(sc, CELL_SEGSIZE);
+      ms = alloc_memseg(sc, 3 * CELL_SEGSIZE);
       if (ms == 0)
          return k;
 
-      i = sc->cell_seg_count++;
-      sc->segments[i] = ms;
-
-      /* insert new segment in address order */
-      while (i > 0 && sc->cell_seg[i - 1] > ms->cells) {
-         sc->cell_seg[i] = sc->cell_seg[i - 1];
+      i = sc->segment_count++;
+      while (i > 0 && sc->segments[i - 1] > ms) {
+         sc->segments[i] = sc->segments[i - 1];
          i = i - 1;
       }
-      sc->cell_seg[i] = ms->cells;
-      sc->fcells += ms->count;
+      sc->segments[i] = ms;
+      sc->free_items += ms->count;
    }
    return n;
 }
 
-static tr7_cell_t find_consecutive_cells(scheme * sc, int n, int final)
+static tr7_item_t find_consecutive_items(scheme * sc, int n, int final)
 {
    struct memseg *ms;
-   tr7_cell_t *px, x, y, z;
+   tr7_item_t *px, x, y, z;
    int c;
    int i;
 
-   i = sc->cell_seg_count;
+   i = sc->segment_count;
    while(i > 0) {
       i--;
       ms = sc->segments[i];
@@ -1341,36 +1326,36 @@ static tr7_cell_t find_consecutive_cells(scheme * sc, int n, int final)
       while((x = *px) != NULL) {
          c = 1;
          y = x;
-         while (c < n && y->_next == (z = y + 1)) {
+         while (c < n && y->item == (z = y + 1)) {
             y = z;
             c++;
          }
          if (c >= n) {
-            *px = y->_next;
-            sc->fcells -= n;
+            *px = y->item;
+            sc->free_items -= n;
             if (final) {
-               i = (int)(x - ms->cells);
-               ms->given[i >> 5] |= ((uint32_t)1) << (i & 31);
+               i = (int)(x - ms->items);
+               ms->final[i >> 5] |= ((uint32_t)1) << (i & 31);
             }
             return x;
          }
-         px = &(x->_next);
+         px = &(x->item);
       }
    }
    return NULL;
 }
 
-static tr7_cell_t get_cells(scheme * sc, int n, int final)
+static tr7_item_t get_items(scheme * sc, int n, int final)
 {
-   tr7_cell_t x;
+   tr7_item_t x;
 
    if (sc->no_memory) {
       return NULL;
    }
 
    /* Are there any cells available? */
-   if (n < sc->fcells) {
-      x = find_consecutive_cells(sc, n, final);
+   if (n < sc->free_items) {
+      x = find_consecutive_items(sc, n, final);
       if (x != NULL) {
          return x;
       }
@@ -1378,7 +1363,7 @@ static tr7_cell_t get_cells(scheme * sc, int n, int final)
 
    /* If not, try gc'ing some */
    gc(sc);
-   x = find_consecutive_cells(sc, n, final);
+   x = find_consecutive_items(sc, n, final);
    if (x != NULL) {
       return x;
    }
@@ -1389,7 +1374,7 @@ static tr7_cell_t get_cells(scheme * sc, int n, int final)
       return NULL;
    }
 
-   x = find_consecutive_cells(sc, n, final);
+   x = find_consecutive_items(sc, n, final);
    if (x != NULL) {
       return x;
    }
@@ -1397,6 +1382,11 @@ static tr7_cell_t get_cells(scheme * sc, int n, int final)
    /* If all fail, report failure */
    sc->no_memory = 1;
    return NULL;
+}
+
+static tr7_cell_t get_cells(scheme * sc, int n, int final)
+{
+   return (tr7_cell_t)get_items(sc, 3*n, final);
 }
 
 /* To retain recent allocs before interpreter knows about them -
@@ -1457,17 +1447,17 @@ static INLINE void ok_to_freely_gc(scheme * sc)
 
 /* ========== garbage collector ========== */
 
-static int setmarked(scheme * sc, tr7_cell_t c, int count)
+static int setmarked(scheme * sc, tr7_item_t c, int count)
 {
    struct memseg *ms;
    int i;
    int j;
 
-   i = sc->cell_seg_count;
+   i = sc->segment_count;
    while (i > 0) {
       ms = sc->segments[--i];
-      if (ms->cells <= c && c < &ms->cells[ms->count]) {
-         i = (int)(c - ms->cells);
+      if (ms->items <= c && c < &ms->items[ms->count]) {
+         i = (int)(c - ms->items);
          if (ms->marked[i >> 5] & (((uint32_t)1) << (i & 31)))
             return 1;
          j = i + count;
@@ -1514,7 +1504,7 @@ mark_a:
    case TR7_KIND_CELL:
       goto mark_cell;
    case TR7_KIND_REAL:
-      setmarked(sc, (tr7_cell_t)tr7_real_value(a), 1);
+      setmarked(sc, (tr7_item_t)tr7_real_value(a), 3);
       goto mark_next;
    case TR7_KIND_SPECIAL:
    case TR7_KIND_EINT:
@@ -1529,7 +1519,7 @@ mark_a:
 
 mark_pair:
    p = tr7_pair_value(a);
-   if (setmarked(sc, (tr7_cell_t)p, 1))
+   if (setmarked(sc, (tr7_item_t)p, 3))
       goto mark_next;
 
    /* down car */
@@ -1542,7 +1532,7 @@ mark_pair:
 
 mark_cell:
    c = tr7_cell_value(a);
-   if (setmarked(sc, c, 1))
+   if (setmarked(sc, (tr7_item_t)c, 3))
       goto mark_next;
 
    switch (celltype(c)) {
@@ -1557,7 +1547,7 @@ mark_cell:
    case T_VECTOR:
       i = cellvectorlength(c);
       num = (i + 1) / 2;
-      setmarked(sc, c + 1, num);
+      setmarked(sc, (tr7_item_t)(c + 1), 3 * num);
       while (i)
          mark(sc, c->vector.items[--i]);
       goto mark_next;
@@ -1625,8 +1615,9 @@ mark_next:                     /* up.  Undo the link switching from steps E4 and
 static void gc(scheme * sc)
 {
    struct memseg *ms;
-   tr7_cell_t x, y;
-   int i, j, ji;
+   tr7_item_t y, *p;
+   tr7_cell_t c;
+   int i, j, ji, n;
    uint32_t jm;
    size_t nru32;
    long prev;
@@ -1635,7 +1626,7 @@ static void gc(scheme * sc)
       putstr(sc, "gc...");
    }
 
-   i = sc->cell_seg_count;
+   i = sc->segment_count;
    while (i > 0) {
       ms = sc->segments[--i];
       nru32 = (ms->count + 31) >> 5; /* ((count + 31) / 32) */
@@ -1667,57 +1658,58 @@ static void gc(scheme * sc)
    mark(sc, sc->c_nest);
 
    /* garbage collect */
-   prev = sc->fcells;
-   sc->fcells = 0;
+   prev = sc->free_items;
+   sc->free_items = 0;
    /* free-list is kept sorted by address so as to maintain consecutive
       ranges, if possible, for use with vectors. Here we scan the cells
       (which are also kept sorted by address) downwards to build the
       free-list in sorted order.
     */
-   i = sc->cell_seg_count;
+   i = sc->segment_count;
    while (i > 0) {
+      n = 0;
       ms = sc->segments[--i];
-      x = NULL;
-      j = ms->count;
-      while(j) {
-         j--;
+      p = &ms->frees;
+      for (j = 0; j < ms->count; j++) {
          ji = j >> 5;
          jm = ((uint32_t)1) << (j & 31);
          if (!(ms->marked[ji] & jm)) {
-            y = &ms->cells[j];
-            if (ms->given[ji] & jm) {
-               ms->given[ji] &= ~jm;
+            y = &ms->items[j];
+            if (ms->final[ji] & jm) {
+               ms->final[ji] &= ~jm;
                /* add cases here for finalizing */
-               switch (celltype(y)) {
+               c = (tr7_cell_t)y;
+               switch (celltype(c)) {
                case T_STRING:
-                  finalize_string(sc, y);
+                  finalize_string(sc, c);
                   break;
                case T_SYMBOL:
-                  finalize_symbol(sc, y);
+                  finalize_symbol(sc, c);
                   break;
                case T_PORT:
-                  finalize_port(sc, y);
+                  finalize_port(sc, c);
                   break;
                default:
                   break;
                }
             }
-            ++sc->fcells;
-            y->_next = x;
-            x = y;
+            *p = y;
+            p = &y->item;
+            ++n;
          }
       }
-      ms->frees = x;
+      sc->free_items += n;
+      *p = NULL;
    }
 
    if (sc->gc_verbose) {
       char msg[80];
-      snprintf(msg, 80, "done: %ld cells were recovered (%ld), %ld free now (%ld/%ld).\n",
-                (sc->fcells - prev),
-                (long)((sizeof(union tr7_cell))*(sc->fcells - prev)),
-                sc->fcells,
-                (long)(sc->fcells * (long)sizeof(union tr7_cell)),
-                (long)(sc->cell_seg_count * (long)sizeof(union tr7_cell) * CELL_SEGSIZE)
+      snprintf(msg, 80, "done: %ld items were recovered (%ld), %ld free now (%ld/%ld).\n",
+                (sc->free_items - prev),
+                (long)((sizeof(union tr7_item))*(sc->free_items - prev)),
+                sc->free_items,
+                (long)(sc->free_items * (long)sizeof(union tr7_item)),
+                (long)(sc->segment_count * (long)sizeof(union tr7_item) * 3 * CELL_SEGSIZE)
           );
       putstr(sc, msg);
    }
@@ -5049,11 +5041,11 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    /* init sink */
    sc->malloc = malloc;
    sc->free = free;
-   sc->cell_seg_count = 0;
+   sc->segment_count = 0;
    paircar(&sc->_sink) = tr7_NIL;
    paircdr(&sc->_sink) = tr7_NIL;
    sc->sink = tr7_from_pair(&sc->_sink);
-   sc->fcells = 0;
+   sc->free_items = 0;
    sc->no_memory = 0;
    sc->inport = tr7_NIL;
    sc->outport = tr7_NIL;
@@ -5173,7 +5165,7 @@ void scheme_deinit(scheme * sc)
    sc->gc_verbose = 0;
    gc(sc);
 
-   for (i = 0; i < sc->cell_seg_count; i++) {
+   for (i = 0; i < sc->segment_count; i++) {
       sc->free(sc->segments[i]);
    }
 

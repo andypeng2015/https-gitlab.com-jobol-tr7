@@ -67,8 +67,8 @@ extern "C" {
 
    union tr7_item {
       tr7_head_t head;
-      tr7_t      item;
-      tr7_item_t other;
+      tr7_t      tr7;
+      tr7_item_t item;
    };
 
 /* cons structure */
@@ -174,15 +174,14 @@ extern "C" {
    };
 
    /*
-    *  memseg, TODO (if possible at the end):
-    *   remove every thing except cells
+    *  memseg
    */
    struct memseg {
-      uint32_t *given;
-      uint32_t *marked;
-      tr7_cell_t cells;
-      tr7_cell_t frees;
       int count;
+      uint32_t *final;
+      uint32_t *marked;
+      tr7_item_t frees;
+      union tr7_item items[];
    };
 
    struct scheme {
@@ -200,10 +199,9 @@ extern "C" {
 #ifndef CELL_NSEGMENT
 #define CELL_NSEGMENT   10      /* # of segments for cells */
 #endif
-      int cell_seg_count;
+      int segment_count;
       struct memseg *segments[CELL_NSEGMENT];
-      tr7_cell_t cell_seg[CELL_NSEGMENT];
-      long fcells;              /* # of free cells */
+      long free_items;          /* # of free items */
       char gc_verbose;          /* if gc_verbose is not zero, print gc status */
       char no_memory;           /* Whether mem. alloc. has failed */
 
