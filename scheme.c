@@ -247,9 +247,12 @@ enum scheme_types {
 
 /*****************************************************************************/
 
+static tr7_item_t get_items(scheme * sc, int n, int final);
 static tr7_pair_t get_pair(scheme * sc);
 static tr7_cell_t get_cell(scheme * sc);
-static tr7_real_t get_real(scheme * sc);
+#define NRITEM(type)   ((sizeof(type) + sizeof(union tr7_item) - 1) / sizeof(union tr7_item))
+
+/*****************************************************************************/
 
 static void push_recent_alloc(scheme * sc, tr7_t recent);
 static void port_close(scheme * sc, tr7_t p, int flag);
@@ -283,7 +286,7 @@ tr7_t mk_integer(scheme * sc, long num)
 
 tr7_t mk_real(scheme * sc, double n)
 {
-   tr7_real_t x = get_real(sc);
+   tr7_real_t x = (tr7_real_t)get_items(sc, NRITEM(double), 0);
    *x = n;
    return tr7_from_real(x);
 }
@@ -783,7 +786,6 @@ static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
    return x->vector.items[ielem] = a;
 }
 
-static tr7_item_t get_items(scheme * sc, int n, int final);
 static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
 {
    tr7_t result;
@@ -1433,13 +1435,6 @@ static tr7_pair_t get_pair(scheme * sc)
    tr7_pair_t pair = (tr7_pair_t)get_cells(sc, 1, 0);
    push_recent_alloc(sc, tr7_from_pair(pair));
    return pair;
-}
-
-static tr7_real_t get_real(scheme * sc)
-{
-   tr7_real_t real = (tr7_real_t)get_cells(sc, 1, 0);
-   push_recent_alloc(sc, tr7_from_real(real));
-   return real;
 }
 
 /* ========== garbage collector ========== */
