@@ -251,10 +251,9 @@ static tr7_pair_t get_pair(scheme * sc);
 static tr7_cell_t get_cell(scheme * sc);
 static tr7_real_t get_real(scheme * sc);
 
-static tr7_cell_t get_consecutive_cells(scheme * sc, int n);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
 static void port_close(scheme * sc, tr7_t p, int flag);
-static void gc(scheme * sc, tr7_t a);
+static void gc(scheme * sc);
 static void dump_stack_mark(scheme *);
 static port *port_rep_from_file(scheme * sc, FILE *, int prop);
 static int basic_inchar(port * pt);
@@ -782,6 +781,12 @@ static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
 {
    tr7_cell_t x = tr7_cell_value(vec);
    return x->vector.items[ielem] = a;
+}
+
+static tr7_cell_t get_cells(scheme * sc, int n, int final);
+static tr7_cell_t get_consecutive_cells(scheme * sc, int n)
+{
+   return get_cells(sc, n, 0);
 }
 
 static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
@@ -1355,7 +1360,7 @@ static tr7_cell_t find_consecutive_cells(scheme * sc, int n, int final)
    return NULL;
 }
 
-static tr7_cell_t get_cells(scheme * sc, tr7_t a, int n, int final)
+static tr7_cell_t get_cells(scheme * sc, int n, int final)
 {
    tr7_cell_t x;
 
@@ -1372,7 +1377,7 @@ static tr7_cell_t get_cells(scheme * sc, tr7_t a, int n, int final)
    }
 
    /* If not, try gc'ing some */
-   gc(sc, a);
+   gc(sc);
    x = find_consecutive_cells(sc, n, final);
    if (x != NULL) {
       return x;
@@ -1394,11 +1399,6 @@ static tr7_cell_t get_cells(scheme * sc, tr7_t a, int n, int final)
    return NULL;
 }
 
-static tr7_cell_t get_consecutive_cells(scheme * sc, int n)
-{
-   return get_cells(sc, tr7_NIL, n, 0);
-}
-
 /* To retain recent allocs before interpreter knows about them -
    Tehom */
 
@@ -1413,7 +1413,7 @@ fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
          tr7_pair_t holder;
          tr7_t scdr = paircdr(&sc->_sink);
          paircdr(&sc->_sink) = last;
-         holder = (tr7_pair_t)get_cells(sc, tr7_NIL, 1, 0);
+         holder = (tr7_pair_t)get_cells(sc, 1, 0);
          paircar(holder) = last;
          paircdr(holder) = tr7_NIL;
          if (tr7_is_nil(scdr)) {
@@ -1428,7 +1428,7 @@ fprintf(stderr,"\ntoo much recents: %d\n", sc->recent_count);
 
 static tr7_cell_t get_cell(scheme * sc)
 {
-   tr7_cell_t cell = get_cells(sc, tr7_NIL, 1, 1);
+   tr7_cell_t cell = get_cells(sc, 1, 1);
    cellflag(cell) = T_NONE;
    push_recent_alloc(sc, tr7_from_cell(cell));
    return cell;
@@ -1436,14 +1436,14 @@ static tr7_cell_t get_cell(scheme * sc)
 
 static tr7_pair_t get_pair(scheme * sc)
 {
-   tr7_pair_t pair = (tr7_pair_t)get_cells(sc, tr7_NIL, 1, 0);
+   tr7_pair_t pair = (tr7_pair_t)get_cells(sc, 1, 0);
    push_recent_alloc(sc, tr7_from_pair(pair));
    return pair;
 }
 
 static tr7_real_t get_real(scheme * sc)
 {
-   tr7_real_t real = (tr7_real_t)get_cells(sc, tr7_NIL, 1, 0);
+   tr7_real_t real = (tr7_real_t)get_cells(sc, 1, 0);
    push_recent_alloc(sc, tr7_from_real(real));
    return real;
 }
@@ -1622,7 +1622,7 @@ mark_next:                     /* up.  Undo the link switching from steps E4 and
 }
 
 /* garbage collection. parameter a is marked. */
-static void gc(scheme * sc, tr7_t a)
+static void gc(scheme * sc)
 {
    struct memseg *ms;
    tr7_cell_t x, y;
@@ -1641,9 +1641,6 @@ static void gc(scheme * sc, tr7_t a)
       nru32 = (ms->count + 31) >> 5; /* ((count + 31) / 32) */
       memset(ms->marked, 0, nru32 << 2); /* nothing marked */   
    }
-
-   /* mark variables a */
-   mark(sc, a);
 
    /* mark system globals */
    mark(sc, sc->oblist);
@@ -2709,7 +2706,6 @@ static tr7_t list_star(scheme * sc, tr7_t d)
 /* reverse list -- produce new list */
 static tr7_t reverse(scheme * sc, tr7_t a)
 {
-/* a must be checked by gc */
    tr7_t p = tr7_NIL;
 
    for (; is_pair(a); a = cdr(a)) {
@@ -3506,9 +3502,8 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_C1STREAM:           /* cons-stream */
-      sc->args = sc->value;     /* save sc->value to register sc->args for gc */
       x = mk_promise(sc, sc->code, sc->envir);
-      s_return(sc, cons(sc, sc->args, x));
+      s_return(sc, cons(sc, sc->value, x));
 
    case OP_MACRO0:             /* macro */
       x = car(sc->code);
@@ -4359,7 +4354,7 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
       return 1;
 
    case OP_GC:                 /* gc */
-      gc(sc, tr7_NIL);
+      gc(sc);
       s_return(sc, tr7_TRUE);
 
    case OP_GCVERB:             /* gc-verbose */
@@ -5176,7 +5171,7 @@ void scheme_deinit(scheme * sc)
    }
    sc->loadport = tr7_NIL;
    sc->gc_verbose = 0;
-   gc(sc, tr7_NIL);
+   gc(sc);
 
    for (i = 0; i < sc->cell_seg_count; i++) {
       sc->free(sc->segments[i]);
