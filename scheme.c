@@ -248,7 +248,6 @@ enum scheme_types {
 /*****************************************************************************/
 
 static tr7_item_t get_items(scheme * sc, int n, int final);
-static tr7_pair_t get_pair(scheme * sc);
 static tr7_cell_t get_cell(scheme * sc);
 #define NRITEMSIZE(size)   (((size) + sizeof(union tr7_item) - 1) / sizeof(union tr7_item))
 #define NRITEMTYPE(type)   NRITEMSIZE(sizeof(type))
@@ -635,10 +634,12 @@ INLINE int is_pair(tr7_t p)
 /* get new cons cell */
 tr7_t cons(scheme * sc, tr7_t a, tr7_t b)
 {
-   tr7_pair_t p = get_pair(sc);
+   tr7_pair_t p = (tr7_pair_t)get_items(sc, 2, 0);
+   tr7_t result = tr7_from_pair(p);
    paircar(p) = a;
    paircdr(p) = b;
-   return tr7_from_pair(p);
+   push_recent_alloc(sc, result);
+   return result;
 }
 
 /*****************************************************************************/
@@ -1431,13 +1432,6 @@ static tr7_cell_t get_cell(scheme * sc)
    return cell;
 }
 
-static tr7_pair_t get_pair(scheme * sc)
-{
-   tr7_pair_t pair = (tr7_pair_t)get_cells(sc, 1, 0);
-   push_recent_alloc(sc, tr7_from_pair(pair));
-   return pair;
-}
-
 /* ========== garbage collector ========== */
 
 static int setmarked(scheme * sc, tr7_item_t c, int count)
@@ -1511,7 +1505,7 @@ mark_a:
 
 mark_pair:
    p = tr7_pair_value(a);
-   if (setmarked(sc, (tr7_item_t)p, 3))
+   if (setmarked(sc, (tr7_item_t)p, 2))
       goto mark_next;
 
    /* down car */
