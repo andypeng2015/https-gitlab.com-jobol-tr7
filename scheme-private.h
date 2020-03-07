@@ -54,7 +54,7 @@ extern "C" {
    typedef intptr_t tr7_head_t;
 
 #define TR7_WIDTH_HEADFLAGS  10
-#define TR7_MASK_HEADFLAGS   ((tr7_head_t)((1 << TR7_WIDTH_HEAD) - 1))
+#define TR7_MASK_HEADFLAGS   ((tr7_head_t)((1 << TR7_WIDTH_HEADFLAGS) - 1))
 #define tr7_head_flags(x)    ((x) & TR7_MASK_HEADFLAGS)
 #define tr7_head_value(x)    ((x) >> TR7_WIDTH_HEADFLAGS)
 #define tr7_head_uvalue(x)   (((uintptr_t)(x)) >> TR7_WIDTH_HEADFLAGS)
@@ -79,8 +79,7 @@ extern "C" {
 
    /* strings */
    struct tr7_string {
-      tr7_head_t _flag;
-      int _length;
+      tr7_head_t _head;
       char *_svalue;
    };
 

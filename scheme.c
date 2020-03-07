@@ -696,7 +696,7 @@ static int is_list(tr7_t a)
 /*****************************************************************************/
 
 #define cell_strvalue(c)   ((c)->_string._svalue)
-#define cell_strlength(c)  ((c)->_string._length)
+#define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->_string._head)))
 #define strvalue(p)        cell_strvalue(tr7_cell_value(p))
 #define strlength(p)       cell_strlength(tr7_cell_value(p))
 
@@ -735,9 +735,8 @@ static char *store_string(scheme * sc, int len_str, const char *str, char fill)
 tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
 {
    tr7_cell_t x = get_cell(sc);
-   cellflag(x) = T_STRING;
-   cell_strvalue(x) = store_string(sc, len, str, fill);
-   cell_strlength(x) = len;
+   x->_string._head = tr7_make_head(len, T_STRING);
+   x->_string._svalue = store_string(sc, len, str, fill);
    return tr7_from_cell(x);
 }
 
@@ -833,7 +832,7 @@ tr7_t mk_character(int c)
 #define SYMBOL_DICTIONARY_SIZE 461
 
 #define cell_symvalue(c)   ((c)->_string._svalue)
-#define cell_symlength(c)  ((c)->_string._length)
+#define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->_string._head)))
 #define symvalue(p)        cell_symvalue(tr7_cell_value(p))
 #define symlength(p)       cell_symlength(tr7_cell_value(p))
 
@@ -851,9 +850,11 @@ INLINE char *symname(tr7_t p)
 static tr7_t mk_symbol(scheme * sc, const char *name)
 {
    tr7_t x;
+   tr7_cell_t c;
 
    x = mk_string(sc, name);
-   typeflag(x) = T_SYMBOL;
+   c = tr7_cell_value(x);
+   c->_string._head = tr7_head_setf(c->_string._head, T_SYMBOL);
 
    return x;
 }
