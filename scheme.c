@@ -250,7 +250,8 @@ enum scheme_types {
 static tr7_item_t get_items(scheme * sc, int n, int final);
 static tr7_pair_t get_pair(scheme * sc);
 static tr7_cell_t get_cell(scheme * sc);
-#define NRITEM(type)   ((sizeof(type) + sizeof(union tr7_item) - 1) / sizeof(union tr7_item))
+#define NRITEMSIZE(size)   (((size) + sizeof(union tr7_item) - 1) / sizeof(union tr7_item))
+#define NRITEMTYPE(type)   NRITEMSIZE(sizeof(type))
 
 /*****************************************************************************/
 
@@ -286,7 +287,7 @@ tr7_t mk_integer(scheme * sc, long num)
 
 tr7_t mk_real(scheme * sc, double n)
 {
-   tr7_real_t x = (tr7_real_t)get_items(sc, NRITEM(double), 0);
+   tr7_real_t x = (tr7_real_t)get_items(sc, NRITEMTYPE(double), 0);
    *x = n;
    return tr7_from_real(x);
 }
@@ -1495,7 +1496,7 @@ mark_a:
    case TR7_KIND_CELL:
       goto mark_cell;
    case TR7_KIND_REAL:
-      setmarked(sc, (tr7_item_t)tr7_real_value(a), 3);
+      setmarked(sc, (tr7_item_t)tr7_real_value(a), NRITEMTYPE(double));
       goto mark_next;
    case TR7_KIND_SPECIAL:
    case TR7_KIND_EINT:

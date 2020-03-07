@@ -135,12 +135,12 @@ gc...done: 1680 items were recovered (13440), 29655 free now (237240/360000).
 (* 3.14 5)
  => 15.7
 
-gc...done: 1598 items were recovered (12784), 29674 free now (237392/360000).
+gc...done: 1599 items were recovered (12792), 29675 free now (237400/360000).
 
 (memq 'a '(a b c))
  => (a b c)
 
-gc...done: 2139 items were recovered (17112), 29689 free now (237512/360000).
+gc...done: 2138 items were recovered (17104), 29689 free now (237512/360000).
 
 (memq 'b '(a b c))
  => (b c)
