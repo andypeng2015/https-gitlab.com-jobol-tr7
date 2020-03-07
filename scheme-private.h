@@ -80,8 +80,8 @@ extern "C" {
    /* strings */
    struct tr7_string {
       tr7_head_t _flag;
-      char *_svalue;
       int _length;
+      char *_svalue;
    };
 
    /* port */
@@ -96,11 +96,10 @@ extern "C" {
       foreign_func _ff;
    };
 
-   /* pair in cell */
-   struct tr7_cellpair {
+   /* continuation */
+   struct tr7_continuation {
       tr7_head_t _flag;
-      tr7_t _car;
-      tr7_t _cdr;
+      tr7_t _dump;
    };
 
    /* environment */
@@ -117,16 +116,19 @@ extern "C" {
       tr7_t _env;
    };
 
-   /* continuation */
-   struct tr7_continuation {
-      tr7_head_t _flag;
-      tr7_t _dump;
-   };
-
    /* promise */
    struct tr7_promise {
       tr7_head_t _flag;
       tr7_t _code_or_value;
+      tr7_t _env;
+   };
+
+   /* stack */
+   struct tr7_stack {
+      tr7_head_t _head; /* has op */
+      tr7_t _dump;
+      tr7_t _args;
+      tr7_t _code;
       tr7_t _env;
    };
 
@@ -141,6 +143,9 @@ extern "C" {
 
       /* most common case */
       tr7_head_t _flag;
+
+      /* canonical case */
+      tr7_item_t _item;
 
       /* strings */
       struct tr7_string _string;

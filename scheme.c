@@ -210,24 +210,27 @@ static int is_ascii_name(const char *name, int *pc)
 #endif
 
 enum scheme_types {
+
    T_NONE = 0,
+
    T_STRING = 1,
    T_SYMBOL = 2,
-   T_PAIR = 3,
-   T_CLOSURE = 4,
+   T_PORT = 3,
+   T_FOREIGN = 4,
    T_CONTINUATION = 5,
-   T_FOREIGN = 6,
-   T_PORT = 7,
-   T_VECTOR = 8,
-   T_MACRO = 9,
-   T_PROMISE = 10,
-   T_ENVIRONMENT = 11,
+
+   T_CLOSURE = 6,
+   T_VECTOR = 7,
+   T_MACRO = 8,
+   T_PROMISE = 9,
+   T_ENVIRONMENT = 10,
+
+   T_STACK = 11,
+
    T_LAST_SYSTEM_TYPE = 11
 };
 
-/* ADJ is enough slack to align cells in a TYPE_BITS-bit boundary */
-#define ADJ 32
-#define TYPE_BITS 5
+#define TYPE_BITS        5
 #define T_MASKTYPE      31    /* 0000000000011111 */
 #define T_SYNTAX        32    /* 0000000000100000 */
 #define T_IMMUTABLE     64    /* 0000000001000000 */
@@ -1474,6 +1477,7 @@ static void mark(scheme * sc, tr7_t o)
    tr7_t t;
    tr7_t x;
    int i;
+   int s;
 
    a = o;
    t = tr7_NIL;
@@ -1522,7 +1526,9 @@ mark_cell:
       goto mark_next;
 
    switch (celltype(c)) {
-   case T_PAIR:
+   case T_STACK:
+      i = 3;
+      goto mark_cell_items;
    case T_CLOSURE:
    case T_CONTINUATION: /* TODO check if i=0 works for continuations */
    case T_MACRO:
@@ -2905,7 +2911,16 @@ static INLINE void dump_stack_mark(scheme * sc)
 /* Too small to turn into function */
 #define s_goto(sc,a) return ((sc->op = (int)(a)), 0)
 #define s_return(sc,a) return _s_return(sc,a)
-
+#if 0
+   /* stack */
+   struct tr7_stack {
+      tr7_head_t _head; /* has op */
+      tr7_t _dump;
+      tr7_t _args;
+      tr7_t _code;
+      tr7_t _env;
+   };
+#endif
 static int _s_return(scheme * sc, tr7_t a)
 { /* TODO: create a type */
    tr7_t d;
