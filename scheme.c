@@ -220,12 +220,13 @@ enum scheme_types {
    T_CONTINUATION = 5,
 
    T_CLOSURE = 6,
-   T_VECTOR = 7,
-   T_MACRO = 8,
-   T_PROMISE = 9,
-   T_ENVIRONMENT = 10,
+   T_MACRO = 7,
+   T_PROMISE = 8,
+   T_ENVIRONMENT = 9,
 
-   T_STACK = 11,
+   T_STACK = 10,
+
+   T_VECTOR = 11,
 
    T_LAST_SYSTEM_TYPE = 11
 };
@@ -235,6 +236,7 @@ enum scheme_types {
 #define T_SYNTAX        32    /* 0000000000100000 */
 #define T_IMMUTABLE     64    /* 0000000001000000 */
 
+#define T_MAX_MARKIDX      3
 #define T_SET_MARKIDX(x,v) (((x)&~(3<<7))|((v)<<7))
 #define T_GET_MARKIDX(x)   (((x)>>7)&3)
 
@@ -251,7 +253,8 @@ enum scheme_types {
 /*****************************************************************************/
 
 static tr7_item_t get_items(scheme * sc, int n, int final);
-static tr7_cell_t get_cell(scheme * sc);
+static void push_recent_alloc(scheme * sc, tr7_t last);
+
 #define NRITEMSIZE(size)   (((size) + sizeof(union tr7_item) - 1) / sizeof(union tr7_item))
 #define NRITEMTYPE(type)   NRITEMSIZE(sizeof(type))
 
@@ -290,6 +293,7 @@ tr7_t mk_integer(scheme * sc, long num)
 tr7_t mk_real(scheme * sc, double n)
 {
    tr7_real_t x = (tr7_real_t)get_items(sc, NRITEMTYPE(double), 0);
+   push_recent_alloc(sc, tr7_from_cell(x));
    *x = n;
    return tr7_from_real(x);
 }
@@ -734,9 +738,10 @@ static char *store_string(scheme * sc, int len_str, const char *str, char fill)
 
 tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
 {
-   tr7_cell_t x = get_cell(sc);
+   tr7_cell_t x = (tr7_cell_t)get_items(sc, 2, 1);
    x->_string._head = tr7_make_head(len, T_STRING);
    x->_string._svalue = store_string(sc, len, str, fill);
+   push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
 }
 
@@ -944,10 +949,11 @@ tr7_t mk_environment(scheme * sc, tr7_t lower)
       upper = tr7_NIL; /* empty list */
    }
 
-   x = get_cell(sc);
+   x = (tr7_cell_t)get_items(sc, 3, 0);
    cellflag(x) = T_ENVIRONMENT;
    cellenvupper(x) = upper;
    cellenvlower(x) = lower;
+   push_recent_alloc(sc, tr7_from_cell(x));
 
    return tr7_from_cell(x);
 }
@@ -1064,10 +1070,11 @@ INLINE int is_foreign(tr7_t p)
 
 tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 {
-   tr7_cell_t x = get_cell(sc);
+   tr7_cell_t x = (tr7_cell_t)get_items(sc, 2, 0);
 
    cellflag(x) = T_FOREIGN;
    x->_ff._ff = f;
+   push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
 }
 
@@ -1095,11 +1102,12 @@ INLINE tr7_t closure_env(tr7_t p)
 /* make closure. c is code. e is environment */
 static tr7_t mk_closure(scheme * sc, tr7_t code, tr7_t env)
 {
-   tr7_cell_t x = get_cell(sc);
+   tr7_cell_t x = (tr7_cell_t)get_items(sc, 3, 0);
 
    cellflag(x) = T_CLOSURE;
    cellclocode(x) = code;
    cellcloenv(x) = env;
+   push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
 }
 
@@ -1128,10 +1136,11 @@ INLINE int is_continuation(tr7_t p)
 /* make continuation. */
 static tr7_t mk_continuation(scheme * sc, tr7_t d)
 {
-   tr7_cell_t x = get_cell(sc);
+   tr7_cell_t x = (tr7_cell_t)get_items(sc, 2, 0);
 
    cellflag(x) = T_CONTINUATION;
    cell_cont_dump(x) = d;
+   push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
 }
 
@@ -1177,21 +1186,23 @@ INLINE tr7_t promise_env(tr7_t p)
 
 static tr7_t mk_promise(scheme * sc, tr7_t code, tr7_t env)
 {
-   tr7_cell_t x = get_cell(sc);
+   tr7_cell_t x = (tr7_cell_t)get_items(sc, 3, 0);
 
    cellflag(x) = T_PROMISE;
    cellprocode(x) = code;
    cellproenv(x) = env;
+   push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
 }
 
 static tr7_t mk_promise_value(scheme * sc, tr7_t value)
 {
-   tr7_cell_t x = get_cell(sc);
+   tr7_cell_t x = (tr7_cell_t)get_items(sc, 3, 0);
 
    cellflag(x) = T_PROMISE | T_IMMUTABLE;
    cellprocode(x) = value;
    cellproenv(x) = tr7_NIL;
+   push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
 }
 
@@ -1227,10 +1238,11 @@ INLINE int is_outport(tr7_t p)
 
 static tr7_t mk_port(scheme * sc, port * p)
 {
-   tr7_cell_t x = get_cell(sc);
+   tr7_cell_t x = (tr7_cell_t)get_items(sc, 2, 1);
 
    cellflag(x) = T_PORT;
    cellportof(x) = p;
+   push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
 }
 
@@ -1413,19 +1425,6 @@ static INLINE void ok_to_freely_gc(scheme * sc)
    paircdr(&sc->_sink) = tr7_NIL;
 }
 
-static tr7_cell_t get_cells(scheme * sc, int n, int final)
-{
-   return (tr7_cell_t)get_items(sc, 3*n, final);
-}
-
-static tr7_cell_t get_cell(scheme * sc)
-{
-   tr7_cell_t cell = get_cells(sc, 1, 1);
-   cellflag(cell) = T_NONE;
-   push_recent_alloc(sc, tr7_from_cell(cell));
-   return cell;
-}
-
 /* ========== garbage collector ========== */
 
 static int setmarked(scheme * sc, tr7_item_t c, int count)
@@ -1468,7 +1467,6 @@ static void mark(scheme * sc, tr7_t o)
    tr7_t t;
    tr7_t x;
    int i;
-   int s;
 
    a = o;
    t = tr7_NIL;
@@ -1517,34 +1515,54 @@ mark_cell:
       goto mark_next;
 
    switch (celltype(c)) {
-   case T_STACK:
-      i = 3;
-      goto mark_cell_items;
-   case T_CLOSURE:
-   case T_CONTINUATION: /* TODO check if i=0 works for continuations */
-   case T_MACRO:
-   case T_PROMISE:
-   case T_ENVIRONMENT:
-      setmarked(sc, ((tr7_item_t)c) + 1, 2);
-      i = 1;
-      goto mark_cell_items;
-   case T_VECTOR:
-      i = cellvectorlength(c);
-      setmarked(sc, ((tr7_item_t)c) + 1, i);
-      while (i)
-         mark(sc, c->vector.items[--i]);
-      goto mark_next;
+   default:
    case T_NONE:
+      /* should not happen! */
+      /* ns of 0 */
+      goto mark_next;
+
    case T_STRING:
    case T_SYMBOL:
    case T_FOREIGN:
    case T_PORT:
-   default:
-      setmarked(sc, ((tr7_item_t)c) + 1, 2);
+      i = 1;
+      goto mark_cell_next;
+
+   case T_CONTINUATION: /* TODO check if i=0 works for continuations */
+      i = 1;
+      goto mark_cell_items;
+
+   case T_CLOSURE:
+   case T_MACRO:
+   case T_PROMISE:
+   case T_ENVIRONMENT:
+      i = 2;
+      goto mark_cell_items;
+
+   case T_STACK:
+      i = 4;
+      goto mark_cell_items;
+
+   case T_VECTOR:
+      i = cellvectorlength(c);
+      goto mark_cell_items;
+   }
+
+mark_cell_next:
+   setmarked(sc, ((tr7_item_t)c) + 1, i);
+   goto mark_next;
+
+mark_cell_items:
+   setmarked(sc, ((tr7_item_t)c) + 1, i);
+   if (--i > T_MAX_MARKIDX) {
+      /* too much items */
+      mark(sc, c->vector.items[i]);
+      while (i)
+         mark(sc, c->vector.items[--i]);
       goto mark_next;
    }
 
-mark_cell_items:
+   /* backtrack algo E */
    cellflag(c) = T_SET_MARKIDX(cellflag(c),i);
    x = c->vector.items[i];
    c->vector.items[i] = t;
@@ -1720,13 +1738,6 @@ static tr7_t mk_atom(scheme * sc, char *q)
    char c, *p;
    int has_dec_point = 0;
    int has_fp_exp = 0;
-
-#if USE_COLON_HOOK
-   if ((p = strstr(q, "::")) != 0) {
-      *p = 0;
-      return list3(sc, sc->COLON_HOOK, list2(sc, sc->QUOTE, mk_atom(sc, p + 2)), get_symbol(sc, strlwr(q)));
-   }
-#endif
 
    p = q;
    c = *p++;
@@ -5058,7 +5069,6 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->UNQUOTE = get_symbol(sc, "unquote");
    sc->UNQUOTESP = get_symbol(sc, "unquote-splicing");
    sc->FEED_TO = get_symbol(sc, "=>");
-   sc->COLON_HOOK = get_symbol(sc, "*colon-hook*");
    sc->ERROR_HOOK = get_symbol(sc, "*error-hook*");
    sc->SHARP_HOOK = get_symbol(sc, "*sharp-hook*");
    sc->COMPILE_HOOK = get_symbol(sc, "*compile-hook*");

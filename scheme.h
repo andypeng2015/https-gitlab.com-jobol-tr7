@@ -40,7 +40,6 @@ extern "C" {
 #define USE_ASCII_NAMES 0
 #define USE_ERROR_HOOK 0
 #define USE_TRACING 0
-#define USE_COLON_HOOK 0
 #define USE_DL 0
 #endif
 
@@ -68,10 +67,6 @@ extern "C" {
 /* To force system errors through user-defined error handling (see *error-hook*) */
 #ifndef USE_ERROR_HOOK
 #define USE_ERROR_HOOK 1
-#endif
-
-#ifndef USE_COLON_HOOK          /* Enable qualified qualifier */
-#define USE_COLON_HOOK 1
 #endif
 
 #ifndef USE_STRCASECMP          /* stricmp for Unix */

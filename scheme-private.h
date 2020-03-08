@@ -239,7 +239,6 @@ extern "C" {
       tr7_t UNQUOTE;            /* tr7_t to symbol unquote */
       tr7_t UNQUOTESP;          /* tr7_t to symbol unquote-splicing */
       tr7_t FEED_TO;            /* => */
-      tr7_t COLON_HOOK;         /* *colon-hook* */
       tr7_t ERROR_HOOK;         /* *error-hook* */
       tr7_t SHARP_HOOK;         /* *sharp-hook* */
       tr7_t COMPILE_HOOK;       /* *compile-hook* */
