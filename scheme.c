@@ -983,6 +983,7 @@ static const char *syntaxic_words[] = {
    /*   4 */ "case", "cond", "let*", "set!",
    /*   5 */ "begin", "delay", "macro", "quote",
    /*   6 */ "define", "lambda", "letrec",
+   /*   7 */ "letrec*",
    /*  11 */ "cons-stream"
 };
 
@@ -1039,6 +1040,9 @@ static int syntaxnum(tr7_t p)
       default:
          return OP_LET0REC;     /* letrec */
       }
+   case 7:
+//      return OP_LET0RECAST;     /* letrec* */
+      return OP_LET0REC;     /* letrec* */
    default:
       return OP_C0STREAM;       /* cons-stream */
    }
@@ -3276,6 +3280,19 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       }
       s_goto(sc, OP_EVAL);
 
+   default:
+      snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
+      Error_0(sc, sc->strbuff);
+   }
+   return 0;
+}
+
+static int opexe_1(scheme * sc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z;
+
+   switch (op) {
+
    case OP_LET0:               /* let */
       sc->args = tr7_NIL;
       sc->value = sc->code;
@@ -3356,18 +3373,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          sc->args = tr7_NIL;
          s_goto(sc, OP_BEGIN);
       }
-   default:
-      snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
-      Error_0(sc, sc->strbuff);
-   }
-   return 0;
-}
 
-static int opexe_1(scheme * sc, enum scheme_opcodes op)
-{
-   tr7_t x, y, z;
-
-   switch (op) {
    case OP_LET0REC:            /* letrec */
       new_frame_in_env(sc);
       sc->args = tr7_NIL;

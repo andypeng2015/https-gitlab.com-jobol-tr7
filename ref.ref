@@ -1,4 +1,4 @@
-TinyR7 0.01gc...done: 35749 items were recovered (285992), 35754 free now (286032/360000).
+TinyR7 0.01gc...done: 35744 items were recovered (285952), 35750 free now (286000/360000).
 
 tr7> fact
 tr7> x
@@ -53,6 +53,12 @@ tr7> (b c)
 tr7> #f
 tr7> 12#t
 tr7> #f
+tr7> 6
+tr7> 35
+tr7> 70
+tr7> #t
+tr7> Error: eval: unbound variable: p 
+
 tr7> 3
 tr7> (3 3)
 tr7> integers

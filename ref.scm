@@ -126,6 +126,45 @@ x
    (display "2"))
 
 
+;;;; section 4.2.2
+
+(let ((x 2) (y 3))
+      (* x y))
+
+(let ((x 2) (y 3))
+    (let ((x 7)
+          (z (+ x y)))
+       (* z x)))
+
+(let ((x 2) (y 3))
+    (let* ((x 7)
+           (z (+ x y)))
+       (* z x)))
+
+(letrec ((even?
+            (lambda (n)
+                 (if (zero? n)
+                    #t
+                    (odd? (- n 1)))))
+         (odd?
+            (lambda (n)
+                 (if (zero? n)
+                    #f
+                    (even? (- n 1))))))
+       (even? 88))
+
+(letrec* ((p
+            (lambda (x)
+               (+ 1 (q (- x 1)))))
+          (q
+            (lambda (y)
+              (if (zero? y)
+                 0
+                 (+ 1 (p (- y 1))))))
+          (x (p 5))
+          (y x))
+       y)
+
 ;;;; section 4.2.5
 
 (force (delay (+ 1 2)))
