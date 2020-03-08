@@ -173,6 +173,9 @@ extern "C" {
       /* vector */
       struct tr7_vector vector;
 
+      /* vector */
+      struct tr7_stack _stack;
+
       /* specific to GC */
       tr7_cell_t _next;
    };

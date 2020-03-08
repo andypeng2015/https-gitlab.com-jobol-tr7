@@ -2913,43 +2913,36 @@ static INLINE void dump_stack_mark(scheme * sc)
 /* Too small to turn into function */
 #define s_goto(sc,a) return ((sc->op = (int)(a)), 0)
 #define s_return(sc,a) return _s_return(sc,a)
-#if 0
-   /* stack */
-   struct tr7_stack {
-      tr7_head_t _head; /* has op */
-      tr7_t _dump;
-      tr7_t _args;
-      tr7_t _code;
-      tr7_t _env;
-   };
-#endif
+
 static int _s_return(scheme * sc, tr7_t a)
-{ /* TODO: create a type */
+{
+   tr7_cell_t x;
    tr7_t d;
+
    sc->value = a;
    d = sc->dump;
    if (tr7_is_nil(d))
-      return 1;
-   sc->op = ivalue(car(d));
-   d = cdr(d);
-   sc->args = car(d);
-   d = cdr(d);
-   sc->envir = car(d);
-   d = cdr(d);
-   sc->code = car(d);
-   d = cdr(d);
-   sc->dump = d;
-   return 0;
+      return 1; /* should stop */
+
+   x = tr7_cell_value(d);
+   sc->op = tr7_head_value(x->_stack._head);
+   sc->args = x->_stack._args;
+   sc->envir = x->_stack._env;
+   sc->code = x->_stack._code;
+   sc->dump = x->_stack._dump;
+
+   return 0; /* should not stop */
 }
 
 static void s_save(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code)
-{ /* TODO: create a type */
-   sc->dump = cons5(sc,
-                   mk_integer(sc, (long)op),
-                   args,
-                   sc->envir,
-                   code,
-                   sc->dump);
+{
+   tr7_cell_t x = (tr7_cell_t)get_items(sc, 5, 0);
+   x->_stack._head = tr7_make_head(op, T_STACK);
+   x->_stack._dump = sc->dump;
+   x->_stack._args = args;
+   x->_stack._code = code;
+   x->_stack._env = sc->envir;
+   sc->dump = tr7_from_cell(x);
 }
 
 #define s_retbool(tf)    s_return(sc,(tf) ? tr7_TRUE : tr7_FALSE)
