@@ -953,16 +953,6 @@ tr7_t mk_environment(scheme * sc, tr7_t lower)
 }
 
 /*****************************************************************************/
-#if USE_PLIST
-SCHEME_EXPORT INLINE int hasprop(tr7_t p)
-{
-   return (typeflag(p) & T_SYMBOL);
-}
-
-#define symprop(p)       cdr(p)
-#endif
-
-/*****************************************************************************/
 INLINE int is_syntax(tr7_t p)
 {
    return tr7_is_cell(p) && (typeflag(p) & T_SYNTAX);
@@ -4308,39 +4298,6 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
       }
 
       s_return(sc, reverse_in_place(car(y), x));
-
-#if USE_PLIST
-   case OP_PUT:                /* put */
-      if (!hasprop(car(sc->args)) || !hasprop(cadr(sc->args))) {
-         Error_0(sc, "illegal use of put");
-      }
-      for (x = symprop(car(sc->args)), y = cadr(sc->args); !tr7_is_nil(x); x = cdr(x)) {
-         if (tr7eq(caar(x), y)) {
-            break;
-         }
-      }
-      if (!tr7_is_nil(x))
-         cdar(x) = caddr(sc->args);
-      else
-         symprop(car(sc->args)) = cons(sc, cons(sc, y, caddr(sc->args)), symprop(car(sc->args)));
-      s_return(sc, tr7_TRUE);
-
-   case OP_GET:                /* get */
-      if (!hasprop(car(sc->args)) || !hasprop(cadr(sc->args))) {
-         Error_0(sc, "illegal use of get");
-      }
-      for (x = symprop(car(sc->args)), y = cadr(sc->args); !tr7_is_nil(x); x = cdr(x)) {
-         if (tr7eq(caar(x), y)) {
-            break;
-         }
-      }
-      if (!tr7_is_nil(x)) {
-         s_return(sc, cdar(x));
-      }
-      else {
-         s_return(sc, tr7_NIL);
-      }
-#endif                          /* USE_PLIST */
 
    case OP_QUIT:               /* quit */
       if (is_pair(sc->args)) {

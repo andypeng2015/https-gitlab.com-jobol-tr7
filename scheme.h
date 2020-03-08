@@ -43,7 +43,6 @@ extern "C" {
 #define USE_TRACING 0
 #define USE_COLON_HOOK 0
 #define USE_DL 0
-#define USE_PLIST 0
 #endif
 
 /*
@@ -69,10 +68,6 @@ extern "C" {
 
 #ifndef USE_TRACING
 #define USE_TRACING 1
-#endif
-
-#ifndef USE_PLIST
-#define USE_PLIST 1
 #endif
 
 /* To force system errors through user-defined error handling (see *error-hook*) */
