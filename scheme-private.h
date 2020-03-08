@@ -238,6 +238,7 @@ extern "C" {
       tr7_t LAMBDA;             /* tr7_t to syntax lambda */
       tr7_t QUOTE;              /* tr7_t to syntax quote */
 
+      tr7_t ELSE;               /* tr7_t to symbol else */
       tr7_t QQUOTE;             /* tr7_t to symbol quasiquote */
       tr7_t UNQUOTE;            /* tr7_t to symbol unquote */
       tr7_t UNQUOTESP;          /* tr7_t to symbol unquote-splicing */

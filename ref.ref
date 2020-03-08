@@ -41,7 +41,7 @@ tr7> equal
 tr7> 2
 tr7> composite
 tr7> ()
-tr7> other
+tr7> c
 tr7> #t
 tr7> #f
 tr7> (f g)

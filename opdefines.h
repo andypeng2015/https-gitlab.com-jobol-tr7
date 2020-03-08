@@ -49,7 +49,6 @@
     _OP_DEF(opexe_1, 0, 0, 0, 0, OP_MACRO1)
     _OP_DEF(opexe_1, 0, 0, 0, 0, OP_CASE0)
     _OP_DEF(opexe_1, 0, 0, 0, 0, OP_CASE1)
-    _OP_DEF(opexe_1, 0, 0, 0, 0, OP_CASE2)
     _OP_DEF(opexe_1, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, OP_PEVAL)
     _OP_DEF(opexe_1, "apply", 1, INF_ARG, TST_NONE, OP_PAPPLY)
     _OP_DEF(opexe_1, "call-with-current-continuation", 1, 1, TST_NONE, OP_CONTINUATION)

@@ -3365,7 +3365,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
 
 static int opexe_1(scheme * sc, enum scheme_opcodes op)
 {
-   tr7_t x, y;
+   tr7_t x, y, z;
 
    switch (op) {
    case OP_LET0REC:            /* letrec */
@@ -3419,8 +3419,6 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
             if (!is_pair(cdr(x))) {
                Error_0(sc, "syntax error in cond");
             }
-            /*y = cons(sc, sc->QUOTE, cons(sc, sc->value, tr7_NIL));
-            sc->code = cons(sc, cadr(x), cons(sc, y, tr7_NIL));*/
             y = list2(sc, sc->QUOTE, sc->value);
             sc->code = list2(sc, cadr(x), y);
             s_goto(sc, OP_EVAL);
@@ -3520,41 +3518,41 @@ static int opexe_1(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_CASE1:              /* case */
-      for (x = sc->code; !tr7_is_nil(x); x = cdr(x)) {
-         if (!is_pair(y = caar(x))) {
-            break;
-         }
-         for (; !tr7_is_nil(y); y = cdr(y)) {
-            if (eqv(car(y), sc->value)) {
-               break;
-            }
-         }
-         if (!tr7_is_nil(y)) {
-            break;
-         }
+      x = sc->code;
+      while (is_pair(x)) {
+         /* inspect clause */
+         y = car(x);
+         if (!is_pair(y))
+            Error_0(sc, "case clause is not a list");
+         z = car(y);
+         if (tr7eq(z, sc->ELSE)) {
+            goto case_found;
+         } else if (is_pair(z)) {
+            do {
+               if (eqv(car(z), sc->value)) {
+                  goto case_found;
+               }
+               z = cdr(z);
+            } while (is_pair(z));
+         } else
+            Error_0(sc, "case clause is not valid");
+         x = cdr(x);
       }
-      if (!tr7_is_nil(x)) {
-         if (is_pair(caar(x))) {
-            sc->code = cdar(x);
-            s_goto(sc, OP_BEGIN);
-         }
-         else {                 /* else */
-            s_save(sc, OP_CASE2, tr7_NIL, cdar(x));
-            sc->code = caar(x);
-            s_goto(sc, OP_EVAL);
-         }
-      }
-      else {
-         s_return(sc, tr7_NIL);
-      }
+      s_return(sc, tr7_NIL);
 
-   case OP_CASE2:              /* case */
-      if (is_as_true(sc->value)) {
+case_found:
+      x = cdr(y);
+      if (!is_pair(x) || !tr7eq(car(x), sc->FEED_TO)) {
+         sc->code = x;
          s_goto(sc, OP_BEGIN);
       }
-      else {
-         s_return(sc, tr7_NIL);
+      x = cdr(x);
+      if (!is_pair(x)) {
+         Error_0(sc, "syntax error in case");
       }
+      y = list2(sc, sc->QUOTE, sc->value);
+      sc->code = list2(sc, car(x), y);
+      s_goto(sc, OP_EVAL);
 
    case OP_PAPPLY:             /* apply */
       sc->code = car(sc->args);
@@ -5044,7 +5042,7 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->global_env = mk_environment(sc, tr7_NIL);
    sc->envir = sc->global_env;
    /* init else */
-   x = get_symbol(sc, "else");
+   sc->ELSE = x = get_symbol(sc, "else");
    new_slot_in_env(sc, x, tr7_TRUE); /* should really else be #t ? */
 
    init_syntaxs(sc);

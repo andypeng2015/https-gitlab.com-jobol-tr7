@@ -103,8 +103,7 @@ x
 (case (car '(c d))
       ((a e i o u) 'vowel)
       ((w y) 'semivowel)
-      (else 'other))
-;todo;  (else => (lambda (x) x)))
+      (else => (lambda (x) x)))
 
 (and (= 2 2) (> 2 1))
 (and (= 2 2) (< 2 1))
