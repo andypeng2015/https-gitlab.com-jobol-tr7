@@ -4356,7 +4356,6 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
          s_return(sc, p);
       }
 
-#if USE_STRING_PORTS
    case OP_OPEN_INSTRING:      /* open-input-string */
    case OP_OPEN_INOUTSTRING:   /* open-input-output-string */  {
          int prop = 0;
@@ -4412,7 +4411,6 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
          }
          s_return(sc, tr7_FALSE);
       }
-#endif
 
    case OP_CLOSE_INPORT:       /* close-input-port */
       port_close(sc, car(sc->args), port_input);
