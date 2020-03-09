@@ -268,7 +268,6 @@ static port *port_rep_from_file(scheme * sc, FILE *, int prop);
 static int basic_inchar(port * pt);
 static INLINE int is_one_of(char *s, int c);
 static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen);
-static int syntaxnum(tr7_t p);
 
 /*****************************************************************************/
 
@@ -2953,7 +2952,7 @@ static void s_save(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code)
 
 static int opexe_0(scheme * sc, enum scheme_opcodes op)
 {
-   tr7_t x, y;
+   tr7_t x, y, z;
 
    switch (op) {
    case OP_LOAD:               /* load */
@@ -3048,14 +3047,15 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          }
       }
       else if (is_pair(sc->code)) {
-         if (is_syntax(x = car(sc->code))) {    /* SYNTAX */
+         x = car(sc->code);
+         if (is_syntax(x)) {    /* SYNTAX */
             sc->code = cdr(sc->code);
             s_goto(sc, syntaxnum(x));
          }
          else {                 /* first, eval top element and eval arguments */
             s_save(sc, OP_E0ARGS, tr7_NIL, sc->code);
             /* If no macros => s_save(sc,OP_E1ARGS, tr7_NIL, cdr(sc->code)); */
-            sc->code = car(sc->code);
+            sc->code = x;
             s_goto(sc, OP_EVAL);
          }
       }
@@ -3279,19 +3279,6 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          sc->code = cadr(sc->code);
       }
       s_goto(sc, OP_EVAL);
-
-   default:
-      snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
-      Error_0(sc, sc->strbuff);
-   }
-   return 0;
-}
-
-static int opexe_1(scheme * sc, enum scheme_opcodes op)
-{
-   tr7_t x, y, z;
-
-   switch (op) {
 
    case OP_LET0:               /* let */
       sc->args = tr7_NIL;
