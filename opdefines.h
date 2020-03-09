@@ -29,7 +29,6 @@
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_SET1)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_LET0)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_LET1)
-    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_LET2)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_LET0AST)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_LET1AST)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_LET2AST)

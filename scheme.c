@@ -3283,8 +3283,8 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
    case OP_LET0:               /* let */
       sc->args = tr7_NIL;
       sc->value = sc->code;
-      sc->code = is_symbol(car(sc->code)) ? cadr(sc->code) : car(sc->code);
-      s_goto(sc, OP_LET1);
+      sc->code = is_symbol(car(sc->code)) ? cadr(sc->code) : car(sc->code); /* named let, section 4.2.4 */
+      /* fallthrough */
 
    case OP_LET1:               /* let (calculate parameters) */
       sc->args = cons(sc, sc->value, sc->args);
@@ -3297,35 +3297,40 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          sc->args = tr7_NIL;
          s_goto(sc, OP_EVAL);
       }
-      else {                    /* end */
-         sc->args = reverse_in_place(tr7_NIL, sc->args);
-         sc->code = car(sc->args);
-         sc->args = cdr(sc->args);
-         s_goto(sc, OP_LET2);
-      }
-
-   case OP_LET2:               /* let */
+      /* end */
+      /* get original code (x) and values (y) */
+      y = reverse_in_place(tr7_NIL, sc->args);
+      x = sc->code = car(y); /*for GC*/
+      y = sc->args = cdr(y); /*for GC*/
+      /* declare values */
       new_frame_in_env(sc);
-      for (x = is_symbol(car(sc->code)) ? cadr(sc->code) : car(sc->code), y = sc->args; !tr7_is_nil(y); x = cdr(x), y = cdr(y)) {
+      x = is_symbol(car(x)) ? cadr(x) : car(x);
+      while (!tr7_is_nil(y)) {
          new_slot_in_env(sc, caar(x), car(y));
+         x = cdr(x);
+         y = cdr(y);
       }
+      /* treat named let */
       if (is_symbol(car(sc->code))) {   /* named let */
-         for (x = cadr(sc->code), sc->args = tr7_NIL; !tr7_is_nil(x); x = cdr(x)) {
+         x = cadr(sc->code);
+         y = tr7_NIL;
+         while (!tr7_is_nil(x)) {
             if (!is_pair(x))
                Error_1(sc, "Bad syntax of binding in let :", x);
             if (!is_list(car(x)))
                Error_1(sc, "Bad syntax of binding in let :", car(x));
-            sc->args = cons(sc, caar(x), sc->args);
+            y = cons(sc, caar(x), y);
+            x = cdr(x);
          }
-         x = mk_closure(sc, cons(sc, reverse_in_place(tr7_NIL, sc->args), cddr(sc->code)), sc->envir);
+         y = reverse_in_place(tr7_NIL, y);
+         x = mk_closure(sc, cons(sc, y, cddr(sc->code)), sc->envir);
          new_slot_in_env(sc, car(sc->code), x);
          sc->code = cddr(sc->code);
-         sc->args = tr7_NIL;
       }
       else {
          sc->code = cdr(sc->code);
-         sc->args = tr7_NIL;
       }
+      sc->args = tr7_NIL;
       s_goto(sc, OP_BEGIN);
 
    case OP_LET0AST:            /* let* */
