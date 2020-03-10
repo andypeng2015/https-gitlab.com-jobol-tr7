@@ -2768,11 +2768,6 @@ int eqv(tr7_t a, tr7_t b)
  * speed to out-weigh the cost of making a new vector.
  */
 
-static void new_frame_in_env(scheme * sc)
-{
-   sc->envir = mk_environment(sc, sc->envir);
-}
-
 static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
 {
    tr7_t y;
@@ -2829,12 +2824,6 @@ static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, in
    }
    return 0;
 }
-
-static INLINE void new_slot_in_env(scheme * sc, tr7_t variable, tr7_t value)
-{
-   environment_set(sc, sc->envir, variable, value, 1);
-}
-
 
 /* ========== Evaluation Cycle ========== */
 
@@ -2913,9 +2902,22 @@ static INLINE void dump_stack_mark(scheme * sc)
    mark(sc, sc->dump);
 }
 
+static void new_frame_in_env(scheme * sc)
+{
+   sc->envir = mk_environment(sc, sc->envir);
+}
+
+static INLINE void new_slot_in_env(scheme * sc, tr7_t variable, tr7_t value)
+{
+   environment_set(sc, sc->envir, variable, value, 1);
+}
+
+
 /* Too small to turn into function */
 #define s_goto(sc,a) return ((sc->op = (int)(a)), 0)
 #define s_return(sc,a) return _s_return(sc,a)
+#define s_save(sc,op,args,code) s_push(sc,op,args,code,sc->envir)
+#define s_retbool(tf)    s_return(sc,(tf) ? tr7_TRUE : tr7_FALSE)
 
 static int _s_return(scheme * sc, tr7_t a)
 {
@@ -2937,18 +2939,16 @@ static int _s_return(scheme * sc, tr7_t a)
    return 0; /* should not stop */
 }
 
-static void s_save(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code)
+static void s_push(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env)
 {
    tr7_cell_t x = (tr7_cell_t)get_items(sc, 5, 0);
    x->_stack._head = tr7_make_head(op, T_STACK);
    x->_stack._dump = sc->dump;
    x->_stack._args = args;
    x->_stack._code = code;
-   x->_stack._env = sc->envir;
+   x->_stack._env = env;
    sc->dump = tr7_from_cell(x);
 }
-
-#define s_retbool(tf)    s_return(sc,(tf) ? tr7_TRUE : tr7_FALSE)
 
 static int opexe_0(scheme * sc, enum scheme_opcodes op)
 {
