@@ -263,7 +263,6 @@ static void push_recent_alloc(scheme * sc, tr7_t last);
 static void push_recent_alloc(scheme * sc, tr7_t recent);
 static void port_close(scheme * sc, tr7_t p, int flag);
 static void gc(scheme * sc);
-static void dump_stack_mark(scheme *);
 static port *port_rep_from_file(scheme * sc, FILE *, int prop);
 static int basic_inchar(port * pt);
 static INLINE int is_one_of(char *s, int c);
@@ -1646,7 +1645,8 @@ static void gc(scheme * sc)
    mark(sc, sc->args);
    mark(sc, sc->envir);
    mark(sc, sc->code);
-   dump_stack_mark(sc);
+   sc->dumpsave = tr7_NIL;
+   mark(sc, sc->dump);
    mark(sc, sc->value);
    mark(sc, sc->inport);
    mark(sc, sc->save_inport);
@@ -2882,26 +2882,6 @@ static int _Error_1(scheme * sc, const char *s, tr7_t a)
 #define _Error_0(sc,s)   _Error_1(sc,s,tr7_NIL)
 #define Error_0(sc,s)    return _Error_0(sc,s)
 
-static INLINE void dump_stack_reset(scheme * sc)
-{
-   sc->dump = tr7_NIL;
-}
-
-static INLINE void dump_stack_initialize(scheme * sc)
-{
-   dump_stack_reset(sc);
-}
-
-static void dump_stack_free(scheme * sc)
-{
-   sc->dump = tr7_NIL;
-}
-
-static INLINE void dump_stack_mark(scheme * sc)
-{
-   mark(sc, sc->dump);
-}
-
 static void new_frame_in_env(scheme * sc)
 {
    sc->envir = mk_environment(sc, sc->envir);
@@ -2911,7 +2891,6 @@ static INLINE void new_slot_in_env(scheme * sc, tr7_t variable, tr7_t value)
 {
    environment_set(sc, sc->envir, variable, value, 1);
 }
-
 
 /* Too small to turn into function */
 #define s_goto(sc,a) return ((sc->op = (int)(a)), 0)
@@ -2936,18 +2915,33 @@ static int _s_return(scheme * sc, tr7_t a)
    sc->code = x->_stack._code;
    sc->dump = x->_stack._dump;
 
+   /* save the stack for fast reuse */
+   x->_stack._dump = sc->dumpsave;
+   sc->dumpsave = d;
+
    return 0; /* should not stop */
 }
 
 static void s_push(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env)
 {
-   tr7_cell_t x = (tr7_cell_t)get_items(sc, 5, 0);
+   tr7_cell_t x;
+   tr7_t d;
+
+   d = sc->dumpsave;
+   if (!tr7_is_nil(d)) {
+      x = tr7_cell_value(d);
+      sc->dumpsave = x->_stack._dump;
+   }
+   else {
+      x = (tr7_cell_t)get_items(sc, 5, 0);
+      d = tr7_from_cell(x);
+   }
    x->_stack._head = tr7_make_head(op, T_STACK);
    x->_stack._dump = sc->dump;
    x->_stack._args = args;
    x->_stack._code = code;
    x->_stack._env = env;
-   sc->dump = tr7_from_cell(x);
+   sc->dump = d;
 }
 
 static int opexe_0(scheme * sc, enum scheme_opcodes op)
@@ -2984,7 +2978,8 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       /* If interactive, be nice to user. */
       if (file_interactive(sc)) {
          sc->envir = sc->global_env;
-         dump_stack_reset(sc);
+         sc->dump = tr7_NIL;
+         sc->dumpsave = tr7_NIL;
          putstr(sc, "\n");
          putstr(sc, prompt);
       }
@@ -5027,7 +5022,8 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->no_recent = 1; /* dont record recents during init */
    sc->recent_count = 0;
    sc->gc_verbose = 0;
-   dump_stack_initialize(sc);
+   sc->dump = tr7_NIL;
+   sc->dumpsave = tr7_NIL;
    sc->code = tr7_NIL;
    sc->tracing = 0;
 
@@ -5101,7 +5097,8 @@ void scheme_deinit(scheme * sc)
 
    sc->oblist = tr7_NIL;
    sc->global_env = tr7_NIL;
-   dump_stack_free(sc);
+   sc->dump = tr7_NIL;
+   sc->dumpsave = tr7_NIL;
    sc->envir = tr7_NIL;
    sc->code = tr7_NIL;
    sc->args = tr7_NIL;
@@ -5144,7 +5141,7 @@ void scheme_load_file(scheme * sc, FILE * fin)
 
 void scheme_load_named_file(scheme * sc, FILE * fin, const char *filename)
 {
-   dump_stack_reset(sc);
+   sc->dump = tr7_NIL;
    sc->envir = sc->global_env;
    sc->file_i = 0;
    sc->load_stack[0].kind = port_input | port_file;
@@ -5174,7 +5171,7 @@ void scheme_load_named_file(scheme * sc, FILE * fin, const char *filename)
 
 void scheme_load_string(scheme * sc, const char *cmd)
 {
-   dump_stack_reset(sc);
+   sc->dump = tr7_NIL;
    sc->envir = sc->global_env;
    sc->file_i = 0;
    sc->load_stack[0].kind = port_input | port_string;
@@ -5236,7 +5233,7 @@ void save_from_C_call(scheme * sc)
    sc->c_nest = cons(sc, saved_data, sc->c_nest);
    /* Truncate the dump stack so TS will return here when done, not
       directly resume pre-C-call operations. */
-   dump_stack_reset(sc);
+   sc->dump = tr7_NIL;
 }
 
 void restore_from_C_call(scheme * sc)
