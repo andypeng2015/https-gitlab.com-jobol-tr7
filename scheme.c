@@ -4199,8 +4199,8 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
          else {
             s_save(sc, OP_SAVE_FORCED, tr7_NIL, x);
             sc->envir = promise_env(x);
-            /* new_frame_in_env(sc); */
             sc->code = promise_code(x);
+            new_frame_in_env(sc);
             sc->args = tr7_NIL;
             s_goto(sc, OP_BEGIN);
          }
