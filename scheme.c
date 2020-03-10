@@ -1039,8 +1039,7 @@ static int syntaxnum(tr7_t p)
          return OP_LET0REC;     /* letrec */
       }
    case 7:
-//      return OP_LET0RECAST;     /* letrec* */
-      return OP_LET0REC;     /* letrec* */
+      return OP_LET0ASTREC;     /* letrec* */
    default:
       return OP_C0STREAM;       /* cons-stream */
    }
@@ -3276,81 +3275,117 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       s_goto(sc, OP_EVAL);
 
    case OP_LET0:               /* let */
+   case OP_LET0REC:            /* letrec */
+      z = mk_environment(sc, sc->envir);
+      x = sc->code;
+      if (op == OP_LET0 && is_symbol(car(x))) {
+         /* named let, section 4.2.4 */
+         s_push(sc, OP_LET3, tr7_NIL, x, z);
+         x = cdr(x);
+      }
+      else {
+         s_push(sc, OP_LET2, tr7_NIL, x, z);
+      }
+      if (!is_pair(x) || !is_list(car(x))) {
+         Error_1(sc, "Bad syntax of binding in let :", sc->code);
+      }
+      x = car(x);
+      if (op == OP_LET0REC) {
+         sc->envir = z;
+         y = x;
+         while (is_pair(y)) {
+            if (is_pair(car(y)) && is_symbol(caar(y)))
+               new_slot_in_env(sc, caar(y), tr7_NIL);
+            y = cdr(y);
+         }
+      }
+      sc->code = x;
       sc->args = tr7_NIL;
-      sc->value = sc->code;
-      sc->code = is_symbol(car(sc->code)) ? cadr(sc->code) : car(sc->code); /* named let, section 4.2.4 */
-      /* fallthrough */
+      goto let_start;
 
    case OP_LET1:               /* let (calculate parameters) */
       sc->args = cons(sc, sc->value, sc->args);
-      if (is_pair(sc->code)) {  /* continue */
-         if (!is_pair(car(sc->code)) || !is_pair(cdar(sc->code))) {
-            Error_1(sc, "Bad syntax of binding spec in let :", car(sc->code));
+let_start:
+      x = sc->code;
+      if (is_pair(x)) {  /* continue */
+         if (list_length(car(x)) != 2 || !is_symbol(caar(x))) {
+            Error_1(sc, "Bad syntax of binding in let :", car(x));
          }
-         s_save(sc, OP_LET1, sc->args, cdr(sc->code));
-         sc->code = cadar(sc->code);
+         s_save(sc, OP_LET1, sc->args, cdr(x));
+         sc->code = cadar(x);
          sc->args = tr7_NIL;
          s_goto(sc, OP_EVAL);
       }
-      /* end */
-      /* get original code (x) and values (y) */
+      /* return the lst of computed values */
       y = reverse_in_place(tr7_NIL, sc->args);
-      x = sc->code = car(y); /*for GC*/
-      y = sc->args = cdr(y); /*for GC*/
+      s_return(sc, y);
+
+   case OP_LET2:
       /* declare values */
-      new_frame_in_env(sc);
-      x = is_symbol(car(x)) ? cadr(x) : car(x);
+      y = sc->value;
+      x = car(sc->code);
       while (!tr7_is_nil(y)) {
          new_slot_in_env(sc, caar(x), car(y));
          x = cdr(x);
          y = cdr(y);
       }
-      /* treat named let */
-      if (is_symbol(car(sc->code))) {   /* named let */
-         x = cadr(sc->code);
-         y = tr7_NIL;
-         while (!tr7_is_nil(x)) {
-            if (!is_pair(x))
-               Error_1(sc, "Bad syntax of binding in let :", x);
-            if (!is_list(car(x)))
-               Error_1(sc, "Bad syntax of binding in let :", car(x));
-            y = cons(sc, caar(x), y);
-            x = cdr(x);
-         }
-         y = reverse_in_place(tr7_NIL, y);
-         x = mk_closure(sc, cons(sc, y, cddr(sc->code)), sc->envir);
-         new_slot_in_env(sc, car(sc->code), x);
-         sc->code = cddr(sc->code);
+      sc->code = cdr(sc->code);
+      sc->args = tr7_NIL;
+      s_goto(sc, OP_BEGIN);
+
+   case OP_LET3:
+      /* named let, section 4.2.4 */
+      z = tr7_NIL;
+      y = sc->value;
+      x = cadr(sc->code);
+      while (!tr7_is_nil(y)) {
+         z = cons(sc, caar(x), z);
+         new_slot_in_env(sc, caar(x), car(y));
+         x = cdr(x);
+         y = cdr(y);
       }
-      else {
-         sc->code = cdr(sc->code);
-      }
+      y = cddr(sc->code);
+      z = reverse_in_place(tr7_NIL, z);
+      x = mk_closure(sc, cons(sc, z, y), sc->envir);
+      new_slot_in_env(sc, car(sc->code), x);
+      sc->code = y;
       sc->args = tr7_NIL;
       s_goto(sc, OP_BEGIN);
 
    case OP_LET0AST:            /* let* */
-      if (tr7_is_nil(car(sc->code))) {
+   case OP_LET0ASTREC:         /* letrec* */
+      x = sc->code;
+      if (!is_pair(x)) {
+         Error_1(sc, "Bad syntax of binding in let(rec)* :", x);
+      }
+      if (tr7_is_nil(car(x))) {
          new_frame_in_env(sc);
-         sc->code = cdr(sc->code);
+         sc->code = cdr(x);
          s_goto(sc, OP_BEGIN);
       }
-      if (!is_pair(car(sc->code)) || !is_pair(caar(sc->code))
-          || !is_pair(cdaar(sc->code))) {
-         Error_1(sc, "Bad syntax of binding spec in let* :", car(sc->code));
+      if (!is_pair(car(x)) || !is_pair(caar(x))
+          || !is_pair(cdaar(x))) {
+         Error_1(sc, "Bad syntax of binding in letrec* :", car(x));
       }
-      s_save(sc, OP_LET1AST, cdr(sc->code), car(sc->code));
-      sc->code = cadaar(sc->code);
+      z = mk_environment(sc, sc->envir);
+      y = car(x);
+      s_push(sc, OP_LET1AST, cdr(x), y, z);
+      if (op == OP_LET0ASTREC) {
+         sc->envir = z;
+         while (is_pair(y)) {
+            if (is_pair(car(y)) && is_symbol(caar(y)))
+               new_slot_in_env(sc, caar(y), tr7_NIL);
+            y = cdr(y);
+         }
+      }
+      sc->code = cadaar(x);
       s_goto(sc, OP_EVAL);
 
-   case OP_LET1AST:            /* let* (make new frame) */
-      new_frame_in_env(sc);
-      s_goto(sc, OP_LET2AST);
-
-   case OP_LET2AST:            /* let* (calculate parameters) */
+   case OP_LET1AST:            /* let* (calculate parameters) */
       new_slot_in_env(sc, caar(sc->code), sc->value);
       sc->code = cdr(sc->code);
       if (is_pair(sc->code)) {  /* continue */
-         s_save(sc, OP_LET2AST, sc->args, sc->code);
+         s_save(sc, OP_LET1AST, sc->args, sc->code);
          sc->code = cadar(sc->code);
          sc->args = tr7_NIL;
          s_goto(sc, OP_EVAL);
@@ -3360,39 +3395,6 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          sc->args = tr7_NIL;
          s_goto(sc, OP_BEGIN);
       }
-
-   case OP_LET0REC:            /* letrec */
-      new_frame_in_env(sc);
-      sc->args = tr7_NIL;
-      sc->value = sc->code;
-      sc->code = car(sc->code);
-      s_goto(sc, OP_LET1REC);
-
-   case OP_LET1REC:            /* letrec (calculate parameters) */
-      sc->args = cons(sc, sc->value, sc->args);
-      if (is_pair(sc->code)) {  /* continue */
-         if (!is_pair(car(sc->code)) || !is_pair(cdar(sc->code))) {
-            Error_1(sc, "Bad syntax of binding spec in letrec :", car(sc->code));
-         }
-         s_save(sc, OP_LET1REC, sc->args, cdr(sc->code));
-         sc->code = cadar(sc->code);
-         sc->args = tr7_NIL;
-         s_goto(sc, OP_EVAL);
-      }
-      else {                    /* end */
-         sc->args = reverse_in_place(tr7_NIL, sc->args);
-         sc->code = car(sc->args);
-         sc->args = cdr(sc->args);
-         s_goto(sc, OP_LET2REC);
-      }
-
-   case OP_LET2REC:            /* letrec */
-      for (x = car(sc->code), y = sc->args; !tr7_is_nil(y); x = cdr(x), y = cdr(y)) {
-         new_slot_in_env(sc, caar(x), car(y));
-      }
-      sc->code = cdr(sc->code);
-      sc->args = tr7_NIL;
-      s_goto(sc, OP_BEGIN);
 
    case OP_COND0:              /* cond */
       if (!is_pair(sc->code)) {
