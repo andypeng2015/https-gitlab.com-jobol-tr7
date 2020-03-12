@@ -166,6 +166,23 @@ x
           (y x))
        y)
 
+(define exact-integer-sqrt
+   (lambda (x)
+      (let try ((i 1))
+         (if (< x (* i i))
+             (let ((i (- i 1))) (list i (- x (* i i))))
+             (try (+ i 1))))))
+(exact-integer-sqrt 4)
+(exact-integer-sqrt 5)
+
+(let-values (((root rem) (exact-integer-sqrt 32)))
+        (* root rem))
+
+(let ((a 'a) (b 'b) (x 'x) (y 'y))
+    (let*-values (((a b) (list x y))
+                  ((x y) (list a b)))
+          (list a b x y)))
+
 ;;;; section 4.2.4
 
 (let loop ((numbers '(3 -2 1 6 -5))
@@ -234,3 +251,5 @@ x
 (> 1 1.0)
 (> 1.2 1.0)
 
+(gc-verbose #t)
+(gc)

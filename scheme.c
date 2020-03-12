@@ -982,7 +982,8 @@ static const char *syntaxic_words[] = {
    /*   5 */ "begin", "delay", "macro", "quote",
    /*   6 */ "define", "lambda", "letrec",
    /*   7 */ "letrec*",
-   /*  11 */ "cons-stream"
+   /*  10 */ "let-values",
+   /*  11 */ "cons-stream", "let*-values"
 };
 
 static void init_syntaxs(scheme * sc)
@@ -1040,15 +1041,19 @@ static int syntaxnum(tr7_t p)
       }
    case 7:
       return OP_LET0ASTREC;     /* letrec* */
+   case 10:
+      return OP_LET0VAL;        /* let-values */
    default:
-      return OP_C0STREAM;       /* cons-stream */
+      if (s[0] == 'c')
+         return OP_C0STREAM;    /* cons-stream */
+      else
+         return OP_LET0ASTVAL;  /* let*-values */
    }
 }
 
 /*****************************************************************************/
 
 #define procnum(t)       ((enum scheme_opcodes)tr7_proc_value(t))
-
 
 INLINE int is_proc(tr7_t t)
 {
@@ -2926,6 +2931,49 @@ static int is_binding_spec_ok(tr7_t binding, int values)
    return 1;
 }
 
+static void predeclare_binding_rec(scheme * sc, tr7_t binding)
+{
+   tr7_t y = binding;
+   while (is_pair(y)) {
+      new_slot_in_env(sc, caar(y), tr7_NIL);
+      y = cdr(y);
+   }
+}
+
+enum bind_list_status {
+   BIND_LIST_OK,
+   BIND_LIST_MORE,
+   BIND_LIST_MISS,
+   BIND_LIST_BAD
+};
+
+static enum bind_list_status bind_list(scheme * sc, tr7_t names, tr7_t values)
+{
+   while(is_pair(names)) {
+      if (!is_pair(values))
+         return BIND_LIST_MISS;
+      new_slot_in_env(sc, car(names), car(values));
+      names = cdr(names);
+      values = cdr(values);
+   }
+   if (is_symbol(names))
+      new_slot_in_env(sc, names, values);
+   else if (!tr7_is_nil(names)) /* || !tr7_is_nil(values)) */
+      return BIND_LIST_BAD;
+   else if (!tr7_is_nil(values))
+      return BIND_LIST_MORE;
+   return BIND_LIST_OK;
+}
+
+static void bind_letitem(scheme * sc, tr7_t def, tr7_t value)
+{
+   tr7_t item = car(def);
+   if (is_pair(item))
+      bind_list(sc, item, value);
+   else
+      new_slot_in_env(sc, item, value);
+}
+
 /* Too small to turn into function */
 #define s_goto(sc,a) return ((sc->op = (int)(a)), 0)
 #define s_return(sc,a) return _s_return(sc,a)
@@ -3152,31 +3200,20 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          /* make environment */
          sc->envir = closure_env(sc->code);
          new_frame_in_env(sc);
-         x = car(closure_code(sc->code));
-         y = sc->args;
-         while (is_pair(x)) {
-            if (tr7_is_nil(y)) {
-               Error_0(sc, "not enough arguments");
-            }
-            else {
-               new_slot_in_env(sc, car(x), car(y));
-            }
-            x = cdr(x);
-            y = cdr(y);
+         z = closure_code(sc->code);
+         x = car(z);
+         switch(bind_list(sc, x, sc->args)) {
+         case BIND_LIST_OK:
+            break;
+         case BIND_LIST_MORE:
+            /* Error_0(sc,"too many arguments"); */
+            break;
+         case BIND_LIST_MISS:
+            Error_0(sc, "not enough arguments");
+         case BIND_LIST_BAD:
+            Error_1(sc, "bad parameter list: ", x);
          }
-         if (tr7_is_nil(x)) {
-          /*--
-           * if (!tr7_is_nil(y)) {
-           *   Error_0(sc,"too many arguments");
-           * }
-           */
-         }
-         else if (is_symbol(x))
-            new_slot_in_env(sc, x, y);
-         else {
-            Error_1(sc, "syntax error in closure: not a symbol:", x);
-         }
-         sc->code = cdr(closure_code(sc->code));
+         sc->code = cdr(z);
          sc->args = tr7_NIL;
          s_goto(sc, OP_BEGIN);
       }
@@ -3311,6 +3348,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
 
    case OP_LET0:               /* let */
    case OP_LET0REC:            /* letrec */
+   case OP_LET0VAL:            /* let-values */
       z = mk_environment(sc, sc->envir);
       x = sc->code;
       if (op == OP_LET0 && is_symbol(car(x))) {
@@ -3321,17 +3359,13 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       else {
          s_push(sc, OP_LET2, tr7_NIL, x, z);
       }
-      if (!is_binding_spec_ok(x, 0)) {
+      if (!is_binding_spec_ok(x, op == OP_LET0VAL)) {
          Error_1(sc, "Bad syntax of binding:", sc->code);
       }
       x = car(x);
       if (op == OP_LET0REC) {
          sc->envir = z;
-         y = x;
-         while (is_pair(y)) {
-            new_slot_in_env(sc, caar(y), tr7_NIL);
-            y = cdr(y);
-         }
+         predeclare_binding_rec(sc, x);
       }
       sc->code = x;
       sc->args = tr7_NIL;
@@ -3356,7 +3390,7 @@ let_start:
       y = sc->value;
       x = car(sc->code);
       while (!tr7_is_nil(y)) {
-         new_slot_in_env(sc, caar(x), car(y));
+         bind_letitem(sc, car(x), car(y));
          x = cdr(x);
          y = cdr(y);
       }
@@ -3385,8 +3419,9 @@ let_start:
 
    case OP_LET0AST:            /* let* */
    case OP_LET0ASTREC:         /* letrec* */
+   case OP_LET0ASTVAL:         /* let*-values */
       x = sc->code;
-      if (!is_binding_spec_ok(x, 0)) {
+      if (!is_binding_spec_ok(x, op == OP_LET0ASTVAL)) {
          Error_1(sc, "Bad syntax of binding:", sc->code);
       }
       if (tr7_is_nil(car(x))) {
@@ -3399,17 +3434,13 @@ let_start:
       s_push(sc, OP_LET1AST, cdr(x), y, z);
       if (op == OP_LET0ASTREC) {
          sc->envir = z;
-         while (is_pair(y)) {
-            if (is_pair(car(y)) && is_symbol(caar(y)))
-               new_slot_in_env(sc, caar(y), tr7_NIL);
-            y = cdr(y);
-         }
+         predeclare_binding_rec(sc, y);
       }
-      sc->code = cadaar(x);
+      sc->code = cadar(y);
       s_goto(sc, OP_EVAL);
 
    case OP_LET1AST:            /* let* (calculate parameters) */
-      new_slot_in_env(sc, caar(sc->code), sc->value);
+      bind_letitem(sc, car(sc->code), sc->value);
       sc->code = cdr(sc->code);
       if (is_pair(sc->code)) {  /* continue */
          s_save(sc, OP_LET1AST, sc->args, sc->code);
