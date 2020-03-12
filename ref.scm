@@ -183,7 +183,28 @@ x
                   ((x y) (list a b)))
           (list a b x y)))
 
+;;;; section 4.2.3
+
+(define x 0)
+(and (= x 0)
+     (begin (set! x 5)
+            (+ x 1)))
+
+(begin (display "4 plus 1 equals ")
+       (display (+ 4 1))
+       (display "\n"))
+
 ;;;; section 4.2.4
+
+(do ((vec (make-vector 5))
+     (i 0 (+ i 1)))
+    ((= i 5) vec)
+   (vector-set! vec i i))
+
+(let ((x '(1 3 5 7 9)))
+   (do ((x   x (cdr x))
+        (sum 0 (+ sum (car x))))
+       ((null? x) sum)))
 
 (let loop ((numbers '(3 -2 1 6 -5))
            (nonneg '())
@@ -228,6 +249,30 @@ x
 
 (head (tail (tail (stream-filter odd? integers))))
 
+(define count 0)
+(define p
+       (delay (begin (set! count (+ count 1))
+                     (if (> count x)
+                           count
+                           (force p)))))
+(define x 5)
+p
+(force p)
+p
+(begin (set! x 10)
+       (force p))
+
+(eqv? (delay 1) 1)
+(pair? (delay (cons 1 2)))
+
+;todo;bug;(+ (delay (* 3 7)) 13)
+(car (list (delay (* 3 7)) 13))
+
+(promise? x)
+(promise? p)
+(define q (make-promise 5))
+(promise? q)
+(force q)
 
 ;;;; section 6.2.6
 
@@ -251,5 +296,5 @@ x
 (> 1 1.0)
 (> 1.2 1.0)
 
-(gc-verbose #t)
-(gc)
+;(gc-verbose #t)
+;(gc)

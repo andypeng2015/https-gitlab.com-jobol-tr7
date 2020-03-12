@@ -12,7 +12,13 @@ extern "C" {
 #endif
 
 /* num, for generic arithmetic */
-   typedef struct num {
+   typedef enum tr7_num_type_ {
+      tr7_Integer,
+      tr7_Real,
+      tr7_Imaginary,
+      tr7_Complex
+   } tr7_num_type;
+   typedef struct num_ {
       char is_fixnum;
       union {
          long ivalue;
