@@ -3,7 +3,7 @@
 
 CC = gcc -fpic
 #CC = tcc -fPIC
-DEBUG=-g -Wall -Wextra -Wno-char-subscripts -Wno-switch -Wno-unused-parameter -Wunused-function
+DEBUG=-g -Wall -Wextra -Wno-char-subscripts -Wno-switch -Wno-unused-parameter -Wno-unused-function
 Osuf=o
 SOsuf=so
 LIBsuf=a
