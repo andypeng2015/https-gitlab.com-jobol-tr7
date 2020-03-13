@@ -128,6 +128,14 @@ extern "C" {
       tr7_t _env;
    };
 
+   /* guard */
+   struct tr7_guard {
+      tr7_head_t _head;
+      tr7_t _dump;
+      tr7_t _code; /* caution! NIL for reguard */
+      tr7_t _env; /* caution! used for reguard as dump */
+   };
+
    /* stack */
    struct tr7_stack {
       tr7_head_t _head; /* has op */
@@ -176,11 +184,14 @@ extern "C" {
       /* promise */
       struct tr7_promise _promise;
 
-      /* vector */
-      struct tr7_vector vector;
+      /* guard */
+      struct tr7_guard _guard;
+
+      /* stack */
+      struct tr7_stack _stack;
 
       /* vector */
-      struct tr7_stack _stack;
+      struct tr7_vector vector;
 
       /* linking */
       tr7_cell_t _next;

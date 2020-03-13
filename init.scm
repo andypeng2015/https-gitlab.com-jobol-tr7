@@ -719,4 +719,10 @@
                      (not (cond-eval (cadr condition)))))
             (else (error "cond-expand : unknown operator" (car condition)))))))
 
+;;=============================== new for tr7 ============================================
+;;;; section 6.11
+
+(define (with-exception-handler handler thunk)
+   (guard (obj (else (handler obj))) (thunk)))
+
 (gc-verbose #f)

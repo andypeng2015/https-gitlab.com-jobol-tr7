@@ -262,6 +262,13 @@ p
 (begin (set! x 10)
        (force p))
 
+;;;; section 4.2.7
+
+(guard (condition
+          ((assq 'a condition) => cdr)
+          ((assq 'b condition)))
+   (raise (list (cons 'a 42))))
+
 (eqv? (delay 1) 1)
 (pair? (delay (cons 1 2)))
 
@@ -296,5 +303,37 @@ p
 (> 1 1.0)
 (> 1.2 1.0)
 
+;;;; section 6.11
+
+(define (with-exception-handler handler thunk)
+   (guard (obj (else (handler obj))) (thunk)))
+
+(call-with-current-continuation
+   (lambda (k)
+      (with-exception-handler
+          (lambda (x)
+                (display "condition: ")
+                (write x)
+                (newline)
+                (k 'exception))
+          (lambda ()
+                (+ 1 (raise 'an-error))))))
+
+(with-exception-handler
+   (lambda (x)
+       (display "something went wrong\n"))
+   (lambda ()
+       (+ 1 (raise 'an-error))))
+
+(with-exception-handler
+   (lambda (con)
+       (cond
+          ((string? con)   (display con))
+          (else            (display "a warning has been issued\n")))
+       42)
+   (lambda ()
+       (+ (raise-continuable "should be a number\n") 23)))
+
+;(tracing 0)
 ;(gc-verbose #t)
 ;(gc)

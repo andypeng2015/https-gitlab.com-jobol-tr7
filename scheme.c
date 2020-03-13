@@ -211,24 +211,29 @@ static int is_ascii_name(const char *name, int *pc)
 
 enum scheme_types {
 
-   T_NONE = 0,
+   T_NONE,
 
-   T_STRING = 1,
-   T_SYMBOL = 2,
-   T_PORT = 3,
-   T_FOREIGN = 4,
-   T_CONTINUATION = 5,
+   /* size 2 */
+   T_STRING,
+   T_SYMBOL,
+   T_PORT,
+   T_FOREIGN,
+   T_CONTINUATION,
 
-   T_CLOSURE = 6,
-   T_MACRO = 7,
-   T_PROMISE = 8,
-   T_ENVIRONMENT = 9,
+   /* size 3 */
+   T_CLOSURE,
+   T_MACRO,
+   T_PROMISE,
+   T_ENVIRONMENT,
 
-   T_STACK = 10,
+   /* size 5 */
+   T_STACK,
 
-   T_VECTOR = 11,
+   /* size ... */
+   T_VECTOR,
 
-   T_LAST_SYSTEM_TYPE = 11
+   /* staging */
+   T_GUARD
 };
 
 #define TYPE_BITS        5
@@ -979,7 +984,7 @@ static const char *syntaxic_words[] = {
    /*   2 */ "if", "or",
    /*   3 */ "and", "let",
    /*   4 */ "case", "cond", "let*", "set!",
-   /*   5 */ "begin", "delay", "macro", "quote",
+   /*   5 */ "begin", "delay", "macro", "quote", "guard",
    /*   6 */ "define", "lambda", "letrec",
    /*   7 */ "letrec*",
    /*  10 */ "let-values",
@@ -1021,6 +1026,8 @@ static int syntaxnum(tr7_t p)
       }
    case 5:
       switch (s[2]) {
+      case 'a':
+         return OP_GUARD;       /* guard */
       case 'g':
          return OP_BEGIN;       /* begin */
       case 'l':
@@ -1522,7 +1529,6 @@ mark_cell:
 
    switch (celltype(c)) {
    default:
-   case T_NONE:
       /* should not happen! */
       /* ns of 0 */
       goto mark_next;
@@ -1543,6 +1549,10 @@ mark_cell:
    case T_PROMISE:
    case T_ENVIRONMENT:
       i = 2;
+      goto mark_cell_items;
+
+   case T_GUARD:
+      i = 3;
       goto mark_cell_items;
 
    case T_STACK:
@@ -1638,7 +1648,7 @@ static void gc(scheme * sc)
    while (i > 0) {
       ms = sc->segments[--i];
       nru32 = (ms->count + 31) >> 5; /* ((count + 31) / 32) */
-      memset(ms->marked, 0, nru32 << 2); /* nothing marked */   
+      memset(ms->marked, 0, nru32 << 2); /* nothing marked */
    }
 
    /* mark system globals */
@@ -2829,61 +2839,7 @@ static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, in
    return 0;
 }
 
-/* ========== Evaluation Cycle ========== */
-
-static int _Error_1(scheme * sc, const char *s, tr7_t a)
-{
-   const char *str = s;
-   tr7_t x, t;
-#if USE_ERROR_HOOK
-   tr7_t y;
-#endif
-
-#if SHOW_ERROR_LINE
-   char sbuf[STRBUFFSIZE];
-
-   /* make sure error is not in REPL */
-   if (sc->load_stack[sc->file_i].kind & port_file && sc->load_stack[sc->file_i].rep.stdio.file != stdin) {
-      int ln = sc->load_stack[sc->file_i].rep.stdio.curr_line;
-      const char *fname = sc->load_stack[sc->file_i].rep.stdio.filename;
-
-      /* should never happen */
-      if (!fname)
-         fname = "<unknown>";
-
-      /* we started from 0 */
-      ln++;
-      snprintf(sbuf, STRBUFFSIZE, "(%s : %i) %s", fname, ln, s);
-
-      str = (const char *) sbuf;
-   }
-#endif
-   t = mk_string(sc, str);
-
-#if USE_ERROR_HOOK
-   if (environment_get(sc->envir, sc->ERROR_HOOK, &x)) {
-      y = tr7_NIL;
-      if (!tr7_is_nil(a)) {
-         y = cons(sc, list2(sc, sc->QUOTE, a), y);
-      }
-      sc->code = cons3(sc, x, t, y);
-      sc->op = (int) OP_EVAL;
-      return 0;
-   }
-#endif
-
-   x = tr7_NIL;
-   if (!tr7_is_nil(a)) {
-      x = cons(sc, a, x);
-   }
-   sc->args = cons(sc, t, x);
-   sc->op = (int) OP_ERR0;
-   return 0;
-}
-
-#define Error_1(sc,s, a) return _Error_1(sc,s,a)
-#define _Error_0(sc,s)   _Error_1(sc,s,tr7_NIL)
-#define Error_0(sc,s)    return _Error_0(sc,s)
+/* ========== Evaluation Cycle: handling bindings ========== */
 
 static void new_frame_in_env(scheme * sc)
 {
@@ -2974,6 +2930,125 @@ static void bind_letitem(scheme * sc, tr7_t def, tr7_t value)
       new_slot_in_env(sc, item, value);
 }
 
+/* ========== Evaluation Cycle: handlign exceptions ========== */
+
+#define guard_dump(g) (tr7_cell_value(g)->_guard._dump)
+#define guard_code(g) (tr7_cell_value(g)->_guard._code)
+#define guard_env(g)  (tr7_cell_value(g)->_guard._env)
+
+static tr7_t _s_get_guard(scheme * sc, tr7_t dump)
+{
+   tr7_cell_t x;
+
+   /* skip stack until guard */
+   while (!tr7_is_nil(dump)) {
+      x = tr7_cell_value(dump);
+      if (tr7_head_flags(x->_flag) == T_STACK) {
+         dump = x->_stack._dump;
+      }
+      else if (tr7_is_nil(x->_guard._code)) {
+         dump = x->_guard._env;
+      }
+      else {
+         return dump;
+      }
+   }
+   return tr7_NIL;
+}
+
+static void _s_guard(scheme * sc, tr7_t code)
+{
+   tr7_cell_t x;
+
+   x = (tr7_cell_t)get_items(sc, 4, 0);
+   x->_guard._head = T_GUARD;
+   x->_guard._dump = sc->dump;
+   x->_guard._code = code;
+   x->_guard._env = sc->envir;
+   sc->dump = tr7_from_cell(x);
+}
+
+static void _s_reguard(scheme * sc, tr7_t guard)
+{
+   tr7_cell_t x, y;
+   tr7_t re;
+
+   x = (tr7_cell_t)get_items(sc, 4, 0);
+   x->_guard._head = T_GUARD;
+
+   /* what was the guard of previous */
+   y = tr7_cell_value(guard);
+   re = _s_get_guard(sc, guard_dump(y));
+
+   x->_guard._dump = sc->dump;
+   x->_guard._code = tr7_NIL;
+   if (tr7_is_nil(re)) {
+      x->_guard._env = tr7_NIL;
+   } else {
+      y = tr7_cell_value(re);
+      x->_guard._env = y->_guard._dump;
+   }
+   sc->dump = tr7_from_cell(x);
+}
+
+/* ========== Evaluation Cycle: handling errors ========== */
+
+static int _Error_1(scheme * sc, const char *s, tr7_t a)
+{
+   const char *str = s;
+   tr7_t x, t;
+#if USE_ERROR_HOOK
+   tr7_t y;
+#endif
+
+#if SHOW_ERROR_LINE
+   char sbuf[STRBUFFSIZE];
+
+   /* make sure error is not in REPL */
+   if (sc->load_stack[sc->file_i].kind & port_file && sc->load_stack[sc->file_i].rep.stdio.file != stdin) {
+      int ln = sc->load_stack[sc->file_i].rep.stdio.curr_line;
+      const char *fname = sc->load_stack[sc->file_i].rep.stdio.filename;
+
+      /* should never happen */
+      if (!fname)
+         fname = "<unknown>";
+
+      /* we started from 0 */
+      ln++;
+      snprintf(sbuf, STRBUFFSIZE, "(%s : %i) %s", fname, ln, s);
+
+      str = (const char *) sbuf;
+   }
+#endif
+   t = mk_string(sc, str);
+
+#if USE_ERROR_HOOK
+   if (environment_get(sc->envir, sc->ERROR_HOOK, &x)) {
+      y = tr7_NIL;
+      if (!tr7_is_nil(a)) {
+         y = cons(sc, list2(sc, sc->QUOTE, a), y);
+      }
+      sc->code = cons3(sc, x, t, y);
+      sc->op = (int) OP_EVAL;
+      return 0;
+   }
+#endif
+
+   x = tr7_NIL;
+   if (!tr7_is_nil(a)) {
+      x = cons(sc, a, x);
+   }
+   sc->args = cons(sc, t, x);
+   sc->op = (int) OP_ERR0;
+   return 0;
+}
+
+#define Error_1(sc,s, a) return _Error_1(sc,s,a)
+#define _Error_0(sc,s)   _Error_1(sc,s,tr7_NIL)
+#define Error_0(sc,s)    return _Error_0(sc,s)
+
+/* ========== Evaluation Cycle: handling stack ========== */
+
 /* Too small to turn into function */
 #define s_goto(sc,a) return ((sc->op = (int)(a)), 0)
 #define s_return(sc,a) return _s_return(sc,a)
@@ -2987,10 +3062,20 @@ static int _s_return(scheme * sc, tr7_t a)
 
    sc->value = a;
    d = sc->dump;
-   if (tr7_is_nil(d))
-      return 1; /* should stop */
 
+again:
+   /* should stop */
+   if (tr7_is_nil(d))
+      return 1;
+
+   /* skip guards */
    x = tr7_cell_value(d);
+   if (tr7_head_flags(x->_flag) == T_GUARD) {
+      d = x->_guard._dump;
+      goto again;
+   }
+
+   /* return in fact */
    sc->op = tr7_head_value(x->_stack._head);
    sc->args = x->_stack._args;
    sc->envir = x->_stack._env;
@@ -3025,6 +3110,8 @@ static void s_push(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code, 
    x->_stack._env = env;
    sc->dump = d;
 }
+
+/* ========== Evaluation Cycle ========== */
 
 static int opexe_0(scheme * sc, enum scheme_opcodes op)
 {
@@ -3276,7 +3363,6 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
 
       if (is_pair(car(sc->code))) {
          x = caar(sc->code);
-         /* sc->code = cons(sc, sc->LAMBDA, cons(sc, cdar(sc->code), cdr(sc->code))); */
          sc->code = cons3(sc, sc->LAMBDA, cdar(sc->code), cdr(sc->code));
       }
       else {
@@ -3300,6 +3386,39 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          x = cadr(sc->args);
       }
       s_retbool(environment_get(x, car(sc->args), &y));
+
+   case OP_GUARD:
+      x = sc->code;
+      if (!is_pair(x) || !is_pair(cdr(x)) || !is_pair(car(x)) || !is_symbol(caar(x)) || !is_pair(cdar(x)))
+         Error_1(sc, "invalid guard:", x);
+      _s_guard(sc, car(x));
+      sc->code = cadr(x);
+      s_goto(sc, OP_EVAL);
+
+   case OP_RAISE:
+   case OP_RAISECON:
+      z = sc->args;
+      z = car(z);
+      sc->value = z;
+      /* fallthrough */
+
+   case OP_RERAISE:
+      y = _s_get_guard(sc, sc->dump);
+      if (tr7_is_nil(y)) {
+         /* Error_1(sc, "unguarded raise:", sc->value); */
+         s_return(sc, sc->value);
+      }
+      sc->envir = mk_environment(sc, guard_env(y));
+      x = guard_code(y);
+      new_slot_in_env(sc, car(x), sc->value);
+      x = cdr(x);
+      _s_reguard(sc, y);
+      if (op != OP_RAISECON)
+         s_save(sc, OP_RERAISE, tr7_NIL, tr7_NIL);
+      s_save(sc, OP_COND1, sc->value, x);
+      sc->code = caar(x);
+      s_goto(sc, OP_EVAL);
+
 
    case OP_SET0:               /* set! */
       if (is_immutable(car(sc->code)))
@@ -3481,10 +3600,10 @@ let_start:
       else {
          x = sc->code = cdr(sc->code);
          if (tr7_is_nil(x)) {
-            s_return(sc, tr7_NIL);
+            s_return(sc, sc->args);
          }
          else {
-            s_save(sc, OP_COND1, tr7_NIL, x);
+            s_save(sc, OP_COND1, sc->args, x);
             sc->code = caar(x);
             s_goto(sc, OP_EVAL);
          }
