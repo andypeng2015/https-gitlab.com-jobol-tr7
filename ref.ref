@@ -95,6 +95,12 @@ tr7> #t
 tr7> q
 tr7> #t
 tr7> 5
+tr7> ()
+tr7> #t
+tr7> #f
+tr7> 1
+tr7> 2
+tr7> 3
 tr7> #f
 tr7> #t
 tr7> #f

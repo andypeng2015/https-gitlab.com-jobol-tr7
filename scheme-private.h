@@ -79,8 +79,8 @@ extern "C" {
 
 /* cons structure */
    struct tr7_pair {
-      tr7_t car;
       tr7_t cdr;
+      tr7_t car;
    };
 
    /* strings */
@@ -151,6 +151,12 @@ extern "C" {
       tr7_t items[];
    };
 
+   /* record */
+   struct tr7_record {
+      tr7_head_t head;
+      tr7_t items[];
+   };
+
 /* cell is an union of types */
    union tr7_cell {
 
@@ -192,6 +198,9 @@ extern "C" {
 
       /* vector */
       struct tr7_vector vector;
+
+      /* record */
+      struct tr7_record record;
 
       /* linking */
       tr7_cell_t _next;
@@ -253,6 +262,7 @@ extern "C" {
       tr7_t global_env;         /* tr7_t to global environment */
       tr7_t c_nest;             /* stack for nested calls from C */
       int foldcase;             /* should fold the case or no */
+      tr7_t types;              /* the recorded types */
 
 /* global pointers to special symbols */
       tr7_t LAMBDA;             /* tr7_t to syntax lambda */

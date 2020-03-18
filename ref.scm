@@ -282,6 +282,26 @@ p
 (promise? q)
 (force q)
 
+;;;; section 5.5
+
+; (tracing 1)
+
+(define-record-type <pare>
+   (kons x y)
+   pare?
+   (x kar set-kar!)
+   (y kdr))
+
+(pare? (kons 1 2))
+(pare? (cons 1 2))
+(kar (kons 1 2))
+(kdr (kons 1 2))
+(let ((k (kons 1 2)))
+   (set-kar! k 3)
+   (kar k))
+
+; (tracing 0)
+
 ;;;; section 6.2.6
 
 (= 1 2)

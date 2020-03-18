@@ -233,6 +233,7 @@ enum scheme_types {
    T_STACK,
 
    /* size ... */
+   T_RECORD,
    T_VECTOR
 };
 
@@ -272,6 +273,7 @@ static port *port_rep_from_file(scheme * sc, FILE *, int prop);
 static int basic_inchar(port * pt);
 static INLINE int is_one_of(char *s, int c);
 static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen);
+static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, int create);
 
 /*****************************************************************************/
 
@@ -988,7 +990,8 @@ static const char *syntaxic_words[] = {
    /*   6 */ "define", "lambda", "letrec",
    /*   7 */ "letrec*",
    /*  10 */ "let-values",
-   /*  11 */ "cons-stream", "let*-values"
+   /*  11 */ "cons-stream", "let*-values",
+   /*  18 */ "define-record-type"
 };
 
 static void init_syntaxs(scheme * sc)
@@ -1050,11 +1053,13 @@ static int syntaxnum(tr7_t p)
       return OP_LET0ASTREC;     /* letrec* */
    case 10:
       return OP_LET0VAL;        /* let-values */
-   default:
+   case 11:
       if (s[0] == 'c')
          return OP_C0STREAM;    /* cons-stream */
       else
          return OP_LET0ASTVAL;  /* let*-values */
+   default:
+      return OP_TYPDEF;         /* define-record-type */
    }
 }
 
@@ -1217,6 +1222,121 @@ static tr7_t mk_promise_value(scheme * sc, tr7_t value)
    cellproenv(x) = tr7_NIL;
    push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
+}
+
+/*****************************************************************************/
+#define RECORD_COUNT_WIDTH    5
+#define typeid(t)             tr7_int_value(t)
+#define typelength(t)         (tr7_int_value(t) & ((1 << RECORD_COUNT_WIDTH) - 1))
+#define typeindex(t)          (tr7_int_value(t) >> RECORD_COUNT_WIDTH)
+#define mk_typeid(idx,len)    (((idx) << RECORD_COUNT_WIDTH) | (len))
+#define typeofid(id)          tr7_from_int(id)
+
+#define cellrecordtype(c)     typeofid(tr7_head_uvalue((c)->record.head))
+#define cellrecordlength(c)   ((int)(tr7_head_uvalue((c)->record.head) & ((1 << RECORD_COUNT_WIDTH) - 1)))
+#define cellrecorditem(c,i)   ((c)->record.items[i])
+#define recordtype(t)         cellrecordtype(tr7_cell_value(t))
+#define recordlength(t)       cellrecordlength(tr7_cell_value(t))
+#define recorditem(t,i)       cellrecorditem(tr7_cell_value(t),i)
+
+INLINE int is_record(tr7_t p)
+{
+   return is_cell_type(p, T_RECORD);
+}
+
+static tr7_t mk_record(scheme * sc, tr7_t type, tr7_t init)
+{
+   tr7_t result;
+   int i;
+   int len;
+
+   len = typelength(type);
+   tr7_cell_t rec = (tr7_cell_t)get_items(sc, 1 + len, 0);
+   if (rec == NULL) {
+      return tr7_NIL;
+   }
+
+   /* Record it as a record so that gc understands it. */
+   rec->record.head = tr7_make_head(typeid(type), T_RECORD);
+   i = 0;
+   while (i < len) {
+      if (!is_pair(init)) {
+         return tr7_NIL;
+      }
+      rec->record.items[i++] = car(init);
+      init = cdr(init);
+   }
+
+   result = tr7_from_cell(rec);
+   push_recent_alloc(sc, result);
+   return result;
+}
+
+static int mk_type(scheme * sc, tr7_t spec)
+{
+   int i, len, order, sr;
+   tr7_t u, v, tid;
+   tr7_t x, y, z, zz;
+
+   sr = sc->recent_count;
+   x = spec;
+   if (!is_pair(x) || !is_pair(y = cdr(x)) || !is_pair(z = car(y)) || !is_symbol(x = car(x)) || !is_symbol(car(z)))
+      return 0;
+
+   zz = cdr(z);
+   while (is_pair(zz) && is_symbol(car(zz)))
+      zz = cdr(zz);
+   if (!tr7_is_nil(zz))
+      return 0;
+
+   zz = cdr(z);
+   z = car(z);
+   order = 1 + list_length(sc->types);
+   len = list_length(zz);
+   tid = typeofid(mk_typeid(order, len)); /* tid is the type */
+   sc->types = cons(sc, cons3(sc, tid, x, zz), sc->types);
+   sc->recent_count = sr;
+   environment_set(sc, sc->envir, z, mk_closure(sc, list2(sc, z, cons3(sc, mk_proc(sc, OP_TYPCON), tid, z)), sc->envir), 1);
+   sc->recent_count = sr;
+
+   y = cdr(y);
+   if (!is_pair(y) || !is_symbol(z = car(y)))
+      return 0;
+   environment_set(sc, sc->envir, z, mk_closure(sc, list2(sc, z, cons3(sc, mk_proc(sc, OP_TYPP), tid, z)), sc->envir), 1);
+   sc->recent_count = sr;
+
+   y = cdr(y);
+   if (list_length(y) != len)
+      return 0;
+
+   while (is_pair(y)) {
+      if (!is_pair(z = car(y)) || !is_symbol(u = car(z)))
+         return 0;
+      i = 0;
+      v = zz;
+      while(is_pair(v) && !tr7eq(car(v), u)) {
+         i++;
+         v = cdr(v);
+      }
+      if (tr7_is_nil(v))
+         return 0;
+
+      z = cdr(z);
+      if (!is_pair(z) || !is_symbol(u = car(z)))
+         return 0;
+      environment_set(sc, sc->envir, u, mk_closure(sc, list2(sc, u, cons4(sc, mk_proc(sc, OP_TYPACC), tid, tr7_from_int(i), u)), sc->envir), 1);
+      sc->recent_count = sr;
+
+      z = cdr(z);
+      if (is_pair(z)) {
+         if (!is_symbol(u = car(z)))
+            return 0;
+         environment_set(sc, sc->envir, u, mk_closure(sc, list2(sc, u, cons4(sc, mk_proc(sc, OP_TYPMOD), tid, tr7_from_int(i), u)), sc->envir), 1);
+         sc->recent_count = sr;
+      }
+      y = cdr(y);
+   }
+   return 1;
 }
 
 /*****************************************************************************/
@@ -1493,11 +1613,14 @@ mark_a:
    switch(tr7_kind(a)) {
    case TR7_KIND_PAIR:
       goto mark_pair;
+
    case TR7_KIND_CELL:
       goto mark_cell;
+
    case TR7_KIND_REAL:
       setmarked(sc, (tr7_item_t)tr7_real_value(a), NRITEMTYPE(double));
       goto mark_next;
+
    case TR7_KIND_SPECIAL:
    case TR7_KIND_EINT:
 #if defined(TR7_KIND_CHAR)
@@ -1561,6 +1684,10 @@ mark_cell:
 
    case T_VECTOR:
       i = cellvectorlength(c);
+      goto mark_cell_items;
+
+   case T_RECORD:
+      i = cellrecordlength(c);
       goto mark_cell_items;
    }
 
@@ -1654,6 +1781,7 @@ static void gc(scheme * sc)
    /* mark system globals */
    mark(sc, sc->oblist);
    mark(sc, sc->global_env);
+   mark(sc, sc->types);
 
    /* mark current registers */
    mark(sc, sc->args);
@@ -2680,6 +2808,9 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
    else if (is_continuation(l)) {
       p = "#<CONTINUATION>";
    }
+   else if (is_record(l)) {
+      p = "#<RECORD>";
+   }
    else {
       p = "#<ERROR>";
    }
@@ -3115,7 +3246,7 @@ static void s_push(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code, 
 
 static int opexe_0(scheme * sc, enum scheme_opcodes op)
 {
-   tr7_t x, y, z;
+   tr7_t x, y, z, zz;
 
    switch (op) {
    case OP_LOAD:               /* load */
@@ -3736,7 +3867,6 @@ case_found:
    case OP_PAPPLY:             /* apply */
       sc->code = car(sc->args);
       sc->args = list_star(sc, cdr(sc->args));
-      /*sc->args = cadr(sc->args); */
       s_goto(sc, OP_APPLY);
 
    case OP_PEVAL:              /* eval */
@@ -3750,6 +3880,50 @@ case_found:
       sc->code = car(sc->args);
       sc->args = cons(sc, mk_continuation(sc, sc->dump), tr7_NIL);
       s_goto(sc, OP_APPLY);
+
+   case OP_TYPDEF:             /* define-record-type */
+      x = sc->code;
+      if (!mk_type(sc, x))
+         Error_0(sc, "error type constructor");
+      s_return(sc, tr7_NIL);
+
+   case OP_TYPCON:             /* record-type (constructor TYPE VALUES...) */
+      x = sc->args;
+      if (!is_pair(x) || typelength(y = car(x)) != list_length(z = cdr(x))) {
+         Error_0(sc, "error type constructor");
+      }
+      x = mk_record(sc, y, z);
+      s_return(sc, x);
+
+   case OP_TYPP:               /* record-type (predicate TYPE TARGET) */
+      x = sc->args;
+      if (!is_pair(x) || !is_pair(y = cdr(x))) {
+         Error_0(sc, "error type predicat");
+      }
+      s_retbool(is_record(z = car(y)) && tr7eq(car(x), recordtype(z)));
+
+   case OP_TYPACC:             /* record-type (accessor TYPE INDEX TARGET) */
+      x = sc->args;
+      if (!is_pair(x) || !is_pair(y = cdr(x)) || !is_pair(z = cdr(y))
+       || !is_record(z = car(z)) || !tr7_is_int(y = car(y))) {
+         Error_0(sc, "error type accessor");
+      }
+      if (!tr7eq(car(x), recordtype(z))) {
+         Error_0(sc, "bad type");
+      }
+      s_return(sc, recorditem(z, tr7_int_value(y)));
+
+   case OP_TYPMOD:             /* record-type (modifier TYPE INDEX TARGET VALUE) */
+      x = sc->args;
+      if (!is_pair(x) || !is_pair(y = cdr(x)) || !is_pair(zz = cdr(y))
+       || !is_record(z = car(zz)) || !tr7_is_int(y = car(y))
+       || !is_pair(zz = cdr(zz))) {
+         Error_0(sc, "error type modifier");
+      }
+      if (!tr7eq(car(x), recordtype(z))) {
+         Error_0(sc, "bad type");
+      }
+      s_return(sc, recorditem(z, tr7_int_value(y)) = car(zz));
 
    default:
       snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
@@ -5217,6 +5391,7 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->c_nest = tr7_NIL;
 
    sc->foldcase = 0;
+   sc->types = tr7_NIL;
    sc->oblist = oblist_initial_value(sc, SYMBOL_DICTIONARY_SIZE);
    /* init global_env */
    sc->global_env = mk_environment(sc, tr7_NIL);
@@ -5283,6 +5458,7 @@ void scheme_deinit(scheme * sc)
 
    sc->oblist = tr7_NIL;
    sc->global_env = tr7_NIL;
+   sc->types = tr7_NIL;
    sc->dump = tr7_NIL;
    sc->dumpsave = tr7_NIL;
    sc->envir = tr7_NIL;
