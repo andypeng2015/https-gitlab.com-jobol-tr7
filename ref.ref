@@ -28,6 +28,7 @@ tr7> add4
 tr7> 10
 tr7> (3 4 5 6)
 tr7> (5 6)
+tr7> (hello 3 4 5 6)
 tr7> yes
 tr7> no
 tr7> 1

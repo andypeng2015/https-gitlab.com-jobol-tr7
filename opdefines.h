@@ -9,6 +9,7 @@
 #endif
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E0ARGS)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E1ARGS)
+    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E2ARGS)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_APPLY)
 #if USE_TRACING
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_REAL_APPLY)

@@ -226,24 +226,24 @@ enum scheme_types {
    T_PROMISE,
    T_ENVIRONMENT,
 
+   /* size 4 */
+   T_GUARD,
+
    /* size 5 */
    T_STACK,
 
    /* size ... */
-   T_VECTOR,
-
-   /* staging */
-   T_GUARD
+   T_VECTOR
 };
 
-#define TYPE_BITS        5
-#define T_MASKTYPE      31    /* 0000000000011111 */
-#define T_SYNTAX        32    /* 0000000000100000 */
-#define T_IMMUTABLE     64    /* 0000000001000000 */
+#define TYPE_BITS           5
+#define T_MASKTYPE         31    /* 0000000000011111 */
+#define T_SYNTAX           32    /* 0000000000100000 */
+#define T_IMMUTABLE        64    /* 0000000001000000 */
 
-#define T_MAX_MARKIDX      3
-#define T_SET_MARKIDX(x,v) (((x)&~(3<<7))|((v)<<7))
-#define T_GET_MARKIDX(x)   (((x)>>7)&3)
+#define T_MAX_MARKIDX       3
+#define T_SET_MARKIDX(x,v)  (((x)&~(3<<7))|((v)<<7))
+#define T_GET_MARKIDX(x)    (((x)>>7)&3)
 
 /*****************************************************************************/
 
@@ -1540,7 +1540,7 @@ mark_cell:
       i = 1;
       goto mark_cell_next;
 
-   case T_CONTINUATION: /* TODO check if i=0 works for continuations */
+   case T_CONTINUATION:
       i = 1;
       goto mark_cell_items;
 
@@ -3247,12 +3247,19 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          sc->args = tr7_NIL;
          s_goto(sc, OP_EVAL);
       }
-      else {                    /* end */
-         sc->args = reverse_in_place(tr7_NIL, sc->args);
-         sc->code = car(sc->args);
-         sc->args = cdr(sc->args);
-         s_goto(sc, OP_APPLY);
+      else if (!tr7_is_nil(sc->code)) {
+         s_save(sc, OP_E2ARGS, sc->args, cdr(sc->code));
+         sc->args = tr7_NIL;
+         s_goto(sc, OP_EVAL);
       }
+      sc->value = tr7_NIL;
+      /* fallthrough */
+
+   case OP_E2ARGS:             /* eval arguments, end */
+      x = reverse_in_place(sc->value, sc->args);
+      sc->code = car(x);
+      sc->args = cdr(x);
+      s_goto(sc, OP_APPLY);
 
 #if USE_TRACING
    case OP_TRACING:{

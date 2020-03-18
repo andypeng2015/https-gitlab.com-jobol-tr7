@@ -58,6 +58,7 @@ x
 
 ((lambda x x) 3 4 5 6)
 ((lambda (x y . z) z) 3 4 5 6)
+((lambda x (list 'hello . x)) 3 4 5 6)
 
 ;;;; section 4.1.5
 
