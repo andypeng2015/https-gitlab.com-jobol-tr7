@@ -102,17 +102,11 @@ extern "C" {
 /*****************************************************************************/
 /* defining tr7_t type */
 
-#define TYPE_TR7_ORIGIN  1
-#define TYPE_TR7_INTPTR  2      /* weak but goal at the end */
+   typedef struct tr7_pair    *tr7_pair_t;
+   typedef union  tr7_cell    *tr7_cell_t;
+   typedef double             *tr7_real_t;
 
-//#define TYPE_TR7 TYPE_TR7_ORIGIN
-#define TYPE_TR7 TYPE_TR7_INTPTR
-
-   typedef struct tr7_pair *tr7_pair_t;
-   typedef union  tr7_cell *tr7_cell_t;
-   typedef double          *tr7_real_t;
-
-#if TYPE_TR7 == TYPE_TR7_INTPTR
+#if 1
    typedef intptr_t tr7_t;
 #else
    typedef tr7_cell_t tr7_t;
@@ -133,7 +127,7 @@ extern "C" {
 #define TR7_KIND_EINT      0x03 /* even integers */
 #define TR7_KIND_REAL      0x04 /* real */
 #define TR7_KIND_CHAR      0x05 /* char (optional, if not defined becomes VSP4)*/
-#define TR7_KIND_RESERVED  0x06 /* ? */
+#define TR7_KIND_RESERVED  0x06 /* reserved */
 #define TR7_KIND_OINT      0x07 /* odd integers */
 
 #define tr7_kind(t)       (p2i(t) & TR7_MASK_KIND)
