@@ -239,8 +239,7 @@ enum scheme_types {
 
 #define TYPE_BITS           5
 #define T_MASKTYPE         31    /* 0000000000011111 */
-#define T_SYNTAX           32    /* 0000000000100000 */
-#define T_IMMUTABLE        64    /* 0000000001000000 */
+#define T_IMMUTABLE        32    /* 0000000000100000 */
 
 #define T_MAX_MARKIDX       3
 #define T_SET_MARKIDX(x,v)  (((x)&~(3<<7))|((v)<<7))
@@ -273,6 +272,7 @@ static port *port_rep_from_file(scheme * sc, FILE *, int prop);
 static int basic_inchar(port * pt);
 static INLINE int is_one_of(char *s, int c);
 static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, int create);
+static const char *keywordname(tr7_t x);
 
 /*****************************************************************************/
 
@@ -2689,6 +2689,10 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
       p = sc->strbuff;
       snprintf(p, STRBUFFSIZE, "#<%s PROCEDURE %ld>", procname(l), (long)procnum(l));
    }
+   else if (tr7_is_keyword(l)) {
+      p = sc->strbuff;
+      snprintf(p, STRBUFFSIZE, "#<%s KEYWORD %d>", keywordname(l), (int)tr7_keyword_value(l));
+   }
    else if (is_macro(l)) {
       p = "#<MACRO>";
    }
@@ -3366,14 +3370,15 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       /* fallthrough */
 
    case OP_E0ARGS:             /* eval arguments */
-      if (tr7_is_keyword(sc->value)) {
+      x = sc->value;
+      if (tr7_is_keyword(x)) {
          sc->code = cdr(sc->code);
          s_goto(sc, tr7_keyword_value(sc->value));
       }
-      if (is_macro(sc->value)) {        /* macro expansion */
+      if (is_macro(x)) {        /* macro expansion */
          s_save(sc, OP_DOMACRO, tr7_NIL, tr7_NIL);
          sc->args = cons(sc, sc->code, tr7_NIL);
-         sc->code = sc->value;
+         sc->code = x;
          s_goto(sc, OP_APPLY);
       }
       sc->code = cdr(sc->code);
@@ -4970,24 +4975,19 @@ static int opexe_5(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_RDQUOTE:
-      /*s_return(sc, cons(sc, sc->QUOTE, cons(sc, sc->value, tr7_NIL)));*/
       s_return(sc, list2(sc, sc->QUOTE, sc->value));
 
    case OP_RDQQUOTE:
-      /*s_return(sc, cons(sc, sc->QQUOTE, cons(sc, sc->value, tr7_NIL)));*/
       s_return(sc, list2(sc, sc->QQUOTE, sc->value));
 
    case OP_RDQQUOTEVEC:
-      /*s_return(sc, cons(sc, get_symbol(sc, "apply"), cons(sc, get_symbol(sc, "vector"), cons(sc, cons(sc, sc->QQUOTE, cons(sc, sc->value, tr7_NIL)), tr7_NIL))));*/
       s_return(sc, list3(sc, get_symbol(sc, "apply"), get_symbol(sc, "vector"),
             list2(sc, sc->QQUOTE, sc->value)));
 
    case OP_RDUNQUOTE:
-      /*s_return(sc, cons(sc, sc->UNQUOTE, cons(sc, sc->value, tr7_NIL)));*/
       s_return(sc, list2(sc, sc->UNQUOTE, sc->value));
 
    case OP_RDUQTSP:
-      /*s_return(sc, cons(sc, sc->UNQUOTESP, cons(sc, sc->value, tr7_NIL)));*/
       s_return(sc, list2(sc, sc->UNQUOTESP, sc->value));
 
    case OP_RDVEC:
@@ -5141,43 +5141,63 @@ static const char *procname(tr7_t x)
    return name;
 }
 
-static void assign_proc(scheme * sc, enum scheme_opcodes op, char *name)
+static void init_procs(scheme * sc)
 {
    tr7_t x, y;
+   int i;
 
-   x = get_symbol(sc, name);
-   y = mk_proc(sc, op);
-   new_slot_in_env(sc, x, y);
+   i = sizeof(dispatch_table) / sizeof(dispatch_table[0]);
+   while (i) {
+      i--;
+      if (dispatch_table[i].name != 0) {
+         x = get_symbol(sc, dispatch_table[i].name);
+         y = mk_proc(sc, i);
+         new_slot_in_env(sc, x, y);
+      }
+   }
 }
 
 /*****************************************************************************/
 
 struct {
-   int num;
    const char *name;
+   int num;
 } keywords[] = {
-   { OP_IF0, "if" },
-   { OP_OR0, "or" },
-   { OP_AND0, "and" },
-   { OP_LET0, "let" },
-   { OP_CASE0, "case" },
-   { OP_COND0, "cond" },
-   { OP_LET0AST, "let*" },
-   { OP_SET0, "set!" },
-   { OP_GUARD, "guard" },
-   { OP_BEGIN, "begin" },
-   { OP_DELAY, "delay" },
-   { OP_MACRO0, "macro" },
-   { OP_QUOTE, "quote" },
-   { OP_DEF0, "define" },
-   { OP_LAMBDA, "lambda" },
-   { OP_LET0REC, "letrec" },
-   { OP_LET0ASTREC, "letrec*" },
-   { OP_LET0VAL, "let-values" },
-   { OP_C0STREAM, "cons-stream" },
-   { OP_LET0ASTVAL, "let*-values" },
-   { OP_TYPDEF, "define-record-type" }
+   { "and",                OP_AND0 },
+   { "begin",              OP_BEGIN },
+   { "case",               OP_CASE0 },
+   { "cond",               OP_COND0 },
+   { "cons-stream",        OP_C0STREAM },
+   { "define",             OP_DEF0 },
+   { "define-record-type", OP_TYPDEF },
+   { "delay",              OP_DELAY },
+   { "guard",              OP_GUARD },
+   { "if",                 OP_IF0 },
+   { "lambda",             OP_LAMBDA },
+   { "let",                OP_LET0 },
+   { "let*",               OP_LET0AST },
+   { "let*-values",        OP_LET0ASTVAL },
+   { "let-values",         OP_LET0VAL },
+   { "letrec",             OP_LET0REC },
+   { "letrec*",            OP_LET0ASTREC },
+   { "macro",              OP_MACRO0 },
+   { "or",                 OP_OR0 },
+   { "quote",              OP_QUOTE },
+   { "set!",               OP_SET0 }
 };
+
+static const char *keywordname(tr7_t x)
+{
+   int i;
+
+   i = (int)(sizeof keywords / sizeof *keywords);
+   while (i) {
+      i--;
+      if (keywords[i].num == tr7_keyword_value(x))
+         return keywords[i].name;
+   }
+   return "ILLEGAL!";
+}
 
 static void init_keywords(scheme * sc)
 {
@@ -5306,7 +5326,6 @@ int scheme_init(scheme * sc)
 
 int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
 {
-   int i, n = sizeof(dispatch_table) / sizeof(dispatch_table[0]);
    tr7_t x;
 
    /* init sink */
@@ -5359,12 +5378,7 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    new_slot_in_env(sc, x, tr7_TRUE); /* should really else be #t ? */
 
    init_keywords(sc);
-
-   for (i = 0; i < n; i++) {
-      if (dispatch_table[i].name != 0) {
-         assign_proc(sc, (enum scheme_opcodes) i, dispatch_table[i].name);
-      }
-   }
+   init_procs(sc);
 
    /* initialization of global pointers to special symbols */
    sc->LAMBDA = get_symbol(sc, "lambda");

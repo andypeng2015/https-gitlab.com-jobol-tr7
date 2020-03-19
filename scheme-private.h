@@ -133,7 +133,7 @@ extern "C" {
       tr7_head_t _head;
       tr7_t _dump;
       tr7_t _code; /* caution! NIL for reguard */
-      tr7_t _env; /* caution! used for reguard as dump */
+      tr7_t _env;  /* caution! used for reguard as dump */
    };
 
    /* stack */
