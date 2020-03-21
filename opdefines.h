@@ -4,15 +4,11 @@
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_READ_INTERNAL)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_VALUEPRINT)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_EVAL)
-#if USE_TRACING
-    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_REAL_EVAL)
-#endif
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E0ARGS)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E1ARGS)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E2ARGS)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_APPLY)
 #if USE_TRACING
-    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_REAL_APPLY)
     _OP_DEF(opexe_0, "tracing", 1, 1, TST_NATURAL, OP_TRACING)
 #endif
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_DOMACRO)
@@ -152,7 +148,6 @@
     _OP_DEF(opexe_4, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
     _OP_DEF(opexe_4, "newline", 0, 1, TST_OUTPORT, OP_NEWLINE)
     _OP_DEF(opexe_4, "error", 1, INF_ARG, TST_NONE, OP_ERR0)
-    _OP_DEF(opexe_4, 0, 0, 0, 0, OP_ERR1)
     _OP_DEF(opexe_4, "reverse", 1, 1, TST_LIST, OP_REVERSE)
     _OP_DEF(opexe_4, "list*", 1, INF_ARG, TST_NONE, OP_LIST_STAR)
     _OP_DEF(opexe_4, "append", 0, INF_ARG, TST_NONE, OP_APPEND)
@@ -189,9 +184,6 @@
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDUNQUOTE)
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDUQTSP)
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDVEC)
-    _OP_DEF(opexe_5, 0, 0, 0, 0, OP_P0LIST)
-    _OP_DEF(opexe_5, 0, 0, 0, 0, OP_P1LIST)
-    _OP_DEF(opexe_5, 0, 0, 0, 0, OP_PVECFROM)
     _OP_DEF(opexe_6, "length", 1, 1, TST_LIST, OP_LIST_LENGTH)
     _OP_DEF(opexe_6, "assq", 2, 2, TST_NONE, OP_ASSQ)
     _OP_DEF(opexe_6, "get-closure-code", 1, 1, TST_NONE, OP_GET_CLOSURE)

@@ -272,7 +272,6 @@ static void gc(scheme * sc);
 static port *port_rep_from_file(scheme * sc, FILE *, int prop);
 static int basic_inchar(port * pt);
 static INLINE int is_one_of(char *s, int c);
-static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen);
 static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, int create);
 
 /*****************************************************************************/
@@ -2642,16 +2641,6 @@ static void printslashstring(scheme * sc, char *p, int len)
 }
 
 
-/* print atoms */
-static void printatom(scheme * sc, tr7_t l, int f)
-{
-   char *p;
-   int len;
-   atom2str(sc, l, f, &p, &len);
-   putchars(sc, p, len);
-}
-
-
 /* Uses internal buffer unless string tr7_t is already available */
 static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
 {
@@ -2816,6 +2805,127 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
    }
    *pp = p;
    *plen = strlen(p);
+}
+
+/* print atoms */
+static void printatom(scheme * sc, tr7_t l, int f)
+{
+   char *p;
+   int len;
+   atom2str(sc, l, f, &p, &len);
+   putchars(sc, p, len);
+}
+
+static void print_item(scheme * sc, tr7_t item)
+{
+#define STACKSIZE 8
+   tr7_t stack[STACKSIZE];
+   int top, i, idxs[STACKSIZE], n;
+
+   top = 0;
+   for(;;) {
+      /* loop print item */
+      for(;;) {
+         if (is_vector(item)) {
+            if (!vectorlength(item)) {
+               putstr(sc, "#()");
+               break;
+            }
+            else if (top == STACKSIZE) {
+               print_item(sc, item);
+               break;
+            }
+            else {
+               putstr(sc, "#(");
+               idxs[top] = 1;
+               stack[top] = item;
+               top++;
+               item = vector_elem(item, 0);
+            }
+         }
+         else if (is_environment(item)) {
+            putstr(sc, "#<ENVIRONMENT>");
+            break;
+         }
+         else if (!is_pair(item)) {
+            printatom(sc, item, sc->print_flag);
+            break;
+         }
+         else if (tr7eq(car(item), sc->QUOTE)
+                  && ok_abbrev(cdr(item))) {
+            putstr(sc, "'");
+            item = cadr(item);
+         }
+         else if (tr7eq(car(item), sc->QQUOTE)
+                  && ok_abbrev(cdr(item))) {
+            putstr(sc, "`");
+            item = cadr(item);
+         }
+         else if (tr7eq(car(item), sc->UNQUOTE)
+                  && ok_abbrev(cdr(item))) {
+            putstr(sc, ",");
+            item = cadr(item);
+         }
+         else if (tr7eq(car(item), sc->UNQUOTESP)
+                  && ok_abbrev(cdr(item))) {
+            putstr(sc, ",@");
+            item = cadr(item);
+         }
+         else {
+            if (top == STACKSIZE) {
+               print_item(sc, item);
+               break;
+            }
+            else {
+               putstr(sc, "(");
+               idxs[top] = 0;
+               stack[top] = cdr(item);
+               top++;
+               item = car(item);
+            }
+         }
+      }
+
+      /* loop search next item */
+      for (;;) {
+         if (top == 0) {
+            return;
+         }
+         n = top - 1;
+         i = idxs[n];
+         item = stack[n];
+         if (i) {
+            if (i >= vectorlength(item)) {
+               putstr(sc, ")");
+               top = n;
+            }
+            else {
+               idxs[n] = i + 1;
+               putstr(sc, " ");
+               item = vector_elem(item, i);
+               break;
+            }
+         }
+         else {
+            if (tr7_is_nil(item)) {
+               putstr(sc, ")");
+               top = n;
+            }
+            else if (is_pair(item)) {
+               stack[n] = cdr(item);
+               putstr(sc, " ");
+               item = car(item);
+               break;
+            }
+            else {
+               putstr(sc, " . ");
+               stack[n] = tr7_NIL;
+               break;
+            }
+         }
+      }
+   }
+#undef STACKSIZE
 }
 
 /* ========== Routines for Evaluation Cycle ========== */
@@ -3314,24 +3424,16 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       }
       if (file_interactive(sc)) {
          sc->print_flag = 1;
-         sc->args = sc->value;
-         s_goto(sc, OP_P0LIST);
+         print_item(sc, sc->value);
       }
-      else {
-         s_return(sc, sc->value);
-      }
+      s_return(sc, sc->value);
 
    case OP_EVAL:               /* main part of evaluation */
 #if USE_TRACING
       if (sc->tracing) {
-         /*s_save(sc,OP_VALUEPRINT,tr7_NIL,tr7_NIL); */
-         s_save(sc, OP_REAL_EVAL, sc->args, sc->code);
-         sc->args = sc->code;
          putstr(sc, "\nEval: ");
-         s_goto(sc, OP_P0LIST);
+         print_item(sc, sc->code);
       }
-      /* fall through */
-   case OP_REAL_EVAL:
 #endif
       if (is_symbol(sc->code)) {        /* symbol */
          if (environment_get(sc->envir, sc->code, &x)) {
@@ -3403,14 +3505,10 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
    case OP_APPLY:              /* apply 'code' to 'args' */
 #if USE_TRACING
       if (sc->tracing) {
-         s_save(sc, OP_REAL_APPLY, sc->args, sc->code);
          sc->print_flag = 1;
-         /*  sc->args=cons(sc,sc->code,sc->args); */
          putstr(sc, "\nApply to: ");
-         s_goto(sc, OP_P0LIST);
+         print_item(sc, sc->args);
       }
-      /* fall through */
-   case OP_REAL_APPLY:
 #endif
       if (is_proc(sc->code)) {
          s_goto(sc, procnum(sc->code)); /* PROCEDURE */
@@ -4540,7 +4638,7 @@ compare:
 
 static int opexe_4(scheme * sc, enum scheme_opcodes op)
 {
-   tr7_t x, y;
+   tr7_t x, y, z;
 
    switch (op) {
    case OP_PROMISEP:           /* promise? */
@@ -4573,21 +4671,22 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
    case OP_WRITE:              /* write */
    case OP_DISPLAY:            /* display */
    case OP_WRITE_CHAR:         /* write-char */
-      if (is_pair(cdr(sc->args))) {
-         if (!tr7eq(cadr(sc->args), sc->outport)) {
-            x = cons(sc, sc->outport, tr7_NIL);
-            s_save(sc, OP_SET_OUTPORT, x, tr7_NIL);
-            sc->outport = cadr(sc->args);
-         }
-      }
-      sc->args = car(sc->args);
       if (op == OP_WRITE) {
          sc->print_flag = 1;
       }
       else {
          sc->print_flag = 0;
       }
-      s_goto(sc, OP_P0LIST);
+      x = sc->args;
+      if (!is_pair(z = cdr(x)) || tr7eq((z = car(z)), (y = sc->outport))) {
+         print_item(sc, car(x));
+      }
+      else {
+         sc->outport = z;
+         print_item(sc, car(x));
+         sc->outport = y;
+      }
+      s_return(sc, tr7_TRUE);
 
    case OP_NEWLINE:            /* newline */
       if (is_pair(sc->args)) {
@@ -4609,25 +4708,17 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
       putstr(sc, "Error: ");
       putstr(sc, strvalue(car(sc->args)));
       sc->args = cdr(sc->args);
-      s_goto(sc, OP_ERR1);
-
-   case OP_ERR1:               /* error */
-      putstr(sc, " ");
-      if (!tr7_is_nil(sc->args)) {
-         s_save(sc, OP_ERR1, cdr(sc->args), tr7_NIL);
-         sc->args = car(sc->args);
+      while (!tr7_is_nil(sc->args)) {
          sc->print_flag = 1;
-         s_goto(sc, OP_P0LIST);
+         putstr(sc, " ");
+         print_item(sc, car(sc->args));
+         sc->args = cdr(sc->args);
       }
-      else {
-         putstr(sc, "\n");
-         if (sc->interactive_repl) {
-            s_goto(sc, OP_T0LVL);
-         }
-         else {
-            return 1;
-         }
+      putstr(sc, "\n");
+      if (sc->interactive_repl) {
+         s_goto(sc, OP_T0LVL);
       }
+      return 1;
 
    case OP_REVERSE:            /* reverse */
       s_return(sc, reverse(sc, car(sc->args)));
@@ -5002,91 +5093,6 @@ static int opexe_5(scheme * sc, enum scheme_opcodes op)
          s_goto(sc,OP_APPLY); */
       sc->args = sc->value;
       s_goto(sc, OP_VECTOR);
-
-      /* ========== printing part ========== */
-   case OP_P0LIST:
-      if (is_vector(sc->args)) {
-         putstr(sc, "#(");
-         sc->args = cons(sc, sc->args, mk_integer(sc, 0));
-         s_goto(sc, OP_PVECFROM);
-      }
-      else if (is_environment(sc->args)) {
-         putstr(sc, "#<ENVIRONMENT>");
-         s_return(sc, tr7_TRUE);
-      }
-      else if (!is_pair(sc->args)) {
-         printatom(sc, sc->args, sc->print_flag);
-         s_return(sc, tr7_TRUE);
-      }
-      else if (tr7eq(car(sc->args), sc->QUOTE)
-               && ok_abbrev(cdr(sc->args))) {
-         putstr(sc, "'");
-         sc->args = cadr(sc->args);
-         s_goto(sc, OP_P0LIST);
-      }
-      else if (tr7eq(car(sc->args), sc->QQUOTE)
-               && ok_abbrev(cdr(sc->args))) {
-         putstr(sc, "`");
-         sc->args = cadr(sc->args);
-         s_goto(sc, OP_P0LIST);
-      }
-      else if (tr7eq(car(sc->args), sc->UNQUOTE)
-               && ok_abbrev(cdr(sc->args))) {
-         putstr(sc, ",");
-         sc->args = cadr(sc->args);
-         s_goto(sc, OP_P0LIST);
-      }
-      else if (tr7eq(car(sc->args), sc->UNQUOTESP)
-               && ok_abbrev(cdr(sc->args))) {
-         putstr(sc, ",@");
-         sc->args = cadr(sc->args);
-         s_goto(sc, OP_P0LIST);
-      }
-      else {
-         putstr(sc, "(");
-         s_save(sc, OP_P1LIST, cdr(sc->args), tr7_NIL);
-         sc->args = car(sc->args);
-         s_goto(sc, OP_P0LIST);
-      }
-
-   case OP_P1LIST:
-      if (is_pair(sc->args)) {
-         s_save(sc, OP_P1LIST, cdr(sc->args), tr7_NIL);
-         putstr(sc, " ");
-         sc->args = car(sc->args);
-         s_goto(sc, OP_P0LIST);
-      }
-      else if (is_vector(sc->args)) {
-         s_save(sc, OP_P1LIST, tr7_NIL, tr7_NIL);
-         putstr(sc, " . ");
-         s_goto(sc, OP_P0LIST);
-      }
-      else {
-         if (!tr7_is_nil(sc->args)) {
-            putstr(sc, " . ");
-            printatom(sc, sc->args, sc->print_flag);
-         }
-         putstr(sc, ")");
-         s_return(sc, tr7_TRUE);
-      }
-   case OP_PVECFROM:{
-         int i = ivalue(cdr(sc->args));
-         tr7_t vec = car(sc->args);
-         int len = vectorlength(vec);
-         if (i == len) {
-            putstr(sc, ")");
-            s_return(sc, tr7_TRUE);
-         }
-         else {
-            tr7_t elem = vector_elem(vec, i);
-            cdr(sc->args) = mk_integer(sc, i + 1);
-            s_save(sc, OP_PVECFROM, sc->args, tr7_NIL);
-            sc->args = elem;
-            if (i > 0)
-               putstr(sc, " ");
-            s_goto(sc, OP_P0LIST);
-         }
-      }
 
    default:
       snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
