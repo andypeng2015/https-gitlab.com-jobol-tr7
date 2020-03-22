@@ -3451,7 +3451,6 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          }
          else {                 /* first, eval top element and eval arguments */
             s_save(sc, OP_E0ARGS, tr7_NIL, sc->code);
-            /* If no macros => s_save(sc,OP_E1ARGS, tr7_NIL, cdr(sc->code)); */
             sc->code = x;
             s_goto(sc, OP_EVAL);
          }
@@ -3467,10 +3466,8 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          sc->code = sc->value;
          s_goto(sc, OP_APPLY);
       }
-      else {
-         sc->code = cdr(sc->code);
-         s_goto(sc, OP_E1ARGS);
-      }
+      sc->code = cdr(sc->code);
+      /* fallthrough */
 
    case OP_E1ARGS:             /* eval arguments */
       sc->args = cons(sc, sc->value, sc->args);
@@ -3492,15 +3489,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       x = reverse_in_place(sc->value, sc->args);
       sc->code = car(x);
       sc->args = cdr(x);
-      s_goto(sc, OP_APPLY);
-
-#if USE_TRACING
-   case OP_TRACING:{
-         int tr = sc->tracing;
-         sc->tracing = ivalue(car(sc->args));
-         s_return(sc, mk_integer(sc, tr));
-      }
-#endif
+      /* fallthrough */
 
    case OP_APPLY:              /* apply 'code' to 'args' */
 #if USE_TRACING
@@ -3547,6 +3536,14 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       else {
          Error_0(sc, "illegal function");
       }
+
+#if USE_TRACING
+   case OP_TRACING:{
+         int tr = sc->tracing;
+         sc->tracing = ivalue(car(sc->args));
+         s_return(sc, mk_integer(sc, tr));
+      }
+#endif
 
    case OP_DOMACRO:            /* do macro */
       sc->code = sc->value;
