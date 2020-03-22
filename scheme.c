@@ -963,106 +963,6 @@ tr7_t mk_environment(scheme * sc, tr7_t lower)
 }
 
 /*****************************************************************************/
-INLINE int is_syntax(tr7_t p)
-{
-   return tr7_is_cell(p) && (typeflag(p) & T_SYNTAX);
-}
-
-INLINE char *syntaxname(tr7_t p)
-{
-   return symname(p);
-}
-
-static void assign_syntax(scheme * sc, const char *name)
-{
-   tr7_t x;
-
-   x = get_symbol(sc, name);
-   typeflag(x) |= T_SYNTAX;
-}
-
-static const char *syntaxic_words[] = {
-   /*   2 */ "if", "or",
-   /*   3 */ "and", "let",
-   /*   4 */ "case", "cond", "let*", "set!",
-   /*   5 */ "begin", "delay", "macro", "quote", "guard",
-   /*   6 */ "define", "lambda", "letrec",
-   /*   7 */ "letrec*",
-   /*  10 */ "let-values",
-   /*  11 */ "cons-stream", "let*-values",
-   /*  18 */ "define-record-type"
-};
-
-static void init_syntaxs(scheme * sc)
-{
-   int i = (int)(sizeof syntaxic_words / sizeof *syntaxic_words);
-   while (i)
-      assign_syntax(sc, syntaxic_words[--i]);
-}
-
-/* Hard-coded for the given keywords. Remember to rewrite if more are added! */
-static int syntaxnum(tr7_t p)
-{
-   const char *s = symvalue(p);
-   switch (symlength(p)) {
-   case 2:
-      if (s[0] == 'i')
-         return OP_IF0;         /* if */
-      else
-         return OP_OR0;         /* or */
-   case 3:
-      if (s[0] == 'a')
-         return OP_AND0;        /* and */
-      else
-         return OP_LET0;        /* let */
-   case 4:
-      switch (s[3]) {
-      case 'e':
-         return OP_CASE0;       /* case */
-      case 'd':
-         return OP_COND0;       /* cond */
-      case '*':
-         return OP_LET0AST;     /* let* */
-      default:
-         return OP_SET0;        /* set! */
-      }
-   case 5:
-      switch (s[2]) {
-      case 'a':
-         return OP_GUARD;       /* guard */
-      case 'g':
-         return OP_BEGIN;       /* begin */
-      case 'l':
-         return OP_DELAY;       /* delay */
-      case 'c':
-         return OP_MACRO0;      /* macro */
-      default:
-         return OP_QUOTE;       /* quote */
-      }
-   case 6:
-      switch (s[2]) {
-      case 'f':
-         return OP_DEF0;        /* define */
-      case 'm':
-         return OP_LAMBDA;      /* lambda */
-      default:
-         return OP_LET0REC;     /* letrec */
-      }
-   case 7:
-      return OP_LET0ASTREC;     /* letrec* */
-   case 10:
-      return OP_LET0VAL;        /* let-values */
-   case 11:
-      if (s[0] == 'c')
-         return OP_C0STREAM;    /* cons-stream */
-      else
-         return OP_LET0ASTVAL;  /* let*-values */
-   default:
-      return OP_TYPDEF;         /* define-record-type */
-   }
-}
-
-/*****************************************************************************/
 
 #define procnum(t)       ((enum scheme_opcodes)tr7_proc_value(t))
 
@@ -1849,14 +1749,22 @@ static void gc(scheme * sc)
    }
 
    if (sc->gc_verbose) {
+#if 1
       char msg[80];
-      snprintf(msg, 80, "done: %ld items were recovered (%ld), %ld free now (%ld/%ld).\n",
+      snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld).\n",
+                (sc->free_items - prev),
+                (long)((sizeof(union tr7_item))*(sc->free_items - prev))
+          );
+#else
+      char msg[120];
+      snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld), %ld free now (%ld/%ld).\n",
                 (sc->free_items - prev),
                 (long)((sizeof(union tr7_item))*(sc->free_items - prev)),
                 sc->free_items,
                 (long)(sc->free_items * (long)sizeof(union tr7_item)),
                 (long)(sc->segment_count * (long)sizeof(union tr7_item) * ITEM_SEGSIZE)
           );
+#endif
       putstr(sc, msg);
    }
 }
@@ -3435,31 +3343,33 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
          print_item(sc, sc->code);
       }
 #endif
-      if (is_symbol(sc->code)) {        /* symbol */
-         if (environment_get(sc->envir, sc->code, &x)) {
+      x = sc->code;
+      if (!is_pair(x)) {
+         if (!is_symbol(x)) {
             s_return(sc, x);
          }
-         else {
-            Error_1(sc, "eval: unbound variable:", sc->code);
+         /* symbol */
+         if (environment_get(sc->envir, x, &y)) {
+            s_return(sc, y);
          }
+         Error_1(sc, "eval: unbound variable:", x);
       }
-      else if (is_pair(sc->code)) {
-         x = car(sc->code);
-         if (is_syntax(x)) {    /* SYNTAX */
-            sc->code = cdr(sc->code);
-            s_goto(sc, syntaxnum(x));
-         }
-         else {                 /* first, eval top element and eval arguments */
-            s_save(sc, OP_E0ARGS, tr7_NIL, sc->code);
-            sc->code = x;
-            s_goto(sc, OP_EVAL);
-         }
+      /* pair */
+      x = car(x);
+      if (!(is_symbol(x) && environment_get(sc->envir, x, &y))) {
+         s_save(sc, OP_E0ARGS, tr7_NIL, sc->code);
+         sc->code = x;
+         s_goto(sc, OP_EVAL);
       }
-      else {
-         s_return(sc, sc->code);
-      }
+      sc->value = y;
+      sc->args = tr7_NIL;
+      /* fallthrough */
 
    case OP_E0ARGS:             /* eval arguments */
+      if (tr7_is_keyword(sc->value)) {
+         sc->code = cdr(sc->code);
+         s_goto(sc, tr7_keyword_value(sc->value));
+      }
       if (is_macro(sc->value)) {        /* macro expansion */
          s_save(sc, OP_DOMACRO, tr7_NIL, tr7_NIL);
          sc->args = cons(sc, sc->code, tr7_NIL);
@@ -5240,6 +5150,51 @@ static void assign_proc(scheme * sc, enum scheme_opcodes op, char *name)
    new_slot_in_env(sc, x, y);
 }
 
+/*****************************************************************************/
+
+struct {
+   int num;
+   const char *name;
+} keywords[] = {
+   { OP_IF0, "if" },
+   { OP_OR0, "or" },
+   { OP_AND0, "and" },
+   { OP_LET0, "let" },
+   { OP_CASE0, "case" },
+   { OP_COND0, "cond" },
+   { OP_LET0AST, "let*" },
+   { OP_SET0, "set!" },
+   { OP_GUARD, "guard" },
+   { OP_BEGIN, "begin" },
+   { OP_DELAY, "delay" },
+   { OP_MACRO0, "macro" },
+   { OP_QUOTE, "quote" },
+   { OP_DEF0, "define" },
+   { OP_LAMBDA, "lambda" },
+   { OP_LET0REC, "letrec" },
+   { OP_LET0ASTREC, "letrec*" },
+   { OP_LET0VAL, "let-values" },
+   { OP_C0STREAM, "cons-stream" },
+   { OP_LET0ASTVAL, "let*-values" },
+   { OP_TYPDEF, "define-record-type" }
+};
+
+static void init_keywords(scheme * sc)
+{
+   int i;
+   tr7_t x, y;
+
+   i = (int)(sizeof keywords / sizeof *keywords);
+   while (i) {
+      i--;
+      x = get_symbol(sc, keywords[i].name);
+      y = tr7_from_keyword(keywords[i].num);
+      new_slot_in_env(sc, x, y);
+   }
+}
+
+/*****************************************************************************/
+
 /* kernel of this interpreter */
 static void Eval_Cycle(scheme * sc, enum scheme_opcodes op)
 {
@@ -5403,7 +5358,7 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->ELSE = x = get_symbol(sc, "else");
    new_slot_in_env(sc, x, tr7_TRUE); /* should really else be #t ? */
 
-   init_syntaxs(sc);
+   init_keywords(sc);
 
    for (i = 0; i < n; i++) {
       if (dispatch_table[i].name != 0) {

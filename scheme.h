@@ -126,7 +126,7 @@ extern "C" {
 #define TR7_KIND_CELL      0x02 /* a cell kinds */
 #define TR7_KIND_EINT      0x03 /* even integers */
 #define TR7_KIND_REAL      0x04 /* real */
-#define TR7_KIND_CHAR      0x05 /* char (optional, if not defined becomes VSP4)*/
+#define TR7_KIND_CHAR      0x05 /* char (optional, if not defined becomes VSP5)*/
 #define TR7_KIND_RESERVED  0x06 /* reserved */
 #define TR7_KIND_OINT      0x07 /* odd integers */
 
@@ -207,6 +207,17 @@ extern "C" {
 #define tr7_from_proc(v)  tr7_make_eq((v) << TR7_WIDTH_PROC, TR7_PROC)
 
 /*****************************************************************************/
+/* kind group of: keyword */
+
+#define TR7_MASK_KEYWORD     TR7_MASK_VSP
+#define TR7_WIDTH_KEYWORD    TR7_WIDTH_VSP
+#define TR7_KEYWORD          TR7_VSP_4
+
+#define tr7_is_keyword(t)    ((p2i(t) & TR7_MASK_KEYWORD) == TR7_KEYWORD)
+#define tr7_keyword_value(t) (p2i(t) >> TR7_WIDTH_KEYWORD)
+#define tr7_from_keyword(v)  tr7_make_eq((v) << TR7_WIDTH_KEYWORD, TR7_KEYWORD)
+
+/*****************************************************************************/
 /* kind group of: characters */
 
 #if defined(TR7_KIND_CHAR)
@@ -216,7 +227,7 @@ extern "C" {
 #else
 #  define TR7_MASK_CHAR     TR7_MASK_VSP
 #  define TR7_WIDTH_CHAR    TR7_WIDTH_VSP
-#  define TR7_CHAR          TR7_VSP_4
+#  define TR7_CHAR          TR7_VSP_5
 #endif
 
 #define tr7_is_char(t)    ((p2i(t) & TR7_MASK_CHAR) == TR7_CHAR)
