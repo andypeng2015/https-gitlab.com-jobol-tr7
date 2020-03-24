@@ -231,6 +231,7 @@ enum scheme_types {
 
    /* size 5 */
    T_STACK,
+   T_TRANSFORM,
 
    /* size ... */
    T_RECORD,
@@ -273,6 +274,7 @@ static int basic_inchar(port * pt);
 static INLINE int is_one_of(char *s, int c);
 static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, int create);
 static const char *keywordname(tr7_t x);
+static tr7_t tr7_memq(tr7_t x, tr7_t list);
 
 /*****************************************************************************/
 
@@ -1239,6 +1241,28 @@ static int mk_type(scheme * sc, tr7_t spec)
 }
 
 /*****************************************************************************/
+#define is_transform(x) is_cell_type(x, T_TRANSFORM)
+#define transform_name(t) symname(car(tr7_cell_value(t)->_transform._literals))
+
+static tr7_t mk_transform(scheme * sc, tr7_t name, tr7_t ellipsis, tr7_t literals, tr7_t rules, tr7_t envir)
+{
+   tr7_cell_t t;
+ 
+  /* record the rule */
+   t = (tr7_cell_t)get_items(sc, 5, 0);
+   if (t == NULL)
+      return tr7_NIL;
+
+   t->_transform._head = T_TRANSFORM;
+   t->_transform._ellipsis = tr7_is_false(tr7_memq(ellipsis, literals)) ? ellipsis : tr7_NIL;
+   t->_transform._literals = cons(sc, name, literals);
+   t->_transform._rules = rules;
+   t->_transform._env = envir;
+
+   return tr7_from_cell(t);
+}
+
+/*****************************************************************************/
 INLINE int is_immutable(tr7_t t)
 {
    return tr7_is_cell(t) && (typeflag(t) & T_IMMUTABLE);
@@ -1617,6 +1641,7 @@ mark_cell:
       goto mark_cell_items;
 
    case T_STACK:
+   case T_TRANSFORM:
       i = 4;
       goto mark_cell_items;
 
@@ -2751,6 +2776,10 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
    else if (is_record(l)) {
       p = "#<RECORD>";
    }
+   else if (is_transform(l)) {
+      p = sc->strbuff;
+      snprintf(p, STRBUFFSIZE, "#<SYNTAX %s>", transform_name(l));
+   }
    else {
       p = "#<ERROR>";
    }
@@ -2972,7 +3001,7 @@ static tr7_t assq(tr7_t x, tr7_t list)
    return tr7_FALSE;
 }
 
-static tr7_t memq(tr7_t x, tr7_t list)
+static tr7_t tr7_memq(tr7_t x, tr7_t list)
 {
    tr7_t h;
 
@@ -3148,6 +3177,371 @@ static void bind_letitem(scheme * sc, tr7_t def, tr7_t value)
       new_slot_in_env(sc, item, value);
 }
 
+/* ========== Evaluation Cycle: handling tarnsformers ========== */
+
+static int declare_transform(scheme * sc, tr7_t envir, tr7_t trfspec)
+{
+   tr7_t name;
+   tr7_t ellipsis;
+   tr7_t literals;
+   tr7_t rules;
+   tr7_t x, y;
+
+   /* get the name */
+   if (!is_pair(trfspec))
+      goto error;
+   name = car(trfspec);
+   if (!is_symbol(name))
+      goto error;
+
+   /* enter the syntax-rules */
+   trfspec = cdr(trfspec);
+   if (!is_pair(trfspec))
+      goto error;
+   rules = car(trfspec);
+   trfspec = cdr(trfspec);
+   if (!tr7_is_nil(trfspec) || !is_pair(rules))
+      goto error;
+   x = car(rules);
+   if (!is_symbol(x) || strcmp(symname(x), "syntax-rules")) /* TODO: adjust/optimize */
+      goto error;
+
+   /* get the ellipsis and the literals */
+   rules = cdr(rules);
+   if (!is_pair(rules))
+      goto error;
+   ellipsis = car(rules);
+   if (!is_symbol(ellipsis)) {
+      literals = ellipsis;
+      ellipsis = sc->ELLIPSIS;
+   }
+   else {
+      rules = cdr(rules);
+      if (!is_pair(rules))
+         goto error;
+      literals = car(rules);
+   }
+
+   /* check the literals */
+   x = literals;
+   while (is_pair(x)) {
+      if (!is_symbol(car(x)))
+         goto error;
+      x = cdr(x);
+   }
+   if (!tr7_is_nil(x))
+      goto error;
+
+   /* get the rules */
+   rules = cdr(rules);
+   if (tr7_is_nil(rules))
+      goto error;
+
+   /* check the rules */
+   x = rules;
+   while (is_pair(x)) {
+      y = car(x);
+      if (!is_pair(y) || !is_pair(car(y)))
+         goto error;
+      if (!tr7eq(caar(y), name))
+         goto error;
+      y = cdr(y);
+      if (!is_pair(y))
+         goto error;
+      y = cdr(y);
+      if (!tr7_is_nil(y))
+         goto error;
+      x = cdr(x);
+   }
+   if (!tr7_is_nil(x))
+      goto error;
+
+   /* record the rule */
+   y = mk_transform(sc, name, ellipsis, literals, rules, sc->envir);
+   if (!tr7_is_nil(y))
+      return environment_set(sc, envir, name, y, 1);
+
+error:
+   return 0;
+}
+
+struct trf {
+   tr7_t ellipsis;   /* given ellipsis */
+   tr7_t literals;   /* given literals */
+   tr7_t envir;      /* saved environment */
+   tr7_t nonlitval;  /* like ((pat match (ellipsis-start . ellipsis-stop) ...) ...) */
+   tr7_t locals;     /* local bindings */
+};
+
+static int match_transform(scheme * sc, struct trf *trf, tr7_t pattern, tr7_t scan);
+
+static int is_matching_transform(scheme * sc, struct trf *trf, tr7_t pattern, tr7_t scan, int ellok)
+{
+   int rc;
+   tr7_t x;
+
+   /* match symbol */
+   if (is_symbol(pattern)) {
+      /* literals */
+      if (!tr7_is_false(tr7_memq(pattern, trf->literals)))
+         return tr7eq(pattern, scan); /* TODO conformity */
+
+      return 2;
+   }
+
+   /* match list */
+   if (is_pair(pattern)) {
+      do {
+         x = car(pattern);
+         if (tr7eq(x, trf->ellipsis) && !tr7_is_nil(trf->ellipsis)) {
+            /* an ellipsis is found */
+            if (!ellok)
+               return 0; /* unbound ellipsis */
+   
+            /* ellipsis at en catches all */
+            pattern = cdr(pattern);
+            if (tr7_is_nil(pattern))
+               return 1;
+
+            /* search first matching occurence */
+            while(!is_matching_transform(sc, trf, pattern, scan, 1)) {
+               if (!is_pair(scan))
+                  return 0;
+               scan = cdr(scan);
+            }
+            return 1;
+         }
+         if (!is_pair(scan))
+            return 0;
+         rc = is_matching_transform(sc, trf, x, car(scan), ellok);
+         switch (rc) {
+         case 0:
+            return 0;
+         case 1:
+            break;
+         case 2:
+            ellok = 1;
+            break;
+         }
+         scan = cdr(scan);
+         pattern = cdr(pattern);
+      } while(is_pair(pattern));
+      return is_matching_transform(sc, trf, pattern, scan, ellok);
+   }
+
+   /* match vector */
+   /* TODO */
+
+   /* match orthers */
+   return tr7eq(pattern, scan);
+}
+
+static int match_transform(scheme * sc, struct trf *trf, tr7_t pattern, tr7_t scan)
+{
+   int rc, ellok;
+   tr7_t x, ell, ellstart;
+
+   /* match symbol */
+   if (is_symbol(pattern)) {
+      /* literals */
+      if (!tr7_is_false(tr7_memq(pattern, trf->literals)))
+         return tr7eq(pattern, scan); /* TODO conformity */
+
+      /* match underscore */
+      if (tr7eq(pattern, sc->UNDERSCORE))
+         return 3;
+
+      /* capture */
+      trf->nonlitval = cons(sc, list2(sc, pattern, scan), trf->nonlitval);
+      return 2;
+   }
+
+   /* match list */
+   if (is_pair(pattern)) {
+      ellok = 0;
+      do {
+         x = car(pattern);
+         if (tr7eq(x, trf->ellipsis) && !tr7_is_nil(trf->ellipsis)) {
+            /* an ellipsis is found */
+            if (!ellok)
+               return 0; /* unbound ellipsis */
+   
+            /* ellipsis at en catches all */
+            pattern = cdr(pattern);
+            if (tr7_is_nil(pattern)) {
+               if (ellok == 1)
+                  cdr(ell) = list1(sc, cons(sc, scan, tr7_NIL));
+               return 1;
+            }
+            /* search first matching continuation */
+            ellstart = scan;
+            while(!is_matching_transform(sc, trf, pattern, scan, 1)) {
+               if (!is_pair(scan))
+                  return 0;
+               scan = cdr(scan);
+            }
+
+            /* record the match */
+            if (ellok == 1)
+                  ell = cdr(ell) = list1(sc, cons(sc, ellstart, scan));
+         }
+         else {
+            if (!is_pair(scan))
+               return 0;
+            rc = match_transform(sc, trf, x, car(scan));
+            switch (rc) {
+            case 0:
+               return 0;
+            case 1:
+               break;
+            case 2:
+               ellok = 1;
+               ell = cdar(trf->nonlitval);
+               break;
+            case 3:
+               ellok = 2;
+               break;
+            }
+            scan = cdr(scan);
+            pattern = cdr(pattern);
+         }
+      } while(is_pair(pattern));
+      return is_matching_transform(sc, trf, pattern, scan, ellok);
+   }
+
+   /* match vector */
+   /* TODO */
+
+   /* match orthers */
+   return tr7eq(pattern, scan);
+}
+
+static tr7_t apply_transform(scheme * sc, struct trf *trf, tr7_t template, tr7_t *ell)
+{
+   tr7_t x, y, l, h, t;
+
+   /* transform identifier */
+   if (is_symbol(template)) {
+      if (!tr7_is_false(tr7_memq(template, trf->literals)))
+         return template;
+      x = assq(template, trf->nonlitval);
+      if (tr7_is_false(x)) {
+         if (environment_get(trf->envir, template, &x))
+            return x;
+         x = assq(template, trf->locals);
+         if (tr7_is_false(x)) {
+            x = mk_symbol(sc, symvalue(template));
+            x = cons(sc, template, x);
+            trf->locals = cons(sc, x, trf->locals);
+         }
+         return cdr(x);
+      }
+      x = cdr(x);
+      if (ell != NULL)
+         *ell = cdr(x);
+      return car(x);
+   }
+
+   /* transform list */
+   if (is_pair(template)) {
+      x = car(template);
+      if (tr7eq(x, trf->ellipsis) && !tr7_is_nil(trf->ellipsis)) {
+         x = cdr(template);
+         return is_pair(x) ? car(x) : x;
+      }
+      l = tr7_NIL;
+      x = apply_transform(sc, trf, x, &l);
+      x = cons(sc, x, tr7_NIL);
+      h = t = x;
+      template = cdr(template);
+      while (is_pair(template)) {
+         x = car(template);
+         template = cdr(template);
+         if (tr7eq(x, trf->ellipsis) && !tr7_is_nil(trf->ellipsis) && !tr7_is_nil(l)) {
+            y = car(l);
+            l = cdr(l);
+            x = car(y);
+            y = cdr(y);
+            while (!tr7eq(x, y)) {
+               t = cdr(t) = cons(sc, car(x), tr7_NIL);
+               x = cdr(x);
+               if (!is_pair(x)) {
+                  cdr(t) = x;
+                  return h;
+               }
+            }
+         }
+         else {
+            x = apply_transform(sc, trf, x, &l);
+            t = cdr(t) = cons(sc, x, tr7_NIL);
+         }
+      }
+      cdr(t) = apply_transform(sc, trf, template, NULL);
+      return h;
+   }
+
+   /* match vector */
+   /* TODO */
+
+   /* match orthers */
+   return template;
+}
+
+static tr7_t eval_transform(scheme * sc, tr7_t transform, tr7_t code)
+{
+   tr7_cell_t t;
+   tr7_t x, y, pattern, scan, rules;
+   struct trf trf;
+
+   /* retrieve the rules */
+   t = tr7_cell_value(transform);
+   trf.ellipsis = t->_transform._ellipsis;
+   trf.literals = t->_transform._literals;
+   trf.envir = t->_transform._env;
+   rules = t->_transform._rules;
+   while (!tr7_is_nil(rules)) {
+      /* inspect the rule */
+      pattern = caar(rules);
+      scan = code;
+      /* skip heads */
+#define DEBUG_SYNTAX 0
+#if DEBUG_SYNTAX
+      putstr(sc, "\nmatching\n");
+      putstr(sc, "      syntax match pattern: ");
+      print_item(sc, pattern);
+      putstr(sc, "\n");
+      putstr(sc, "      syntax match scan:    ");
+      print_item(sc, scan);
+      putstr(sc, "\n");
+#endif
+      pattern = cdr(pattern);
+      scan = cdr(scan);
+      /* init match */
+      trf.nonlitval = tr7_NIL;
+      trf.locals = tr7_NIL;
+      if (is_matching_transform(sc, &trf, pattern, scan, 0)
+       && match_transform(sc, &trf, pattern, scan)) {
+         x = cadar(rules);
+#if DEBUG_SYNTAX
+         putstr(sc, "      MATCHES\n");
+         putstr(sc, "      transform from ");
+         print_item(sc, x);
+         putstr(sc, "\n");
+#endif
+         y = apply_transform(sc, &trf, x, NULL);
+#if DEBUG_SYNTAX
+         putstr(sc, "      transform to ");
+         print_item(sc, y);
+         putstr(sc, "\n\n");
+#endif
+         return y;
+      }
+      /* no match try next */
+      rules = cdr(rules);
+   }
+   return tr7_NIL;
+}
+
 /* ========== Evaluation Cycle: handlign exceptions ========== */
 
 #define guard_dump(g) (tr7_cell_value(g)->_guard._dump)
@@ -3211,6 +3605,13 @@ static void _s_reguard(scheme * sc, tr7_t guard)
 
 /* ========== Evaluation Cycle: handling errors ========== */
 
+enum {
+   Cycle_Goto,
+   Cycle_Return,
+   Cycle_Error,
+   Cycle_Exit
+};
+
 static int _Error_1(scheme * sc, const char *s, tr7_t a)
 {
    const char *str = s;
@@ -3248,7 +3649,7 @@ static int _Error_1(scheme * sc, const char *s, tr7_t a)
       }
       sc->code = cons3(sc, x, t, y);
       sc->op = (int) OP_EVAL;
-      return 0;
+      return Cycle_Error;
    }
 #endif
 
@@ -3258,20 +3659,19 @@ static int _Error_1(scheme * sc, const char *s, tr7_t a)
    }
    sc->args = cons(sc, t, x);
    sc->op = (int) OP_ERR0;
-   return 0;
+   return Cycle_Error;
 }
 
-#define Error_1(sc,s, a) return _Error_1(sc,s,a)
-#define _Error_0(sc,s)   _Error_1(sc,s,tr7_NIL)
-#define Error_0(sc,s)    return _Error_0(sc,s)
 
 /* ========== Evaluation Cycle: handling stack ========== */
 
 /* Too small to turn into function */
-#define s_goto(sc,a) return ((sc->op = (int)(a)), 0)
-#define s_return(sc,a) return _s_return(sc,a)
+#define Error_1(sc,s, a)        return _Error_1(sc,s,a)
+#define Error_0(sc,s)           return _Error_1(sc,s,tr7_NIL)
+#define s_goto(sc,a)            return ((sc->op = (int)(a)), Cycle_Goto)
+#define s_return(sc,a)          return _s_return(sc,a)
 #define s_save(sc,op,args,code) s_push(sc,op,args,code,sc->envir)
-#define s_retbool(tf)    s_return(sc,(tf) ? tr7_TRUE : tr7_FALSE)
+#define s_retbool(tf)           s_return(sc,(tf) ? tr7_TRUE : tr7_FALSE)
 
 static int _s_return(scheme * sc, tr7_t a)
 {
@@ -3284,7 +3684,7 @@ static int _s_return(scheme * sc, tr7_t a)
 again:
    /* should stop */
    if (tr7_is_nil(d))
-      return 1;
+      return Cycle_Exit;
 
    /* skip guards */
    x = tr7_cell_value(d);
@@ -3304,7 +3704,7 @@ again:
    x->_stack._dump = sc->dumpsave;
    sc->dumpsave = d;
 
-   return 0; /* should not stop */
+   return Cycle_Return; /* should not stop */
 }
 
 static void s_push(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env)
@@ -3433,12 +3833,20 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       sc->value = y;
       sc->args = tr7_NIL;
       /* fallthrough */
+s_goto(sc, OP_E0ARGS);
 
    case OP_E0ARGS:             /* eval arguments */
       x = sc->value;
       if (tr7_is_keyword(x)) {
          sc->code = cdr(sc->code);
          s_goto(sc, tr7_keyword_value(sc->value));
+      }
+      if (is_transform(x)) {    /* syntax rule */
+         y = eval_transform(sc, x, sc->code);
+         if (tr7_is_nil(y))
+            Error_1(sc, "unmatched syntax:", sc->code);
+         sc->code = y;
+         s_goto(sc, OP_EVAL);
       }
       if (is_macro(x)) {        /* macro expansion */
          s_save(sc, OP_DOMACRO, tr7_NIL, tr7_NIL);
@@ -3448,6 +3856,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       }
       sc->code = cdr(sc->code);
       /* fallthrough */
+s_goto(sc, OP_E1ARGS);
 
    case OP_E1ARGS:             /* eval arguments */
       sc->args = cons(sc, sc->value, sc->args);
@@ -3464,6 +3873,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       }
       sc->value = tr7_NIL;
       /* fallthrough */
+s_goto(sc, OP_E2ARGS);
 
    case OP_E2ARGS:             /* eval arguments, end */
       x = reverse_in_place(sc->value, sc->args);
@@ -3897,6 +4307,34 @@ let_start:
       environment_set(sc, sc->envir, sc->code, sc->value, 1);
       s_return(sc, sc->code);
 
+   case OP_DEF0SYN:            /* define-syntax */
+      if (!declare_transform(sc, sc->envir, sc->code))
+         Error_1(sc, "bad transformer spec", sc->code);
+      s_return(sc, tr7_TRUE);
+
+   case OP_LET0SYN:            /* let-syntax */
+   case OP_LET0SYNREC:         /* letrec-syntax */
+      x = sc->code;
+      z = mk_environment(sc, sc->envir);
+      if (!is_binding_spec_ok(x, 0)) {
+         Error_1(sc, "Bad syntax of binding:", sc->code);
+      }
+      y = cdr(x);
+      x = car(x);
+      if (op == OP_LET0SYNREC) {
+         sc->envir = z;
+         predeclare_binding_rec(sc, x, z);
+      }
+      while (is_pair(x)) {
+         if (!declare_transform(sc, z, car(x)))
+            Error_1(sc, "bad transformer spec", car(x));
+         x = cdr(x);
+      }
+      sc->envir = z;
+      sc->code = y;
+      sc->args = tr7_NIL;
+      s_goto(sc, OP_BEGIN);
+
    case OP_CASE0:              /* case */
       s_save(sc, OP_CASE1, tr7_NIL, cdr(sc->code));
       sc->code = car(sc->code);
@@ -4004,7 +4442,6 @@ case_found:
       snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
       Error_0(sc, sc->strbuff);
    }
-   return 0;
 }
 
 static int opexe_2(scheme * sc, enum scheme_opcodes op)
@@ -4509,7 +4946,6 @@ static int opexe_2(scheme * sc, enum scheme_opcodes op)
       snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
       Error_0(sc, sc->strbuff);
    }
-   return 0;
 }
 
 static int opexe_3(scheme * sc, enum scheme_opcodes op)
@@ -4606,11 +5042,11 @@ compare:
       s_retbool(tr7eq(car(sc->args), cadr(sc->args)));
    case OP_EQV:                /* eqv? */
       s_retbool(eqv(car(sc->args), cadr(sc->args)));
+
    default:
       snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
       Error_0(sc, sc->strbuff);
    }
-   return 0;
 }
 
 static int opexe_4(scheme * sc, enum scheme_opcodes op)
@@ -4726,7 +5162,7 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
       if (is_pair(sc->args)) {
          sc->retcode = ivalue(car(sc->args));
       }
-      return 1;
+      return Cycle_Exit;
 
    case OP_GC:                 /* gc */
       gc(sc);
@@ -4849,8 +5285,10 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
    case OP_CURR_ENV:           /* current-environment */
       s_return(sc, sc->envir);
 
+   default:
+      snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
+      Error_0(sc, sc->strbuff);
    }
-   return 0;
 }
 
 static int opexe_5(scheme * sc, enum scheme_opcodes op)
@@ -5071,7 +5509,6 @@ static int opexe_5(scheme * sc, enum scheme_opcodes op)
       Error_0(sc, sc->strbuff);
 
    }
-   return 0;
 }
 
 static int opexe_6(scheme * sc, enum scheme_opcodes op)
@@ -5114,7 +5551,6 @@ static int opexe_6(scheme * sc, enum scheme_opcodes op)
       snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
       Error_0(sc, sc->strbuff);
    }
-   return 0;             /* NOTREACHED */
 }
 
 typedef int(*dispatch_func) (scheme *, enum scheme_opcodes);
@@ -5171,15 +5607,16 @@ static struct {
 typedef struct {
    dispatch_func func;
    char *name;
-   int min_arity;
-   int max_arity;
+   unsigned function: 1;
+   unsigned min_arity: 10;
+   unsigned max_arity: 10;
    char *arg_tests_encoding;
 } op_code_info;
 
-#define INF_ARG 0xffff
+#define INF_ARG 0x3ff
 
 static op_code_info dispatch_table[] = {
-#define _OP_DEF(A,B,C,D,E,OP) {A,B,C,D,E},
+#define _OP_DEF(A,B,C,D,E,OP) {A,(B?B:#OP),(!!B),C,D,E},
 #include "opdefines.h"
    { 0 }
 };
@@ -5202,7 +5639,7 @@ static void init_procs(scheme * sc)
    i = sizeof(dispatch_table) / sizeof(dispatch_table[0]);
    while (i) {
       i--;
-      if (dispatch_table[i].name != 0) {
+      if (dispatch_table[i].function) {
          x = get_symbol(sc, dispatch_table[i].name);
          y = mk_proc(sc, i);
          new_slot_in_env(sc, x, y);
@@ -5223,6 +5660,7 @@ struct {
    { "cons-stream",        OP_C0STREAM },
    { "define",             OP_DEF0 },
    { "define-record-type", OP_TYPDEF },
+   { "define-syntax",      OP_DEF0SYN },
    { "delay",              OP_DELAY },
    { "guard",              OP_GUARD },
    { "if",                 OP_IF0 },
@@ -5230,9 +5668,11 @@ struct {
    { "let",                OP_LET0 },
    { "let*",               OP_LET0AST },
    { "let*-values",        OP_LET0ASTVAL },
+   { "let-syntax",         OP_LET0SYN },
    { "let-values",         OP_LET0VAL },
    { "letrec",             OP_LET0REC },
    { "letrec*",            OP_LET0ASTREC },
+   { "letrec-syntax",      OP_LET0SYNREC },
    { "macro",              OP_MACRO0 },
    { "or",                 OP_OR0 },
    { "quote",              OP_QUOTE },
@@ -5284,7 +5724,13 @@ static void Eval_Cycle(scheme * sc, enum scheme_opcodes op)
    sc->op = op;
    for (;;) {
       op_code_info *pcd = dispatch_table + sc->op;
-      if (pcd->name != 0) {     /* if built-in function, check arguments */
+#if USE_TRACING
+      if (sc->tracing) {
+         snprintf(msg, STRBUFFSIZE, "\n[OP %d%s%s]", sc->op, pcd->name?" ":"", pcd->name?:"");
+         putstr(sc, msg);
+      }
+#endif
+      if (pcd->function) {     /* if built-in function, check arguments */
          arglist = sc->args;
          n = list_length(arglist);
          /* Check number of arguments */
@@ -5325,21 +5771,25 @@ static void Eval_Cycle(scheme * sc, enum scheme_opcodes op)
             }
          }
          if (!ok) {
-            if (tr7_is_nil(_Error_0(sc, msg))) {
-               return;
-            }
+            _Error_1(sc, msg, tr7_NIL);
             pcd = dispatch_table + sc->op;
          }
       }
       ok_to_freely_gc(sc);
       r = pcd->func(sc, (enum scheme_opcodes) sc->op);
-      if (r) {
-         return;
-      }
       if (sc->no_memory) {
          fprintf(stderr, "No memory!\n");
-         return;
+         break;
       }
+      if (r == Cycle_Exit)
+         break;
+#if USE_TRACING
+      if (r == Cycle_Return && sc->tracing) {
+         sc->print_flag = 1;
+         putstr(sc, "\nReturns: ");
+         print_item(sc, sc->value);
+      }
+#endif
    }
 }
 
@@ -5440,6 +5890,8 @@ int scheme_init_custom_alloc(scheme * sc, func_alloc malloc, func_dealloc free)
    sc->UNQUOTE = get_symbol(sc, "unquote");
    sc->UNQUOTESP = get_symbol(sc, "unquote-splicing");
    sc->FEED_TO = get_symbol(sc, "=>");
+   sc->ELLIPSIS = get_symbol(sc, "...");
+   sc->UNDERSCORE = get_symbol(sc, "_");
    sc->ERROR_HOOK = get_symbol(sc, "*error-hook*");
    sc->SHARP_HOOK = get_symbol(sc, "*sharp-hook*");
    sc->COMPILE_HOOK = get_symbol(sc, "*compile-hook*");

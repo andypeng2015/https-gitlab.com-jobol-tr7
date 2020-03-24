@@ -95,6 +95,12 @@ tr7> #t
 tr7> q
 tr7> #t
 tr7> 5
+tr7> now
+tr7> outer
+tr7> 7
+tr7> #t
+tr7> #t
+tr7> 4
 tr7> ()
 tr7> #t
 tr7> #f
@@ -120,3 +126,10 @@ tr7> with-exception-handler
 tr7> condition: an-error
 exception
 tr7> something went wrong
+Error: +: argument 2 must be: number
+
+tr7> should be a number
+65
+tr7> END
+#t
+tr7> #<EOF>

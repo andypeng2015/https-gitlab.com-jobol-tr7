@@ -98,8 +98,8 @@ x
       ((1 4 6 8 9) 'composite))
 
 (case (car '(c d))
-	((a) 'a)
-	((b) 'b))
+        ((a) 'a)
+        ((b) 'b))
 
 (case (car '(c d))
       ((a e i o u) 'vowel)
@@ -282,9 +282,59 @@ p
 (promise? q)
 (force q)
 
-;;;; section 5.5
+;;;; section 4.3.1
 
-; (tracing 1)
+
+(let-syntax ((given-that (syntax-rules ()
+                ((given-that test stmt)
+                     (if test stmt))
+                ((given-that test stmt1 stmt2 ...)
+                     (if test
+                         (begin stmt1
+                                stmt2 ...))))))
+     (let ((if #t))
+        (given-that if (set! if 'now))
+        if))
+
+;(let ((x 'outer)); TODO: fix me!
+(let ((x ''outer))
+   (let-syntax ((m (syntax-rules () ((m) x))))
+      (let ((x 'inner))
+          (m))))
+
+(letrec-syntax
+    ((my-or (syntax-rules ()
+                   ((my-or) #f)
+                   ((my-or e) e)
+                   ((my-or e1 e2 ...)
+                       (let ((temp e1))
+                          (if temp
+                              temp
+                              (my-or e2 ...)))))))
+   (let ((x #f)
+         (y 7)
+         (temp 8)
+         (let odd?)
+         (if even?))
+     (my-or x
+            (let temp)
+            (if y)
+            y)))
+
+;;;; section 4.3.2
+
+(define-syntax be-like-begin
+   (syntax-rules ()
+      ((be-like-begin name)
+         (define-syntax name
+            (syntax-rules ()
+               ((name expr (... ...))
+                   (begin expr (... ...))))))))
+
+(be-like-begin sequence)
+(sequence 1 2 3 4)
+
+;;;; section 5.5
 
 (define-record-type <pare>
    (kons x y)
@@ -299,8 +349,6 @@ p
 (let ((k (kons 1 2)))
    (set-kar! k 3)
    (kar k))
-
-; (tracing 0)
 
 ;;;; section 6.2.6
 
@@ -354,6 +402,8 @@ p
        42)
    (lambda ()
        (+ (raise-continuable "should be a number\n") 23)))
+
+(display "END\n")
 
 ;(tracing 0)
 ;(gc-verbose #t)

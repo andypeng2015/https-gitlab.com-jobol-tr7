@@ -136,6 +136,15 @@ extern "C" {
       tr7_t _env;  /* caution! used for reguard as dump */
    };
 
+   /* transform */
+   struct tr7_transform {
+      tr7_head_t _head;
+      tr7_t _ellipsis;
+      tr7_t _literals;
+      tr7_t _rules;
+      tr7_t _env;
+   };
+
    /* stack */
    struct tr7_stack {
       tr7_head_t _head; /* has op */
@@ -201,6 +210,9 @@ extern "C" {
 
       /* record */
       struct tr7_record record;
+
+      /* transform */
+      struct tr7_transform _transform;
 
       /* linking */
       tr7_cell_t _next;
@@ -273,6 +285,8 @@ extern "C" {
       tr7_t UNQUOTE;            /* tr7_t to symbol unquote */
       tr7_t UNQUOTESP;          /* tr7_t to symbol unquote-splicing */
       tr7_t FEED_TO;            /* => */
+      tr7_t ELLIPSIS;           /* ... */
+      tr7_t UNDERSCORE;         /* _ */
       tr7_t ERROR_HOOK;         /* *error-hook* */
       tr7_t SHARP_HOOK;         /* *sharp-hook* */
       tr7_t COMPILE_HOOK;       /* *compile-hook* */

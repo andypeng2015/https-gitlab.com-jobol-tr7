@@ -4,23 +4,20 @@ TODO LIST (higher on top)
 high
 ----
 
-- make in-tr7 pairs
-- redo symbol and string immutable
+- redo pair, symbol and string immutable
 
 medium
 ------
 
 - split banks with or without given for finalizing
-- add structures
 - one big switch
 - improve dump/stack (meaning ...)
 - make env items triplet (symbol, value, next)
-
+- handle vectors in syntax
 
 low
 ---
 
 - make in-proc unless
 - make in-proc when
-- optimize in-int operations (no shift)
 - publish

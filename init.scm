@@ -1,6 +1,6 @@
 ;    Initialization file for TinySCHEME 1.41
 (gc-verbose #t)
-(tracing 0)
+;(tracing 0)
 
 ; Per R5RS, up to four deep compositions should be defined
 (define (caar x) (car (car x)))
@@ -43,18 +43,24 @@
 
 (define *compile-hook* macro-expand-all)
 
+(define-syntax unless
+   (syntax-rules () ((unless test expr ...) (if (not test) (begin expr ...)))))
 
-(macro (unless form)
-     `(if (not ,(cadr form)) (begin ,@(cddr form))))
+(define-syntax when
+   (syntax-rules () ((when test expr ...) (if test (begin expr ...)))))
 
-(macro (when form)
-     `(if ,(cadr form) (begin ,@(cddr form))))
+;(macro (unless form)
+;     `(if (not ,(cadr form)) (begin ,@(cddr form))))
+
+;(macro (when form)
+;     `(if ,(cadr form) (begin ,@(cddr form))))
 
 ; DEFINE-MACRO Contributed by Andy Gaynor
 (define (gensym)
   (let ((x 0))
     (set! x (+ x 1))
     (string->symbol (string-append "@gensym@" (number->string x)))))
+
 (macro (define-macro dform)
   (if (symbol? (cadr dform))
     `(macro ,@(cdr dform))
