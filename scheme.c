@@ -2920,6 +2920,19 @@ int eqv(tr7_t a, tr7_t b)
    return 0;
 }
 
+static tr7_t assq(tr7_t x, tr7_t list)
+{
+   tr7_t h;
+
+   while (is_pair(list)) {
+      h = car(list);
+      if (is_pair(h) && tr7eq(x, car(h)))
+         return h;
+      list = cdr(list);
+   }
+   return tr7_FALSE;
+}
+
 /* true or false value macro */
 /* () is #t in R5RS */
 #define is_as_false(p)      tr7_is_false(p)
@@ -5024,20 +5037,8 @@ static int opexe_6(scheme * sc, enum scheme_opcodes op)
 
    case OP_ASSQ:               /* assq *//* a.k */
       x = car(sc->args);
-      for (y = cadr(sc->args); is_pair(y); y = cdr(y)) {
-         if (!is_pair(car(y))) {
-            Error_0(sc, "unable to handle non pair element");
-         }
-         if (tr7eq(x, caar(y)))
-            break;
-      }
-      if (is_pair(y)) {
-         s_return(sc, car(y));
-      }
-      else {
-         s_return(sc, tr7_FALSE);
-      }
-
+      y = cadr(sc->args);
+      s_return(sc, assq(x, y));
 
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
       sc->args = car(sc->args);
