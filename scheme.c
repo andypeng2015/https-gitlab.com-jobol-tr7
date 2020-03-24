@@ -2933,6 +2933,19 @@ static tr7_t assq(tr7_t x, tr7_t list)
    return tr7_FALSE;
 }
 
+static tr7_t memq(tr7_t x, tr7_t list)
+{
+   tr7_t h;
+
+   while (is_pair(list)) {
+      h = car(list);
+      if (tr7eq(x, h))
+         return list;
+      list = cdr(list);
+   }
+   return tr7_FALSE;
+}
+
 /* true or false value macro */
 /* () is #t in R5RS */
 #define is_as_false(p)      tr7_is_false(p)
