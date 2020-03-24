@@ -3522,12 +3522,12 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       if (is_immutable(car(sc->code)))
          Error_1(sc, "define: unable to alter immutable", car(sc->code));
 
-      if (is_pair(car(sc->code))) {
-         x = caar(sc->code);
-         sc->code = cons3(sc, sc->LAMBDA, cdar(sc->code), cdr(sc->code));
+      x = car(sc->code);
+      if (is_pair(x)) {
+         sc->code = cons3(sc, sc->LAMBDA, cdr(x), cdr(sc->code));
+         x = car(x);
       }
       else {
-         x = car(sc->code);
          sc->code = cadr(sc->code);
       }
       if (!is_symbol(x)) {
