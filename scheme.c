@@ -3053,11 +3053,11 @@ static int is_binding_spec_ok(tr7_t binding, int values)
    return 1;
 }
 
-static void predeclare_binding_rec(scheme * sc, tr7_t binding)
+static void predeclare_binding_rec(scheme * sc, tr7_t binding, tr7_t env)
 {
    tr7_t y = binding;
    while (is_pair(y)) {
-      new_slot_in_env(sc, caar(y), tr7_NIL);
+      environment_set(sc, env, caar(y), tr7_FALSE, 1);
       y = cdr(y);
    }
 }
@@ -3645,7 +3645,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       x = car(x);
       if (op == OP_LET0REC) {
          sc->envir = z;
-         predeclare_binding_rec(sc, x);
+         predeclare_binding_rec(sc, x, z);
       }
       sc->code = x;
       sc->args = tr7_NIL;
@@ -3714,7 +3714,7 @@ let_start:
       s_push(sc, OP_LET1AST, cdr(x), y, z);
       if (op == OP_LET0ASTREC) {
          sc->envir = z;
-         predeclare_binding_rec(sc, y);
+         predeclare_binding_rec(sc, y, z);
       }
       sc->code = cadar(y);
       s_goto(sc, OP_EVAL);
