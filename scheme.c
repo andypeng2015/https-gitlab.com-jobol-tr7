@@ -1426,10 +1426,49 @@ static tr7_item_t get_items(scheme * sc, int n, int final)
 /* To retain recent allocs before interpreter knows about them -
    Tehom */
 
+static int contains(tr7_t lst, tr7_t elem)
+{
+   return tr7eq(lst, elem)
+      || (is_pair(lst)
+          && (tr7eq(car(lst), elem)
+             || tr7eq(cdr(lst), elem)
+             || contains(car(lst), elem)
+             || contains(cdr(lst), elem)
+          ));
+}
+
+static void pack_recents(scheme * sc)
+{
+   int i, j;
+   tr7_t a, b;
+
+   i = sc->recent_count;
+   while (i) {
+      a = sc->recents[--i];
+      j = i;
+      while (j) {
+         b = sc->recents[--j];
+         if (contains(b, a)) {
+            sc->recents[i] = sc->recents[--sc->recent_count];
+            break;
+         }
+         if (contains(a, b)) {
+            sc->recents[j] = a;
+            sc->recents[i] = sc->recents[--sc->recent_count];
+            break;
+         }
+      }
+   }
+}
+
 static void push_recent_alloc(scheme * sc, tr7_t last)
 {
+   int i;
+
    if (!sc->no_recent) {
-      int i = sc->recent_count++;
+      if (sc->recent_count == NRECENTS)
+         pack_recents(sc);
+      i = sc->recent_count++;
       if (i < NRECENTS)
          sc->recents[i] = last;
       else {
