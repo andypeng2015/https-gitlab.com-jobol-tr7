@@ -73,7 +73,7 @@ extern "C" {
 
    union tr7_item {
       tr7_head_t head;
-      tr7_t      tr7;
+      tr7_t tr7;
       tr7_item_t item;
    };
 
@@ -110,8 +110,8 @@ extern "C" {
    /* environment */
    struct tr7_environment {
       tr7_head_t _flag;
-      tr7_t _upper; /* on top */
-      tr7_t _lower; /* below */
+      tr7_t _upper;             /* on top */
+      tr7_t _lower;             /* below */
    };
 
    /* closure */
@@ -132,8 +132,8 @@ extern "C" {
    struct tr7_guard {
       tr7_head_t _head;
       tr7_t _dump;
-      tr7_t _code; /* caution! NIL for reguard */
-      tr7_t _env;  /* caution! used for reguard as dump */
+      tr7_t _code;              /* caution! NIL for reguard */
+      tr7_t _env;               /* caution! used for reguard as dump */
    };
 
    /* transform */
@@ -147,7 +147,7 @@ extern "C" {
 
    /* stack */
    struct tr7_stack {
-      tr7_head_t _head; /* has op */
+      tr7_head_t _head;         /* has op */
       tr7_t _dump;
       tr7_t _args;
       tr7_t _code;
@@ -220,7 +220,7 @@ extern "C" {
 
    /*
     *  memseg
-   */
+    */
    struct memseg {
       int count;
       uint32_t *final;
@@ -241,7 +241,7 @@ extern "C" {
       tr7_t oblist;             /* tr7_t to symbol table */
 
 #ifndef ITEM_SEGSIZE
-#define ITEM_SEGSIZE    15000    /* # of items in one segment */
+#define ITEM_SEGSIZE    15000   /* # of items in one segment */
 #endif
 #ifndef ITEM_NSEGMENT
 #define ITEM_NSEGMENT   10      /* # of segments for items */

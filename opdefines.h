@@ -1,4 +1,4 @@
-    _OP_DEF(opexe_0, "load", 1, 1, TST_STRING, OP_LOAD)
+_OP_DEF(opexe_0, "load", 1, 1, TST_STRING, OP_LOAD)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T1LVL)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_READ_INTERNAL)

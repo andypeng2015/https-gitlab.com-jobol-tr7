@@ -102,9 +102,9 @@ extern "C" {
 /*****************************************************************************/
 /* defining tr7_t type */
 
-   typedef struct tr7_pair    *tr7_pair_t;
-   typedef union  tr7_cell    *tr7_cell_t;
-   typedef double             *tr7_real_t;
+   typedef struct tr7_pair *tr7_pair_t;
+   typedef union tr7_cell *tr7_cell_t;
+   typedef double *tr7_real_t;
 
 #if 1
    typedef intptr_t tr7_t;
@@ -126,7 +126,7 @@ extern "C" {
 #define TR7_KIND_CELL      0x02 /* a cell kinds */
 #define TR7_KIND_EINT      0x03 /* even integers */
 #define TR7_KIND_REAL      0x04 /* real */
-#define TR7_KIND_CHAR      0x05 /* char (optional, if not defined becomes VSP5)*/
+#define TR7_KIND_CHAR      0x05 /* char (optional, if not defined becomes VSP5) */
 #define TR7_KIND_RESERVED  0x06 /* reserved */
 #define TR7_KIND_OINT      0x07 /* odd integers */
 
@@ -221,13 +221,13 @@ extern "C" {
 /* kind group of: characters */
 
 #if defined(TR7_KIND_CHAR)
-#  define TR7_MASK_CHAR     TR7_MASK_KIND
-#  define TR7_WIDTH_CHAR    TR7_WIDTH_KIND
-#  define TR7_CHAR          TR7_KIND_CHAR
+#define TR7_MASK_CHAR     TR7_MASK_KIND
+#define TR7_WIDTH_CHAR    TR7_WIDTH_KIND
+#define TR7_CHAR          TR7_KIND_CHAR
 #else
-#  define TR7_MASK_CHAR     TR7_MASK_VSP
-#  define TR7_WIDTH_CHAR    TR7_WIDTH_VSP
-#  define TR7_CHAR          TR7_VSP_5
+#define TR7_MASK_CHAR     TR7_MASK_VSP
+#define TR7_WIDTH_CHAR    TR7_WIDTH_VSP
+#define TR7_CHAR          TR7_VSP_5
 #endif
 
 #define tr7_is_char(t)    ((p2i(t) & TR7_MASK_CHAR) == TR7_CHAR)
