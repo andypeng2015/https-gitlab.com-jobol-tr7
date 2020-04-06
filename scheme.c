@@ -2996,6 +2996,22 @@ int eqv(tr7_t a, tr7_t b)
    return 0;
 }
 
+int equal(tr7_t a, tr7_t b)
+{
+   if (tr7eq(a, b))
+      return 1;
+
+   if (is_string(a)) {
+      if (is_string(b))
+         return !strcmp(strvalue(a), strvalue(b));
+   }
+   else if (is_number(a)) {
+      if (is_number(b))
+         return num_eq(nvalue(a), nvalue(b));   /*TODO: optimize for reals */
+   }
+   return 0;
+}
+
 static tr7_t assq(tr7_t x, tr7_t list)
 {
    tr7_t h;
@@ -3274,282 +3290,456 @@ static int declare_transform(scheme * sc, tr7_t envir, tr7_t trfspec)
    return 0;
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 struct trf {
+   scheme *sc;                  /* the main scheme */
    tr7_t ellipsis;              /* given ellipsis */
+   tr7_t underscore;            /* given underscore */
    tr7_t literals;              /* given literals */
    tr7_t envir;                 /* saved environment */
-   tr7_t nonlitval;             /* like ((pat match (ellipsis-start . ellipsis-stop) ...) ...) */
+   tr7_t nonlitval;             /*  */
    tr7_t locals;                /* local bindings */
+   int capture;                 /* capture the matching variables */
+   int depth;                   /* depth of indexes */
+   int indexes[8];              /* indexes */
 };
 
-static int match_transform(scheme * sc, struct trf *trf, tr7_t pattern, tr7_t scan);
-
-static int is_matching_transform(scheme * sc, struct trf *trf, tr7_t pattern, tr7_t scan, int ellok)
+#if 0
+static int true_matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan);
+static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
 {
-   int rc;
-   tr7_t x;
+   int r;
+   r = true_matching_transform(trf, pattern, scan);
+      putstr(trf->sc, "\n---------------------   matching\n");
+      putstr(trf->sc, "      matching code:    ");
+      print_item(trf->sc, scan);
+      putstr(trf->sc, "\n");
+      putstr(trf->sc, "      matching pattern: ");
+      print_item(trf->sc, pattern);
+      putstr(trf->sc, "\n");
+      putstr(trf->sc, r ? "      YES\n" : "      NO\n");
+return r;
+}
+static int true_matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
+#else
+static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
+#endif
+{
+   int capture, depth, found;
+   tr7_t x, y, i, pat, match;
 
    /* match symbol */
    if (is_symbol(pattern)) {
-      /* literals */
-      if (!tr7_is_false(tr7_memq(pattern, trf->literals)))
+      /* literal ? */
+      match = tr7_memq(pattern, trf->literals); /* search in literals */
+      if (!tr7_is_false(match)) /* if found, is a literal */
          return tr7eq(pattern, scan);   /* TODO conformity */
 
-      return 2;
-   }
+      /* matches if it where the question */
+      if (!trf->capture)
+         return 1;
 
-   /* match list */
-   if (is_pair(pattern)) {
-      do {
-         x = car(pattern);
-         if (tr7eq(x, trf->ellipsis) && !tr7_is_nil(trf->ellipsis)) {
-            /* an ellipsis is found */
-            if (!ellok)
-               return 0;        /* unbound ellipsis */
+      /* don't capture underscore */
+      if (tr7eq(pattern, trf->underscore))
+         return 1;
 
-            /* ellipsis at en catches all */
-            pattern = cdr(pattern);
-            if (tr7_is_nil(pattern))
-               return 1;
-
-            /* search first matching occurence */
-            while (!is_matching_transform(sc, trf, pattern, scan, 1)) {
-               if (!is_pair(scan))
-                  return 0;
-               scan = cdr(scan);
-            }
-            return 1;
-         }
-         if (!is_pair(scan))
-            return 0;
-         rc = is_matching_transform(sc, trf, x, car(scan), ellok);
-         switch (rc) {
-         case 0:
-            return 0;
-         case 1:
-            break;
-         case 2:
-            ellok = 1;
-            break;
-         }
-         scan = cdr(scan);
-         pattern = cdr(pattern);
-      } while (is_pair(pattern));
-      return is_matching_transform(sc, trf, pattern, scan, ellok);
-   }
-
-   /* match vector */
-   /* TODO */
-
-   /* match orthers */
-   return tr7eq(pattern, scan);
-}
-
-static int match_transform(scheme * sc, struct trf *trf, tr7_t pattern, tr7_t scan)
-{
-   int rc, ellok;
-   tr7_t x, ell, ellstart;
-
-   /* match symbol */
-   if (is_symbol(pattern)) {
-      /* literals */
-      if (!tr7_is_false(tr7_memq(pattern, trf->literals)))
-         return tr7eq(pattern, scan);   /* TODO conformity */
-
-      /* match underscore */
-      if (tr7eq(pattern, sc->UNDERSCORE))
-         return 3;
-
-      /* capture */
-      trf->nonlitval = cons(sc, list2(sc, pattern, scan), trf->nonlitval);
-      return 2;
-   }
-
-   /* match list */
-   if (is_pair(pattern)) {
-      ellok = 0;
-      do {
-         x = car(pattern);
-         if (tr7eq(x, trf->ellipsis) && !tr7_is_nil(trf->ellipsis)) {
-            /* an ellipsis is found */
-            if (!ellok)
-               return 0;        /* unbound ellipsis */
-
-            /* ellipsis at en catches all */
-            pattern = cdr(pattern);
-            if (tr7_is_nil(pattern)) {
-               if (ellok == 1)
-                  cdr(ell) = list1(sc, cons(sc, scan, tr7_NIL));
-               return 1;
-            }
-            /* search first matching continuation */
-            ellstart = scan;
-            while (!is_matching_transform(sc, trf, pattern, scan, 1)) {
-               if (!is_pair(scan))
-                  return 0;
-               scan = cdr(scan);
-            }
-
-            /* record the match */
-            if (ellok == 1)
-               ell = cdr(ell) = list1(sc, cons(sc, ellstart, scan));
-         }
-         else {
-            if (!is_pair(scan))
-               return 0;
-            rc = match_transform(sc, trf, x, car(scan));
-            switch (rc) {
-            case 0:
-               return 0;
-            case 1:
-               break;
-            case 2:
-               ellok = 1;
-               ell = cdar(trf->nonlitval);
-               break;
-            case 3:
-               ellok = 2;
-               break;
-            }
-            scan = cdr(scan);
-            pattern = cdr(pattern);
-         }
-      } while (is_pair(pattern));
-      return is_matching_transform(sc, trf, pattern, scan, ellok);
-   }
-
-   /* match vector */
-   /* TODO */
-
-   /* match orthers */
-   return tr7eq(pattern, scan);
-}
-
-static tr7_t apply_transform(scheme * sc, struct trf *trf, tr7_t template, tr7_t * ell)
-{
-   tr7_t x, y, l, h, t;
-
-   /* transform identifier */
-   if (is_symbol(template)) {
-      if (!tr7_is_false(tr7_memq(template, trf->literals)))
-         return template;
-      x = assq(template, trf->nonlitval);
-      if (tr7_is_false(x)) {
-         if (environment_get(trf->envir, template, &x))
-            return x;
-         x = assq(template, trf->locals);
-         if (tr7_is_false(x)) {
-            x = mk_symbol(sc, symvalue(template));
-            x = cons(sc, template, x);
-            trf->locals = cons(sc, x, trf->locals);
-         }
-         return cdr(x);
+      /* get the capture data */
+      match = assq(pattern, trf->nonlitval);
+      if (tr7_is_false(match)) {
+         /* not found, add it */
+         match = list2(trf->sc, pattern, tr7_from_int(trf->depth));
+         trf->nonlitval = cons(trf->sc, match, trf->nonlitval);
       }
+      x = cdr(match); /* skip recorded depth */
+
+      /* capture the value */
+      depth = 0;
+      while (depth + 1 < trf->depth) {
+         i = tr7_from_int(trf->indexes[depth++]);
+         y = assq(cdr(x), i);
+         if (tr7_is_false(y)) {
+            y = list1(trf->sc, i);
+            set_cdr(x, cons(trf->sc, y, cdr(x)));
+         }
+         x = y;
+      }
+      /* append at end */
+      while(!tr7_is_nil(cdr(x)))
+         x = cdr(x);
+      set_cdr(x, list1(trf->sc, scan));
+      return 1;
+   }
+
+   /* match list */
+   if (is_pair(pattern)) {
+      do {
+         /* get the pattern head */
+         pat = car(pattern);
+         pattern = cdr(pattern);
+         /* check if ellipsis follows */
+         if (!is_pair(pattern) || !tr7eq(car(pattern), trf->ellipsis) || tr7_is_nil(trf->ellipsis)) {
+            /* no ellipsis, check if pair matching */
+            if (!is_pair(scan) || !matching_transform(trf, pat, car(scan)))
+               return 0;
+            scan = cdr(scan);
+         } else {
+            /* check depth */
+            depth = trf->depth++;
+            if (depth >= (int)(sizeof trf->indexes / sizeof *trf->indexes))
+               return 0;
+            /* ellipsis... advance pattern */
+            pattern = cdr(pattern);
+            /* match longuest prefix, without capturing */
+            capture = trf->capture;
+            trf->capture = 0;
+            i = y = scan;
+            found = matching_transform(trf, pattern, i);
+            while (is_pair(i) && matching_transform(trf, pat, car(i))) {
+               i = cdr(i);
+               if (matching_transform(trf, pattern, i)) {
+                  found = 1;
+                  scan = i;
+               }
+            }
+            if (!found)
+               return 0;
+            if (capture) {
+               /* capturing... */
+               trf->capture = 1;
+               trf->indexes[depth] = 0;
+               i = y;
+               while (!tr7eq(i, scan)) {
+                  matching_transform(trf, pat, car(i));
+                  i = cdr(i);
+                  trf->indexes[depth]++;
+               }
+            }
+            trf->depth--;
+         }
+      } while (is_pair(pattern));
+      return matching_transform(trf, pattern, scan);
+   }
+
+   /* match vector */
+   /* TODO */
+
+   /* match others */
+#if 0
+      putstr(trf->sc, "      EQV{ ");
+      print_item(trf->sc, pattern);
+      putstr(trf->sc, " }{ ");
+      print_item(trf->sc, scan);
+      putstr(trf->sc, equal(pattern, scan) ? " } = yes\n" : " } = NO\n");
+#endif
+   return equal(pattern, scan);
+}
+
+#if 0
+static tr7_t true_apply_transform(struct trf *trf, tr7_t template);
+static tr7_t apply_transform(struct trf *trf, tr7_t template)
+{
+   tr7_t r;
+   r = true_apply_transform(trf, template);
+      putstr(trf->sc, "\n---------------------   transform\n");
+      putstr(trf->sc, "      from: ");
+      print_item(trf->sc, template);
+      putstr(trf->sc, "\n");
+      putstr(trf->sc, "      to:   ");
+      print_item(trf->sc, r);
+      putstr(trf->sc, "\n");
+      putstr(trf->sc, trf->capture ? "      CAPTURE\n" : "      STOPPED\n");
+return r;
+}
+static tr7_t true_apply_transform(struct trf *trf, tr7_t template)
+#else
+static tr7_t apply_transform(struct trf *trf, tr7_t template)
+#endif
+{
+   int d, j, dlow, dupp, depth, hascap;
+   tr7_t match, x, y, t, head, tail;
+
+   /* transform symbols */
+   if (is_symbol(template)) {
+      /* literal ? */
+      match = tr7_memq(template, trf->literals); /* search in literals */
+      if (!tr7_is_false(match))
+         return template; /* yes -> the literal */
+ 
+      /* captured item? */
+      match = assq(template, trf->nonlitval);
+      if (tr7_is_false(match)) {
+         /* value of the environement of transform ? */
+         if (environment_get(trf->envir, template, &x))
+            return x; /* yes -> its value */
+         /* no, a local binding */
+         match = assq(template, trf->locals);
+         if (tr7_is_false(match)) {
+            /* create a local symbol for the given name */
+            x = mk_symbol(trf->sc, symvalue(template));
+            match = cons(trf->sc, template, x);
+            trf->locals = cons(trf->sc, match, trf->locals);
+         }
+         return cdr(match);
+      }
+
+      /* the captured item */
+      x = cdr(match);
+      depth = tr7_int_value(car(x));
       x = cdr(x);
-      if (ell != NULL)
-         *ell = cdr(x);
+      d = 0;
+      while (d + 1 < depth) {
+         if (d >= trf->depth)
+            return tr7_NIL;
+         j = trf->indexes[d++];
+         y = assq(tr7_from_int(j), x);
+         if (tr7_is_false(y))
+            return tr7_NIL;
+         x = cdr(y);
+      }
+      j = depth ? trf->indexes[d] : 0;
+      while (j && is_pair(x)) {
+         x = cdr(x);
+         j--;
+      }
+      if (!is_pair(x))
+         return tr7_NIL;
+      trf->capture = 1;
       return car(x);
    }
 
    /* transform list */
    if (is_pair(template)) {
-      x = car(template);
-      if (tr7eq(x, trf->ellipsis) && !tr7_is_nil(trf->ellipsis)) {
-         x = cdr(template);
-         return is_pair(x) ? car(x) : x;
-      }
-      l = tr7_NIL;
-      x = apply_transform(sc, trf, x, &l);
-      x = cons(sc, x, tr7_NIL);
-      h = t = x;
+      /* special case of an ellipsis at start */
+      t = car(template);
       template = cdr(template);
-      while (is_pair(template)) {
-         x = car(template);
-         template = cdr(template);
-         if (tr7eq(x, trf->ellipsis) && !tr7_is_nil(trf->ellipsis) && !tr7_is_nil(l)) {
-            y = car(l);
-            l = cdr(l);
-            x = car(y);
-            y = cdr(y);
-            while (!tr7eq(x, y)) {
-               t = cdr(t) = cons(sc, car(x), tr7_NIL);
-               x = cdr(x);
-               if (!is_pair(x)) {
-                  cdr(t) = x;
-                  return h;
-               }
-            }
+      if (tr7eq(t, trf->ellipsis) && !tr7_is_nil(t)) {
+         return is_pair(template) ? car(template) : template;
+      }
+      /* make a list */
+      dlow = trf->depth;
+      head = tail = tr7_NIL;
+      for (;;) {
+         /* yes, how many ellipsis ? */
+         dupp = dlow;
+         while (is_pair(template) && !tr7_is_nil(x = car(template)) && tr7eq(x, trf->ellipsis)) {
+            dupp++;
+            template = cdr(template);
+         }
+         /* followed by ellipsis ? */
+         if (dlow == dupp) {
+            /* no, not followed by ellipsis */
+            x = apply_transform(trf, t);
+            y = cons(trf->sc, x, tr7_NIL);
+            if (tr7_is_nil(tail))
+               head = y;
+            else
+               set_cdr(tail, y);
+            tail = y;
          }
          else {
-            x = apply_transform(sc, trf, x, &l);
-            t = cdr(t) = cons(sc, x, tr7_NIL);
+            /* init */
+            trf->depth = dupp--;
+            for (d = dlow ; d <= dupp ; d++)
+               trf->indexes[d] = 0;
+            hascap = 0;
+            /* loop */
+            for (;;) {
+               /* get a template instance */
+               trf->capture = 0;
+               x = apply_transform(trf, t);
+               if (trf->capture) {
+                  /* got one, record it */
+                  y = cons(trf->sc, x, tr7_NIL);
+                  if (tr7_is_nil(tail))
+                     head = y;
+                  else
+                     set_cdr(tail, y);
+                  tail = y;
+                  hascap = 1;
+                  /* next */
+                  trf->indexes[dupp]++;
+               }
+               else {
+                  /* got none, continue next depths */
+                  d = dupp;
+                  while (d >= dlow && trf->indexes[d] == 0)
+                     d--;
+                  if (d <= dlow)
+                     break; /* next, continue */
+                  trf->indexes[d] = 0;
+                  trf->indexes[d - 1]++;
+               }
+            }
+            trf->capture = hascap;
+
+            /* terminate */
+            trf->depth = dlow;
          }
+         if (!is_pair(template))
+            break;
+         t = car(template);
+         template = cdr(template);
       }
-      cdr(t) = apply_transform(sc, trf, template, NULL);
-      return h;
+      if (!tr7_is_nil(template)) {
+         x = apply_transform(trf, template);
+         if (tr7_is_nil(tail))
+            head = x;
+         else
+            set_cdr(tail, x);
+      }
+      return head;
    }
 
-   /* match vector */
+   /* transform vector */
    /* TODO */
 
-   /* match orthers */
+   /* transform others */
    return template;
 }
 
+#if 0
+static tr7_t true_eval_transform(scheme * sc, tr7_t transform, tr7_t code);
 static tr7_t eval_transform(scheme * sc, tr7_t transform, tr7_t code)
 {
+   tr7_t r;
+   int opf = sc->print_flag;
+   sc->print_flag = 1;
+   r = true_eval_transform(sc, transform, code);
+   sc->print_flag = opf;
+   return r;
+}
+static tr7_t true_eval_transform(scheme * sc, tr7_t transform, tr7_t code)
+#else
+static tr7_t eval_transform(scheme * sc, tr7_t transform, tr7_t code)
+#endif
+{
    tr7_cell_t t;
-   tr7_t x, y, pattern, scan, rules;
+   tr7_t pattern, rules, scanned, template, result;
    struct trf trf;
 
    /* retrieve the rules */
    t = tr7_cell_value(transform);
+   trf.sc = sc;
    trf.ellipsis = t->_transform._ellipsis;
+   trf.underscore = sc->UNDERSCORE;
    trf.literals = t->_transform._literals;
    trf.envir = t->_transform._env;
    rules = t->_transform._rules;
+   scanned = cdr(code);
    while (!tr7_is_nil(rules)) {
       /* inspect the rule */
       pattern = caar(rules);
-      scan = code;
       /* skip heads */
 #define DEBUG_SYNTAX 0
 #if DEBUG_SYNTAX
       putstr(sc, "\nmatching\n");
+      putstr(sc, "      syntax match code:    ");
+      print_item(sc, code);
+      putstr(sc, "\n");
       putstr(sc, "      syntax match pattern: ");
       print_item(sc, pattern);
       putstr(sc, "\n");
-      putstr(sc, "      syntax match scan:    ");
-      print_item(sc, scan);
-      putstr(sc, "\n");
 #endif
       pattern = cdr(pattern);
-      scan = cdr(scan);
       /* init match */
       trf.nonlitval = tr7_NIL;
       trf.locals = tr7_NIL;
-      if (is_matching_transform(sc, &trf, pattern, scan, 0)
-          && match_transform(sc, &trf, pattern, scan)) {
-         x = cadar(rules);
+      trf.capture = 0;
+      trf.depth = 0;
+      if (matching_transform(&trf, pattern, scanned)) {
 #if DEBUG_SYNTAX
          putstr(sc, "      MATCHES\n");
-         putstr(sc, "      transform from ");
-         print_item(sc, x);
-         putstr(sc, "\n");
 #endif
-         y = apply_transform(sc, &trf, x, NULL);
+         trf.capture = 1;
+         trf.depth = 0;
+         matching_transform(&trf, pattern, scanned);
 #if DEBUG_SYNTAX
-         putstr(sc, "      transform to ");
-         print_item(sc, y);
+         putstr(sc, "\n      CAPTURES: ");
+         print_item(sc, trf.nonlitval);
          putstr(sc, "\n\n");
 #endif
-         return y;
+         template = cadar(rules);
+#if DEBUG_SYNTAX
+         putstr(sc, "      transform from ");
+         print_item(sc, template);
+         putstr(sc, "\n");
+#endif
+         result = apply_transform(&trf, template);
+#if DEBUG_SYNTAX
+         putstr(sc, "      transform to ");
+         print_item(sc, result);
+         putstr(sc, "\n\n");
+#endif
+         return result;
       }
+#if DEBUG_SYNTAX
+      putstr(sc, "      NO MATCH\n");
+#endif
       /* no match try next */
       rules = cdr(rules);
    }
    return tr7_NIL;
 }
+#undef DEBUG_SYNTAX
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /* ========== Evaluation Cycle: handlign exceptions ========== */
 
