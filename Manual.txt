@@ -142,6 +142,7 @@ Please read accompanying file COPYING.
      Character literals contain #\space and #\newline and are supplemented
      with #\return and #\tab, with obvious meanings. Hex character
      representations are allowed (e.g. #\x20 is #\space).
+
      When USE_ASCII_NAMES is defined, various control characters can be
      referred to by their ASCII name.
      0	     #\nul	       17       #\dc1

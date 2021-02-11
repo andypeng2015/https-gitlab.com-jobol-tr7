@@ -93,174 +93,284 @@ extern "C" {
 #define SHOW_ERROR_LINE 1
 #endif
 
-/*****************************************************************************/
-/* basic tools */
 
-#define p2i(t)            ((intptr_t)(t))
-#define i2p(i)            ((void*)(intptr_t)(i))
-
-/*****************************************************************************/
-/* defining tr7_t type */
-
+/*
+*****************************************************************************
+* Defining tr7_t types
+* --------------------
+*
+* The basic public type exposed by TR7 is tr7_t.
+*
+* TR7 manages many different kind of values: characters, atoms, strings,
+* numbers, pairs, ... To achieve it, the most important types
+* for TR7 are: tr7_t, tr7_pair_t, tr7_cell_t, tr7_real_t
+*
+* Within TR7, tr7_pair_t is a pointer to a pair (a pair in the common scheme
+* meaning, i.e. a pair of values). A tr7_cell_t is a pointer to one of the
+* internal data used by tr7. A tr7_real_t is a pointer to a double. 
+*/
    typedef struct tr7_pair *tr7_pair_t;
    typedef union tr7_cell *tr7_cell_t;
    typedef double *tr7_real_t;
-
-#if 1
+/*
+* A tr7_t value is a pointer with encoded low bits, a common technic
+* to save memory and bits. And saving memory and bits a good thing no?
+*
+* The bad thing is that in most cases accessing the memory referenced
+* directly using the pointer is just not possible!
+*
+* For that reason, defining tr7_t as a pointer is a bad idea. So
+* tr7_t is defined as a signed integer of the size of a pointer.
+*
+* But using integer instead of pointers can be an issue when debugging
+* internals of TR7. A tiny help in some case is to in fact declare that
+* tr7_t is a pointer to a pair. Pair are of common use and, consequently,
+* are the tartget of plain pointers.
+* In that case, you can define TR7_WANT_DEBUG_POINTER like below:
+*
+#define TR7_WANT_DEBUG_POINTER 1
+*
+* But be aware it will makes many pointers irrevelant and unaligned.
+* It is not so good in fact...
+*/
+#if !TR7_WANT_DEBUG_POINTER
+   /* normal case */
    typedef intptr_t tr7_t;
 #else
-   typedef tr7_cell_t tr7_t;
+   typedef tr7_pair_t tr7_t;
 #endif
-
-#define i2tr7(i)          ((tr7_t)i2p(i))
+/*
+* Managing to cast pointer and integer is obvious in assembly language
+* and easy in C. But to enlight the code, improve its resilience and
+* allow to have pointers to cells instead of integers, the below
+* macros are used to cast:
+* 
+* tr72i(t): casts a tr7_t value 't' to a intptr_t value
+* i2tr7(i): casts a intptr_t value 'i' to a tr7_t value
+* tr72u(t): casts a tr7_t value 't' to a uintptr_t value
+* u2tr7(u): casts a uintptr_t value 'u' to a tr7_t value
+* tr7eq(a,b): returns a boolean value true if a==b
+*/
+#define tr72i(t)          ((intptr_t)(t))
+#define i2tr7(i)          ((tr7_t)(intptr_t)(i))
+#define tr72u(t)          ((uintptr_t)(t))
+#define u2tr7(u)          ((tr7_t)(uintptr_t)(u))
 #define tr7eq(a,b)        ((a) == (b))
-
-/*****************************************************************************/
-/* kinding tr7 */
-
-#define TR7_WIDTH_KIND     3    /* bit count for mask of kinds */
-#define TR7_MASK_KIND      0x07 /* mask for the kinds */
-
-#define TR7_KIND_PAIR      0x00 /* pair */
-#define TR7_KIND_SPECIAL   0x01 /* specials */
-#define TR7_KIND_CELL      0x02 /* a cell kinds */
-#define TR7_KIND_EINT      0x03 /* even integers */
-#define TR7_KIND_REAL      0x04 /* real */
-#define TR7_KIND_CHAR      0x05 /* char (optional, if not defined becomes VSP5) */
-#define TR7_KIND_RESERVED  0x06 /* reserved */
-#define TR7_KIND_OINT      0x07 /* odd integers */
-
-#define tr7_kind(t)       (p2i(t) & TR7_MASK_KIND)
-#define tr7_value_sh(t)   (p2i(t) >> TR7_WIDTH_KIND)
-#define tr7_value_eq(t)   (p2i(t) & ~(intptr_t)TR7_MASK_KIND)
+/*
+*****************************************************************************
+*
+* As written above, tr7_t use the lower bits of a pointer compatible integer
+* to encode the kind of data it represent.
+*
+* The count of bits used is fixed to 3.
+*
+* Using 3 bits is not worrying on 64 bits processors because the natural
+* alignemnt of pointers is 8 bytes, implying that the 3 least significants
+* bits are 0.
+*
+* However, on 32 bits processors, the natural alignment of 4 bytes let
+* only 2 least significant bits. But tr7 takes care of that issue and
+* ensures that underlying pointers are aligned on 8 bytes boundaries.
+* Note that the alignement on 8 byte is natural for doubles but not guaranteed.
+* But take care of it if you intend to forge your own tr7_t values.
+*/
+#define TR7_WIDTH_KIND     3   /* bit count for mask of kinds */
+#define TR7_MASK_KIND      007 /* mask for the kinds */
+/*
+* (*MINOR NOTE* The above definitions are respecting a rule in naming
+* for TR7: the width or the mask prefixes the name attributed. Then
+* the name can be used as prefix for its values, as below)
+*
+* A tr7 value is made of:
+*   - a kind on its 3 lower bits
+*   - a value on its 29 or 61 upper bits
+*
+* The 3 least bits are representing 8 values. This values are
+* attributed as below:
+*/
+#define TR7_KIND_PAIR      000 /* pointer to a pair or NIL */
+#define TR7_KIND_EINT      001 /* even integers */
+#define TR7_KIND_CELL      002 /* pointer to a cell */
+#define TR7_KIND_SPECIAL   003 /* special cases */
+#define TR7_KIND_REAL      004 /* pointer to a real */
+#define TR7_KIND_OINT      005 /* odd integers (must be 4 + TR7_KIND_EINT) */
+#define TR7_KIND_SPARE1    006 /* spare pointer */
+#define TR7_KIND_SPARE2    007 /* spare value */
+/*
+* When interpreting the meaning of a value, it is important to distinguish
+* between values that must be shifted and values that dont must not
+* be shifted.
+*
+* To help manipulating TR7 values the following macro are defined.
+*
+* tr7_kind(t): returns a intptr_t equals to the kind of tr7 value t
+* tr7_value_sh(t): returns a intptr_t equals to the value after shift
+* tr7_value_eq(t): returns a intptr_t equals to the value not shifted
+*                  with the 3 least bits equal to 0
+* tr7_make_sh(v,k): make a tr7 of kind k and value v shifted
+* tr7_make_eq(v,k): make a tr7 of kind k and value v
+*                   !WARNING! for tr7_make_eq the 3 lower bits of v
+*                   MUST be zero
+*/
+#define tr7_kind(t)       (tr72i(t) & TR7_MASK_KIND)
+#define tr7_value_sh(t)   (tr72i(t) >> TR7_WIDTH_KIND)
+#define tr7_value_eq(t)   (tr72i(t) & ~(intptr_t)TR7_MASK_KIND)
 #define tr7_make_sh(v,k)  i2tr7(((intptr_t)(v) << TR7_WIDTH_KIND) | (intptr_t)(k))
 #define tr7_make_eq(v,k)  i2tr7((intptr_t)(v) | (intptr_t)(k))
+/*
+*****************************************************************************
+*
+* The lower bit tells if the value is a pointer or not.
+*
+* If lower bit is 0 this is a pointer
+* If lower bit is 1 the value is not a pointer
+*
+* tr7_is_ptr(t): returns a boolean true if the tr7 value t is a pointer
+* tr7_ptr_value(t,k): returns the void* given by the tr7 value t of kind k
+* tr7_from_ptr(p,k): returns the tr7_t value for the pointer p of kind k
+*/
+#define TR7_WIDTH_PTR      1    /* count of bit used to identify pointers */
+#define TR7_MASK_PTR       001 /* mask for identifying pointers */
+#define TR7_TAG_PTR        000 /* value identifying pointers */
 
-#define tr7_is_kind(t,k)  (tr7_kind(t) == (k))
-
-/*****************************************************************************/
-/* kind group of: singleton NIL */
-
-#define TR7_NIL           (0x00)
-#define tr7_NIL           i2tr7(TR7_NIL)
-#define tr7_is_nil(t)     (p2i(t) == TR7_NIL)
-
-/*****************************************************************************/
-/* kind group of: pointers */
-
-#define TR7_MASK_PTR       0x01 /* mask for pointers */
-#define TR7_PTR            0x00 /* masked value for pointers */
-
-#define tr7_is_ptr(t)     ((p2i(t) & TR7_MASK_PTR) == TR7_PTR)
-#define tr7_ptr_value(t)  ((void*)tr7_value_eq(t))
-#define tr7_from_ptr(p,k) tr7_make_eq(p,k)
-
-/*****************************************************************************/
-/* kind group of: integers */
-
-#define TR7_WIDTH_INT      2
-#define TR7_MASK_INT       0x03 /* mask for integers */
-#define TR7_INT            0x03 /* masked value for integers */
-
-#define tr7_is_int(t)     ((p2i(t) & TR7_MASK_INT) == TR7_INT)
-#define tr7_int_value(t)  (p2i(t) >> TR7_WIDTH_INT)
-#define tr7_from_int(v)   tr7_make_eq((v) << TR7_WIDTH_INT, TR7_INT)
-
-/*****************************************************************************/
-/* kind group of: definition of very special (VSP) true, false, eof, proc, char, ... */
-
-#define TR7_MASK_VSP      (0x38 | TR7_MASK_KIND)
-#define TR7_WIDTH_VSP     (3 + TR7_WIDTH_KIND)
-
-#define TR7_VSP_0         (0x00 | TR7_KIND_SPECIAL)
-#define TR7_VSP_1         (0x08 | TR7_KIND_SPECIAL)
-#define TR7_VSP_2         (0x10 | TR7_KIND_SPECIAL)
-#define TR7_VSP_3         (0x18 | TR7_KIND_SPECIAL)
-#define TR7_VSP_4         (0x20 | TR7_KIND_SPECIAL)
-#define TR7_VSP_5         (0x28 | TR7_KIND_SPECIAL)
-#define TR7_VSP_6         (0x30 | TR7_KIND_SPECIAL)
-#define TR7_VSP_7         (0x38 | TR7_KIND_SPECIAL)
-
-#define TR7_FALSE         TR7_VSP_0
-#define TR7_TRUE          TR7_VSP_1
-#define TR7_EOF           TR7_VSP_2
-
-#define tr7_FALSE         i2tr7(TR7_FALSE)
-#define tr7_TRUE          i2tr7(TR7_TRUE)
-#define tr7_EOF           i2tr7(TR7_EOF)
-
-#define tr7_is_false(t)   (p2i(t) == TR7_FALSE)
-#define tr7_is_true(t)    (p2i(t) == TR7_TRUE)
-#define tr7_is_boolean(t) (tr7_is_false(t) || tr7_is_true(t))
-
-#define tr7_is_eof(t)     (p2i(t) == TR7_EOF)
-
-/*****************************************************************************/
-/* kind group of: proc */
-
-#define TR7_MASK_PROC     TR7_MASK_VSP
-#define TR7_WIDTH_PROC    TR7_WIDTH_VSP
-#define TR7_PROC          TR7_VSP_3
-
-#define tr7_is_proc(t)    ((p2i(t) & TR7_MASK_PROC) == TR7_PROC)
-#define tr7_proc_value(t) (p2i(t) >> TR7_WIDTH_PROC)
-#define tr7_from_proc(v)  tr7_make_eq((v) << TR7_WIDTH_PROC, TR7_PROC)
-
-/*****************************************************************************/
-/* kind group of: keyword */
-
-#define TR7_MASK_KEYWORD     TR7_MASK_VSP
-#define TR7_WIDTH_KEYWORD    TR7_WIDTH_VSP
-#define TR7_KEYWORD          TR7_VSP_4
-
-#define tr7_is_keyword(t)    ((p2i(t) & TR7_MASK_KEYWORD) == TR7_KEYWORD)
-#define tr7_keyword_value(t) (p2i(t) >> TR7_WIDTH_KEYWORD)
-#define tr7_from_keyword(v)  tr7_make_eq((v) << TR7_WIDTH_KEYWORD, TR7_KEYWORD)
-
-/*****************************************************************************/
-/* kind group of: characters */
-
-#if defined(TR7_KIND_CHAR)
-#define TR7_MASK_CHAR     TR7_MASK_KIND
-#define TR7_WIDTH_CHAR    TR7_WIDTH_KIND
-#define TR7_CHAR          TR7_KIND_CHAR
-#else
-#define TR7_MASK_CHAR     TR7_MASK_VSP
-#define TR7_WIDTH_CHAR    TR7_WIDTH_VSP
-#define TR7_CHAR          TR7_VSP_5
-#endif
-
-#define tr7_is_char(t)    ((p2i(t) & TR7_MASK_CHAR) == TR7_CHAR)
-#define tr7_char_value(t) (p2i(t) >> TR7_WIDTH_CHAR)
-#define tr7_from_char(v)  tr7_make_eq((v) << TR7_WIDTH_CHAR, TR7_CHAR)
-
-/*****************************************************************************/
-/* kind group of: real */
-
-#define tr7_is_real(t)    tr7_is_kind(t, TR7_KIND_REAL)
-#define tr7_real_value(t) ((tr7_real_t)tr7_ptr_value(t))
-#define tr7_from_real(p)  tr7_from_ptr(p,TR7_KIND_REAL)
-
-/*****************************************************************************/
-/* kind group of: pair */
-
-#define tr7_is_pair(t)    tr7_is_kind(t, TR7_KIND_PAIR)
-#if TR7_KIND_PAIR
-#define tr7_pair_value(t) ((tr7_pair_t)tr7_ptr_value(t))
+#define tr7_is_ptr(t)      ((tr72i(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
+#define tr7_ptr_value(t,k) ((void*)((k) ? tr7_value_eq(t) : tr72i(t)))
+#define tr7_from_ptr(p,k)  tr7_make_eq(p,k)
+/*
+*****************************************************************************
+*
+* Macros for manipulating pairs, tr7_t value wraps a pointer to a pair
+*
+* tr7_is_pair(t): returns a boolean true if the tr7 value t points a pair
+* tr7_pair_value(t): returns the tr_pair_t (pointer to pair) of the tr7 value t
+* tr7_from_pair(p): returns the tr7_t value for the pointer p
+*/
+#define tr7_is_pair(t)    (tr7_kind(t) == TR7_KIND_PAIR)
+#define tr7_pair_value(t) ((tr7_pair_t)tr7_ptr_value(t,TR7_KIND_PAIR))
 #define tr7_from_pair(p)  tr7_from_ptr(p,TR7_KIND_PAIR)
-#else
-#define tr7_pair_value(t) ((tr7_pair_t)(t))
-#define tr7_from_pair(p)  ((tr7_t)(p))
-#endif
-
-/*****************************************************************************/
-/* kind group of: cell */
-
-#define tr7_is_cell(t)    tr7_is_kind(t, TR7_KIND_CELL)
-#define tr7_cell_value(t) ((tr7_cell_t)tr7_ptr_value(t))
+/*
+*****************************************************************************
+*
+* Within the pairs, a special pair is used for NIL: the value zero aka the
+* pointeur null.
+*/
+#define tr7_NIL           tr7_from_pair(000)
+#define tr7_is_NIL(t)     tr7eq(t,tr7_NIL)
+/*
+*****************************************************************************
+*
+* Macros for manipulating cells, tr7_t value wraps a pointer to a cell
+*
+* tr7_is_cell(t): returns a boolean true if the tr7 value t points a cell
+* tr7_cell_value(t): returns the tr_cell_t (pointer to cell) of the tr7 value t
+* tr7_from_cell(p): returns the tr7_t value for the pointer p
+*/
+#define tr7_is_cell(t)    (tr7_kind(t) == TR7_KIND_CELL)
+#define tr7_cell_value(t) ((tr7_cell_t)tr7_ptr_value(t,TR7_KIND_CELL))
 #define tr7_from_cell(p)  tr7_from_ptr(p,TR7_KIND_CELL)
+/*
+*****************************************************************************
+*
+* Macros for manipulating reals, tr7_t value wraps a pointer to a double
+*
+* tr7_is_real(t): returns a boolean true if the tr7 value t points a double
+* tr7_real_value(t): returns the tr_real_t (pointer to double) of the tr7 value t
+* tr7_from_real(p): returns the tr7_t value for the pointer p
+*/
+#define tr7_is_real(t)    (tr7_kind(t) == TR7_KIND_REAL)
+#define tr7_real_value(t) ((tr7_real_t)tr7_ptr_value(t,TR7_KIND_REAL))
+#define tr7_from_real(p)  tr7_from_ptr(p,TR7_KIND_REAL)
+/*
+*****************************************************************************
+*
+* Integers use 2 kinds, this let one more bit for encoding integer values,
+* leading integer values of 30 or 62 bits depending on the target.
+* For this reason, the equality 4 == TR7_KIND_OINT - TR7_KIND_EINT
+* must be kept.
+*
+* For performance, it is needed to define a sub class of tr7_t that merge
+* the two integer kinds. This is done below:
+*/
+#define TR7_WIDTH_INT      2   /* count of bit used to identify integers */
+#define TR7_MASK_INT       003 /* mask for identifying integers */
+#define TR7_TAG_INT        001 /* value identifying integers */
+/*
+* Macros for manipulating integers, tr7_t value wraps an integer value
+*
+* tr7_is_int(t): returns a boolean true if the tr7 value t is an integer
+* tr7_int_value(t): returns the integer value of the tr7 value t
+* tr7_from_int(i): returns the tr7_t value for the integer i
+*/
+#define tr7_is_int(t)     ((tr72i(t) & TR7_MASK_INT) == TR7_TAG_INT)
+#define tr7_int_value(t)  (tr72i(t) >> TR7_WIDTH_INT)
+#define tr7_from_int(i)   tr7_make_eq((i) << TR7_WIDTH_INT, TR7_TAG_INT)
+/*
+*****************************************************************************
+*
+* The kind "special" (TR7_KIND_SPECIAL) is subdivided in 8 sub kinds
+* called "very special cases" and noted VSP.
+*
+* VSP are used to encode booleans, eof, proc and chars
+*
+* The 8 VSP are defined by taking the 3 least significant bits of the
+* value of specials.
+*
+* To improve computing, the 6 lower bits of tr7_t items are treated
+* altogether.
+*/
+#define TR7_WIDTH_VSP     (3 + TR7_WIDTH_KIND)
+#define TR7_MASK_VSP      (070 | TR7_MASK_KIND)
+#define TR7_TAG_VSP(n)    (((n) << TR7_WIDTH_KIND) | TR7_KIND_SPECIAL)
 
-/*****************************************************************************/
+#define tr7_vsp(t)        (tr72i(t) & TR7_MASK_VSP)
+#define tr7_is_vsp(n,t)   (tr7_vsp(t) == TR7_TAG_VSP(n))
+#define tr7_vsp_value(t)  (tr72i(t) >> TR7_WIDTH_VSP)
+#define tr7_make_vsp(n,v) i2tr7(((intptr_t)(v) << TR7_WIDTH_VSP) | (intptr_t)TR7_TAG_VSP(n))
+/*
+*****************************************************************************
+*
+* The very special kind VSP0 is used to encode some well known constants:
+*
+*  - the booleans values for False and True
+*/
+#define tr7_FALSE         tr7_make_vsp(0,0)
+#define tr7_TRUE          tr7_make_vsp(0,1)
+
+#define tr7_is_FALSE(t)   tr7eq(t, tr7_FALSE)
+#define tr7_is_TRUE(t)    tr7eq(t, tr7_TRUE)
+#define tr7_is_boolean(t) (tr7_is_FALSE(t) || tr7_is_TRUE(t))
+/*
+*  - the EOF (end-of-file) mark
+*/
+#define tr7_EOF           tr7_make_vsp(0,2)
+#define tr7_is_EOF(t)     tr7eq(t, tr7_EOF)
+/*
+*****************************************************************************
+*
+* The very special kind VSP1 is used to encode procedures
+*/
+#define tr7_is_proc(t)    tr7_is_vsp(1,t)
+#define tr7_proc_value(t) tr7_vsp_value(t)
+#define tr7_from_proc(v)  tr7_make_vsp(1,v)
+/*
+*****************************************************************************
+*
+* The very special kind VSP2 is used to encode keywords
+*/
+#define tr7_is_keyword(t)    tr7_is_vsp(2,t)
+#define tr7_keyword_value(t) tr7_vsp_value(t)
+#define tr7_from_keyword(v)  tr7_make_vsp(2,v)
+/*
+*****************************************************************************
+*
+* The very special kind VSP3 is used to encode characters
+*/
+#define tr7_is_char(t)    tr7_is_vsp(3,t)
+#define tr7_char_value(t) tr7_vsp_value(t)
+#define tr7_from_char(v)  tr7_make_vsp(3,v)
+/*
+*****************************************************************************
+*/
 
    typedef struct scheme scheme;
    typedef void *(*func_alloc)(size_t);

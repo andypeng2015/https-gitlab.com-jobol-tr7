@@ -18,6 +18,7 @@ extern "C" {
       tr7_Imaginary,
       tr7_Complex
    } tr7_num_type;
+
    typedef struct num_ {
       char is_fixnum;
       union {
@@ -25,7 +26,6 @@ extern "C" {
          double rvalue;
       } value;
    } num;
-
 
    enum scheme_port_kind {
       port_free = 0,
@@ -56,7 +56,7 @@ extern "C" {
       } rep;
    } port;
 
-/* header structure */
+   /* header structure */
    typedef intptr_t tr7_head_t;
 
 #define TR7_WIDTH_HEADFLAGS  10
@@ -68,7 +68,7 @@ extern "C" {
 #define tr7_head_setf(h,f)   (((h)&~TR7_MASK_HEADFLAGS)|(f))
 #define tr7_head_setv(h,v)   tr7_make_head(v,tr7_head_flags(h))
 
-/* item union */
+   /* item union */
    typedef union tr7_item *tr7_item_t;
 
    union tr7_item {
@@ -77,7 +77,7 @@ extern "C" {
       tr7_item_t item;
    };
 
-/* cons structure */
+   /* pair structure */
    struct tr7_pair {
       tr7_t cdr;
       tr7_t car;
@@ -166,7 +166,7 @@ extern "C" {
       tr7_t items[];
    };
 
-/* cell is an union of types */
+   /* cell is an union of types */
    union tr7_cell {
 
       /* most common case */
