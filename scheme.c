@@ -200,45 +200,6 @@ static void get_control_name(char *buf, size_t size, int c)
 
 /*****************************************************************************/
 
-enum scheme_types {
-
-   T_NONE,
-
-   /* size 2 */
-   T_STRING,
-   T_SYMBOL,
-   T_PORT,
-   T_FOREIGN,
-   T_CONTINUATION,
-
-   /* size 3 */
-   T_CLOSURE,
-   T_MACRO,
-   T_PROMISE,
-   T_ENVIRONMENT,
-
-   /* size 4 */
-   T_GUARD,
-
-   /* size 5 */
-   T_STACK,
-   T_TRANSFORM,
-
-   /* size ... */
-   T_RECORD,
-   T_VECTOR
-};
-
-#define TYPE_BITS           5
-#define T_MASKTYPE         31   /* 0000000000011111 */
-#define T_IMMUTABLE        32   /* 0000000000100000 */
-
-#define T_MAX_MARKIDX       3
-#define T_SET_MARKIDX(x,v)  (((x)&~(3<<7))|((v)<<7))
-#define T_GET_MARKIDX(x)    (((x)>>7)&3)
-
-/*****************************************************************************/
-
 /* macros for cell operations */
 #define cellflag(c)      ((c)->_flag)
 #define typeflag(p)      cellflag(tr7_cell_value(p))

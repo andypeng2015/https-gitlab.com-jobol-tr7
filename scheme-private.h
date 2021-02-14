@@ -12,6 +12,11 @@ extern "C" {
 #endif
 
 /* num, for generic arithmetic */
+/*
+**************************************************************************
+*
+* Definition for numbers
+*/
 typedef enum tr7_num_type_ {
    tr7_Integer,
    tr7_Real,
@@ -27,6 +32,11 @@ typedef struct num_ {
    } value;
 } num;
 
+/*
+**************************************************************************
+*
+* Definition for ports
+*/
 enum scheme_port_kind {
    port_free = 0,
    port_file = 1,
@@ -56,7 +66,26 @@ typedef struct port {
    } rep;
 } port;
 
-/* header structure */
+/*
+**************************************************************************
+*
+* Definition of pairs
+*/
+struct tr7_pair {
+   tr7_t cdr;
+   tr7_t car;
+};
+/*
+**************************************************************************
+*
+* Definition of head of cell
+*
+* Any cell starts with a head that fits an intptr_t to be compaible
+* in size and alignement with pointers being in the same heap.
+*
+* The 10 least significant bits are used to hold flags. The remaining
+* bits can be used to store any value.
+*/
 typedef intptr_t tr7_head_t;
 
 #define TR7_WIDTH_HEADFLAGS  10
@@ -68,7 +97,68 @@ typedef intptr_t tr7_head_t;
 #define tr7_head_setf(h,f)   (((h)&~TR7_MASK_HEADFLAGS)|(f))
 #define tr7_head_setv(h,v)   tr7_make_head(v,tr7_head_flags(h))
 
-/* item union */
+/*****************************************************************************/
+
+#define TR7_WIDTH_HEAD_KIND        5
+#define TR7_MASK_HEAD_KIND         0037
+
+#define TR7_SHIFT_HEAD_IMMUTABLE   5
+#define TR7_WIDTH_HEAD_IMMUTABLE   1
+#define TR7_MASK_HEAD_IMMUTABLE    0040
+
+#define TR7_SHIFT_HEAD_MARKIDX     6
+#define TR7_WIDTH_HEAD_MARKIDX     2
+#define TR7_MASK_HEAD_MARKIDX      0300
+
+#define TR7_WIDTH_HEAD_FLAGS       8
+#define TR7_MASK_HEAD_FLAGS        0377
+
+/*****************************************************************************/
+
+#define T_NONE           0
+
+   /* size 2 */
+#define T_STRING         1
+#define T_SYMBOL         2
+#define T_PORT           3
+#define T_FOREIGN        4
+#define T_CONTINUATION   5
+
+   /* size 3 */
+#define T_CLOSURE        6
+#define T_MACRO          7
+#define T_PROMISE        8
+#define T_ENVIRONMENT    9
+
+   /* size 4 */
+#define T_GUARD         10
+
+   /* size 5 */
+#define T_STACK         11
+#define T_TRANSFORM     12
+
+   /* size ... */
+#define T_RECORD        13
+#define T_VECTOR        14
+
+#define TYPE_BITS           5
+#define T_MASKTYPE         31   /* 0000000000011111 */
+#define T_IMMUTABLE        32   /* 0000000000100000 */
+
+#define T_MAX_MARKIDX       3
+#define T_SET_MARKIDX(x,v)  (((x)&~(3<<7))|((v)<<7))
+#define T_GET_MARKIDX(x)    (((x)>>7)&3)
+
+/*
+**************************************************************************
+*
+* Definition of items. Items are used in the head. Heap contains values:
+* the items that can have many types. The more important cases are:
+*
+*   - a cell head: tr7_head_t
+*   - a TR7 value: tr_t
+*   - any pointer: for its usefulness a pointer to an item, tr7_item_t
+*/
 typedef union tr7_item *tr7_item_t;
 
 union tr7_item {
@@ -76,67 +166,93 @@ union tr7_item {
    tr7_t tr7;
    tr7_item_t item;
 };
+/*
+**************************************************************************
+*
+* Definition of strings
+*
+*/
+typedef struct tr7_string *tr7_string_t;
 
-/* pair structure */
-struct tr7_pair {
-   tr7_t cdr;
-   tr7_t car;
-};
-
-/* strings */
 struct tr7_string {
    tr7_head_t _head;
    char *_svalue;
 };
 
-/* port */
+
+/*
+**************************************************************************
+*
+* Definition of ports
+*/
 struct tr7_port {
    tr7_head_t _flag;
    port *_port;
 };
-
-/* foreign function */
+/*
+**************************************************************************
+*
+* Definition of foreign functions
+*/
 struct tr7_ff {
    tr7_head_t _flag;
    foreign_func _ff;
 };
-
-/* continuation */
+/*
+**************************************************************************
+*
+* Definition of continuations
+*/
 struct tr7_continuation {
    tr7_head_t _flag;
    tr7_t _dump;
 };
-
-/* environment */
+/*
+**************************************************************************
+*
+* Definition of environments
+*/
 struct tr7_environment {
    tr7_head_t _flag;
    tr7_t _upper;             /* on top */
    tr7_t _lower;             /* below */
 };
-
-/* closure */
+/*
+**************************************************************************
+*
+* Definition of closures
+*/
 struct tr7_closure {
    tr7_head_t _flag;
    tr7_t _code;
    tr7_t _env;
 };
-
-/* promise */
+/*
+**************************************************************************
+*
+* Definition of promises
+*/
 struct tr7_promise {
    tr7_head_t _flag;
    tr7_t _code_or_value;
    tr7_t _env;
 };
-
-/* guard */
+/*
+**************************************************************************
+*
+* Definition of guards
+*/
 struct tr7_guard {
    tr7_head_t _head;
    tr7_t _dump;
    tr7_t _code;              /* caution! NIL for reguard */
    tr7_t _env;               /* caution! used for reguard as dump */
 };
-
-/* transform */
+/*
+**************************************************************************
+*
+* Definition of syntax transforms
+*/
 struct tr7_transform {
    tr7_head_t _head;
    tr7_t _ellipsis;
@@ -144,8 +260,11 @@ struct tr7_transform {
    tr7_t _rules;
    tr7_t _env;
 };
-
-/* stack */
+/*
+**************************************************************************
+*
+* Definition of stack items
+*/
 struct tr7_stack {
    tr7_head_t _head;         /* has op */
    tr7_t _dump;
@@ -153,19 +272,29 @@ struct tr7_stack {
    tr7_t _code;
    tr7_t _env;
 };
-
-/* vector */
+/*
+**************************************************************************
+*
+* Definition of vectors
+*/
 struct tr7_vector {
    tr7_head_t head;
    tr7_t items[];
 };
-
-/* record */
+/*
+**************************************************************************
+*
+* Definition of records
+*/
 struct tr7_record {
    tr7_head_t head;
    tr7_t items[];
 };
-
+/*
+**************************************************************************
+*
+* Definition of cell headers
+*/
 /* cell is an union of types */
 union tr7_cell {
 
@@ -217,10 +346,11 @@ union tr7_cell {
    /* linking */
    tr7_cell_t _next;
 };
-
 /*
- *  memseg
- */
+**************************************************************************
+*
+* Definition of memory segments
+*/
 struct memseg {
    int count;
    uint32_t *final;
@@ -228,7 +358,11 @@ struct memseg {
    tr7_item_t frees;
    union tr7_item items[];
 };
-
+/*
+**************************************************************************
+*
+* Definition of cell headers
+*/
 struct scheme {
 /* We use 4 registers. */
    tr7_t args;               /* register for arguments of function */
@@ -325,6 +459,11 @@ struct scheme {
    int dump_size;            /* number of frames allocated for dump stack */
 };
 
+/*
+**************************************************************************
+*
+* Definition of cell headers
+*/
 /* operator code */
 enum scheme_opcodes {
 #define _OP_DEF(A,B,C,D,E,OP) OP,
@@ -332,6 +471,11 @@ enum scheme_opcodes {
    OP_MAXDEFINED
 };
 
+/*
+**************************************************************************
+*
+* Definition of cell headers
+*/
 int is_string(tr7_t p);
 char *string_value(tr7_t p);
 int is_number(tr7_t p);
