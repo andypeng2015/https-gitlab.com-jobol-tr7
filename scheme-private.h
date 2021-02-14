@@ -12,55 +12,55 @@ extern "C" {
 #endif
 
 /* num, for generic arithmetic */
-   typedef enum tr7_num_type_ {
-      tr7_Integer,
-      tr7_Real,
-      tr7_Imaginary,
-      tr7_Complex
-   } tr7_num_type;
+typedef enum tr7_num_type_ {
+   tr7_Integer,
+   tr7_Real,
+   tr7_Imaginary,
+   tr7_Complex
+} tr7_num_type;
 
-   typedef struct num_ {
-      char is_fixnum;
-      union {
-         long ivalue;
-         double rvalue;
-      } value;
-   } num;
+typedef struct num_ {
+   char is_fixnum;
+   union {
+      long ivalue;
+      double rvalue;
+   } value;
+} num;
 
-   enum scheme_port_kind {
-      port_free = 0,
-      port_file = 1,
-      port_string = 2,
-      port_srfi6 = 4,
-      port_input = 16,
-      port_output = 32,
-      port_saw_EOF = 64
-   };
+enum scheme_port_kind {
+   port_free = 0,
+   port_file = 1,
+   port_string = 2,
+   port_srfi6 = 4,
+   port_input = 16,
+   port_output = 32,
+   port_saw_EOF = 64
+};
 
-   typedef struct port {
-      unsigned char kind;
-      union {
-         struct {
-            FILE *file;
-            int closeit;
+typedef struct port {
+   unsigned char kind;
+   union {
+      struct {
+         FILE *file;
+         int closeit;
 #if SHOW_ERROR_LINE
-            int curr_line;
-            char *filename;
+         int curr_line;
+         char *filename;
 #endif
-         } stdio;
-         struct {
-            char *start;
-            char *past_the_end;
-            char *curr;
-         } string;
-      } rep;
-   } port;
+      } stdio;
+      struct {
+         char *start;
+         char *past_the_end;
+         char *curr;
+      } string;
+   } rep;
+} port;
 
-   /* header structure */
-   typedef intptr_t tr7_head_t;
+/* header structure */
+typedef intptr_t tr7_head_t;
 
 #define TR7_WIDTH_HEADFLAGS  10
-#define TR7_MASK_HEADFLAGS   ((tr7_head_t)((1 << TR7_WIDTH_HEADFLAGS) - 1))
+#define TR7_MASK_HEADFLAGS   01777
 #define tr7_head_flags(x)    ((x) & TR7_MASK_HEADFLAGS)
 #define tr7_head_value(x)    ((x) >> TR7_WIDTH_HEADFLAGS)
 #define tr7_head_uvalue(x)   (((uintptr_t)(x)) >> TR7_WIDTH_HEADFLAGS)
@@ -68,177 +68,177 @@ extern "C" {
 #define tr7_head_setf(h,f)   (((h)&~TR7_MASK_HEADFLAGS)|(f))
 #define tr7_head_setv(h,v)   tr7_make_head(v,tr7_head_flags(h))
 
-   /* item union */
-   typedef union tr7_item *tr7_item_t;
+/* item union */
+typedef union tr7_item *tr7_item_t;
 
-   union tr7_item {
-      tr7_head_t head;
-      tr7_t tr7;
-      tr7_item_t item;
-   };
+union tr7_item {
+   tr7_head_t head;
+   tr7_t tr7;
+   tr7_item_t item;
+};
 
-   /* pair structure */
-   struct tr7_pair {
-      tr7_t cdr;
-      tr7_t car;
-   };
+/* pair structure */
+struct tr7_pair {
+   tr7_t cdr;
+   tr7_t car;
+};
+
+/* strings */
+struct tr7_string {
+   tr7_head_t _head;
+   char *_svalue;
+};
+
+/* port */
+struct tr7_port {
+   tr7_head_t _flag;
+   port *_port;
+};
+
+/* foreign function */
+struct tr7_ff {
+   tr7_head_t _flag;
+   foreign_func _ff;
+};
+
+/* continuation */
+struct tr7_continuation {
+   tr7_head_t _flag;
+   tr7_t _dump;
+};
+
+/* environment */
+struct tr7_environment {
+   tr7_head_t _flag;
+   tr7_t _upper;             /* on top */
+   tr7_t _lower;             /* below */
+};
+
+/* closure */
+struct tr7_closure {
+   tr7_head_t _flag;
+   tr7_t _code;
+   tr7_t _env;
+};
+
+/* promise */
+struct tr7_promise {
+   tr7_head_t _flag;
+   tr7_t _code_or_value;
+   tr7_t _env;
+};
+
+/* guard */
+struct tr7_guard {
+   tr7_head_t _head;
+   tr7_t _dump;
+   tr7_t _code;              /* caution! NIL for reguard */
+   tr7_t _env;               /* caution! used for reguard as dump */
+};
+
+/* transform */
+struct tr7_transform {
+   tr7_head_t _head;
+   tr7_t _ellipsis;
+   tr7_t _literals;
+   tr7_t _rules;
+   tr7_t _env;
+};
+
+/* stack */
+struct tr7_stack {
+   tr7_head_t _head;         /* has op */
+   tr7_t _dump;
+   tr7_t _args;
+   tr7_t _code;
+   tr7_t _env;
+};
+
+/* vector */
+struct tr7_vector {
+   tr7_head_t head;
+   tr7_t items[];
+};
+
+/* record */
+struct tr7_record {
+   tr7_head_t head;
+   tr7_t items[];
+};
+
+/* cell is an union of types */
+union tr7_cell {
+
+   /* most common case */
+   tr7_head_t _flag;
+
+   /* canonical case */
+   tr7_item_t _item;
 
    /* strings */
-   struct tr7_string {
-      tr7_head_t _head;
-      char *_svalue;
-   };
+   struct tr7_string _string;
 
    /* port */
-   struct tr7_port {
-      tr7_head_t _flag;
-      port *_port;
-   };
+   struct tr7_port _port;
 
    /* foreign function */
-   struct tr7_ff {
-      tr7_head_t _flag;
-      foreign_func _ff;
-   };
+   struct tr7_ff _ff;
 
-   /* continuation */
-   struct tr7_continuation {
-      tr7_head_t _flag;
-      tr7_t _dump;
-   };
+   /* pair in cell */
+   //struct tr7_cellpair _pair;
 
    /* environment */
-   struct tr7_environment {
-      tr7_head_t _flag;
-      tr7_t _upper;             /* on top */
-      tr7_t _lower;             /* below */
-   };
+   struct tr7_environment _env;
 
    /* closure */
-   struct tr7_closure {
-      tr7_head_t _flag;
-      tr7_t _code;
-      tr7_t _env;
-   };
+   struct tr7_closure _closure;
+
+   /* continuation */
+   struct tr7_continuation _continuation;
 
    /* promise */
-   struct tr7_promise {
-      tr7_head_t _flag;
-      tr7_t _code_or_value;
-      tr7_t _env;
-   };
+   struct tr7_promise _promise;
 
    /* guard */
-   struct tr7_guard {
-      tr7_head_t _head;
-      tr7_t _dump;
-      tr7_t _code;              /* caution! NIL for reguard */
-      tr7_t _env;               /* caution! used for reguard as dump */
-   };
-
-   /* transform */
-   struct tr7_transform {
-      tr7_head_t _head;
-      tr7_t _ellipsis;
-      tr7_t _literals;
-      tr7_t _rules;
-      tr7_t _env;
-   };
+   struct tr7_guard _guard;
 
    /* stack */
-   struct tr7_stack {
-      tr7_head_t _head;         /* has op */
-      tr7_t _dump;
-      tr7_t _args;
-      tr7_t _code;
-      tr7_t _env;
-   };
+   struct tr7_stack _stack;
 
    /* vector */
-   struct tr7_vector {
-      tr7_head_t head;
-      tr7_t items[];
-   };
+   struct tr7_vector vector;
 
    /* record */
-   struct tr7_record {
-      tr7_head_t head;
-      tr7_t items[];
-   };
+   struct tr7_record record;
 
-   /* cell is an union of types */
-   union tr7_cell {
+   /* transform */
+   struct tr7_transform _transform;
 
-      /* most common case */
-      tr7_head_t _flag;
+   /* linking */
+   tr7_cell_t _next;
+};
 
-      /* canonical case */
-      tr7_item_t _item;
+/*
+ *  memseg
+ */
+struct memseg {
+   int count;
+   uint32_t *final;
+   uint32_t *marked;
+   tr7_item_t frees;
+   union tr7_item items[];
+};
 
-      /* strings */
-      struct tr7_string _string;
-
-      /* port */
-      struct tr7_port _port;
-
-      /* foreign function */
-      struct tr7_ff _ff;
-
-      /* pair in cell */
-      //struct tr7_cellpair _pair;
-
-      /* environment */
-      struct tr7_environment _env;
-
-      /* closure */
-      struct tr7_closure _closure;
-
-      /* continuation */
-      struct tr7_continuation _continuation;
-
-      /* promise */
-      struct tr7_promise _promise;
-
-      /* guard */
-      struct tr7_guard _guard;
-
-      /* stack */
-      struct tr7_stack _stack;
-
-      /* vector */
-      struct tr7_vector vector;
-
-      /* record */
-      struct tr7_record record;
-
-      /* transform */
-      struct tr7_transform _transform;
-
-      /* linking */
-      tr7_cell_t _next;
-   };
-
-   /*
-    *  memseg
-    */
-   struct memseg {
-      int count;
-      uint32_t *final;
-      uint32_t *marked;
-      tr7_item_t frees;
-      union tr7_item items[];
-   };
-
-   struct scheme {
+struct scheme {
 /* We use 4 registers. */
-      tr7_t args;               /* register for arguments of function */
-      tr7_t envir;              /* stack register for current environment */
-      tr7_t code;               /* register for current code */
-      tr7_t dump;               /* stack register for next evaluation */
+   tr7_t args;               /* register for arguments of function */
+   tr7_t envir;              /* stack register for current environment */
+   tr7_t code;               /* register for current code */
+   tr7_t dump;               /* stack register for next evaluation */
 
 /* hot items */
-      tr7_t dumpsave;           /* save of stack register */
-      tr7_t oblist;             /* tr7_t to symbol table */
+   tr7_t dumpsave;           /* save of stack register */
+   tr7_t oblist;             /* tr7_t to symbol table */
 
 #ifndef ITEM_SEGSIZE
 #define ITEM_SEGSIZE    15000   /* # of items in one segment */
@@ -246,132 +246,132 @@ extern "C" {
 #ifndef ITEM_NSEGMENT
 #define ITEM_NSEGMENT   10      /* # of segments for items */
 #endif
-      int segment_count;
-      struct memseg *segments[ITEM_NSEGMENT];
-      long free_items;          /* # of free items */
-      char gc_verbose;          /* if gc_verbose is not zero, print gc status */
-      char no_memory;           /* Whether mem. alloc. has failed */
+   int segment_count;
+   struct memseg *segments[ITEM_NSEGMENT];
+   long free_items;          /* # of free items */
+   char gc_verbose;          /* if gc_verbose is not zero, print gc status */
+   char no_memory;           /* Whether mem. alloc. has failed */
 
 #ifndef NRECENTS
 #define NRECENTS 15
 #endif
-      char no_recent;           /* set to avoid recent recording */
-      int recent_count;         /* count of recent pushed */
-      tr7_t recents[NRECENTS];  /* the recents recorded */
+   char no_recent;           /* set to avoid recent recording */
+   int recent_count;         /* count of recent pushed */
+   tr7_t recents[NRECENTS];  /* the recents recorded */
 
 /* arrays for segments */
-      func_alloc malloc;
-      func_dealloc free;
+   func_alloc malloc;
+   func_dealloc free;
 
 /* return code */
-      int retcode;
-      int tracing;
+   int retcode;
+   int tracing;
 
-      int interactive_repl;     /* are we in an interactive REPL? */
+   int interactive_repl;     /* are we in an interactive REPL? */
 
-      struct tr7_pair _sink;
-      tr7_t sink;               /* when mem. alloc. fails */
-      tr7_t global_env;         /* tr7_t to global environment */
-      tr7_t c_nest;             /* stack for nested calls from C */
-      int foldcase;             /* should fold the case or no */
-      tr7_t types;              /* the recorded types */
+   struct tr7_pair _sink;
+   tr7_t sink;               /* when mem. alloc. fails */
+   tr7_t global_env;         /* tr7_t to global environment */
+   tr7_t c_nest;             /* stack for nested calls from C */
+   int foldcase;             /* should fold the case or no */
+   tr7_t types;              /* the recorded types */
 
 /* global pointers to special symbols */
-      tr7_t LAMBDA;             /* tr7_t to syntax lambda */
-      tr7_t QUOTE;              /* tr7_t to syntax quote */
+   tr7_t LAMBDA;             /* tr7_t to syntax lambda */
+   tr7_t QUOTE;              /* tr7_t to syntax quote */
 
-      tr7_t ELSE;               /* tr7_t to symbol else */
-      tr7_t QQUOTE;             /* tr7_t to symbol quasiquote */
-      tr7_t UNQUOTE;            /* tr7_t to symbol unquote */
-      tr7_t UNQUOTESP;          /* tr7_t to symbol unquote-splicing */
-      tr7_t FEED_TO;            /* => */
-      tr7_t ELLIPSIS;           /* ... */
-      tr7_t UNDERSCORE;         /* _ */
-      tr7_t ERROR_HOOK;         /* *error-hook* */
-      tr7_t SHARP_HOOK;         /* *sharp-hook* */
-      tr7_t COMPILE_HOOK;       /* *compile-hook* */
+   tr7_t ELSE;               /* tr7_t to symbol else */
+   tr7_t QQUOTE;             /* tr7_t to symbol quasiquote */
+   tr7_t UNQUOTE;            /* tr7_t to symbol unquote */
+   tr7_t UNQUOTESP;          /* tr7_t to symbol unquote-splicing */
+   tr7_t FEED_TO;            /* => */
+   tr7_t ELLIPSIS;           /* ... */
+   tr7_t UNDERSCORE;         /* _ */
+   tr7_t ERROR_HOOK;         /* *error-hook* */
+   tr7_t SHARP_HOOK;         /* *sharp-hook* */
+   tr7_t COMPILE_HOOK;       /* *compile-hook* */
 
-      tr7_t inport;
-      tr7_t outport;
-      tr7_t save_inport;
-      tr7_t loadport;
+   tr7_t inport;
+   tr7_t outport;
+   tr7_t save_inport;
+   tr7_t loadport;
 
 #ifndef MAXFIL
 #define MAXFIL 64
 #endif
-      port load_stack[MAXFIL];  /* Stack of open files for port -1 (LOADing) */
-      int nesting_stack[MAXFIL];
-      int file_i;
-      int nesting;
+   port load_stack[MAXFIL];  /* Stack of open files for port -1 (LOADing) */
+   int nesting_stack[MAXFIL];
+   int file_i;
+   int nesting;
 
 #ifndef LINESIZE
 #define LINESIZE 1024
 #endif
-      char linebuff[LINESIZE];
+   char linebuff[LINESIZE];
 #ifndef STRBUFFSIZE
 #define STRBUFFSIZE 256
 #endif
-      char strbuff[STRBUFFSIZE];
+   char strbuff[STRBUFFSIZE];
 
-      FILE *tmpfp;
-      int tok;
-      int print_flag;
-      tr7_t value;
-      int op;
+   FILE *tmpfp;
+   int tok;
+   int print_flag;
+   tr7_t value;
+   int op;
 
-      void *ext_data;           /* For the benefit of foreign functions */
+   void *ext_data;           /* For the benefit of foreign functions */
 
-      void *dump_base;          /* tr7_t to base of allocated dump stack */
-      int dump_size;            /* number of frames allocated for dump stack */
-   };
+   void *dump_base;          /* tr7_t to base of allocated dump stack */
+   int dump_size;            /* number of frames allocated for dump stack */
+};
 
 /* operator code */
-   enum scheme_opcodes {
+enum scheme_opcodes {
 #define _OP_DEF(A,B,C,D,E,OP) OP,
 #include "opdefines.h"
-      OP_MAXDEFINED
-   };
+   OP_MAXDEFINED
+};
 
-   int is_string(tr7_t p);
-   char *string_value(tr7_t p);
-   int is_number(tr7_t p);
-   num nvalue(tr7_t p);
-   long ivalue(tr7_t p);
-   double rvalue(tr7_t p);
-   int is_integer(tr7_t p);
-   int is_real(tr7_t p);
-   int is_character(tr7_t p);
-   int charvalue(tr7_t p);
-   int is_vector(tr7_t p);
+int is_string(tr7_t p);
+char *string_value(tr7_t p);
+int is_number(tr7_t p);
+num nvalue(tr7_t p);
+long ivalue(tr7_t p);
+double rvalue(tr7_t p);
+int is_integer(tr7_t p);
+int is_real(tr7_t p);
+int is_character(tr7_t p);
+int charvalue(tr7_t p);
+int is_vector(tr7_t p);
 
-   int is_port(tr7_t p);
+int is_port(tr7_t p);
 
-   int is_pair(tr7_t p);
-   tr7_t pair_car(tr7_t p);
-   tr7_t pair_cdr(tr7_t p);
-   tr7_t set_car(tr7_t p, tr7_t q);
-   tr7_t set_cdr(tr7_t p, tr7_t q);
+int is_pair(tr7_t p);
+tr7_t pair_car(tr7_t p);
+tr7_t pair_cdr(tr7_t p);
+tr7_t set_car(tr7_t p, tr7_t q);
+tr7_t set_cdr(tr7_t p, tr7_t q);
 
-   int is_symbol(tr7_t p);
-   char *symname(tr7_t p);
-   int hasprop(tr7_t p);
+int is_symbol(tr7_t p);
+char *symname(tr7_t p);
+int hasprop(tr7_t p);
 
-   int is_syntax(tr7_t p);
-   int is_proc(tr7_t p);
-   int is_foreign(tr7_t p);
-   char *syntaxname(tr7_t p);
-   int is_closure(tr7_t p);
+int is_syntax(tr7_t p);
+int is_proc(tr7_t p);
+int is_foreign(tr7_t p);
+char *syntaxname(tr7_t p);
+int is_closure(tr7_t p);
 #ifdef USE_MACRO
-   int is_macro(tr7_t p);
+int is_macro(tr7_t p);
 #endif
-   tr7_t closure_code(tr7_t p);
-   tr7_t closure_env(tr7_t p);
+tr7_t closure_code(tr7_t p);
+tr7_t closure_env(tr7_t p);
 
-   int is_continuation(tr7_t p);
-   int is_promise(tr7_t p);
-   int is_environment(tr7_t p);
-   int is_immutable(tr7_t p);
-   void setimmutable(tr7_t p);
+int is_continuation(tr7_t p);
+int is_promise(tr7_t p);
+int is_environment(tr7_t p);
+int is_immutable(tr7_t p);
+void setimmutable(tr7_t p);
 
 #ifdef __cplusplus
 }
