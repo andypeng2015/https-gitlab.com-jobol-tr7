@@ -107,7 +107,7 @@ static char *strlwr(char *s)
  * of the key, allowing keys to be later checked
  * with case sensitivity or not
  */
-static int hash_fn(const char *key, int table_size)
+static unsigned int hash_fn(const char *key)
 {
    unsigned int hashed;
    const char *i;
@@ -122,7 +122,6 @@ static int hash_fn(const char *key, int table_size)
          hashed = (hashed << 5) | (hashed >> (sizeof(unsigned int) * CHAR_BIT - 5));
          hashed ^= tolower(c);
       }
-      hashed = hashed % table_size;
    }
 
    return hashed;
@@ -896,7 +895,7 @@ static tr7_t oblist_get(scheme * sc, const char *name, int create)
    tr7_t x, h, s;
    char *n;
 
-   location = hash_fn(name, vectorlength(sc->oblist));
+   location = hash_fn(name) % vectorlength(sc->oblist);
    h = x = vector_elem(sc->oblist, location);
    cmp = sc->foldcase ? stricmp : strcmp;
    while (!tr7_is_NIL(x)) {
@@ -3045,7 +3044,7 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t * value)
    while (!tr7_is_NIL(env)) {
       y = envupper(env);
       if (is_vector(y)) {
-         location = hash_fn(symname(symbol), vectorlength(y));
+         location = hash_fn(symname(symbol)) % vectorlength(y);
          y = vector_elem(y, location);
       }
       while (!tr7_is_NIL(y)) {
@@ -3068,7 +3067,7 @@ static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, in
    while (!tr7_is_NIL(env)) {
       y = envupper(env);
       if (is_vector(y)) {
-         location = hash_fn(symname(symbol), vectorlength(y));
+         location = hash_fn(symname(symbol)) % vectorlength(y);
          y = vector_elem(y, location);
       }
       h = y;
