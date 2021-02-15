@@ -200,16 +200,6 @@ static void get_control_name(char *buf, size_t size, int c)
 
 /*****************************************************************************/
 
-/* macros for cell operations */
-#define cellflag(c)      ((c)->_flag)
-#define typeflag(p)      cellflag(tr7_cell_value(p))
-#define celltype(c)      (cellflag(c)&T_MASKTYPE)
-
-#define is_cell_type(tr7,type) \
-            (tr7_is_cell(tr7) && (celltype(tr7_cell_value(tr7)) == type))
-
-/*****************************************************************************/
-
 static tr7_item_t get_items(scheme * sc, int n, int final);
 static void push_recent_alloc(scheme * sc, tr7_t last);
 
@@ -291,7 +281,7 @@ INLINE int is_integer(tr7_t t)
    case TR7_KIND_OINT:
       return 1;
    case TR7_KIND_REAL:
-      return fabs(modf(*tr7_real_value(t), &x)) == 0.0;
+      return fabs(modf(*tr7_to_real(t), &x)) == 0.0;
    default:
       return 0;
    }
@@ -309,11 +299,11 @@ INLINE num nvalue(tr7_t t)
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
       n.is_fixnum = 1;
-      n.value.ivalue = (long) tr7_int_value(t);
+      n.value.ivalue = (long) tr7_to_int(t);
       break;
    case TR7_KIND_REAL:
       n.is_fixnum = 0;
-      n.value.rvalue = *tr7_real_value(t);
+      n.value.rvalue = *tr7_to_real(t);
       break;
    default:
       break;
@@ -565,8 +555,8 @@ static int is_zero_double(double x)
 
 #define paircar(c)       ((c)->car)
 #define paircdr(c)       ((c)->cdr)
-#define car(p)           paircar(tr7_pair_value(p))
-#define cdr(p)           paircdr(tr7_pair_value(p))
+#define car(p)           paircar(tr7_to_pair(p))
+#define cdr(p)           paircdr(tr7_to_pair(p))
 
 #define caar(p)          car(car(p))
 #define cadr(p)          car(cdr(p))
@@ -676,13 +666,8 @@ static int is_list(tr7_t a)
 
 #define cell_strvalue(c)   ((c)->_string._svalue)
 #define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->_string._head)))
-#define strvalue(p)        cell_strvalue(tr7_cell_value(p))
-#define strlength(p)       cell_strlength(tr7_cell_value(p))
-
-INLINE int is_string(tr7_t p)
-{
-   return is_cell_type(p, T_STRING);
-}
+#define strvalue(p)        cell_strvalue(tr7_to_cell(p))
+#define strlength(p)       cell_strlength(tr7_to_cell(p))
 
 INLINE char *string_value(tr7_t p)
 {
@@ -714,7 +699,7 @@ static char *store_string(scheme * sc, int len_str, const char *str, char fill)
 tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
 {
    tr7_cell_t x = (tr7_cell_t) get_items(sc, 2, 1);
-   x->_string._head = tr7_make_head(len, T_STRING);
+   x->_string._head = tr7_make_head(len, TR7_HEAD_KIND_STRING);
    x->_string._svalue = store_string(sc, len, str, fill);
    push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
@@ -743,16 +728,11 @@ static void finalize_string(scheme * sc, tr7_cell_t a)
 
 /*****************************************************************************/
 #define cellvectorlength(c)   ((int)tr7_head_uvalue((c)->vector.head))
-#define vectorlength(t)       cellvectorlength(tr7_cell_value(t))
-
-INLINE int is_vector(tr7_t p)
-{
-   return is_cell_type(p, T_VECTOR);
-}
+#define vectorlength(t)       cellvectorlength(tr7_to_cell(t))
 
 static void fill_vector(tr7_t vec, tr7_t obj)
 {
-   tr7_cell_t x = tr7_cell_value(vec);
+   tr7_cell_t x = tr7_to_cell(vec);
    int i = cellvectorlength(x);
    while (i)
       x->vector.items[--i] = obj;
@@ -760,13 +740,13 @@ static void fill_vector(tr7_t vec, tr7_t obj)
 
 static tr7_t vector_elem(tr7_t vec, int ielem)
 {
-   tr7_cell_t x = tr7_cell_value(vec);
+   tr7_cell_t x = tr7_to_cell(vec);
    return x->vector.items[ielem];
 }
 
 static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
 {
-   tr7_cell_t x = tr7_cell_value(vec);
+   tr7_cell_t x = tr7_to_cell(vec);
    return x->vector.items[ielem] = a;
 }
 
@@ -778,7 +758,7 @@ static tr7_t get_vector_object(scheme * sc, int len, tr7_t init)
       return tr7_NIL;
    }
    /* Record it as a vector so that gc understands it. */
-   vec->vector.head = tr7_make_head(len, T_VECTOR);
+   vec->vector.head = tr7_make_head(len, TR7_HEAD_KIND_VECTOR);
    result = tr7_from_cell(vec);
    fill_vector(result, init);
    push_recent_alloc(sc, result);
@@ -799,7 +779,7 @@ INLINE int is_character(tr7_t p)
 
 int charvalue(tr7_t p)
 {
-   return (int) tr7_char_value(p);
+   return (int) tr7_to_char(p);
 }
 
 tr7_t mk_character(int c)
@@ -813,12 +793,12 @@ tr7_t mk_character(int c)
 
 #define cell_symvalue(c)   ((c)->_string._svalue)
 #define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->_string._head)))
-#define symvalue(p)        cell_symvalue(tr7_cell_value(p))
-#define symlength(p)       cell_symlength(tr7_cell_value(p))
+#define symvalue(p)        cell_symvalue(tr7_to_cell(p))
+#define symlength(p)       cell_symlength(tr7_to_cell(p))
 
 INLINE int is_symbol(tr7_t p)
 {
-   return is_cell_type(p, T_SYMBOL);
+   return is_cell_type(p, TR7_HEAD_KIND_SYMBOL);
 }
 
 INLINE char *symname(tr7_t p)
@@ -833,8 +813,8 @@ static tr7_t mk_symbol(scheme * sc, const char *name)
    tr7_cell_t c;
 
    x = mk_string(sc, name);
-   c = tr7_cell_value(x);
-   c->_string._head = tr7_head_setf(c->_string._head, T_SYMBOL);
+   c = tr7_to_cell(x);
+   c->_string._head = tr7_head_setf(c->_string._head, TR7_HEAD_KIND_SYMBOL);
 
    return x;
 }
@@ -903,14 +883,9 @@ static tr7_t oblist_all_symbols(scheme * sc)
 
 #define cellenvupper(c)  ((c)->_env._upper)
 #define cellenvlower(c)  ((c)->_env._lower)
-#define envupper(t)      cellenvupper(tr7_cell_value(t))
-#define envlower(t)      cellenvlower(tr7_cell_value(t))
+#define envupper(t)      cellenvupper(tr7_to_cell(t))
+#define envlower(t)      cellenvlower(tr7_to_cell(t))
 
-
-INLINE int is_environment(tr7_t p)
-{
-   return is_cell_type(p, T_ENVIRONMENT);
-}
 
 tr7_t mk_environment(scheme * sc, tr7_t lower)
 {
@@ -925,7 +900,7 @@ tr7_t mk_environment(scheme * sc, tr7_t lower)
    }
 
    x = (tr7_cell_t) get_items(sc, 3, 0);
-   cellflag(x) = T_ENVIRONMENT;
+   cellflag(x) = TR7_HEAD_KIND_ENVIRONMENT;
    cellenvupper(x) = upper;
    cellenvlower(x) = lower;
    push_recent_alloc(sc, tr7_from_cell(x));
@@ -935,7 +910,7 @@ tr7_t mk_environment(scheme * sc, tr7_t lower)
 
 /*****************************************************************************/
 
-#define procnum(t)       ((enum scheme_opcodes)tr7_proc_value(t))
+#define procnum(t)       ((enum scheme_opcodes)tr7_to_proc(t))
 
 INLINE int is_proc(tr7_t t)
 {
@@ -951,16 +926,11 @@ static tr7_t mk_proc(scheme * sc, enum scheme_opcodes op)
 static const char *procname(tr7_t x);
 
 /*****************************************************************************/
-INLINE int is_foreign(tr7_t p)
-{
-   return is_cell_type(p, T_FOREIGN);
-}
-
 tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 {
    tr7_cell_t x = (tr7_cell_t) get_items(sc, 2, 0);
 
-   cellflag(x) = T_FOREIGN;
+   cellflag(x) = TR7_HEAD_KIND_FOREIGN;
    x->_ff._ff = f;
    push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
@@ -969,13 +939,8 @@ tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 /*****************************************************************************/
 #define cellclocode(c)  ((c)->_closure._code)
 #define cellcloenv(c)   ((c)->_closure._env)
-#define clocode(t)      cellclocode(tr7_cell_value(t))
-#define cloenv(t)       cellcloenv(tr7_cell_value(t))
-
-INLINE int is_closure(tr7_t p)
-{
-   return is_cell_type(p, T_CLOSURE);
-}
+#define clocode(t)      cellclocode(tr7_to_cell(t))
+#define cloenv(t)       cellcloenv(tr7_to_cell(t))
 
 INLINE tr7_t closure_code(tr7_t p)
 {
@@ -992,7 +957,7 @@ static tr7_t mk_closure(scheme * sc, tr7_t code, tr7_t env)
 {
    tr7_cell_t x = (tr7_cell_t) get_items(sc, 3, 0);
 
-   cellflag(x) = T_CLOSURE;
+   cellflag(x) = TR7_HEAD_KIND_CLOSURE;
    cellclocode(x) = code;
    cellcloenv(x) = env;
    push_recent_alloc(sc, tr7_from_cell(x));
@@ -1000,33 +965,23 @@ static tr7_t mk_closure(scheme * sc, tr7_t code, tr7_t env)
 }
 
 /*****************************************************************************/
-INLINE int is_macro(tr7_t p)
-{
-   return is_cell_type(p, T_MACRO);
-}
-
 tr7_t mk_macro(scheme * sc, tr7_t p)
 {
-   if (is_cell_type(p, T_CLOSURE))
-      cellflag(tr7_cell_value(p)) = T_MACRO;
+   if (is_cell_type(p, TR7_HEAD_KIND_CLOSURE))
+      cellflag(tr7_to_cell(p)) = TR7_HEAD_KIND_MACRO;
    return p;
 }
 
 /*****************************************************************************/
 #define cell_cont_dump(c)     ((c)->_continuation._dump)
-#define cont_dump(t)          cell_cont_dump(tr7_cell_value(t))
-
-INLINE int is_continuation(tr7_t p)
-{
-   return is_cell_type(p, T_CONTINUATION);
-}
+#define cont_dump(t)          cell_cont_dump(tr7_to_cell(t))
 
 /* make continuation. */
 static tr7_t mk_continuation(scheme * sc, tr7_t d)
 {
    tr7_cell_t x = (tr7_cell_t) get_items(sc, 2, 0);
 
-   cellflag(x) = T_CONTINUATION;
+   cellflag(x) = TR7_HEAD_KIND_CONTINUATION;
    cell_cont_dump(x) = d;
    push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
@@ -1036,18 +991,13 @@ static tr7_t mk_continuation(scheme * sc, tr7_t d)
 #define cellproval(c)   ((c)->_promise._code_or_value)
 #define cellprocode(c)  ((c)->_promise._code_or_value)
 #define cellproenv(c)   ((c)->_promise._env)
-#define proval(t)       cellproval(tr7_cell_value(t))
-#define procode(t)      cellprocode(tr7_cell_value(t))
-#define proenv(t)       cellproenv(tr7_cell_value(t))
-
-INLINE int is_promise(tr7_t p)
-{
-   return is_cell_type(p, T_PROMISE);
-}
+#define proval(t)       cellproval(tr7_to_cell(t))
+#define procode(t)      cellprocode(tr7_to_cell(t))
+#define proenv(t)       cellproenv(tr7_to_cell(t))
 
 INLINE int promise_has_value(tr7_t p)
 {
-   return typeflag(p) & T_IMMUTABLE;
+   return typeflag(p) & TR7_HEAD_IMMUTABLE;
 }
 
 INLINE tr7_t promise_value(tr7_t p)
@@ -1057,7 +1007,7 @@ INLINE tr7_t promise_value(tr7_t p)
 
 INLINE void promise_set_value(tr7_t p, tr7_t value)
 {
-   typeflag(p) |= T_IMMUTABLE;
+   typeflag(p) |= TR7_HEAD_IMMUTABLE;
    proval(p) = value;
    proenv(p) = tr7_NIL;
 }
@@ -1076,7 +1026,7 @@ static tr7_t mk_promise(scheme * sc, tr7_t code, tr7_t env)
 {
    tr7_cell_t x = (tr7_cell_t) get_items(sc, 3, 0);
 
-   cellflag(x) = T_PROMISE;
+   cellflag(x) = TR7_HEAD_KIND_PROMISE;
    cellprocode(x) = code;
    cellproenv(x) = env;
    push_recent_alloc(sc, tr7_from_cell(x));
@@ -1087,7 +1037,7 @@ static tr7_t mk_promise_value(scheme * sc, tr7_t value)
 {
    tr7_cell_t x = (tr7_cell_t) get_items(sc, 3, 0);
 
-   cellflag(x) = T_PROMISE | T_IMMUTABLE;
+   cellflag(x) = TR7_HEAD_KIND_PROMISE | TR7_HEAD_IMMUTABLE;
    cellprocode(x) = value;
    cellproenv(x) = tr7_NIL;
    push_recent_alloc(sc, tr7_from_cell(x));
@@ -1096,22 +1046,22 @@ static tr7_t mk_promise_value(scheme * sc, tr7_t value)
 
 /*****************************************************************************/
 #define RECORD_COUNT_WIDTH    5
-#define typeid(t)             tr7_int_value(t)
-#define typelength(t)         (tr7_int_value(t) & ((1 << RECORD_COUNT_WIDTH) - 1))
-#define typeindex(t)          (tr7_int_value(t) >> RECORD_COUNT_WIDTH)
+#define typeid(t)             tr7_to_int(t)
+#define typelength(t)         (tr7_to_int(t) & ((1 << RECORD_COUNT_WIDTH) - 1))
+#define typeindex(t)          (tr7_to_int(t) >> RECORD_COUNT_WIDTH)
 #define mk_typeid(idx,len)    (((idx) << RECORD_COUNT_WIDTH) | (len))
 #define typeofid(id)          tr7_from_int(id)
 
 #define cellrecordtype(c)     typeofid(tr7_head_uvalue((c)->record.head))
 #define cellrecordlength(c)   ((int)(tr7_head_uvalue((c)->record.head) & ((1 << RECORD_COUNT_WIDTH) - 1)))
 #define cellrecorditem(c,i)   ((c)->record.items[i])
-#define recordtype(t)         cellrecordtype(tr7_cell_value(t))
-#define recordlength(t)       cellrecordlength(tr7_cell_value(t))
-#define recorditem(t,i)       cellrecorditem(tr7_cell_value(t),i)
+#define recordtype(t)         cellrecordtype(tr7_to_cell(t))
+#define recordlength(t)       cellrecordlength(tr7_to_cell(t))
+#define recorditem(t,i)       cellrecorditem(tr7_to_cell(t),i)
 
 INLINE int is_record(tr7_t p)
 {
-   return is_cell_type(p, T_RECORD);
+   return is_cell_type(p, TR7_HEAD_KIND_RECORD);
 }
 
 static tr7_t mk_record(scheme * sc, tr7_t type, tr7_t init)
@@ -1127,7 +1077,7 @@ static tr7_t mk_record(scheme * sc, tr7_t type, tr7_t init)
    }
 
    /* Record it as a record so that gc understands it. */
-   rec->record.head = tr7_make_head(typeid(type), T_RECORD);
+   rec->record.head = tr7_make_head(typeid(type), TR7_HEAD_KIND_RECORD);
    i = 0;
    while (i < len) {
       if (!is_pair(init)) {
@@ -1210,8 +1160,7 @@ static int mk_type(scheme * sc, tr7_t spec)
 }
 
 /*****************************************************************************/
-#define is_transform(x) is_cell_type(x, T_TRANSFORM)
-#define transform_name(t) symname(car(tr7_cell_value(t)->_transform._literals))
+#define transform_name(t) symname(car(tr7_to_cell(t)->_transform._literals))
 
 static tr7_t mk_transform(scheme * sc, tr7_t name, tr7_t ellipsis, tr7_t literals, tr7_t rules, tr7_t envir)
 {
@@ -1222,7 +1171,7 @@ static tr7_t mk_transform(scheme * sc, tr7_t name, tr7_t ellipsis, tr7_t literal
    if (t == NULL)
       return tr7_NIL;
 
-   t->_transform._head = T_TRANSFORM;
+   t->_transform._head = TR7_HEAD_KIND_TRANSFORM;
    t->_transform._ellipsis = tr7_is_FALSE(tr7_memq(ellipsis, literals)) ? ellipsis : tr7_NIL;
    t->_transform._literals = cons(sc, name, literals);
    t->_transform._rules = rules;
@@ -1234,23 +1183,18 @@ static tr7_t mk_transform(scheme * sc, tr7_t name, tr7_t ellipsis, tr7_t literal
 /*****************************************************************************/
 INLINE int is_immutable(tr7_t t)
 {
-   return tr7_is_cell(t) && (typeflag(t) & T_IMMUTABLE);
+   return tr7_is_cell(t) && (typeflag(t) & TR7_HEAD_IMMUTABLE);
 }
 
 INLINE void setimmutable(tr7_t t)
 {
    if (tr7_is_cell(t))
-      typeflag(t) |= T_IMMUTABLE;
+      typeflag(t) |= TR7_HEAD_IMMUTABLE;
 }
 
 /*****************************************************************************/
-INLINE int is_port(tr7_t p)
-{
-   return is_cell_type(p, T_PORT);
-}
-
 #define cellportof(p) ((p)->_port._port)
-#define portof(p)     cellportof(tr7_cell_value(p))
+#define portof(p)     cellportof(tr7_to_cell(p))
 INLINE int is_inport(tr7_t p)
 {
    return is_port(p) && portof(p)->kind & port_input;
@@ -1265,7 +1209,7 @@ static tr7_t mk_port(scheme * sc, port * p)
 {
    tr7_cell_t x = (tr7_cell_t) get_items(sc, 2, 1);
 
-   cellflag(x) = T_PORT;
+   cellflag(x) = TR7_HEAD_KIND_PORT;
    cellportof(x) = p;
    push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
@@ -1476,7 +1420,7 @@ static void push_recent_alloc(scheme * sc, tr7_t last)
             paircar(&sc->_sink) = tr7_from_pair(holder);
          }
          else {
-            paircdr(tr7_pair_value(scdr)) = tr7_from_pair(holder);
+            paircdr(tr7_to_pair(scdr)) = tr7_from_pair(holder);
          }
          paircdr(&sc->_sink) = tr7_from_pair(holder);
       }
@@ -1550,7 +1494,7 @@ static void mark(scheme * sc, tr7_t o)
       goto mark_cell;
 
    case TR7_KIND_REAL:
-      setmarked(sc, (tr7_item_t) tr7_real_value(a), NRITEMTYPE(double));
+      setmarked(sc, (tr7_item_t) tr7_to_real(a), NRITEMTYPE(double));
       goto mark_next;
 
    case TR7_KIND_SPECIAL:
@@ -1565,7 +1509,7 @@ static void mark(scheme * sc, tr7_t o)
    goto mark_next;
 
  mark_pair:
-   p = tr7_pair_value(a);
+   p = tr7_to_pair(a);
    if (setmarked(sc, (tr7_item_t) p, 2))
       goto mark_next;
 
@@ -1578,48 +1522,48 @@ static void mark(scheme * sc, tr7_t o)
    goto mark_a;
 
  mark_cell:
-   c = tr7_cell_value(a);
+   c = tr7_to_cell(a);
    if (setmarked(sc, (tr7_item_t) c, 1))
       goto mark_next;
 
-   switch (celltype(c)) {
+   switch (tr7_cell_kind(c)) {
    default:
       /* should not happen! */
       /* ns of 0 */
       goto mark_next;
 
-   case T_STRING:
-   case T_SYMBOL:
-   case T_FOREIGN:
-   case T_PORT:
+   case TR7_HEAD_KIND_STRING:
+   case TR7_HEAD_KIND_SYMBOL:
+   case TR7_HEAD_KIND_FOREIGN:
+   case TR7_HEAD_KIND_PORT:
       i = 1;
       goto mark_cell_next;
 
-   case T_CONTINUATION:
+   case TR7_HEAD_KIND_CONTINUATION:
       i = 1;
       goto mark_cell_items;
 
-   case T_CLOSURE:
-   case T_MACRO:
-   case T_PROMISE:
-   case T_ENVIRONMENT:
+   case TR7_HEAD_KIND_CLOSURE:
+   case TR7_HEAD_KIND_MACRO:
+   case TR7_HEAD_KIND_PROMISE:
+   case TR7_HEAD_KIND_ENVIRONMENT:
       i = 2;
       goto mark_cell_items;
 
-   case T_GUARD:
+   case TR7_HEAD_KIND_GUARD:
       i = 3;
       goto mark_cell_items;
 
-   case T_STACK:
-   case T_TRANSFORM:
+   case TR7_HEAD_KIND_STACK:
+   case TR7_HEAD_KIND_TRANSFORM:
       i = 4;
       goto mark_cell_items;
 
-   case T_VECTOR:
+   case TR7_HEAD_KIND_VECTOR:
       i = cellvectorlength(c);
       goto mark_cell_items;
 
-   case T_RECORD:
+   case TR7_HEAD_KIND_RECORD:
       i = cellrecordlength(c);
       goto mark_cell_items;
    }
@@ -1653,7 +1597,7 @@ static void mark(scheme * sc, tr7_t o)
    if (!tr7_is_ptr(t)) {
       /* restore car and down cdr */
       t = i2tr7(tr72i(t) ^ TR7_MASK_PTR); /* remove the mark */
-      p = tr7_pair_value(t);
+      p = tr7_to_pair(t);
       x = paircar(p);
       paircar(p) = a;
       a = paircdr(p);
@@ -1662,7 +1606,7 @@ static void mark(scheme * sc, tr7_t o)
    }
 
    if (tr7_is_pair(t)) {
-      p = tr7_pair_value(t);
+      p = tr7_to_pair(t);
       /* restore cdr */
       x = paircdr(p);
       paircdr(p) = a;
@@ -1672,7 +1616,7 @@ static void mark(scheme * sc, tr7_t o)
       goto mark_next;
    }
 
-   c = tr7_cell_value(t);
+   c = tr7_to_cell(t);
    i = T_GET_MARKIDX(cellflag(c));
    x = c->vector.items[i];
    c->vector.items[i] = a;
@@ -1759,14 +1703,14 @@ static void gc(scheme * sc)
                ms->final[ji] &= ~jm;
                /* add cases here for finalizing */
                c = (tr7_cell_t) y;
-               switch (celltype(c)) {
-               case T_STRING:
+               switch (tr7_cell_kind(c)) {
+               case TR7_HEAD_KIND_STRING:
                   finalize_string(sc, c);
                   break;
-               case T_SYMBOL:
+               case TR7_HEAD_KIND_SYMBOL:
                   finalize_symbol(sc, c);
                   break;
-               case T_PORT:
+               case TR7_HEAD_KIND_PORT:
                   finalize_port(sc, c);
                   break;
                default:
@@ -2707,7 +2651,7 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
    }
    else if (tr7_is_keyword(l)) {
       p = sc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<%s KEYWORD %d>", keywordname(l), (int) tr7_keyword_value(l));
+      snprintf(p, STRBUFFSIZE, "#<%s KEYWORD %d>", keywordname(l), (int) tr7_to_keyword(l));
    }
    else if (is_macro(l)) {
       p = "#<MACRO>";
@@ -3446,7 +3390,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
 
       /* the captured item */
       x = cdr(match);
-      depth = tr7_int_value(car(x));
+      depth = tr7_to_int(car(x));
       x = cdr(x);
       d = 0;
       while (d + 1 < depth) {
@@ -3580,7 +3524,7 @@ static tr7_t eval_transform(scheme * sc, tr7_t transform, tr7_t code)
    struct trf trf;
 
    /* retrieve the rules */
-   t = tr7_cell_value(transform);
+   t = tr7_to_cell(transform);
    trf.sc = sc;
    trf.ellipsis = t->_transform._ellipsis;
    trf.underscore = sc->UNDERSCORE;
@@ -3687,9 +3631,9 @@ static tr7_t eval_transform(scheme * sc, tr7_t transform, tr7_t code)
 
 /* ========== Evaluation Cycle: handlign exceptions ========== */
 
-#define guard_dump(g) (tr7_cell_value(g)->_guard._dump)
-#define guard_code(g) (tr7_cell_value(g)->_guard._code)
-#define guard_env(g)  (tr7_cell_value(g)->_guard._env)
+#define guard_dump(g) (tr7_to_cell(g)->_guard._dump)
+#define guard_code(g) (tr7_to_cell(g)->_guard._code)
+#define guard_env(g)  (tr7_to_cell(g)->_guard._env)
 
 static tr7_t _s_get_guard(scheme * sc, tr7_t dump)
 {
@@ -3697,8 +3641,8 @@ static tr7_t _s_get_guard(scheme * sc, tr7_t dump)
 
    /* skip stack until guard */
    while (!tr7_is_NIL(dump)) {
-      x = tr7_cell_value(dump);
-      if (tr7_head_flags(x->_flag) == T_STACK) {
+      x = tr7_to_cell(dump);
+      if (tr7_cell_kind(x) == TR7_HEAD_KIND_STACK) {
          dump = x->_stack._dump;
       }
       else if (tr7_is_NIL(x->_guard._code)) {
@@ -3716,7 +3660,7 @@ static void _s_guard(scheme * sc, tr7_t code)
    tr7_cell_t x;
 
    x = (tr7_cell_t) get_items(sc, 4, 0);
-   x->_guard._head = T_GUARD;
+   x->_guard._head = TR7_HEAD_KIND_GUARD;
    x->_guard._dump = sc->dump;
    x->_guard._code = code;
    x->_guard._env = sc->envir;
@@ -3729,10 +3673,10 @@ static void _s_reguard(scheme * sc, tr7_t guard)
    tr7_t re;
 
    x = (tr7_cell_t) get_items(sc, 4, 0);
-   x->_guard._head = T_GUARD;
+   x->_guard._head = TR7_HEAD_KIND_GUARD;
 
    /* what was the guard of previous */
-   y = tr7_cell_value(guard);
+   y = tr7_to_cell(guard);
    re = _s_get_guard(sc, guard_dump(y));
 
    x->_guard._dump = sc->dump;
@@ -3741,7 +3685,7 @@ static void _s_reguard(scheme * sc, tr7_t guard)
       x->_guard._env = tr7_NIL;
    }
    else {
-      y = tr7_cell_value(re);
+      y = tr7_to_cell(re);
       x->_guard._env = y->_guard._dump;
    }
    sc->dump = tr7_from_cell(x);
@@ -3831,8 +3775,8 @@ static int _s_return(scheme * sc, tr7_t a)
       return Cycle_Exit;
 
    /* skip guards */
-   x = tr7_cell_value(d);
-   if (tr7_head_flags(x->_flag) == T_GUARD) {
+   x = tr7_to_cell(d);
+   if (tr7_cell_kind(x) == TR7_HEAD_KIND_GUARD) {
       d = x->_guard._dump;
       goto again;
    }
@@ -3858,14 +3802,14 @@ static void s_push(scheme * sc, enum scheme_opcodes op, tr7_t args, tr7_t code, 
 
    d = sc->dumpsave;
    if (!tr7_is_NIL(d)) {
-      x = tr7_cell_value(d);
+      x = tr7_to_cell(d);
       sc->dumpsave = x->_stack._dump;
    }
    else {
       x = (tr7_cell_t) get_items(sc, 5, 0);
       d = tr7_from_cell(x);
    }
-   x->_stack._head = tr7_make_head(op, T_STACK);
+   x->_stack._head = tr7_make_head(op, TR7_HEAD_KIND_STACK);
    x->_stack._dump = sc->dump;
    x->_stack._args = args;
    x->_stack._code = code;
@@ -3983,7 +3927,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       x = sc->value;
       if (tr7_is_keyword(x)) {
          sc->code = cdr(sc->code);
-         s_goto(sc, tr7_keyword_value(sc->value));
+         s_goto(sc, tr7_to_keyword(sc->value));
       }
       if (is_transform(x)) {    /* syntax rule */
          y = eval_transform(sc, x, sc->code);
@@ -4039,7 +3983,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       else if (is_foreign(sc->code)) {
          /* Keep nested calls from GC'ing the arglist */
          push_recent_alloc(sc, sc->args);
-         x = tr7_cell_value(sc->code)->_ff._ff(sc, sc->args);
+         x = tr7_to_cell(sc->code)->_ff._ff(sc, sc->args);
          s_return(sc, x);
       }
       else if (is_closure(sc->code) || is_macro(sc->code)) {    /* CLOSURE */
@@ -4571,7 +4515,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       if (!tr7eq(car(x), recordtype(z))) {
          Error_0(sc, "bad type");
       }
-      s_return(sc, recorditem(z, tr7_int_value(y)));
+      s_return(sc, recorditem(z, tr7_to_int(y)));
 
    case OP_TYPMOD:             /* record-type (modifier TYPE INDEX TARGET VALUE) */
       x = sc->args;
@@ -4583,7 +4527,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
       if (!tr7eq(car(x), recordtype(z))) {
          Error_0(sc, "bad type");
       }
-      s_return(sc, recorditem(z, tr7_int_value(y)) = car(zz));
+      s_return(sc, recorditem(z, tr7_to_int(y)) = car(zz));
 
    default:
       snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
@@ -5702,15 +5646,17 @@ static int opexe_6(scheme * sc, enum scheme_opcodes op)
 typedef int (*dispatch_func)(scheme *, enum scheme_opcodes);
 
 typedef int (*test_predicate)(tr7_t);
-static int is_any(tr7_t p)
-{
-   return 1;
-}
-
-static int is_nonneg(tr7_t p)
-{
-   return ivalue(p) >= 0 && is_integer(p);
-}
+static int _is_any(tr7_t p) { return 1; }
+static int _is_string(tr7_t p) { return is_string(p); }
+static int _is_symbol(tr7_t p) { return is_symbol(p); }
+static int _is_port(tr7_t p) { return is_port(p); }
+static int _is_environment(tr7_t p) { return is_environment(p); }
+static int _is_pair(tr7_t p) { return is_pair(p); }
+static int _is_character(tr7_t p) { return is_character(p); }
+static int _is_vector(tr7_t p) { return is_vector(p); }
+static int _is_number(tr7_t p) { return is_number(p); }
+static int _is_integer(tr7_t p) { return is_integer(p); }
+static int _is_nonneg(tr7_t p) { return is_integer(p) && ivalue(p) >= 0; }
 
 /* Correspond carefully with following defines! */
 static struct {
@@ -5718,20 +5664,20 @@ static struct {
    const char *kind;
 } tests[] = {
    { 0, 0 },                    /* unused */
-   { is_any, 0 },
-   { is_string, "string" },
-   { is_symbol, "symbol" },
-   { is_port, "port" },
+   { _is_any, 0 },
+   { _is_string, "string" },
+   { _is_symbol, "symbol" },
+   { _is_port, "port" },
    { is_inport, "input port" },
    { is_outport, "output port" },
-   { is_environment, "environment" },
-   { is_pair, "pair" },
+   { _is_environment, "environment" },
+   { _is_pair, "pair" },
    { 0, "pair or '()" },
-   { is_character, "character" },
-   { is_vector, "vector" },
-   { is_number, "number" },
-   { is_integer, "integer" },
-   { is_nonneg, "non-negative integer" }
+   { _is_character, "character" },
+   { _is_vector, "vector" },
+   { _is_number, "number" },
+   { _is_integer, "integer" },
+   { _is_nonneg, "non-negative integer" }
 };
 
 #define TST_NONE 0
@@ -5832,7 +5778,7 @@ static const char *keywordname(tr7_t x)
    i = (int) (sizeof keywords / sizeof *keywords);
    while (i) {
       i--;
-      if (keywords[i].num == tr7_keyword_value(x))
+      if (keywords[i].num == tr7_to_keyword(x))
          return keywords[i].name;
    }
    return "ILLEGAL!";
@@ -6089,16 +6035,16 @@ void scheme_deinit(scheme * sc)
    sc->args = tr7_NIL;
    sc->value = tr7_NIL;
    if (is_port(sc->inport)) {
-      typeflag(sc->inport) = T_NONE;
+      typeflag(sc->inport) = TR7_HEAD_KIND_NONE;
    }
    sc->inport = tr7_NIL;
    sc->outport = tr7_NIL;
    if (is_port(sc->save_inport)) {
-      typeflag(sc->save_inport) = T_NONE;
+      typeflag(sc->save_inport) = TR7_HEAD_KIND_NONE;
    }
    sc->save_inport = tr7_NIL;
    if (is_port(sc->loadport)) {
-      typeflag(sc->loadport) = T_NONE;
+      typeflag(sc->loadport) = TR7_HEAD_KIND_NONE;
    }
    sc->loadport = tr7_NIL;
    sc->gc_verbose = 0;
@@ -6148,7 +6094,7 @@ void scheme_load_named_file(scheme * sc, FILE * fin, const char *filename)
    sc->inport = sc->loadport;
    sc->args = mk_integer(sc, sc->file_i);
    Eval_Cycle(sc, OP_T0LVL);
-   typeflag(sc->loadport) = T_NONE;
+   typeflag(sc->loadport) = TR7_HEAD_KIND_NONE;
    if (sc->retcode == 0) {
       sc->retcode = sc->nesting != 0;
    }
@@ -6169,7 +6115,7 @@ void scheme_load_string(scheme * sc, const char *cmd)
    sc->inport = sc->loadport;
    sc->args = mk_integer(sc, sc->file_i);
    Eval_Cycle(sc, OP_T0LVL);
-   typeflag(sc->loadport) = T_NONE;
+   typeflag(sc->loadport) = TR7_HEAD_KIND_NONE;
    if (sc->retcode == 0) {
       sc->retcode = sc->nesting != 0;
    }

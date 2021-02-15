@@ -16,13 +16,14 @@ extern "C" {
 **************************************************************************
 *
 * Definition for numbers
-*/
+*
 typedef enum tr7_num_type_ {
    tr7_Integer,
    tr7_Real,
    tr7_Imaginary,
    tr7_Complex
 } tr7_num_type;
+*/
 
 typedef struct num_ {
    char is_fixnum;
@@ -97,7 +98,11 @@ typedef intptr_t tr7_head_t;
 #define tr7_head_setf(h,f)   (((h)&~TR7_MASK_HEADFLAGS)|(f))
 #define tr7_head_setv(h,v)   tr7_make_head(v,tr7_head_flags(h))
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+* 
+*/
 
 #define TR7_WIDTH_HEAD_KIND        5
 #define TR7_MASK_HEAD_KIND         0037
@@ -105,6 +110,7 @@ typedef intptr_t tr7_head_t;
 #define TR7_SHIFT_HEAD_IMMUTABLE   5
 #define TR7_WIDTH_HEAD_IMMUTABLE   1
 #define TR7_MASK_HEAD_IMMUTABLE    0040
+#define TR7_HEAD_IMMUTABLE         0040
 
 #define TR7_SHIFT_HEAD_MARKIDX     6
 #define TR7_WIDTH_HEAD_MARKIDX     2
@@ -113,37 +119,40 @@ typedef intptr_t tr7_head_t;
 #define TR7_WIDTH_HEAD_FLAGS       8
 #define TR7_MASK_HEAD_FLAGS        0377
 
-/*****************************************************************************/
-
-#define T_NONE           0
+/*
+**************************************************************************
+*
+* 
+*/
+#define TR7_HEAD_KIND_NONE           0
 
    /* size 2 */
-#define T_STRING         1
-#define T_SYMBOL         2
-#define T_PORT           3
-#define T_FOREIGN        4
-#define T_CONTINUATION   5
+#define TR7_HEAD_KIND_STRING         1
+#define TR7_HEAD_KIND_SYMBOL         2
+#define TR7_HEAD_KIND_PORT           3
+#define TR7_HEAD_KIND_FOREIGN        4
+#define TR7_HEAD_KIND_CONTINUATION   5
 
    /* size 3 */
-#define T_CLOSURE        6
-#define T_MACRO          7
-#define T_PROMISE        8
-#define T_ENVIRONMENT    9
+#define TR7_HEAD_KIND_CLOSURE        6
+#define TR7_HEAD_KIND_MACRO          7
+#define TR7_HEAD_KIND_PROMISE        8
+#define TR7_HEAD_KIND_ENVIRONMENT    9
 
    /* size 4 */
-#define T_GUARD         10
+#define TR7_HEAD_KIND_GUARD         10
 
    /* size 5 */
-#define T_STACK         11
-#define T_TRANSFORM     12
+#define TR7_HEAD_KIND_STACK         11
+#define TR7_HEAD_KIND_TRANSFORM     12
 
    /* size ... */
-#define T_RECORD        13
-#define T_VECTOR        14
+#define TR7_HEAD_KIND_RECORD        13
+#define TR7_HEAD_KIND_VECTOR        14
 
-#define TYPE_BITS           5
-#define T_MASKTYPE         31   /* 0000000000011111 */
-#define T_IMMUTABLE        32   /* 0000000000100000 */
+
+#define tr7_head_kind(h)       ((h) & TR7_MASK_HEAD_KIND)
+
 
 #define T_MAX_MARKIDX       3
 #define T_SET_MARKIDX(x,v)  (((x)&~(3<<7))|((v)<<7))
@@ -299,7 +308,7 @@ struct tr7_record {
 union tr7_cell {
 
    /* most common case */
-   tr7_head_t _flag;
+   tr7_head_t head;
 
    /* canonical case */
    tr7_item_t _item;
@@ -346,6 +355,29 @@ union tr7_cell {
    /* linking */
    tr7_cell_t _next;
 };
+
+#define tr7_cell_head(c)       ((c)->head)
+#define tr7_cell_kind(c)       tr7_head_kind(tr7_cell_head(c))
+
+/*****************************************************************************/
+
+/* macros for cell operations */
+#define cellflag(c)      tr7_cell_head(c)
+#define typeflag(p)      cellflag(tr7_to_cell(p))
+
+#define is_cell_type(tr7,type) \
+            (tr7_is_cell(tr7) && (tr7_cell_kind(tr7_to_cell(tr7)) == type))
+
+#define is_closure(t)      is_cell_type((t), TR7_HEAD_KIND_CLOSURE)
+#define is_continuation(t) is_cell_type((t), TR7_HEAD_KIND_CONTINUATION)
+#define is_environment(t)  is_cell_type((t), TR7_HEAD_KIND_ENVIRONMENT)
+#define is_foreign(t)      is_cell_type((t), TR7_HEAD_KIND_FOREIGN)
+#define is_macro(t)        is_cell_type((t), TR7_HEAD_KIND_MACRO)
+#define is_port(t)         is_cell_type((t), TR7_HEAD_KIND_PORT)
+#define is_promise(t)      is_cell_type((t), TR7_HEAD_KIND_PROMISE)
+#define is_string(t)       is_cell_type((t), TR7_HEAD_KIND_STRING)
+#define is_transform(t)    is_cell_type((t), TR7_HEAD_KIND_TRANSFORM)
+#define is_vector(t)       is_cell_type((t), TR7_HEAD_KIND_VECTOR)
 /*
 **************************************************************************
 *
@@ -476,7 +508,7 @@ enum scheme_opcodes {
 *
 * Definition of cell headers
 */
-int is_string(tr7_t p);
+//int is_string(tr7_t p);
 char *string_value(tr7_t p);
 int is_number(tr7_t p);
 num nvalue(tr7_t p);
@@ -486,9 +518,9 @@ int is_integer(tr7_t p);
 int is_real(tr7_t p);
 int is_character(tr7_t p);
 int charvalue(tr7_t p);
-int is_vector(tr7_t p);
+//int is_vector(tr7_t p);
 
-int is_port(tr7_t p);
+//int is_port(tr7_t p);
 
 int is_pair(tr7_t p);
 tr7_t pair_car(tr7_t p);
@@ -502,18 +534,16 @@ int hasprop(tr7_t p);
 
 int is_syntax(tr7_t p);
 int is_proc(tr7_t p);
-int is_foreign(tr7_t p);
+//int is_foreign(tr7_t p);
 char *syntaxname(tr7_t p);
-int is_closure(tr7_t p);
-#ifdef USE_MACRO
-int is_macro(tr7_t p);
-#endif
+//int is_closure(tr7_t p);
+//int is_macro(tr7_t p);
 tr7_t closure_code(tr7_t p);
 tr7_t closure_env(tr7_t p);
 
-int is_continuation(tr7_t p);
-int is_promise(tr7_t p);
-int is_environment(tr7_t p);
+//int is_continuation(tr7_t p);
+//int is_promise(tr7_t p);
+//int is_environment(tr7_t p);
 int is_immutable(tr7_t p);
 void setimmutable(tr7_t p);
 

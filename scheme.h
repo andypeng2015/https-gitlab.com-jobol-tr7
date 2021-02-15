@@ -226,7 +226,7 @@ extern "C" {
 * If lower bit is 1 the value is not a pointer
 *
 * tr7_is_ptr(t): returns a boolean true if the tr7 value t is a pointer
-* tr7_ptr_value(t,k): returns the void* given by the tr7 value t of kind k
+* tr7_to_ptr(t,k): returns the void* given by the tr7 value t of kind k
 * tr7_from_ptr(p,k): returns the tr7_t value for the pointer p of kind k
 */
 #define TR7_WIDTH_PTR      1    /* count of bit used to identify pointers */
@@ -234,7 +234,7 @@ extern "C" {
 #define TR7_TAG_PTR        000 /* value identifying pointers */
 
 #define tr7_is_ptr(t)      ((tr72i(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
-#define tr7_ptr_value(t,k) ((void*)((k) ? tr7_value_eq(t) : tr72i(t)))
+#define tr7_to_ptr(t,k)    ((void*)((k) ? tr7_value_eq(t) : tr72i(t)))
 #define tr7_from_ptr(p,k)  tr7_make_eq(p,k)
 /*
 *****************************************************************************
@@ -242,11 +242,11 @@ extern "C" {
 * Macros for manipulating pairs, tr7_t value wraps a pointer to a pair
 *
 * tr7_is_pair(t): returns a boolean true if the tr7 value t points a pair
-* tr7_pair_value(t): returns the tr_pair_t (pointer to pair) of the tr7 value t
+* tr7_to_pair(t): returns the tr_pair_t (pointer to pair) of the tr7 value t
 * tr7_from_pair(p): returns the tr7_t value for the pointer p
 */
 #define tr7_is_pair(t)    (tr7_kind(t) == TR7_KIND_PAIR)
-#define tr7_pair_value(t) ((tr7_pair_t)tr7_ptr_value(t,TR7_KIND_PAIR))
+#define tr7_to_pair(t)    ((tr7_pair_t)tr7_to_ptr(t,TR7_KIND_PAIR))
 #define tr7_from_pair(p)  tr7_from_ptr(p,TR7_KIND_PAIR)
 /*
 *****************************************************************************
@@ -262,11 +262,11 @@ extern "C" {
 * Macros for manipulating cells, tr7_t value wraps a pointer to a cell
 *
 * tr7_is_cell(t): returns a boolean true if the tr7 value t points a cell
-* tr7_cell_value(t): returns the tr_cell_t (pointer to cell) of the tr7 value t
+* tr7_to_cell(t): returns the tr_cell_t (pointer to cell) of the tr7 value t
 * tr7_from_cell(p): returns the tr7_t value for the pointer p
 */
 #define tr7_is_cell(t)    (tr7_kind(t) == TR7_KIND_CELL)
-#define tr7_cell_value(t) ((tr7_cell_t)tr7_ptr_value(t,TR7_KIND_CELL))
+#define tr7_to_cell(t)    ((tr7_cell_t)tr7_to_ptr(t,TR7_KIND_CELL))
 #define tr7_from_cell(p)  tr7_from_ptr(p,TR7_KIND_CELL)
 /*
 *****************************************************************************
@@ -274,11 +274,11 @@ extern "C" {
 * Macros for manipulating reals, tr7_t value wraps a pointer to a double
 *
 * tr7_is_real(t): returns a boolean true if the tr7 value t points a double
-* tr7_real_value(t): returns the tr_real_t (pointer to double) of the tr7 value t
+* tr7_to_real(t): returns the tr_real_t (pointer to double) of the tr7 value t
 * tr7_from_real(p): returns the tr7_t value for the pointer p
 */
 #define tr7_is_real(t)    (tr7_kind(t) == TR7_KIND_REAL)
-#define tr7_real_value(t) ((tr7_real_t)tr7_ptr_value(t,TR7_KIND_REAL))
+#define tr7_to_real(t)    ((tr7_real_t)tr7_to_ptr(t,TR7_KIND_REAL))
 #define tr7_from_real(p)  tr7_from_ptr(p,TR7_KIND_REAL)
 /*
 *****************************************************************************
@@ -298,11 +298,11 @@ extern "C" {
 * Macros for manipulating integers, tr7_t value wraps an integer value
 *
 * tr7_is_int(t): returns a boolean true if the tr7 value t is an integer
-* tr7_int_value(t): returns the integer value of the tr7 value t
+* tr7_to_int(t): returns the integer value of the tr7 value t
 * tr7_from_int(i): returns the tr7_t value for the integer i
 */
 #define tr7_is_int(t)     ((tr72i(t) & TR7_MASK_INT) == TR7_TAG_INT)
-#define tr7_int_value(t)  (tr72i(t) >> TR7_WIDTH_INT)
+#define tr7_to_int(t)     (tr72i(t) >> TR7_WIDTH_INT)
 #define tr7_from_int(i)   tr7_make_eq((i) << TR7_WIDTH_INT, TR7_TAG_INT)
 /*
 *****************************************************************************
@@ -350,7 +350,7 @@ extern "C" {
 * The very special kind VSP1 is used to encode procedures
 */
 #define tr7_is_proc(t)    tr7_is_vsp(1,t)
-#define tr7_proc_value(t) tr7_vsp_value(t)
+#define tr7_to_proc(t)    tr7_vsp_value(t)
 #define tr7_from_proc(v)  tr7_make_vsp(1,v)
 /*
 *****************************************************************************
@@ -358,7 +358,7 @@ extern "C" {
 * The very special kind VSP2 is used to encode keywords
 */
 #define tr7_is_keyword(t)    tr7_is_vsp(2,t)
-#define tr7_keyword_value(t) tr7_vsp_value(t)
+#define tr7_to_keyword(t)    tr7_vsp_value(t)
 #define tr7_from_keyword(v)  tr7_make_vsp(2,v)
 /*
 *****************************************************************************
@@ -366,7 +366,7 @@ extern "C" {
 * The very special kind VSP3 is used to encode characters
 */
 #define tr7_is_char(t)    tr7_is_vsp(3,t)
-#define tr7_char_value(t) tr7_vsp_value(t)
+#define tr7_to_char(t)    tr7_vsp_value(t)
 #define tr7_from_char(v)  tr7_make_vsp(3,v)
 /*
 *****************************************************************************
