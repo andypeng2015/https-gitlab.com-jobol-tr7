@@ -375,7 +375,9 @@ union tr7_cell {
 #define is_macro(t)        is_cell_type((t), TR7_HEAD_KIND_MACRO)
 #define is_port(t)         is_cell_type((t), TR7_HEAD_KIND_PORT)
 #define is_promise(t)      is_cell_type((t), TR7_HEAD_KIND_PROMISE)
+//#define is_record(t)       is_cell_type((t), TR7_HEAD_KIND_RECORD)
 #define is_string(t)       is_cell_type((t), TR7_HEAD_KIND_STRING)
+//#define is_symbol(t)       is_cell_type((t), TR7_HEAD_KIND_SYMBOL)
 #define is_transform(t)    is_cell_type((t), TR7_HEAD_KIND_TRANSFORM)
 #define is_vector(t)       is_cell_type((t), TR7_HEAD_KIND_VECTOR)
 /*

@@ -662,6 +662,32 @@ static int is_list(tr7_t a)
    return list_length(a) >= 0;
 }
 
+static tr7_t assq(tr7_t x, tr7_t list)
+{
+   tr7_t h;
+
+   while (is_pair(list)) {
+      h = car(list);
+      if (is_pair(h) && tr7eq(x, car(h)))
+         return h;
+      list = cdr(list);
+   }
+   return tr7_FALSE;
+}
+
+static tr7_t tr7_memq(tr7_t x, tr7_t list)
+{
+   tr7_t h;
+
+   while (is_pair(list)) {
+      h = car(list);
+      if (tr7eq(x, h))
+         return list;
+      list = cdr(list);
+   }
+   return tr7_FALSE;
+}
+
 /*****************************************************************************/
 
 #define cell_strvalue(c)   ((c)->_string._svalue)
@@ -1092,71 +1118,131 @@ static tr7_t mk_record(scheme * sc, tr7_t type, tr7_t init)
    return result;
 }
 
+/* implementation of (define-record-type ...) */
 static int mk_type(scheme * sc, tr7_t spec)
 {
-   int i, len, order, sr;
-   tr7_t u, v, tid;
-   tr7_t x, y, z, zz;
+   int rc;            /* return code */
+   int field_count;   /* count of fields */
+   int idx, order;
+   int memo_recent_count;
+   tr7_t tid;
+   tr7_t iter;
+   tr7_t type_name;   /* name of the type */
+   tr7_t constructor; /* constructor spec */
+   tr7_t constr_name; /* name of the constructor */
+   tr7_t constr_flds; /* head of constructor fields */
+   tr7_t pred_name;   /* name of the predicate */
+   tr7_t field_descs; /* head of the field descritpions */
+   tr7_t type_record; /* the type record */
+   tr7_t field_name;  /* name of a field */
+   tr7_t desc_field;  /* description of on field */
+   tr7_t access_name; /* accessor name */
+   tr7_t modif_name;  /* modifier name */
 
-   sr = sc->recent_count;
-   x = spec;
-   if (!is_pair(x) || !is_pair(y = cdr(x)) || !is_pair(z = car(y)) || !is_symbol(x = car(x)) || !is_symbol(car(z)))
-      return 0;
+   rc = 0;
+   memo_recent_count = sc->recent_count;
 
-   zz = cdr(z);
-   while (is_pair(zz) && is_symbol(car(zz)))
-      zz = cdr(zz);
-   if (!tr7_is_NIL(zz))
-      return 0;
+   iter = spec;
+   if (!is_pair(iter))
+      goto end;
 
-   zz = cdr(z);
-   z = car(z);
-   order = 1 + list_length(sc->types);
-   len = list_length(zz);
-   tid = typeofid(mk_typeid(order, len));       /* tid is the type */
-   sc->types = cons(sc, cons3(sc, tid, x, zz), sc->types);
-   sc->recent_count = sr;
-   environment_set(sc, sc->envir, z, mk_closure(sc, list2(sc, z, cons3(sc, mk_proc(sc, OP_TYPCON), tid, z)), sc->envir), 1);
-   sc->recent_count = sr;
+   type_name = car(iter);
+   if (!is_symbol(type_name))
+      goto end;
 
-   y = cdr(y);
-   if (!is_pair(y) || !is_symbol(z = car(y)))
-      return 0;
-   environment_set(sc, sc->envir, z, mk_closure(sc, list2(sc, z, cons3(sc, mk_proc(sc, OP_TYPP), tid, z)), sc->envir), 1);
-   sc->recent_count = sr;
+   iter = cdr(iter); 
+   if (!is_pair(iter))
+      goto end;
 
-   y = cdr(y);
-   if (list_length(y) != len)
-      return 0;
+   constructor = car(iter);
+   if (!is_pair(constructor))
+      goto end;
 
-   while (is_pair(y)) {
-      if (!is_pair(z = car(y)) || !is_symbol(u = car(z)))
-         return 0;
-      i = 0;
-      v = zz;
-      while (is_pair(v) && !tr7eq(car(v), u)) {
-         i++;
-         v = cdr(v);
-      }
-      if (tr7_is_NIL(v))
-         return 0;
+   constr_name = car(constructor);
+   if (!is_symbol(constr_name))
+      goto end;
 
-      z = cdr(z);
-      if (!is_pair(z) || !is_symbol(u = car(z)))
-         return 0;
-      environment_set(sc, sc->envir, u, mk_closure(sc, list2(sc, u, cons4(sc, mk_proc(sc, OP_TYPACC), tid, tr7_from_int(i), u)), sc->envir), 1);
-      sc->recent_count = sr;
+   iter = cdr(iter);
+   if (!is_pair(iter))
+      goto end;
 
-      z = cdr(z);
-      if (is_pair(z)) {
-         if (!is_symbol(u = car(z)))
-            return 0;
-         environment_set(sc, sc->envir, u, mk_closure(sc, list2(sc, u, cons4(sc, mk_proc(sc, OP_TYPMOD), tid, tr7_from_int(i), u)), sc->envir), 1);
-         sc->recent_count = sr;
-      }
-      y = cdr(y);
+   pred_name = car(iter);
+   if (!is_symbol(pred_name))
+      goto end;
+
+   constr_flds = cdr(constructor);
+   field_descs = cdr(iter);
+
+   /* check length */
+   field_count = list_length(field_descs);
+   if (field_count < 0)
+      goto end;
+
+   /* check that constructor arguments are symbols */
+   iter = constr_flds;
+   idx = field_count;
+   while (idx >= 0 && is_pair(iter) && is_symbol(car(iter))) {
+      iter = cdr(iter);
+      idx--;
    }
-   return 1;
+   if (!tr7_is_NIL(iter) || 0 != idx)
+      goto end;
+
+   /* create the constructor */
+   order = 1 + list_length(sc->types);
+   tid = typeofid(mk_typeid(order, field_count));       /* tid is the type */
+   type_record = cons3(sc, tid, type_name, constr_flds); /* triplet (tid name fields...) */
+   sc->types = cons(sc, type_record, sc->types);
+   sc->recent_count = memo_recent_count;
+   environment_set(sc, sc->envir, constr_name, mk_closure(sc, list2(sc, constr_name, cons3(sc, mk_proc(sc, OP_TYPCON), tid, constr_name)), sc->envir), 1);
+   sc->recent_count = memo_recent_count;
+   environment_set(sc, sc->envir, pred_name, mk_closure(sc, list2(sc, pred_name, cons3(sc, mk_proc(sc, OP_TYPP), tid, pred_name)), sc->envir), 1);
+   sc->recent_count = memo_recent_count;
+
+   /* iterate over fields */
+   idx = 0;
+   iter = constr_flds;
+   while (is_pair(iter)) {
+      /* get the description */
+      field_name = car(iter);
+      if (!is_symbol(field_name))
+         goto end;
+      iter = cdr(iter);
+      if (!tr7_is_FALSE(tr7_memq(field_name, iter)))
+         goto end;
+      desc_field = assq(field_name, field_descs);
+      if (tr7_is_FALSE(desc_field))
+         goto end;
+
+      /* create the accessor */
+      desc_field = cdr(desc_field);
+      if (!is_pair(desc_field))
+         goto end;
+      access_name = car(desc_field);
+      if (!is_symbol(access_name))
+         goto end;
+
+      environment_set(sc, sc->envir, access_name, mk_closure(sc, list2(sc, access_name, cons4(sc, mk_proc(sc, OP_TYPACC), tid, tr7_from_int(idx), access_name)), sc->envir), 1);
+      sc->recent_count = memo_recent_count;
+
+      /* optionaly creates the modifier */
+      desc_field = cdr(desc_field);
+      if (!tr7_is_NIL(desc_field)) {
+         if (!is_pair(desc_field))
+            goto end;
+         if (!tr7_is_NIL(cdr(desc_field)))
+            goto end;
+         modif_name = car(desc_field);
+         if (!is_symbol(modif_name))
+            goto end;
+         environment_set(sc, sc->envir, modif_name, mk_closure(sc, list2(sc, modif_name, cons4(sc, mk_proc(sc, OP_TYPMOD), tid, tr7_from_int(idx), modif_name)), sc->envir), 1);
+         sc->recent_count = memo_recent_count;
+      }
+      idx++;
+   }
+   rc = 1;
+end:
+   return rc;
 }
 
 /*****************************************************************************/
@@ -2898,32 +2984,6 @@ int equal(tr7_t a, tr7_t b)
          return num_eq(nvalue(a), nvalue(b));   /*TODO: optimize for reals */
    }
    return 0;
-}
-
-static tr7_t assq(tr7_t x, tr7_t list)
-{
-   tr7_t h;
-
-   while (is_pair(list)) {
-      h = car(list);
-      if (is_pair(h) && tr7eq(x, car(h)))
-         return h;
-      list = cdr(list);
-   }
-   return tr7_FALSE;
-}
-
-static tr7_t tr7_memq(tr7_t x, tr7_t list)
-{
-   tr7_t h;
-
-   while (is_pair(list)) {
-      h = car(list);
-      if (tr7eq(x, h))
-         return list;
-      list = cdr(list);
-   }
-   return tr7_FALSE;
 }
 
 /* true or false value macro */
@@ -6333,4 +6393,5 @@ Local variables:
 c-file-style: "k&r"
 indent: -kr -nut -i3 -l200 -br -nce
 End:
+vim: noai ts=3 sw=3 tw=80 expandtab
 */
