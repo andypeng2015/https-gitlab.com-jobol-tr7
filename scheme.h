@@ -330,10 +330,10 @@ typedef tr7_pair_t tr7_t;
 *
 * Attribution of very special numbers
 */
-#define TR7_VSP_PREDEF       0
-#define TR7_VSP_PROCEDURE    1
-#define TR7_VSP_KEYWORD      2
-#define TR7_VSP_CHARACTER    3
+#define TR7_VSP_PREDEF       0    /* predefined constants */
+#define TR7_VSP_PROCEDURE    1    /* predefined procedures */
+#define TR7_VSP_KEYWORD      2    /* predefined keywords */
+#define TR7_VSP_CHARACTER    3    /* character */
 #define TR7_VSP_SPARE4       4
 #define TR7_VSP_SPARE5       5
 #define TR7_VSP_SPARE6       6

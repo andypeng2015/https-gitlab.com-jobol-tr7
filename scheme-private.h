@@ -356,30 +356,36 @@ union tr7_cell {
    tr7_cell_t _next;
 };
 
+/*
+**************************************************************************
+*
+* Macros for cell operations
+*/
 #define tr7_cell_head(c)       ((c)->head)
 #define tr7_cell_kind(c)       tr7_head_kind(tr7_cell_head(c))
 
-/*****************************************************************************/
+#define tr7_is_cell_kind(tr7,type) \
+            (tr7_is_cell(tr7) && (tr7_cell_kind(tr7_to_cell(tr7)) == type))
 
-/* macros for cell operations */
+#define is_closure(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_CLOSURE)
+#define is_continuation(t) tr7_is_cell_kind((t), TR7_HEAD_KIND_CONTINUATION)
+#define is_environment(t)  tr7_is_cell_kind((t), TR7_HEAD_KIND_ENVIRONMENT)
+#define is_foreign(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_FOREIGN)
+#define is_macro(t)        tr7_is_cell_kind((t), TR7_HEAD_KIND_MACRO)
+#define is_port(t)         tr7_is_cell_kind((t), TR7_HEAD_KIND_PORT)
+#define is_promise(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_PROMISE)
+#define is_record(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_RECORD)
+#define is_string(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_STRING)
+#define is_symbol(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_SYMBOL)
+#define is_transform(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_TRANSFORM)
+#define is_vector(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_VECTOR)
+
+
+
+
 #define cellflag(c)      tr7_cell_head(c)
 #define typeflag(p)      cellflag(tr7_to_cell(p))
 
-#define is_cell_type(tr7,type) \
-            (tr7_is_cell(tr7) && (tr7_cell_kind(tr7_to_cell(tr7)) == type))
-
-#define is_closure(t)      is_cell_type((t), TR7_HEAD_KIND_CLOSURE)
-#define is_continuation(t) is_cell_type((t), TR7_HEAD_KIND_CONTINUATION)
-#define is_environment(t)  is_cell_type((t), TR7_HEAD_KIND_ENVIRONMENT)
-#define is_foreign(t)      is_cell_type((t), TR7_HEAD_KIND_FOREIGN)
-#define is_macro(t)        is_cell_type((t), TR7_HEAD_KIND_MACRO)
-#define is_port(t)         is_cell_type((t), TR7_HEAD_KIND_PORT)
-#define is_promise(t)      is_cell_type((t), TR7_HEAD_KIND_PROMISE)
-//#define is_record(t)       is_cell_type((t), TR7_HEAD_KIND_RECORD)
-#define is_string(t)       is_cell_type((t), TR7_HEAD_KIND_STRING)
-//#define is_symbol(t)       is_cell_type((t), TR7_HEAD_KIND_SYMBOL)
-#define is_transform(t)    is_cell_type((t), TR7_HEAD_KIND_TRANSFORM)
-#define is_vector(t)       is_cell_type((t), TR7_HEAD_KIND_VECTOR)
 /*
 **************************************************************************
 *
@@ -530,7 +536,7 @@ tr7_t pair_cdr(tr7_t p);
 tr7_t set_car(tr7_t p, tr7_t q);
 tr7_t set_cdr(tr7_t p, tr7_t q);
 
-int is_symbol(tr7_t p);
+//int is_symbol(tr7_t p);
 char *symname(tr7_t p);
 int hasprop(tr7_t p);
 

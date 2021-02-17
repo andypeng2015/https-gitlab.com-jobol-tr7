@@ -821,11 +821,6 @@ tr7_t mk_character(int c)
 #define symvalue(p)        cell_symvalue(tr7_to_cell(p))
 #define symlength(p)       cell_symlength(tr7_to_cell(p))
 
-INLINE int is_symbol(tr7_t p)
-{
-   return is_cell_type(p, TR7_HEAD_KIND_SYMBOL);
-}
-
 INLINE char *symname(tr7_t p)
 {
    return symvalue(p);
@@ -992,7 +987,7 @@ static tr7_t mk_closure(scheme * sc, tr7_t code, tr7_t env)
 /*****************************************************************************/
 tr7_t mk_macro(scheme * sc, tr7_t p)
 {
-   if (is_cell_type(p, TR7_HEAD_KIND_CLOSURE))
+   if (is_closure(p))
       cellflag(tr7_to_cell(p)) = TR7_HEAD_KIND_MACRO;
    return p;
 }
@@ -1083,11 +1078,6 @@ static tr7_t mk_promise_value(scheme * sc, tr7_t value)
 #define recordtype(t)         cellrecordtype(tr7_to_cell(t))
 #define recordlength(t)       cellrecordlength(tr7_to_cell(t))
 #define recorditem(t,i)       cellrecorditem(tr7_to_cell(t),i)
-
-INLINE int is_record(tr7_t p)
-{
-   return is_cell_type(p, TR7_HEAD_KIND_RECORD);
-}
 
 static tr7_t mk_record(scheme * sc, tr7_t type, tr7_t init)
 {
@@ -3486,7 +3476,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
       for (;;) {
          /* yes, how many ellipsis ? */
          dupp = dlow;
-         while (is_pair(template) && !tr7_is_NIL(x = car(template)) && tr7eq(x, trf->ellipsis)) {
+         while (is_pair(template) && (x = car(template), !tr7_is_NIL(x)) && tr7eq(x, trf->ellipsis)) {
             dupp++;
             template = cdr(template);
          }
@@ -4552,7 +4542,7 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
 
    case OP_TYPCON:             /* record-type (constructor TYPE VALUES...) */
       x = sc->args;
-      if (!is_pair(x) || typelength(y = car(x)) != list_length(z = cdr(x))) {
+      if (!is_pair(x) || (y = car(x), z = cdr(x), typelength(y) != list_length(z))) {
          Error_0(sc, "error type constructor");
       }
       x = mk_record(sc, y, z);
@@ -4560,15 +4550,16 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
 
    case OP_TYPP:               /* record-type (predicate TYPE TARGET) */
       x = sc->args;
-      if (!is_pair(x) || !is_pair(y = cdr(x))) {
+      if (!is_pair(x) || (y = cdr(x), !is_pair(y))) {
          Error_0(sc, "error type predicat");
       }
-      s_retbool(is_record(z = car(y)) && tr7eq(car(x), recordtype(z)));
+      z = car(y);
+      s_retbool(is_record(z) && tr7eq(car(x), recordtype(z)));
 
    case OP_TYPACC:             /* record-type (accessor TYPE INDEX TARGET) */
       x = sc->args;
-      if (!is_pair(x) || !is_pair(y = cdr(x)) || !is_pair(z = cdr(y))
-          || !is_record(z = car(z)) || !tr7_is_int(y = car(y))) {
+      if (!is_pair(x) || (y = cdr(x), !is_pair(y)) || (z = cdr(y), !is_pair(z))
+          || (z = car(z), !is_record(z)) || (y = car(y), !tr7_is_int(y))) {
          Error_0(sc, "error type accessor");
       }
       if (!tr7eq(car(x), recordtype(z))) {
@@ -4578,15 +4569,18 @@ static int opexe_0(scheme * sc, enum scheme_opcodes op)
 
    case OP_TYPMOD:             /* record-type (modifier TYPE INDEX TARGET VALUE) */
       x = sc->args;
-      if (!is_pair(x) || !is_pair(y = cdr(x)) || !is_pair(zz = cdr(y))
-          || !is_record(z = car(zz)) || !tr7_is_int(y = car(y))
-          || !is_pair(zz = cdr(zz))) {
+      if (!is_pair(x)
+          || (y = cdr(x), !is_pair(y)) || (zz = cdr(y), !is_pair(zz))
+          || (z = car(zz), !is_record(z)) || (y = car(y), !tr7_is_int(y))
+          || (zz = cdr(zz), !is_pair(zz))) {
          Error_0(sc, "error type modifier");
       }
       if (!tr7eq(car(x), recordtype(z))) {
          Error_0(sc, "bad type");
       }
-      s_return(sc, recorditem(z, tr7_to_int(y)) = car(zz));
+      zz = car(zz);
+       recorditem(z, tr7_to_int(y)) = zz;
+      s_return(sc, zz);
 
    default:
       snprintf(sc->strbuff, STRBUFFSIZE, "%d: illegal operator", sc->op);
@@ -5241,7 +5235,8 @@ static int opexe_4(scheme * sc, enum scheme_opcodes op)
          sc->print_flag = 0;
       }
       x = sc->args;
-      if (!is_pair(z = cdr(x)) || tr7eq((z = car(z)), (y = sc->outport))) {
+      z = cdr(x);
+      if (!is_pair(z) || (z = car(z), y = sc->outport, tr7eq(z, y))) {
          print_item(sc, car(x));
       }
       else {
