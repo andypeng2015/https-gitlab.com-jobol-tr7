@@ -153,4 +153,5 @@ static void make_init_fn(const char *name, char *init_fn)
 Local variables:
 c-file-style: "k&r"
 End:
+vim: noai ts=3 sw=3 tw=80 expandtab
 */

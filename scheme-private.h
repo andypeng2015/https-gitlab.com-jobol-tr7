@@ -557,4 +557,5 @@ void setimmutable(tr7_t p);
 Local variables:
 c-file-style: "k&r"
 End:
+vim: noai ts=3 sw=3 tw=80 expandtab
 */

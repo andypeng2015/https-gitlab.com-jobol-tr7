@@ -328,12 +328,26 @@ typedef tr7_pair_t tr7_t;
 /*
 *****************************************************************************
 *
-* The very special kind VSP0 is used to encode some well known constants:
+* Attribution of very special numbers
+*/
+#define TR7_VSP_PREDEF       0
+#define TR7_VSP_PROCEDURE    1
+#define TR7_VSP_KEYWORD      2
+#define TR7_VSP_CHARACTER    3
+#define TR7_VSP_SPARE4       4
+#define TR7_VSP_SPARE5       5
+#define TR7_VSP_SPARE6       6
+#define TR7_VSP_SPARE7       7
+/*
+*****************************************************************************
+*
+* The very special kind VSP_PREDEF is used to encode some well known
+* predefineds:
 *
 *  - the booleans values for False and True
 */
-#define tr7_FALSE         tr7_make_vsp(0,0)
-#define tr7_TRUE          tr7_make_vsp(0,1)
+#define tr7_FALSE         tr7_make_vsp(TR7_VSP_PREDEF,0)
+#define tr7_TRUE          tr7_make_vsp(TR7_VSP_PREDEF,1)
 
 #define tr7_is_FALSE(t)   tr7eq(t, tr7_FALSE)
 #define tr7_is_TRUE(t)    tr7eq(t, tr7_TRUE)
@@ -341,32 +355,32 @@ typedef tr7_pair_t tr7_t;
 /*
 *  - the EOF (end-of-file) mark
 */
-#define tr7_EOF           tr7_make_vsp(0,2)
+#define tr7_EOF           tr7_make_vsp(TR7_VSP_PREDEF,2)
 #define tr7_is_EOF(t)     tr7eq(t, tr7_EOF)
 /*
 *****************************************************************************
 *
-* The very special kind VSP1 is used to encode procedures
+* The very special kind VSP_PROCEDURE is used to encode procedures
 */
-#define tr7_is_proc(t)    tr7_is_vsp(1,t)
+#define tr7_is_proc(t)    tr7_is_vsp(TR7_VSP_PROCEDURE,t)
 #define tr7_to_proc(t)    tr7_vsp_value(t)
-#define tr7_from_proc(v)  tr7_make_vsp(1,v)
+#define tr7_from_proc(v)  tr7_make_vsp(TR7_VSP_PROCEDURE,v)
 /*
 *****************************************************************************
 *
-* The very special kind VSP2 is used to encode keywords
+* The very special kind VSP_KEYWORD is used to encode keywords
 */
-#define tr7_is_keyword(t)    tr7_is_vsp(2,t)
+#define tr7_is_keyword(t)    tr7_is_vsp(TR7_VSP_KEYWORD,t)
 #define tr7_to_keyword(t)    tr7_vsp_value(t)
-#define tr7_from_keyword(v)  tr7_make_vsp(2,v)
+#define tr7_from_keyword(v)  tr7_make_vsp(TR7_VSP_KEYWORD,v)
 /*
 *****************************************************************************
 *
-* The very special kind VSP3 is used to encode characters
+* The very special kind VSP_CHARACTER is used to encode characters
 */
-#define tr7_is_char(t)    tr7_is_vsp(3,t)
+#define tr7_is_char(t)    tr7_is_vsp(TR7_VSP_CHARACTER,t)
 #define tr7_to_char(t)    tr7_vsp_value(t)
-#define tr7_from_char(v)  tr7_make_vsp(3,v)
+#define tr7_from_char(v)  tr7_make_vsp(TR7_VSP_CHARACTER,v)
 /*
 *****************************************************************************
 */
@@ -431,4 +445,5 @@ void scheme_register_foreign_func_list(scheme * sc, scheme_registerable * list, 
 Local variables:
 c-file-style: "k&r"
 End:
+vim: noai ts=3 sw=3 tw=80 expandtab
 */
