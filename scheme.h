@@ -109,9 +109,9 @@ extern "C" {
 * meaning, i.e. a pair of values). A tr7_cell_t is a pointer to one of the
 * internal data used by tr7. A tr7_real_t is a pointer to a double. 
 */
-   typedef struct tr7_pair *tr7_pair_t;
-   typedef union tr7_cell *tr7_cell_t;
-   typedef double *tr7_real_t;
+typedef struct tr7_pair *tr7_pair_t;
+typedef union tr7_cell *tr7_cell_t;
+typedef double *tr7_real_t;
 /*
 * A tr7_t value is a pointer with encoded low bits, a common technic
 * to save memory and bits. And saving memory and bits a good thing no?
@@ -134,10 +134,9 @@ extern "C" {
 * It is not so good in fact...
 */
 #if !TR7_WANT_DEBUG_POINTER
-   /* normal case */
-   typedef intptr_t tr7_t;
+typedef intptr_t tr7_t;     /* normal case */
 #else
-   typedef tr7_pair_t tr7_t;
+typedef tr7_pair_t tr7_t;
 #endif
 /*
 * Managing to cast pointer and integer is obvious in assembly language
@@ -372,52 +371,55 @@ extern "C" {
 *****************************************************************************
 */
 
-   typedef struct scheme scheme;
-   typedef void *(*func_alloc)(size_t);
-   typedef void (*func_dealloc)(void *);
+extern tr7_t tr7_assq(tr7_t x, tr7_t list);
+extern tr7_t tr7_memq(tr7_t x, tr7_t list);
 
-   SCHEME_EXPORT scheme *scheme_init_new(void);
-   SCHEME_EXPORT scheme *scheme_init_new_custom_alloc(func_alloc malloc, func_dealloc free);
-   SCHEME_EXPORT int scheme_init(scheme * sc);
-   SCHEME_EXPORT int scheme_init_custom_alloc(scheme * sc, func_alloc, func_dealloc);
-   SCHEME_EXPORT void scheme_deinit(scheme * sc);
-   void scheme_set_input_port_file(scheme * sc, FILE * fin);
-   void scheme_set_input_port_string(scheme * sc, char *start, char *past_the_end);
-   SCHEME_EXPORT void scheme_set_output_port_file(scheme * sc, FILE * fin);
-   void scheme_set_output_port_string(scheme * sc, char *start, char *past_the_end);
-   SCHEME_EXPORT void scheme_load_file(scheme * sc, FILE * fin);
-   SCHEME_EXPORT void scheme_load_named_file(scheme * sc, FILE * fin, const char *filename);
-   SCHEME_EXPORT void scheme_load_string(scheme * sc, const char *cmd);
-   SCHEME_EXPORT tr7_t scheme_apply0(scheme * sc, const char *procname);
-   SCHEME_EXPORT tr7_t scheme_call(scheme * sc, tr7_t func, tr7_t args);
-   SCHEME_EXPORT tr7_t scheme_eval(scheme * sc, tr7_t obj);
-   void scheme_set_external_data(scheme * sc, void *p);
-   SCHEME_EXPORT void scheme_define(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value);
+typedef struct scheme scheme;
+typedef void *(*func_alloc)(size_t);
+typedef void (*func_dealloc)(void *);
 
-   typedef tr7_t(*foreign_func) (scheme *, tr7_t);
+SCHEME_EXPORT scheme *scheme_init_new(void);
+SCHEME_EXPORT scheme *scheme_init_new_custom_alloc(func_alloc malloc, func_dealloc free);
+SCHEME_EXPORT int scheme_init(scheme * sc);
+SCHEME_EXPORT int scheme_init_custom_alloc(scheme * sc, func_alloc, func_dealloc);
+SCHEME_EXPORT void scheme_deinit(scheme * sc);
+void scheme_set_input_port_file(scheme * sc, FILE * fin);
+void scheme_set_input_port_string(scheme * sc, char *start, char *past_the_end);
+SCHEME_EXPORT void scheme_set_output_port_file(scheme * sc, FILE * fin);
+void scheme_set_output_port_string(scheme * sc, char *start, char *past_the_end);
+SCHEME_EXPORT void scheme_load_file(scheme * sc, FILE * fin);
+SCHEME_EXPORT void scheme_load_named_file(scheme * sc, FILE * fin, const char *filename);
+SCHEME_EXPORT void scheme_load_string(scheme * sc, const char *cmd);
+SCHEME_EXPORT tr7_t scheme_apply0(scheme * sc, const char *procname);
+SCHEME_EXPORT tr7_t scheme_call(scheme * sc, tr7_t func, tr7_t args);
+SCHEME_EXPORT tr7_t scheme_eval(scheme * sc, tr7_t obj);
+void scheme_set_external_data(scheme * sc, void *p);
+SCHEME_EXPORT void scheme_define(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value);
 
-   tr7_t cons(scheme * sc, tr7_t a, tr7_t b);
-   tr7_t mk_integer(scheme * sc, long num);
-   tr7_t mk_real(scheme * sc, double num);
-   tr7_t get_symbol(scheme * sc, const char *name);
-   tr7_t gensym(scheme * sc);
-   tr7_t mk_string(scheme * sc, const char *str);
-   tr7_t mk_counted_string(scheme * sc, const char *str, int len);
-   tr7_t mk_empty_string(scheme * sc, int len, char fill);
-   tr7_t mk_character(int c);
-   tr7_t mk_foreign_func(scheme * sc, foreign_func f);
-   void putstr(scheme * sc, const char *s);
-   int list_length(tr7_t a);
-   int eqv(tr7_t a, tr7_t b);
+typedef tr7_t(*foreign_func) (scheme *, tr7_t);
+
+tr7_t cons(scheme * sc, tr7_t a, tr7_t b);
+tr7_t mk_integer(scheme * sc, long num);
+tr7_t mk_real(scheme * sc, double num);
+tr7_t get_symbol(scheme * sc, const char *name);
+tr7_t gensym(scheme * sc);
+tr7_t mk_string(scheme * sc, const char *str);
+tr7_t mk_counted_string(scheme * sc, const char *str, int len);
+tr7_t mk_empty_string(scheme * sc, int len, char fill);
+tr7_t mk_character(int c);
+tr7_t mk_foreign_func(scheme * sc, foreign_func f);
+void putstr(scheme * sc, const char *s);
+int list_length(tr7_t a);
+int eqv(tr7_t a, tr7_t b);
 
 
 #if !STANDALONE
-   typedef struct scheme_registerable {
-      foreign_func f;
-      const char *name;
-   } scheme_registerable;
+typedef struct scheme_registerable {
+foreign_func f;
+const char *name;
+} scheme_registerable;
 
-   void scheme_register_foreign_func_list(scheme * sc, scheme_registerable * list, int n);
+void scheme_register_foreign_func_list(scheme * sc, scheme_registerable * list, int n);
 
 #endif                          /* !STANDALONE */
 

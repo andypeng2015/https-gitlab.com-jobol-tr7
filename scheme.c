@@ -216,7 +216,6 @@ static int basic_inchar(port * pt);
 static INLINE int is_one_of(char *s, int c);
 static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, int create);
 static const char *keywordname(tr7_t x);
-static tr7_t tr7_memq(tr7_t x, tr7_t list);
 
 /*****************************************************************************/
 
@@ -662,7 +661,7 @@ static int is_list(tr7_t a)
    return list_length(a) >= 0;
 }
 
-static tr7_t assq(tr7_t x, tr7_t list)
+tr7_t tr7_assq(tr7_t x, tr7_t list)
 {
    tr7_t h;
 
@@ -675,7 +674,7 @@ static tr7_t assq(tr7_t x, tr7_t list)
    return tr7_FALSE;
 }
 
-static tr7_t tr7_memq(tr7_t x, tr7_t list)
+tr7_t tr7_memq(tr7_t x, tr7_t list)
 {
    tr7_t h;
 
@@ -1210,7 +1209,7 @@ static int mk_type(scheme * sc, tr7_t spec)
       iter = cdr(iter);
       if (!tr7_is_FALSE(tr7_memq(field_name, iter)))
          goto end;
-      desc_field = assq(field_name, field_descs);
+      desc_field = tr7_assq(field_name, field_descs);
       if (tr7_is_FALSE(desc_field))
          goto end;
 
@@ -3310,7 +3309,7 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
          return 1;
 
       /* get the capture data */
-      match = assq(pattern, trf->nonlitval);
+      match = tr7_assq(pattern, trf->nonlitval);
       if (tr7_is_FALSE(match)) {
          /* not found, add it */
          match = list2(trf->sc, pattern, tr7_from_int(trf->depth));
@@ -3322,7 +3321,7 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
       depth = 0;
       while (depth + 1 < trf->depth) {
          i = tr7_from_int(trf->indexes[depth++]);
-         y = assq(cdr(x), i);
+         y = tr7_assq(cdr(x), i);
          if (tr7_is_FALSE(y)) {
             y = list1(trf->sc, i);
             set_cdr(x, cons(trf->sc, y, cdr(x)));
@@ -3432,13 +3431,13 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
          return template; /* yes -> the literal */
  
       /* captured item? */
-      match = assq(template, trf->nonlitval);
+      match = tr7_assq(template, trf->nonlitval);
       if (tr7_is_FALSE(match)) {
          /* value of the environement of transform ? */
          if (environment_get(trf->envir, template, &x))
             return x; /* yes -> its value */
          /* no, a local binding */
-         match = assq(template, trf->locals);
+         match = tr7_assq(template, trf->locals);
          if (tr7_is_FALSE(match)) {
             /* create a local symbol for the given name */
             x = mk_symbol(trf->sc, symvalue(template));
@@ -3457,7 +3456,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
          if (d >= trf->depth)
             return tr7_NIL;
          j = trf->indexes[d++];
-         y = assq(tr7_from_int(j), x);
+         y = tr7_assq(tr7_from_int(j), x);
          if (tr7_is_FALSE(y))
             return tr7_NIL;
          x = cdr(y);
@@ -5677,7 +5676,7 @@ static int opexe_6(scheme * sc, enum scheme_opcodes op)
    case OP_ASSQ:               /* assq *//* a.k */
       x = car(sc->args);
       y = cadr(sc->args);
-      s_return(sc, assq(x, y));
+      s_return(sc, tr7_assq(x, y));
 
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
       sc->args = car(sc->args);
