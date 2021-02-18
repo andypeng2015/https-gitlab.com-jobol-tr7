@@ -47,12 +47,12 @@ PLATFORM_FEATURES=
 
 FEATURES = $(PLATFORM_FEATURES) -DUSE_DL=1 -DUSE_MATH=1 -DUSE_ASCII_NAMES=0
 
-OBJS = scheme.$(Osuf) dynload.$(Osuf)
+OBJS = tr7.$(Osuf) tr7dl.$(Osuf)
 
-LIBTARGET = $(LIBPREFIX)tinyscheme.$(SOsuf)
-STATICLIBTARGET = $(LIBPREFIX)tinyscheme.$(LIBsuf)
+LIBTARGET = $(LIBPREFIX)tr7.$(SOsuf)
+STATICLIBTARGET = $(LIBPREFIX)tr7.$(LIBsuf)
 
-all: $(LIBTARGET) $(STATICLIBTARGET) scheme$(EXE_EXT)
+all: $(LIBTARGET) $(STATICLIBTARGET) tr7$(EXE_EXT)
 
 %.$(Osuf): %.c
 	$(CC) -I. -c $(DEBUG) $(FEATURES) $(DL_FLAGS) $<
@@ -60,22 +60,22 @@ all: $(LIBTARGET) $(STATICLIBTARGET) scheme$(EXE_EXT)
 $(LIBTARGET): $(OBJS)
 	$(LD) $(LDFLAGS) $(OUT) $(OBJS) $(SYS_LIBS)
 
-scheme$(EXE_EXT): $(OBJS)
+tr7$(EXE_EXT): $(OBJS)
 	$(CC) -o $@ $(DEBUG) $(OBJS) $(SYS_LIBS)
 
 $(STATICLIBTARGET): $(OBJS)
 	$(AR) $@ $(OBJS)
 
-$(OBJS): scheme.h scheme-private.h opdefines.h
-dynload.$(Osuf): dynload.h
+$(OBJS): tr7.h tr7-private.h opdefines.h
+tr7dl.$(Osuf): tr7dl.h
 
 clean:
-	$(RM) $(OBJS) $(LIBTARGET) $(STATICLIBTARGET) scheme$(EXE_EXT)
-	$(RM) tinyscheme.ilk tinyscheme.map tinyscheme.pdb tinyscheme.exp
-	$(RM) scheme.ilk scheme.map scheme.pdb scheme.lib scheme.exp
+	$(RM) $(OBJS) $(LIBTARGET) $(STATICLIBTARGET) tr7$(EXE_EXT)
+	$(RM) tr7.ilk tr7.map tr7.pdb tr7.exp
+	$(RM) tr7.ilk tr7.map tr7.pdb tr7.lib tr7.exp
 	$(RM) *~
 
-TAGS_SRCS = scheme.h scheme.c dynload.h dynload.c
+TAGS_SRCS = tr7.h tr7.c tr7dl.h tr7dl.c tr7-private.h
 
 tags: TAGS
 TAGS: $(TAGS_SRCS)

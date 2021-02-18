@@ -1,9 +1,9 @@
-/* scheme-private.h */
+/* tr7-private.h */
 
-#ifndef _SCHEME_PRIVATE_H
-#define _SCHEME_PRIVATE_H
+#ifndef _TR7_PRIVATE_H
+#define _TR7_PRIVATE_H
 
-#include "scheme.h"
+#include "tr7.h"
 /*------------------ Ugly internals -----------------------------------*/
 /*------------------ Of interest only to FFI users --------------------*/
 

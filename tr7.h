@@ -1,7 +1,7 @@
-/* SCHEME.H */
+/* TR7.H */
 
-#ifndef _SCHEME_H
-#define _SCHEME_H
+#ifndef _TR7_H
+#define _TR7_H
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,27 +20,27 @@ extern "C" {
 #endif
 
 #ifndef _MSC_VER
-#define USE_STRCASECMP 1
-#ifndef USE_STRLWR
-#define USE_STRLWR 1
-#endif
-#define SCHEME_EXPORT
+#  define USE_STRCASECMP 1
+#  ifndef USE_STRLWR
+#    define USE_STRLWR 1
+#  endif
+#  define TR7_EXPORT
 #else
-#define USE_STRCASECMP 0
-#define USE_STRLWR 0
-#ifdef _SCHEME_SOURCE
-#define SCHEME_EXPORT __declspec(dllexport)
-#else
-#define SCHEME_EXPORT __declspec(dllimport)
-#endif
+#  define USE_STRCASECMP 0
+#  define USE_STRLWR 0
+#  ifdef TR7_SOURCE
+#    define TR7_EXPORT __declspec(dllexport)
+#  else
+#    define TR7_EXPORT __declspec(dllimport)
+#  endif
 #endif
 
 #if USE_NO_FEATURES
-#define USE_MATH 0
-#define USE_ASCII_NAMES 0
-#define USE_ERROR_HOOK 0
-#define USE_TRACING 0
-#define USE_DL 0
+#  define USE_MATH 0
+#  define USE_ASCII_NAMES 0
+#  define USE_ERROR_HOOK 0
+#  define USE_TRACING 0
+#  define USE_DL 0
 #endif
 
 /*
@@ -385,23 +385,23 @@ typedef struct scheme scheme;
 typedef void *(*func_alloc)(size_t);
 typedef void (*func_dealloc)(void *);
 
-SCHEME_EXPORT scheme *scheme_init_new(void);
-SCHEME_EXPORT scheme *scheme_init_new_custom_alloc(func_alloc malloc, func_dealloc free);
-SCHEME_EXPORT int scheme_init(scheme * sc);
-SCHEME_EXPORT int scheme_init_custom_alloc(scheme * sc, func_alloc, func_dealloc);
-SCHEME_EXPORT void scheme_deinit(scheme * sc);
+TR7_EXPORT scheme *scheme_init_new(void);
+TR7_EXPORT scheme *scheme_init_new_custom_alloc(func_alloc malloc, func_dealloc free);
+TR7_EXPORT int scheme_init(scheme * sc);
+TR7_EXPORT int scheme_init_custom_alloc(scheme * sc, func_alloc, func_dealloc);
+TR7_EXPORT void scheme_deinit(scheme * sc);
 void scheme_set_input_port_file(scheme * sc, FILE * fin);
 void scheme_set_input_port_string(scheme * sc, char *start, char *past_the_end);
-SCHEME_EXPORT void scheme_set_output_port_file(scheme * sc, FILE * fin);
+TR7_EXPORT void scheme_set_output_port_file(scheme * sc, FILE * fin);
 void scheme_set_output_port_string(scheme * sc, char *start, char *past_the_end);
-SCHEME_EXPORT void scheme_load_file(scheme * sc, FILE * fin);
-SCHEME_EXPORT void scheme_load_named_file(scheme * sc, FILE * fin, const char *filename);
-SCHEME_EXPORT void scheme_load_string(scheme * sc, const char *cmd);
-SCHEME_EXPORT tr7_t scheme_apply0(scheme * sc, const char *procname);
-SCHEME_EXPORT tr7_t scheme_call(scheme * sc, tr7_t func, tr7_t args);
-SCHEME_EXPORT tr7_t scheme_eval(scheme * sc, tr7_t obj);
+TR7_EXPORT void scheme_load_file(scheme * sc, FILE * fin);
+TR7_EXPORT void scheme_load_named_file(scheme * sc, FILE * fin, const char *filename);
+TR7_EXPORT void scheme_load_string(scheme * sc, const char *cmd);
+TR7_EXPORT tr7_t scheme_apply0(scheme * sc, const char *procname);
+TR7_EXPORT tr7_t scheme_call(scheme * sc, tr7_t func, tr7_t args);
+TR7_EXPORT tr7_t scheme_eval(scheme * sc, tr7_t obj);
 void scheme_set_external_data(scheme * sc, void *p);
-SCHEME_EXPORT void scheme_define(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value);
+TR7_EXPORT void scheme_define(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value);
 
 typedef tr7_t(*foreign_func) (scheme *, tr7_t);
 

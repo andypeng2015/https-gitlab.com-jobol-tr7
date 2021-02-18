@@ -3,4 +3,8 @@
 *.a
 test-cases.result
 ref.resu
-scheme
+tr7
+r5rs.pdf
+r6rs.pdf
+r6rs-lib.pdf
+

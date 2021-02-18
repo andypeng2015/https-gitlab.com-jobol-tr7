@@ -1,4 +1,4 @@
-;    Initialization file for TinySCHEME 1.41
+;    Initialization file for tr7 0.01
 (gc-verbose #t)
 ;(tracing 0)
 

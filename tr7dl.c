@@ -3,8 +3,8 @@
 /* Modifications for NT and dl_* interface, scm_load_ext: D. Souflis */
 /* Refurbished by Stephen Gildea */
 
-#define _SCHEME_SOURCE
-#include "dynload.h"
+#define _TR7_SOURCE
+#include "tr7dl.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>

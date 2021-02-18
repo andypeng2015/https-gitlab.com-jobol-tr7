@@ -1,19 +1,10 @@
-/* T I N Y S C H E M E    1 . 4 1
- *   Dimitrios Souflis (dsouflis@acm.org)
- *   Based on MiniScheme (original credits follow)
- * (MINISCM)               coded by Atsushi Moriwaki (11/5/1989)
- * (MINISCM)           E-MAIL :  moriwaki@kurims.kurims.kyoto-u.ac.jp
- * (MINISCM) This version has been modified by R.C. Secrist.
- * (MINISCM)
- * (MINISCM) Mini-Scheme is now maintained by Akira KIDA.
- * (MINISCM)
- * (MINISCM) This is a revised and modified version by Akira KIDA.
- * (MINISCM)    current version is 0.85k4 (15 May 1994)
- *
+/*
+ * T R 7    0 . 0 1
+ * Based on tinyscheme
  */
 
-#define _SCHEME_SOURCE
-#include "scheme-private.h"
+#define _TR7_SOURCE
+#include "tr7-private.h"
 #ifndef WIN32
 # include <unistd.h>
 #endif
@@ -21,7 +12,7 @@
 # define snprintf _snprintf
 #endif
 #if USE_DL
-# include "dynload.h"
+# include "tr7dl.h"
 #endif
 #if USE_MATH
 # include <math.h>
@@ -6430,12 +6421,12 @@ int main(int argc, char **argv)
       printf(banner);
    }
    if (argc == 2 && strcmp(argv[1], "-?") == 0) {
-      printf("Usage: tinyscheme -?\n");
-      printf("or:    tinyscheme [<file1> <file2> ...]\n");
+      printf("Usage: tr7 -?\n");
+      printf("or:    tr7 [<file1> <file2> ...]\n");
       printf("followed by\n");
       printf("          -1 <file> [<arg1> <arg2> ...]\n");
       printf("          -c <Scheme commands> [<arg1> <arg2> ...]\n");
-      printf("assuming that the executable is named tinyscheme.\n");
+      printf("assuming that the executable is named tr7.\n");
       printf("Use - as filename for stdin.\n");
       return 1;
    }
@@ -6450,7 +6441,7 @@ int main(int argc, char **argv)
 #endif
    argv++;
    if (access(file_name, 0) != 0) {
-      char *p = getenv("TINYSCHEMEINIT");
+      char *p = getenv("TR7INIT");
       if (p != 0) {
          file_name = p;
       }
