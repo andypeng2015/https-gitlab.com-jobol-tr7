@@ -644,12 +644,13 @@ tr7_t tr7_cons_count(scheme * sc, int count, tr7_t items[])
    else {
       result = tr7_from_pair(pairs);
       while (--count) {
-         pairs->car = *items++;
+         pairs->car = items[0];
          pairs->cdr = tr7_from_pair(&pairs[1]);
+         items++;
          pairs++;
       }
-      pairs->car = *items++;
-      pairs->cdr = *items;
+      pairs->car = items[0];
+      pairs->cdr = items[1];
       push_recent_alloc(sc, result);
    }
    return result;
@@ -760,8 +761,8 @@ tr7_t tr7_memq(tr7_t x, tr7_t list)
 */
 
 
-#define cell_strvalue(c)   ((c)->_string._svalue)
-#define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->_string._head)))
+#define cell_strvalue(c)   ((c)->_string.svalue)
+#define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->_string.head)))
 #define strvalue(p)        cell_strvalue(tr7_to_cell(p))
 #define strlength(p)       cell_strlength(tr7_to_cell(p))
 
@@ -795,8 +796,8 @@ static char *store_string(scheme * sc, int len_str, const char *str, char fill)
 tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
 {
    tr7_cell_t x = (tr7_cell_t) get_items(sc, 2, 1);
-   x->_string._head = tr7_make_head(len, TR7_HEAD_KIND_STRING);
-   x->_string._svalue = store_string(sc, len, str, fill);
+   x->_string.head = tr7_make_head(len, TR7_HEAD_KIND_STRING);
+   x->_string.svalue = store_string(sc, len, str, fill);
    push_recent_alloc(sc, tr7_from_cell(x));
    return tr7_from_cell(x);
 }
@@ -876,31 +877,10 @@ static tr7_t mk_vector(scheme * sc, int len)
 */
 
 
-INLINE int is_character(tr7_t p)
-{
-   return tr7_is_char(p);
-}
-
-int charvalue(tr7_t p)
-{
-   return (int) tr7_to_char(p);
-}
-
-tr7_t mk_character(int c)
-{
-   return tr7_from_char(c);
-}
-
-/*
-**************************************************************************
-*
-*/
-
-
 #define SYMBOL_DICTIONARY_SIZE 461
 
-#define cell_symvalue(c)   ((c)->_string._svalue)
-#define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->_string._head)))
+#define cell_symvalue(c)   ((c)->_string.svalue)
+#define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->_string.head)))
 #define symvalue(p)        cell_symvalue(tr7_to_cell(p))
 #define symlength(p)       cell_symlength(tr7_to_cell(p))
 
@@ -917,7 +897,7 @@ static tr7_t mk_symbol(scheme * sc, const char *name)
 
    x = mk_string(sc, name);
    c = tr7_to_cell(x);
-   c->_string._head = tr7_head_setf(c->_string._head, TR7_HEAD_KIND_SYMBOL);
+   c->_string.head = tr7_head_setf(c->_string.head, TR7_HEAD_KIND_SYMBOL);
 
    return x;
 }
@@ -1527,6 +1507,12 @@ static tr7_item_t find_consecutive_items(scheme * sc, int n, int final)
    return NULL;
 }
 
+/*
+ * Allocation of n consecutive items in the heap of 'sc'.
+ * Returns a pointer to the first item or NULL on memory depletion.
+ * The boolean 'final' tells to set of not the finalize bit for the
+ * allocated bloc.
+ */
 static tr7_item_t get_items(scheme * sc, int n, int final)
 {
    tr7_item_t x;
@@ -1705,9 +1691,6 @@ static void mark(scheme * sc, tr7_t o)
 
    case TR7_KIND_SPECIAL:
    case TR7_KIND_EINT:
-#if defined(TR7_KIND_CHAR)
-   case TR7_KIND_CHAR:
-#endif
    case TR7_KIND_OINT:
    default:
       break;
@@ -2102,7 +2085,7 @@ static tr7_t mk_sharp_const(scheme * sc, char *name)
       else {
          return tr7_NIL;
       }
-      return mk_character(c);
+      return tr7_from_char(c);
    }
    else
       return (tr7_NIL);
@@ -2815,8 +2798,8 @@ static void atom2str(scheme * sc, tr7_t l, int f, char **pp, int *plen)
          return;
       }
    }
-   else if (is_character(l)) {
-      int c = charvalue(l);
+   else if (tr7_is_char(l)) {
+      int c = (int)tr7_to_char(l);
       p = sc->strbuff;
       if (!f) {
          p[0] = c;
@@ -4968,25 +4951,25 @@ static int opexe_2(scheme * sc, enum scheme_opcodes op)
       }
 
    case OP_CHAR2INT:{          /* char->integer */
-         int c = charvalue(car(sc->args));
+         int c = (int)tr7_to_char(car(sc->args));
          s_return(sc, mk_integer(sc, c));
       }
 
    case OP_INT2CHAR:{          /* integer->char */
          int c = ivalue(car(sc->args));
-         s_return(sc, mk_character(c));
+         s_return(sc, tr7_from_char(c));
       }
 
    case OP_CHARUPCASE:         /* char-upcase */  {
-         int c = charvalue(car(sc->args));
+         int c = (int)tr7_to_char(car(sc->args));
          c = toupper(c);
-         s_return(sc, mk_character(c));
+         s_return(sc, tr7_from_char(c));
       }
 
    case OP_CHARDNCASE:         /* char-downcase */  {
-         int c = charvalue(car(sc->args));
+         int c = (int)tr7_to_char(car(sc->args));
          c = tolower(c);
-         s_return(sc, mk_character(c));
+         s_return(sc, tr7_from_char(c));
       }
 
    case OP_STR2SYM:            /* string->symbol */
@@ -5052,7 +5035,7 @@ static int opexe_2(scheme * sc, enum scheme_opcodes op)
          if (pf < 0) {
             Error_1(sc, "atom->string: bad base:", cadr(sc->args));
          }
-         else if (is_number(x) || is_character(x) || is_string(x)
+         else if (is_number(x) || tr7_is_char(x) || is_string(x)
                   || is_symbol(x)) {
             char *p;
             int len;
@@ -5071,7 +5054,7 @@ static int opexe_2(scheme * sc, enum scheme_opcodes op)
          len = ivalue(car(sc->args));
 
          if (!tr7_is_NIL(cdr(sc->args))) {
-            fill = charvalue(cadr(sc->args));
+            fill = (int)tr7_to_char(cadr(sc->args));
          }
          s_return(sc, mk_empty_string(sc, len, (char) fill));
       }
@@ -5091,7 +5074,7 @@ static int opexe_2(scheme * sc, enum scheme_opcodes op)
             Error_1(sc, "string-ref: out of bounds:", cadr(sc->args));
          }
 
-         s_return(sc, mk_character(((unsigned char *) str)[index]));
+         s_return(sc, tr7_from_char(((unsigned char *) str)[index]));
       }
 
    case OP_STRSET:{            /* string-set! */
@@ -5109,7 +5092,7 @@ static int opexe_2(scheme * sc, enum scheme_opcodes op)
             Error_1(sc, "string-set!: out of bounds:", cadr(sc->args));
          }
 
-         c = charvalue(caddr(sc->args));
+         c = (int)tr7_to_char(caddr(sc->args));
 
          str[index] = (char) c;
          s_return(sc, car(sc->args));
@@ -5294,17 +5277,17 @@ static int opexe_3(scheme * sc, enum scheme_opcodes op)
    case OP_REALP:              /* real? */
       s_retbool(is_number(car(sc->args)));      /* All numbers are real */
    case OP_CHARP:              /* char? */
-      s_retbool(is_character(car(sc->args)));
+      s_retbool(tr7_is_char(car(sc->args)));
    case OP_CHARAP:             /* char-alphabetic? */
-      s_retbool(Cisalpha(charvalue(car(sc->args))));
+      s_retbool(Cisalpha((int)tr7_to_char(car(sc->args))));
    case OP_CHARNP:             /* char-numeric? */
-      s_retbool(Cisdigit(charvalue(car(sc->args))));
+      s_retbool(Cisdigit((int)tr7_to_char(car(sc->args))));
    case OP_CHARWP:             /* char-whitespace? */
-      s_retbool(Cisspace(charvalue(car(sc->args))));
+      s_retbool(Cisspace((int)tr7_to_char(car(sc->args))));
    case OP_CHARUP:             /* char-upper-case? */
-      s_retbool(Cisupper(charvalue(car(sc->args))));
+      s_retbool(Cisupper((int)tr7_to_char(car(sc->args))));
    case OP_CHARLP:             /* char-lower-case? */
-      s_retbool(Cislower(charvalue(car(sc->args))));
+      s_retbool(Cislower((int)tr7_to_char(car(sc->args))));
    case OP_PORTP:              /* port? */
       s_retbool(is_port(car(sc->args)));
    case OP_INPORTP:            /* input-port? */
@@ -5630,7 +5613,7 @@ static int opexe_5(scheme * sc, enum scheme_opcodes op)
          if (sc->op == OP_PEEK_CHAR) {
             backchar(sc, c);
          }
-         s_return(sc, mk_character(c));
+         s_return(sc, tr7_from_char(c));
       }
 
    case OP_CHAR_READY:         /* char-ready? */  {
@@ -5853,7 +5836,7 @@ static int _is_symbol(tr7_t p) { return is_symbol(p); }
 static int _is_port(tr7_t p) { return is_port(p); }
 static int _is_environment(tr7_t p) { return is_environment(p); }
 static int _is_pair(tr7_t p) { return is_pair(p); }
-static int _is_character(tr7_t p) { return is_character(p); }
+static int _is_character(tr7_t p) { return tr7_is_char(p); }
 static int _is_vector(tr7_t p) { return is_vector(p); }
 static int _is_number(tr7_t p) { return is_number(p); }
 static int _is_integer(tr7_t p) { return is_integer(p); }

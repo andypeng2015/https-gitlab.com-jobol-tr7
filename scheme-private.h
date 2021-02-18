@@ -184,10 +184,9 @@ union tr7_item {
 typedef struct tr7_string *tr7_string_t;
 
 struct tr7_string {
-   tr7_head_t _head;
-   char *_svalue;
+   tr7_head_t head;
+   char *svalue;
 };
-
 
 /*
 **************************************************************************
