@@ -15,16 +15,16 @@
 #define _SCHEME_SOURCE
 #include "scheme-private.h"
 #ifndef WIN32
-#include <unistd.h>
+# include <unistd.h>
 #endif
 #ifdef WIN32
-#define snprintf _snprintf
+# define snprintf _snprintf
 #endif
 #if USE_DL
-#include "dynload.h"
+# include "dynload.h"
 #endif
 #if USE_MATH
-#include <math.h>
+# include <math.h>
 #endif
 
 #include <string.h>
@@ -35,11 +35,21 @@
 #include <ctype.h>
 
 #if USE_STRCASECMP
-#include <strings.h>
-#ifndef __APPLE__
-#define stricmp strcasecmp
+# include <strings.h>
+# ifndef __APPLE__
+#  define stricmp strcasecmp
+# endif
 #endif
+
+#if __STDC_VERSION__ >= 199901L
+//# define INLINE inline
+# define INLINE
+#else
+# define INLINE
 #endif
+
+#define cellflag(c)      tr7_cell_head(c)
+#define typeflag(p)      cellflag(tr7_to_cell(p))
 
 #ifdef __APPLE__
 static int stricmp(const char *s1, const char *s2)
@@ -98,7 +108,10 @@ static char *strlwr(char *s)
 #define FIRST_CELLSEGS 3
 #endif
 
-/*************************************************************/
+/*
+**************************************************************************
+*
+*/
 /*
  * Computes a hasing code for the key
  * the returned value is wrapped to be in the
@@ -127,7 +140,10 @@ static unsigned int hash_fn(const char *key)
    return hashed;
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
 /* is c alphabetic and ASCII? */
 static INLINE int Cisalpha(int c)
 {
@@ -158,7 +174,11 @@ static INLINE int Cislower(int c)
    return isascii(c) && islower(c);
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 #define is_control_code(c)  ((c) == 127 || ((unsigned)(c)) < 32)
 #if USE_ASCII_NAMES
 static const char charnames[32][4] = {
@@ -198,7 +218,10 @@ static void get_control_name(char *buf, size_t size, int c)
 #define get_control_name(buf,size,c) snprintf(buf,size,"#\\x%x",c)
 #endif
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
 
 static tr7_item_t get_items(scheme * sc, int n, int final);
 static void push_recent_alloc(scheme * sc, tr7_t last);
@@ -206,7 +229,6 @@ static void push_recent_alloc(scheme * sc, tr7_t last);
 #define NRITEMSIZE(size)   (((size) + sizeof(union tr7_item) - 1) / sizeof(union tr7_item))
 #define NRITEMTYPE(type)   NRITEMSIZE(sizeof(type))
 
-/*****************************************************************************/
 
 static void push_recent_alloc(scheme * sc, tr7_t recent);
 static void port_close(scheme * sc, tr7_t p, int flag);
@@ -217,7 +239,11 @@ static INLINE int is_one_of(char *s, int c);
 static int environment_set(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value, int create);
 static const char *keywordname(tr7_t x);
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 
 #if USE_MATH
 static double round_per_R5RS(double x);
@@ -548,7 +574,11 @@ static int is_zero_double(double x)
    return x < DBL_MIN && x > -DBL_MIN;
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 #define cellcar(c)       ((c)->_pair._car)
 #define cellcdr(c)       ((c)->_pair._cdr)
 
@@ -567,13 +597,6 @@ static int is_zero_double(double x)
 #define cadaar(p)        car(cdr(car(car(p))))
 #define cadddr(p)        car(cdr(cdr(cdr(p))))
 #define cddddr(p)        cdr(cdr(cdr(cdr(p))))
-
-#define cons3(sc,a,b,c)            cons(sc,a,cons(sc,b,c))
-#define cons4(sc,a,b,c,d)          cons(sc,a,cons3(sc,b,c,d))
-#define cons5(sc,a,b,c,d,e)        cons(sc,a,cons4(sc,b,c,d,e))
-#define cons6(sc,a,b,c,d,e,f)      cons(sc,a,cons5(sc,b,c,d,e,f))
-#define cons7(sc,a,b,c,d,e,f,g)    cons(sc,a,cons6(sc,b,c,d,e,f,g))
-#define cons8(sc,a,b,c,d,e,f,g,h)  cons(sc,a,cons7(sc,b,c,d,e,f,g,h))
 
 /*****************************************************************************/
 
@@ -602,16 +625,60 @@ INLINE int is_pair(tr7_t p)
    return tr7_is_pair(p) && !tr7_is_NIL(p);
 }
 
+/*********************************************
+****** WARNING!!!! A GARBAGE COLLECTION DURING
+****** ALLOCATION (GET_ITEMS) INVALIDATES THE
+****** PARAMETERS POINTERS
+****** TO BE FIXED!!!!
+*********************************************/
+/* get cons cells */
+tr7_t tr7_cons_count(scheme * sc, int count, tr7_t items[])
+{
+   tr7_t result;
+   tr7_pair_t pairs;
+
+   count--;
+   pairs = (tr7_pair_t) get_items(sc, 2 * count, 0);
+   if (pairs == NULL)
+      result = tr7_NIL;
+   else {
+      result = tr7_from_pair(pairs);
+      while (--count) {
+         pairs->car = *items++;
+         pairs->cdr = tr7_from_pair(&pairs[1]);
+         pairs++;
+      }
+      pairs->car = *items++;
+      pairs->cdr = *items;
+      push_recent_alloc(sc, result);
+   }
+   return result;
+}
+
 /* get new cons cell */
 tr7_t cons(scheme * sc, tr7_t a, tr7_t b)
 {
-   tr7_pair_t p = (tr7_pair_t) get_items(sc, 2, 0);
-   tr7_t result = tr7_from_pair(p);
-   paircar(p) = a;
-   paircdr(p) = b;
-   push_recent_alloc(sc, result);
+   tr7_t result;
+   tr7_pair_t pair;
+
+   pair = (tr7_pair_t) get_items(sc, 2, 0);
+   if (pair == NULL)
+      result = tr7_NIL;
+   else {
+      result = tr7_from_pair(pair);
+      pair->car = a;
+      pair->cdr = b;
+      push_recent_alloc(sc, result);
+   }
    return result;
 }
+
+#define cons3(sc,a,b,c)            tr7_cons_count(sc,3,(tr7_t[3]){a,b,c})
+#define cons4(sc,a,b,c,d)          tr7_cons_count(sc,4,(tr7_t[4]){a,b,c,d})
+#define cons5(sc,a,b,c,d,e)        tr7_cons_count(sc,5,(tr7_t[5]){a,b,c,d,e})
+#define cons6(sc,a,b,c,d,e,f)      tr7_cons_count(sc,6,(tr7_t[6]){a,b,c,d,e,f})
+#define cons7(sc,a,b,c,d,e,f,g)    tr7_cons_count(sc,7,(tr7_t[7]){a,b,c,d,e,f,g})
+#define cons8(sc,a,b,c,d,e,f,g,h)  tr7_cons_count(sc,8,(tr7_t[8]){a,b,c,d,e,f,g,h})
 
 /*****************************************************************************/
 
@@ -687,7 +754,11 @@ tr7_t tr7_memq(tr7_t x, tr7_t list)
    return tr7_FALSE;
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 
 #define cell_strvalue(c)   ((c)->_string._svalue)
 #define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->_string._head)))
@@ -751,7 +822,11 @@ static void finalize_string(scheme * sc, tr7_cell_t a)
    sc->free(cell_strvalue(a));
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 #define cellvectorlength(c)   ((int)tr7_head_uvalue((c)->vector.head))
 #define vectorlength(t)       cellvectorlength(tr7_to_cell(t))
 
@@ -795,7 +870,11 @@ static tr7_t mk_vector(scheme * sc, int len)
    return get_vector_object(sc, len, tr7_NIL);
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 
 INLINE int is_character(tr7_t p)
 {
@@ -812,7 +891,11 @@ tr7_t mk_character(int c)
    return tr7_from_char(c);
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 
 #define SYMBOL_DICTIONARY_SIZE 461
 
@@ -896,7 +979,11 @@ static tr7_t oblist_all_symbols(scheme * sc)
    return ob_list;
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 
 /* The interaction-environment has about 300 variables in it. */
 #define ENVIRONMENT_BASE_SIZE    461
@@ -928,7 +1015,11 @@ tr7_t mk_environment(scheme * sc, tr7_t lower)
    return tr7_from_cell(x);
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 
 #define procnum(t)       ((enum scheme_opcodes)tr7_to_proc(t))
 
@@ -945,7 +1036,11 @@ static tr7_t mk_proc(scheme * sc, enum scheme_opcodes op)
 
 static const char *procname(tr7_t x);
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 tr7_t mk_foreign_func(scheme * sc, foreign_func f)
 {
    tr7_cell_t x = (tr7_cell_t) get_items(sc, 2, 0);
@@ -956,7 +1051,11 @@ tr7_t mk_foreign_func(scheme * sc, foreign_func f)
    return tr7_from_cell(x);
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 #define cellclocode(c)  ((c)->_closure._code)
 #define cellcloenv(c)   ((c)->_closure._env)
 #define clocode(t)      cellclocode(tr7_to_cell(t))
@@ -984,7 +1083,11 @@ static tr7_t mk_closure(scheme * sc, tr7_t code, tr7_t env)
    return tr7_from_cell(x);
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 tr7_t mk_macro(scheme * sc, tr7_t p)
 {
    if (is_closure(p))
@@ -992,7 +1095,11 @@ tr7_t mk_macro(scheme * sc, tr7_t p)
    return p;
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 #define cell_cont_dump(c)     ((c)->_continuation._dump)
 #define cont_dump(t)          cell_cont_dump(tr7_to_cell(t))
 
@@ -1007,7 +1114,11 @@ static tr7_t mk_continuation(scheme * sc, tr7_t d)
    return tr7_from_cell(x);
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 #define cellproval(c)   ((c)->_promise._code_or_value)
 #define cellprocode(c)  ((c)->_promise._code_or_value)
 #define cellproenv(c)   ((c)->_promise._env)
@@ -1064,7 +1175,11 @@ static tr7_t mk_promise_value(scheme * sc, tr7_t value)
    return tr7_from_cell(x);
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 #define RECORD_COUNT_WIDTH    5
 #define typeid(t)             tr7_to_int(t)
 #define typelength(t)         (tr7_to_int(t) & ((1 << RECORD_COUNT_WIDTH) - 1))
@@ -1234,7 +1349,11 @@ end:
    return rc;
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 #define transform_name(t) symname(car(tr7_to_cell(t)->_transform._literals))
 
 static tr7_t mk_transform(scheme * sc, tr7_t name, tr7_t ellipsis, tr7_t literals, tr7_t rules, tr7_t envir)
@@ -1255,7 +1374,11 @@ static tr7_t mk_transform(scheme * sc, tr7_t name, tr7_t ellipsis, tr7_t literal
    return tr7_from_cell(t);
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 INLINE int is_immutable(tr7_t t)
 {
    return tr7_is_cell(t) && (typeflag(t) & TR7_HEAD_IMMUTABLE);
@@ -1267,7 +1390,11 @@ INLINE void setimmutable(tr7_t t)
       typeflag(t) |= TR7_HEAD_IMMUTABLE;
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 #define cellportof(p) ((p)->_port._port)
 #define portof(p)     cellportof(tr7_to_cell(p))
 INLINE int is_inport(tr7_t p)
@@ -1298,7 +1425,11 @@ static void finalize_port(scheme * sc, tr7_cell_t a)
    sc->free(cellportof(a));
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+*
+*/
+
 /* allocates a memseg of count items */
 
 static struct memseg *alloc_memseg(scheme * sc, size_t count)
@@ -1818,6 +1949,10 @@ static void gc(scheme * sc)
    }
 }
 
+/*
+**************************************************************************
+*
+*/
 /* ========== atoms implementation  ========== */
 
 static long binary_decode(const char *s)
@@ -1973,6 +2108,10 @@ static tr7_t mk_sharp_const(scheme * sc, char *name)
       return (tr7_NIL);
 }
 
+/*
+**************************************************************************
+*
+*/
 /* ========== Routines for Reading ========== */
 
 static int file_push(scheme * sc, const char *fname)
@@ -2541,6 +2680,10 @@ static int token(scheme * sc)
    }
 }
 
+/*
+**************************************************************************
+*
+*/
 /* ========== Routines for Printing ========== */
 #define   ok_abbrev(x)   (is_pair(x) && tr7_is_NIL(cdr(x)))
 
@@ -2879,6 +3022,10 @@ static void print_item(scheme * sc, tr7_t item)
 #undef STACKSIZE
 }
 
+/*
+**************************************************************************
+*
+*/
 /* ========== Routines for Evaluation Cycle ========== */
 
 static tr7_t list_star(scheme * sc, tr7_t d)

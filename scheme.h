@@ -81,10 +81,6 @@ extern "C" {
 #define STDIO_ADDS_CR 0
 #endif
 
-#ifndef INLINE
-#define INLINE
-#endif
-
 #ifndef USE_INTERFACE
 #define USE_INTERFACE 1
 #endif
@@ -385,9 +381,6 @@ typedef tr7_pair_t tr7_t;
 *****************************************************************************
 */
 
-extern tr7_t tr7_assq(tr7_t x, tr7_t list);
-extern tr7_t tr7_memq(tr7_t x, tr7_t list);
-
 typedef struct scheme scheme;
 typedef void *(*func_alloc)(size_t);
 typedef void (*func_dealloc)(void *);
@@ -412,19 +405,22 @@ SCHEME_EXPORT void scheme_define(scheme * sc, tr7_t env, tr7_t symbol, tr7_t val
 
 typedef tr7_t(*foreign_func) (scheme *, tr7_t);
 
-tr7_t cons(scheme * sc, tr7_t a, tr7_t b);
-tr7_t mk_integer(scheme * sc, long num);
-tr7_t mk_real(scheme * sc, double num);
-tr7_t get_symbol(scheme * sc, const char *name);
-tr7_t gensym(scheme * sc);
-tr7_t mk_string(scheme * sc, const char *str);
-tr7_t mk_counted_string(scheme * sc, const char *str, int len);
-tr7_t mk_empty_string(scheme * sc, int len, char fill);
-tr7_t mk_character(int c);
-tr7_t mk_foreign_func(scheme * sc, foreign_func f);
-void putstr(scheme * sc, const char *s);
-int list_length(tr7_t a);
-int eqv(tr7_t a, tr7_t b);
+extern tr7_t tr7_assq(tr7_t x, tr7_t list);
+extern tr7_t tr7_memq(tr7_t x, tr7_t list);
+
+extern tr7_t cons(scheme * sc, tr7_t a, tr7_t b);
+extern tr7_t mk_integer(scheme * sc, long num);
+extern tr7_t mk_real(scheme * sc, double num);
+extern tr7_t get_symbol(scheme * sc, const char *name);
+extern tr7_t gensym(scheme * sc);
+extern tr7_t mk_string(scheme * sc, const char *str);
+extern tr7_t mk_counted_string(scheme * sc, const char *str, int len);
+extern tr7_t mk_empty_string(scheme * sc, int len, char fill);
+extern tr7_t mk_character(int c);
+extern tr7_t mk_foreign_func(scheme * sc, foreign_func f);
+extern void putstr(scheme * sc, const char *s);
+extern int list_length(tr7_t a);
+extern int eqv(tr7_t a, tr7_t b);
 
 
 #if !STANDALONE
