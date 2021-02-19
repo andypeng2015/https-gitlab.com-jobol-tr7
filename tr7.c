@@ -172,7 +172,7 @@ static INLINE int Cislower(int c)
 
 #define is_control_code(c)  ((c) == 127 || ((unsigned)(c)) < 32)
 #if USE_ASCII_NAMES
-static const char charnames[32][4] = {
+static const char charnames[33][4] = {
 /* 0.. 7*/   "nul", "soh", "stx", "etx", "eot", "enq", "ack", "bel",
 /* 8..15*/   "bs",  "ht",  "lf",  "vt",  "ff",  "cr",  "so",  "si",
 /*16..23*/   "dle", "dc1", "dc2", "dc3", "dc4", "nak", "syn", "etb",
@@ -749,13 +749,17 @@ tr7_t tr7_memq(tr7_t x, tr7_t list)
 /*
 **************************************************************************
 *
+* Management of strings, atoms and symbols
 */
 
-
 #define cell_strvalue(c)   ((c)->_string.svalue)
+#define cell_symvalue(c)   ((c)->_string.svalue)
 #define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->_string.head)))
+#define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->_string.head)))
 #define strvalue(p)        cell_strvalue(tr7_to_cell(p))
+#define symvalue(p)        cell_symvalue(tr7_to_cell(p))
 #define strlength(p)       cell_strlength(tr7_to_cell(p))
+#define symlength(p)       cell_symlength(tr7_to_cell(p))
 
 INLINE char *string_value(tr7_t p)
 {
@@ -763,7 +767,7 @@ INLINE char *string_value(tr7_t p)
 }
 
 /* allocate name to string area */
-static char *store_string(scheme * sc, int len_str, const char *str, char fill)
+static char *store_string(scheme * sc, int len_str, const char *str, int fill)
 {
    char *q;
 
@@ -784,13 +788,35 @@ static char *store_string(scheme * sc, int len_str, const char *str, char fill)
    return q;
 }
 
+static tr7_t create_strsym(scheme * sc, const char *str, int len, int fill, int kind)
+{
+   tr7_item_t items;
+   tr7_cell_t cell;
+   tr7_t result;
+   char *sptr;
+   int copy = fill >= 0;
+
+   result = tr7_NIL;
+   items = get_items(sc, 2, copy);
+   if (items != NULL) {
+      cell = (tr7_cell_t) items;
+      cell->_string.head = tr7_make_head(len, kind);
+      if (!copy)
+         sptr = (char*)str;
+      else
+         sptr = store_string(sc, len, str, fill);
+      cell->_string.svalue = sptr;
+      if (sptr) {
+         result = tr7_from_cell(cell);
+         push_recent_alloc(sc, result);
+      }
+   }
+   return tr7_from_cell(cell);
+}
+
 tr7_t mk_counted_string_fill(scheme * sc, const char *str, int len, char fill)
 {
-   tr7_cell_t x = (tr7_cell_t) get_items(sc, 2, 1);
-   x->_string.head = tr7_make_head(len, TR7_HEAD_KIND_STRING);
-   x->_string.svalue = store_string(sc, len, str, fill);
-   push_recent_alloc(sc, tr7_from_cell(x));
-   return tr7_from_cell(x);
+   return create_strsym(sc, str, len, fill, TR7_HEAD_KIND_STRING);
 }
 
 tr7_t mk_counted_string(scheme * sc, const char *str, int len)
@@ -812,6 +838,22 @@ tr7_t mk_string(scheme * sc, const char *str)
 static void finalize_string(scheme * sc, tr7_cell_t a)
 {
    sc->free(cell_strvalue(a));
+}
+
+INLINE char *symname(tr7_t p)
+{
+   return symvalue(p);
+}
+
+/* returns the new symbol */
+static tr7_t mk_symbol(scheme * sc, const char *name)
+{
+   return create_strsym(sc, name, strlen(name), 0, TR7_HEAD_KIND_SYMBOL);
+}
+
+static void finalize_symbol(scheme * sc, tr7_cell_t a)
+{
+   sc->free(cell_symvalue(a));
 }
 
 /*
@@ -867,36 +909,7 @@ static tr7_t mk_vector(scheme * sc, int len)
 *
 */
 
-
 #define SYMBOL_DICTIONARY_SIZE 461
-
-#define cell_symvalue(c)   ((c)->_string.svalue)
-#define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->_string.head)))
-#define symvalue(p)        cell_symvalue(tr7_to_cell(p))
-#define symlength(p)       cell_symlength(tr7_to_cell(p))
-
-INLINE char *symname(tr7_t p)
-{
-   return symvalue(p);
-}
-
-/* returns the new symbol */
-static tr7_t mk_symbol(scheme * sc, const char *name)
-{
-   tr7_t x;
-   tr7_cell_t c;
-
-   x = mk_string(sc, name);
-   c = tr7_to_cell(x);
-   c->_string.head = tr7_head_setf(c->_string.head, TR7_HEAD_KIND_SYMBOL);
-
-   return x;
-}
-
-static void finalize_symbol(scheme * sc, tr7_cell_t a)
-{
-   sc->free(cell_symvalue(a));
-}
 
 static tr7_t oblist_initial_value(scheme * sc, int size)
 {
