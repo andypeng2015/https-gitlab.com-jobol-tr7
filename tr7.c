@@ -752,10 +752,10 @@ tr7_t tr7_memq(tr7_t x, tr7_t list)
 * Management of strings, atoms and symbols
 */
 
-#define cell_strvalue(c)   ((c)->_string.svalue)
-#define cell_symvalue(c)   ((c)->_string.svalue)
-#define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->_string.head)))
-#define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->_string.head)))
+#define cell_strvalue(c)   ((c)->strsym.svalue)
+#define cell_symvalue(c)   ((c)->strsym.svalue)
+#define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->strsym.head)))
+#define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->strsym.head)))
 #define strvalue(p)        cell_strvalue(tr7_to_cell(p))
 #define symvalue(p)        cell_symvalue(tr7_to_cell(p))
 #define strlength(p)       cell_strlength(tr7_to_cell(p))
@@ -764,6 +764,11 @@ tr7_t tr7_memq(tr7_t x, tr7_t list)
 INLINE char *string_value(tr7_t p)
 {
    return strvalue(p);
+}
+
+INLINE char *symname(tr7_t p)
+{
+   return symvalue(p);
 }
 
 /* allocate name to string area */
@@ -800,12 +805,12 @@ static tr7_t create_strsym(scheme * sc, const char *str, int len, int fill, int 
    items = get_items(sc, 2, copy);
    if (items != NULL) {
       cell = (tr7_cell_t) items;
-      cell->_string.head = tr7_make_head(len, kind);
+      cell->strsym.head = tr7_make_head(len, kind);
       if (!copy)
          sptr = (char*)str;
       else
          sptr = store_string(sc, len, str, fill);
-      cell->_string.svalue = sptr;
+      cell->strsym.svalue = sptr;
       if (sptr) {
          result = tr7_from_cell(cell);
          push_recent_alloc(sc, result);
@@ -835,20 +840,15 @@ tr7_t mk_string(scheme * sc, const char *str)
    return mk_counted_string_fill(sc, str, strlen(str), 0);
 }
 
-static void finalize_string(scheme * sc, tr7_cell_t a)
-{
-   sc->free(cell_strvalue(a));
-}
-
-INLINE char *symname(tr7_t p)
-{
-   return symvalue(p);
-}
-
 /* returns the new symbol */
 static tr7_t mk_symbol(scheme * sc, const char *name)
 {
    return create_strsym(sc, name, strlen(name), 0, TR7_HEAD_KIND_SYMBOL);
+}
+
+static void finalize_string(scheme * sc, tr7_cell_t a)
+{
+   sc->free(cell_strvalue(a));
 }
 
 static void finalize_symbol(scheme * sc, tr7_cell_t a)

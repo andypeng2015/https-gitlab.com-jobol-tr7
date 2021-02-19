@@ -178,12 +178,12 @@ union tr7_item {
 /*
 **************************************************************************
 *
-* Definition of strings
+* Definition of strings and symbols
 *
 */
-typedef struct tr7_string *tr7_string_t;
+typedef struct tr7_strsym *tr7_strsym_t;
 
-struct tr7_string {
+struct tr7_strsym {
    tr7_head_t head;
    char *svalue;
 };
@@ -312,8 +312,8 @@ union tr7_cell {
    /* canonical case */
    tr7_item_t _item;
 
-   /* strings */
-   struct tr7_string _string;
+   /* strings and symbols */
+   struct tr7_strsym strsym;
 
    /* port */
    struct tr7_port _port;
