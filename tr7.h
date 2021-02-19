@@ -230,6 +230,7 @@ typedef tr7_pair_t tr7_t;
 
 #define tr7_is_ptr(t)      ((tr72i(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
 #define tr7_to_ptr(t,k)    ((void*)((k) ? tr7_value_eq(t) : tr72i(t)))
+#define tr7_as_ptr(t,k)    (tr7_kind(t) == (k) ? tr7_to_ptr(t,k) : NULL)
 #define tr7_from_ptr(p,k)  tr7_make_eq(p,k)
 /*
 *****************************************************************************
@@ -242,6 +243,7 @@ typedef tr7_pair_t tr7_t;
 */
 #define tr7_is_pair(t)    (tr7_kind(t) == TR7_KIND_PAIR)
 #define tr7_to_pair(t)    ((tr7_pair_t)tr7_to_ptr(t,TR7_KIND_PAIR))
+#define tr7_as_pair(t)    ((tr7_pair_t)tr7_as_ptr(t,TR7_KIND_PAIR))
 #define tr7_from_pair(p)  tr7_from_ptr(p,TR7_KIND_PAIR)
 /*
 *****************************************************************************
@@ -262,6 +264,7 @@ typedef tr7_pair_t tr7_t;
 */
 #define tr7_is_cell(t)    (tr7_kind(t) == TR7_KIND_CELL)
 #define tr7_to_cell(t)    ((tr7_cell_t)tr7_to_ptr(t,TR7_KIND_CELL))
+#define tr7_as_cell(t)    ((tr7_cell_t)tr7_as_ptr(t,TR7_KIND_CELL))
 #define tr7_from_cell(p)  tr7_from_ptr(p,TR7_KIND_CELL)
 /*
 *****************************************************************************
@@ -274,6 +277,7 @@ typedef tr7_pair_t tr7_t;
 */
 #define tr7_is_real(t)    (tr7_kind(t) == TR7_KIND_REAL)
 #define tr7_to_real(t)    ((tr7_real_t)tr7_to_ptr(t,TR7_KIND_REAL))
+#define tr7_as_real(t)    ((tr7_real_t)tr7_as_ptr(t,TR7_KIND_REAL))
 #define tr7_from_real(p)  tr7_from_ptr(p,TR7_KIND_REAL)
 /*
 *****************************************************************************

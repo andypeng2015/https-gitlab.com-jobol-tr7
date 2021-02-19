@@ -214,13 +214,12 @@ static void get_control_name(char *buf, size_t size, int c)
 *
 */
 
-static tr7_item_t get_items(tr7_scheme_t tsc, int n, int final);
-static void push_recent_alloc(tr7_scheme_t tsc, tr7_t last);
 
 #define NRITEMSIZE(size)   (((size) + sizeof(union tr7_item) - 1) / sizeof(union tr7_item))
 #define NRITEMTYPE(type)   NRITEMSIZE(sizeof(type))
 
 
+static tr7_item_t get_items(tr7_scheme_t tsc, int n, int final);
 static void push_recent_alloc(tr7_scheme_t tsc, tr7_t recent);
 static void port_close(tr7_scheme_t tsc, tr7_t p, int flag);
 static void gc(tr7_scheme_t tsc);
@@ -736,17 +735,13 @@ int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
 tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list)
 {
    tr7_pair_t plist, pitem;
-   tr7_t item;
 
-   while (is_pair(list)) {
-      plist = tr7_to_pair(list);
-      item = plist->car;
-      if (is_pair(item)) {
-         pitem = tr7_to_pair(item);
-         if (tr7eq(x, pitem->car))
-            return pitem;
-      }
-      list = plist->cdr;
+   plist = tr7_as_pair(list);
+   while (plist != NULL) {
+      pitem = tr7_as_pair(plist->car);
+      if (pitem != NULL && tr7eq(x, pitem->car))
+         return pitem;
+      plist = tr7_as_pair(plist->cdr);
    }
    return NULL;
 }
@@ -763,13 +758,10 @@ tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list)
 {
    tr7_pair_t plist;
 
-   while (is_pair(list)) {
-      plist = tr7_to_pair(list);
-      if (tr7eq(x, plist->car))
-         return plist;
-      list = plist->cdr;
-   }
-   return NULL;
+   plist = tr7_as_pair(list);
+   while (plist != NULL && !tr7eq(x, plist->car))
+      plist = tr7_as_pair(plist->cdr);
+   return plist;
 }
 
 /* Like scheme's memq */
