@@ -7,6 +7,6 @@
 
 #include "tr7-private.h"
 
-TR7_EXPORT tr7_t scm_load_ext(scheme * sc, tr7_t arglist);
+TR7_EXPORT tr7_t scm_load_ext(tr7_scheme_t tsc, tr7_t arglist);
 
 #endif

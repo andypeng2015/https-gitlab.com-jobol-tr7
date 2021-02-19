@@ -402,7 +402,7 @@ struct memseg {
 *
 * Definition of cell headers
 */
-struct scheme {
+struct tr7_scheme {
 /* We use 4 registers. */
    tr7_t args;               /* register for arguments of function */
    tr7_t envir;              /* stack register for current environment */

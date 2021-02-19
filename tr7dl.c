@@ -93,14 +93,14 @@ static void dl_detach(HMODULE mo)
 }
 #endif
 
-tr7_t scm_load_ext(scheme * sc, tr7_t args)
+tr7_t scm_load_ext(tr7_scheme_t tsc, tr7_t args)
 {
    tr7_t first_arg;
    tr7_t retval;
    char filename[MAXPATHLEN], init_fn[MAXPATHLEN + 6];
    char *name;
    HMODULE dll_handle;
-   void (*module_init)(scheme * sc);
+   void (*module_init)(tr7_scheme_t tsc);
 
    if (!tr7_is_NIL(args) && is_string((first_arg = pair_car(args)))) {
       name = string_value(first_arg);
@@ -111,9 +111,9 @@ tr7_t scm_load_ext(scheme * sc, tr7_t args)
          retval = tr7_FALSE;
       }
       else {
-         module_init = (void (*)(scheme *)) dl_proc(dll_handle, init_fn);
+         module_init = (void (*)(tr7_scheme_t )) dl_proc(dll_handle, init_fn);
          if (module_init != 0) {
-            (*module_init) (sc);
+            (*module_init) (tsc);
             retval = tr7_TRUE;
          }
          else {

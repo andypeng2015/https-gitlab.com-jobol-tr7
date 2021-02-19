@@ -381,41 +381,41 @@ typedef tr7_pair_t tr7_t;
 *****************************************************************************
 */
 
-typedef struct scheme scheme;
+typedef struct tr7_scheme *tr7_scheme_t;
 typedef void *(*func_alloc)(size_t);
 typedef void (*func_dealloc)(void *);
 
-TR7_EXPORT scheme *scheme_init_new(void);
-TR7_EXPORT scheme *scheme_init_new_custom_alloc(func_alloc malloc, func_dealloc free);
-TR7_EXPORT int scheme_init(scheme * sc);
-TR7_EXPORT int scheme_init_custom_alloc(scheme * sc, func_alloc, func_dealloc);
-TR7_EXPORT void scheme_deinit(scheme * sc);
-void scheme_set_input_port_file(scheme * sc, FILE * fin);
-void scheme_set_input_port_string(scheme * sc, char *start, char *past_the_end);
-TR7_EXPORT void scheme_set_output_port_file(scheme * sc, FILE * fin);
-void scheme_set_output_port_string(scheme * sc, char *start, char *past_the_end);
-TR7_EXPORT void scheme_load_file(scheme * sc, FILE * fin);
-TR7_EXPORT void scheme_load_named_file(scheme * sc, FILE * fin, const char *filename);
-TR7_EXPORT void scheme_load_string(scheme * sc, const char *cmd);
-TR7_EXPORT tr7_t scheme_apply0(scheme * sc, const char *procname);
-TR7_EXPORT tr7_t scheme_call(scheme * sc, tr7_t func, tr7_t args);
-TR7_EXPORT tr7_t scheme_eval(scheme * sc, tr7_t obj);
-void scheme_set_external_data(scheme * sc, void *p);
-TR7_EXPORT void scheme_define(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value);
+TR7_EXPORT tr7_scheme_t scheme_init_new(void);
+TR7_EXPORT tr7_scheme_t scheme_init_new_custom_alloc(func_alloc malloc, func_dealloc free);
+TR7_EXPORT int scheme_init(tr7_scheme_t tsc);
+TR7_EXPORT int scheme_init_custom_alloc(tr7_scheme_t tsc, func_alloc, func_dealloc);
+TR7_EXPORT void scheme_deinit(tr7_scheme_t tsc);
+void scheme_set_input_port_file(tr7_scheme_t tsc, FILE * fin);
+void scheme_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
+TR7_EXPORT void scheme_set_output_port_file(tr7_scheme_t tsc, FILE * fin);
+void scheme_set_output_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
+TR7_EXPORT void scheme_load_file(tr7_scheme_t tsc, FILE * fin);
+TR7_EXPORT void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename);
+TR7_EXPORT void scheme_load_string(tr7_scheme_t tsc, const char *cmd);
+TR7_EXPORT tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname);
+TR7_EXPORT tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args);
+TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
+void scheme_set_external_data(tr7_scheme_t tsc, void *p);
+TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
 
-typedef tr7_t(*foreign_func) (scheme *, tr7_t);
+typedef tr7_t(*foreign_func) (tr7_scheme_t , tr7_t);
 
-extern tr7_t cons(scheme * sc, tr7_t a, tr7_t b);
-extern tr7_t mk_integer(scheme * sc, long num);
-extern tr7_t mk_real(scheme * sc, double num);
-extern tr7_t get_symbol(scheme * sc, const char *name);
-extern tr7_t gensym(scheme * sc);
-extern tr7_t mk_string(scheme * sc, const char *str);
-extern tr7_t mk_counted_string(scheme * sc, const char *str, int len);
-extern tr7_t mk_empty_string(scheme * sc, int len, char fill);
+extern tr7_t cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
+extern tr7_t mk_integer(tr7_scheme_t tsc, long num);
+extern tr7_t mk_real(tr7_scheme_t tsc, double num);
+extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name);
+extern tr7_t gensym(tr7_scheme_t tsc);
+extern tr7_t mk_string(tr7_scheme_t tsc, const char *str);
+extern tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, int len);
+extern tr7_t mk_empty_string(tr7_scheme_t tsc, int len, char fill);
 extern tr7_t mk_character(int c);
-extern tr7_t mk_foreign_func(scheme * sc, foreign_func f);
-extern void putstr(scheme * sc, const char *s);
+extern tr7_t mk_foreign_func(tr7_scheme_t tsc, foreign_func f);
+extern void putstr(tr7_scheme_t tsc, const char *s);
 extern int list_length(tr7_t a);
 extern int eqv(tr7_t a, tr7_t b);
 
@@ -436,7 +436,7 @@ foreign_func f;
 const char *name;
 } scheme_registerable;
 
-void scheme_register_foreign_func_list(scheme * sc, scheme_registerable * list, int n);
+void scheme_register_foreign_func_list(tr7_scheme_t tsc, scheme_registerable * list, int n);
 
 #endif                          /* !STANDALONE */
 
