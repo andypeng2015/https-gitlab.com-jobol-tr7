@@ -405,9 +405,6 @@ TR7_EXPORT void scheme_define(scheme * sc, tr7_t env, tr7_t symbol, tr7_t value)
 
 typedef tr7_t(*foreign_func) (scheme *, tr7_t);
 
-extern tr7_t tr7_assq(tr7_t x, tr7_t list);
-extern tr7_t tr7_memq(tr7_t x, tr7_t list);
-
 extern tr7_t cons(scheme * sc, tr7_t a, tr7_t b);
 extern tr7_t mk_integer(scheme * sc, long num);
 extern tr7_t mk_real(scheme * sc, double num);
@@ -422,6 +419,16 @@ extern void putstr(scheme * sc, const char *s);
 extern int list_length(tr7_t a);
 extern int eqv(tr7_t a, tr7_t b);
 
+
+
+
+
+
+extern int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
+extern tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
+extern tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
+extern tr7_t tr7_assq(tr7_t x, tr7_t list);
+extern tr7_t tr7_memq(tr7_t x, tr7_t list);
 
 #if !STANDALONE
 typedef struct scheme_registerable {

@@ -720,30 +720,63 @@ static int is_list(tr7_t a)
    return list_length(a) >= 0;
 }
 
-tr7_t tr7_assq(tr7_t x, tr7_t list)
+/*Get 'count' pairs of the 'list' in 'pairs' and return the found count */
+int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
 {
-   tr7_t h;
-
-   while (is_pair(list)) {
-      h = car(list);
-      if (is_pair(h) && tr7eq(x, car(h)))
-         return h;
-      list = cdr(list);
+   tr7_pair_t p;
+   int i = 0;
+   while (i < count && is_pair(list)) {
+      pairs[i++] = p = tr7_to_pair(list);
+      list = p->cdr;
    }
-   return tr7_FALSE;
+   return i;
 }
 
-tr7_t tr7_memq(tr7_t x, tr7_t list)
+/* Like scheme's assq but returns a pair pointer or NULL */
+tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list)
 {
-   tr7_t h;
+   tr7_pair_t plist, pitem;
+   tr7_t item;
 
    while (is_pair(list)) {
-      h = car(list);
-      if (tr7eq(x, h))
-         return list;
-      list = cdr(list);
+      plist = tr7_to_pair(list);
+      item = plist->car;
+      if (is_pair(item)) {
+         pitem = tr7_to_pair(item);
+         if (tr7eq(x, pitem->car))
+            return pitem;
+      }
+      list = plist->cdr;
    }
-   return tr7_FALSE;
+   return NULL;
+}
+
+/* Like scheme's assq */
+tr7_t tr7_assq(tr7_t x, tr7_t list)
+{
+   tr7_pair_t pair = tr7_assq_pair(x, list);
+   return pair ? tr7_from_pair(pair) : tr7_FALSE;
+}
+
+/* Like scheme's memq but returns a pair pointer or NULL */
+tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list)
+{
+   tr7_pair_t plist;
+
+   while (is_pair(list)) {
+      plist = tr7_to_pair(list);
+      if (tr7eq(x, plist->car))
+         return plist;
+      list = plist->cdr;
+   }
+   return NULL;
+}
+
+/* Like scheme's memq */
+tr7_t tr7_memq(tr7_t x, tr7_t list)
+{
+   tr7_pair_t pair = tr7_memq_pair(x, list);
+   return pair ? tr7_from_pair(pair) : tr7_FALSE;
 }
 
 /*
@@ -1210,6 +1243,7 @@ static tr7_t mk_record(scheme * sc, tr7_t type, tr7_t init)
 static int mk_type(scheme * sc, tr7_t spec)
 {
    int rc;            /* return code */
+   int cnt;
    int field_count;   /* count of fields */
    int idx, order;
    int memo_recent_count;
@@ -1223,26 +1257,27 @@ static int mk_type(scheme * sc, tr7_t spec)
    tr7_t field_descs; /* head of the field descritpions */
    tr7_t type_record; /* the type record */
    tr7_t field_name;  /* name of a field */
-   tr7_t desc_field;  /* description of on field */
    tr7_t access_name; /* accessor name */
    tr7_t modif_name;  /* modifier name */
+   tr7_pair_t pairs[3];
 
    rc = 0;
    memo_recent_count = sc->recent_count;
 
-   iter = spec;
-   if (!is_pair(iter))
+   cnt = tr7_get_list_pairs(spec, 3, pairs);
+   if (cnt != 3)
       goto end;
 
-   type_name = car(iter);
+   type_name = pairs[0]->car;
+   constructor = pairs[1]->car;
+   pred_name = pairs[2]->car;
+   field_descs = pairs[2]->cdr;
+
    if (!is_symbol(type_name))
       goto end;
-
-   iter = cdr(iter); 
-   if (!is_pair(iter))
+   if (!is_symbol(pred_name))
       goto end;
 
-   constructor = car(iter);
    if (!is_pair(constructor))
       goto end;
 
@@ -1250,16 +1285,7 @@ static int mk_type(scheme * sc, tr7_t spec)
    if (!is_symbol(constr_name))
       goto end;
 
-   iter = cdr(iter);
-   if (!is_pair(iter))
-      goto end;
-
-   pred_name = car(iter);
-   if (!is_symbol(pred_name))
-      goto end;
-
    constr_flds = cdr(constructor);
-   field_descs = cdr(iter);
 
    /* check length */
    field_count = list_length(field_descs);
@@ -1291,22 +1317,25 @@ static int mk_type(scheme * sc, tr7_t spec)
    idx = 0;
    iter = constr_flds;
    while (is_pair(iter)) {
-      /* get the description */
+      /* get field name from constructor */
       field_name = car(iter);
       if (!is_symbol(field_name))
          goto end;
+
+      /* prepare next and check unic field name */
       iter = cdr(iter);
-      if (!tr7_is_FALSE(tr7_memq(field_name, iter)))
-         goto end;
-      desc_field = tr7_assq(field_name, field_descs);
-      if (tr7_is_FALSE(desc_field))
+      if (tr7_memq_pair(field_name, iter) != NULL)
+         goto end; /* duplicated field name */
+
+      /* search the field description */
+      pairs[0] = tr7_assq_pair(field_name, field_descs);
+      if (pairs[0] == NULL)
          goto end;
 
-      /* create the accessor */
-      desc_field = cdr(desc_field);
-      if (!is_pair(desc_field))
+      cnt = tr7_get_list_pairs(pairs[0]->cdr, 3, pairs);
+      if (cnt == 0 || cnt == 3 || !tr7_is_NIL(pairs[cnt - 1]->cdr))
          goto end;
-      access_name = car(desc_field);
+      access_name = pairs[0]->car;
       if (!is_symbol(access_name))
          goto end;
 
@@ -1314,13 +1343,8 @@ static int mk_type(scheme * sc, tr7_t spec)
       sc->recent_count = memo_recent_count;
 
       /* optionaly creates the modifier */
-      desc_field = cdr(desc_field);
-      if (!tr7_is_NIL(desc_field)) {
-         if (!is_pair(desc_field))
-            goto end;
-         if (!tr7_is_NIL(cdr(desc_field)))
-            goto end;
-         modif_name = car(desc_field);
+      if (cnt == 2) {
+         modif_name = pairs[1]->car;
          if (!is_symbol(modif_name))
             goto end;
          environment_set(sc, sc->envir, modif_name, mk_closure(sc, list2(sc, modif_name, cons4(sc, mk_proc(sc, OP_TYPMOD), tid, tr7_from_int(idx), modif_name)), sc->envir), 1);
