@@ -1029,6 +1029,15 @@ tr7_t mk_environment(tr7_scheme_t tsc, tr7_t lower)
 *
 */
 
+/* operator code */
+enum scheme_opcodes {
+#define _OP_DEF(A,B,C,D,E,OP) OP,
+#include "opdefines.h"
+#undef _OP_DEF
+   OP_MAXDEFINED
+};
+
+
 
 #define procnum(t)       ((enum scheme_opcodes)tr7_to_proc(t))
 
@@ -5914,6 +5923,7 @@ typedef struct {
 static op_code_info dispatch_table[] = {
 #define _OP_DEF(A,B,C,D,E,OP) {A,(B?B:#OP),(!!B),C,D,E},
 #include "opdefines.h"
+#undef _OP_DEF
    { 0 }
 };
 
