@@ -610,11 +610,6 @@ tr7_t set_cdr(tr7_t p, tr7_t q)
    return cdr(p) = q;
 }
 
-INLINE int is_pair(tr7_t p)
-{
-   return tr7_is_pair(p) && !tr7_is_NIL(p);
-}
-
 /*********************************************
 ****** WARNING!!!! A GARBAGE COLLECTION DURING
 ****** ALLOCATION (GET_ITEMS) INVALIDATES THE
@@ -696,7 +691,7 @@ int list_length(tr7_t a)
    while (1) {
       if (tr7_is_NIL(fast))
          return i;
-      if (!is_pair(fast))
+      if (!tr7_is_pair(fast))
          return -2 - i;
       fast = cdr(fast);
       ++i;
@@ -724,7 +719,7 @@ int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
 {
    tr7_pair_t p;
    int i = 0;
-   while (i < count && is_pair(list)) {
+   while (i < count && tr7_is_pair(list)) {
       pairs[i++] = p = tr7_to_pair(list);
       list = p->cdr;
    }
@@ -1228,7 +1223,7 @@ static tr7_t mk_record(tr7_scheme_t tsc, tr7_t type, tr7_t init)
    rec->record.head = tr7_make_head(typeid(type), TR7_HEAD_KIND_RECORD);
    i = 0;
    while (i < len) {
-      if (!is_pair(init)) {
+      if (!tr7_is_pair(init)) {
          return tr7_NIL;
       }
       rec->record.items[i++] = car(init);
@@ -1279,7 +1274,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    if (!is_symbol(pred_name))
       goto end;
 
-   if (!is_pair(constructor))
+   if (!tr7_is_pair(constructor))
       goto end;
 
    constr_name = car(constructor);
@@ -1296,7 +1291,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    /* check that constructor arguments are symbols */
    iter = constr_flds;
    idx = field_count;
-   while (idx >= 0 && is_pair(iter) && is_symbol(car(iter))) {
+   while (idx >= 0 && tr7_is_pair(iter) && is_symbol(car(iter))) {
       iter = cdr(iter);
       idx--;
    }
@@ -1317,7 +1312,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    /* iterate over fields */
    idx = 0;
    iter = constr_flds;
-   while (is_pair(iter)) {
+   while (tr7_is_pair(iter)) {
       /* get field name from constructor */
       field_name = car(iter);
       if (!is_symbol(field_name))
@@ -1587,7 +1582,7 @@ static tr7_item_t get_items(tr7_scheme_t tsc, int n, int final)
 static int contains(tr7_t lst, tr7_t elem)
 {
    return tr7eq(lst, elem)
-       || (is_pair(lst)
+       || (tr7_is_pair(lst)
            && (tr7eq(car(lst), elem)
                || tr7eq(cdr(lst), elem)
                || contains(car(lst), elem)
@@ -2697,7 +2692,7 @@ static int token(tr7_scheme_t tsc)
 *
 */
 /* ========== Routines for Printing ========== */
-#define   ok_abbrev(x)   (is_pair(x) && tr7_is_NIL(cdr(x)))
+#define   ok_abbrev(x)   (tr7_is_pair(x) && tr7_is_NIL(cdr(x)))
 
 static void printslashstring(tr7_scheme_t tsc, char *p, int len)
 {
@@ -2953,7 +2948,7 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
             putstr(tsc, "#<ENVIRONMENT>");
             break;
          }
-         else if (!is_pair(item)) {
+         else if (!tr7_is_pair(item)) {
             printatom(tsc, item, tsc->print_flag);
             break;
          }
@@ -3017,7 +3012,7 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
                putstr(tsc, ")");
                top = n;
             }
-            else if (is_pair(item)) {
+            else if (tr7_is_pair(item)) {
                stack[n] = cdr(item);
                putstr(tsc, " ");
                item = car(item);
@@ -3063,7 +3058,7 @@ static tr7_t reverse(tr7_scheme_t tsc, tr7_t a)
 {
    tr7_t p = tr7_NIL;
 
-   for (; is_pair(a); a = cdr(a)) {
+   for (; tr7_is_pair(a); a = cdr(a)) {
       p = cons(tsc, car(a), p);
    }
    return (p);
@@ -3074,7 +3069,7 @@ static tr7_t reverse_in_place(tr7_t term, tr7_t list)
 {
    tr7_t p = list, result = term, q;
 
-   while (is_pair(p)) {
+   while (tr7_is_pair(p)) {
       q = cdr(p);
       cdr(p) = result;
       result = p;
@@ -3089,7 +3084,7 @@ static tr7_t revappend(tr7_scheme_t tsc, tr7_t a, tr7_t b)
    tr7_t result = a;
    tr7_t p = b;
 
-   while (is_pair(p)) {
+   while (tr7_is_pair(p)) {
       result = cons(tsc, car(p), result);
       p = cdr(p);
    }
@@ -3223,13 +3218,13 @@ static int is_binding_spec_ok(tr7_t binding, int values)
 {
    tr7_t x, y;
 
-   if (!is_pair(binding))
+   if (!tr7_is_pair(binding))
       return 0;
 
    x = car(binding);
-   while (is_pair(x)) {
+   while (tr7_is_pair(x)) {
       y = car(x);
-      if (!is_pair(y) || !is_pair(cdr(y)) || !tr7_is_NIL(cddr(y)))
+      if (!tr7_is_pair(y) || !tr7_is_pair(cdr(y)) || !tr7_is_NIL(cddr(y)))
          return 1;
       y = car(y);
       if (!values) {
@@ -3237,13 +3232,13 @@ static int is_binding_spec_ok(tr7_t binding, int values)
             return 0;
       }
       else {
-         if (!is_pair(y))
+         if (!tr7_is_pair(y))
             return 0;
          do {
             if (!is_symbol(car(y)))
                return 0;
             y = cdr(y);
-         } while (is_pair(y));
+         } while (tr7_is_pair(y));
          if (!tr7_is_NIL(y))
             return 0;
       }
@@ -3258,7 +3253,7 @@ static int is_binding_spec_ok(tr7_t binding, int values)
 static void predeclare_binding_rec(tr7_scheme_t tsc, tr7_t binding, tr7_t env)
 {
    tr7_t y = binding;
-   while (is_pair(y)) {
+   while (tr7_is_pair(y)) {
       environment_set(tsc, env, caar(y), tr7_FALSE, 1);
       y = cdr(y);
    }
@@ -3273,8 +3268,8 @@ enum bind_list_status {
 
 static enum bind_list_status bind_list(tr7_scheme_t tsc, tr7_t names, tr7_t values)
 {
-   while (is_pair(names)) {
-      if (!is_pair(values))
+   while (tr7_is_pair(names)) {
+      if (!tr7_is_pair(values))
          return BIND_LIST_MISS;
       new_slot_in_env(tsc, car(names), car(values));
       names = cdr(names);
@@ -3292,7 +3287,7 @@ static enum bind_list_status bind_list(tr7_scheme_t tsc, tr7_t names, tr7_t valu
 static void bind_letitem(tr7_scheme_t tsc, tr7_t def, tr7_t value)
 {
    tr7_t item = car(def);
-   if (is_pair(item))
+   if (tr7_is_pair(item))
       bind_list(tsc, item, value);
    else
       new_slot_in_env(tsc, item, value);
@@ -3309,7 +3304,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    tr7_t x, y;
 
    /* get the name */
-   if (!is_pair(trfspec))
+   if (!tr7_is_pair(trfspec))
       goto error;
    name = car(trfspec);
    if (!is_symbol(name))
@@ -3317,11 +3312,11 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
 
    /* enter the syntax-rules */
    trfspec = cdr(trfspec);
-   if (!is_pair(trfspec))
+   if (!tr7_is_pair(trfspec))
       goto error;
    rules = car(trfspec);
    trfspec = cdr(trfspec);
-   if (!tr7_is_NIL(trfspec) || !is_pair(rules))
+   if (!tr7_is_NIL(trfspec) || !tr7_is_pair(rules))
       goto error;
    x = car(rules);
    if (!is_symbol(x) || strcmp(symname(x), "syntax-rules"))     /* TODO: adjust/optimize */
@@ -3329,7 +3324,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
 
    /* get the ellipsis and the literals */
    rules = cdr(rules);
-   if (!is_pair(rules))
+   if (!tr7_is_pair(rules))
       goto error;
    ellipsis = car(rules);
    if (!is_symbol(ellipsis)) {
@@ -3338,14 +3333,14 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    }
    else {
       rules = cdr(rules);
-      if (!is_pair(rules))
+      if (!tr7_is_pair(rules))
          goto error;
       literals = car(rules);
    }
 
    /* check the literals */
    x = literals;
-   while (is_pair(x)) {
+   while (tr7_is_pair(x)) {
       if (!is_symbol(car(x)))
          goto error;
       x = cdr(x);
@@ -3360,14 +3355,14 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
 
    /* check the rules */
    x = rules;
-   while (is_pair(x)) {
+   while (tr7_is_pair(x)) {
       y = car(x);
-      if (!is_pair(y) || !is_pair(car(y)))
+      if (!tr7_is_pair(y) || !tr7_is_pair(car(y)))
          goto error;
       if (!tr7eq(caar(y), name))
          goto error;
       y = cdr(y);
-      if (!is_pair(y))
+      if (!tr7_is_pair(y))
          goto error;
       y = cdr(y);
       if (!tr7_is_NIL(y))
@@ -3485,15 +3480,15 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
    }
 
    /* match list */
-   if (is_pair(pattern)) {
+   if (tr7_is_pair(pattern)) {
       do {
          /* get the pattern head */
          pat = car(pattern);
          pattern = cdr(pattern);
          /* check if ellipsis follows */
-         if (!is_pair(pattern) || !tr7eq(car(pattern), trf->ellipsis) || tr7_is_NIL(trf->ellipsis)) {
+         if (!tr7_is_pair(pattern) || !tr7eq(car(pattern), trf->ellipsis) || tr7_is_NIL(trf->ellipsis)) {
             /* no ellipsis, check if pair matching */
-            if (!is_pair(scan) || !matching_transform(trf, pat, car(scan)))
+            if (!tr7_is_pair(scan) || !matching_transform(trf, pat, car(scan)))
                return 0;
             scan = cdr(scan);
          } else {
@@ -3508,7 +3503,7 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
             trf->capture = 0;
             i = y = scan;
             found = matching_transform(trf, pattern, i);
-            while (is_pair(i) && matching_transform(trf, pat, car(i))) {
+            while (tr7_is_pair(i) && matching_transform(trf, pat, car(i))) {
                i = cdr(i);
                if (matching_transform(trf, pattern, i)) {
                   found = 1;
@@ -3530,7 +3525,7 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
             }
             trf->depth--;
          }
-      } while (is_pair(pattern));
+      } while (tr7_is_pair(pattern));
       return matching_transform(trf, pattern, scan);
    }
 
@@ -3611,23 +3606,23 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
          x = cdr(y);
       }
       j = depth ? trf->indexes[d] : 0;
-      while (j && is_pair(x)) {
+      while (j && tr7_is_pair(x)) {
          x = cdr(x);
          j--;
       }
-      if (!is_pair(x))
+      if (!tr7_is_pair(x))
          return tr7_NIL;
       trf->capture = 1;
       return car(x);
    }
 
    /* transform list */
-   if (is_pair(template)) {
+   if (tr7_is_pair(template)) {
       /* special case of an ellipsis at start */
       t = car(template);
       template = cdr(template);
       if (tr7eq(t, trf->ellipsis) && !tr7_is_NIL(t)) {
-         return is_pair(template) ? car(template) : template;
+         return tr7_is_pair(template) ? car(template) : template;
       }
       /* make a list */
       dlow = trf->depth;
@@ -3635,7 +3630,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
       for (;;) {
          /* yes, how many ellipsis ? */
          dupp = dlow;
-         while (is_pair(template) && (x = car(template), !tr7_is_NIL(x)) && tr7eq(x, trf->ellipsis)) {
+         while (tr7_is_pair(template) && (x = car(template), !tr7_is_NIL(x)) && tr7eq(x, trf->ellipsis)) {
             dupp++;
             template = cdr(template);
          }
@@ -3689,7 +3684,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
             /* terminate */
             trf->depth = dlow;
          }
-         if (!is_pair(template))
+         if (!tr7_is_pair(template))
             break;
          t = car(template);
          template = cdr(template);
@@ -4109,7 +4104,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 #endif
       x = tsc->code;
-      if (!is_pair(x)) {
+      if (!tr7_is_pair(x)) {
          if (!is_symbol(x)) {
             s_return(tsc, x);
          }
@@ -4156,7 +4151,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_E1ARGS:             /* eval arguments */
       tsc->args = cons(tsc, tsc->value, tsc->args);
-      if (is_pair(tsc->code)) {  /* continue */
+      if (tr7_is_pair(tsc->code)) {  /* continue */
          s_save(tsc, OP_E1ARGS, tsc->args, cdr(tsc->code));
          tsc->code = car(tsc->code);
          tsc->args = tr7_NIL;
@@ -4281,7 +4276,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          Error_1(tsc, "define: unable to alter immutable", car(tsc->code));
 
       x = car(tsc->code);
-      if (is_pair(x)) {
+      if (tr7_is_pair(x)) {
          tsc->code = cons3(tsc, tsc->LAMBDA, cdr(x), cdr(tsc->code));
          x = car(x);
       }
@@ -4308,7 +4303,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_GUARD:
       x = tsc->code;
-      if (!is_pair(x) || !is_pair(cdr(x)) || !is_pair(car(x)) || !is_symbol(caar(x)) || !is_pair(cdar(x)))
+      if (!tr7_is_pair(x) || !tr7_is_pair(cdr(x)) || !tr7_is_pair(car(x)) || !is_symbol(caar(x)) || !tr7_is_pair(cdar(x)))
          Error_1(tsc, "invalid guard:", x);
       _s_guard(tsc, car(x));
       tsc->code = cadr(x);
@@ -4355,7 +4350,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
    case OP_BEGIN:              /* begin */
-      if (!is_pair(tsc->code)) {
+      if (!tr7_is_pair(tsc->code)) {
          s_return(tsc, tsc->code);
       }
       if (!tr7_is_NIL(cdr(tsc->code))) {
@@ -4365,7 +4360,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       s_goto(tsc, OP_EVAL);
 
    case OP_IF0:                /* if */
-      if (!is_pair(tsc->code))
+      if (!tr7_is_pair(tsc->code))
          Error_0(tsc, "if: without <test>");
       x = cdr(tsc->code);
       if (tr7_is_NIL(x))
@@ -4414,7 +4409,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->args = cons(tsc, tsc->value, tsc->args);
     let_start:
       x = tsc->code;
-      if (is_pair(x)) {         /* continue */
+      if (tr7_is_pair(x)) {         /* continue */
          s_save(tsc, OP_LET1, tsc->args, cdr(x));
          tsc->code = cadar(x);
          tsc->args = tr7_NIL;
@@ -4481,7 +4476,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_LET1AST:            /* let* (calculate parameters) */
       bind_letitem(tsc, car(tsc->code), tsc->value);
       tsc->code = cdr(tsc->code);
-      if (is_pair(tsc->code)) {  /* continue */
+      if (tr7_is_pair(tsc->code)) {  /* continue */
          s_save(tsc, OP_LET1AST, tsc->args, tsc->code);
          tsc->code = cadar(tsc->code);
          tsc->args = tr7_NIL;
@@ -4494,7 +4489,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
    case OP_COND0:              /* cond */
-      if (!is_pair(tsc->code)) {
+      if (!tr7_is_pair(tsc->code)) {
          Error_0(tsc, "syntax error in cond");
       }
       s_save(tsc, OP_COND1, tr7_NIL, tsc->code);
@@ -4508,7 +4503,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
             s_return(tsc, tsc->value);
          }
          if (tr7eq(car(x), tsc->FEED_TO)) {
-            if (!is_pair(cdr(x))) {
+            if (!tr7_is_pair(cdr(x))) {
                Error_0(tsc, "syntax error in cond");
             }
             y = list2(tsc, tsc->QUOTE, tsc->value);
@@ -4586,7 +4581,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_MACRO0:             /* macro */
       x = car(tsc->code);
-      if (is_pair(x)) {
+      if (tr7_is_pair(x)) {
          tsc->code = cons3(tsc, tsc->LAMBDA, cdr(x), cdr(tsc->code));
          x = car(x);
       }
@@ -4622,7 +4617,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->envir = z;
          predeclare_binding_rec(tsc, x, z);
       }
-      while (is_pair(x)) {
+      while (tr7_is_pair(x)) {
          if (!declare_transform(tsc, z, car(x)))
             Error_1(tsc, "bad transformer spec", car(x));
          x = cdr(x);
@@ -4639,22 +4634,22 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_CASE1:              /* case */
       x = tsc->code;
-      while (is_pair(x)) {
+      while (tr7_is_pair(x)) {
          /* inspect clause */
          y = car(x);
-         if (!is_pair(y))
+         if (!tr7_is_pair(y))
             Error_0(tsc, "case clause is not a list");
          z = car(y);
          if (tr7eq(z, tsc->ELSE)) {
             goto case_found;
          }
-         else if (is_pair(z)) {
+         else if (tr7_is_pair(z)) {
             do {
                if (eqv(car(z), tsc->value)) {
                   goto case_found;
                }
                z = cdr(z);
-            } while (is_pair(z));
+            } while (tr7_is_pair(z));
          }
          else
             Error_0(tsc, "case clause is not valid");
@@ -4664,12 +4659,12 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
     case_found:
       x = cdr(y);
-      if (!is_pair(x) || !tr7eq(car(x), tsc->FEED_TO)) {
+      if (!tr7_is_pair(x) || !tr7eq(car(x), tsc->FEED_TO)) {
          tsc->code = x;
          s_goto(tsc, OP_BEGIN);
       }
       x = cdr(x);
-      if (!is_pair(x)) {
+      if (!tr7_is_pair(x)) {
          Error_0(tsc, "syntax error in case");
       }
       y = list2(tsc, tsc->QUOTE, tsc->value);
@@ -4701,7 +4696,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_TYPCON:             /* record-type (constructor TYPE VALUES...) */
       x = tsc->args;
-      if (!is_pair(x) || (y = car(x), z = cdr(x), typelength(y) != list_length(z))) {
+      if (!tr7_is_pair(x) || (y = car(x), z = cdr(x), typelength(y) != list_length(z))) {
          Error_0(tsc, "error type constructor");
       }
       x = mk_record(tsc, y, z);
@@ -4709,7 +4704,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_TYPP:               /* record-type (predicate TYPE TARGET) */
       x = tsc->args;
-      if (!is_pair(x) || (y = cdr(x), !is_pair(y))) {
+      if (!tr7_is_pair(x) || (y = cdr(x), !tr7_is_pair(y))) {
          Error_0(tsc, "error type predicat");
       }
       z = car(y);
@@ -4717,7 +4712,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_TYPACC:             /* record-type (accessor TYPE INDEX TARGET) */
       x = tsc->args;
-      if (!is_pair(x) || (y = cdr(x), !is_pair(y)) || (z = cdr(y), !is_pair(z))
+      if (!tr7_is_pair(x) || (y = cdr(x), !tr7_is_pair(y)) || (z = cdr(y), !tr7_is_pair(z))
           || (z = car(z), !is_record(z)) || (y = car(y), !tr7_is_int(y))) {
          Error_0(tsc, "error type accessor");
       }
@@ -4728,10 +4723,10 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_TYPMOD:             /* record-type (modifier TYPE INDEX TARGET VALUE) */
       x = tsc->args;
-      if (!is_pair(x)
-          || (y = cdr(x), !is_pair(y)) || (zz = cdr(y), !is_pair(zz))
+      if (!tr7_is_pair(x)
+          || (y = cdr(x), !tr7_is_pair(y)) || (zz = cdr(y), !tr7_is_pair(zz))
           || (z = car(zz), !is_record(z)) || (y = car(y), !tr7_is_int(y))
-          || (zz = cdr(zz), !is_pair(zz))) {
+          || (zz = cdr(zz), !tr7_is_pair(zz))) {
          Error_0(tsc, "error type modifier");
       }
       if (!tr7eq(car(x), recordtype(z))) {
@@ -5188,7 +5183,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (tr7_is_NIL(vec)) {
             Error_0(tsc, "memory depletion");
          }
-         for (x = tsc->args, i = 0; is_pair(x); x = cdr(x), i++) {
+         for (x = tsc->args, i = 0; tr7_is_pair(x); x = cdr(x), i++) {
             set_vector_elem(vec, i, car(x));
          }
          s_return(tsc, vec);
@@ -5333,7 +5328,7 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
                 || is_continuation(car(tsc->args))
                 || is_foreign(car(tsc->args)));
    case OP_PAIRP:              /* pair? */
-      s_retbool(is_pair(car(tsc->args)));
+      s_retbool(tr7_is_pair(car(tsc->args)));
    case OP_LISTP:              /* list? */
       s_retbool(list_length(car(tsc->args)) >= 0);
 
@@ -5395,7 +5390,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       x = tsc->args;
       z = cdr(x);
-      if (!is_pair(z) || (z = car(z), y = tsc->outport, tr7eq(z, y))) {
+      if (!tr7_is_pair(z) || (z = car(z), y = tsc->outport, tr7eq(z, y))) {
          print_item(tsc, car(x));
       }
       else {
@@ -5406,7 +5401,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       s_return(tsc, tr7_TRUE);
 
    case OP_NEWLINE:            /* newline */
-      if (is_pair(tsc->args)) {
+      if (tr7_is_pair(tsc->args)) {
          if (!tr7eq(car(tsc->args), tsc->outport)) {
             x = cons(tsc, tsc->outport, tr7_NIL);
             s_save(tsc, OP_SET_OUTPORT, x, tr7_NIL);
@@ -5463,7 +5458,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       s_return(tsc, reverse_in_place(car(y), x));
 
    case OP_QUIT:               /* quit */
-      if (is_pair(tsc->args)) {
+      if (tr7_is_pair(tsc->args)) {
          tsc->retcode = ivalue(car(tsc->args));
       }
       return Cycle_Exit;
@@ -5481,7 +5476,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
    case OP_NEWSEGMENT:         /* new-segment */
-      if (!is_pair(tsc->args) || !is_number(car(tsc->args))) {
+      if (!tr7_is_pair(tsc->args) || !is_number(car(tsc->args))) {
          Error_0(tsc, "new-segment: argument must be a number");
       }
       alloc_cellseg(tsc, (int) ivalue(car(tsc->args)));
@@ -5609,7 +5604,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
    switch (op) {
       /* ========== reading part ========== */
    case OP_READ:
-      if (!is_pair(tsc->args)) {
+      if (!tr7_is_pair(tsc->args)) {
          s_goto(tsc, OP_READ_INTERNAL);
       }
       if (!is_inport(car(tsc->args))) {
@@ -5627,7 +5622,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_READ_CHAR:          /* read-char */
    case OP_PEEK_CHAR:          /* peek-char */  {
          int c;
-         if (is_pair(tsc->args)) {
+         if (tr7_is_pair(tsc->args)) {
             if (!tr7eq(car(tsc->args), tsc->inport)) {
                x = tsc->inport;
                x = cons(tsc, x, tr7_NIL);
@@ -5648,7 +5643,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_CHAR_READY:         /* char-ready? */  {
          tr7_t p = tsc->inport;
          int res;
-         if (is_pair(tsc->args)) {
+         if (tr7_is_pair(tsc->args)) {
             p = car(tsc->args);
          }
          res = portof(p)->kind & port_string;
@@ -5864,7 +5859,7 @@ static int _is_string(tr7_t p) { return is_string(p); }
 static int _is_symbol(tr7_t p) { return is_symbol(p); }
 static int _is_port(tr7_t p) { return is_port(p); }
 static int _is_environment(tr7_t p) { return is_environment(p); }
-static int _is_pair(tr7_t p) { return is_pair(p); }
+static int _is_pair(tr7_t p) { return tr7_is_pair(p); }
 static int _is_character(tr7_t p) { return tr7_is_char(p); }
 static int _is_vector(tr7_t p) { return is_vector(p); }
 static int _is_number(tr7_t p) { return is_number(p); }
@@ -6058,7 +6053,7 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
                   arg = car(arglist);
                   j = (int) t[0];
                   if (j == TST_LIST[0]) {
-                     if (!tr7_is_NIL(arg) && !is_pair(arg))
+                     if (!tr7_is_NIL(arg) && !tr7_is_pair(arg))
                         break;
                   }
                   else {

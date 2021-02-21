@@ -522,7 +522,6 @@ int charvalue(tr7_t p);
 
 //int is_port(tr7_t p);
 
-int is_pair(tr7_t p);
 tr7_t pair_car(tr7_t p);
 tr7_t pair_cdr(tr7_t p);
 tr7_t set_car(tr7_t p, tr7_t q);

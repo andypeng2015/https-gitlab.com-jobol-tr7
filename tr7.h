@@ -222,6 +222,8 @@ typedef tr7_pair_t tr7_t;
 *
 * tr7_is_ptr(t): returns a boolean true if the tr7 value t is a pointer
 * tr7_to_ptr(t,k): returns the void* given by the tr7 value t of kind k
+* tr7_as_ptr(t,k): returns the void* given by the tr7 value t if of the given
+*                  kind k, or otherwise returns NULL
 * tr7_from_ptr(p,k): returns the tr7_t value for the pointer p of kind k
 */
 #define TR7_WIDTH_PTR      1    /* count of bit used to identify pointers */
@@ -239,6 +241,8 @@ typedef tr7_pair_t tr7_t;
 *
 * tr7_is_pair(t): returns a boolean true if the tr7 value t points a pair
 * tr7_to_pair(t): returns the tr_pair_t (pointer to pair) of the tr7 value t
+* tr7_as_pair(t): returns the tr7_pair_t of the tr7 value t if of the kind
+*                 pair, or otherwise, if t isn't a pair, returns NULL
 * tr7_from_pair(p): returns the tr7_t value for the pointer p
 */
 #define tr7_is_pair(t)    (tr7_kind(t) == TR7_KIND_PAIR)
@@ -253,6 +257,10 @@ typedef tr7_pair_t tr7_t;
 */
 #define tr7_NIL           tr7_from_pair(000)
 #define tr7_is_NIL(t)     tr7eq(t,tr7_NIL)
+#if TR7_KIND_PAIR == 0
+# undef tr7_is_pair        /* redefine tr7_is_pair to ensure that NIL is not  a pair */
+# define tr7_is_pair(t)    ((t) && (tr7_kind(t) == TR7_KIND_PAIR))
+#endif
 /*
 *****************************************************************************
 *
@@ -260,6 +268,8 @@ typedef tr7_pair_t tr7_t;
 *
 * tr7_is_cell(t): returns a boolean true if the tr7 value t points a cell
 * tr7_to_cell(t): returns the tr_cell_t (pointer to cell) of the tr7 value t
+* tr7_as_pair(t): returns the tr7_cell_t of the tr7 value t if of the kind
+*                 cell, or otherwise, if t isn't a cell, returns NULL
 * tr7_from_cell(p): returns the tr7_t value for the pointer p
 */
 #define tr7_is_cell(t)    (tr7_kind(t) == TR7_KIND_CELL)
@@ -273,6 +283,8 @@ typedef tr7_pair_t tr7_t;
 *
 * tr7_is_real(t): returns a boolean true if the tr7 value t points a double
 * tr7_to_real(t): returns the tr_real_t (pointer to double) of the tr7 value t
+* tr7_as_real(t): returns the tr7_real_t of the tr7 value t if of the kind
+*                 real, or otherwise, if t isn't a real, returns NULL
 * tr7_from_real(p): returns the tr7_t value for the pointer p
 */
 #define tr7_is_real(t)    (tr7_kind(t) == TR7_KIND_REAL)
