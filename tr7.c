@@ -610,12 +610,6 @@ tr7_t set_cdr(tr7_t p, tr7_t q)
    return cdr(p) = q;
 }
 
-/*********************************************
-****** WARNING!!!! A GARBAGE COLLECTION DURING
-****** ALLOCATION (GET_ITEMS) INVALIDATES THE
-****** PARAMETERS POINTERS
-****** TO BE FIXED!!!!
-*********************************************/
 /* get cons cells */
 tr7_t tr7_cons_count(tr7_scheme_t tsc, int count, tr7_t items[])
 {
@@ -836,7 +830,7 @@ static tr7_t create_strsym(tr7_scheme_t tsc, const char *str, int len, int fill,
          push_recent_alloc(tsc, result);
       }
    }
-   return tr7_from_cell(cell);
+   return result;
 }
 
 tr7_t mk_counted_string_fill(tr7_scheme_t tsc, const char *str, int len, char fill)
@@ -861,9 +855,9 @@ tr7_t mk_string(tr7_scheme_t tsc, const char *str)
 }
 
 /* returns the new symbol */
-static tr7_t mk_symbol(tr7_scheme_t tsc, const char *name)
+static tr7_t mk_symbol(tr7_scheme_t tsc, const char *name, int copy)
 {
-   return create_strsym(tsc, name, strlen(name), 0, TR7_HEAD_KIND_SYMBOL);
+   return create_strsym(tsc, name, strlen(name), -!copy, TR7_HEAD_KIND_SYMBOL);
 }
 
 static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a)
@@ -936,7 +930,7 @@ static tr7_t oblist_initial_value(tr7_scheme_t tsc, int size)
    return mk_vector(tsc, size);  /* probably should be bigger */
 }
 
-static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create)
+static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy)
 {
    int (*cmp)(const char *, const char *);
    int location;
@@ -957,16 +951,16 @@ static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create)
    if (!create)
       s = tr7_NIL;
    else {
-      s = mk_symbol(tsc, name);
+      s = mk_symbol(tsc, name, copy);
       set_vector_elem(tsc->oblist, location, cons(tsc, s, h));
    }
    return s;
 }
 
 /* get new symbol */
-tr7_t get_symbol(tr7_scheme_t tsc, const char *name)
+tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy)
 {
-   return oblist_get(tsc, name, 1);
+   return oblist_get(tsc, name, 1, copy);
 }
 
 static tr7_t oblist_all_symbols(tr7_scheme_t tsc)
@@ -1991,18 +1985,18 @@ static tr7_t mk_atom(tr7_scheme_t tsc, char *q)
          c = *p++;
       }
       if (!isdigit(c)) {
-         return (get_symbol(tsc, strlwr(q)));
+         return (get_symbol(tsc, strlwr(q), 1));
       }
    }
    else if (c == '.') {
       has_dec_point = 1;
       c = *p++;
       if (!isdigit(c)) {
-         return (get_symbol(tsc, strlwr(q)));
+         return (get_symbol(tsc, strlwr(q), 1));
       }
    }
    else if (!isdigit(c)) {
-      return (get_symbol(tsc, strlwr(q)));
+      return (get_symbol(tsc, strlwr(q), 1));
    }
 
    for (; (c = *p) != 0; ++p) {
@@ -2023,7 +2017,7 @@ static tr7_t mk_atom(tr7_scheme_t tsc, char *q)
                }
             }
          }
-         return (get_symbol(tsc, strlwr(q)));
+         return (get_symbol(tsc, strlwr(q), 1));
       }
    }
    if (has_dec_point) {
@@ -3584,7 +3578,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
          match = tr7_assq(template, trf->locals);
          if (tr7_is_FALSE(match)) {
             /* create a local symbol for the given name */
-            x = mk_symbol(trf->tsc, symvalue(template));
+            x = mk_symbol(trf->tsc, symvalue(template), 1);
             match = cons(trf->tsc, template, x);
             trf->locals = cons(trf->tsc, match, trf->locals);
          }
@@ -4997,7 +4991,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
    case OP_STR2SYM:            /* string->symbol */
-      s_return(tsc, get_symbol(tsc, strvalue(car(tsc->args))));
+      s_return(tsc, get_symbol(tsc, strvalue(car(tsc->args)), 1));
 
    case OP_SYM2STR:            /* symbol->string */
       x = mk_string(tsc, symname(car(tsc->args)));
@@ -5783,7 +5777,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
       s_return(tsc, list2(tsc, tsc->QQUOTE, tsc->value));
 
    case OP_RDQQUOTEVEC:
-      s_return(tsc, list3(tsc, get_symbol(tsc, "apply"), get_symbol(tsc, "vector"), list2(tsc, tsc->QQUOTE, tsc->value)));
+      s_return(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "vector", 0), list2(tsc, tsc->QQUOTE, tsc->value)));
 
    case OP_RDUNQUOTE:
       s_return(tsc, list2(tsc, tsc->UNQUOTE, tsc->value));
@@ -5941,7 +5935,7 @@ static void init_procs(tr7_scheme_t tsc)
    while (i) {
       i--;
       if (dispatch_table[i].function) {
-         x = get_symbol(tsc, dispatch_table[i].name);
+         x = get_symbol(tsc, dispatch_table[i].name, 0);
          y = mk_proc(tsc, i);
          new_slot_in_env(tsc, x, y);
       }
@@ -6001,7 +5995,7 @@ static void init_keywords(tr7_scheme_t tsc)
    i = (int) (sizeof keywords / sizeof *keywords);
    while (i) {
       i--;
-      x = get_symbol(tsc, keywords[i].name);
+      x = get_symbol(tsc, keywords[i].name, 0);
       y = tr7_from_keyword(keywords[i].num);
       new_slot_in_env(tsc, x, y);
    }
@@ -6178,24 +6172,24 @@ int scheme_init_custom_alloc(tr7_scheme_t tsc, func_alloc malloc, func_dealloc f
    tsc->global_env = mk_environment(tsc, tr7_NIL);
    tsc->envir = tsc->global_env;
    /* init else */
-   tsc->ELSE = x = get_symbol(tsc, "else");
+   tsc->ELSE = x = get_symbol(tsc, "else", 0);
    new_slot_in_env(tsc, x, tr7_TRUE);    /* should really else be #t ? */
 
    init_keywords(tsc);
    init_procs(tsc);
 
    /* initialization of global pointers to special symbols */
-   tsc->LAMBDA = get_symbol(tsc, "lambda");
-   tsc->QUOTE = get_symbol(tsc, "quote");
-   tsc->QQUOTE = get_symbol(tsc, "quasiquote");
-   tsc->UNQUOTE = get_symbol(tsc, "unquote");
-   tsc->UNQUOTESP = get_symbol(tsc, "unquote-splicing");
-   tsc->FEED_TO = get_symbol(tsc, "=>");
-   tsc->ELLIPSIS = get_symbol(tsc, "...");
-   tsc->UNDERSCORE = get_symbol(tsc, "_");
-   tsc->ERROR_HOOK = get_symbol(tsc, "*error-hook*");
-   tsc->SHARP_HOOK = get_symbol(tsc, "*sharp-hook*");
-   tsc->COMPILE_HOOK = get_symbol(tsc, "*compile-hook*");
+   tsc->LAMBDA = get_symbol(tsc, "lambda", 0);
+   tsc->QUOTE = get_symbol(tsc, "quote", 0);
+   tsc->QQUOTE = get_symbol(tsc, "quasiquote", 0);
+   tsc->UNQUOTE = get_symbol(tsc, "unquote", 0);
+   tsc->UNQUOTESP = get_symbol(tsc, "unquote-splicing", 0);
+   tsc->FEED_TO = get_symbol(tsc, "=>", 0);
+   tsc->ELLIPSIS = get_symbol(tsc, "...", 0);
+   tsc->UNDERSCORE = get_symbol(tsc, "_", 0);
+   tsc->ERROR_HOOK = get_symbol(tsc, "*error-hook*", 0);
+   tsc->SHARP_HOOK = get_symbol(tsc, "*sharp-hook*", 0);
+   tsc->COMPILE_HOOK = get_symbol(tsc, "*compile-hook*", 0);
 
    tsc->no_recent = 0;           /* init done, record recents */
    return !tsc->no_memory;
@@ -6338,7 +6332,7 @@ void scheme_define(tr7_scheme_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
 #if !STANDALONE
 void scheme_register_foreign_func(tr7_scheme_t tsc, scheme_registerable * sr)
 {
-   scheme_define(tsc, tsc->global_env, get_symbol(tsc, sr->name), mk_foreign_func(tsc, sr->f));
+   scheme_define(tsc, tsc->global_env, get_symbol(tsc, sr->name, 1), mk_foreign_func(tsc, sr->f));
 }
 
 void scheme_register_foreign_func_list(tr7_scheme_t tsc, scheme_registerable * list, int count)
@@ -6413,7 +6407,7 @@ tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj)
 
 tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 {
-   return scheme_eval(tsc, cons(tsc, get_symbol(tsc, procname), tr7_NIL));
+   return scheme_eval(tsc, cons(tsc, get_symbol(tsc, procname, 1), tr7_NIL));
 }
 
 
@@ -6471,7 +6465,7 @@ int main(int argc, char **argv)
    scheme_set_input_port_file(&tsc, stdin);
    scheme_set_output_port_file(&tsc, stdout);
 #if USE_DL
-   scheme_define(&tsc, tsc.global_env, get_symbol(&tsc, "load-extension"), mk_foreign_func(&tsc, scm_load_ext));
+   scheme_define(&tsc, tsc.global_env, get_symbol(&tsc, "load-extension", 0), mk_foreign_func(&tsc, scm_load_ext));
 #endif
    argv++;
    if (access(file_name, 0) != 0) {
@@ -6499,7 +6493,7 @@ int main(int argc, char **argv)
             args = cons(&tsc, value, args);
          }
          args = reverse_in_place(tr7_NIL, args);
-         scheme_define(&tsc, tsc.global_env, get_symbol(&tsc, "*args*"), args);
+         scheme_define(&tsc, tsc.global_env, get_symbol(&tsc, "*args*", 0), args);
 
       }
       else {

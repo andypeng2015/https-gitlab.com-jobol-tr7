@@ -424,7 +424,7 @@ typedef tr7_t(*foreign_func) (tr7_scheme_t , tr7_t);
 extern tr7_t cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
 extern tr7_t mk_integer(tr7_scheme_t tsc, long num);
 extern tr7_t mk_real(tr7_scheme_t tsc, double num);
-extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name);
+extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy);
 extern tr7_t gensym(tr7_scheme_t tsc);
 extern tr7_t mk_string(tr7_scheme_t tsc, const char *str);
 extern tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, int len);
