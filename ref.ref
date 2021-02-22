@@ -122,6 +122,7 @@ tr7> #f
 tr7> #f
 tr7> #f
 tr7> #t
+tr7> -3
 tr7> with-exception-handler
 tr7> condition: an-error
 exception

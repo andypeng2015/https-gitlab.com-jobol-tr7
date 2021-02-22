@@ -372,6 +372,15 @@ p
 (> 1 1.0)
 (> 1.2 1.0)
 
+;;;; section 6.10
+
+(call/cc
+   (lambda (exit)
+      (for-each
+         (lambda (x) (if (negative? x) (exit x)))
+         '(54 0 37 -3 245 19))
+      #t))
+
 ;;;; section 6.11
 
 (define (with-exception-handler handler thunk)
