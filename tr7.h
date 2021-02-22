@@ -397,15 +397,24 @@ typedef tr7_pair_t tr7_t;
 *****************************************************************************
 */
 
-typedef struct tr7_scheme *tr7_scheme_t;
-typedef void *(*func_alloc)(size_t);
-typedef void (*func_dealloc)(void *);
+typedef struct tr7_config tr7_config_t;
+typedef void *(*tr7_malloc_t)(size_t);
+typedef void (*tr7_free_t)(void *);
 
-TR7_EXPORT tr7_scheme_t scheme_init_new(void);
-TR7_EXPORT tr7_scheme_t scheme_init_new_custom_alloc(func_alloc malloc, func_dealloc free);
-TR7_EXPORT int scheme_init(tr7_scheme_t tsc);
-TR7_EXPORT int scheme_init_custom_alloc(tr7_scheme_t tsc, func_alloc, func_dealloc);
-TR7_EXPORT void scheme_deinit(tr7_scheme_t tsc);
+struct tr7_config
+{
+   int main_dictionary_size;
+   tr7_malloc_t malloc;
+   tr7_free_t free;
+};
+
+typedef struct tr7_scheme *tr7_scheme_t;
+
+TR7_EXPORT void tr7_config_init_default(tr7_config_t *config);
+TR7_EXPORT tr7_scheme_t tr7_scheme_create(tr7_config_t *config);
+TR7_EXPORT void tr7_scheme_destroy(tr7_scheme_t tsc);
+
+
 void scheme_set_input_port_file(tr7_scheme_t tsc, FILE * fin);
 void scheme_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
 TR7_EXPORT void scheme_set_output_port_file(tr7_scheme_t tsc, FILE * fin);

@@ -433,8 +433,8 @@ struct tr7_scheme {
    tr7_t recents[NRECENTS];  /* the recents recorded */
 
 /* arrays for segments */
-   func_alloc malloc;
-   func_dealloc free;
+   tr7_malloc_t malloc;
+   tr7_free_t free;
 
 /* return code */
    int retcode;

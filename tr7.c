@@ -6092,43 +6092,20 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 /* initialization of TinyScheme */
 
-tr7_scheme_t scheme_init_new()
+void tr7_config_init_default(tr7_config_t *config)
 {
-   tr7_scheme_t tsc = (tr7_scheme_t ) malloc(sizeof(*tsc));
-   if (!scheme_init(tsc)) {
-      free(tsc);
-      return 0;
-   }
-   else {
-      return tsc;
-   }
+   config->main_dictionary_size = SYMBOL_DICTIONARY_SIZE;
+   config->malloc = malloc;
+   config->free = free;
 }
 
-tr7_scheme_t scheme_init_new_custom_alloc(func_alloc malloc, func_dealloc free)
-{
-   tr7_scheme_t tsc = (tr7_scheme_t ) malloc(sizeof(*tsc));
-   if (!scheme_init_custom_alloc(tsc, malloc, free)) {
-      free(tsc);
-      return 0;
-   }
-   else {
-      return tsc;
-   }
-}
-
-
-int scheme_init(tr7_scheme_t tsc)
-{
-   return scheme_init_custom_alloc(tsc, malloc, free);
-}
-
-int scheme_init_custom_alloc(tr7_scheme_t tsc, func_alloc malloc, func_dealloc free)
+static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
 {
    tr7_t x;
 
    /* init sink */
-   tsc->malloc = malloc;
-   tsc->free = free;
+   tsc->malloc = config->malloc;
+   tsc->free = config->free;
    tsc->segment_count = 0;
    paircar(&tsc->_sink) = tr7_NIL;
    paircdr(&tsc->_sink) = tr7_NIL;
@@ -6167,7 +6144,7 @@ int scheme_init_custom_alloc(tr7_scheme_t tsc, func_alloc malloc, func_dealloc f
 
    tsc->foldcase = 0;
    tsc->types = tr7_NIL;
-   tsc->oblist = oblist_initial_value(tsc, SYMBOL_DICTIONARY_SIZE);
+   tsc->oblist = oblist_initial_value(tsc, config->main_dictionary_size);
    /* init global_env */
    tsc->global_env = mk_environment(tsc, tr7_NIL);
    tsc->envir = tsc->global_env;
@@ -6193,31 +6170,6 @@ int scheme_init_custom_alloc(tr7_scheme_t tsc, func_alloc malloc, func_dealloc f
 
    tsc->no_recent = 0;           /* init done, record recents */
    return !tsc->no_memory;
-}
-
-void scheme_set_input_port_file(tr7_scheme_t tsc, FILE * fin)
-{
-   tsc->inport = port_from_file(tsc, fin, port_input);
-}
-
-void scheme_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
-{
-   tsc->inport = port_from_string(tsc, start, past_the_end, port_input);
-}
-
-void scheme_set_output_port_file(tr7_scheme_t tsc, FILE * fout)
-{
-   tsc->outport = port_from_file(tsc, fout, port_output);
-}
-
-void scheme_set_output_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
-{
-   tsc->outport = port_from_string(tsc, start, past_the_end, port_output);
-}
-
-void scheme_set_external_data(tr7_scheme_t tsc, void *p)
-{
-   tsc->ext_data = p;
 }
 
 void scheme_deinit(tr7_scheme_t tsc)
@@ -6266,6 +6218,61 @@ void scheme_deinit(tr7_scheme_t tsc)
       }
    }
 #endif
+}
+
+static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
+{
+   tr7_config_t defconfig;
+   if (config == NULL) {
+      tr7_config_init_default(&defconfig);
+      config = &defconfig;
+   }
+   return scheme_init_real(tsc, config);
+}
+
+tr7_scheme_t tr7_scheme_create(tr7_config_t *config)
+{
+   tr7_malloc_t fmalloc = config == NULL || config->malloc == NULL ? malloc : config->malloc;
+   tr7_free_t ffree = config == NULL || config->free == NULL ? free : config->free;
+   tr7_scheme_t tsc = (tr7_scheme_t ) fmalloc(sizeof(*tsc));
+   if (!scheme_init(tsc, config)) {
+      ffree(tsc);
+      return NULL;
+   }
+   else {
+      return tsc;
+   }
+}
+
+void tr7_scheme_destroy(tr7_scheme_t tsc)
+{
+   scheme_deinit(tsc);
+   tsc->free(tsc);
+}
+
+void scheme_set_input_port_file(tr7_scheme_t tsc, FILE * fin)
+{
+   tsc->inport = port_from_file(tsc, fin, port_input);
+}
+
+void scheme_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
+{
+   tsc->inport = port_from_string(tsc, start, past_the_end, port_input);
+}
+
+void scheme_set_output_port_file(tr7_scheme_t tsc, FILE * fout)
+{
+   tsc->outport = port_from_file(tsc, fout, port_output);
+}
+
+void scheme_set_output_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
+{
+   tsc->outport = port_from_string(tsc, start, past_the_end, port_output);
+}
+
+void scheme_set_external_data(tr7_scheme_t tsc, void *p)
+{
+   tsc->ext_data = p;
 }
 
 void scheme_load_file(tr7_scheme_t tsc, FILE * fin)
@@ -6458,7 +6465,7 @@ int main(int argc, char **argv)
       printf("Use - as filename for stdin.\n");
       return 1;
    }
-   if (!scheme_init(&tsc)) {
+   if (!scheme_init(&tsc, NULL)) {
       fprintf(stderr, "Could not initialize!\n");
       return 2;
    }
