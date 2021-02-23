@@ -1,196 +1,196 @@
-gc...done: 10717 items were recovered (85736).
+gc...done: 10625 items were recovered (85000).
 #\alarm
  => #\alarm
 
-gc...done: 269 items were recovered (2152).
+gc...done: 239 items were recovered (1912).
 
 #\backspace
  => #\backspace
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\delete
  => #\delete
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\escape
  => #\escape
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\newline
  => #\newline
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\null
  => #\null
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\return
  => #\return
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\space
  => #\space
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\tab
  => #\tab
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\alarm
  => #\alarm
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\backspace
  => #\backspace
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\delete
  => #\delete
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\escape
  => #\escape
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\newline
  => #\newline
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\null
  => #\null
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\return
  => #\return
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\space
  => #\space
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\tab
  => #\tab
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\a
  => #\a
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\space
  => #\space
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\(
  => #\(
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\)
  => #\)
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\"
  => #\"
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 #\'
  => #\'
 
-gc...done: 287 items were recovered (2296).
+gc...done: 252 items were recovered (2016).
 
 (+ 1 2 3 4 5)
  => 15
 
-gc...done: 299 items were recovered (2392).
+gc...done: 264 items were recovered (2112).
 
 (* 1 2 3 4 5)
  => 120
 
-gc...done: 311 items were recovered (2488).
+gc...done: 276 items were recovered (2208).
 
 (* 3.14 5)
  => 15.7
 
-gc...done: 305 items were recovered (2440).
+gc...done: 270 items were recovered (2160).
 
 (memq 'a '(a b c))
  => (a b c)
 
-gc...done: 420 items were recovered (3360).
+gc...done: 390 items were recovered (3120).
 
 (memq 'b '(a b c))
  => (b c)
 
-gc...done: 473 items were recovered (3784).
+gc...done: 443 items were recovered (3544).
 
 (memq 'a '(b c d))
  => #f
 
-gc...done: 545 items were recovered (4360).
+gc...done: 515 items were recovered (4120).
 
 (memq (list 'a) '(b (a) c))
  => #f
 
-gc...done: 556 items were recovered (4448).
+gc...done: 526 items were recovered (4208).
 
 (member (list 'a) '(b (a) c))
  => ((a) c)
 
-gc...done: 591 items were recovered (4728).
+gc...done: 561 items were recovered (4488).
 
 (member "B" '("a" "b" "c") string-ci=?)
  => ("b" "c")
 
-gc...done: 869 items were recovered (6952).
+gc...done: 839 items were recovered (6712).
 
 (memq 101 '(100 101 102))
  => (101 102)
 
-gc...done: 479 items were recovered (3832).
+gc...done: 449 items were recovered (3592).
 
 (memv 101 '(100 101 102))
  => (101 102)
 
-gc...done: 469 items were recovered (3752).
+gc...done: 439 items were recovered (3512).
 
 (if #t 1)
  => 1
 
-gc...done: 303 items were recovered (2424).
+gc...done: 268 items were recovered (2144).
 
 (if #f 1)
  => #f
 
-gc...done: 293 items were recovered (2344).
+gc...done: 258 items were recovered (2064).
 
 (if #f 1 2)
  => 2
 
-gc...done: 293 items were recovered (2344).
+gc...done: 258 items were recovered (2064).
 
 (if #f 1 2)
  => 2
 
-gc...done: 295 items were recovered (2360).
+gc...done: 260 items were recovered (2080).
 

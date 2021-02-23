@@ -4965,6 +4965,30 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_CDR:                /* cdr */
       return s_return(tsc, cdar(tsc->args));
 
+   case OP_CAAR:                /* caar */
+      x = caar(tsc->args);
+      if (!tr7_is_pair(x))
+         return Error_0(tsc, "caar: first car isn't a pair");
+      return s_return(tsc, car(x));
+
+   case OP_CADR:                /* cadr */
+      x = cdar(tsc->args);
+      if (!tr7_is_pair(x))
+         return Error_0(tsc, "cadr: first cdr isn't a pair");
+      return s_return(tsc, car(x));
+
+   case OP_CDAR:                /* cdar */
+      x = caar(tsc->args);
+      if (!tr7_is_pair(x))
+         return Error_0(tsc, "cdar: first car isn't a pair");
+      return s_return(tsc, cdr(x));
+
+   case OP_CDDR:                /* cddr */
+      x = cdar(tsc->args);
+      if (!tr7_is_pair(x))
+         return Error_0(tsc, "cddr: first cdr isn't a pair");
+      return s_return(tsc, cdr(x));
+
    case OP_CONS:               /* cons */
       cdr(tsc->args) = cadr(tsc->args);
       return s_return(tsc, tsc->args);
