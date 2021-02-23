@@ -129,26 +129,27 @@ typedef intptr_t tr7_head_t;
    /* size 2 */
 #define TR7_HEAD_KIND_STRING         1
 #define TR7_HEAD_KIND_SYMBOL         2
-#define TR7_HEAD_KIND_PORT           3
-#define TR7_HEAD_KIND_FOREIGN        4
-#define TR7_HEAD_KIND_CONTINUATION   5
+#define TR7_HEAD_KIND_BYTEVECTOR     4
+#define TR7_HEAD_KIND_PORT           4
+#define TR7_HEAD_KIND_FOREIGN        5
+#define TR7_HEAD_KIND_CONTINUATION   6
 
    /* size 3 */
-#define TR7_HEAD_KIND_CLOSURE        6
-#define TR7_HEAD_KIND_MACRO          7
-#define TR7_HEAD_KIND_PROMISE        8
-#define TR7_HEAD_KIND_ENVIRONMENT    9
+#define TR7_HEAD_KIND_CLOSURE        7
+#define TR7_HEAD_KIND_MACRO          8
+#define TR7_HEAD_KIND_PROMISE        9
+#define TR7_HEAD_KIND_ENVIRONMENT   10
 
    /* size 4 */
-#define TR7_HEAD_KIND_GUARD         10
+#define TR7_HEAD_KIND_GUARD         11
 
    /* size 5 */
-#define TR7_HEAD_KIND_STACK         11
-#define TR7_HEAD_KIND_TRANSFORM     12
+#define TR7_HEAD_KIND_STACK         12
+#define TR7_HEAD_KIND_TRANSFORM     13
 
    /* size ... */
-#define TR7_HEAD_KIND_RECORD        13
-#define TR7_HEAD_KIND_VECTOR        14
+#define TR7_HEAD_KIND_RECORD        14
+#define TR7_HEAD_KIND_VECTOR        15
 
 
 #define tr7_head_kind(h)       ((h) & TR7_MASK_HEAD_KIND)
@@ -379,6 +380,7 @@ union tr7_cell {
 #define is_symbol(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_SYMBOL)
 #define is_transform(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_TRANSFORM)
 #define is_vector(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_VECTOR)
+#define is_bytevector(t)   tr7_is_cell_kind((t), TR7_HEAD_KIND_BYTEVECTOR)
 
 
 
