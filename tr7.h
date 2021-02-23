@@ -199,6 +199,7 @@ typedef tr7_pair_t tr7_t;
 * To help manipulating TR7 values the following macro are defined.
 *
 * tr7_kind(t): returns a intptr_t equals to the kind of tr7 value t
+* tr7_is_kind(t,k): return true if kind of tr7 value t is k
 * tr7_value_sh(t): returns a intptr_t equals to the value after shift
 * tr7_value_eq(t): returns a intptr_t equals to the value not shifted
 *                  with the 3 least bits equal to 0
@@ -208,6 +209,7 @@ typedef tr7_pair_t tr7_t;
 *                   MUST be zero
 */
 #define tr7_kind(t)       (tr72i(t) & TR7_MASK_KIND)
+#define tr7_is_kind(t,k)  (tr7_kind(t) == (k))
 #define tr7_value_sh(t)   (tr72i(t) >> TR7_WIDTH_KIND)
 #define tr7_value_eq(t)   (tr72i(t) & ~(intptr_t)TR7_MASK_KIND)
 #define tr7_make_sh(v,k)  i2tr7(((intptr_t)(v) << TR7_WIDTH_KIND) | (intptr_t)(k))
@@ -221,19 +223,23 @@ typedef tr7_pair_t tr7_t;
 * If lower bit is 1 the value is not a pointer
 *
 * tr7_is_ptr(t): returns a boolean true if the tr7 value t is a pointer
+* tr7_is_ptr_kind(t,k): returns true if the tr7 value t is of kind k and not
+*                       NULL
 * tr7_to_ptr(t,k): returns the void* given by the tr7 value t of kind k
 * tr7_as_ptr(t,k): returns the void* given by the tr7 value t if of the given
 *                  kind k, or otherwise returns NULL
 * tr7_from_ptr(p,k): returns the tr7_t value for the pointer p of kind k
 */
-#define TR7_WIDTH_PTR      1    /* count of bit used to identify pointers */
-#define TR7_MASK_PTR       001 /* mask for identifying pointers */
-#define TR7_TAG_PTR        000 /* value identifying pointers */
+#define TR7_WIDTH_PTR        1    /* count of bit used to identify pointers */
+#define TR7_MASK_PTR         001 /* mask for identifying pointers */
+#define TR7_TAG_PTR          000 /* value identifying pointers */
 
-#define tr7_is_ptr(t)      ((tr72i(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
-#define tr7_to_ptr(t,k)    ((void*)((k) ? tr7_value_eq(t) : tr72i(t)))
-#define tr7_as_ptr(t,k)    (tr7_kind(t) == (k) ? tr7_to_ptr(t,k) : NULL)
-#define tr7_from_ptr(p,k)  tr7_make_eq(p,k)
+#define tr7_is_ptr(t)        ((tr72i(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
+#define tr7_is_ptr_kind(t,k) (tr7_is_kind(t,k) \
+                                 && ((k) != 0 || ((void*)(t)) != NULL))
+#define tr7_to_ptr(t,k)      ((void*)((k) ? tr7_value_eq(t) : tr72i(t)))
+#define tr7_as_ptr(t,k)      (tr7_kind(t) == (k) ? tr7_to_ptr(t,k) : NULL)
+#define tr7_from_ptr(p,k)    tr7_make_eq(p,k)
 /*
 *****************************************************************************
 *
@@ -245,7 +251,7 @@ typedef tr7_pair_t tr7_t;
 *                 pair, or otherwise, if t isn't a pair, returns NULL
 * tr7_from_pair(p): returns the tr7_t value for the pointer p
 */
-#define tr7_is_pair(t)    (tr7_kind(t) == TR7_KIND_PAIR)
+#define tr7_is_pair(t)    tr7_is_ptr_kind(t,TR7_KIND_PAIR)
 #define tr7_to_pair(t)    ((tr7_pair_t)tr7_to_ptr(t,TR7_KIND_PAIR))
 #define tr7_as_pair(t)    ((tr7_pair_t)tr7_as_ptr(t,TR7_KIND_PAIR))
 #define tr7_from_pair(p)  tr7_from_ptr(p,TR7_KIND_PAIR)
@@ -257,10 +263,6 @@ typedef tr7_pair_t tr7_t;
 */
 #define tr7_NIL           tr7_from_pair(000)
 #define tr7_is_NIL(t)     tr7eq(t,tr7_NIL)
-#if TR7_KIND_PAIR == 0
-# undef tr7_is_pair        /* redefine tr7_is_pair to ensure that NIL is not  a pair */
-# define tr7_is_pair(t)    ((t) && (tr7_kind(t) == TR7_KIND_PAIR))
-#endif
 /*
 *****************************************************************************
 *
@@ -272,7 +274,7 @@ typedef tr7_pair_t tr7_t;
 *                 cell, or otherwise, if t isn't a cell, returns NULL
 * tr7_from_cell(p): returns the tr7_t value for the pointer p
 */
-#define tr7_is_cell(t)    (tr7_kind(t) == TR7_KIND_CELL)
+#define tr7_is_cell(t)    tr7_is_ptr_kind(t,TR7_KIND_CELL)
 #define tr7_to_cell(t)    ((tr7_cell_t)tr7_to_ptr(t,TR7_KIND_CELL))
 #define tr7_as_cell(t)    ((tr7_cell_t)tr7_as_ptr(t,TR7_KIND_CELL))
 #define tr7_from_cell(p)  tr7_from_ptr(p,TR7_KIND_CELL)
@@ -287,7 +289,7 @@ typedef tr7_pair_t tr7_t;
 *                 real, or otherwise, if t isn't a real, returns NULL
 * tr7_from_real(p): returns the tr7_t value for the pointer p
 */
-#define tr7_is_real(t)    (tr7_kind(t) == TR7_KIND_REAL)
+#define tr7_is_real(t)    tr7_is_ptr_kind(t,TR7_KIND_REAL)
 #define tr7_to_real(t)    ((tr7_real_t)tr7_to_ptr(t,TR7_KIND_REAL))
 #define tr7_as_real(t)    ((tr7_real_t)tr7_as_ptr(t,TR7_KIND_REAL))
 #define tr7_from_real(p)  tr7_from_ptr(p,TR7_KIND_REAL)
