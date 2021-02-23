@@ -178,12 +178,13 @@ union tr7_item {
 /*
 **************************************************************************
 *
-* Definition of strings and symbols
+* Definition of buffers. Buffers are used for strings, symbols
+* and bytevectors
 *
 */
-typedef struct tr7_strsym *tr7_strsym_t;
+typedef struct tr7_buffer *tr7_buffer_t;
 
-struct tr7_strsym {
+struct tr7_buffer {
    tr7_head_t head;
    char *svalue;
 };
@@ -312,8 +313,8 @@ union tr7_cell {
    /* canonical case */
    tr7_item_t _item;
 
-   /* strings and symbols */
-   struct tr7_strsym strsym;
+   /* buffer (strings, symbols) */
+   struct tr7_buffer buffer;
 
    /* port */
    struct tr7_port _port;

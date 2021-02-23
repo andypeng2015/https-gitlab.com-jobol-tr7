@@ -763,13 +763,68 @@ tr7_t tr7_memq(tr7_t x, tr7_t list)
 /*
 **************************************************************************
 *
+* Management of buffers
+*/
+
+/* copy/init a buffer of memory (TODO: adding a zero at end is not needed for
+ * true buffers) */
+static char *store_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill)
+{
+   char *q;
+
+   q = (char *) tsc->malloc(len + 1);
+   if (q == 0) {
+      tsc->no_memory = 1;
+      return tsc->strbuff;
+   }
+   if (len) {
+      if (buf != 0) {
+         memcpy(q, buf, len);
+      }
+      else {
+         memset(q, fill, len);
+      }
+   }
+   q[len] = 0;
+   return q;
+}
+
+static tr7_t create_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill, int kind)
+{
+   tr7_item_t items;
+   tr7_cell_t cell;
+   tr7_t result;
+   char *sptr;
+   int copy = fill >= 0;
+
+   result = tr7_NIL;
+   items = get_items(tsc, 2, copy);
+   if (items != NULL) {
+      cell = (tr7_cell_t) items;
+      cell->buffer.head = tr7_make_head(len, kind);
+      if (!copy)
+         sptr = (char*)buf;
+      else
+         sptr = store_buffer(tsc, buf, len, fill);
+      cell->buffer.svalue = sptr;
+      if (sptr) {
+         result = tr7_from_cell(cell);
+         push_recent_alloc(tsc, result);
+      }
+   }
+   return result;
+}
+
+/*
+**************************************************************************
+*
 * Management of strings, atoms and symbols
 */
 
-#define cell_strvalue(c)   ((c)->strsym.svalue)
-#define cell_symvalue(c)   ((c)->strsym.svalue)
-#define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->strsym.head)))
-#define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->strsym.head)))
+#define cell_strvalue(c)   ((c)->buffer.svalue)
+#define cell_symvalue(c)   ((c)->buffer.svalue)
+#define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->buffer.head)))
+#define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->buffer.head)))
 #define strvalue(p)        cell_strvalue(tr7_to_cell(p))
 #define symvalue(p)        cell_symvalue(tr7_to_cell(p))
 #define strlength(p)       cell_strlength(tr7_to_cell(p))
@@ -785,57 +840,9 @@ INLINE char *symname(tr7_t p)
    return symvalue(p);
 }
 
-/* allocate name to string area */
-static char *store_string(tr7_scheme_t tsc, int len_str, const char *str, int fill)
-{
-   char *q;
-
-   q = (char *) tsc->malloc(len_str + 1);
-   if (q == 0) {
-      tsc->no_memory = 1;
-      return tsc->strbuff;
-   }
-   if (len_str) {
-      if (str != 0) {
-         memcpy(q, str, len_str);
-      }
-      else {
-         memset(q, fill, len_str);
-      }
-   }
-   q[len_str] = 0;
-   return q;
-}
-
-static tr7_t create_strsym(tr7_scheme_t tsc, const char *str, int len, int fill, int kind)
-{
-   tr7_item_t items;
-   tr7_cell_t cell;
-   tr7_t result;
-   char *sptr;
-   int copy = fill >= 0;
-
-   result = tr7_NIL;
-   items = get_items(tsc, 2, copy);
-   if (items != NULL) {
-      cell = (tr7_cell_t) items;
-      cell->strsym.head = tr7_make_head(len, kind);
-      if (!copy)
-         sptr = (char*)str;
-      else
-         sptr = store_string(tsc, len, str, fill);
-      cell->strsym.svalue = sptr;
-      if (sptr) {
-         result = tr7_from_cell(cell);
-         push_recent_alloc(tsc, result);
-      }
-   }
-   return result;
-}
-
 tr7_t mk_counted_string_fill(tr7_scheme_t tsc, const char *str, int len, char fill)
 {
-   return create_strsym(tsc, str, len, fill, TR7_HEAD_KIND_STRING);
+   return create_buffer(tsc, str, len, fill, TR7_HEAD_KIND_STRING);
 }
 
 tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, int len)
@@ -857,7 +864,7 @@ tr7_t mk_string(tr7_scheme_t tsc, const char *str)
 /* returns the new symbol */
 static tr7_t mk_symbol(tr7_scheme_t tsc, const char *name, int copy)
 {
-   return create_strsym(tsc, name, strlen(name), -!copy, TR7_HEAD_KIND_SYMBOL);
+   return create_buffer(tsc, name, strlen(name), -!copy, TR7_HEAD_KIND_SYMBOL);
 }
 
 static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a)
@@ -2133,7 +2140,7 @@ static int file_push(tr7_scheme_t tsc, const char *fname)
 #if SHOW_ERROR_LINE
       tsc->load_stack[tsc->file_i].rep.stdio.curr_line = 0;
       if (fname)
-         tsc->load_stack[tsc->file_i].rep.stdio.filename = store_string(tsc, strlen(fname), fname, 0);
+         tsc->load_stack[tsc->file_i].rep.stdio.filename = store_buffer(tsc, fname, strlen(fname), 0);
 #endif
    }
    return fin != 0;
@@ -2177,7 +2184,7 @@ static port *port_rep_from_filename(tr7_scheme_t tsc, const char *fn, int prop)
 
 #if SHOW_ERROR_LINE
    if (fn)
-      pt->rep.stdio.filename = store_string(tsc, strlen(fn), fn, 0);
+      pt->rep.stdio.filename = store_buffer(tsc, fn, strlen(fn), 0);
 
    pt->rep.stdio.curr_line = 0;
 #endif
@@ -6308,7 +6315,7 @@ void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
 #if SHOW_ERROR_LINE
    tsc->load_stack[0].rep.stdio.curr_line = 0;
    if (fin != stdin && filename)
-      tsc->load_stack[0].rep.stdio.filename = store_string(tsc, strlen(filename), filename, 0);
+      tsc->load_stack[0].rep.stdio.filename = store_buffer(tsc, filename, strlen(filename), 0);
    else
       tsc->load_stack[0].rep.stdio.filename = NULL;
 #endif
