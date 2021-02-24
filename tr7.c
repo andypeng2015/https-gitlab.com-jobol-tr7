@@ -1037,11 +1037,6 @@ enum scheme_opcodes {
 
 #define procnum(t)       ((enum scheme_opcodes)tr7_to_proc(t))
 
-INLINE int is_proc(tr7_t t)
-{
-   return tr7_is_proc(t);
-}
-
 
 static tr7_t mk_proc(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -2871,7 +2866,7 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
    else if (is_symbol(l)) {
       p = symname(l);
    }
-   else if (is_proc(l)) {
+   else if (tr7_is_proc(l)) {
       p = tsc->strbuff;
       snprintf(p, STRBUFFSIZE, "#<%s PROCEDURE %ld>", procname(l), (long) procnum(l));
    }
@@ -4193,7 +4188,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          print_item(tsc, tsc->args);
       }
 #endif
-      if (is_proc(tsc->code)) {
+      if (tr7_is_proc(tsc->code)) {
          return s_goto(tsc, procnum(tsc->code)); /* PROCEDURE */
       }
       else if (is_foreign(tsc->code)) {
@@ -5361,7 +5356,7 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
               * (call-with-current-continuation procedure?) ==> #t
                  * in R^3 report sec. 6.9
               */
-      return s_retbool(tsc, is_proc(car(tsc->args)) || is_closure(car(tsc->args))
+      return s_retbool(tsc, tr7_is_proc(car(tsc->args)) || is_closure(car(tsc->args))
                 || is_continuation(car(tsc->args))
                 || is_foreign(car(tsc->args)));
    case OP_PAIRP:              /* pair? */
