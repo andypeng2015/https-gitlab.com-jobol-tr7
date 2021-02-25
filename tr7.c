@@ -6027,10 +6027,10 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
          else {
             ok = 1;
-            if (n && pcd->arg_tests_encoding != 0) {
+            t = pcd->arg_tests_encoding;
+            if (n && t != 0) {
                /* it is asserted that max_arity == 0 implies arg_tests_encoding == 0 */
                i = 0;
-               t = pcd->arg_tests_encoding;
                do {
                   arg = car(arglist);
                   j = (int) t[0];
