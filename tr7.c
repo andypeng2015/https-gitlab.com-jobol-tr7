@@ -1025,11 +1025,14 @@ tr7_t mk_environment(tr7_scheme_t tsc, tr7_t lower)
 *
 */
 
+#define _OP_DEF(A,B,C,D,E,OP) _X_DEF(A,B,C,D,E,OP,0)
+#define _KW_DEF(A,B,C,D,E,OP) _X_DEF(A,B,C,D,E,OP,1)
+
 /* operator code */
 enum scheme_opcodes {
-#define _OP_DEF(A,B,C,D,E,OP) OP,
+#define _X_DEF(A,B,C,D,E,OP,K) OP,
 #include "opdefines.h"
-#undef _OP_DEF
+#undef _X_DEF
    OP_MAXDEFINED
 };
 
@@ -1037,11 +1040,6 @@ enum scheme_opcodes {
 
 #define procnum(t)       ((enum scheme_opcodes)tr7_to_proc(t))
 
-
-static tr7_t mk_proc(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return tr7_from_proc((int) op);
-}
 
 static const char *procname(tr7_t x);
 
@@ -1300,9 +1298,9 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    type_record = cons3(tsc, tid, type_name, constr_flds); /* triplet (tid name fields...) */
    tsc->types = cons(tsc, type_record, tsc->types);
    tsc->recent_count = memo_recent_count;
-   environment_set(tsc, tsc->envir, constr_name, mk_closure(tsc, list2(tsc, constr_name, cons3(tsc, mk_proc(tsc, OP_TYPCON), tid, constr_name)), tsc->envir), 1);
+   environment_set(tsc, tsc->envir, constr_name, mk_closure(tsc, list2(tsc, constr_name, cons3(tsc, tr7_from_proc(OP_TYPCON), tid, constr_name)), tsc->envir), 1);
    tsc->recent_count = memo_recent_count;
-   environment_set(tsc, tsc->envir, pred_name, mk_closure(tsc, list2(tsc, pred_name, cons3(tsc, mk_proc(tsc, OP_TYPP), tid, pred_name)), tsc->envir), 1);
+   environment_set(tsc, tsc->envir, pred_name, mk_closure(tsc, list2(tsc, pred_name, cons3(tsc, tr7_from_proc(OP_TYPP), tid, pred_name)), tsc->envir), 1);
    tsc->recent_count = memo_recent_count;
 
    /* iterate over fields */
@@ -1331,7 +1329,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
       if (!is_symbol(access_name))
          goto end;
 
-      environment_set(tsc, tsc->envir, access_name, mk_closure(tsc, list2(tsc, access_name, cons4(tsc, mk_proc(tsc, OP_TYPACC), tid, tr7_from_int(idx), access_name)), tsc->envir), 1);
+      environment_set(tsc, tsc->envir, access_name, mk_closure(tsc, list2(tsc, access_name, cons4(tsc, tr7_from_proc(OP_TYPACC), tid, tr7_from_int(idx), access_name)), tsc->envir), 1);
       tsc->recent_count = memo_recent_count;
 
       /* optionaly creates the modifier */
@@ -1339,7 +1337,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
          modif_name = pairs[1]->car;
          if (!is_symbol(modif_name))
             goto end;
-         environment_set(tsc, tsc->envir, modif_name, mk_closure(tsc, list2(tsc, modif_name, cons4(tsc, mk_proc(tsc, OP_TYPMOD), tid, tr7_from_int(idx), modif_name)), tsc->envir), 1);
+         environment_set(tsc, tsc->envir, modif_name, mk_closure(tsc, list2(tsc, modif_name, cons4(tsc, tr7_from_proc(OP_TYPMOD), tid, tr7_from_int(idx), modif_name)), tsc->envir), 1);
          tsc->recent_count = memo_recent_count;
       }
       idx++;
@@ -2868,7 +2866,7 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
    }
    else if (tr7_is_proc(l)) {
       p = tsc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<%s PROCEDURE %ld>", procname(l), (long) procnum(l));
+      snprintf(p, STRBUFFSIZE, "#<%s PROCEDURE %ld>", procname(l), (long) tr7_to_proc(l));
    }
    else if (tr7_is_keyword(l)) {
       p = tsc->strbuff;
@@ -2885,7 +2883,7 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
    }
    else if (is_foreign(l)) {
       p = tsc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<FOREIGN PROCEDURE %ld>", 0L /* TODO: it was procnum(l) */ );
+      snprintf(p, STRBUFFSIZE, "#<FOREIGN PROCEDURE %ld>", 0L /* TODO: it was tr7_to_proc(l) */ );
    }
    else if (is_continuation(l)) {
       p = "#<CONTINUATION>";
@@ -4189,7 +4187,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 #endif
       if (tr7_is_proc(tsc->code)) {
-         return s_goto(tsc, procnum(tsc->code)); /* PROCEDURE */
+         return s_goto(tsc, tr7_to_proc(tsc->code)); /* PROCEDURE */
       }
       else if (is_foreign(tsc->code)) {
          /* Keep nested calls from GC'ing the arglist */
@@ -5824,11 +5822,11 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return(tsc, list2(tsc, tsc->UNQUOTESP, tsc->value));
 
    case OP_RDVEC:
-      /*tsc->code=cons(tsc,mk_proc(tsc,OP_VECTOR),tsc->value);
+      /*tsc->code=cons(tsc,tr7_from_proc(OP_VECTOR),tsc->value);
          return s_goto(tsc,OP_EVAL); Cannot be quoted */
-      /*x=cons(tsc,mk_proc(tsc,OP_VECTOR),tsc->value);
+      /*x=cons(tsc,tr7_from_proc(OP_VECTOR),tsc->value);
          return s_return(tsc,x); Cannot be part of pairs */
-      /*tsc->code=mk_proc(tsc,OP_VECTOR);
+      /*tsc->code=tr7_from_proc(OP_VECTOR);
          tsc->args=tsc->value;
          return s_goto(tsc,OP_APPLY); */
       tsc->args = tsc->value;
@@ -5938,30 +5936,38 @@ static struct {
 
 typedef struct {
    dispatch_func func;
-   char *name;
    unsigned function:1;
-   unsigned min_arity:10;
-   unsigned max_arity:10;
+   unsigned keyword:1;
+   unsigned min_arity:5;
+   unsigned max_arity:24;
    char *arg_tests_encoding;
+   char *name;
 } op_code_info;
 
-#define INF_ARG 0x3ff
+#define INF_ARG 0xffffff
 
 static op_code_info dispatch_table[] = {
-#define _OP_DEF(A,B,C,D,E,OP) {A,(B?B:#OP),(!!B),C,D,E},
+#define _X_DEF(DFUN,NAME,MIN,MAX,ARGS,OP,KEYW) \
+   {DFUN,(!!NAME && !KEYW),KEYW,MIN,MAX,ARGS,(NAME?NAME:#OP)},
 #include "opdefines.h"
-#undef _OP_DEF
+#undef _X_DEF
    { 0 }
 };
 
+static const char *opname(int index)
+{
+   const char *name = dispatch_table[index].name;
+   return name ? name : "ILLEGAL!";
+}
+
 static const char *procname(tr7_t x)
 {
-   int n = procnum(x);
-   const char *name = dispatch_table[n].name;
-   if (name == 0) {
-      name = "ILLEGAL!";
-   }
-   return name;
+   return opname((int)tr7_to_proc(x));
+}
+
+static const char *keywordname(tr7_t x)
+{
+   return opname((int)tr7_to_keyword(x));
 }
 
 static void init_procs(tr7_scheme_t tsc)
@@ -5972,70 +5978,14 @@ static void init_procs(tr7_scheme_t tsc)
    i = sizeof(dispatch_table) / sizeof(dispatch_table[0]);
    while (i) {
       i--;
-      if (dispatch_table[i].function) {
+      if (dispatch_table[i].name) {
          x = get_symbol(tsc, dispatch_table[i].name, 0);
-         y = mk_proc(tsc, i);
+         if (dispatch_table[i].keyword)
+            y = tr7_from_keyword(i);
+         else
+            y = tr7_from_proc(i);
          new_slot_in_env(tsc, x, y);
       }
-   }
-}
-
-/*****************************************************************************/
-
-struct {
-   const char *name;
-   int num;
-} keywords[] = {
-   { "and", OP_AND0 },
-   { "begin", OP_BEGIN },
-   { "case", OP_CASE0 },
-   { "cond", OP_COND0 },
-   { "cons-stream", OP_C0STREAM },
-   { "define", OP_DEF0 },
-   { "define-record-type", OP_TYPDEF },
-   { "define-syntax", OP_DEF0SYN },
-   { "delay", OP_DELAY },
-   { "guard", OP_GUARD },
-   { "if", OP_IF0 },
-   { "lambda", OP_LAMBDA },
-   { "let", OP_LET0 },
-   { "let*", OP_LET0AST },
-   { "let*-values", OP_LET0ASTVAL },
-   { "let-syntax", OP_LET0SYN },
-   { "let-values", OP_LET0VAL },
-   { "letrec", OP_LET0REC },
-   { "letrec*", OP_LET0ASTREC },
-   { "letrec-syntax", OP_LET0SYNREC },
-   { "macro", OP_MACRO0 },
-   { "or", OP_OR0 },
-   { "quote", OP_QUOTE },
-   { "set!", OP_SET0 }
-};
-
-static const char *keywordname(tr7_t x)
-{
-   int i;
-
-   i = (int) (sizeof keywords / sizeof *keywords);
-   while (i) {
-      i--;
-      if (keywords[i].num == tr7_to_keyword(x))
-         return keywords[i].name;
-   }
-   return "ILLEGAL!";
-}
-
-static void init_keywords(tr7_scheme_t tsc)
-{
-   int i;
-   tr7_t x, y;
-
-   i = (int) (sizeof keywords / sizeof *keywords);
-   while (i) {
-      i--;
-      x = get_symbol(tsc, keywords[i].name, 0);
-      y = tr7_from_keyword(keywords[i].num);
-      new_slot_in_env(tsc, x, y);
    }
 }
 
@@ -6190,7 +6140,6 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->ELSE = x = get_symbol(tsc, "else", 0);
    new_slot_in_env(tsc, x, tr7_TRUE);    /* should really else be #t ? */
 
-   init_keywords(tsc);
    init_procs(tsc);
 
    /* initialization of global pointers to special symbols */
