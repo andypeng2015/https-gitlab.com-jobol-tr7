@@ -431,7 +431,7 @@ TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
 void scheme_set_external_data(tr7_scheme_t tsc, void *p);
 TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
 
-extern tr7_t cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
+extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
 extern tr7_t mk_integer(tr7_scheme_t tsc, long num);
 extern tr7_t mk_real(tr7_scheme_t tsc, double num);
 extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy);
