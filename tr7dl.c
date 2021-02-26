@@ -102,28 +102,24 @@ tr7_t scm_load_ext(tr7_scheme_t tsc, tr7_t args)
    HMODULE dll_handle;
    void (*module_init)(tr7_scheme_t tsc);
 
-   if (!tr7_is_NIL(args) && is_string((first_arg = pair_car(args)))) {
-      name = string_value(first_arg);
-      make_filename(name, filename);
-      make_init_fn(name, init_fn);
-      dll_handle = dl_attach(filename);
-      if (dll_handle == 0) {
-         retval = tr7_FALSE;
-      }
-      else {
-         module_init = (void (*)(tr7_scheme_t )) dl_proc(dll_handle, init_fn);
-         if (module_init != 0) {
-            (*module_init) (tsc);
-            retval = tr7_TRUE;
+   retval = tr7_FALSE;
+   if (tr7_is_pair(args)) {
+      first_arg = pair_car(args);
+      if (tr7_is_string(first_arg)) {
+         name = tr7_string_value(first_arg);
+         make_filename(name, filename);
+         make_init_fn(name, init_fn);
+         dll_handle = dl_attach(filename);
+         if (dll_handle != 0) {
+            module_init = (void (*)(tr7_scheme_t )) dl_proc(dll_handle, init_fn);
+            if (module_init == 0)
+               dl_detach(dll_handle);
+            else {
+               (*module_init) (tsc);
+               retval = tr7_TRUE;
+            }
          }
-         else {
-            dl_detach(dll_handle);
-            retval = tr7_FALSE;
-         }
       }
-   }
-   else {
-      retval = tr7_FALSE;
    }
 
    return (retval);

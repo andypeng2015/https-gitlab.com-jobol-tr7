@@ -411,10 +411,11 @@ struct tr7_config
 };
 
 typedef struct tr7_scheme *tr7_scheme_t;
+typedef tr7_t(*foreign_func) (tr7_scheme_t , tr7_t);
 
-TR7_EXPORT void tr7_config_init_default(tr7_config_t *config);
+TR7_EXPORT void         tr7_config_init_default(tr7_config_t *config);
 TR7_EXPORT tr7_scheme_t tr7_scheme_create(tr7_config_t *config);
-TR7_EXPORT void tr7_scheme_destroy(tr7_scheme_t tsc);
+TR7_EXPORT void         tr7_scheme_destroy(tr7_scheme_t tsc);
 
 
 void scheme_set_input_port_file(tr7_scheme_t tsc, FILE * fin);
@@ -429,8 +430,6 @@ TR7_EXPORT tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args);
 TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
 void scheme_set_external_data(tr7_scheme_t tsc, void *p);
 TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
-
-typedef tr7_t(*foreign_func) (tr7_scheme_t , tr7_t);
 
 extern tr7_t cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
 extern tr7_t mk_integer(tr7_scheme_t tsc, long num);

@@ -179,6 +179,17 @@ union tr7_item {
 /*
 **************************************************************************
 *
+* Macros for cell operations
+*/
+#define tr7_cell_head(c)       ((c)->head)
+#define tr7_cell_kind(c)       tr7_head_kind(tr7_cell_head(c))
+
+#define tr7_is_cell_kind(tr7,type) \
+            (tr7_is_cell(tr7) && (tr7_cell_kind(tr7_to_cell(tr7)) == type))
+
+/*
+**************************************************************************
+*
 * Definition of buffers. Buffers are used for strings, symbols
 * and bytevectors
 *
@@ -187,8 +198,14 @@ typedef struct tr7_buffer *tr7_buffer_t;
 
 struct tr7_buffer {
    tr7_head_t head;
-   char *svalue;
+   char *value;
 };
+
+#define tr7_to_buffer(t)     ((tr7_buffer_t)tr7_to_cell(t))
+
+#define tr7_is_string(t)     tr7_is_cell_kind((t), TR7_HEAD_KIND_STRING)
+#define tr7_to_string(t)     tr7_to_buffer(t)
+#define tr7_string_value(t)  (tr7_to_string(t)->value)
 
 /*
 **************************************************************************
@@ -360,14 +377,8 @@ union tr7_cell {
 /*
 **************************************************************************
 *
-* Macros for cell operations
+* 
 */
-#define tr7_cell_head(c)       ((c)->head)
-#define tr7_cell_kind(c)       tr7_head_kind(tr7_cell_head(c))
-
-#define tr7_is_cell_kind(tr7,type) \
-            (tr7_is_cell(tr7) && (tr7_cell_kind(tr7_to_cell(tr7)) == type))
-
 #define     is_closure(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_CLOSURE)
 #define     is_continuation(t) tr7_is_cell_kind((t), TR7_HEAD_KIND_CONTINUATION)
 #define     is_environment(t)  tr7_is_cell_kind((t), TR7_HEAD_KIND_ENVIRONMENT)
@@ -376,7 +387,6 @@ union tr7_cell {
 #define     is_port(t)         tr7_is_cell_kind((t), TR7_HEAD_KIND_PORT)
 #define     is_promise(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_PROMISE)
 #define     is_record(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_RECORD)
-#define     is_string(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_STRING)
 #define     is_symbol(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_SYMBOL)
 #define     is_transform(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_TRANSFORM)
 #define     is_vector(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_VECTOR)
@@ -511,8 +521,7 @@ struct tr7_scheme {
 *
 * Definition of cell headers
 */
-//int is_string(tr7_t p);
-char *string_value(tr7_t p);
+
 int is_number(tr7_t p);
 num nvalue(tr7_t p);
 long ivalue(tr7_t p);

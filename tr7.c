@@ -806,7 +806,7 @@ static tr7_t create_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill,
          sptr = (char*)buf;
       else
          sptr = store_buffer(tsc, buf, len, fill);
-      cell->buffer.svalue = sptr;
+      cell->buffer.value = sptr;
       if (sptr) {
          result = tr7_from_cell(cell);
          push_recent_alloc(tsc, result);
@@ -821,19 +821,14 @@ static tr7_t create_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill,
 * Management of strings, atoms and symbols
 */
 
-#define cell_strvalue(c)   ((c)->buffer.svalue)
-#define cell_symvalue(c)   ((c)->buffer.svalue)
+#define cell_strvalue(c)   ((c)->buffer.value)
+#define cell_symvalue(c)   ((c)->buffer.value)
 #define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->buffer.head)))
 #define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->buffer.head)))
 #define strvalue(p)        cell_strvalue(tr7_to_cell(p))
 #define symvalue(p)        cell_symvalue(tr7_to_cell(p))
 #define strlength(p)       cell_strlength(tr7_to_cell(p))
 #define symlength(p)       cell_symlength(tr7_to_cell(p))
-
-INLINE char *string_value(tr7_t p)
-{
-   return strvalue(p);
-}
 
 INLINE char *symname(tr7_t p)
 {
@@ -2805,7 +2800,7 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
          }
       }
    }
-   else if (is_string(l)) {
+   else if (tr7_is_string(l)) {
       if (!f) {
          p = strvalue(l);
       }
@@ -3096,8 +3091,8 @@ int eqv(tr7_t a, tr7_t b)
    if (tr7eq(a, b))
       return 1;
 
-   if (is_string(a)) {
-      if (is_string(b))
+   if (tr7_is_string(a)) {
+      if (tr7_is_string(b))
          return (strvalue(a) == strvalue(b));
    }
    else if (is_number(a)) {
@@ -3112,8 +3107,8 @@ int equal(tr7_t a, tr7_t b)
    if (tr7eq(a, b))
       return 1;
 
-   if (is_string(a)) {
-      if (is_string(b))
+   if (tr7_is_string(a)) {
+      if (tr7_is_string(b))
          return !strcmp(strvalue(a), strvalue(b));
    }
    else if (is_number(a)) {
@@ -5126,7 +5121,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (pf < 0) {
             return Error_1(tsc, "atom->string: bad base:", cadr(tsc->args));
          }
-         else if (is_number(x) || tr7_is_char(x) || is_string(x)
+         else if (is_number(x) || tr7_is_char(x) || tr7_is_string(x)
                   || is_symbol(x)) {
             char *p;
             int len;
@@ -5378,7 +5373,7 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
                 || is_continuation(car(tsc->args))
                 || is_foreign(car(tsc->args)));
    case OP_STRINGP:            /* string? */
-      return s_retbool(tsc, is_string(car(tsc->args)));
+      return s_retbool(tsc, tr7_is_string(car(tsc->args)));
    case OP_SYMBOLP:            /* symbol? */
       return s_retbool(tsc, is_symbol(car(tsc->args)));
    case OP_VECTORP:            /* vector? */
@@ -5458,7 +5453,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_ERR0:               /* error */
       tsc->retcode = -1;
-      if (!is_string(car(tsc->args))) {
+      if (!tr7_is_string(car(tsc->args))) {
          tsc->args = cons(tsc, mk_string(tsc, " -- "), tsc->args);
          setimmutable(car(tsc->args));
       }
@@ -5900,7 +5895,7 @@ typedef int (*dispatch_func)(tr7_scheme_t , enum scheme_opcodes);
 
 typedef int (*test_predicate)(tr7_t);
 static int _is_any(tr7_t p) { return 1; }
-static int _is_string(tr7_t p) { return is_string(p); }
+static int _is_string(tr7_t p) { return tr7_is_string(p); }
 static int _is_symbol(tr7_t p) { return is_symbol(p); }
 static int _is_port(tr7_t p) { return is_port(p); }
 static int _is_environment(tr7_t p) { return is_environment(p); }
