@@ -4780,15 +4780,126 @@ static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
-static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
+static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x;
    num v;
 #if USE_MATH
    double dd;
 #endif
+   int (*comp_func)(num, num) = 0;
 
    switch (op) {
+   case OP_ADD:                /* + */
+      INIT_INUM(v, 0);
+      for (x = tsc->args; !tr7_is_NIL(x); x = cdr(x)) {
+         v = num_add(v, nvalue(car(x)));
+      }
+      return s_return(tsc, mk_number(tsc, v));
+
+   case OP_SUB:                /* - */
+      if (tr7_is_NIL(cdr(tsc->args))) {
+         x = tsc->args;
+         INIT_INUM(v, 0);
+      }
+      else {
+         x = cdr(tsc->args);
+         v = nvalue(car(tsc->args));
+      }
+      for (; !tr7_is_NIL(x); x = cdr(x)) {
+         v = num_sub(v, nvalue(car(x)));
+      }
+      return s_return(tsc, mk_number(tsc, v));
+
+   case OP_MUL:                /* * */
+      INIT_INUM(v, 1);
+      for (x = tsc->args; !tr7_is_NIL(x); x = cdr(x)) {
+         v = num_mul(v, nvalue(car(x)));
+      }
+      return s_return(tsc, mk_number(tsc, v));
+
+   case OP_DIV:                /* / */
+      if (tr7_is_NIL(cdr(tsc->args))) {
+         x = tsc->args;
+         INIT_INUM(v, 1);
+      }
+      else {
+         x = cdr(tsc->args);
+         v = nvalue(car(tsc->args));
+      }
+      for (; !tr7_is_NIL(x); x = cdr(x)) {
+         if (!is_zero_double(rvalue(car(x))))
+            v = num_div(v, nvalue(car(x)));
+         else {
+            return Error_0(tsc, "/: division by zero");
+         }
+      }
+      return s_return(tsc, mk_number(tsc, v));
+
+   case OP_INTDIV:             /* quotient */
+      if (tr7_is_NIL(cdr(tsc->args))) {
+         x = tsc->args;
+         INIT_INUM(v, 1);
+      }
+      else {
+         x = cdr(tsc->args);
+         v = nvalue(car(tsc->args));
+      }
+      for (; !tr7_is_NIL(x); x = cdr(x)) {
+         if (ivalue(car(x)) != 0)
+            v = num_intdiv(v, nvalue(car(x)));
+         else {
+            return Error_0(tsc, "quotient: division by zero");
+         }
+      }
+      return s_return(tsc, mk_number(tsc, v));
+
+   case OP_REM:                /* remainder */
+      v = nvalue(car(tsc->args));
+      if (ivalue(cadr(tsc->args)) != 0)
+         v = num_rem(v, nvalue(cadr(tsc->args)));
+      else {
+         return Error_0(tsc, "remainder: division by zero");
+      }
+      return s_return(tsc, mk_number(tsc, v));
+
+   case OP_MOD:                /* modulo */
+      v = nvalue(car(tsc->args));
+      if (ivalue(cadr(tsc->args)) != 0)
+         v = num_mod(v, nvalue(cadr(tsc->args)));
+      else {
+         return Error_0(tsc, "modulo: division by zero");
+      }
+      return s_return(tsc, mk_number(tsc, v));
+
+   case OP_NUMEQ:              /* = */
+      comp_func = num_eq;
+      goto compare;
+   case OP_LESS:               /* < */
+      comp_func = num_lt;
+      goto compare;
+   case OP_GRE:                /* > */
+      comp_func = num_gt;
+      goto compare;
+   case OP_LEQ:                /* <= */
+      comp_func = num_le;
+      goto compare;
+   case OP_GEQ:                /* >= */
+      comp_func = num_ge;
+      goto compare;
+    compare:
+      x = tsc->args;
+      v = nvalue(car(x));
+      x = cdr(x);
+
+      for (; !tr7_is_NIL(x); x = cdr(x)) {
+         if (!comp_func(v, nvalue(car(x)))) {
+            return s_retbool(tsc, 0);
+         }
+         v = nvalue(car(x));
+      }
+      return s_retbool(tsc, 1);
+
 #if USE_MATH
    case OP_INEX2EX:            /* inexact->exact */
       x = car(tsc->args);
@@ -4902,88 +5013,17 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return(tsc, mk_real(tsc, round_per_R5RS(rvalue(x))));
 #endif
 
-   case OP_ADD:                /* + */
-      INIT_INUM(v, 0);
-      for (x = tsc->args; !tr7_is_NIL(x); x = cdr(x)) {
-         v = num_add(v, nvalue(car(x)));
-      }
-      return s_return(tsc, mk_number(tsc, v));
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
 
-   case OP_MUL:                /* * */
-      INIT_INUM(v, 1);
-      for (x = tsc->args; !tr7_is_NIL(x); x = cdr(x)) {
-         v = num_mul(v, nvalue(car(x)));
-      }
-      return s_return(tsc, mk_number(tsc, v));
+static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x;
 
-   case OP_SUB:                /* - */
-      if (tr7_is_NIL(cdr(tsc->args))) {
-         x = tsc->args;
-         INIT_INUM(v, 0);
-      }
-      else {
-         x = cdr(tsc->args);
-         v = nvalue(car(tsc->args));
-      }
-      for (; !tr7_is_NIL(x); x = cdr(x)) {
-         v = num_sub(v, nvalue(car(x)));
-      }
-      return s_return(tsc, mk_number(tsc, v));
-
-   case OP_DIV:                /* / */
-      if (tr7_is_NIL(cdr(tsc->args))) {
-         x = tsc->args;
-         INIT_INUM(v, 1);
-      }
-      else {
-         x = cdr(tsc->args);
-         v = nvalue(car(tsc->args));
-      }
-      for (; !tr7_is_NIL(x); x = cdr(x)) {
-         if (!is_zero_double(rvalue(car(x))))
-            v = num_div(v, nvalue(car(x)));
-         else {
-            return Error_0(tsc, "/: division by zero");
-         }
-      }
-      return s_return(tsc, mk_number(tsc, v));
-
-   case OP_INTDIV:             /* quotient */
-      if (tr7_is_NIL(cdr(tsc->args))) {
-         x = tsc->args;
-         INIT_INUM(v, 1);
-      }
-      else {
-         x = cdr(tsc->args);
-         v = nvalue(car(tsc->args));
-      }
-      for (; !tr7_is_NIL(x); x = cdr(x)) {
-         if (ivalue(car(x)) != 0)
-            v = num_intdiv(v, nvalue(car(x)));
-         else {
-            return Error_0(tsc, "quotient: division by zero");
-         }
-      }
-      return s_return(tsc, mk_number(tsc, v));
-
-   case OP_REM:                /* remainder */
-      v = nvalue(car(tsc->args));
-      if (ivalue(cadr(tsc->args)) != 0)
-         v = num_rem(v, nvalue(cadr(tsc->args)));
-      else {
-         return Error_0(tsc, "remainder: division by zero");
-      }
-      return s_return(tsc, mk_number(tsc, v));
-
-   case OP_MOD:                /* modulo */
-      v = nvalue(car(tsc->args));
-      if (ivalue(cadr(tsc->args)) != 0)
-         v = num_mod(v, nvalue(cadr(tsc->args)));
-      else {
-         return Error_0(tsc, "modulo: division by zero");
-      }
-      return s_return(tsc, mk_number(tsc, v));
-
+   switch (op) {
    case OP_CAR:                /* car */
       return s_return(tsc, caar(tsc->args));
 
@@ -5310,43 +5350,11 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x;
-   num v;
-   int (*comp_func)(num, num) = 0;
-
    switch (op) {
    case OP_NOT:                /* not */
       return s_retbool(tsc, is_as_false(car(tsc->args)));
    case OP_EOFOBJ:             /* eof-object */
       return s_return(tsc, tr7_EOF);
-   case OP_NUMEQ:              /* = */
-      comp_func = num_eq;
-      goto compare;
-   case OP_LESS:               /* < */
-      comp_func = num_lt;
-      goto compare;
-   case OP_GRE:                /* > */
-      comp_func = num_gt;
-      goto compare;
-   case OP_LEQ:                /* <= */
-      comp_func = num_le;
-      goto compare;
-   case OP_GEQ:                /* >= */
-      comp_func = num_ge;
-      goto compare;
-    compare:
-      x = tsc->args;
-      v = nvalue(car(x));
-      x = cdr(x);
-
-      for (; !tr7_is_NIL(x); x = cdr(x)) {
-         if (!comp_func(v, nvalue(car(x)))) {
-            return s_retbool(tsc, 0);
-         }
-         v = nvalue(car(x));
-      }
-      return s_retbool(tsc, 1);
-
    case OP_BOOLP:              /* boolean? */
       return s_retbool(tsc, tr7_is_boolean(car(tsc->args)));
    case OP_BYTEVECP:           /* bytevector? */
