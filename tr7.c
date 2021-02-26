@@ -5285,14 +5285,8 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
    switch (op) {
    case OP_NOT:                /* not */
       return s_retbool(tsc, is_as_false(car(tsc->args)));
-   case OP_BOOLP:              /* boolean? */
-      return s_retbool(tsc, tr7_is_boolean(car(tsc->args)));
-   case OP_EOFOBJP:            /* eof-object? */
-      return s_retbool(tsc, tr7_is_EOF(car(tsc->args)));
    case OP_EOFOBJ:             /* eof-object */
       return s_return(tsc, tr7_EOF);
-   case OP_NULLP:              /* null? */
-      return s_retbool(tsc, tr7_is_NIL(car(tsc->args)));
    case OP_NUMEQ:              /* = */
       comp_func = num_eq;
       goto compare;
@@ -5320,18 +5314,52 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
          v = nvalue(car(x));
       }
       return s_retbool(tsc, 1);
-   case OP_SYMBOLP:            /* symbol? */
-      return s_retbool(tsc, is_symbol(car(tsc->args)));
+
+   case OP_BOOLP:              /* boolean? */
+      return s_retbool(tsc, tr7_is_boolean(car(tsc->args)));
+   case OP_BYTEVECP:           /* bytevector? */
+      return s_retbool(tsc, tr7_is_bytevector(car(tsc->args)));
+   case OP_CHARP:              /* char? */
+      return s_retbool(tsc, tr7_is_char(car(tsc->args)));
+   case OP_EOFOBJP:            /* eof-object? */
+      return s_retbool(tsc, tr7_is_EOF(car(tsc->args)));
+   case OP_NULLP:              /* null? */
+      return s_retbool(tsc, tr7_is_NIL(car(tsc->args)));
    case OP_NUMBERP:            /* number? */
       return s_retbool(tsc, is_number(car(tsc->args)));
+   case OP_PAIRP:              /* pair? */
+      return s_retbool(tsc, tr7_is_pair(car(tsc->args)));
+   case OP_PORTP:              /* port? */
+      return s_retbool(tsc, is_port(car(tsc->args)));
+   case OP_PROCP:              /* procedure? */
+     /*--
+              * continuation should be procedure by the example
+              * (call-with-current-continuation procedure?) ==> #t
+                 * in R^3 report sec. 6.9
+              */
+      return s_retbool(tsc, tr7_is_proc(car(tsc->args)) || is_closure(car(tsc->args))
+                || is_continuation(car(tsc->args))
+                || is_foreign(car(tsc->args)));
    case OP_STRINGP:            /* string? */
       return s_retbool(tsc, is_string(car(tsc->args)));
+   case OP_SYMBOLP:            /* symbol? */
+      return s_retbool(tsc, is_symbol(car(tsc->args)));
+   case OP_VECTORP:            /* vector? */
+      return s_retbool(tsc, is_vector(car(tsc->args)));
+
    case OP_INTEGERP:           /* integer? */
       return s_retbool(tsc, is_integer(car(tsc->args)));
    case OP_REALP:              /* real? */
       return s_retbool(tsc, is_number(car(tsc->args)));      /* All numbers are real */
-   case OP_CHARP:              /* char? */
-      return s_retbool(tsc, tr7_is_char(car(tsc->args)));
+   case OP_INPORTP:            /* input-port? */
+      return s_retbool(tsc, is_inport(car(tsc->args)));
+   case OP_OUTPORTP:           /* output-port? */
+      return s_retbool(tsc, is_outport(car(tsc->args)));
+   case OP_LISTP:              /* list? */
+      return s_retbool(tsc, list_length(car(tsc->args)) >= 0);
+   case OP_ENVP:               /* environment? */
+      return s_retbool(tsc, is_environment(car(tsc->args)));
+
    case OP_CHARAP:             /* char-alphabetic? */
       return s_retbool(tsc, Cisalpha((int)tr7_to_char(car(tsc->args))));
    case OP_CHARNP:             /* char-numeric? */
@@ -5342,30 +5370,7 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, Cisupper((int)tr7_to_char(car(tsc->args))));
    case OP_CHARLP:             /* char-lower-case? */
       return s_retbool(tsc, Cislower((int)tr7_to_char(car(tsc->args))));
-   case OP_PORTP:              /* port? */
-      return s_retbool(tsc, is_port(car(tsc->args)));
-   case OP_INPORTP:            /* input-port? */
-      return s_retbool(tsc, is_inport(car(tsc->args)));
-   case OP_OUTPORTP:           /* output-port? */
-      return s_retbool(tsc, is_outport(car(tsc->args)));
-   case OP_PROCP:              /* procedure? */
-     /*--
-              * continuation should be procedure by the example
-              * (call-with-current-continuation procedure?) ==> #t
-                 * in R^3 report sec. 6.9
-              */
-      return s_retbool(tsc, tr7_is_proc(car(tsc->args)) || is_closure(car(tsc->args))
-                || is_continuation(car(tsc->args))
-                || is_foreign(car(tsc->args)));
-   case OP_PAIRP:              /* pair? */
-      return s_retbool(tsc, tr7_is_pair(car(tsc->args)));
-   case OP_LISTP:              /* list? */
-      return s_retbool(tsc, list_length(car(tsc->args)) >= 0);
 
-   case OP_ENVP:               /* environment? */
-      return s_retbool(tsc, is_environment(car(tsc->args)));
-   case OP_VECTORP:            /* vector? */
-      return s_retbool(tsc, is_vector(car(tsc->args)));
    case OP_EQ:                 /* eq? */
       return s_retbool(tsc, tr7eq(car(tsc->args), cadr(tsc->args)));
    case OP_EQV:                /* eqv? */

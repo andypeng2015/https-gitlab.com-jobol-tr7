@@ -368,19 +368,19 @@ union tr7_cell {
 #define tr7_is_cell_kind(tr7,type) \
             (tr7_is_cell(tr7) && (tr7_cell_kind(tr7_to_cell(tr7)) == type))
 
-#define is_closure(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_CLOSURE)
-#define is_continuation(t) tr7_is_cell_kind((t), TR7_HEAD_KIND_CONTINUATION)
-#define is_environment(t)  tr7_is_cell_kind((t), TR7_HEAD_KIND_ENVIRONMENT)
-#define is_foreign(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_FOREIGN)
-#define is_macro(t)        tr7_is_cell_kind((t), TR7_HEAD_KIND_MACRO)
-#define is_port(t)         tr7_is_cell_kind((t), TR7_HEAD_KIND_PORT)
-#define is_promise(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_PROMISE)
-#define is_record(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_RECORD)
-#define is_string(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_STRING)
-#define is_symbol(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_SYMBOL)
-#define is_transform(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_TRANSFORM)
-#define is_vector(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_VECTOR)
-#define is_bytevector(t)   tr7_is_cell_kind((t), TR7_HEAD_KIND_BYTEVECTOR)
+#define     is_closure(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_CLOSURE)
+#define     is_continuation(t) tr7_is_cell_kind((t), TR7_HEAD_KIND_CONTINUATION)
+#define     is_environment(t)  tr7_is_cell_kind((t), TR7_HEAD_KIND_ENVIRONMENT)
+#define     is_foreign(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_FOREIGN)
+#define     is_macro(t)        tr7_is_cell_kind((t), TR7_HEAD_KIND_MACRO)
+#define     is_port(t)         tr7_is_cell_kind((t), TR7_HEAD_KIND_PORT)
+#define     is_promise(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_PROMISE)
+#define     is_record(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_RECORD)
+#define     is_string(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_STRING)
+#define     is_symbol(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_SYMBOL)
+#define     is_transform(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_TRANSFORM)
+#define     is_vector(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_VECTOR)
+#define tr7_is_bytevector(t)   tr7_is_cell_kind((t), TR7_HEAD_KIND_BYTEVECTOR)
 
 
 
