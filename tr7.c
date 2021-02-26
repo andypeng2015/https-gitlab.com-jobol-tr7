@@ -4530,10 +4530,6 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
       }
 
-   case OP_DELAY:              /* delay */
-      x = mk_promise(tsc, tsc->code, tsc->envir);
-      return s_return(tsc, x);
-
    case OP_AND0:               /* and */
       if (tr7_is_NIL(tsc->code)) {
          return s_return(tsc, tr7_TRUE);
@@ -4741,6 +4737,47 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       zz = car(zz);
        recorditem(z, tr7_to_int(y)) = zz;
       return s_return(tsc, zz);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x;
+   switch (op) {
+   case OP_DELAY:              /* delay */
+      x = mk_promise(tsc, tsc->code, tsc->envir);
+      return s_return(tsc, x);
+   case OP_PROMISEP:           /* promise? */
+      return s_retbool(tsc, is_promise(car(tsc->args)));
+
+   case OP_FORCE:              /* force */
+      x = car(tsc->args);
+      if (is_promise(x)) {
+         if (promise_has_value(x))
+            x = promise_value(x);
+         else {
+            s_save(tsc, OP_SAVE_FORCED, tr7_NIL, x);
+            tsc->envir = promise_env(x);
+            tsc->code = promise_code(x);
+            new_frame_in_env(tsc);
+            tsc->args = tr7_NIL;
+            return s_goto(tsc, OP_BEGIN);
+         }
+      }
+      return s_return(tsc, x);
+
+   case OP_SAVE_FORCED:        /* Save forced value replacing promise */
+      promise_set_value(tsc->code, tsc->value);
+      return s_return(tsc, tsc->value);
+
+   case OP_MKPROMISE:
+      x = car(tsc->args);
+      return s_return(tsc, mk_promise_value(tsc, x));
+
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -5387,33 +5424,6 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x, y, z;
 
    switch (op) {
-   case OP_PROMISEP:           /* promise? */
-      return s_retbool(tsc, is_promise(car(tsc->args)));
-
-   case OP_FORCE:              /* force */
-      x = car(tsc->args);
-      if (is_promise(x)) {
-         if (promise_has_value(x))
-            x = promise_value(x);
-         else {
-            s_save(tsc, OP_SAVE_FORCED, tr7_NIL, x);
-            tsc->envir = promise_env(x);
-            tsc->code = promise_code(x);
-            new_frame_in_env(tsc);
-            tsc->args = tr7_NIL;
-            return s_goto(tsc, OP_BEGIN);
-         }
-      }
-      return s_return(tsc, x);
-
-   case OP_SAVE_FORCED:        /* Save forced value replacing promise */
-      promise_set_value(tsc->code, tsc->value);
-      return s_return(tsc, tsc->value);
-
-   case OP_MKPROMISE:
-      x = car(tsc->args);
-      return s_return(tsc, mk_promise_value(tsc, x));
-
    case OP_WRITE:              /* write */
    case OP_DISPLAY:            /* display */
    case OP_WRITE_CHAR:         /* write-char */

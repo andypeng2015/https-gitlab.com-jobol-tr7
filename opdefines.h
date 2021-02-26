@@ -40,7 +40,6 @@
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_LET1AST)
     _KW_DEF(opexe_0, "cond", 0, 0, 0, OP_COND0)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_COND1)
-    _KW_DEF(opexe_0, "delay", 0, 0, 0, OP_DELAY)
     _KW_DEF(opexe_0, "and", 0, 0, 0, OP_AND0)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_AND1)
     _KW_DEF(opexe_0, "or", 0, 0, 0, OP_OR0)
@@ -142,7 +141,6 @@
     _OP_DEF(opexe_3, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)
     _OP_DEF(opexe_3, "list?", 1, 1, TST_ANY, OP_LISTP)
     _OP_DEF(opexe_3, "environment?", 1, 1, TST_ANY, OP_ENVP)
-    _OP_DEF(opexe_4, "promise?", 1, 1, TST_ANY, OP_PROMISEP)
 
     _OP_DEF(opexe_3, "char-alphabetic?", 1, 1, TST_CHAR, OP_CHARAP)
     _OP_DEF(opexe_3, "char-numeric?", 1, 1, TST_CHAR, OP_CHARNP)
@@ -151,10 +149,14 @@
     _OP_DEF(opexe_3, "char-lower-case?", 1, 1, TST_CHAR, OP_CHARLP)
     _OP_DEF(opexe_3, "eq?", 2, 2, TST_ANY, OP_EQ)
     _OP_DEF(opexe_3, "eqv?", 2, 2, TST_ANY, OP_EQV)
-    _OP_DEF(opexe_4, "force", 1, 1, TST_ANY, OP_FORCE)
-/*    _OP_DEF(opexe_4, "delay-force", 1, 1, TST_ANY, OP_DELAYFORCE) */
-    _OP_DEF(opexe_4, 0, 0, 0, 0, OP_SAVE_FORCED)
-    _OP_DEF(opexe_4, "make-promise", 1, 1, TST_ANY, OP_MKPROMISE)
+
+    _KW_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)
+    _OP_DEF(opexe_lazy, "promise?", 1, 1, TST_ANY, OP_PROMISEP)
+    _OP_DEF(opexe_lazy, "force", 1, 1, TST_ANY, OP_FORCE)
+/*    _OP_DEF(opexe_lazy, "delay-force", 1, 1, TST_ANY, OP_DELAYFORCE) */
+    _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_SAVE_FORCED)
+    _OP_DEF(opexe_lazy, "make-promise", 1, 1, TST_ANY, OP_MKPROMISE)
+
     _OP_DEF(opexe_4, "write", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE)
     _OP_DEF(opexe_4, "write-char", 1, 2, TST_CHAR TST_OUTPORT, OP_WRITE_CHAR)
     _OP_DEF(opexe_4, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
