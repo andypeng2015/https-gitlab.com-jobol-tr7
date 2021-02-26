@@ -234,6 +234,13 @@ static const char *keywordname(tr7_t x);
 *
 */
 
+typedef struct num_ {
+   char is_fixnum;
+   union {
+      long ivalue;
+      double rvalue;
+   } value;
+} num;
 
 #if USE_MATH
 static double round_per_R5RS(double x);

@@ -1,3 +1,4 @@
+/*================= opexe 0 ====================*/
     _OP_DEF(opexe_0, "load", 1, 1, TST_STRING, OP_LOAD)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T1LVL)
@@ -62,6 +63,7 @@
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_TYPACC)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_TYPMOD)
 
+/*================= opexe num ====================*/
     _OP_DEF(opexe_num, "+", 0, INF_ARG, TST_NUMBER, OP_ADD)
     _OP_DEF(opexe_num, "-", 1, INF_ARG, TST_NUMBER, OP_SUB)
     _OP_DEF(opexe_num, "*", 0, INF_ARG, TST_NUMBER, OP_MUL)
@@ -92,6 +94,7 @@
     _OP_DEF(opexe_num, "round", 1, 1, TST_NUMBER, OP_ROUND)
 #endif
 
+/*================= opexe 2 ====================*/
     _OP_DEF(opexe_2, "car", 1, 1, TST_PAIR, OP_CAR)
     _OP_DEF(opexe_2, "cdr", 1, 1, TST_PAIR, OP_CDR)
     _OP_DEF(opexe_2, "caar", 1, 1, TST_PAIR, OP_CAAR)
@@ -145,14 +148,16 @@
     _OP_DEF(opexe_3, "list?", 1, 1, TST_ANY, OP_LISTP)
     _OP_DEF(opexe_3, "environment?", 1, 1, TST_ANY, OP_ENVP)
 
+    _OP_DEF(opexe_3, "eq?", 2, 2, TST_ANY, OP_EQ)
+    _OP_DEF(opexe_3, "eqv?", 2, 2, TST_ANY, OP_EQV)
+
     _OP_DEF(opexe_3, "char-alphabetic?", 1, 1, TST_CHAR, OP_CHARAP)
     _OP_DEF(opexe_3, "char-numeric?", 1, 1, TST_CHAR, OP_CHARNP)
     _OP_DEF(opexe_3, "char-whitespace?", 1, 1, TST_CHAR, OP_CHARWP)
     _OP_DEF(opexe_3, "char-upper-case?", 1, 1, TST_CHAR, OP_CHARUP)
     _OP_DEF(opexe_3, "char-lower-case?", 1, 1, TST_CHAR, OP_CHARLP)
-    _OP_DEF(opexe_3, "eq?", 2, 2, TST_ANY, OP_EQ)
-    _OP_DEF(opexe_3, "eqv?", 2, 2, TST_ANY, OP_EQV)
 
+/*================= opexe lazy ====================*/
     _KW_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)
     _OP_DEF(opexe_lazy, "promise?", 1, 1, TST_ANY, OP_PROMISEP)
     _OP_DEF(opexe_lazy, "force", 1, 1, TST_ANY, OP_FORCE)
@@ -160,6 +165,7 @@
     _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_SAVE_FORCED)
     _OP_DEF(opexe_lazy, "make-promise", 1, 1, TST_ANY, OP_MKPROMISE)
 
+/*================= opexe 4 ====================*/
     _OP_DEF(opexe_4, "write", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE)
     _OP_DEF(opexe_4, "write-char", 1, 2, TST_CHAR TST_OUTPORT, OP_WRITE_CHAR)
     _OP_DEF(opexe_4, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
