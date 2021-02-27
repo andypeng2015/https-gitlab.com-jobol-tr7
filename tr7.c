@@ -213,6 +213,18 @@ static void get_control_name(char *buf, size_t size, int c)
 **************************************************************************
 *
 */
+extern char **environ;
+static char **memo_argv = NULL;
+
+void tr7_set_argv(char **argv)
+{
+   memo_argv = argv;
+}
+
+/*
+**************************************************************************
+*
+*/
 
 
 #define NRITEMSIZE(size)   (((size) + sizeof(union tr7_item) - 1) / sizeof(union tr7_item))
@@ -5906,6 +5918,80 @@ static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z;
+   char *str, **argv;
+   int rc;
+
+   switch (op) {
+
+   case OP_CMDLINE:     /* command-line */
+      /* TODO: avoid copy and make immutable */
+      x = tr7_NIL;
+      argv = memo_argv;
+      if (argv) {
+         while (*argv) {
+            y = mk_string(tsc, *argv);
+            x = tr7_cons(tsc, y, x);
+            argv++;
+         }
+         x = reverse_in_place(tr7_NIL, x);
+      }
+      return s_return(tsc, x);
+
+   case OP_EXIT:         /* exit */
+      /* TODO unwind afters */
+
+   case OP_EMERGEXIT:    /* emergency-exit */
+      rc = EXIT_SUCCESS;
+      if (tr7_is_pair(tsc->args)) {
+         x = car(tsc->args);
+         if (!tr7_is_TRUE(x)) {
+            if (tr7_is_int(x))
+               rc = (int)tr7_to_int(x);
+            else
+               rc = EXIT_FAILURE;
+         }
+      }
+      exit(rc);
+      return Error_0(tsc, "exit failed?");
+
+   case OP_GETENVVAR:   /* get-environment-variable */
+      /* TODO: avoid copy and make immutable */
+      str = getenv(tr7_string_value(car(tsc->args)));
+      if (str == NULL)
+         x = tr7_FALSE;
+      else
+         x = mk_string(tsc, str);
+      return s_return(tsc, x);
+
+   case OP_GETENVVARS:  /* get-environment-variables */
+      /* TODO: avoid copy and make immutable */
+      x = tr7_NIL;
+      argv = environ;
+      if (argv) {
+         while (*argv) {
+            str = strchr(*argv, '=');
+            if (str == NULL) {
+               y = mk_string(tsc, *argv);
+               z = mk_string(tsc, "");
+            } else {
+               y = mk_counted_string(tsc, *argv, (int)(str - *argv));
+               z = mk_string(tsc, &str[1]);
+            }
+            x = tr7_cons(tsc, tr7_cons(tsc, y, z), x);
+            argv++;
+         }
+      }
+      return s_return(tsc, x);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
 typedef int (*dispatch_func)(tr7_scheme_t , enum scheme_opcodes);
 
 typedef int (*test_predicate)(tr7_t);
@@ -6464,6 +6550,7 @@ int main(int argc, char **argv)
    int retcode;
    int isfile = 1;
 
+   tr7_set_argv(argv);
    if (argc == 1) {
       printf(banner);
    }

@@ -192,6 +192,7 @@
     _OP_DEF(opexe_4, "close-output-port", 1, 1, TST_OUTPORT, OP_CLOSE_OUTPORT)
     _OP_DEF(opexe_4, "interaction-environment", 0, 0, 0, OP_INT_ENV)
     _OP_DEF(opexe_4, "current-environment", 0, 0, 0, OP_CURR_ENV)
+/*================= opexe 4 ====================*/
     _OP_DEF(opexe_5, "read", 0, 1, TST_INPORT, OP_READ)
     _OP_DEF(opexe_5, "read-char", 0, 1, TST_INPORT, OP_READ_CHAR)
     _OP_DEF(opexe_5, "peek-char", 0, 1, TST_INPORT, OP_PEEK_CHAR)
@@ -207,8 +208,16 @@
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDUNQUOTE)
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDUQTSP)
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDVEC)
+/*================= opexe 4 ====================*/
     _OP_DEF(opexe_6, "length", 1, 1, TST_LIST, OP_LIST_LENGTH)
     _OP_DEF(opexe_6, "assq", 2, 2, TST_NONE, OP_ASSQ)
     _OP_DEF(opexe_6, "get-closure-code", 1, 1, TST_NONE, OP_GET_CLOSURE)
     _OP_DEF(opexe_6, "closure?", 1, 1, TST_NONE, OP_CLOSUREP)
     _OP_DEF(opexe_6, "macro?", 1, 1, TST_NONE, OP_MACROP)
+/*================= opexe process-context ====================*/
+    _OP_DEF(opexe_process_context, "command-line", 0, 0, 0, OP_CMDLINE)
+    _OP_DEF(opexe_process_context, "exit", 0, 1, TST_NONE, OP_EXIT)
+    _OP_DEF(opexe_process_context, "emergency-exit", 0, 1, TST_NONE, OP_EMERGEXIT)
+    _OP_DEF(opexe_process_context, "get-environment-variable", 1, 1, TST_STRING, OP_GETENVVAR)
+    _OP_DEF(opexe_process_context, "get-environment-variables", 0, 0, 0, OP_GETENVVARS)
+
