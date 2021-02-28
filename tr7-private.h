@@ -117,17 +117,18 @@ typedef intptr_t tr7_head_t;
 #define TR7_HEAD_KIND_MACRO          8
 #define TR7_HEAD_KIND_PROMISE        9
 #define TR7_HEAD_KIND_ENVIRONMENT   10
+#define TR7_HEAD_KIND_PARAMETER     11
 
    /* size 4 */
-#define TR7_HEAD_KIND_GUARD         11
+#define TR7_HEAD_KIND_GUARD         12
 
    /* size 5 */
-#define TR7_HEAD_KIND_STACK         12
-#define TR7_HEAD_KIND_TRANSFORM     13
+#define TR7_HEAD_KIND_STACK         13
+#define TR7_HEAD_KIND_TRANSFORM     14
 
    /* size ... */
-#define TR7_HEAD_KIND_RECORD        14
-#define TR7_HEAD_KIND_VECTOR        15
+#define TR7_HEAD_KIND_RECORD        15
+#define TR7_HEAD_KIND_VECTOR        16
 
 
 #define tr7_head_kind(h)       ((h) & TR7_MASK_HEAD_KIND)
@@ -242,6 +243,21 @@ struct tr7_promise {
    tr7_t _code_or_value;
    tr7_t _env;
 };
+/*
+**************************************************************************
+*
+* Definition of parameters
+*/
+typedef struct tr7_parameter *tr7_parameter_t;
+
+struct tr7_parameter {
+   tr7_head_t head;
+   tr7_t value;
+   tr7_t converter;
+};
+
+#define tr7_is_parameter(t)  tr7_is_cell_kind((t), TR7_HEAD_KIND_PARAMETER)
+#define tr7_to_parameter(t)  ((tr7_parameter_t)tr7_to_cell(t))
 /*
 **************************************************************************
 *

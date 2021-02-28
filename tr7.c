@@ -4752,6 +4752,12 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
        recorditem(z, tr7_to_int(y)) = zz;
       return s_return(tsc, zz);
 
+   case OP_MKPARAM: /* make-parameter */
+      /* TODO */
+   case OP_PARAM0: /* parametrize */
+      /* TODO */
+   case OP_PARAM1:
+      /* TODO */
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
