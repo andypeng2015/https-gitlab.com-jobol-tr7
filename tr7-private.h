@@ -247,6 +247,9 @@ struct tr7_promise {
 **************************************************************************
 *
 * Definition of parameters
+*
+* A parameter has a current value and a converter
+* The head is used only to record the kind
 */
 typedef struct tr7_parameter *tr7_parameter_t;
 
@@ -256,8 +259,9 @@ struct tr7_parameter {
    tr7_t converter;
 };
 
-#define tr7_is_parameter(t)  tr7_is_cell_kind((t), TR7_HEAD_KIND_PARAMETER)
-#define tr7_to_parameter(t)  ((tr7_parameter_t)tr7_to_cell(t))
+#define tr7_is_parameter(t)   tr7_is_cell_kind((t), TR7_HEAD_KIND_PARAMETER)
+#define tr7_to_parameter(t)   ((tr7_parameter_t)tr7_to_cell(t))
+#define tr7_from_parameter(p) tr7_from_cell(p)
 /*
 **************************************************************************
 *

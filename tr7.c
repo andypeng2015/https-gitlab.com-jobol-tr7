@@ -1116,6 +1116,33 @@ tr7_t mk_macro(tr7_scheme_t tsc, tr7_t p)
    return p;
 }
 
+int tr7_is___prok(tr7_t t)
+{
+     /*--
+      * continuation should be procedure by the example
+      * (call-with-current-continuation procedure?) ==> #t
+      * in R^3 report sec. 6.9
+      */
+      return tr7_is_proc(t)
+          || is_closure(t)
+          || is_continuation(t)
+          || is_foreign(t);
+}
+
+/*
+**************************************************************************
+*
+* Create a parameter object
+*/
+static tr7_t mk_parameter(tr7_scheme_t tsc, tr7_t init, tr7_t converter)
+{
+   tr7_parameter_t p = (tr7_parameter_t) get_items(tsc, 3, 0);
+
+   p->head = TR7_HEAD_KIND_PARAMETER;
+   p->value = init;
+   p->converter = converter;
+   return tr7_from_parameter(p);
+}
 /*
 **************************************************************************
 *
@@ -4753,11 +4780,29 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return(tsc, zz);
 
    case OP_MKPARAM: /* make-parameter */
+      x = tsc->args;
+      z = car(x); /* initial value */
+      zz = cdr(x);
+      if (tr7_is_NIL(zz)) {
+         /* no converter, fast path */
+         x = mk_parameter(tsc, z, tr7_NIL);
+         return s_return(tsc, x);
+      }
+      /* with converter */
+      zz = car(zz);
+      if (!tr7_is___prok(zz))
+         return Error_0(tsc, "mkpram invalid converter");
+      x = mk_parameter(tsc, tr7_NIL, zz);
+      
+      
       /* TODO */
+      return Error_0(tsc, "TODO");
    case OP_PARAM0: /* parametrize */
       /* TODO */
+      return Error_0(tsc, "TODO");
    case OP_PARAM1:
       /* TODO */
+      return Error_0(tsc, "TODO");
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
@@ -5397,14 +5442,7 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_PORTP:              /* port? */
       return s_retbool(tsc, is_port(car(tsc->args)));
    case OP_PROCP:              /* procedure? */
-     /*--
-              * continuation should be procedure by the example
-              * (call-with-current-continuation procedure?) ==> #t
-                 * in R^3 report sec. 6.9
-              */
-      return s_retbool(tsc, tr7_is_proc(car(tsc->args)) || is_closure(car(tsc->args))
-                || is_continuation(car(tsc->args))
-                || is_foreign(car(tsc->args)));
+      return s_retbool(tsc, tr7_is___prok(car(tsc->args)));
    case OP_STRINGP:            /* string? */
       return s_retbool(tsc, tr7_is_string(car(tsc->args)));
    case OP_SYMBOLP:            /* symbol? */
