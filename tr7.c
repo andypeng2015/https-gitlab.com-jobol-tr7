@@ -1052,10 +1052,10 @@ enum scheme_opcodes {
 
 
 
-#define procnum(t)       ((enum scheme_opcodes)tr7_to_proc(t))
+#define opernum(t)       ((enum scheme_opcodes)tr7_to_oper(t))
 
 
-static const char *procname(tr7_t x);
+static const char *opername(tr7_t x);
 
 /*
 **************************************************************************
@@ -1116,14 +1116,14 @@ tr7_t mk_macro(tr7_scheme_t tsc, tr7_t p)
    return p;
 }
 
-int tr7_is___prok(tr7_t t)
+int tr7_is_proc(tr7_t t)
 {
      /*--
       * continuation should be procedure by the example
       * (call-with-current-continuation procedure?) ==> #t
       * in R^3 report sec. 6.9
       */
-      return tr7_is_proc(t)
+      return tr7_is_oper(t)
           || is_closure(t)
           || is_continuation(t)
           || is_foreign(t);
@@ -1339,9 +1339,11 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    type_record = cons3(tsc, tid, type_name, constr_flds); /* triplet (tid name fields...) */
    tsc->types = tr7_cons(tsc, type_record, tsc->types);
    tsc->recent_count = memo_recent_count;
-   environment_set(tsc, tsc->envir, constr_name, mk_closure(tsc, list2(tsc, constr_name, cons3(tsc, tr7_from_proc(OP_TYPCON), tid, constr_name)), tsc->envir), 1);
+   environment_set(tsc, tsc->envir, constr_name, mk_closure(tsc, list2(tsc,
+constr_name, cons3(tsc, tr7_from_oper(OP_TYPCON), tid, constr_name)), tsc->envir), 1);
    tsc->recent_count = memo_recent_count;
-   environment_set(tsc, tsc->envir, pred_name, mk_closure(tsc, list2(tsc, pred_name, cons3(tsc, tr7_from_proc(OP_TYPP), tid, pred_name)), tsc->envir), 1);
+   environment_set(tsc, tsc->envir, pred_name, mk_closure(tsc, list2(tsc,
+pred_name, cons3(tsc, tr7_from_oper(OP_TYPP), tid, pred_name)), tsc->envir), 1);
    tsc->recent_count = memo_recent_count;
 
    /* iterate over fields */
@@ -1370,7 +1372,8 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
       if (!is_symbol(access_name))
          goto end;
 
-      environment_set(tsc, tsc->envir, access_name, mk_closure(tsc, list2(tsc, access_name, cons4(tsc, tr7_from_proc(OP_TYPACC), tid, tr7_from_int(idx), access_name)), tsc->envir), 1);
+      environment_set(tsc, tsc->envir, access_name, mk_closure(tsc, list2(tsc,
+access_name, cons4(tsc, tr7_from_oper(OP_TYPACC), tid, tr7_from_int(idx), access_name)), tsc->envir), 1);
       tsc->recent_count = memo_recent_count;
 
       /* optionaly creates the modifier */
@@ -1378,7 +1381,8 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
          modif_name = pairs[1]->car;
          if (!is_symbol(modif_name))
             goto end;
-         environment_set(tsc, tsc->envir, modif_name, mk_closure(tsc, list2(tsc, modif_name, cons4(tsc, tr7_from_proc(OP_TYPMOD), tid, tr7_from_int(idx), modif_name)), tsc->envir), 1);
+         environment_set(tsc, tsc->envir, modif_name, mk_closure(tsc, list2(tsc,
+modif_name, cons4(tsc, tr7_from_oper(OP_TYPMOD), tid, tr7_from_int(idx), modif_name)), tsc->envir), 1);
          tsc->recent_count = memo_recent_count;
       }
       idx++;
@@ -2905,9 +2909,10 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
    else if (is_symbol(l)) {
       p = symname(l);
    }
-   else if (tr7_is_proc(l)) {
+   else if (tr7_is_oper(l)) {
       p = tsc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<%s PROCEDURE %ld>", procname(l), (long) tr7_to_proc(l));
+      snprintf(p, STRBUFFSIZE, "#<%s PROCEDURE %ld>", opername(l), (long)
+tr7_to_oper(l));
    }
    else if (tr7_is_keyword(l)) {
       p = tsc->strbuff;
@@ -2924,7 +2929,8 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
    }
    else if (is_foreign(l)) {
       p = tsc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<FOREIGN PROCEDURE %ld>", 0L /* TODO: it was tr7_to_proc(l) */ );
+      snprintf(p, STRBUFFSIZE, "#<FOREIGN PROCEDURE %ld>", 0L /* TODO: it was
+tr7_to_oper(l) */ );
    }
    else if (is_continuation(l)) {
       p = "#<CONTINUATION>";
@@ -4227,8 +4233,8 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          print_item(tsc, tsc->args);
       }
 #endif
-      if (tr7_is_proc(tsc->code)) {
-         return s_goto(tsc, tr7_to_proc(tsc->code)); /* PROCEDURE */
+      if (tr7_is_oper(tsc->code)) {
+         return s_goto(tsc, tr7_to_oper(tsc->code)); /* PROCEDURE */
       }
       else if (is_foreign(tsc->code)) {
          /* Keep nested calls from GC'ing the arglist */
@@ -4790,7 +4796,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       /* with converter */
       zz = car(zz);
-      if (!tr7_is___prok(zz))
+      if (!tr7_is_proc(zz))
          return Error_0(tsc, "mkpram invalid converter");
       x = mk_parameter(tsc, tr7_NIL, zz);
       
@@ -5442,7 +5448,7 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_PORTP:              /* port? */
       return s_retbool(tsc, is_port(car(tsc->args)));
    case OP_PROCP:              /* procedure? */
-      return s_retbool(tsc, tr7_is___prok(car(tsc->args)));
+      return s_retbool(tsc, tr7_is_proc(car(tsc->args)));
    case OP_STRINGP:            /* string? */
       return s_retbool(tsc, tr7_is_string(car(tsc->args)));
    case OP_SYMBOLP:            /* symbol? */
@@ -5903,11 +5909,11 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return(tsc, list2(tsc, tsc->UNQUOTESP, tsc->value));
 
    case OP_RDVEC:
-      /*tsc->code=tr7_cons(tsc,tr7_from_proc(OP_VECTOR),tsc->value);
+      /*tsc->code=tr7_cons(tsc,tr7_from_oper(OP_VECTOR),tsc->value);
          return s_goto(tsc,OP_EVAL); Cannot be quoted */
-      /*x=tr7_cons(tsc,tr7_from_proc(OP_VECTOR),tsc->value);
+      /*x=tr7_cons(tsc,tr7_from_oper(OP_VECTOR),tsc->value);
          return s_return(tsc,x); Cannot be part of pairs */
-      /*tsc->code=tr7_from_proc(OP_VECTOR);
+      /*tsc->code=tr7_from_oper(OP_VECTOR);
          tsc->args=tsc->value;
          return s_goto(tsc,OP_APPLY); */
       tsc->args = tsc->value;
@@ -6115,9 +6121,9 @@ static const char *opname(int index)
    return name ? name : "ILLEGAL!";
 }
 
-static const char *procname(tr7_t x)
+static const char *opername(tr7_t x)
 {
-   return opname((int)tr7_to_proc(x));
+   return opname((int)tr7_to_oper(x));
 }
 
 static const char *keywordname(tr7_t x)
@@ -6125,7 +6131,7 @@ static const char *keywordname(tr7_t x)
    return opname((int)tr7_to_keyword(x));
 }
 
-static void init_procs(tr7_scheme_t tsc)
+static void init_opers(tr7_scheme_t tsc)
 {
    tr7_t x, y;
    int i;
@@ -6138,7 +6144,7 @@ static void init_procs(tr7_scheme_t tsc)
          if (dispatch_table[i].keyword)
             y = tr7_from_keyword(i);
          else
-            y = tr7_from_proc(i);
+            y = tr7_from_oper(i);
          new_slot_in_env(tsc, x, y);
       }
    }
@@ -6295,7 +6301,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->ELSE = x = get_symbol(tsc, "else", 0);
    new_slot_in_env(tsc, x, tr7_TRUE);    /* should really else be #t ? */
 
-   init_procs(tsc);
+   init_opers(tsc);
 
    /* initialization of global pointers to special symbols */
    tsc->LAMBDA = get_symbol(tsc, "lambda", 0);

@@ -323,7 +323,7 @@ typedef tr7_pair_t tr7_t;
 * The kind "special" (TR7_KIND_SPECIAL) is subdivided in 8 sub kinds
 * called "very special cases" and noted VSP.
 *
-* VSP are used to encode booleans, eof, proc and chars
+* VSP are used to encode booleans, eof, oper and chars
 *
 * The 8 VSP are defined by taking the 3 least significant bits of the
 * value of specials.
@@ -345,7 +345,7 @@ typedef tr7_pair_t tr7_t;
 * Attribution of very special numbers
 */
 #define TR7_VSP_PREDEF       0    /* predefined constants */
-#define TR7_VSP_PROCEDURE    1    /* predefined procedures */
+#define TR7_VSP_OPERATOR     1    /* predefined operators */
 #define TR7_VSP_KEYWORD      2    /* predefined keywords */
 #define TR7_VSP_CHARACTER    3    /* character */
 #define TR7_VSP_SPARE4       4
@@ -374,11 +374,11 @@ typedef tr7_pair_t tr7_t;
 /*
 *****************************************************************************
 *
-* The very special kind VSP_PROCEDURE is used to encode procedures
+* The very special kind VSP_OPERATOR is used to encode operators
 */
-#define tr7_is_proc(t)    tr7_is_vsp(TR7_VSP_PROCEDURE,t)
-#define tr7_to_proc(t)    tr7_vsp_value(t)
-#define tr7_from_proc(v)  tr7_make_vsp(TR7_VSP_PROCEDURE,v)
+#define tr7_is_oper(t)    tr7_is_vsp(TR7_VSP_OPERATOR,t)
+#define tr7_to_oper(t)    tr7_vsp_value(t)
+#define tr7_from_oper(v)  tr7_make_vsp(TR7_VSP_OPERATOR,v)
 /*
 *****************************************************************************
 *
@@ -446,6 +446,7 @@ extern int list_length(tr7_t a);
 extern int eqv(tr7_t a, tr7_t b);
 
 
+extern int tr7_is_proc(tr7_t t);
 
 
 
