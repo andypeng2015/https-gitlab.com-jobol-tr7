@@ -86,6 +86,22 @@ tr7> #<PROMISE>
 tr7> 6
 tr7> #<PROMISE>
 tr7> 6
+tr7> exact-integer?
+tr7> radix
+tr7> #<PARAMETER>
+tr7> 10
+tr7> f
+tr7> "12"
+tr7> Error: TODO
+
+tr7> 10
+tr7> "12"
+tr7> 16
+tr7> 16
+tr7> "c"
+tr7> Error: TODO
+
+tr7> 16
 tr7> 42
 tr7> #f
 tr7> #f

@@ -2942,6 +2942,9 @@ tr7_to_oper(l) */ );
       p = tsc->strbuff;
       snprintf(p, STRBUFFSIZE, "#<SYNTAX %s>", transform_name(l));
    }
+   else if (tr7_is_parameter(l)) {
+      p = "#<PARAMETER>";
+   }
    else {
       p = "#<ERROR>";
    }
@@ -4267,6 +4270,21 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->dump = cont_dump(tsc->code);
          return s_return(tsc, !tr7_is_NIL(tsc->args) ? car(tsc->args) : tr7_NIL);
       }
+      else if (tr7_is_parameter(tsc->code)) {    /* PARAMETER */
+         x = tsc->args;
+         if (tr7_is_NIL(x))
+            return s_return(tsc, tr7_to_parameter(tsc->code)->value);
+         if (!tr7_is_pair(x) || !tr7_is_NIL(cdr(x)))
+            return Error_0(tsc, "wrong parameter argument");
+         zz = tr7_to_parameter(tsc->code)->converter;
+         if (tr7_is_NIL(zz)) {
+            tr7_to_parameter(tsc->code)->value = car(x);
+            return s_return(tsc, car(x));
+         }
+         s_save(tsc, OP_PARAMCVT, tsc->code, tr7_NIL);
+         tsc->code = zz;
+         return s_goto(tsc,OP_APPLY);
+      }
       else {
          return Error_0(tsc, "illegal function");
       }
@@ -4706,7 +4724,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       return s_return(tsc, tr7_NIL);
 
-    case_found:
+case_found:
       x = cdr(y);
       if (!tr7_is_pair(x) || !tr7eq(car(x), tsc->FEED_TO)) {
          tsc->code = x;
@@ -4787,22 +4805,31 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_MKPARAM: /* make-parameter */
       x = tsc->args;
-      z = car(x); /* initial value */
+      z = car(x); /* initial value 'z */
       zz = cdr(x);
       if (tr7_is_NIL(zz)) {
          /* no converter, fast path */
          x = mk_parameter(tsc, z, tr7_NIL);
          return s_return(tsc, x);
       }
-      /* with converter */
+      /* with converter 'zz */
       zz = car(zz);
       if (!tr7_is_proc(zz))
          return Error_0(tsc, "mkpram invalid converter");
       x = mk_parameter(tsc, tr7_NIL, zz);
+      s_save(tsc, OP_MKPARAMCVT, x, tr7_NIL);
+      tsc->code = zz;
+      tsc->args = tr7_cons(tsc, z, tr7_NIL);
+      return s_goto(tsc,OP_APPLY);
+
+   case OP_MKPARAMCVT:
+      tr7_to_parameter(tsc->args)->value = tsc->value;
+      return s_return(tsc, tsc->args);
       
+   case OP_PARAMCVT:
+      tr7_to_parameter(tsc->args)->value = tsc->value;
+      return s_return(tsc, tsc->value);
       
-      /* TODO */
-      return Error_0(tsc, "TODO");
    case OP_PARAM0: /* parametrize */
       /* TODO */
       return Error_0(tsc, "TODO");

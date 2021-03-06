@@ -63,8 +63,10 @@
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_TYPACC)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_TYPMOD)
     _OP_DEF(opexe_0, "make-parameter", 1, 2, TST_ANY, OP_MKPARAM)
-    _KW_DEF(opexe_0, "parametrize", 1, INF_ARG, TST_LIST TST_ANY, OP_PARAM0)
+    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_MKPARAMCVT)
+    _KW_DEF(opexe_0, "parameterize", 1, INF_ARG, TST_LIST TST_ANY, OP_PARAM0)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_PARAM1)
+    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_PARAMCVT)
 
 /*================= opexe num ====================*/
     _OP_DEF(opexe_num, "+", 0, INF_ARG, TST_NUMBER, OP_ADD)

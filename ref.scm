@@ -263,6 +263,33 @@ p
 (begin (set! x 10)
        (force p))
 
+;;;; section 4.2.6
+
+(define exact-integer? integer?) ;; TODO: remove me
+(define radix
+   (make-parameter
+      10
+      (lambda (x)
+         (if (and (exact-integer? x) (<= 2 x 16))
+            x
+            (error "invalid radix")))))
+radix
+(radix)
+(define (f n) (number->string n (radix)))
+(f 12)
+(parameterize
+   ((radix 2))
+   (f 12))
+(radix)
+(f 12)
+(radix 16)
+(radix)
+(f 12)
+(parameterize
+   ((radix 0))
+   (f 12))
+(radix)
+
 ;;;; section 4.2.7
 
 (guard (condition
