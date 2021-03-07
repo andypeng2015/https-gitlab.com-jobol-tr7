@@ -184,7 +184,7 @@ static const char charnames[33][4] = {
  * Put in *'pc' the code for the character of given 'name'
  * and return 1
  * If 'name' is not for a known character, returns 0
- */ 
+ */
 static int get_control_code(const char *name, int *pc)
 {
    int i;
@@ -1735,7 +1735,7 @@ static void mark(tr7_scheme_t tsc, tr7_t o)
    a = o;
    t = tr7_NIL;
 
- mark_a:
+mark_a:
    /* special NIL case */
    if (tr7_is_NIL(a))
       goto mark_next;
@@ -1760,7 +1760,7 @@ static void mark(tr7_scheme_t tsc, tr7_t o)
    }
    goto mark_next;
 
- mark_pair:
+mark_pair:
    p = tr7_to_pair(a);
    if (setmarked(tsc, (tr7_item_t) p, 2))
       goto mark_next;
@@ -1773,7 +1773,7 @@ static void mark(tr7_scheme_t tsc, tr7_t o)
    a = x;
    goto mark_a;
 
- mark_cell:
+mark_cell:
    c = tr7_to_cell(a);
    if (setmarked(tsc, (tr7_item_t) c, 1))
       goto mark_next;
@@ -1799,6 +1799,7 @@ static void mark(tr7_scheme_t tsc, tr7_t o)
    case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_ENVIRONMENT:
+   case TR7_HEAD_KIND_PARAMETER:
       i = 2;
       goto mark_cell_items;
 
@@ -1820,11 +1821,11 @@ static void mark(tr7_scheme_t tsc, tr7_t o)
       goto mark_cell_items;
    }
 
- mark_cell_next:
+mark_cell_next:
    setmarked(tsc, ((tr7_item_t) c) + 1, i);
    goto mark_next;
 
- mark_cell_items:
+mark_cell_items:
    setmarked(tsc, ((tr7_item_t) c) + 1, i);
    if (--i > T_MAX_MARKIDX) {
       /* too much items */
@@ -1842,7 +1843,7 @@ static void mark(tr7_scheme_t tsc, tr7_t o)
    a = x;
    goto mark_a;
 
- mark_next:                    /* up.  Undo the link switching from steps E4 and E5. */
+mark_next:                    /* up.  Undo the link switching from steps E4 and E5. */
    if (tr7_is_NIL(t))
       return;
 
@@ -3617,7 +3618,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
       match = tr7_memq(template, trf->literals); /* search in literals */
       if (!tr7_is_FALSE(match))
          return template; /* yes -> the literal */
- 
+
       /* captured item? */
       match = tr7_assq(template, trf->nonlitval);
       if (tr7_is_FALSE(match)) {
@@ -4478,7 +4479,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_LET1:               /* let (calculate parameters) */
       tsc->args = tr7_cons(tsc, tsc->value, tsc->args);
-    let_start:
+let_start:
       x = tsc->code;
       if (tr7_is_pair(x)) {         /* continue */
          s_save(tsc, OP_LET1, tsc->args, cdr(x));
@@ -4815,7 +4816,7 @@ case_found:
       /* with converter 'zz */
       zz = car(zz);
       if (!tr7_is_proc(zz))
-         return Error_0(tsc, "mkpram invalid converter");
+         return Error_0(tsc, "make-parameter invalid converter");
       x = mk_parameter(tsc, tr7_NIL, zz);
       s_save(tsc, OP_MKPARAMCVT, x, tr7_NIL);
       tsc->code = zz;
@@ -4825,17 +4826,67 @@ case_found:
    case OP_MKPARAMCVT:
       tr7_to_parameter(tsc->args)->value = tsc->value;
       return s_return(tsc, tsc->args);
-      
+
    case OP_PARAMCVT:
       tr7_to_parameter(tsc->args)->value = tsc->value;
       return s_return(tsc, tsc->value);
-      
-   case OP_PARAM0: /* parametrize */
-      /* TODO */
-      return Error_0(tsc, "TODO");
+
+   case OP_PARAM0: /* parameterize */
+      x = tsc->code;
+      zz = cdr(x); /* body */
+      x = car(x); /* list of params */
+
+      if (tr7_is_NIL(x))
+         return Error_0(tsc, "parametrerize expect parameter");
+      tsc->args = tr7_cons(tsc, tr7_NIL, x);
+
+next_parameterize:
+      y = car(x);
+      if (!tr7_is_pair(y))
+         return Error_0(tsc, "parametrerize expect list");
+
+      tsc->code = car(y);
+      y = cdr(y);
+      if (!tr7_is_pair(y))
+         return Error_0(tsc, "parametrerize expect value");
+      if (!tr7_is_NIL(cdr(y)))
+         return Error_0(tsc, "parametrerize extra argument");
+
+      s_save(tsc, OP_PARAM1, tsc->args, zz);
+      return s_goto(tsc, OP_EVAL);
+
    case OP_PARAM1:
-      /* TODO */
-      return Error_0(tsc, "TODO");
+      x = tsc->value;
+      if (!tr7_is_parameter(x))
+         return Error_0(tsc, "parametrerize expects parameter");
+      /* record value of the parameter */
+      z = tr7_cons(tsc, x, tr7_to_parameter(x)->value);
+      z = tr7_cons(tsc, z, car(tsc->args));
+      set_car(tsc->args, z);
+
+      /* insert setting of value in zz */
+      y = cdr(tsc->args);
+      z = cdar(y);
+      z = tr7_cons(tsc, x, z);
+      zz = tr7_cons(tsc, z, tsc->code);
+      x = cdr(y);
+      set_cdr(tsc->args, x);
+      if (!tr7_is_NIL(x))
+         goto next_parameterize;
+
+      s_save(tsc, OP_PARAM2, car(tsc->args), tr7_NIL);
+      tsc->code = zz;
+      return s_goto(tsc, OP_BEGIN);
+
+   case OP_PARAM2:
+      x = tsc->args;
+      while(!tr7_is_NIL(x)) {
+         y = car(x);
+         x = cdr(x);
+         tr7_to_parameter(car(y))->value = cdr(y);
+      }
+      return s_return(tsc, tsc->value);
+
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
@@ -4990,7 +5041,7 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_GEQ:                /* >= */
       comp_func = num_ge;
       goto compare;
-    compare:
+compare:
       x = tsc->args;
       v = nvalue(car(x));
       x = cdr(x);

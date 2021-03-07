@@ -261,7 +261,7 @@ typedef tr7_pair_t tr7_t;
 * Within the pairs, a special pair is used for NIL: the value zero aka the
 * pointeur null.
 */
-#define tr7_NIL           tr7_from_pair(000)
+#define tr7_NIL           tr7_from_pair(0)
 #define tr7_is_NIL(t)     tr7eq(t,tr7_NIL)
 /*
 *****************************************************************************

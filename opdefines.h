@@ -66,6 +66,7 @@
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_MKPARAMCVT)
     _KW_DEF(opexe_0, "parameterize", 1, INF_ARG, TST_LIST TST_ANY, OP_PARAM0)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_PARAM1)
+    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_PARAM2)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_PARAMCVT)
 
 /*================= opexe num ====================*/
