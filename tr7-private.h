@@ -162,9 +162,10 @@ union tr7_item {
 */
 #define tr7_cell_head(c)       ((c)->head)
 #define tr7_cell_kind(c)       tr7_head_kind(tr7_cell_head(c))
+#define tr7_cell_is_kind(c,k)  (tr7_cell_kind(c) == (k))
 
-#define tr7_is_cell_kind(tr7,type) \
-            (tr7_is_cell(tr7) && (tr7_cell_kind(tr7_to_cell(tr7)) == type))
+#define tr7_is_cell_kind(t,k) \
+            (tr7_is_cell(t) && (tr7_cell_is_kind(tr7_to_cell(t), (k))))
 
 /*
 **************************************************************************
@@ -265,17 +266,6 @@ struct tr7_parameter {
 /*
 **************************************************************************
 *
-* Definition of guards
-*/
-struct tr7_guard {
-   tr7_head_t _head;
-   tr7_t _dump;
-   tr7_t _code;              /* caution! NIL for reguard */
-   tr7_t _env;               /* caution! used for reguard as dump */
-};
-/*
-**************************************************************************
-*
 * Definition of syntax transforms
 */
 struct tr7_transform {
@@ -290,13 +280,39 @@ struct tr7_transform {
 *
 * Definition of stack items
 */
+typedef struct tr7_stack *tr7_stack_t;
+
 struct tr7_stack {
-   tr7_head_t _head;         /* has op */
-   tr7_t _dump;
-   tr7_t _args;
-   tr7_t _code;
-   tr7_t _env;
+   tr7_head_t head;         /* has op */
+   tr7_t dump;
+   tr7_t args;
+   tr7_t code;
+   tr7_t env;
 };
+#define tr7_cell_is_stack(c)  tr7_cell_is_kind((c), TR7_HEAD_KIND_STACK)
+#define tr7_cell_to_stack(c)  ((tr7_stack_t)(c))
+#define tr7_is_stack(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_STACK)
+#define tr7_to_stack(t)       tr7_cell_to_stack(tr7_to_cell(t))
+#define tr7_from_stack(s)     tr7_from_cell(s)
+/*
+**************************************************************************
+*
+* Definition of guards
+*/
+typedef struct tr7_guard *tr7_guard_t;
+
+struct tr7_guard {
+   tr7_head_t head;
+   tr7_t dump;
+   tr7_t code;              /* caution! NIL for reguard */
+   tr7_t env;               /* caution! used for reguard as dump */
+};
+
+#define tr7_cell_is_guard(c)  tr7_cell_is_kind((c), TR7_HEAD_KIND_GUARD)
+#define tr7_cell_to_guard(c)  ((tr7_guard_t)(c))
+#define tr7_is_guard(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_GUARD)
+#define tr7_to_guard(t)       tr7_cell_to_guard(tr7_to_cell(t))
+#define tr7_from_guard(g)     tr7_from_cell(g)
 /*
 **************************************************************************
 *
@@ -352,12 +368,6 @@ union tr7_cell {
 
    /* promise */
    struct tr7_promise _promise;
-
-   /* guard */
-   struct tr7_guard _guard;
-
-   /* stack */
-   struct tr7_stack _stack;
 
    /* vector */
    struct tr7_vector vector;

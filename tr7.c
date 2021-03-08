@@ -3879,9 +3879,8 @@ static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t code)
 
 /* ========== Evaluation Cycle: handlign exceptions ========== */
 
-#define guard_dump(g) (tr7_to_cell(g)->_guard._dump)
-#define guard_code(g) (tr7_to_cell(g)->_guard._code)
-#define guard_env(g)  (tr7_to_cell(g)->_guard._env)
+#define guard_code(g) (tr7_to_guard(g)->code)
+#define guard_env(g)  (tr7_to_guard(g)->env)
 
 static tr7_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
 {
@@ -3889,12 +3888,14 @@ static tr7_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
 
    /* skip stack until guard */
    while (!tr7_is_NIL(dump)) {
+
       x = tr7_to_cell(dump);
-      if (tr7_cell_kind(x) == TR7_HEAD_KIND_STACK) {
-         dump = x->_stack._dump;
+      if (tr7_cell_is_stack(x)) {
+         dump = tr7_cell_to_stack(x)->dump;
       }
-      else if (tr7_is_NIL(x->_guard._code)) {
-         dump = x->_guard._env;
+      else if (tr7_is_NIL(tr7_cell_to_guard(x)->code)) {
+         /* re-guard */
+         dump = tr7_cell_to_guard(x)->env;
       }
       else {
          return dump;
@@ -3905,38 +3906,37 @@ static tr7_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
 
 static void s_guard(tr7_scheme_t tsc, tr7_t code)
 {
-   tr7_cell_t x;
+   tr7_guard_t g;
 
-   x = (tr7_cell_t) get_items(tsc, 4, 0);
-   x->_guard._head = TR7_HEAD_KIND_GUARD;
-   x->_guard._dump = tsc->dump;
-   x->_guard._code = code;
-   x->_guard._env = tsc->envir;
-   tsc->dump = tr7_from_cell(x);
+   g = (tr7_guard_t) get_items(tsc, 4, 0);
+   g->head = TR7_HEAD_KIND_GUARD;
+   g->dump = tsc->dump;
+   g->code = code;
+   g->env = tsc->envir;
+   tsc->dump = tr7_from_guard(g);
 }
 
 static void s_reguard(tr7_scheme_t tsc, tr7_t guard)
 {
-   tr7_cell_t x, y;
+   tr7_guard_t g, y;
    tr7_t re;
 
-   x = (tr7_cell_t) get_items(tsc, 4, 0);
-   x->_guard._head = TR7_HEAD_KIND_GUARD;
+   g = (tr7_guard_t) get_items(tsc, 4, 0);
+   g->head = TR7_HEAD_KIND_GUARD;
 
    /* what was the guard of previous */
-   y = tr7_to_cell(guard);
-   re = s_get_guard(tsc, guard_dump(y));
+   y = tr7_to_guard(guard);
+   re = s_get_guard(tsc, y->dump);
 
-   x->_guard._dump = tsc->dump;
-   x->_guard._code = tr7_NIL;
+   g->dump = tsc->dump;
+   g->code = tr7_NIL;
    if (tr7_is_NIL(re)) {
-      x->_guard._env = tr7_NIL;
+      g->env = tr7_NIL;
    }
    else {
-      y = tr7_to_cell(re);
-      x->_guard._env = y->_guard._dump;
+      g->env = tr7_to_guard(re)->dump;
    }
-   tsc->dump = tr7_from_cell(x);
+   tsc->dump = tr7_from_guard(g);
 }
 
 /* ========== Evaluation Cycle: handling errors ========== */
@@ -4015,6 +4015,7 @@ static int s_return(tr7_scheme_t tsc, tr7_t a)
 {
    tr7_cell_t x;
    tr7_t d;
+   tr7_stack_t s;
 
    tsc->value = a;
    d = tsc->dump;
@@ -4026,20 +4027,21 @@ static int s_return(tr7_scheme_t tsc, tr7_t a)
 
    /* skip guards */
    x = tr7_to_cell(d);
-   if (tr7_cell_kind(x) == TR7_HEAD_KIND_GUARD) {
-      d = x->_guard._dump;
+   if (tr7_cell_is_guard(x)) {
+      d = tr7_cell_to_guard(x)->dump;
       goto again;
    }
 
    /* return in fact */
-   tsc->op = tr7_head_value(x->_stack._head);
-   tsc->args = x->_stack._args;
-   tsc->envir = x->_stack._env;
-   tsc->code = x->_stack._code;
-   tsc->dump = x->_stack._dump;
+   s = tr7_cell_to_stack(x);
+   tsc->op = tr7_head_value(s->head);
+   tsc->args = s->args;
+   tsc->envir = s->env;
+   tsc->code = s->code;
+   tsc->dump = s->dump;
 
    /* save the stack for fast reuse */
-   x->_stack._dump = tsc->dumpsave;
+   s->dump = tsc->dumpsave;
    tsc->dumpsave = d;
 
    return Cycle_Return;         /* should not stop */
@@ -4052,23 +4054,23 @@ static int s_retbool(tr7_scheme_t tsc, int value)
 
 static void s_push(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env)
 {
-   tr7_cell_t x;
+   tr7_stack_t s;
    tr7_t d;
 
    d = tsc->dumpsave;
    if (!tr7_is_NIL(d)) {
-      x = tr7_to_cell(d);
-      tsc->dumpsave = x->_stack._dump;
+      s = tr7_to_stack(d);
+      tsc->dumpsave = s->dump;
    }
    else {
-      x = (tr7_cell_t) get_items(tsc, 5, 0);
-      d = tr7_from_cell(x);
+      s = (tr7_stack_t) get_items(tsc, 5, 0);
+      d = tr7_from_stack(s);
    }
-   x->_stack._head = tr7_make_head(op, TR7_HEAD_KIND_STACK);
-   x->_stack._dump = tsc->dump;
-   x->_stack._args = args;
-   x->_stack._code = code;
-   x->_stack._env = env;
+   s->head = tr7_make_head(op, TR7_HEAD_KIND_STACK);
+   s->dump = tsc->dump;
+   s->args = args;
+   s->code = code;
+   s->env = env;
    tsc->dump = d;
 }
 
