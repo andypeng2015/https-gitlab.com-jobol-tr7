@@ -1,33 +1,27 @@
-/* dynload.c Dynamic Loader for TinyScheme */
+/* tr7dl.c Dynamic Loader for TR7 */
 /* Original Copyright (c) 1999 Alexander Shendi     */
 /* Modifications for NT and dl_* interface, scm_load_ext: D. Souflis */
 /* Refurbished by Stephen Gildea */
+/* Refurbished by José Bollo for TR7 */
 
 #define _TR7_SOURCE
+
 #include "tr7dl.h"
+
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
 
-#ifndef MAXPATHLEN
-#define MAXPATHLEN 1024
+#ifndef PATH_MAX
+#define PATH_MAX 1024
 #endif
 
-static void make_filename(const char *name, char *filename);
-static void make_init_fn(const char *name, char *init_fn);
+static const char init_function_name[] = "init_tr7";
 
 #ifdef _WIN32
+
 #include <windows.h>
-#else
-typedef void *HMODULE;
-typedef void (*FARPROC)();
-#define SUN_DL
-#include <dlfcn.h>
-#endif
 
-#ifdef _WIN32
-
-#define PREFIX ""
 #define SUFFIX ".dll"
 
 static void display_w32_error_msg(const char *additional_message)
@@ -60,12 +54,14 @@ static void dl_detach(HMODULE mo)
    (void) FreeLibrary(mo);
 }
 
-#elif defined(SUN_DL)
+#else
 
 #include <dlfcn.h>
 
-#define PREFIX "lib"
 #define SUFFIX ".so"
+
+typedef void *HMODULE;
+typedef void (*FARPROC)();
 
 static HMODULE dl_attach(const char *module)
 {
@@ -93,11 +89,17 @@ static void dl_detach(HMODULE mo)
 }
 #endif
 
+static void make_filename(const char *name, char *filename)
+{
+   strcpy(filename, name);
+   strcat(filename, SUFFIX);
+}
+
 tr7_t scm_load_ext(tr7_scheme_t tsc, tr7_t args)
 {
    tr7_t first_arg;
    tr7_t retval;
-   char filename[MAXPATHLEN], init_fn[MAXPATHLEN + 6];
+   char filename[PATH_MAX + 1];
    char *name;
    HMODULE dll_handle;
    void (*module_init)(tr7_scheme_t tsc);
@@ -108,10 +110,9 @@ tr7_t scm_load_ext(tr7_scheme_t tsc, tr7_t args)
       if (tr7_is_string(first_arg)) {
          name = tr7_string_value(first_arg);
          make_filename(name, filename);
-         make_init_fn(name, init_fn);
          dll_handle = dl_attach(filename);
          if (dll_handle != 0) {
-            module_init = (void (*)(tr7_scheme_t )) dl_proc(dll_handle, init_fn);
+            module_init = (void (*)(tr7_scheme_t )) dl_proc(dll_handle, init_function_name);
             if (module_init == 0)
                dl_detach(dll_handle);
             else {
@@ -123,25 +124,6 @@ tr7_t scm_load_ext(tr7_scheme_t tsc, tr7_t args)
    }
 
    return (retval);
-}
-
-static void make_filename(const char *name, char *filename)
-{
-   strcpy(filename, name);
-   strcat(filename, SUFFIX);
-}
-
-static void make_init_fn(const char *name, char *init_fn)
-{
-   const char *p = strrchr(name, '/');
-   if (p == 0) {
-      p = name;
-   }
-   else {
-      p++;
-   }
-   strcpy(init_fn, "init_");
-   strcat(init_fn, p);
 }
 
 

@@ -290,9 +290,8 @@ Please read accompanying file COPYING.
      The interpreter state should be deinitialized with "scheme_deinit".
 
      DLLs containing foreign functions should define a function named
-     init_<base-name>. E.g. foo.dll should define init_foo, and bar.so
-     should define init_bar. This function should assign_foreign any foreign
-     function contained in the DLL.
+     init_tr7.  This function should assign_foreign any foreign function
+     contained in the DLL.
 
      The first dynamically loaded extension available for TinyScheme is
      a regular expression library. Although it's by no means an
