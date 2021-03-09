@@ -6015,19 +6015,10 @@ static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return(tsc, tr7_assq(x, y));
 
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
-      tsc->args = car(tsc->args);
-      if (tr7_is_NIL(tsc->args)) {
-         return s_return(tsc, tr7_FALSE);
-      }
-      else if (is_closure(tsc->args)) {
-         return s_return(tsc, tr7_cons(tsc, tsc->LAMBDA, closure_code(tsc->value)));
-      }
-      else if (is_macro(tsc->args)) {
-         return s_return(tsc, tr7_cons(tsc, tsc->LAMBDA, closure_code(tsc->value)));
-      }
-      else {
-         return s_return(tsc, tr7_FALSE);
-      }
+      x = car(tsc->args);
+      if (is_closure(x) || is_macro(x))
+         return s_return(tsc, tr7_cons(tsc, tsc->LAMBDA, closure_code(x)));
+      return s_return(tsc, tr7_FALSE);
    case OP_CLOSUREP:           /* closure? */
       return s_retbool(tsc, is_closure(car(tsc->args)));
    case OP_MACROP:             /* macro? */

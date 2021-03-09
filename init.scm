@@ -39,17 +39,17 @@
 
 (define *compile-hook* macro-expand-all)
 
-(define-syntax unless
-   (syntax-rules () ((unless test expr ...) (if (not test) (begin expr ...)))))
+;(define-syntax unless
+;   (syntax-rules () ((unless test expr ...) (if (not test) (begin expr ...)))))
 
-(define-syntax when
-   (syntax-rules () ((when test expr ...) (if test (begin expr ...)))))
+;(define-syntax when
+;   (syntax-rules () ((when test expr ...) (if test (begin expr ...)))))
 
-;(macro (unless form)
-;     `(if (not ,(cadr form)) (begin ,@(cddr form))))
-;
-;(macro (when form)
-;     `(if ,(cadr form) (begin ,@(cddr form))))
+(macro (unless form)
+     `(if (not ,(cadr form)) (begin ,@(cddr form))))
+
+(macro (when form)
+     `(if ,(cadr form) (begin ,@(cddr form))))
 
 ; DEFINE-MACRO Contributed by Andy Gaynor
 (define (gensym)
