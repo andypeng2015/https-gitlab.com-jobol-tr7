@@ -487,6 +487,7 @@ struct tr7_scheme {
 
    tr7_t inport;
    tr7_t outport;
+   tr7_t errport;
    tr7_t save_inport;
    tr7_t loadport;
 

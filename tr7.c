@@ -1921,8 +1921,9 @@ static void gc(tr7_scheme_t tsc)
    mark(tsc, tsc->dump);
    mark(tsc, tsc->value);
    mark(tsc, tsc->inport);
-   mark(tsc, tsc->save_inport);
    mark(tsc, tsc->outport);
+   mark(tsc, tsc->errport);
+   mark(tsc, tsc->save_inport);
    mark(tsc, tsc->loadport);
 
    /* Mark recent objects the interpreter doesn't know about yet. */
@@ -2197,7 +2198,9 @@ static void file_pop(tr7_scheme_t tsc)
 
 static int file_interactive(tr7_scheme_t tsc)
 {
-   return tsc->file_i == 0 && tsc->load_stack[0].rep.stdio.file == stdin && portof(tsc->inport)->kind & port_file;
+   return tsc->file_i == 0
+       && tsc->load_stack[0].rep.stdio.file == stdin
+       && (portof(tsc->inport)->kind & port_file);
 }
 
 static port *port_rep_from_filename(tr7_scheme_t tsc, const char *fn, int prop)
@@ -2416,27 +2419,8 @@ static int realloc_port_string(tr7_scheme_t tsc, port * p)
    }
 }
 
-void putstr(tr7_scheme_t tsc, const char *s)
+static void putchars_port(tr7_scheme_t tsc, const char *s, int len, port *pt)
 {
-   port *pt = portof(tsc->outport);
-   if (pt->kind & port_file) {
-      fputs(s, pt->rep.stdio.file);
-   }
-   else {
-      for (; *s; s++) {
-         if (pt->rep.string.curr != pt->rep.string.past_the_end) {
-            *pt->rep.string.curr++ = *s;
-         }
-         else if (pt->kind & port_srfi6 && realloc_port_string(tsc, pt)) {
-            *pt->rep.string.curr++ = *s;
-         }
-      }
-   }
-}
-
-static void putchars(tr7_scheme_t tsc, const char *s, int len)
-{
-   port *pt = portof(tsc->outport);
    if (pt->kind & port_file) {
       fwrite(s, 1, len, pt->rep.stdio.file);
    }
@@ -2452,20 +2436,23 @@ static void putchars(tr7_scheme_t tsc, const char *s, int len)
    }
 }
 
-void putcharacter(tr7_scheme_t tsc, int c)
+void putstr(tr7_scheme_t tsc, const char *s)
 {
    port *pt = portof(tsc->outport);
-   if (pt->kind & port_file) {
-      fputc(c, pt->rep.stdio.file);
-   }
-   else {
-      if (pt->rep.string.curr != pt->rep.string.past_the_end) {
-         *pt->rep.string.curr++ = c;
-      }
-      else if (pt->kind & port_srfi6 && realloc_port_string(tsc, pt)) {
-         *pt->rep.string.curr++ = c;
-      }
-   }
+   putchars_port(tsc, s, strlen(s), pt);
+}
+
+static void putchars(tr7_scheme_t tsc, const char *s, int len)
+{
+   port *pt = portof(tsc->outport);
+   putchars_port(tsc, s, len, pt);
+}
+
+void putcharacter(tr7_scheme_t tsc, int c)
+{
+   char x = (char)c; /* TODO UNICODE */
+   port *pt = portof(tsc->outport);
+   putchars_port(tsc, &x, 1, pt);
 }
 
 /* read characters up to delimiter, but cater to character constants */
@@ -5614,6 +5601,8 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->args = tr7_cons(tsc, mk_string(tsc, " -- "), tsc->args);
          setimmutable(car(tsc->args));
       }
+      x = tsc->outport;
+      tsc->outport = tsc->errport;
       putstr(tsc, "Error: ");
       putstr(tsc, strvalue(car(tsc->args)));
       tsc->args = cdr(tsc->args);
@@ -5624,6 +5613,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->args = cdr(tsc->args);
       }
       putstr(tsc, "\n");
+      tsc->outport = x;
       if (tsc->interactive_repl) {
          return s_goto(tsc, OP_T0LVL);
       }
@@ -6343,6 +6333,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->no_memory = 0;
    tsc->inport = tr7_NIL;
    tsc->outport = tr7_NIL;
+   tsc->errport = tr7_NIL;
    tsc->save_inport = tr7_NIL;
    tsc->loadport = tr7_NIL;
    tsc->global_env = tr7_NIL;
@@ -6478,24 +6469,47 @@ void tr7_scheme_destroy(tr7_scheme_t tsc)
    tsc->free(tsc);
 }
 
-void scheme_set_input_port_file(tr7_scheme_t tsc, FILE * fin)
+
+void tr7_set_standard_ports(tr7_scheme_t tsc)
+{
+   tr7_set_ports(tsc, stdin, stdout, stderr);
+}
+
+void tr7_set_ports(tr7_scheme_t tsc, FILE * fin, FILE * fout, FILE * ferr)
+{
+   tr7_set_input_port_file(tsc, fin);
+   tr7_set_output_port_file(tsc, fout);
+   tr7_set_error_port_file(tsc, ferr);
+}
+
+void tr7_set_input_port_file(tr7_scheme_t tsc, FILE * fin)
 {
    tsc->inport = port_from_file(tsc, fin, port_input);
 }
 
-void scheme_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
+void tr7_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
 {
    tsc->inport = port_from_string(tsc, start, past_the_end, port_input);
 }
 
-void scheme_set_output_port_file(tr7_scheme_t tsc, FILE * fout)
+void tr7_set_output_port_file(tr7_scheme_t tsc, FILE * fout)
 {
    tsc->outport = port_from_file(tsc, fout, port_output);
 }
 
-void scheme_set_output_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
+void tr7_set_output_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
 {
    tsc->outport = port_from_string(tsc, start, past_the_end, port_output);
+}
+
+void tr7_set_error_port_file(tr7_scheme_t tsc, FILE * ferr)
+{
+   tsc->errport = port_from_file(tsc, ferr, port_output);
+}
+
+void tr7_set_error_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
+{
+   tsc->errport = port_from_string(tsc, start, past_the_end, port_output);
 }
 
 void scheme_set_external_data(tr7_scheme_t tsc, void *p)
@@ -6698,8 +6712,9 @@ int main(int argc, char **argv)
       fprintf(stderr, "Could not initialize!\n");
       return 2;
    }
-   scheme_set_input_port_file(&tsc, stdin);
-   scheme_set_output_port_file(&tsc, stdout);
+   setlinebuf(stdout);
+   setlinebuf(stderr);
+   tr7_set_standard_ports(&tsc);
 #if USE_DL
    scheme_define(&tsc, tsc.global_env, get_symbol(&tsc, "load-extension", 0), mk_foreign_func(&tsc, scm_load_ext));
 #endif

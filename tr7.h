@@ -418,17 +418,22 @@ TR7_EXPORT tr7_scheme_t tr7_scheme_create(tr7_config_t *config);
 TR7_EXPORT void         tr7_scheme_destroy(tr7_scheme_t tsc);
 
 
-void scheme_set_input_port_file(tr7_scheme_t tsc, FILE * fin);
-void scheme_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
-TR7_EXPORT void scheme_set_output_port_file(tr7_scheme_t tsc, FILE * fin);
-void scheme_set_output_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
+TR7_EXPORT void tr7_set_ports(tr7_scheme_t tsc, FILE * fin, FILE * fout, FILE * ferr);
+TR7_EXPORT void tr7_set_standard_ports(tr7_scheme_t tsc);
+TR7_EXPORT void tr7_set_input_port_file(tr7_scheme_t tsc, FILE * fin);
+TR7_EXPORT void tr7_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
+TR7_EXPORT void tr7_set_output_port_file(tr7_scheme_t tsc, FILE * fout);
+TR7_EXPORT void tr7_set_output_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
+TR7_EXPORT void tr7_set_error_port_file(tr7_scheme_t tsc, FILE * ferr);
+TR7_EXPORT void tr7_set_error_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
+
 TR7_EXPORT void scheme_load_file(tr7_scheme_t tsc, FILE * fin);
 TR7_EXPORT void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT void scheme_load_string(tr7_scheme_t tsc, const char *cmd);
 TR7_EXPORT tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname);
 TR7_EXPORT tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args);
 TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
-void scheme_set_external_data(tr7_scheme_t tsc, void *p);
+TR7_EXPORT void scheme_set_external_data(tr7_scheme_t tsc, void *p);
 TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
 
 extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);

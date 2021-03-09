@@ -98,8 +98,8 @@ tr7> "12"
 tr7> 16
 tr7> 16
 tr7> "c"
-tr7> Error: invalid radix
-
+Error: invalid radix
+tr7> 
 tr7> 16
 tr7> 42
 tr7> #f
