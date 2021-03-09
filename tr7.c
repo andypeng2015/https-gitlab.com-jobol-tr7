@@ -1228,7 +1228,7 @@ static tr7_t mk_promise_value(tr7_scheme_t tsc, tr7_t value)
 *
 */
 
-#define RECORD_COUNT_WIDTH    5
+#define RECORD_COUNT_WIDTH    8
 #define typeid(t)             tr7_to_int(t)
 #define typelength(t)         (tr7_to_int(t) & ((1 << RECORD_COUNT_WIDTH) - 1))
 #define typeindex(t)          (tr7_to_int(t) >> RECORD_COUNT_WIDTH)
@@ -1268,6 +1268,17 @@ static tr7_t mk_record(tr7_scheme_t tsc, tr7_t type, tr7_t init)
    result = tr7_from_cell(rec);
    push_recent_alloc(tsc, result);
    return result;
+}
+
+static const char *record_typename(tr7_scheme_t tsc, tr7_t value)
+{
+   tr7_pair_t it;
+   if (is_record(value)) {
+      it = tr7_assq_pair(recordtype(value), tsc->types);
+      if (it != NULL)
+            return symname(cadr(it));
+   }
+   return "?";
 }
 
 /* implementation of (define-record-type ...) */
@@ -1336,7 +1347,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    /* create the constructor */
    order = 1 + list_length(tsc->types);
    tid = typeofid(mk_typeid(order, field_count));       /* tid is the type */
-   type_record = cons3(tsc, tid, type_name, constr_flds); /* triplet (tid name fields...) */
+   type_record = cons3(tsc, tid, type_name, constr_flds); /* triplet (tid name fields...) TODO: copy flds */
    tsc->types = tr7_cons(tsc, type_record, tsc->types);
    tsc->recent_count = memo_recent_count;
    environment_set(tsc, tsc->envir, constr_name, mk_closure(tsc, list2(tsc,
@@ -2924,7 +2935,8 @@ tr7_to_oper(l) */ );
       p = "#<CONTINUATION>";
    }
    else if (is_record(l)) {
-      p = "#<RECORD>";
+      p = tsc->strbuff;
+      snprintf(p, STRBUFFSIZE, "#<RECORD %s>", record_typename(tsc, l));
    }
    else if (is_transform(l)) {
       p = tsc->strbuff;
