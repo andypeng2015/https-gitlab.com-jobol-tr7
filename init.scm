@@ -2,6 +2,24 @@
 (gc-verbose #t)
 ;(tracing 0)
 
+;;=============================== new for tr7 ============================================
+;;;; section 6.11
+
+(define (with-exception-handler handler thunk)
+   (guard (obj (else (handler obj))) (thunk)))
+
+(define-record-type error-object
+   (make-error-object message irritants)
+   error-object?
+   (message error-object-message)
+   (irritants error-object-irritants)) 
+
+; new error definition TODO
+(define (new-error message . irritants)
+   (raise (make-error-object message irritants)))
+
+;;=============================== new for tr7 ============================================
+
 ; Per R5RS, up to four deep compositions should be defined
 (define (caaar x) (car (car (car x))))
 (define (caadr x) (car (car (cdr x))))
@@ -721,10 +739,6 @@
                      (not (cond-eval (cadr condition)))))
             (else (error "cond-expand : unknown operator" (car condition)))))))
 
-;;=============================== new for tr7 ============================================
-;;;; section 6.11
 
-(define (with-exception-handler handler thunk)
-   (guard (obj (else (handler obj))) (thunk)))
 
 (gc-verbose #f)

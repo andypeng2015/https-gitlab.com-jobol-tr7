@@ -176,7 +176,7 @@
     _OP_DEF(opexe_4, "write-char", 1, 2, TST_CHAR TST_OUTPORT, OP_WRITE_CHAR)
     _OP_DEF(opexe_4, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
     _OP_DEF(opexe_4, "newline", 0, 1, TST_OUTPORT, OP_NEWLINE)
-    _OP_DEF(opexe_4, "error", 1, INF_ARG, TST_NONE, OP_ERR0)
+    _OP_DEF(opexe_4, "error", 1, INF_ARG, TST_STRING TST_ANY, OP_ERR0)
     _OP_DEF(opexe_4, "reverse", 1, 1, TST_LIST, OP_REVERSE)
     _OP_DEF(opexe_4, "list*", 1, INF_ARG, TST_NONE, OP_LIST_STAR)
     _OP_DEF(opexe_4, "append", 0, INF_ARG, TST_NONE, OP_APPEND)
