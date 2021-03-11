@@ -111,24 +111,27 @@ typedef intptr_t tr7_head_t;
 #define TR7_HEAD_KIND_PORT           4
 #define TR7_HEAD_KIND_FOREIGN        5
 #define TR7_HEAD_KIND_CONTINUATION   6
+#define TR7_HEAD_KIND_RATIONAL       7  /* reserved */
+#define TR7_HEAD_KIND_COMPLEX        8  /* reserved */
 
    /* size 3 */
-#define TR7_HEAD_KIND_CLOSURE        7
-#define TR7_HEAD_KIND_MACRO          8
-#define TR7_HEAD_KIND_PROMISE        9
-#define TR7_HEAD_KIND_ENVIRONMENT   10
-#define TR7_HEAD_KIND_PARAMETER     11
+#define TR7_HEAD_KIND_CLOSURE        9
+#define TR7_HEAD_KIND_MACRO         10
+#define TR7_HEAD_KIND_PROMISE       11
+#define TR7_HEAD_KIND_ENVIRONMENT   12
+#define TR7_HEAD_KIND_PARAMETER     13
 
    /* size 4 */
-#define TR7_HEAD_KIND_GUARD         12
+#define TR7_HEAD_KIND_GUARD         14
 
    /* size 5 */
-#define TR7_HEAD_KIND_STACK         13
-#define TR7_HEAD_KIND_TRANSFORM     14
+#define TR7_HEAD_KIND_STACK         15
+#define TR7_HEAD_KIND_TRANSFORM     16
 
    /* size ... */
-#define TR7_HEAD_KIND_RECORD        15
-#define TR7_HEAD_KIND_VECTOR        16
+#define TR7_HEAD_KIND_RECORD        17
+#define TR7_HEAD_KIND_VECTOR        18
+#define TR7_HEAD_KIND_BIGINT        19  /* reserved */
 
 
 #define tr7_head_kind(h)       ((h) & TR7_MASK_HEAD_KIND)
