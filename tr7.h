@@ -99,15 +99,15 @@ extern "C" {
 *
 * TR7 manages many different kind of values: characters, atoms, strings,
 * numbers, pairs, ... To achieve it, the most important types
-* for TR7 are: tr7_t, tr7_pair_t, tr7_cell_t, tr7_real_t
+* for TR7 are: tr7_t, tr7_pair_t, tr7_cell_t, tr7_double_t
 *
 * Within TR7, tr7_pair_t is a pointer to a pair (a pair in the common scheme
 * meaning, i.e. a pair of values). A tr7_cell_t is a pointer to one of the
-* internal data used by tr7. A tr7_real_t is a pointer to a double. 
+* internal data used by tr7. A tr7_double_t is a pointer to a double.
 */
 typedef struct tr7_pair *tr7_pair_t;
 typedef union tr7_cell *tr7_cell_t;
-typedef double *tr7_real_t;
+typedef double *tr7_double_t;
 /*
 * A tr7_t value is a pointer with encoded low bits, a common technic
 * to save memory and bits. And saving memory and bits a good thing no?
@@ -139,7 +139,7 @@ typedef tr7_pair_t tr7_t;
 * and easy in C. But to enlight the code, improve its resilience and
 * allow to have pointers to cells instead of integers, the below
 * macros are used to cast:
-* 
+*
 * tr72i(t): casts a tr7_t value 't' to a intptr_t value
 * i2tr7(i): casts a intptr_t value 'i' to a tr7_t value
 * tr72u(t): casts a tr7_t value 't' to a uintptr_t value
@@ -187,7 +187,7 @@ typedef tr7_pair_t tr7_t;
 #define TR7_KIND_EINT      001 /* even integers */
 #define TR7_KIND_CELL      002 /* pointer to a cell */
 #define TR7_KIND_SPECIAL   003 /* special cases */
-#define TR7_KIND_REAL      004 /* pointer to a real */
+#define TR7_KIND_DOUBLE    004 /* pointer to a double */
 #define TR7_KIND_OINT      005 /* odd integers (must be 4 + TR7_KIND_EINT) */
 #define TR7_KIND_SPARE1    006 /* spare pointer */
 #define TR7_KIND_SPARE2    007 /* spare value */
@@ -283,16 +283,16 @@ typedef tr7_pair_t tr7_t;
 *
 * Macros for manipulating reals, tr7_t value wraps a pointer to a double
 *
-* tr7_is_real(t): returns a boolean true if the tr7 value t points a double
-* tr7_to_real(t): returns the tr_real_t (pointer to double) of the tr7 value t
-* tr7_as_real(t): returns the tr7_real_t of the tr7 value t if of the kind
+* tr7_is_double(t): returns a boolean true if the tr7 value t points a double
+* tr7_to_double(t): returns the tr_real_t (pointer to double) of the tr7 value t
+* tr7_as_double(t): returns the tr7_double_t of the tr7 value t if of the kind
 *                 real, or otherwise, if t isn't a real, returns NULL
-* tr7_from_real(p): returns the tr7_t value for the pointer p
+* tr7_from_double(p): returns the tr7_t value for the pointer p
 */
-#define tr7_is_real(t)    tr7_is_ptr_kind(t,TR7_KIND_REAL)
-#define tr7_to_real(t)    ((tr7_real_t)tr7_to_ptr(t,TR7_KIND_REAL))
-#define tr7_as_real(t)    ((tr7_real_t)tr7_as_ptr(t,TR7_KIND_REAL))
-#define tr7_from_real(p)  tr7_from_ptr(p,TR7_KIND_REAL)
+#define tr7_is_double(t)    tr7_is_ptr_kind(t,TR7_KIND_DOUBLE)
+#define tr7_to_double(t)    ((tr7_double_t)tr7_to_ptr(t,TR7_KIND_DOUBLE))
+#define tr7_as_double(t)    ((tr7_double_t)tr7_as_ptr(t,TR7_KIND_DOUBLE))
+#define tr7_from_double(p)  tr7_from_ptr(p,TR7_KIND_DOUBLE)
 /*
 *****************************************************************************
 *
@@ -438,7 +438,7 @@ TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t v
 
 extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
 extern tr7_t mk_integer(tr7_scheme_t tsc, long num);
-extern tr7_t mk_real(tr7_scheme_t tsc, double num);
+extern tr7_t mk_double(tr7_scheme_t tsc, double num);
 extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy);
 extern tr7_t gensym(tr7_scheme_t tsc);
 extern tr7_t mk_string(tr7_scheme_t tsc, const char *str);

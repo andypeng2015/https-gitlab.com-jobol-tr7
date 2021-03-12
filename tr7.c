@@ -278,7 +278,7 @@ static int is_zero_double(double x);
 #define cell_ivalue_unchecked(c)  ((c)->_number._number.value.ivalue)
 #define cell_rvalue_unchecked(c)  ((c)->_number._number.value.rvalue)
 #define cell_set_num_integer(c)   ((c)->_number._number.is_fixnum=1)
-#define cell_set_num_real(c)      ((c)->_number._number.is_fixnum=0)
+#define cell_set_num_double(c)    ((c)->_number._number.is_fixnum=0)
 
 /* get number atom (integer) */
 tr7_t mk_integer(tr7_scheme_t tsc, long num)
@@ -287,12 +287,12 @@ tr7_t mk_integer(tr7_scheme_t tsc, long num)
    return tr7_from_int(num);
 }
 
-tr7_t mk_real(tr7_scheme_t tsc, double n)
+tr7_t mk_double(tr7_scheme_t tsc, double n)
 {
-   tr7_real_t x = (tr7_real_t) get_items(tsc, NRITEMTYPE(double), 0);
+   tr7_double_t x = (tr7_double_t) get_items(tsc, NRITEMTYPE(double), 0);
    push_recent_alloc(tsc, tr7_from_cell(x));
    *x = n;
-   return tr7_from_real(x);
+   return tr7_from_double(x);
 }
 
 static tr7_t mk_number(tr7_scheme_t tsc, num n)
@@ -301,44 +301,42 @@ static tr7_t mk_number(tr7_scheme_t tsc, num n)
       return mk_integer(tsc, n.value.ivalue);
    }
    else {
-      return mk_real(tsc, n.value.rvalue);
+      return mk_double(tsc, n.value.rvalue);
    }
 }
 
-INLINE int is_number(tr7_t t)
+int tr7_is_number(tr7_t t)
 {
    switch (tr7_kind(t)) {
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
-   case TR7_KIND_REAL:
+   case TR7_KIND_DOUBLE:
       return 1;
    default:
       return 0;
    }
 }
 
-static INLINE int num_is_integer(tr7_t t)
-{
-   return tr7_is_int(t);
-}
-
-INLINE int is_integer(tr7_t t)
+int tr7_is_integer(tr7_t t)
 {
    double x;
    switch (tr7_kind(t)) {
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
       return 1;
-   case TR7_KIND_REAL:
-      return fabs(modf(*tr7_to_real(t), &x)) == 0.0;
+   case TR7_KIND_DOUBLE:
+      x = *tr7_to_double(t);
+      return round(x) == x;
    default:
       return 0;
    }
 }
 
-INLINE int is_real(tr7_t t)
+int tr7_is_real(tr7_t t)
 {
-   return tr7_is_real(t);
+   return tr7_is_double(t);
+}
+
 }
 
 INLINE num nvalue(tr7_t t)
@@ -350,9 +348,9 @@ INLINE num nvalue(tr7_t t)
       n.is_fixnum = 1;
       n.value.ivalue = (long) tr7_to_int(t);
       break;
-   case TR7_KIND_REAL:
+   case TR7_KIND_DOUBLE:
       n.is_fixnum = 0;
-      n.value.rvalue = *tr7_to_real(t);
+      n.value.rvalue = *tr7_to_double(t);
       break;
    default:
       break;
@@ -1774,8 +1772,8 @@ mark_a:
    case TR7_KIND_CELL:
       goto mark_cell;
 
-   case TR7_KIND_REAL:
-      setmarked(tsc, (tr7_item_t) tr7_to_real(a), NRITEMTYPE(double));
+   case TR7_KIND_DOUBLE:
+      setmarked(tsc, (tr7_item_t) tr7_to_double(a), NRITEMTYPE(double));
       goto mark_next;
 
    case TR7_KIND_SPECIAL:
@@ -2094,7 +2092,7 @@ static tr7_t mk_atom(tr7_scheme_t tsc, char *q)
       }
    }
    if (has_dec_point) {
-      return mk_real(tsc, atof(q));
+      return mk_double(tsc, atof(q));
    }
    return (mk_integer(tsc, atol(q)));
 }
@@ -2808,7 +2806,7 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
    else if (is_port(l)) {
       p = "#<PORT>";
    }
-   else if (is_number(l)) {
+   else if (tr7_is_number(l)) {
       p = tsc->strbuff;
       if (f <= 1 || f == 10) {  /* f is the base for numbers if > 1 */
          num n = nvalue(l);
@@ -3154,8 +3152,8 @@ int eqv(tr7_t a, tr7_t b)
       if (tr7_is_string(b))
          return (strvalue(a) == strvalue(b));
    }
-   else if (is_number(a)) {
-      if (is_number(b))
+   else if (tr7_is_number(a)) {
+      if (tr7_is_number(b))
          return num_eq(nvalue(a), nvalue(b));   /*TODO: optimize for reals */
    }
    return 0;
@@ -3170,8 +3168,8 @@ int equal(tr7_t a, tr7_t b)
       if (tr7_is_string(b))
          return !strcmp(strvalue(a), strvalue(b));
    }
-   else if (is_number(a)) {
-      if (is_number(b))
+   else if (tr7_is_number(a)) {
+      if (tr7_is_number(b))
          return num_eq(nvalue(a), nvalue(b));   /*TODO: optimize for reals */
    }
    return 0;
@@ -5075,52 +5073,52 @@ compare:
 
    case OP_EXP:
       x = car(tsc->args);
-      return s_return(tsc, mk_real(tsc, exp(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, exp(rvalue(x))));
 
    case OP_LOG:
       x = car(tsc->args);
-      return s_return(tsc, mk_real(tsc, log(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, log(rvalue(x))));
 
    case OP_SIN:
       x = car(tsc->args);
-      return s_return(tsc, mk_real(tsc, sin(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, sin(rvalue(x))));
 
    case OP_COS:
       x = car(tsc->args);
-      return s_return(tsc, mk_real(tsc, cos(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, cos(rvalue(x))));
 
    case OP_TAN:
       x = car(tsc->args);
-      return s_return(tsc, mk_real(tsc, tan(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, tan(rvalue(x))));
 
    case OP_ASIN:
       x = car(tsc->args);
-      return s_return(tsc, mk_real(tsc, asin(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, asin(rvalue(x))));
 
    case OP_ACOS:
       x = car(tsc->args);
-      return s_return(tsc, mk_real(tsc, acos(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, acos(rvalue(x))));
 
    case OP_ATAN:
       x = car(tsc->args);
       if (tr7_is_NIL(cdr(tsc->args))) {
-         return s_return(tsc, mk_real(tsc, atan(rvalue(x))));
+         return s_return(tsc, mk_double(tsc, atan(rvalue(x))));
       }
       else {
          tr7_t y = cadr(tsc->args);
-         return s_return(tsc, mk_real(tsc, atan2(rvalue(x), rvalue(y))));
+         return s_return(tsc, mk_double(tsc, atan2(rvalue(x), rvalue(y))));
       }
 
    case OP_SQRT:
       x = car(tsc->args);
-      return s_return(tsc, mk_real(tsc, sqrt(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, sqrt(rvalue(x))));
 
    case OP_EXPT:{
          double result;
          int real_result = 1;
          tr7_t y = cadr(tsc->args);
          x = car(tsc->args);
-         if (num_is_integer(x) && num_is_integer(y))
+         if (tr7_is_int(x) && tr7_is_int(y))
             real_result = 0;
          /* This 'if' is an R5RS compatibility fix. */
          /* NOTE: Remove this 'if' fix for R6RS.    */
@@ -5138,7 +5136,7 @@ compare:
                real_result = 1;
          }
          if (real_result) {
-            return s_return(tsc, mk_real(tsc, result));
+            return s_return(tsc, mk_double(tsc, result));
          }
          else {
             return s_return(tsc, mk_integer(tsc, result));
@@ -5147,29 +5145,29 @@ compare:
 
    case OP_FLOOR:
       x = car(tsc->args);
-      return s_return(tsc, mk_real(tsc, floor(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, floor(rvalue(x))));
 
    case OP_CEILING:
       x = car(tsc->args);
-      return s_return(tsc, mk_real(tsc, ceil(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, ceil(rvalue(x))));
 
    case OP_TRUNCATE:{
          double rvalue_of_x;
          x = car(tsc->args);
          rvalue_of_x = rvalue(x);
          if (rvalue_of_x > 0) {
-            return s_return(tsc, mk_real(tsc, floor(rvalue_of_x)));
+            return s_return(tsc, mk_double(tsc, floor(rvalue_of_x)));
          }
          else {
-            return s_return(tsc, mk_real(tsc, ceil(rvalue_of_x)));
+            return s_return(tsc, mk_double(tsc, ceil(rvalue_of_x)));
          }
       }
 
    case OP_ROUND:
       x = car(tsc->args);
-      if (num_is_integer(x))
+      if (tr7_is_int(x))
          return s_return(tsc, x);
-      return s_return(tsc, mk_real(tsc, round_per_R5RS(rvalue(x))));
+      return s_return(tsc, mk_double(tsc, round_per_R5RS(rvalue(x))));
 #endif
 
    default:
@@ -5309,7 +5307,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
             /* we know cadr(tsc->args) is a natural number */
             /* see if it is 2, 8, 10, or 16, or error */
             pf = ivalue(cadr(tsc->args));
-            if (is_number(x)
+            if (tr7_is_number(x)
                 && (pf == 16 || pf == 10 || pf == 8 || pf == 2)) {
                /* base is OK */
             }
@@ -5320,7 +5318,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (pf < 0) {
             return Error_1(tsc, "atom->string: bad base:", cadr(tsc->args));
          }
-         else if (is_number(x) || tr7_is_char(x) || tr7_is_string(x)
+         else if (tr7_is_number(x) || tr7_is_char(x) || tr7_is_string(x)
                   || is_symbol(x)) {
             char *p;
             int len;
@@ -5524,8 +5522,6 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, tr7_is_EOF(car(tsc->args)));
    case OP_NULLP:              /* null? */
       return s_retbool(tsc, tr7_is_NIL(car(tsc->args)));
-   case OP_NUMBERP:            /* number? */
-      return s_retbool(tsc, is_number(car(tsc->args)));
    case OP_PAIRP:              /* pair? */
       return s_retbool(tsc, tr7_is_pair(car(tsc->args)));
    case OP_PORTP:              /* port? */
@@ -5539,10 +5535,13 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_VECTORP:            /* vector? */
       return s_retbool(tsc, is_vector(car(tsc->args)));
 
+   case OP_NUMBERP:            /* number? */
+      return s_retbool(tsc, tr7_is_number(car(tsc->args)));
    case OP_INTEGERP:           /* integer? */
-      return s_retbool(tsc, is_integer(car(tsc->args)));
+      return s_retbool(tsc, tr7_is_integer(car(tsc->args)));
    case OP_REALP:              /* real? */
-      return s_retbool(tsc, is_number(car(tsc->args)));      /* All numbers are real */
+      return s_retbool(tsc, tr7_is_number(car(tsc->args)));      /* All numbers are real */
+
    case OP_INPORTP:            /* input-port? */
       return s_retbool(tsc, is_inport(car(tsc->args)));
    case OP_OUTPORTP:           /* output-port? */
@@ -5679,7 +5678,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
    case OP_NEWSEGMENT:         /* new-segment */
-      if (!tr7_is_pair(tsc->args) || !is_number(car(tsc->args))) {
+      if (!tr7_is_pair(tsc->args) || !tr7_is_number(car(tsc->args))) {
          return Error_0(tsc, "new-segment: argument must be a number");
       }
       alloc_cellseg(tsc, (int) ivalue(car(tsc->args)));
@@ -6130,9 +6129,9 @@ static int _is_environment(tr7_t p) { return is_environment(p); }
 static int _is_pair(tr7_t p) { return tr7_is_pair(p); }
 static int _is_character(tr7_t p) { return tr7_is_char(p); }
 static int _is_vector(tr7_t p) { return is_vector(p); }
-static int _is_number(tr7_t p) { return is_number(p); }
-static int _is_integer(tr7_t p) { return is_integer(p); }
-static int _is_nonneg(tr7_t p) { return is_integer(p) && ivalue(p) >= 0; }
+static int _is_number(tr7_t p) { return tr7_is_number(p); }
+static int _is_integer(tr7_t p) { return tr7_is_integer(p); }
+static int _is_nonneg(tr7_t p) { return tr7_is_integer(p) && ivalue(p) >= 0; }
 
 /* Correspond carefully with following defines! */
 static struct {
