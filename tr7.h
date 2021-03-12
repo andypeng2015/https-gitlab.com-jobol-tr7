@@ -306,7 +306,7 @@ typedef tr7_pair_t tr7_t;
 */
 #define TR7_WIDTH_INT      2   /* count of bit used to identify integers */
 #define TR7_MASK_INT       003 /* mask for identifying integers */
-#define TR7_TAG_INT        001 /* value identifying integers */
+#define TR7_TAG_INT        (TR7_KIND_EINT & TR7_MASK_INT)/* value identifying integers */
 /*
 * Macros for manipulating integers, tr7_t value wraps an integer value
 *
