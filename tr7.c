@@ -237,9 +237,24 @@ static void port_close(tr7_scheme_t tsc, tr7_t p, int flag);
 static void gc(tr7_scheme_t tsc);
 static port *port_rep_from_file(tr7_scheme_t tsc, FILE *, int prop);
 static int basic_inchar(port * pt);
-static INLINE int is_one_of(char *s, int c);
 static int environment_set(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value, int create);
 static const char *keywordname(tr7_t x);
+
+/*
+**************************************************************************
+*
+*/
+
+/* check c is in chars */
+static INLINE int is_one_of(char *s, int c)
+{
+   if (c == EOF)
+      return 1;
+   while (*s)
+      if (*s++ == c)
+         return (1);
+   return (0);
+}
 
 /*
 **************************************************************************
@@ -2596,17 +2611,6 @@ static tr7_t readstrexp(tr7_scheme_t tsc)
 
       }
    }
-}
-
-/* check c is in chars */
-static INLINE int is_one_of(char *s, int c)
-{
-   if (c == EOF)
-      return 1;
-   while (*s)
-      if (*s++ == c)
-         return (1);
-   return (0);
 }
 
 /* skip white characters */
