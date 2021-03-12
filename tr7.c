@@ -337,6 +337,29 @@ int tr7_is_real(tr7_t t)
    return tr7_is_double(t);
 }
 
+int tr7_is_exact(tr7_t t)
+{
+   return tr7_is_int(t);
+}
+
+int tr7_is_exact_integer(tr7_t t)
+{
+   return tr7_is_int(t);
+}
+
+int tr7_is_NaN(tr7_t t)
+{
+   return tr7_is_double(t) && isnan(*tr7_to_double(t));
+}
+
+int tr7_is_finite(tr7_t t)
+{
+   return !tr7_is_double(t) || isfinite(*tr7_to_double(t));
+}
+
+int tr7_is_infinite(tr7_t t)
+{
+   return tr7_is_double(t) && isinf(*tr7_to_double(t));
 }
 
 INLINE num nvalue(tr7_t t)
@@ -2050,6 +2073,10 @@ static tr7_t mk_atom(tr7_scheme_t tsc, char *q)
    p = q;
    c = *p++;
    if ((c == '+') || (c == '-')) {
+      if (strcmp(p, "nan.0") == 0)
+         return mk_double(tsc, NAN);
+      if (strcmp(p, "inf.0") == 0)
+         return mk_double(tsc, c == '-' ? -INFINITY : INFINITY);
       c = *p++;
       if (c == '.') {
          has_dec_point = 1;
@@ -2812,6 +2839,12 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
          num n = nvalue(l);
          if (n.is_fixnum) {
             snprintf(p, STRBUFFSIZE, "%ld", n.value.ivalue);
+         }
+         else if (isnan(n.value.rvalue)) {
+            p = "+nan.0";
+         }
+         else if (!isfinite(n.value.rvalue)) {
+            snprintf(p, STRBUFFSIZE, "%cinf.0", n.value.rvalue < 0 ? '-' : '+');
          }
          else {
             snprintf(p, STRBUFFSIZE, "%.10g", n.value.rvalue);
@@ -5541,6 +5574,22 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, tr7_is_integer(car(tsc->args)));
    case OP_REALP:              /* real? */
       return s_retbool(tsc, tr7_is_number(car(tsc->args)));      /* All numbers are real */
+   case OP_COMPLEXP:           /* complex? */
+      return s_retbool(tsc, 0);
+   case OP_RATIONALP:          /* rational? */
+      return s_retbool(tsc, 0);
+   case OP_EXACTP:             /* exact? */
+      return s_retbool(tsc, tr7_is_exact(car(tsc->args)));
+   case OP_INEXACTP:           /* inexact? */
+      return s_retbool(tsc, !tr7_is_exact(car(tsc->args)));
+   case OP_EXACTINTP:          /* exact-integer? */
+      return s_retbool(tsc, tr7_is_exact_integer(car(tsc->args)));
+   case OP_FINITEP:            /* finite? */
+      return s_retbool(tsc, tr7_is_finite(car(tsc->args)));
+   case OP_INFINITEP:          /* infinite? */
+      return s_retbool(tsc, tr7_is_infinite(car(tsc->args)));
+   case OP_NANP:               /* nan? */
+      return s_retbool(tsc, tr7_is_NaN(car(tsc->args)));
 
    case OP_INPORTP:            /* input-port? */
       return s_retbool(tsc, is_inport(car(tsc->args)));
