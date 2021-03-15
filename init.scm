@@ -82,33 +82,27 @@
       `(macro (,(caadr dform) ,form)
          (apply (lambda ,(cdadr dform) ,@(cddr dform)) (cdr ,form))))))
 
-; Utilities for math. Notice that inexact->exact is primitive,
-; but exact->inexact is not.
-(define exact? integer?)
-(define (inexact? x) (and (real? x) (not (integer? x))))
+; Utilities for math.
 (define (even? n) (= (remainder n 2) 0))
 (define (odd? n) (not (= (remainder n 2) 0)))
 (define (zero? n) (= n 0))
 (define (positive? n) (> n 0))
 (define (negative? n) (< n 0))
-(define complex? number?)
-(define rational? real?)
 (define (abs n) (if (>= n 0) n (- n)))
-(define (exact->inexact n) (* n 1.0))
 (define (<> n1 n2) (not (= n1 n2)))
 
 ; min and max must return inexact if any arg is inexact; use (+ n 0.0)
 (define (max . lst)
   (foldr (lambda (a b)
            (if (> a b)
-             (if (exact? b) a (+ a 0.0))
-             (if (exact? a) b (+ b 0.0))))
+             (if (exact? b) a (inexact a))
+             (if (exact? a) b (inexact b))))
          (car lst) (cdr lst)))
 (define (min . lst)
   (foldr (lambda (a b)
            (if (< a b)
-             (if (exact? b) a (+ a 0.0))
-             (if (exact? a) b (+ b 0.0))))
+             (if (exact? b) a (inexact a))
+             (if (exact? a) b (inexact b))))
          (car lst) (cdr lst)))
 
 (define (succ x) (+ x 1))

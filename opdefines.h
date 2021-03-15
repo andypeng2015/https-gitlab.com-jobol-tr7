@@ -83,7 +83,8 @@
     _OP_DEF(opexe_num, "<=", 2, INF_ARG, TST_NUMBER, OP_LEQ)
     _OP_DEF(opexe_num, ">=", 2, INF_ARG, TST_NUMBER, OP_GEQ)
 #if USE_MATH
-    _OP_DEF(opexe_num, "inexact->exact", 1, 1, TST_NUMBER, OP_INEX2EX)
+    _OP_DEF(opexe_num, "exact", 1, 1, TST_NUMBER, OP_INEX2EX)
+    _OP_DEF(opexe_num, "inexact", 1, 1, TST_NUMBER, OP_EX2INEX)
     _OP_DEF(opexe_num, "exp", 1, 1, TST_NUMBER, OP_EXP)
     _OP_DEF(opexe_num, "log", 1, 1, TST_NUMBER, OP_LOG)
     _OP_DEF(opexe_num, "sin", 1, 1, TST_NUMBER, OP_SIN)

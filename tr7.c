@@ -5091,18 +5091,23 @@ compare:
       return s_retbool(tsc, 1);
 
 #if USE_MATH
-   case OP_INEX2EX:            /* inexact->exact */
+   case OP_INEX2EX:            /* exact */
       x = car(tsc->args);
-      v = nvalue(x);
-      if (v.is_fixnum) {
-         return s_return(tsc, x);
+      if (tr7_is_double(x)) {
+         v.value.rvalue = *tr7_to_double(x);
+         if (modf(v.value.rvalue, &dd) != 0.0)
+            return Error_1(tsc, "exact: not integral:", x);
+         if (dd > TR7_INT_MAX || dd < TR7_INT_MIN)
+            return Error_1(tsc, "exact: out of range:", x);
+         x = tr7_from_int((intptr_t)dd);
       }
-      else if (modf(v.value.rvalue, &dd) == 0.0) {
-         return s_return(tsc, mk_integer(tsc, (long) dd));
-      }
-      else {
-         return Error_1(tsc, "inexact->exact: not integral:", x);
-      }
+      return s_return(tsc, x);
+
+   case OP_EX2INEX:           /* inexact */
+      x = car(tsc->args);
+      if (tr7_is_int(x))
+         x = mk_double(tsc, tr7_to_int(x));
+      return s_return(tsc, x);
 
    case OP_EXP:
       x = car(tsc->args);
