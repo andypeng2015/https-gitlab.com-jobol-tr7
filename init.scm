@@ -105,8 +105,6 @@
              (if (exact? a) b (inexact b))))
          (car lst) (cdr lst)))
 
-(define (succ x) (+ x 1))
-(define (pred x) (- x 1))
 (define gcd
   (lambda a
     (if (null? a)
@@ -146,13 +144,13 @@
           (let loop ((i 0))
                (if (= i n)
                     s
-                    (begin (string-set! s i e) (loop (succ i)))))))
+                    (begin (string-set! s i e) (loop (+ 1 i)))))))
 
 (define (string->list s)
-     (let loop ((n (pred (string-length s))) (l '()))
+     (let loop ((n (- (string-length s) 1)) (l '()))
           (if (= n -1)
                l
-               (loop (pred n) (cons (string-ref s n) l)))))
+               (loop (- n 1) (cons (string-ref s n) l)))))
 
 (define (string-copy str)
      (string-append str))
@@ -202,7 +200,7 @@
                     ((= i nb)
                          (cmp 1 0))
                     ((chcmp = (string-ref a i) (string-ref b i))
-                         (loop (succ i)))
+                         (loop (+ 1 i)))
                     (else
                          (chcmp cmp (string-ref a i) (string-ref b i)))))))
 
@@ -283,7 +281,7 @@
                     (if (= i n)
                          #t
                          (and (equal? (vector-ref x i) (vector-ref y i))
-                              (loop (succ i))))))))
+                              (loop (+ 1 i))))))))
 
 (define (list->vector x)
      (apply vector x))
@@ -293,13 +291,13 @@
           (let loop ((i 0))
                (if (= i n)
                     v
-                    (begin (vector-set! v i e) (loop (succ i)))))))
+                    (begin (vector-set! v i e) (loop (+ 1 i)))))))
 
 (define (vector->list v)
-     (let loop ((n (pred (vector-length v))) (l '()))
+     (let loop ((n (- (vector-length v) 1)) (l '()))
           (if (= n -1)
                l
-               (loop (pred n) (cons (vector-ref v n) l)))))
+               (loop (- n 1) (cons (vector-ref v n) l)))))
 
 ;; The following quasiquote macro is due to Eric S. Tiedemann.
 ;;   Copyright 1988 by Eric S. Tiedemann; all rights reserved.
