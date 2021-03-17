@@ -393,6 +393,44 @@ double rvalue(tr7_t t)
    return n.is_fixnum ? (double) n.value.ivalue : n.value.rvalue;
 }
 
+/* r <- max(a, b) */
+static num num_max(num a, num b)
+{
+   num r;
+   if (a.is_fixnum && b.is_fixnum) {
+      r.value.ivalue = a.value.ivalue >= b.value.ivalue ? a.value.ivalue : b.value.ivalue;
+      r.is_fixnum = 1;
+   }
+   else {
+      if (a.is_fixnum)
+         a.value.rvalue = (double) a.value.ivalue;
+      else if (b.is_fixnum)
+         b.value.rvalue = (double) b.value.ivalue;
+      r = a.value.rvalue >= b.value.rvalue ? a : b;
+      r.is_fixnum = 0;
+   }
+   return r;
+}
+
+/* r <- min(a, b) */
+static num num_min(num a, num b)
+{
+   num r;
+   if (a.is_fixnum && b.is_fixnum) {
+      r.value.ivalue = a.value.ivalue <= b.value.ivalue ? a.value.ivalue : b.value.ivalue;
+      r.is_fixnum = 1;
+   }
+   else {
+      if (a.is_fixnum)
+         a.value.rvalue = (double) a.value.ivalue;
+      else if (b.is_fixnum)
+         b.value.rvalue = (double) b.value.ivalue;
+      r = a.value.rvalue <= b.value.rvalue ? a : b;
+      r.is_fixnum = 0;
+   }
+   return r;
+}
+
 /* r <- a + b */
 static num num_add(num a, num b)
 {
@@ -4968,6 +5006,7 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
    double dd;
 #endif
    int (*comp_func)(num, num) = 0;
+   num (*minmax_func)(num, num) = 0;
 
    switch (op) {
    case OP_ADD:                /* + */
@@ -5079,6 +5118,22 @@ compare:
          v = nvalue(car(x));
       }
       return s_retbool(tsc, 1);
+
+   case OP_MIN:               /* min */
+      minmax_func = num_min;
+      goto minmax;
+   case OP_MAX:               /* max */
+      minmax_func = num_max;
+      goto minmax;
+minmax:
+      x = tsc->args;
+      v = nvalue(car(x));
+      x = cdr(x);
+      while (tr7_is_pair(x)) {
+         v = minmax_func(v, nvalue(car(x)));
+         x = cdr(x);
+      }
+      return s_return(tsc, mk_number(tsc, v));
 
 #if USE_MATH
    case OP_INEX2EX:            /* exact */

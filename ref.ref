@@ -137,6 +137,10 @@ tr7> #f
 tr7> #f
 tr7> #f
 tr7> #t
+tr7> 4
+tr7> 4.0
+tr7> 2
+tr7> 2.0
 tr7> -3
 tr7> with-exception-handler
 tr7> condition: an-error

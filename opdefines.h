@@ -82,6 +82,8 @@
     _OP_DEF(opexe_num, ">", 2, INF_ARG, TST_NUMBER, OP_GRE)
     _OP_DEF(opexe_num, "<=", 2, INF_ARG, TST_NUMBER, OP_LEQ)
     _OP_DEF(opexe_num, ">=", 2, INF_ARG, TST_NUMBER, OP_GEQ)
+    _OP_DEF(opexe_num, "max", 1, INF_ARG, TST_NUMBER, OP_MAX)
+    _OP_DEF(opexe_num, "min", 1, INF_ARG, TST_NUMBER, OP_MIN)
 #if USE_MATH
     _OP_DEF(opexe_num, "exact", 1, 1, TST_NUMBER, OP_INEX2EX)
     _OP_DEF(opexe_num, "inexact", 1, 1, TST_NUMBER, OP_EX2INEX)

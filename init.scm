@@ -91,20 +91,6 @@
 (define (abs n) (if (>= n 0) n (- n)))
 (define (<> n1 n2) (not (= n1 n2)))
 
-; min and max must return inexact if any arg is inexact; use (+ n 0.0)
-(define (max . lst)
-  (foldr (lambda (a b)
-           (if (> a b)
-             (if (exact? b) a (inexact a))
-             (if (exact? a) b (inexact b))))
-         (car lst) (cdr lst)))
-(define (min . lst)
-  (foldr (lambda (a b)
-           (if (< a b)
-             (if (exact? b) a (inexact a))
-             (if (exact? a) b (inexact b))))
-         (car lst) (cdr lst)))
-
 (define gcd
   (lambda a
     (if (null? a)
