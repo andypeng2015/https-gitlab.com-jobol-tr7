@@ -326,7 +326,7 @@ int tr7_is_integer(tr7_t t)
       return 1;
    case TR7_KIND_DOUBLE:
       x = *tr7_to_double(t);
-      return round(x) == x;
+      return isfinite(x) && round(x) == x;
    default:
       return 0;
    }
@@ -617,14 +617,22 @@ static int num_gt(num a, num b)
    return num_lt(b, a);
 }
 
-static int num_ge(num a, num b)
-{
-   return !num_lt(a, b);
-}
-
 static int num_le(num a, num b)
 {
-   return !num_lt(b, a);
+   int ret;
+   int is_fixnum = a.is_fixnum && b.is_fixnum;
+   if (is_fixnum) {
+      ret = a.value.ivalue <= b.value.ivalue;
+   }
+   else {
+      ret = num_rvalue(a) <= num_rvalue(b);
+   }
+   return ret;
+}
+
+static int num_ge(num a, num b)
+{
+   return num_le(b, a);
 }
 
 #if USE_MATH
@@ -5633,9 +5641,9 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_REALP:              /* real? */
       return s_retbool(tsc, tr7_is_number(car(tsc->args)));      /* All numbers are real */
    case OP_COMPLEXP:           /* complex? */
-      return s_retbool(tsc, 0);
+      return s_retbool(tsc, tr7_is_number(car(tsc->args)));
    case OP_RATIONALP:          /* rational? */
-      return s_retbool(tsc, 0);
+      return s_retbool(tsc, tr7_is_integer(car(tsc->args)));
    case OP_EXACTP:             /* exact? */
       return s_retbool(tsc, tr7_is_exact(car(tsc->args)));
    case OP_INEXACTP:           /* inexact? */

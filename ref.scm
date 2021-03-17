@@ -265,7 +265,6 @@ p
 
 ;;;; section 4.2.6
 
-(define exact-integer? integer?) ;; TODO: remove me
 (define radix
    (make-parameter
       10
@@ -379,6 +378,44 @@ radix
 
 ;;;; section 6.2.6
 
+;(complex? 3+4i)	;#t
+(complex? 3)		;#t
+(real? 3)		;#t
+;(real? -2.5+0i)	;#t
+;(real? -2.5+0.0i)	;#f
+;(real? #e1e10)		;#t
+(real? +inf.0)		;#t
+(real? +nan.0)		;#t
+(rational? -inf.0)	;#f
+(rational? 3.5)		;#t
+;(rational? 6/10)	;#t
+;(rational? 6/3)	;#t
+;(integer? 3+0i)	;#t
+(integer? 3.0)		;#t
+;(integer? 8/4)		;#t
+
+(exact? 3.0)		;#f
+;(exact? #e3.0)		;#t
+(inexact? 3.)		;#t
+
+(exact-integer? 32)	;#t
+(exact-integer? 32.0)	;#f
+;(exact-integer? 32/5)	;#f
+
+(finite? 3)		;#t
+(finite? +inf.0)	;#f
+;(finite? 3.0+inf.0i)	;#f
+
+(infinite? 3)		;#f
+(infinite? +inf.0)	;#t
+(infinite? +nan.0)	;#f
+;(infinite? 3.0+inf.0i)	;#t
+
+(nan? +nan.0)		;#t
+(nan? 32)		;#f
+;(nan? +nan.0+0.5i)	;#t
+;(nan? 1+2i)		;#f
+
 (= 1 2)
 (= 1 1.0)
 (= 1.2 1.0)
@@ -399,10 +436,44 @@ radix
 (> 1 1.0)
 (> 1.2 1.0)
 
+(= +0.0 -0.0)
+(zero? 4)
+(zero? 0)
+(zero? -4)
+(zero? 4.0)
+(zero? 0.0)
+(zero? -4.0)
+(zero? +0.0)
+(zero? -0.0)
+(positive? 4)
+(positive? 0)
+(positive? -4)
+(positive? 4.0)
+(positive? 0.0)
+(positive? -4.0)
+(positive? +0.0)
+(positive? -0.0)
+(negative? 4)
+(negative? 0)
+(negative? -4)
+(negative? 4.0)
+(negative? 0.0)
+(negative? -4.0)
+(negative? +0.0)
+(negative? -0.0)
+
 (max 3 4 2)
 (max 3.9 4 2)
 (min 3 4 2)
 (min 3.9 4 2)
+
+(- 3 4)
+(- 3 4 5)
+(- 3)
+(/ 3 4 5)
+(/ 3)
+
+(abs -7)
 
 ;;;; section 6.10
 
