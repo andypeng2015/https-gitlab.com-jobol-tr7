@@ -4338,30 +4338,20 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->code = tsc->value;
       return s_goto(tsc, OP_EVAL);
 
-#if 1
    case OP_LAMBDA:             /* lambda */
       /* If the hook is defined, apply it to tsc->code, otherwise
          set tsc->value fall thru */
-      if (!environment_get(tsc->envir, tsc->COMPILE_HOOK, &x)) {
-         tsc->value = tsc->code;
-         /* Fallthru */
-      }
-      else {
+      if (environment_get(tsc->envir, tsc->COMPILE_HOOK, &x)) {
          s_save(tsc, OP_LAMBDA1, tsc->args, tsc->code);
          tsc->args = tr7_cons(tsc, tsc->code, tr7_NIL);
          tsc->code = x;
          return s_goto(tsc, OP_APPLY);
       }
+      tsc->value = tsc->code;
       /* fall through */
 
    case OP_LAMBDA1:
       return s_return(tsc, mk_closure(tsc, tsc->value, tsc->envir));
-
-#else
-   case OP_LAMBDA:             /* lambda */
-      return s_return(tsc, mk_closure(tsc, tsc->code, tsc->envir));
-
-#endif
 
    case OP_MKCLOSURE:          /* make-closure */
       x = car(tsc->args);
