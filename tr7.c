@@ -3065,6 +3065,14 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
             putstr(tsc, "#<ENVIRONMENT>");
             break;
          }
+#if DUMP_CLOSURE
+         else if (is_closure(item)) {
+            putstr(tsc, "#<CLOSURE ");
+            print_item(tsc, closure_code(item));
+            putstr(tsc, ">");
+            break;
+         }
+#endif
          else if (!tr7_is_pair(item)) {
             printatom(tsc, item, tsc->print_flag);
             break;

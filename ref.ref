@@ -20,7 +20,7 @@ tr7> #t
 tr7> #t
 tr7> 7
 tr7> 12
-tr7> #<CLOSURE>
+tr7> #<CLOSURE ((x) (+ x x))>
 tr7> 8
 tr7> reverse-subtract
 tr7> 3
