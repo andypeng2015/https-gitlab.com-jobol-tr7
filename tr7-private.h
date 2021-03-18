@@ -432,6 +432,9 @@ struct tr7_scheme {
    tr7_t envir;              /* stack register for current environment */
    tr7_t code;               /* register for current code */
    tr7_t dump;               /* stack register for next evaluation */
+   int op;                   /* the operation */
+   int isvalues;             /* is set for values? */
+   tr7_t value;              /* returned value(s) */
 
 /* hot items */
    tr7_t dumpsave;           /* save of stack register */
@@ -514,8 +517,6 @@ struct tr7_scheme {
    FILE *tmpfp;
    int tok;
    int print_flag;
-   tr7_t value;
-   int op;
 
    void *ext_data;           /* For the benefit of foreign functions */
 

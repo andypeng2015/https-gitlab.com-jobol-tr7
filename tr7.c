@@ -2020,8 +2020,7 @@ static void gc(tr7_scheme_t tsc)
    mark(tsc, tsc->loadport);
 
    /* Mark recent objects the interpreter doesn't know about yet. */
-   i = tsc->recent_count;
-   while (i)
+   for (i = tsc->recent_count ; i ;)
       mark(tsc, tsc->recents[--i]);
    mark(tsc, paircar(&tsc->_sink));
    mark(tsc, paircdr(&tsc->_sink));
@@ -4099,13 +4098,12 @@ static int s_goto(tr7_scheme_t tsc, int op)
    return Cycle_Goto;
 }
 
-static int s_return(tr7_scheme_t tsc, tr7_t a)
+static int s_return(tr7_scheme_t tsc)
 {
    tr7_cell_t x;
    tr7_t d;
    tr7_stack_t s;
 
-   tsc->value = a;
    d = tsc->dump;
 
  again:
@@ -4135,9 +4133,30 @@ static int s_return(tr7_scheme_t tsc, tr7_t a)
    return Cycle_Return;         /* should not stop */
 }
 
+static int s_return_single(tr7_scheme_t tsc, tr7_t a)
+{
+   tsc->value = a;
+   tsc->isvalues = 0;
+   return s_return(tsc);
+}
+
+static int s_return_void(tr7_scheme_t tsc)
+{
+   tsc->value = tr7_NIL;
+   tsc->isvalues = 0;
+   return s_return(tsc);
+}
+
+static int s_return_values(tr7_scheme_t tsc, tr7_t a)
+{
+   tsc->value = a;
+   tsc->isvalues = 1;
+   return s_return(tsc);
+}
+
 static int s_retbool(tr7_scheme_t tsc, int value)
 {
-   return s_return(tsc, value ? tr7_TRUE : tr7_FALSE);
+   return s_return_single(tsc, value ? tr7_TRUE : tr7_FALSE);
 }
 
 static void s_push(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env)
@@ -4195,7 +4214,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
          else {
             file_pop(tsc);
-            return s_return(tsc, tsc->value);
+            return s_return(tsc);
          }
          /* NOTREACHED */
       }
@@ -4226,7 +4245,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_READ_INTERNAL:      /* internal read */
       tsc->tok = token(tsc);
       if (tsc->tok == TOK_EOF) {
-         return s_return(tsc, tr7_EOF);
+         return s_return_single(tsc, tr7_EOF);
       }
       return s_goto(tsc, OP_RDSEXPR);
 
@@ -4241,7 +4260,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->print_flag = 1;
          print_item(tsc, tsc->value);
       }
-      return s_return(tsc, tsc->value);
+      return s_return(tsc);
 
    case OP_EVAL:               /* main part of evaluation */
 #if USE_TRACING
@@ -4253,11 +4272,11 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = tsc->code;
       if (!tr7_is_pair(x)) {
          if (!is_symbol(x)) {
-            return s_return(tsc, x);
+            return s_return_single(tsc, x);
          }
          /* symbol */
          if (environment_get(tsc->envir, x, &y)) {
-            return s_return(tsc, y);
+            return s_return_single(tsc, y);
          }
          return Error_1(tsc, "eval: unbound variable:", x);
       }
@@ -4334,7 +4353,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          /* Keep nested calls from GC'ing the arglist */
          push_recent_alloc(tsc, tsc->args);
          x = tr7_to_cell(tsc->code)->_ff._ff(tsc, tsc->args);
-         return s_return(tsc, x);
+         return s_return_single(tsc, x);
       }
       else if (is_closure(tsc->code) || is_macro(tsc->code)) {    /* CLOSURE */
          /* make environment */
@@ -4359,18 +4378,18 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       else if (is_continuation(tsc->code)) {     /* CONTINUATION */
          tsc->dump = cont_dump(tsc->code);
-         return s_return(tsc, !tr7_is_NIL(tsc->args) ? car(tsc->args) : tr7_NIL);
+         return s_return_single(tsc, !tr7_is_NIL(tsc->args) ? car(tsc->args) : tr7_NIL);
       }
       else if (tr7_is_parameter(tsc->code)) {    /* PARAMETER */
          x = tsc->args;
          if (tr7_is_NIL(x))
-            return s_return(tsc, tr7_to_parameter(tsc->code)->value);
+            return s_return_single(tsc, tr7_to_parameter(tsc->code)->value);
          if (!tr7_is_pair(x) || !tr7_is_NIL(cdr(x)))
             return Error_0(tsc, "wrong parameter argument");
          zz = tr7_to_parameter(tsc->code)->converter;
          if (tr7_is_NIL(zz)) {
             tr7_to_parameter(tsc->code)->value = car(x);
-            return s_return(tsc, car(x));
+            return s_return_single(tsc, car(x));
          }
          s_save(tsc, OP_PARAMCVT, tsc->code, tr7_NIL);
          tsc->code = zz;
@@ -4384,7 +4403,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_TRACING:{
          int tr = tsc->tracing;
          tsc->tracing = ivalue(car(tsc->args));
-         return s_return(tsc, mk_integer(tsc, tr));
+         return s_return_single(tsc, mk_integer(tsc, tr));
       }
 #endif
 
@@ -4405,7 +4424,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       /* fall through */
 
    case OP_LAMBDA1:
-      return s_return(tsc, mk_closure(tsc, tsc->value, tsc->envir));
+      return s_return_single(tsc, mk_closure(tsc, tsc->value, tsc->envir));
 
    case OP_MKCLOSURE:          /* make-closure */
       x = car(tsc->args);
@@ -4418,10 +4437,10 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       else {
          y = cadr(tsc->args);
       }
-      return s_return(tsc, mk_closure(tsc, x, y));
+      return s_return_single(tsc, mk_closure(tsc, x, y));
 
    case OP_QUOTE:              /* quote */
-      return s_return(tsc, car(tsc->code));
+      return s_return_single(tsc, car(tsc->code));
 
    case OP_DEF0:               /* define */
       if (is_immutable(car(tsc->code)))
@@ -4443,7 +4462,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_DEF1:               /* define */
       environment_set(tsc, tsc->envir, tsc->code, tsc->value, 1);
-      return s_return(tsc, tsc->code);
+      return s_return_single(tsc, tsc->code);
 
 
    case OP_DEFP:               /* defined? */
@@ -4472,7 +4491,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       y = s_get_guard(tsc, tsc->dump);
       if (tr7_is_NIL(y)) {
          /* return Error_1(tsc, "unguarded raise:", tsc->value); */
-         return s_return(tsc, tsc->value);
+         return s_return(tsc);
       }
       tsc->envir = mk_environment(tsc, guard_env(y));
       x = guard_code(y);
@@ -4495,7 +4514,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_SET1:               /* set! */
       if (environment_set(tsc, tsc->envir, tsc->code, tsc->value, 0)) {
-         return s_return(tsc, tsc->value);
+         return s_return(tsc);
       }
       else {
          return Error_1(tsc, "set!: unbound variable:", tsc->code);
@@ -4503,7 +4522,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_BEGIN:              /* begin */
       if (!tr7_is_pair(tsc->code)) {
-         return s_return(tsc, tsc->code);
+         return s_return_single(tsc, tsc->code);
       }
       if (!tr7_is_NIL(cdr(tsc->code))) {
          s_save(tsc, OP_BEGIN, tr7_NIL, cdr(tsc->code));
@@ -4527,7 +4546,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       else {
          x = cdr(tsc->code);
          if (tr7_is_NIL(x))
-            return s_return(tsc, tr7_FALSE);
+            return s_return_single(tsc, tr7_FALSE);
          tsc->code = cadr(tsc->code);
       }
       return s_goto(tsc, OP_EVAL);
@@ -4569,7 +4588,7 @@ let_start:
       }
       /* return the lst of computed values */
       y = reverse_in_place(tr7_NIL, tsc->args);
-      return s_return(tsc, y);
+      return s_return_single(tsc, y);
 
    case OP_LET2:
       /* declare values */
@@ -4652,7 +4671,7 @@ let_start:
       if (is_as_true(tsc->value)) {
          x = tsc->code = cdar(tsc->code);
          if (tr7_is_NIL(x)) {
-            return s_return(tsc, tsc->value);
+            return s_return(tsc);
          }
          if (tr7eq(car(x), tsc->FEED_TO)) {
             if (!tr7_is_pair(cdr(x))) {
@@ -4667,7 +4686,7 @@ let_start:
       else {
          x = tsc->code = cdr(tsc->code);
          if (tr7_is_NIL(x)) {
-            return s_return(tsc, tsc->args);
+            return s_return_single(tsc, tsc->args);
          }
          else {
             s_save(tsc, OP_COND1, tsc->args, x);
@@ -4678,7 +4697,7 @@ let_start:
 
    case OP_AND0:               /* and */
       if (tr7_is_NIL(tsc->code)) {
-         return s_return(tsc, tr7_TRUE);
+         return s_return_single(tsc, tr7_TRUE);
       }
       s_save(tsc, OP_AND1, tr7_NIL, cdr(tsc->code));
       tsc->code = car(tsc->code);
@@ -4686,10 +4705,10 @@ let_start:
 
    case OP_AND1:               /* and */
       if (is_as_false(tsc->value)) {
-         return s_return(tsc, tsc->value);
+         return s_return(tsc);
       }
       else if (tr7_is_NIL(tsc->code)) {
-         return s_return(tsc, tsc->value);
+         return s_return(tsc);
       }
       else {
          s_save(tsc, OP_AND1, tr7_NIL, cdr(tsc->code));
@@ -4699,7 +4718,7 @@ let_start:
 
    case OP_OR0:                /* or */
       if (tr7_is_NIL(tsc->code)) {
-         return s_return(tsc, tr7_FALSE);
+         return s_return_single(tsc, tr7_FALSE);
       }
       s_save(tsc, OP_OR1, tr7_NIL, cdr(tsc->code));
       tsc->code = car(tsc->code);
@@ -4707,10 +4726,10 @@ let_start:
 
    case OP_OR1:                /* or */
       if (is_as_true(tsc->value)) {
-         return s_return(tsc, tsc->value);
+         return s_return(tsc);
       }
       else if (tr7_is_NIL(tsc->code)) {
-         return s_return(tsc, tsc->value);
+         return s_return(tsc);
       }
       else {
          s_save(tsc, OP_OR1, tr7_NIL, cdr(tsc->code));
@@ -4725,7 +4744,7 @@ let_start:
 
    case OP_C1STREAM:           /* cons-stream */
       x = mk_promise(tsc, tsc->code, tsc->envir);
-      return s_return(tsc, tr7_cons(tsc, tsc->value, x));
+      return s_return_single(tsc, tr7_cons(tsc, tsc->value, x));
 
    case OP_MACRO0:             /* macro */
       x = car(tsc->code);
@@ -4745,12 +4764,12 @@ let_start:
    case OP_MACRO1:             /* macro */
       x = mk_macro(tsc, tsc->value);
       environment_set(tsc, tsc->envir, tsc->code, tsc->value, 1);
-      return s_return(tsc, tsc->code);
+      return s_return_single(tsc, tsc->code);
 
    case OP_DEF0SYN:            /* define-syntax */
       if (!declare_transform(tsc, tsc->envir, tsc->code))
          return Error_1(tsc, "bad transformer spec", tsc->code);
-      return s_return(tsc, tr7_TRUE);
+      return s_return_single(tsc, tr7_TRUE);
 
    case OP_LET0SYN:            /* let-syntax */
    case OP_LET0SYNREC:         /* letrec-syntax */
@@ -4803,7 +4822,7 @@ let_start:
             return Error_0(tsc, "case clause is not valid");
          x = cdr(x);
       }
-      return s_return(tsc, tr7_NIL);
+      return s_return_single(tsc, tr7_NIL);
 
 case_found:
       x = cdr(y);
@@ -4840,7 +4859,7 @@ case_found:
       x = tsc->code;
       if (!mk_type(tsc, x))
          return Error_0(tsc, "error type constructor");
-      return s_return(tsc, tr7_NIL);
+      return s_return_single(tsc, tr7_NIL);
 
    case OP_TYPCON:             /* record-type (constructor TYPE VALUES...) */
       x = tsc->args;
@@ -4848,7 +4867,7 @@ case_found:
          return Error_0(tsc, "error type constructor");
       }
       x = mk_record(tsc, y, z);
-      return s_return(tsc, x);
+      return s_return_single(tsc, x);
 
    case OP_TYPP:               /* record-type (predicate TYPE TARGET) */
       x = tsc->args;
@@ -4867,7 +4886,7 @@ case_found:
       if (!tr7eq(car(x), recordtype(z))) {
          return Error_0(tsc, "bad type");
       }
-      return s_return(tsc, recorditem(z, tr7_to_int(y)));
+      return s_return_single(tsc, recorditem(z, tr7_to_int(y)));
 
    case OP_TYPMOD:             /* record-type (modifier TYPE INDEX TARGET VALUE) */
       x = tsc->args;
@@ -4882,7 +4901,7 @@ case_found:
       }
       zz = car(zz);
        recorditem(z, tr7_to_int(y)) = zz;
-      return s_return(tsc, zz);
+      return s_return_single(tsc, zz);
 
    case OP_MKPARAM: /* make-parameter */
       x = tsc->args;
@@ -4891,7 +4910,7 @@ case_found:
       if (tr7_is_NIL(zz)) {
          /* no converter, fast path */
          x = mk_parameter(tsc, z, tr7_NIL);
-         return s_return(tsc, x);
+         return s_return_single(tsc, x);
       }
       /* with converter 'zz */
       zz = car(zz);
@@ -4905,11 +4924,11 @@ case_found:
 
    case OP_MKPARAMCVT:
       tr7_to_parameter(tsc->args)->value = tsc->value;
-      return s_return(tsc, tsc->args);
+      return s_return_single(tsc, tsc->args);
 
    case OP_PARAMCVT:
       tr7_to_parameter(tsc->args)->value = tsc->value;
-      return s_return(tsc, tsc->value);
+      return s_return(tsc);
 
    case OP_PARAM0: /* parameterize */
       x = tsc->code;
@@ -4965,7 +4984,7 @@ next_parameterize:
          x = cdr(x);
          tr7_to_parameter(car(y))->value = cdr(y);
       }
-      return s_return(tsc, tsc->value);
+      return s_return(tsc);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -4979,7 +4998,7 @@ static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
    switch (op) {
    case OP_DELAY:              /* delay */
       x = mk_promise(tsc, tsc->code, tsc->envir);
-      return s_return(tsc, x);
+      return s_return_single(tsc, x);
    case OP_PROMISEP:           /* promise? */
       return s_retbool(tsc, is_promise(car(tsc->args)));
 
@@ -4997,15 +5016,15 @@ static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
             return s_goto(tsc, OP_BEGIN);
          }
       }
-      return s_return(tsc, x);
+      return s_return_single(tsc, x);
 
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
       promise_set_value(tsc->code, tsc->value);
-      return s_return(tsc, tsc->value);
+      return s_return(tsc);
 
    case OP_MKPROMISE:
       x = car(tsc->args);
-      return s_return(tsc, mk_promise_value(tsc, x));
+      return s_return_single(tsc, mk_promise_value(tsc, x));
 
 
    default:
@@ -5030,7 +5049,7 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
       for (x = tsc->args; !tr7_is_NIL(x); x = cdr(x)) {
          v = num_add(v, nvalue(car(x)));
       }
-      return s_return(tsc, mk_number(tsc, v));
+      return s_return_single(tsc, mk_number(tsc, v));
 
    case OP_SUB:                /* - */
       if (tr7_is_NIL(cdr(tsc->args))) {
@@ -5044,14 +5063,14 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
       for (; !tr7_is_NIL(x); x = cdr(x)) {
          v = num_sub(v, nvalue(car(x)));
       }
-      return s_return(tsc, mk_number(tsc, v));
+      return s_return_single(tsc, mk_number(tsc, v));
 
    case OP_MUL:                /* * */
       INIT_INUM(v, 1);
       for (x = tsc->args; !tr7_is_NIL(x); x = cdr(x)) {
          v = num_mul(v, nvalue(car(x)));
       }
-      return s_return(tsc, mk_number(tsc, v));
+      return s_return_single(tsc, mk_number(tsc, v));
 
    case OP_DIV:                /* / */
       if (tr7_is_NIL(cdr(tsc->args))) {
@@ -5069,7 +5088,7 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
             return Error_0(tsc, "/: division by zero");
          }
       }
-      return s_return(tsc, mk_number(tsc, v));
+      return s_return_single(tsc, mk_number(tsc, v));
 
    case OP_INTDIV:             /* quotient */
       if (tr7_is_NIL(cdr(tsc->args))) {
@@ -5087,7 +5106,7 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
             return Error_0(tsc, "quotient: division by zero");
          }
       }
-      return s_return(tsc, mk_number(tsc, v));
+      return s_return_single(tsc, mk_number(tsc, v));
 
    case OP_REM:                /* remainder */
       v = nvalue(car(tsc->args));
@@ -5096,7 +5115,7 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
       else {
          return Error_0(tsc, "remainder: division by zero");
       }
-      return s_return(tsc, mk_number(tsc, v));
+      return s_return_single(tsc, mk_number(tsc, v));
 
    case OP_MOD:                /* modulo */
       v = nvalue(car(tsc->args));
@@ -5105,7 +5124,7 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
       else {
          return Error_0(tsc, "modulo: division by zero");
       }
-      return s_return(tsc, mk_number(tsc, v));
+      return s_return_single(tsc, mk_number(tsc, v));
 
    case OP_NUMEQ:              /* = */
       comp_func = num_eq;
@@ -5149,7 +5168,7 @@ minmax:
          v = minmax_func(v, nvalue(car(x)));
          x = cdr(x);
       }
-      return s_return(tsc, mk_number(tsc, v));
+      return s_return_single(tsc, mk_number(tsc, v));
 
 #if USE_MATH
    case OP_INEX2EX:            /* exact */
@@ -5162,55 +5181,55 @@ minmax:
             return Error_1(tsc, "exact: out of range:", x);
          x = tr7_from_int((intptr_t)dd);
       }
-      return s_return(tsc, x);
+      return s_return_single(tsc, x);
 
    case OP_EX2INEX:           /* inexact */
       x = car(tsc->args);
       if (tr7_is_int(x))
          x = mk_double(tsc, tr7_to_int(x));
-      return s_return(tsc, x);
+      return s_return_single(tsc, x);
 
    case OP_EXP:
       x = car(tsc->args);
-      return s_return(tsc, mk_double(tsc, exp(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, exp(rvalue(x))));
 
    case OP_LOG:
       x = car(tsc->args);
-      return s_return(tsc, mk_double(tsc, log(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, log(rvalue(x))));
 
    case OP_SIN:
       x = car(tsc->args);
-      return s_return(tsc, mk_double(tsc, sin(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, sin(rvalue(x))));
 
    case OP_COS:
       x = car(tsc->args);
-      return s_return(tsc, mk_double(tsc, cos(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, cos(rvalue(x))));
 
    case OP_TAN:
       x = car(tsc->args);
-      return s_return(tsc, mk_double(tsc, tan(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, tan(rvalue(x))));
 
    case OP_ASIN:
       x = car(tsc->args);
-      return s_return(tsc, mk_double(tsc, asin(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, asin(rvalue(x))));
 
    case OP_ACOS:
       x = car(tsc->args);
-      return s_return(tsc, mk_double(tsc, acos(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, acos(rvalue(x))));
 
    case OP_ATAN:
       x = car(tsc->args);
       if (tr7_is_NIL(cdr(tsc->args))) {
-         return s_return(tsc, mk_double(tsc, atan(rvalue(x))));
+         return s_return_single(tsc, mk_double(tsc, atan(rvalue(x))));
       }
       else {
          tr7_t y = cadr(tsc->args);
-         return s_return(tsc, mk_double(tsc, atan2(rvalue(x), rvalue(y))));
+         return s_return_single(tsc, mk_double(tsc, atan2(rvalue(x), rvalue(y))));
       }
 
    case OP_SQRT:
       x = car(tsc->args);
-      return s_return(tsc, mk_double(tsc, sqrt(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, sqrt(rvalue(x))));
 
    case OP_EXPT:{
          double result;
@@ -5235,38 +5254,38 @@ minmax:
                real_result = 1;
          }
          if (real_result) {
-            return s_return(tsc, mk_double(tsc, result));
+            return s_return_single(tsc, mk_double(tsc, result));
          }
          else {
-            return s_return(tsc, mk_integer(tsc, result));
+            return s_return_single(tsc, mk_integer(tsc, result));
          }
       }
 
    case OP_FLOOR:
       x = car(tsc->args);
-      return s_return(tsc, mk_double(tsc, floor(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, floor(rvalue(x))));
 
    case OP_CEILING:
       x = car(tsc->args);
-      return s_return(tsc, mk_double(tsc, ceil(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, ceil(rvalue(x))));
 
    case OP_TRUNCATE:{
          double rvalue_of_x;
          x = car(tsc->args);
          rvalue_of_x = rvalue(x);
          if (rvalue_of_x > 0) {
-            return s_return(tsc, mk_double(tsc, floor(rvalue_of_x)));
+            return s_return_single(tsc, mk_double(tsc, floor(rvalue_of_x)));
          }
          else {
-            return s_return(tsc, mk_double(tsc, ceil(rvalue_of_x)));
+            return s_return_single(tsc, mk_double(tsc, ceil(rvalue_of_x)));
          }
       }
 
    case OP_ROUND:
       x = car(tsc->args);
       if (tr7_is_int(x))
-         return s_return(tsc, x);
-      return s_return(tsc, mk_double(tsc, round_per_R5RS(rvalue(x))));
+         return s_return_single(tsc, x);
+      return s_return_single(tsc, mk_double(tsc, round_per_R5RS(rvalue(x))));
 #endif
 
    default:
@@ -5281,43 +5300,43 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_CAR:                /* car */
-      return s_return(tsc, caar(tsc->args));
+      return s_return_single(tsc, caar(tsc->args));
 
    case OP_CDR:                /* cdr */
-      return s_return(tsc, cdar(tsc->args));
+      return s_return_single(tsc, cdar(tsc->args));
 
    case OP_CAAR:                /* caar */
       x = caar(tsc->args);
       if (!tr7_is_pair(x))
          return Error_0(tsc, "caar: first car isn't a pair");
-      return s_return(tsc, car(x));
+      return s_return_single(tsc, car(x));
 
    case OP_CADR:                /* cadr */
       x = cdar(tsc->args);
       if (!tr7_is_pair(x))
          return Error_0(tsc, "cadr: first cdr isn't a pair");
-      return s_return(tsc, car(x));
+      return s_return_single(tsc, car(x));
 
    case OP_CDAR:                /* cdar */
       x = caar(tsc->args);
       if (!tr7_is_pair(x))
          return Error_0(tsc, "cdar: first car isn't a pair");
-      return s_return(tsc, cdr(x));
+      return s_return_single(tsc, cdr(x));
 
    case OP_CDDR:                /* cddr */
       x = cdar(tsc->args);
       if (!tr7_is_pair(x))
          return Error_0(tsc, "cddr: first cdr isn't a pair");
-      return s_return(tsc, cdr(x));
+      return s_return_single(tsc, cdr(x));
 
    case OP_CONS:               /* cons */
       cdr(tsc->args) = cadr(tsc->args);
-      return s_return(tsc, tsc->args);
+      return s_return_single(tsc, tsc->args);
 
    case OP_SETCAR:             /* set-car! */
       if (!is_immutable(car(tsc->args))) {
          caar(tsc->args) = cadr(tsc->args);
-         return s_return(tsc, car(tsc->args));
+         return s_return_single(tsc, car(tsc->args));
       }
       else {
          return Error_0(tsc, "set-car!: unable to alter immutable pair");
@@ -5326,7 +5345,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_SETCDR:             /* set-cdr! */
       if (!is_immutable(car(tsc->args))) {
          cdar(tsc->args) = cadr(tsc->args);
-         return s_return(tsc, car(tsc->args));
+         return s_return_single(tsc, car(tsc->args));
       }
       else {
          return Error_0(tsc, "set-cdr!: unable to alter immutable pair");
@@ -5334,33 +5353,33 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_CHAR2INT:{          /* char->integer */
          int c = (int)tr7_to_char(car(tsc->args));
-         return s_return(tsc, mk_integer(tsc, c));
+         return s_return_single(tsc, mk_integer(tsc, c));
       }
 
    case OP_INT2CHAR:{          /* integer->char */
          int c = ivalue(car(tsc->args));
-         return s_return(tsc, tr7_from_char(c));
+         return s_return_single(tsc, tr7_from_char(c));
       }
 
    case OP_CHARUPCASE:         /* char-upcase */  {
          int c = (int)tr7_to_char(car(tsc->args));
          c = toupper(c);
-         return s_return(tsc, tr7_from_char(c));
+         return s_return_single(tsc, tr7_from_char(c));
       }
 
    case OP_CHARDNCASE:         /* char-downcase */  {
          int c = (int)tr7_to_char(car(tsc->args));
          c = tolower(c);
-         return s_return(tsc, tr7_from_char(c));
+         return s_return_single(tsc, tr7_from_char(c));
       }
 
    case OP_STR2SYM:            /* string->symbol */
-      return s_return(tsc, get_symbol(tsc, strvalue(car(tsc->args)), 1));
+      return s_return_single(tsc, get_symbol(tsc, strvalue(car(tsc->args)), 1));
 
    case OP_SYM2STR:            /* symbol->string */
       x = mk_string(tsc, symname(car(tsc->args)));
       setimmutable(x);
-      return s_return(tsc, x);
+      return s_return_single(tsc, x);
 
    case OP_STR2ATOM:           /* string->atom */  {
          char *s = strvalue(car(tsc->args));
@@ -5380,20 +5399,20 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
             return Error_1(tsc, "string->atom: bad base:", cadr(tsc->args));
          }
          else if (*s == '#') {  /* no use of base! */
-            return s_return(tsc, mk_sharp_const(tsc, s + 1));
+            return s_return_single(tsc, mk_sharp_const(tsc, s + 1));
          }
          else {
             if (pf == 0 || pf == 10) {
-               return s_return(tsc, mk_atom(tsc, s));
+               return s_return_single(tsc, mk_atom(tsc, s));
             }
             else {
                char *ep;
                long iv = strtol(s, &ep, (int) pf);
                if (*ep == 0) {
-                  return s_return(tsc, mk_integer(tsc, iv));
+                  return s_return_single(tsc, mk_integer(tsc, iv));
                }
                else {
-                  return s_return(tsc, tr7_FALSE);
+                  return s_return_single(tsc, tr7_FALSE);
                }
             }
          }
@@ -5422,7 +5441,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
             char *p;
             int len;
             atom2str(tsc, x, (int) pf, &p, &len);
-            return s_return(tsc, mk_counted_string(tsc, p, len));
+            return s_return_single(tsc, mk_counted_string(tsc, p, len));
          }
          else {
             return Error_1(tsc, "atom->string: not an atom:", x);
@@ -5438,11 +5457,11 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (!tr7_is_NIL(cdr(tsc->args))) {
             fill = (int)tr7_to_char(cadr(tsc->args));
          }
-         return s_return(tsc, mk_empty_string(tsc, len, (char) fill));
+         return s_return_single(tsc, mk_empty_string(tsc, len, (char) fill));
       }
 
    case OP_STRLEN:             /* string-length */
-      return s_return(tsc, mk_integer(tsc, strlength(car(tsc->args))));
+      return s_return_single(tsc, mk_integer(tsc, strlength(car(tsc->args))));
 
    case OP_STRREF:{            /* string-ref */
          char *str;
@@ -5456,7 +5475,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
             return Error_1(tsc, "string-ref: out of bounds:", cadr(tsc->args));
          }
 
-         return s_return(tsc, tr7_from_char(((unsigned char *) str)[index]));
+         return s_return_single(tsc, tr7_from_char(((unsigned char *) str)[index]));
       }
 
    case OP_STRSET:{            /* string-set! */
@@ -5477,7 +5496,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          c = (int)tr7_to_char(caddr(tsc->args));
 
          str[index] = (char) c;
-         return s_return(tsc, car(tsc->args));
+         return s_return_single(tsc, car(tsc->args));
       }
 
    case OP_STRAPPEND:{         /* string-append */
@@ -5495,7 +5514,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          for (pos = strvalue(newstr), x = tsc->args; !tr7_is_NIL(x); pos += strlength(car(x)), x = cdr(x)) {
             memcpy(pos, strvalue(car(x)), strlength(car(x)));
          }
-         return s_return(tsc, newstr);
+         return s_return_single(tsc, newstr);
       }
 
    case OP_SUBSTR:{            /* substring */
@@ -5527,7 +5546,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          memcpy(strvalue(x), str + index0, len);
          strvalue(x)[len] = 0;
 
-         return s_return(tsc, x);
+         return s_return_single(tsc, x);
       }
 
    case OP_VECTOR:{            /* vector */
@@ -5544,7 +5563,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          for (x = tsc->args, i = 0; tr7_is_pair(x); x = cdr(x), i++) {
             set_vector_elem(vec, i, car(x));
          }
-         return s_return(tsc, vec);
+         return s_return_single(tsc, vec);
       }
 
    case OP_MKVECTOR:{          /* make-vector */
@@ -5564,11 +5583,11 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (!tr7_is_NIL(fill)) {
             fill_vector(vec, fill);
          }
-         return s_return(tsc, vec);
+         return s_return_single(tsc, vec);
       }
 
    case OP_VECLEN:             /* vector-length */
-      return s_return(tsc, mk_integer(tsc, vectorlength(car(tsc->args))));
+      return s_return_single(tsc, mk_integer(tsc, vectorlength(car(tsc->args))));
 
    case OP_VECREF:{            /* vector-ref */
          int index;
@@ -5579,7 +5598,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
             return Error_1(tsc, "vector-ref: out of bounds:", cadr(tsc->args));
          }
 
-         return s_return(tsc, vector_elem(car(tsc->args), index));
+         return s_return_single(tsc, vector_elem(car(tsc->args), index));
       }
 
    case OP_VECSET:{            /* vector-set! */
@@ -5595,7 +5614,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
 
          set_vector_elem(car(tsc->args), index, caddr(tsc->args));
-         return s_return(tsc, car(tsc->args));
+         return s_return_single(tsc, car(tsc->args));
       }
 
    default:
@@ -5610,7 +5629,7 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_NOT:                /* not */
       return s_retbool(tsc, is_as_false(car(tsc->args)));
    case OP_EOFOBJ:             /* eof-object */
-      return s_return(tsc, tr7_EOF);
+      return s_return_single(tsc, tr7_EOF);
    case OP_BOOLP:              /* boolean? */
       return s_retbool(tsc, tr7_is_boolean(car(tsc->args)));
    case OP_BYTEVECP:           /* bytevector? */
@@ -5712,7 +5731,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
          print_item(tsc, car(x));
          tsc->outport = y;
       }
-      return s_return(tsc, tr7_TRUE);
+      return s_return_single(tsc, tr7_TRUE);
 
    case OP_NEWLINE:            /* newline */
       if (tr7_is_pair(tsc->args)) {
@@ -5723,7 +5742,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
       }
       putstr(tsc, "\n");
-      return s_return(tsc, tr7_TRUE);
+      return s_return_single(tsc, tr7_TRUE);
 
    case OP_ERR0:               /* error */
       tsc->retcode = -1;
@@ -5750,16 +5769,16 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       return 1;
 
    case OP_REVERSE:            /* reverse */
-      return s_return(tsc, reverse(tsc, car(tsc->args)));
+      return s_return_single(tsc, reverse(tsc, car(tsc->args)));
 
    case OP_LIST_STAR:          /* list* */
-      return s_return(tsc, list_star(tsc, tsc->args));
+      return s_return_single(tsc, list_star(tsc, tsc->args));
 
    case OP_APPEND:             /* append */
       x = tr7_NIL;
       y = tsc->args;
       if (tr7eq(y, x)) {
-         return s_return(tsc, x);
+         return s_return_single(tsc, x);
       }
 
       /* cdr() in the while condition is not a typo. If car() */
@@ -5772,7 +5791,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
       }
 
-      return s_return(tsc, reverse_in_place(car(y), x));
+      return s_return_single(tsc, reverse_in_place(car(y), x));
 
    case OP_QUIT:               /* quit */
       if (tr7_is_pair(tsc->args)) {
@@ -5782,7 +5801,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_GC:                 /* gc */
       gc(tsc);
-      return s_return(tsc, tr7_TRUE);
+      return s_return_single(tsc, tr7_TRUE);
 
    case OP_GCVERB:             /* gc-verbose */
       {
@@ -5797,16 +5816,16 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
          return Error_0(tsc, "new-segment: argument must be a number");
       }
       alloc_cellseg(tsc, (int) ivalue(car(tsc->args)));
-      return s_return(tsc, tr7_TRUE);
+      return s_return_single(tsc, tr7_TRUE);
 
    case OP_OBLIST:             /* oblist */
-      return s_return(tsc, oblist_all_symbols(tsc));
+      return s_return_single(tsc, oblist_all_symbols(tsc));
 
    case OP_CURR_INPORT:        /* current-input-port */
-      return s_return(tsc, tsc->inport);
+      return s_return_single(tsc, tsc->inport);
 
    case OP_CURR_OUTPORT:       /* current-output-port */
-      return s_return(tsc, tsc->outport);
+      return s_return_single(tsc, tsc->outport);
 
    case OP_OPEN_INFILE:        /* open-input-file */
    case OP_OPEN_OUTFILE:       /* open-output-file */
@@ -5826,9 +5845,9 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
          p = port_from_filename(tsc, strvalue(car(tsc->args)), prop);
          if (tr7_is_NIL(p)) {
-            return s_return(tsc, tr7_FALSE);
+            return s_return_single(tsc, tr7_FALSE);
          }
-         return s_return(tsc, p);
+         return s_return_single(tsc, p);
       }
 
    case OP_OPEN_INSTRING:      /* open-input-string */
@@ -5845,25 +5864,25 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
          p = port_from_string(tsc, strvalue(car(tsc->args)), strvalue(car(tsc->args)) + strlength(car(tsc->args)), prop);
          if (tr7_is_NIL(p)) {
-            return s_return(tsc, tr7_FALSE);
+            return s_return_single(tsc, tr7_FALSE);
          }
-         return s_return(tsc, p);
+         return s_return_single(tsc, p);
       }
    case OP_OPEN_OUTSTRING:     /* open-output-string */  {
          tr7_t p;
          if (tr7_is_NIL(car(tsc->args))) {
             p = port_from_scratch(tsc);
             if (tr7_is_NIL(p)) {
-               return s_return(tsc, tr7_FALSE);
+               return s_return_single(tsc, tr7_FALSE);
             }
          }
          else {
             p = port_from_string(tsc, strvalue(car(tsc->args)), strvalue(car(tsc->args)) + strlength(car(tsc->args)), port_output);
             if (tr7_is_NIL(p)) {
-               return s_return(tsc, tr7_FALSE);
+               return s_return_single(tsc, tr7_FALSE);
             }
          }
-         return s_return(tsc, p);
+         return s_return_single(tsc, p);
       }
    case OP_GET_OUTSTRING:      /* get-output-string */  {
          port *p;
@@ -5881,25 +5900,25 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
                str[size - 1] = '\0';
                s = mk_string(tsc, str);
                tsc->free(str);
-               return s_return(tsc, s);
+               return s_return_single(tsc, s);
             }
          }
-         return s_return(tsc, tr7_FALSE);
+         return s_return_single(tsc, tr7_FALSE);
       }
 
    case OP_CLOSE_INPORT:       /* close-input-port */
       port_close(tsc, car(tsc->args), port_input);
-      return s_return(tsc, tr7_TRUE);
+      return s_return_single(tsc, tr7_TRUE);
 
    case OP_CLOSE_OUTPORT:      /* close-output-port */
       port_close(tsc, car(tsc->args), port_output);
-      return s_return(tsc, tr7_TRUE);
+      return s_return_single(tsc, tr7_TRUE);
 
    case OP_INT_ENV:            /* interaction-environment */
-      return s_return(tsc, tsc->global_env);
+      return s_return_single(tsc, tsc->global_env);
 
    case OP_CURR_ENV:           /* current-environment */
-      return s_return(tsc, tsc->envir);
+      return s_return_single(tsc, tsc->envir);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -5949,12 +5968,12 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
          c = inchar(tsc);
          if (c == EOF) {
-            return s_return(tsc, tr7_EOF);
+            return s_return_single(tsc, tr7_EOF);
          }
          if (tsc->op == OP_PEEK_CHAR) {
             backchar(tsc, c);
          }
-         return s_return(tsc, tr7_from_char(c));
+         return s_return_single(tsc, tr7_from_char(c));
       }
 
    case OP_CHAR_READY:         /* char-ready? */  {
@@ -5969,23 +5988,23 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_SET_INPORT:         /* set-input-port */
       tsc->inport = car(tsc->args);
-      return s_return(tsc, tsc->value);
+      return s_return(tsc);
 
    case OP_SET_OUTPORT:        /* set-output-port */
       tsc->outport = car(tsc->args);
-      return s_return(tsc, tsc->value);
+      return s_return(tsc);
 
    case OP_RDSEXPR:
       switch (tsc->tok) {
       case TOK_EOF:
-         return s_return(tsc, tr7_EOF);
+         return s_return_single(tsc, tr7_EOF);
       case TOK_VEC:
          s_save(tsc, OP_RDVEC, tr7_NIL, tr7_NIL);
          /* fall through */
       case TOK_LPAREN:
          tsc->tok = token(tsc);
          if (tsc->tok == TOK_RPAREN) {
-            return s_return(tsc, tr7_NIL);
+            return s_return_single(tsc, tr7_NIL);
          }
          else if (tsc->tok == TOK_DOT) {
             return Error_0(tsc, "syntax error: illegal dot expression");
@@ -6019,14 +6038,14 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->tok = token(tsc);
          return s_goto(tsc, OP_RDSEXPR);
       case TOK_ATOM:
-         return s_return(tsc, mk_atom(tsc, readstr_upto(tsc, DELIMITERS)));
+         return s_return_single(tsc, mk_atom(tsc, readstr_upto(tsc, DELIMITERS)));
       case TOK_DQUOTE:
          x = readstrexp(tsc);
          if (tr7eq(x, tr7_FALSE)) {
             return Error_0(tsc, "Error reading string");
          }
          setimmutable(x);
-         return s_return(tsc, x);
+         return s_return_single(tsc, x);
       case TOK_SHARP:
          if (!environment_get(tsc->envir, tsc->SHARP_HOOK, &x)) {
             return Error_0(tsc, "undefined sharp expression");
@@ -6041,7 +6060,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
             return Error_0(tsc, "undefined sharp expression");
          }
          else {
-            return s_return(tsc, x);
+            return s_return_single(tsc, x);
          }
       default:
          return Error_0(tsc, "syntax error: illegal token");
@@ -6060,7 +6079,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
           }
 */
          if (tsc->tok == TOK_EOF) {
-            return s_return(tsc, tr7_EOF);
+            return s_return_single(tsc, tr7_EOF);
          }
          else if (tsc->tok == TOK_RPAREN) {
             int c = inchar(tsc);
@@ -6071,7 +6090,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
                tsc->load_stack[tsc->file_i].rep.stdio.curr_line++;
 #endif
             tsc->nesting_stack[tsc->file_i]--;
-            return s_return(tsc, reverse_in_place(tr7_NIL, tsc->args));
+            return s_return_single(tsc, reverse_in_place(tr7_NIL, tsc->args));
          }
          else if (tsc->tok == TOK_DOT) {
             s_save(tsc, OP_RDDOT, tsc->args, tr7_NIL);
@@ -6090,29 +6109,29 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       else {
          tsc->nesting_stack[tsc->file_i]--;
-         return s_return(tsc, reverse_in_place(tsc->value, tsc->args));
+         return s_return_single(tsc, reverse_in_place(tsc->value, tsc->args));
       }
 
    case OP_RDQUOTE:
-      return s_return(tsc, list2(tsc, tsc->QUOTE, tsc->value));
+      return s_return_single(tsc, list2(tsc, tsc->QUOTE, tsc->value));
 
    case OP_RDQQUOTE:
-      return s_return(tsc, list2(tsc, tsc->QQUOTE, tsc->value));
+      return s_return_single(tsc, list2(tsc, tsc->QQUOTE, tsc->value));
 
    case OP_RDQQUOTEVEC:
-      return s_return(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "vector", 0), list2(tsc, tsc->QQUOTE, tsc->value)));
+      return s_return_single(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "vector", 0), list2(tsc, tsc->QQUOTE, tsc->value)));
 
    case OP_RDUNQUOTE:
-      return s_return(tsc, list2(tsc, tsc->UNQUOTE, tsc->value));
+      return s_return_single(tsc, list2(tsc, tsc->UNQUOTE, tsc->value));
 
    case OP_RDUQTSP:
-      return s_return(tsc, list2(tsc, tsc->UNQUOTESP, tsc->value));
+      return s_return_single(tsc, list2(tsc, tsc->UNQUOTESP, tsc->value));
 
    case OP_RDVEC:
       /*tsc->code=tr7_cons(tsc,tr7_from_oper(OP_VECTOR),tsc->value);
          return s_goto(tsc,OP_EVAL); Cannot be quoted */
       /*x=tr7_cons(tsc,tr7_from_oper(OP_VECTOR),tsc->value);
-         return s_return(tsc,x); Cannot be part of pairs */
+         return s_return_single(tsc,x); Cannot be part of pairs */
       /*tsc->code=tr7_from_oper(OP_VECTOR);
          tsc->args=tsc->value;
          return s_goto(tsc,OP_APPLY); */
@@ -6137,18 +6156,18 @@ static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (v < 0) {
          return Error_1(tsc, "length: not a list:", car(tsc->args));
       }
-      return s_return(tsc, mk_integer(tsc, v));
+      return s_return_single(tsc, mk_integer(tsc, v));
 
    case OP_ASSQ:               /* assq *//* a.k */
       x = car(tsc->args);
       y = cadr(tsc->args);
-      return s_return(tsc, tr7_assq(x, y));
+      return s_return_single(tsc, tr7_assq(x, y));
 
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
       x = car(tsc->args);
       if (is_closure(x) || is_macro(x))
-         return s_return(tsc, tr7_cons(tsc, tsc->LAMBDA, closure_code(x)));
-      return s_return(tsc, tr7_FALSE);
+         return s_return_single(tsc, tr7_cons(tsc, tsc->LAMBDA, closure_code(x)));
+      return s_return_single(tsc, tr7_FALSE);
    case OP_CLOSUREP:           /* closure? */
       return s_retbool(tsc, is_closure(car(tsc->args)));
    case OP_MACROP:             /* macro? */
@@ -6179,7 +6198,7 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
          x = reverse_in_place(tr7_NIL, x);
       }
-      return s_return(tsc, x);
+      return s_return_single(tsc, x);
 
    case OP_EXIT:         /* exit */
       /* TODO unwind afters */
@@ -6205,7 +6224,7 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
          x = tr7_FALSE;
       else
          x = mk_string(tsc, str);
-      return s_return(tsc, x);
+      return s_return_single(tsc, x);
 
    case OP_GETENVVARS:  /* get-environment-variables */
       /* TODO: avoid copy and make immutable */
@@ -6225,7 +6244,7 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
             argv++;
          }
       }
-      return s_return(tsc, x);
+      return s_return_single(tsc, x);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -6461,6 +6480,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->args = tr7_NIL;
    tsc->envir = tr7_NIL;
    tsc->code = tr7_NIL;
+   tsc->isvalues = 0;
    tsc->value = tr7_NIL;
    tsc->oblist = tr7_NIL;
    tsc->c_nest = tr7_NIL;
@@ -6528,6 +6548,7 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->envir = tr7_NIL;
    tsc->code = tr7_NIL;
    tsc->args = tr7_NIL;
+   tsc->isvalues = 0;
    tsc->value = tr7_NIL;
    if (is_port(tsc->inport)) {
       typeflag(tsc->inport) = TR7_HEAD_KIND_NONE;
