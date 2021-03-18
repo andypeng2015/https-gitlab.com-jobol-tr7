@@ -712,16 +712,13 @@ tr7_t set_cdr(tr7_t p, tr7_t q)
 }
 
 /* get cons cells */
-tr7_t tr7_cons_count(tr7_scheme_t tsc, int count, tr7_t items[])
+tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t items[], tr7_t last)
 {
    tr7_t result;
    tr7_pair_t pairs;
 
-   count--;
-   pairs = (tr7_pair_t) get_items(tsc, 2 * count, 0);
-   if (pairs == NULL)
-      result = tr7_NIL;
-   else {
+   pairs = (tr7_pair_t) get_items(tsc, NRITEMTYPE(*pairs) * count, 0);
+   if (pairs != NULL) {
       result = tr7_from_pair(pairs);
       while (--count) {
          pairs->car = items[0];
@@ -730,8 +727,16 @@ tr7_t tr7_cons_count(tr7_scheme_t tsc, int count, tr7_t items[])
          pairs++;
       }
       pairs->car = items[0];
-      pairs->cdr = items[1];
+      pairs->cdr = last;
       push_recent_alloc(tsc, result);
+   }
+   else if (count <= 1) {
+      result = tr7_NIL;
+   }
+   else {
+      result = tr7_cons_n(tsc, count - (count >> 1), &items[count >> 1], last);
+      if (!tr7_is_NIL(result))
+         result = tr7_cons_n(tsc, count >> 1, items, result);
    }
    return result;
 }
@@ -754,12 +759,12 @@ tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b)
    return result;
 }
 
-#define cons3(tsc,a,b,c)            tr7_cons_count(tsc,3,(tr7_t[3]){a,b,c})
-#define cons4(tsc,a,b,c,d)          tr7_cons_count(tsc,4,(tr7_t[4]){a,b,c,d})
-#define cons5(tsc,a,b,c,d,e)        tr7_cons_count(tsc,5,(tr7_t[5]){a,b,c,d,e})
-#define cons6(tsc,a,b,c,d,e,f)      tr7_cons_count(tsc,6,(tr7_t[6]){a,b,c,d,e,f})
-#define cons7(tsc,a,b,c,d,e,f,g)    tr7_cons_count(tsc,7,(tr7_t[7]){a,b,c,d,e,f,g})
-#define cons8(tsc,a,b,c,d,e,f,g,h)  tr7_cons_count(tsc,8,(tr7_t[8]){a,b,c,d,e,f,g,h})
+#define cons3(tsc,a,b,c)            tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
+#define cons4(tsc,a,b,c,d)          tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
+#define cons5(tsc,a,b,c,d,e)        tr7_cons_n(tsc,4,(tr7_t[4]){a,b,c,d},e)
+#define cons6(tsc,a,b,c,d,e,f)      tr7_cons_n(tsc,5,(tr7_t[5]){a,b,c,d,e},f)
+#define cons7(tsc,a,b,c,d,e,f,g)    tr7_cons_n(tsc,6,(tr7_t[6]){a,b,c,d,e,f},g)
+#define cons8(tsc,a,b,c,d,e,f,g,h)  tr7_cons_n(tsc,7,(tr7_t[7]){a,b,c,d,e,f,g},h)
 
 /*****************************************************************************/
 
