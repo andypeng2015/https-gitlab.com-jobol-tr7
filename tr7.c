@@ -264,7 +264,7 @@ static INLINE int is_one_of(char *s, int c)
 typedef struct num_ {
    char is_fixnum;
    union {
-      long ivalue;
+      intptr_t ivalue;
       double rvalue;
    } value;
 } num;
@@ -281,7 +281,7 @@ static int is_zero_double(double x);
 #define cell_set_num_double(c)    ((c)->_number._number.is_fixnum=0)
 
 /* get number atom (integer) */
-tr7_t mk_integer(tr7_scheme_t tsc, long num)
+tr7_t mk_integer(tr7_scheme_t tsc, intptr_t num)
 {
    /* TODO shift to long integer if overflow */
    return tr7_from_int(num);
@@ -369,7 +369,7 @@ INLINE num nvalue(tr7_t t)
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
       n.is_fixnum = 1;
-      n.value.ivalue = (long) tr7_to_int(t);
+      n.value.ivalue = tr7_to_int(t);
       break;
    case TR7_KIND_DOUBLE:
       n.is_fixnum = 0;
@@ -381,10 +381,10 @@ INLINE num nvalue(tr7_t t)
    return n;
 }
 
-long ivalue(tr7_t t)
+intptr_t ivalue(tr7_t t)
 {
    num n = nvalue(t);
-   return n.is_fixnum ? n.value.ivalue : (long) n.value.rvalue;
+   return n.is_fixnum ? n.value.ivalue : (intptr_t) n.value.rvalue;
 }
 
 double rvalue(tr7_t t)
@@ -544,13 +544,13 @@ static num num_intdiv(num a, num b)
    return r;
 }
 
-#define num_ivalue(n)       (n.is_fixnum?(n).value.ivalue:(long)(n).value.rvalue)
-#define num_rvalue(n)       (!n.is_fixnum?(n).value.rvalue:(double)(n).value.ivalue)
+#define num_ivalue(n)       (n.is_fixnum ? (n).value.ivalue : (intptr_t)(n).value.rvalue)
+#define num_rvalue(n)       (n.is_fixnum ? (double)(n).value.ivalue : (n).value.rvalue)
 
 static num num_rem(num a, num b)
 {
    num ret;
-   long e1, e2, res;
+   intptr_t e1, e2, res;
    ret.is_fixnum = a.is_fixnum && b.is_fixnum;
    e1 = num_ivalue(a);
    e2 = num_ivalue(b);
@@ -573,7 +573,7 @@ static num num_rem(num a, num b)
 static num num_mod(num a, num b)
 {
    num ret;
-   long e1, e2, res;
+   intptr_t e1, e2, res;
    ret.is_fixnum = a.is_fixnum && b.is_fixnum;
    e1 = num_ivalue(a);
    e2 = num_ivalue(b);
@@ -2100,9 +2100,9 @@ static void gc(tr7_scheme_t tsc)
 */
 /* ========== atoms implementation  ========== */
 
-static long binary_decode(const char *s)
+static intptr_t binary_decode(const char *s)
 {
-   long x = 0;
+   intptr_t x = 0;
 
    while (*s != 0 && (*s == '1' || *s == '0')) {
       x <<= 1;
@@ -2908,21 +2908,21 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
          }
       }
       else {
-         long v = ivalue(l);
+         intptr_t v = ivalue(l);
          if (f == 16) {
             if (v >= 0)
-               snprintf(p, STRBUFFSIZE, "%lx", v);
+               snprintf(p, STRBUFFSIZE, "%llx", (long long)v);
             else
-               snprintf(p, STRBUFFSIZE, "-%lx", -v);
+               snprintf(p, STRBUFFSIZE, "-%llx", (long long)-v);
          }
          else if (f == 8) {
             if (v >= 0)
-               snprintf(p, STRBUFFSIZE, "%lo", v);
+               snprintf(p, STRBUFFSIZE, "%llo", (long long)v);
             else
-               snprintf(p, STRBUFFSIZE, "-%lo", -v);
+               snprintf(p, STRBUFFSIZE, "-%llo", (long long)-v);
          }
          else if (f == 2) {
-            unsigned long b = (v < 0) ? -v : v;
+            uintptr_t b = (uintptr_t)((v < 0) ? -v : v);
             p = &p[STRBUFFSIZE - 1];
             *p = 0;
             do {
@@ -4526,6 +4526,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
    case OP_BEGIN:              /* begin */
+oper_begin:
       if (!tr7_is_pair(tsc->code)) {
          return s_return_single(tsc, tsc->code);
       }
@@ -4555,6 +4556,36 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->code = cadr(tsc->code);
       }
       return s_goto(tsc, OP_EVAL);
+
+   case OP_WHEN0:              /* when */
+      if (!tr7_is_pair(tsc->code))
+         return Error_0(tsc, "when: without <test>");
+      x = cdr(tsc->code);
+      if (tr7_is_NIL(x))
+         return Error_0(tsc, "when: without <consequent>");
+      s_save(tsc, OP_WHEN1, tr7_NIL, x);
+      tsc->code = car(tsc->code);
+      return s_goto(tsc, OP_EVAL);
+
+   case OP_WHEN1:              /* when */
+      if (is_as_true(tsc->value))
+         goto oper_begin;
+      return s_return(tsc);
+
+   case OP_UNLESS0:            /* unless */
+      if (!tr7_is_pair(tsc->code))
+         return Error_0(tsc, "unless: without <test>");
+      x = cdr(tsc->code);
+      if (tr7_is_NIL(x))
+         return Error_0(tsc, "unless: without <consequent>");
+      s_save(tsc, OP_UNLESS1, tr7_NIL, x);
+      tsc->code = car(tsc->code);
+      return s_goto(tsc, OP_EVAL);
+
+   case OP_UNLESS1:            /* unless */
+      if (!is_as_true(tsc->value))
+         goto oper_begin;
+      return s_return(tsc);
 
    case OP_LET0:               /* let */
    case OP_LET0REC:            /* letrec */
@@ -5254,8 +5285,8 @@ minmax:
          /* Before returning integer result make sure we can. */
          /* If the test fails, result is too big for integer. */
          if (!real_result) {
-            long result_as_long = (long) result;
-            if (result != (double) result_as_long)
+            intptr_t result_as_int = (intptr_t) result;
+            if (result != (double) result_as_int)
                real_result = 1;
          }
          if (real_result) {
@@ -5388,7 +5419,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_STR2ATOM:           /* string->atom */  {
          char *s = strvalue(car(tsc->args));
-         long pf = 0;
+         intptr_t pf = 0;
          if (!tr7_is_NIL(cdr(tsc->args))) {
             /* we know cadr(tsc->args) is a natural number */
             /* see if it is 2, 8, 10, or 16, or error */
@@ -5412,9 +5443,9 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
             }
             else {
                char *ep;
-               long iv = strtol(s, &ep, (int) pf);
+               long long iv = strtoll(s, &ep, (int) pf);
                if (*ep == 0) {
-                  return s_return_single(tsc, mk_integer(tsc, iv));
+                  return s_return_single(tsc, mk_integer(tsc, (intptr_t)iv));
                }
                else {
                   return s_return_single(tsc, tr7_FALSE);
@@ -5424,7 +5455,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
    case OP_ATOM2STR:           /* atom->string */  {
-         long pf = 0;
+         intptr_t pf = 0;
          x = car(tsc->args);
          if (!tr7_is_NIL(cdr(tsc->args))) {
             /* we know cadr(tsc->args) is a natural number */
@@ -6153,11 +6184,11 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y;
-   long v;
+   intptr_t v;
 
    switch (op) {
    case OP_LIST_LENGTH:        /* length *//* a.k */
-      v = list_length(car(tsc->args));
+      v = (intptr_t)list_length(car(tsc->args));
       if (v < 0) {
          return Error_1(tsc, "length: not a list:", car(tsc->args));
       }

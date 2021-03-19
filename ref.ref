@@ -52,7 +52,7 @@ tr7> #f
 tr7> (b c)
 tr7> #f
 tr7> 12#t
-tr7> #f
+tr7> #t
 tr7> 6
 tr7> 35
 tr7> 70
