@@ -72,6 +72,15 @@ static char *strlwr(char *s)
 }
 #endif
 
+static const char *fold(char low[STRBUFFSIZE], const char *p)
+{
+   int i;
+   for (i = 0 ; p[i] && i < STRBUFFSIZE - 1 ; i++)
+      low[i] = tolower(p[i]);
+   low[i] = 0;
+   return low;
+}
+
 /*************************************************************/
 #define TOK_EOF     (-1)
 #define TOK_LPAREN  0
@@ -107,9 +116,12 @@ static char *strlwr(char *s)
  * Computes a hasing code for the key
  * the returned value is wrapped to be in the
  * interval 0 .. table_size - 1
- * The returned code is inde pendant of the case
- * of the key, allowing keys to be later checked
- * with case sensitivity or not
+ *
+ * If FOLD_HASH_CODE is defined, the returned code is independant
+ * of the case of the key, allowing keys to be later checked
+ * with case sensitivity. This is not defined mainline, because
+ * the effect of #!fold-case directive is to translate to lowercases
+ * before any hashing.
  */
 static unsigned int hash_fn(const char *key)
 {
@@ -121,11 +133,17 @@ static unsigned int hash_fn(const char *key)
    if (!(c = *i))
       hashed = 0;
    else {
-      hashed = tolower(c);
+#ifdef FOLD_HASH_CODE
+#define CODEOF(x) ((unsigned int)tolower(x))
+#else
+#define CODEOF(x) ((unsigned int)(x))
+#endif
+      hashed = CODEOF(c);
       while ((c = *++i)) {
          hashed = (hashed << 5) | (hashed >> (sizeof(unsigned int) * CHAR_BIT - 5));
-         hashed ^= tolower(c);
+         hashed ^= CODEOF(c);
       }
+#undef CODEOF
    }
 
    return hashed;
@@ -1040,21 +1058,15 @@ static tr7_t oblist_initial_value(tr7_scheme_t tsc, int size)
 
 static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy)
 {
-   int (*cmp)(const char *, const char *);
    int location;
    tr7_t x, h, s;
-   char *n;
 
    location = hash_fn(name) % vectorlength(tsc->oblist);
    h = x = vector_elem(tsc->oblist, location);
-   cmp = tsc->foldcase ? stricmp : strcmp;
-   while (!tr7_is_NIL(x)) {
+   for ( ; !tr7_is_NIL(x) ; x = cdr(x)) {
       s = car(x);
-      n = symname(s);
-      if (cmp(name, n) == 0) {
+      if (strcmp(name, symname(s)) == 0)
          return s;
-      }
-      x = cdr(x);
    }
    if (!create)
       s = tr7_NIL;
@@ -2114,11 +2126,18 @@ static intptr_t binary_decode(const char *s)
 }
 
 /* make symbol or number atom from string */
-static tr7_t mk_atom(tr7_scheme_t tsc, char *q)
+static tr7_t mk_atom(tr7_scheme_t tsc, const char *q)
 {
-   char c, *p;
+   char c;
+   const char *p;
    int has_dec_point = 0;
    int has_fp_exp = 0;
+   char low[STRBUFFSIZE];
+
+   if (tsc->foldcase)
+      q = fold(low, q);
+   else
+      q = q;
 
    p = q;
    c = *p++;
@@ -2133,18 +2152,18 @@ static tr7_t mk_atom(tr7_scheme_t tsc, char *q)
          c = *p++;
       }
       if (!isdigit(c)) {
-         return (get_symbol(tsc, strlwr(q), 1));
+         return get_symbol(tsc, q, 1);
       }
    }
    else if (c == '.') {
       has_dec_point = 1;
       c = *p++;
       if (!isdigit(c)) {
-         return (get_symbol(tsc, strlwr(q), 1));
+         return get_symbol(tsc, q, 1);
       }
    }
    else if (!isdigit(c)) {
-      return (get_symbol(tsc, strlwr(q), 1));
+      return get_symbol(tsc, q, 1);
    }
 
    for (; (c = *p) != 0; ++p) {
@@ -2165,7 +2184,7 @@ static tr7_t mk_atom(tr7_scheme_t tsc, char *q)
                }
             }
          }
-         return (get_symbol(tsc, strlwr(q), 1));
+         return get_symbol(tsc, q, 1);
       }
    }
    if (has_dec_point) {
@@ -2175,10 +2194,14 @@ static tr7_t mk_atom(tr7_scheme_t tsc, char *q)
 }
 
 /* make constant */
-static tr7_t mk_sharp_const(tr7_scheme_t tsc, char *name)
+static tr7_t mk_sharp_const(tr7_scheme_t tsc, const char *name)
 {
    long x;
    char tmp[STRBUFFSIZE];
+   char low[STRBUFFSIZE];
+
+   if (tsc->foldcase)
+      name = fold(low, name);
 
    if (!strcmp(name, "t") || !strcmp(name, "true"))
       return (tr7_TRUE);
@@ -2716,6 +2739,36 @@ static INLINE int skipspace(tr7_scheme_t tsc)
    }
 }
 
+static int directive(tr7_scheme_t tsc)
+{
+   int c;
+   static const char nfc[] = "no-fold-case";
+   static const char *directives[] = { nfc, &nfc[3] };
+#define NDIRECTIVES ((int)(sizeof directives / sizeof *directives))
+   int idirs[NDIRECTIVES] = { 0, 0 };
+   int i, rdirs = NDIRECTIVES;
+   c = inchar(tsc);
+   while (rdirs && !isspace(c) && c != '\n' && c != EOF) {
+      for (i = 0 ; i < NDIRECTIVES ; i++)
+         if (idirs[i] >= 0) {
+            if (c == directives[i][idirs[i]])
+               idirs[i]++;
+            else {
+               idirs[i] = -1;
+               rdirs--;
+            }
+         }
+      c = inchar(tsc);
+   }
+   if (rdirs == 1 && (isspace(c) || c == '\n' || c == EOF)) {
+      for (i = 0 ; i < NDIRECTIVES && idirs[i] < 0 ; i++);
+      if (0 == directives[i][idirs[i]])
+         tsc->foldcase = i; /* simple choice at the moment: fold-case or not */
+   }
+#undef NDIRECTIVES
+   return c;
+}
+
 /* get token */
 static int token(tr7_scheme_t tsc)
 {
@@ -2775,7 +2828,9 @@ static int token(tr7_scheme_t tsc)
          return (TOK_VEC);
       }
       else if (c == '!') {
-         while ((c = inchar(tsc)) != '\n' && c != EOF);
+         c = directive(tsc);
+         while (c != '\n' && c != EOF)
+            c = inchar(tsc);
 
 #if SHOW_ERROR_LINE
          if (c == '\n' && tsc->load_stack[tsc->file_i].kind & port_file)
