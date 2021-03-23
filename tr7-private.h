@@ -502,6 +502,7 @@ struct tr7_scheme {
 #endif
    port load_stack[MAXFIL];  /* Stack of open files for port -1 (LOADing) */
    int nesting_stack[MAXFIL];
+   int foldcase_stack[MAXFIL];
    int file_i;
    int nesting;
 

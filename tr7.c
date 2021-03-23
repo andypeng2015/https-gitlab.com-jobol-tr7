@@ -2300,6 +2300,7 @@ static int file_push(tr7_scheme_t tsc, const char *fname)
    tsc->load_stack[tsc->file_i].rep.stdio.file = fin;
    tsc->load_stack[tsc->file_i].rep.stdio.closeit = 1;
    tsc->nesting_stack[tsc->file_i] = 0;
+   tsc->foldcase_stack[tsc->file_i] = tsc->foldcase;
    portof(tsc->loadport) = tsc->load_stack + tsc->file_i;
 
 #if SHOW_ERROR_LINE
@@ -2313,6 +2314,7 @@ static int file_push(tr7_scheme_t tsc, const char *fname)
 static void file_pop(tr7_scheme_t tsc)
 {
    if (tsc->file_i != 0) {
+      tsc->foldcase = tsc->foldcase_stack[tsc->file_i];
       tsc->nesting = tsc->nesting_stack[tsc->file_i];
       port_close(tsc, tsc->loadport, port_input);
       tsc->file_i--;
@@ -5073,6 +5075,22 @@ next_parameterize:
          tr7_to_parameter(car(y))->value = cdr(y);
       }
       return s_return(tsc);
+
+   case OP_INCLUDE:
+   case OP_INCLUDE_CI:
+      x = tsc->args;
+      y = car(x);
+      x = cdr(x);
+      if (!tr7_is_NIL(x))
+         s_save(tsc, op, x, tr7_NIL);
+      if (file_interactive(tsc)) {
+         fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", strvalue(y));
+      }
+      if (!file_push(tsc, strvalue(y)))
+         return Error_1(tsc, "unable to open", y);
+      tsc->foldcase = op == OP_INCLUDE_CI;
+      tsc->args = mk_integer(tsc, tsc->file_i);
+      return s_goto(tsc, OP_T0LVL);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
