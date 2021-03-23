@@ -2293,21 +2293,21 @@ static int file_push(tr7_scheme_t tsc, const char *fname)
    if (tsc->file_i == MAXFIL - 1)
       return 0;
    fin = fopen(fname, "r");
-   if (fin != 0) {
-      tsc->file_i++;
-      tsc->load_stack[tsc->file_i].kind = port_file | port_input;
-      tsc->load_stack[tsc->file_i].rep.stdio.file = fin;
-      tsc->load_stack[tsc->file_i].rep.stdio.closeit = 1;
-      tsc->nesting_stack[tsc->file_i] = 0;
-      portof(tsc->loadport) = tsc->load_stack + tsc->file_i;
+   if (fin == 0)
+      return 0;
+   tsc->file_i++;
+   tsc->load_stack[tsc->file_i].kind = port_file | port_input;
+   tsc->load_stack[tsc->file_i].rep.stdio.file = fin;
+   tsc->load_stack[tsc->file_i].rep.stdio.closeit = 1;
+   tsc->nesting_stack[tsc->file_i] = 0;
+   portof(tsc->loadport) = tsc->load_stack + tsc->file_i;
 
 #if SHOW_ERROR_LINE
-      tsc->load_stack[tsc->file_i].rep.stdio.curr_line = 0;
-      if (fname)
-         tsc->load_stack[tsc->file_i].rep.stdio.filename = store_buffer(tsc, fname, strlen(fname), 0);
+   tsc->load_stack[tsc->file_i].rep.stdio.curr_line = 0;
+   if (fname)
+      tsc->load_stack[tsc->file_i].rep.stdio.filename = store_buffer(tsc, fname, strlen(fname), 0);
 #endif
-   }
-   return fin != 0;
+   return 1;
 }
 
 static void file_pop(tr7_scheme_t tsc)
@@ -4257,13 +4257,10 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (file_interactive(tsc)) {
          fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", strvalue(car(tsc->args)));
       }
-      if (!file_push(tsc, strvalue(car(tsc->args)))) {
+      if (!file_push(tsc, strvalue(car(tsc->args))))
          return Error_1(tsc, "unable to open", car(tsc->args));
-      }
-      else {
-         tsc->args = mk_integer(tsc, tsc->file_i);
-         return s_goto(tsc, OP_T0LVL);
-      }
+      tsc->args = mk_integer(tsc, tsc->file_i);
+      return s_goto(tsc, OP_T0LVL);
 
    case OP_T0LVL:              /* top level */
       /* If we reached the end of file, this loop is done. */
