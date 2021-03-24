@@ -106,7 +106,7 @@ tr7_t scm_load_ext(tr7_scheme_t tsc, tr7_t args)
 
    retval = tr7_FALSE;
    if (tr7_is_pair(args)) {
-      first_arg = pair_car(args);
+      first_arg = tr7_car(args);
       if (tr7_is_string(first_arg)) {
          name = tr7_string_value(first_arg);
          make_filename(name, filename);

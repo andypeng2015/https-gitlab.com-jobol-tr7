@@ -48,15 +48,6 @@ typedef struct port {
 /*
 **************************************************************************
 *
-* Definition of pairs
-*/
-struct tr7_pair {
-   tr7_t cdr;
-   tr7_t car;
-};
-/*
-**************************************************************************
-*
 * Definition of head of cell
 *
 * Any cell starts with a head that fits an intptr_t to be compaible
@@ -546,11 +537,6 @@ int charvalue(tr7_t p);
 //int is_vector(tr7_t p);
 
 //int is_port(tr7_t p);
-
-tr7_t pair_car(tr7_t p);
-tr7_t pair_cdr(tr7_t p);
-tr7_t set_car(tr7_t p, tr7_t q);
-tr7_t set_cdr(tr7_t p, tr7_t q);
 
 //int is_symbol(tr7_t p);
 char *symname(tr7_t p);
