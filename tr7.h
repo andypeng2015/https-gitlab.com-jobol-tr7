@@ -361,18 +361,19 @@ typedef tr7_pair_t tr7_t;
 * predefineds:
 *
 *  - the booleans values for False and True
+*  - the EOF (end-of-file) mark
+*  - the VOID value
 */
 #define tr7_FALSE         tr7_make_vsp(TR7_VSP_PREDEF,0)
 #define tr7_TRUE          tr7_make_vsp(TR7_VSP_PREDEF,1)
+#define tr7_EOF           tr7_make_vsp(TR7_VSP_PREDEF,2)
+#define tr7_VOID          tr7_make_vsp(TR7_VSP_PREDEF,3)
 
 #define tr7_is_FALSE(t)   tr7eq(t, tr7_FALSE)
 #define tr7_is_TRUE(t)    tr7eq(t, tr7_TRUE)
 #define tr7_is_boolean(t) (tr7_is_FALSE(t) || tr7_is_TRUE(t))
-/*
-*  - the EOF (end-of-file) mark
-*/
-#define tr7_EOF           tr7_make_vsp(TR7_VSP_PREDEF,2)
 #define tr7_is_EOF(t)     tr7eq(t, tr7_EOF)
+#define tr7_is_VOID(t)    tr7eq(t, tr7_VOID)
 /*
 *****************************************************************************
 *

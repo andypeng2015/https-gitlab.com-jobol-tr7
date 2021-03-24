@@ -4204,7 +4204,7 @@ static int s_return_single(tr7_scheme_t tsc, tr7_t a)
 
 static int s_return_void(tr7_scheme_t tsc)
 {
-   tsc->value = tr7_NIL;
+   tsc->value = tr7_VOID;
    tsc->isvalues = 0;
    return s_return(tsc);
 }
