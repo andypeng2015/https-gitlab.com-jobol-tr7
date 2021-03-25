@@ -1342,7 +1342,7 @@ static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t d)
 
 INLINE int promise_has_value(tr7_t p)
 {
-   return typeflag(p) & TR7_HEAD_IMMUTABLE;
+   return tr7_head_is_immutable(typeflag(p));
 }
 
 INLINE tr7_t promise_value(tr7_t p)
@@ -1352,7 +1352,7 @@ INLINE tr7_t promise_value(tr7_t p)
 
 INLINE void promise_set_value(tr7_t p, tr7_t value)
 {
-   typeflag(p) |= TR7_HEAD_IMMUTABLE;
+   typeflag(p) |= TR7_MASK_HEAD_IMMUTABLE;
    proval(p) = value;
    proenv(p) = tr7_NIL;
 }
@@ -1382,7 +1382,7 @@ static tr7_t mk_promise_value(tr7_scheme_t tsc, tr7_t value)
 {
    tr7_cell_t x = (tr7_cell_t) get_items(tsc, 3, 0);
 
-   cellflag(x) = TR7_HEAD_KIND_PROMISE | TR7_HEAD_IMMUTABLE;
+   cellflag(x) = TR7_HEAD_KIND_PROMISE | TR7_MASK_HEAD_IMMUTABLE;
    cellprocode(x) = value;
    cellproenv(x) = tr7_NIL;
    push_recent_alloc(tsc, tr7_from_cell(x));
@@ -1601,13 +1601,13 @@ static tr7_t mk_transform(tr7_scheme_t tsc, tr7_t name, tr7_t ellipsis, tr7_t li
 
 INLINE int is_immutable(tr7_t t)
 {
-   return tr7_is_cell(t) && (typeflag(t) & TR7_HEAD_IMMUTABLE);
+   return tr7_is_cell(t) && tr7_head_is_immutable(typeflag(t));
 }
 
 INLINE void setimmutable(tr7_t t)
 {
    if (tr7_is_cell(t))
-      typeflag(t) |= TR7_HEAD_IMMUTABLE;
+      typeflag(t) = tr7_head_set_immutable(typeflag(t));
 }
 
 /*
@@ -1998,8 +1998,8 @@ mark_cell_next:
 
 mark_cell_items:
    setmarked(tsc, ((tr7_item_t) c) + 1, i);
-   if (--i > T_MAX_MARKIDX) {
-      /* too much items */
+   if (--i > TR7_MAX_HEAD_MARKIDX) {
+      /* too much items, be recursive */
       mark(tsc, c->vector.items[i]);
       while (i)
          mark(tsc, c->vector.items[--i]);
@@ -2007,7 +2007,7 @@ mark_cell_items:
    }
 
    /* backtrack algo E */
-   cellflag(c) = T_SET_MARKIDX(cellflag(c), i);
+   cellflag(c) = tr7_head_markidx_set(cellflag(c), i);
    x = c->vector.items[i];
    c->vector.items[i] = t;
    t = a;
@@ -2041,12 +2041,12 @@ mark_next:                    /* up.  Undo the link switching from steps E4 and 
    }
 
    c = tr7_to_cell(t);
-   i = T_GET_MARKIDX(cellflag(c));
+   i = tr7_head_markidx_get(cellflag(c));
    x = c->vector.items[i];
    c->vector.items[i] = a;
    if (i > 0) {
       i--;
-      cellflag(c) = T_SET_MARKIDX(cellflag(c), i);
+      cellflag(c) = tr7_head_markidx_set(cellflag(c), i);
       a = c->vector.items[i];
       c->vector.items[i] = x;
       goto mark_a;

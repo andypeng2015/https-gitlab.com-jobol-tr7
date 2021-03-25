@@ -58,35 +58,41 @@ typedef struct port {
 */
 typedef intptr_t tr7_head_t;
 
-#define TR7_WIDTH_HEADFLAGS  10
-#define TR7_MASK_HEADFLAGS   01777
-#define tr7_head_flags(x)    ((x) & TR7_MASK_HEADFLAGS)
-#define tr7_head_value(x)    ((x) >> TR7_WIDTH_HEADFLAGS)
-#define tr7_head_uvalue(x)   (((uintptr_t)(x)) >> TR7_WIDTH_HEADFLAGS)
-#define tr7_make_head(v,f)   (((v) << TR7_WIDTH_HEADFLAGS) | (f))
-#define tr7_head_setf(h,f)   (((h)&~TR7_MASK_HEADFLAGS)|(f))
-#define tr7_head_setv(h,v)   tr7_make_head(v,tr7_head_flags(h))
-
 /*
 **************************************************************************
 *
 * 
 */
 
+#define TR7_SHIFT_HEAD_KIND        0
 #define TR7_WIDTH_HEAD_KIND        5
 #define TR7_MASK_HEAD_KIND         0037
 
-#define TR7_SHIFT_HEAD_IMMUTABLE   5
-#define TR7_WIDTH_HEAD_IMMUTABLE   1
-#define TR7_MASK_HEAD_IMMUTABLE    0040
-#define TR7_HEAD_IMMUTABLE         0040
-
-#define TR7_SHIFT_HEAD_MARKIDX     6
+#define TR7_SHIFT_HEAD_MARKIDX     5
 #define TR7_WIDTH_HEAD_MARKIDX     2
-#define TR7_MASK_HEAD_MARKIDX      0300
+#define TR7_MASK_HEAD_MARKIDX      0140
+#define TR7_MAX_HEAD_MARKIDX       ((1 << TR7_WIDTH_HEAD_MARKIDX) - 1)
+
+#define TR7_SHIFT_HEAD_IMMUTABLE   7
+#define TR7_WIDTH_HEAD_IMMUTABLE   1
+#define TR7_MASK_HEAD_IMMUTABLE    0200
 
 #define TR7_WIDTH_HEAD_FLAGS       8
 #define TR7_MASK_HEAD_FLAGS        0377
+
+#define tr7_head_kind(h)           ((h) & TR7_MASK_HEAD_KIND)
+
+#define tr7_head_markidx_get(h)    (((h) >> TR7_SHIFT_HEAD_MARKIDX) & TR7_MAX_HEAD_MARKIDX)
+#define tr7_head_markidx_set(h,v)  (((h) & ~TR7_MASK_HEAD_MARKIDX) | ((v) << TR7_SHIFT_HEAD_MARKIDX))
+
+#define tr7_head_is_immutable(h)   ((h) & TR7_MASK_HEAD_IMMUTABLE)
+#define tr7_head_set_immutable(h)  ((h) | TR7_MASK_HEAD_IMMUTABLE)
+
+#define tr7_head_flags(h)          ((h) & TR7_MASK_HEAD_FLAGS)
+#define tr7_head_value(h)          ((h) >> TR7_WIDTH_HEAD_FLAGS)
+#define tr7_head_uvalue(h)         (((uintptr_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
+#define tr7_head_set_value(h,v)    (((v) << TR7_WIDTH_HEAD_FLAGS) | tr7_head_flags(h))
+#define tr7_make_head(v,f)         (((v) << TR7_WIDTH_HEAD_FLAGS) | (f))
 
 /*
 **************************************************************************
@@ -124,13 +130,6 @@ typedef intptr_t tr7_head_t;
 #define TR7_HEAD_KIND_VECTOR        18
 #define TR7_HEAD_KIND_BIGINT        19  /* reserved */
 
-
-#define tr7_head_kind(h)       ((h) & TR7_MASK_HEAD_KIND)
-
-
-#define T_MAX_MARKIDX       3
-#define T_SET_MARKIDX(x,v)  (((x)&~(3<<7))|((v)<<7))
-#define T_GET_MARKIDX(x)    (((x)>>7)&3)
 
 /*
 **************************************************************************
