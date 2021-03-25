@@ -1,5 +1,7 @@
+/*================= opexe load ====================*/
+    _OP_DEF(opexe_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
+
 /*================= opexe 0 ====================*/
-    _OP_DEF(opexe_0, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T1LVL)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_READ_INTERNAL)

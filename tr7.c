@@ -4203,15 +4203,10 @@ static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t c
 
 /* ========== Evaluation Cycle ========== */
 
-static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
+static int opexe_load(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y, z, zz;
-
    switch (op) {
    case OP_LOAD:               /* load */
-      if (file_interactive(tsc)) {
-         fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", strvalue(tr7_car(tsc->args)));
-      }
       if (!file_push(tsc, strvalue(tr7_car(tsc->args))))
          return Error_1(tsc, "unable to open", tr7_car(tsc->args));
       if (!tr7_is_NIL(tr7_cdr(tsc->args)))
@@ -4219,6 +4214,17 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->args = mk_integer(tsc, tsc->file_i);
       return s_goto(tsc, OP_T0LVL);
 
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z, zz;
+
+   switch (op) {
    case OP_T0LVL:              /* top level */
       /* If we reached the end of file, this loop is done. */
       if (portof(tsc->loadport)->kind & port_saw_EOF) {
