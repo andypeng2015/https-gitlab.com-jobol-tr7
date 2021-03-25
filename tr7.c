@@ -4210,8 +4210,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
    switch (op) {
    case OP_LOAD:               /* load */
       if (file_interactive(tsc)) {
-         fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n",
-strvalue(tr7_car(tsc->args)));
+         fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", strvalue(tr7_car(tsc->args)));
       }
       if (!file_push(tsc, strvalue(tr7_car(tsc->args))))
          return Error_1(tsc, "unable to open", tr7_car(tsc->args));
@@ -4487,8 +4486,9 @@ strvalue(tr7_car(tsc->args)));
 
    case OP_GUARD:
       x = tsc->code;
-      if (!tr7_is_pair(x) || !tr7_is_pair(tr7_cdr(x)) ||
-!tr7_is_pair(tr7_car(x)) || !is_symbol(tr7_caar(x)) || !tr7_is_pair(tr7_cdar(x)))
+      if (!tr7_is_pair(x) || !tr7_is_pair(tr7_cdr(x))
+         || !tr7_is_pair(tr7_car(x)) || !is_symbol(tr7_caar(x))
+         || !tr7_is_pair(tr7_cdar(x)))
          return Error_1(tsc, "invalid guard:", x);
       s_guard(tsc, tr7_car(x));
       tsc->code = tr7_cadr(x);
@@ -5572,8 +5572,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
          newstr = mk_empty_string(tsc, len, ' ');
          /* store the contents of the argument strings into the new string */
-         for (pos = strvalue(newstr), x = tsc->args; !tr7_is_NIL(x); pos +=
-strlength(tr7_car(x)), x = tr7_cdr(x)) {
+         for (pos = strvalue(newstr), x = tsc->args; !tr7_is_NIL(x); pos += strlength(tr7_car(x)), x = tr7_cdr(x)) {
             memcpy(pos, strvalue(tr7_car(x)), strlength(tr7_car(x)));
          }
          return s_return_single(tsc, newstr);
@@ -5924,8 +5923,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
             prop = port_input | port_output;
             break;
          }
-         p = port_from_string(tsc, strvalue(tr7_car(tsc->args)),
-strvalue(tr7_car(tsc->args)) + strlength(tr7_car(tsc->args)), prop);
+         p = port_from_string(tsc, strvalue(tr7_car(tsc->args)), strvalue(tr7_car(tsc->args)) + strlength(tr7_car(tsc->args)), prop);
          if (tr7_is_NIL(p)) {
             return s_return_single(tsc, tr7_FALSE);
          }
@@ -5940,8 +5938,7 @@ strvalue(tr7_car(tsc->args)) + strlength(tr7_car(tsc->args)), prop);
             }
          }
          else {
-            p = port_from_string(tsc, strvalue(tr7_car(tsc->args)),
-strvalue(tr7_car(tsc->args)) + strlength(tr7_car(tsc->args)), port_output);
+            p = port_from_string(tsc, strvalue(tr7_car(tsc->args)), strvalue(tr7_car(tsc->args)) + strlength(tr7_car(tsc->args)), port_output);
             if (tr7_is_NIL(p)) {
                return s_return_single(tsc, tr7_FALSE);
             }
@@ -6993,5 +6990,5 @@ Local variables:
 c-file-style: "k&r"
 indent: -kr -nut -i3 -l200 -br -nce
 End:
-vim: noai ts=3 sw=3 tw=80 expandtab
+vim: noai ts=3 sw=3 expandtab
 */

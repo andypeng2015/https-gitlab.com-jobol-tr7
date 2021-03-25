@@ -131,5 +131,5 @@ tr7_t scm_load_ext(tr7_scheme_t tsc, tr7_t args)
 Local variables:
 c-file-style: "k&r"
 End:
-vim: noai ts=3 sw=3 tw=80 expandtab
+vim: noai ts=3 sw=3 expandtab
 */

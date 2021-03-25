@@ -563,5 +563,5 @@ void scheme_register_foreign_func_list(tr7_scheme_t tsc, scheme_registerable * l
 Local variables:
 c-file-style: "k&r"
 End:
-vim: noai ts=3 sw=3 tw=80 expandtab
+vim: noai ts=3 sw=3 expandtab
 */
