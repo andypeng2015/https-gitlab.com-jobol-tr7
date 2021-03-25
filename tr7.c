@@ -509,14 +509,16 @@ INLINE num nvalue(tr7_t t)
 
 intptr_t ivalue(tr7_t t)
 {
-   num n = nvalue(t);
-   return n.is_fixnum ? n.value.ivalue : (intptr_t) n.value.rvalue;
+   if (tr7_kind(t) == TR7_KIND_DOUBLE)
+      return (intptr_t)*tr7_to_double(t);
+   return tr7_to_int(t);
 }
 
 double rvalue(tr7_t t)
 {
-   num n = nvalue(t);
-   return n.is_fixnum ? (double) n.value.ivalue : n.value.rvalue;
+   if (tr7_kind(t) == TR7_KIND_DOUBLE)
+      return *tr7_to_double(t);
+   return (double)tr7_to_int(t);
 }
 
 /* r <- max(a, b) */
