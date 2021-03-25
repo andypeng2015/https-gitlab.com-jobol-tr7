@@ -43,15 +43,6 @@ extern "C" {
 #  define USE_DL 0
 #endif
 
-/*
- * Leave it defined if you want continuations, and also for the Sharp Zaurus.
- * Undefine it if you only care about faster speed and not strict Scheme compatibility.
- */
-#if USE_DL
-#define USE_INTERFACE 1
-#endif
-
-
 #ifndef USE_MATH                /* If math support is needed */
 #define USE_MATH 1
 #endif
@@ -81,14 +72,9 @@ extern "C" {
 #define STDIO_ADDS_CR 0
 #endif
 
-#ifndef USE_INTERFACE
-#define USE_INTERFACE 1
-#endif
-
 #ifndef SHOW_ERROR_LINE         /* Show error line in file */
 #define SHOW_ERROR_LINE 1
 #endif
-
 
 /*
 *****************************************************************************

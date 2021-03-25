@@ -1,5 +1,5 @@
-        Building TinyScheme
-        -------------------
+        Building TR7
+        ------------
 
 The included makefile includes logic for Linux, Solaris and Win32, and can
 readily serve as an example for other OSes, especially Unixes. There are
@@ -55,18 +55,10 @@ general compiles out of the box.
      Enables dynamically loaded routines. If you define this symbol, you
      should also include dynload.c in your compile.
 
-     USE_PLIST
-     Enables property lists (not Standard Scheme stuff). Off by default.
-     
      USE_NO_FEATURES
      Shortcut to disable USE_MATH, USE_CHAR_CLASSIFIERS, USE_ASCII_NAMES,
      USE_STRING_PORTS, USE_ERROR_HOOK, USE_TRACING, USE_COLON_HOOK,
      USE_DL.
-
-     USE_SCHEME_STACK
-     Enables 'cons' stack (the alternative is a faster calling scheme, which 
-     breaks continuations). Undefine it if you don't care about strict compatibility
-     but you do care about faster execution.
 
 
      OS-X tip
