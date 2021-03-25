@@ -47,7 +47,7 @@ PLATFORM_FEATURES=
 
 FEATURES = $(PLATFORM_FEATURES) -DUSE_DL=1 -DUSE_MATH=1 -DUSE_ASCII_NAMES=1 -DDUMP_CLOSURE=1
 
-OBJS = tr7.$(Osuf) tr7dl.$(Osuf)
+OBJS = tr7.$(Osuf)
 
 LIBTARGET = $(LIBPREFIX)tr7.$(SOsuf)
 STATICLIBTARGET = $(LIBPREFIX)tr7.$(LIBsuf)
@@ -67,7 +67,6 @@ $(STATICLIBTARGET): $(OBJS)
 	$(AR) $@ $(OBJS)
 
 $(OBJS): tr7.h tr7-private.h opdefines.h
-tr7dl.$(Osuf): tr7dl.h
 
 clean:
 	$(RM) $(OBJS) $(LIBTARGET) $(STATICLIBTARGET) tr7$(EXE_EXT)
@@ -75,7 +74,7 @@ clean:
 	$(RM) tr7.ilk tr7.map tr7.pdb tr7.lib tr7.exp
 	$(RM) *~
 
-TAGS_SRCS = tr7.h tr7.c tr7dl.h tr7dl.c tr7-private.h
+TAGS_SRCS = tr7.h tr7.c tr7-private.h
 
 tags: TAGS
 TAGS: $(TAGS_SRCS)

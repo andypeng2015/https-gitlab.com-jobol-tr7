@@ -1,5 +1,8 @@
 /*================= opexe load ====================*/
     _OP_DEF(opexe_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
+#if USE_DL
+    _OP_DEF(opexe_load, "load-extension", 1, 1, TST_STRING, OP_LOADEXT)
+#endif
 
 /*================= opexe 0 ====================*/
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)

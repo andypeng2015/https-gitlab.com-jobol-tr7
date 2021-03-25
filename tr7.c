@@ -11,9 +11,6 @@
 #ifdef WIN32
 # define snprintf _snprintf
 #endif
-#if USE_DL
-# include "tr7dl.h"
-#endif
 #if USE_MATH
 # include <math.h>
 #endif
@@ -42,6 +39,117 @@
 #define cellflag(c)      tr7_cell_head(c)
 #define typeflag(p)      cellflag(tr7_to_cell(p))
 
+/*
+**************************************************************************
+*
+* Handle shared library for load-extension
+*/
+#if USE_DL
+
+#ifdef _WIN32
+
+#include <windows.h>
+
+static const char dl_extension[] = ".dll";
+
+static void display_w32_error_msg(const char *additional_message)
+{
+   LPVOID msg_buf;
+
+   FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER, NULL, GetLastError(), 0, (LPTSTR) & msg_buf, 0, NULL);
+   fprintf(stderr, "scheme load-extension: %s: %s", additional_message, msg_buf);
+   LocalFree(msg_buf);
+}
+
+static HMODULE dl_attach(const char *module)
+{
+   HMODULE dll = LoadLibrary(module);
+   if (!dll)
+      display_w32_error_msg(module);
+   return dll;
+}
+
+static FARPROC dl_proc(HMODULE mo, const char *proc)
+{
+   FARPROC procedure = GetProcAddress(mo, proc);
+   if (!procedure)
+      display_w32_error_msg(proc);
+   return procedure;
+}
+
+static void dl_detach(HMODULE mo)
+{
+   (void) FreeLibrary(mo);
+}
+
+#else
+
+#include <dlfcn.h>
+
+static const char dl_extension[] = ".so";
+
+typedef void *HMODULE;
+typedef void (*FARPROC)();
+
+static HMODULE dl_attach(const char *module)
+{
+   HMODULE so = dlopen(module, RTLD_LAZY);
+   if (!so) {
+      fprintf(stderr, "Error loading scheme extension \"%s\": %s\n", module, dlerror());
+   }
+   return so;
+}
+
+static FARPROC dl_proc(HMODULE mo, const char *proc)
+{
+   const char *errmsg;
+   FARPROC fp = (FARPROC) dlsym(mo, proc);
+   if ((errmsg = dlerror()) == 0) {
+      return fp;
+   }
+   fprintf(stderr, "Error initializing scheme module \"%s\": %s\n", proc, errmsg);
+   return 0;
+}
+
+static void dl_detach(HMODULE mo)
+{
+   (void) dlclose(mo);
+}
+#endif
+
+static const char dl_init_function_name[] = "init_tr7";
+
+static void make_filename(const char *name, char *filename)
+{
+   strcpy(filename, name);
+   strcat(filename, dl_extension);
+}
+
+static int dl_load_ext(tr7_scheme_t tsc, const char *name)
+{
+   char filename[PATH_MAX + 1];
+   HMODULE handle;
+   void (*module_init)(tr7_scheme_t tsc);
+
+   make_filename(name, filename);
+   handle = dl_attach(filename);
+   if (handle != 0) {
+      module_init = (void (*)(tr7_scheme_t )) dl_proc(handle, dl_init_function_name);
+      if (module_init == 0)
+         dl_detach(handle);
+      else {
+         (*module_init) (tsc);
+         return 1;
+      }
+   }
+   return 0;
+}
+
+#endif
+/*
+**************************************************************************
+*
+*/
 #ifdef __APPLE__
 static int stricmp(const char *s1, const char *s2)
 {
@@ -4214,6 +4322,13 @@ static int opexe_load(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->args = mk_integer(tsc, tsc->file_i);
       return s_goto(tsc, OP_T0LVL);
 
+#if USE_DL
+   case OP_LOADEXT:            /* load-extension */
+      if (!dl_load_ext(tsc, strvalue(tr7_car(tsc->args))))
+         return Error_1(tsc, "unable to load extension", tr7_car(tsc->args));
+      return s_return_void(tsc);
+#endif
+
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
@@ -6926,9 +7041,6 @@ int main(int argc, char **argv)
    setlinebuf(stdout);
    setlinebuf(stderr);
    tr7_set_standard_ports(&tsc);
-#if USE_DL
-   scheme_define(&tsc, tsc.global_env, get_symbol(&tsc, "load-extension", 0), mk_foreign_func(&tsc, scm_load_ext));
-#endif
    argv++;
    if (access(file_name, 0) != 0) {
       char *p = getenv("TR7INIT");
