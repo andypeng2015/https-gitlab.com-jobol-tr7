@@ -4214,6 +4214,8 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       if (!file_push(tsc, strvalue(tr7_car(tsc->args))))
          return Error_1(tsc, "unable to open", tr7_car(tsc->args));
+      if (!tr7_is_NIL(tr7_cdr(tsc->args)))
+         tsc->envir = tr7_cadr(tsc->args); /* TODO: else (interaction-environment) */
       tsc->args = mk_integer(tsc, tsc->file_i);
       return s_goto(tsc, OP_T0LVL);
 
