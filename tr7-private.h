@@ -92,6 +92,7 @@ typedef intptr_t tr7_head_t;
 #define tr7_head_value(h)          ((h) >> TR7_WIDTH_HEAD_FLAGS)
 #define tr7_head_uvalue(h)         (((uintptr_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
 #define tr7_head_set_value(h,v)    (((v) << TR7_WIDTH_HEAD_FLAGS) | tr7_head_flags(h))
+
 #define tr7_make_head(v,f)         (((v) << TR7_WIDTH_HEAD_FLAGS) | (f))
 
 /*
@@ -137,17 +138,32 @@ typedef intptr_t tr7_head_t;
 * Definition of items. Items are used in the head. Heap contains values:
 * the items that can have many types. The more important cases are:
 *
-*   - a cell head: tr7_head_t
-*   - a TR7 value: tr_t
+*   - a head: tr7_head_t
 *   - any pointer: for its usefulness a pointer to an item, tr7_item_t
 */
-typedef union tr7_item *tr7_item_t;
+/*
+typedef union tr7_cell *tr7_cell_t;
 
-union tr7_item {
+union tr7_cell {
    tr7_head_t head;
-   tr7_t tr7;
-   tr7_item_t item;
+   tr7_cell_t item;
 };
+*/
+/*
+**************************************************************************
+*
+* Definition of cell headers
+*/
+/* cell is an union of types */
+union tr7_cell {
+
+   /* most common case */
+   tr7_head_t head;
+
+   /* for links */
+   tr7_cell_t item;
+};
+
 /*
 **************************************************************************
 *
@@ -185,58 +201,83 @@ struct tr7_buffer {
 *
 * Definition of ports
 */
+typedef struct tr7_port *tr7_port_t;
+
 struct tr7_port {
-   tr7_head_t _flag;
-   port *_port;
+   tr7_head_t head;
+   port *port;
 };
+#define tr7_is_port(t)     tr7_is_cell_kind((t), TR7_HEAD_KIND_PORT)
+#define tr7_to_port(t)     ((tr7_port_t)tr7_to_cell(t))
 /*
 **************************************************************************
 *
 * Definition of foreign functions
 */
+typedef struct tr7_ff *tr7_ff_t;
+
 struct tr7_ff {
-   tr7_head_t _flag;
-   foreign_func _ff;
+   tr7_head_t head;
+   foreign_func ff;
 };
+#define tr7_is_ff(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_FOREIGN)
+#define tr7_to_ff(t)    ((tr7_ff_t)tr7_to_cell(t))
 /*
 **************************************************************************
 *
 * Definition of continuations
 */
+typedef struct tr7_continuation *tr7_continuation_t;
+
 struct tr7_continuation {
-   tr7_head_t _flag;
-   tr7_t _dump;
+   tr7_head_t head;
+   tr7_t dump;
 };
+#define tr7_is_continuation(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_CONTINUATION)
+#define tr7_to_continuation(t)    ((tr7_continuation_t)tr7_to_cell(t))
 /*
 **************************************************************************
 *
 * Definition of environments
 */
+typedef struct tr7_environment *tr7_environment_t;
+
 struct tr7_environment {
-   tr7_head_t _flag;
-   tr7_t _upper;             /* on top */
-   tr7_t _lower;             /* below */
+   tr7_head_t head;
+   tr7_t upper;             /* on top */
+   tr7_t lower;             /* below */
 };
+#define tr7_is_environment(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_ENVIRONMENT)
+#define tr7_to_environment(t)    ((tr7_environment_t)tr7_to_cell(t))
 /*
 **************************************************************************
 *
 * Definition of closures
 */
+typedef struct tr7_closure *tr7_closure_t;
+
 struct tr7_closure {
-   tr7_head_t _flag;
-   tr7_t _code;
-   tr7_t _env;
+   tr7_head_t head;
+   tr7_t code;
+   tr7_t env;
 };
+#define tr7_is_closure(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_CLOSURE)
+#define tr7_to_closure(t)    ((tr7_closure_t)tr7_to_cell(t))
+#define tr7_is_macro(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_MACRO)
 /*
 **************************************************************************
 *
 * Definition of promises
 */
+typedef struct tr7_promise *tr7_promise_t;
+
 struct tr7_promise {
-   tr7_head_t _flag;
-   tr7_t _code_or_value;
-   tr7_t _env;
+   tr7_head_t head;
+   tr7_t code_or_value;
+   tr7_t env;
 };
+#define tr7_is_promise(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_PROMISE)
+#define tr7_to_promise(t)    ((tr7_promise_t)tr7_to_cell(t))
 /*
 **************************************************************************
 *
@@ -261,13 +302,17 @@ struct tr7_parameter {
 *
 * Definition of syntax transforms
 */
+typedef struct tr7_transform *tr7_transform_t;
+
 struct tr7_transform {
-   tr7_head_t _head;
-   tr7_t _ellipsis;
-   tr7_t _literals;
-   tr7_t _rules;
-   tr7_t _env;
+   tr7_head_t head;
+   tr7_t ellipsis;
+   tr7_t literals;
+   tr7_t rules;
+   tr7_t env;
 };
+#define tr7_is_transform(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_TRANSFORM)
+#define tr7_to_transform(t)       ((tr7_transform_t)tr7_to_cell(t))
 /*
 **************************************************************************
 *
@@ -311,86 +356,33 @@ struct tr7_guard {
 *
 * Definition of vectors
 */
+typedef struct tr7_vector *tr7_vector_t;
+
 struct tr7_vector {
    tr7_head_t head;
    tr7_t items[];
 };
+#define tr7_is_vector(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_VECTOR)
+#define tr7_to_vector(t)       ((tr7_vector_t)tr7_to_cell(t))
 /*
 **************************************************************************
 *
 * Definition of records
 */
+typedef struct tr7_record *tr7_record_t;
+
 struct tr7_record {
    tr7_head_t head;
    tr7_t items[];
 };
-/*
-**************************************************************************
-*
-* Definition of cell headers
-*/
-/* cell is an union of types */
-union tr7_cell {
-
-   /* most common case */
-   tr7_head_t head;
-
-   /* canonical case */
-   tr7_item_t _item;
-
-   /* buffer (strings, symbols) */
-   struct tr7_buffer buffer;
-
-   /* port */
-   struct tr7_port _port;
-
-   /* foreign function */
-   struct tr7_ff _ff;
-
-   /* pair in cell */
-   //struct tr7_cellpair _pair;
-
-   /* environment */
-   struct tr7_environment _env;
-
-   /* closure */
-   struct tr7_closure _closure;
-
-   /* continuation */
-   struct tr7_continuation _continuation;
-
-   /* promise */
-   struct tr7_promise _promise;
-
-   /* vector */
-   struct tr7_vector vector;
-
-   /* record */
-   struct tr7_record record;
-
-   /* transform */
-   struct tr7_transform _transform;
-
-   /* linking */
-   tr7_cell_t _next;
-};
-
+#define tr7_is_record(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_RECORD)
+#define tr7_to_record(t)       ((tr7_record_t)tr7_to_cell(t))
 /*
 **************************************************************************
 *
 * 
 */
-#define     is_closure(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_CLOSURE)
-#define     is_continuation(t) tr7_is_cell_kind((t), TR7_HEAD_KIND_CONTINUATION)
-#define     is_environment(t)  tr7_is_cell_kind((t), TR7_HEAD_KIND_ENVIRONMENT)
-#define     is_foreign(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_FOREIGN)
-#define     is_macro(t)        tr7_is_cell_kind((t), TR7_HEAD_KIND_MACRO)
-#define     is_port(t)         tr7_is_cell_kind((t), TR7_HEAD_KIND_PORT)
-#define     is_promise(t)      tr7_is_cell_kind((t), TR7_HEAD_KIND_PROMISE)
-#define     is_record(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_RECORD)
 #define     is_symbol(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_SYMBOL)
-#define     is_transform(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_TRANSFORM)
-#define     is_vector(t)       tr7_is_cell_kind((t), TR7_HEAD_KIND_VECTOR)
 #define tr7_is_bytevector(t)   tr7_is_cell_kind((t), TR7_HEAD_KIND_BYTEVECTOR)
 
 
@@ -408,13 +400,13 @@ struct memseg {
    int count;
    uint32_t *final;
    uint32_t *marked;
-   tr7_item_t frees;
-   union tr7_item items[];
+   tr7_cell_t frees;
+   union tr7_cell items[];
 };
 /*
 **************************************************************************
 *
-* Definition of cell headers
+* Definition of 
 */
 struct tr7_scheme {
 /* We use 4 registers. */
@@ -533,7 +525,6 @@ int is_integer(tr7_t p);
 int is_real(tr7_t p);
 int is_character(tr7_t p);
 int charvalue(tr7_t p);
-//int is_vector(tr7_t p);
 
 //int is_port(tr7_t p);
 
@@ -543,16 +534,10 @@ int hasprop(tr7_t p);
 
 int is_syntax(tr7_t p);
 int is_proc(tr7_t p);
-//int is_foreign(tr7_t p);
 char *syntaxname(tr7_t p);
-//int is_closure(tr7_t p);
-//int is_macro(tr7_t p);
 tr7_t closure_code(tr7_t p);
 tr7_t closure_env(tr7_t p);
 
-//int is_continuation(tr7_t p);
-//int is_promise(tr7_t p);
-//int is_environment(tr7_t p);
 int is_immutable(tr7_t p);
 void setimmutable(tr7_t p);
 

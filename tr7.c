@@ -353,12 +353,12 @@ void tr7_set_argv(char **argv)
 */
 
 
-#define NRITEMSIZE(size)   (((size) + sizeof(union tr7_item) - 1) / sizeof(union tr7_item))
+#define NRITEMSIZE(size)   (((size) + sizeof(union tr7_cell) - 1) / sizeof(union tr7_cell))
 #define NRITEMTYPE(type)   NRITEMSIZE(sizeof(type))
 
 
-static tr7_item_t get_items(tr7_scheme_t tsc, int n, int final);
-static void push_recent_alloc(tr7_scheme_t tsc, tr7_t recent);
+static tr7_cell_t get_items(tr7_scheme_t tsc, int n, int final);
+static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t recent);
 static void port_close(tr7_scheme_t tsc, tr7_t p, int flag);
 static void gc(tr7_scheme_t tsc);
 static port *port_rep_from_file(tr7_scheme_t tsc, FILE *, int prop);
@@ -984,24 +984,24 @@ static char *store_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill)
 
 static tr7_t create_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill, int kind)
 {
-   tr7_item_t items;
-   tr7_cell_t cell;
+   tr7_cell_t cells;
+   tr7_buffer_t buffer;
    tr7_t result;
    char *sptr;
    int copy = fill >= 0;
 
    result = tr7_NIL;
-   items = get_items(tsc, 2, copy);
-   if (items != NULL) {
-      cell = (tr7_cell_t) items;
-      cell->buffer.head = tr7_make_head(len, kind);
+   cells = get_items(tsc, 2, copy);
+   if (cells != NULL) {
+      buffer = (tr7_buffer_t)cells;
+      buffer->head = tr7_make_head(len, kind);
       if (!copy)
          sptr = (char*)buf;
       else
          sptr = store_buffer(tsc, buf, len, fill);
-      cell->buffer.value = sptr;
+      buffer->value = sptr;
       if (sptr) {
-         result = tr7_from_cell(cell);
+         result = tr7_from_cell(cells);
          push_recent_alloc(tsc, result);
       }
    }
@@ -1014,10 +1014,10 @@ static tr7_t create_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill,
 * Management of strings, atoms and symbols
 */
 
-#define cell_strvalue(c)   ((c)->buffer.value)
-#define cell_symvalue(c)   ((c)->buffer.value)
-#define cell_strlength(c)  ((int)(tr7_head_uvalue((c)->buffer.head)))
-#define cell_symlength(c)  ((int)(tr7_head_uvalue((c)->buffer.head)))
+#define cell_strvalue(c)   (((tr7_buffer_t)(c))->value)
+#define cell_symvalue(c)   (((tr7_buffer_t)(c))->value)
+#define cell_strlength(c)  ((int)(tr7_head_uvalue(((tr7_buffer_t)(c))->head)))
+#define cell_symlength(c)  ((int)(tr7_head_uvalue(((tr7_buffer_t)(c))->head)))
 #define strvalue(p)        cell_strvalue(tr7_to_cell(p))
 #define symvalue(p)        cell_symvalue(tr7_to_cell(p))
 #define strlength(p)       cell_strlength(tr7_to_cell(p))
@@ -1070,42 +1070,40 @@ static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a)
 *
 */
 
-#define cellvectorlength(c)   ((int)tr7_head_uvalue((c)->vector.head))
+#define cellvectorlength(c)   ((int)tr7_head_uvalue(((tr7_vector_t)(c))->head))
 #define vectorlength(t)       cellvectorlength(tr7_to_cell(t))
 
 static void fill_vector(tr7_t vec, tr7_t obj)
 {
-   tr7_cell_t x = tr7_to_cell(vec);
-   int i = cellvectorlength(x);
+   tr7_vector_t x = (tr7_vector_t)tr7_to_cell(vec);
+   int i = (int)tr7_head_uvalue(x->head);
    while (i)
-      x->vector.items[--i] = obj;
+      x->items[--i] = obj;
 }
 
 static tr7_t vector_elem(tr7_t vec, int ielem)
 {
-   tr7_cell_t x = tr7_to_cell(vec);
-   return x->vector.items[ielem];
+   tr7_vector_t x = (tr7_vector_t)tr7_to_cell(vec);
+   return x->items[ielem];
 }
 
 static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
 {
-   tr7_cell_t x = tr7_to_cell(vec);
-   return x->vector.items[ielem] = a;
+   tr7_vector_t x = (tr7_vector_t)tr7_to_cell(vec);
+   return x->items[ielem] = a;
 }
 
 static tr7_t get_vector_object(tr7_scheme_t tsc, int len, tr7_t init)
 {
    tr7_t result;
-   tr7_cell_t vec = (tr7_cell_t) get_items(tsc, 1 + len, 0);
-   if (vec == NULL) {
-      return tr7_NIL;
-   }
+   tr7_vector_t vec = (tr7_vector_t) get_items(tsc, 1 + len, 0);
+   if (vec == NULL)
+      return tr7_VOID;
    /* Record it as a vector so that gc understands it. */
-   vec->vector.head = tr7_make_head(len, TR7_HEAD_KIND_VECTOR);
+   vec->head = tr7_make_head(len, TR7_HEAD_KIND_VECTOR);
    result = tr7_from_cell(vec);
    fill_vector(result, init);
-   push_recent_alloc(tsc, result);
-   return result;
+   return push_recent_alloc(tsc, result);
 }
 
 static tr7_t mk_vector(tr7_scheme_t tsc, int len)
@@ -1118,7 +1116,6 @@ static tr7_t mk_vector(tr7_scheme_t tsc, int len)
 *
 */
 
-#define SYMBOL_DICTIONARY_SIZE 461
 
 static tr7_t oblist_initial_value(tr7_scheme_t tsc, int size)
 {
@@ -1173,33 +1170,25 @@ static tr7_t oblist_all_symbols(tr7_scheme_t tsc)
 
 
 /* The interaction-environment has about 300 variables in it. */
-#define ENVIRONMENT_BASE_SIZE    461
-
-#define cellenvupper(c)  ((c)->_env._upper)
-#define cellenvlower(c)  ((c)->_env._lower)
-#define envupper(t)      cellenvupper(tr7_to_cell(t))
-#define envlower(t)      cellenvlower(tr7_to_cell(t))
-
+#define SYMBOL_DICTIONARY_SIZE 461
 
 tr7_t mk_environment(tr7_scheme_t tsc, tr7_t lower)
 {
-   tr7_cell_t x;
+   tr7_environment_t x;
    tr7_t upper;
 
    if (tr7_is_NIL(lower)) {
-      upper = mk_vector(tsc, 461);
+      upper = mk_vector(tsc, SYMBOL_DICTIONARY_SIZE);
    }
    else {
       upper = tr7_NIL;          /* empty list */
    }
 
-   x = (tr7_cell_t) get_items(tsc, 3, 0);
-   cellflag(x) = TR7_HEAD_KIND_ENVIRONMENT;
-   cellenvupper(x) = upper;
-   cellenvlower(x) = lower;
-   push_recent_alloc(tsc, tr7_from_cell(x));
-
-   return tr7_from_cell(x);
+   x = (tr7_environment_t) get_items(tsc, 3, 0);
+   x->head = TR7_HEAD_KIND_ENVIRONMENT;
+   x->upper = upper;
+   x->lower = lower;
+   return push_recent_alloc(tsc, tr7_from_cell(x));
 }
 
 /*
@@ -1232,12 +1221,11 @@ static const char *opername(tr7_t x);
 
 tr7_t mk_foreign_func(tr7_scheme_t tsc, foreign_func f)
 {
-   tr7_cell_t x = (tr7_cell_t) get_items(tsc, 2, 0);
+   tr7_ff_t x = (tr7_ff_t) get_items(tsc, 2, 0);
 
-   cellflag(x) = TR7_HEAD_KIND_FOREIGN;
-   x->_ff._ff = f;
-   push_recent_alloc(tsc, tr7_from_cell(x));
-   return tr7_from_cell(x);
+   x->head = TR7_HEAD_KIND_FOREIGN;
+   x->ff = f;
+   return push_recent_alloc(tsc, tr7_from_cell(x));
 }
 
 /*
@@ -1245,31 +1233,15 @@ tr7_t mk_foreign_func(tr7_scheme_t tsc, foreign_func f)
 *
 */
 
-#define cellclocode(c)  ((c)->_closure._code)
-#define cellcloenv(c)   ((c)->_closure._env)
-#define clocode(t)      cellclocode(tr7_to_cell(t))
-#define cloenv(t)       cellcloenv(tr7_to_cell(t))
-
-INLINE tr7_t closure_code(tr7_t p)
-{
-   return clocode(p);
-}
-
-INLINE tr7_t closure_env(tr7_t p)
-{
-   return cloenv(p);
-}
-
 /* make closure. c is code. e is environment */
 static tr7_t mk_closure(tr7_scheme_t tsc, tr7_t code, tr7_t env)
 {
-   tr7_cell_t x = (tr7_cell_t) get_items(tsc, 3, 0);
+   tr7_closure_t x = (tr7_closure_t) get_items(tsc, 3, 0);
 
-   cellflag(x) = TR7_HEAD_KIND_CLOSURE;
-   cellclocode(x) = code;
-   cellcloenv(x) = env;
-   push_recent_alloc(tsc, tr7_from_cell(x));
-   return tr7_from_cell(x);
+   x->head = TR7_HEAD_KIND_CLOSURE;
+   x->code = code;
+   x->env = env;
+   return push_recent_alloc(tsc, tr7_from_cell(x));
 }
 
 /*
@@ -1279,8 +1251,8 @@ static tr7_t mk_closure(tr7_scheme_t tsc, tr7_t code, tr7_t env)
 
 tr7_t mk_macro(tr7_scheme_t tsc, tr7_t p)
 {
-   if (is_closure(p))
-      cellflag(tr7_to_cell(p)) = TR7_HEAD_KIND_MACRO;
+   if (tr7_is_closure(p))
+      tr7_to_closure(p)->head = TR7_HEAD_KIND_MACRO;
    return p;
 }
 
@@ -1292,9 +1264,9 @@ int tr7_is_proc(tr7_t t)
       * in R^3 report sec. 6.9
       */
       return tr7_is_oper(t)
-          || is_closure(t)
-          || is_continuation(t)
-          || is_foreign(t);
+          || tr7_is_closure(t)
+          || tr7_is_continuation(t)
+          || tr7_is_ff(t);
 }
 
 /*
@@ -1316,18 +1288,14 @@ static tr7_t mk_parameter(tr7_scheme_t tsc, tr7_t init, tr7_t converter)
 *
 */
 
-#define cell_cont_dump(c)     ((c)->_continuation._dump)
-#define cont_dump(t)          cell_cont_dump(tr7_to_cell(t))
-
 /* make continuation. */
-static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t d)
+static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t dump)
 {
-   tr7_cell_t x = (tr7_cell_t) get_items(tsc, 2, 0);
+   tr7_continuation_t x = (tr7_continuation_t) get_items(tsc, 2, 0);
 
-   cellflag(x) = TR7_HEAD_KIND_CONTINUATION;
-   cell_cont_dump(x) = d;
-   push_recent_alloc(tsc, tr7_from_cell(x));
-   return tr7_from_cell(x);
+   x->head = TR7_HEAD_KIND_CONTINUATION;
+   x->dump = dump;
+   return push_recent_alloc(tsc, tr7_from_cell(x));
 }
 
 /*
@@ -1335,60 +1303,59 @@ static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t d)
 *
 */
 
-#define cellproval(c)   ((c)->_promise._code_or_value)
-#define cellprocode(c)  ((c)->_promise._code_or_value)
-#define cellproenv(c)   ((c)->_promise._env)
+#define cellproval(c)   ((c)->_promise.code_or_value)
+#define cellprocode(c)  ((c)->_promise.code_or_value)
+#define cellproenv(c)   ((c)->_promise.env)
 #define proval(t)       cellproval(tr7_to_cell(t))
 #define procode(t)      cellprocode(tr7_to_cell(t))
 #define proenv(t)       cellproenv(tr7_to_cell(t))
 
 INLINE int promise_has_value(tr7_t p)
 {
-   return tr7_head_is_immutable(typeflag(p));
+   return tr7_to_promise(p)->head & TR7_MASK_HEAD_IMMUTABLE;
 }
 
-INLINE tr7_t promise_value(tr7_t p)
+INLINE tr7_t tr7_promise_value(tr7_t p)
 {
-   return proval(p);
+   return tr7_to_promise(p)->code_or_value;
 }
 
-INLINE void promise_set_value(tr7_t p, tr7_t value)
+INLINE void tr7_promise_set_value(tr7_t p, tr7_t value)
 {
-   typeflag(p) |= TR7_MASK_HEAD_IMMUTABLE;
-   proval(p) = value;
-   proenv(p) = tr7_NIL;
+   tr7_promise_t x = tr7_to_promise(p);
+   x->head |= TR7_MASK_HEAD_IMMUTABLE;
+   x->code_or_value = value;
+   x->env = tr7_NIL;
 }
 
 INLINE tr7_t promise_code(tr7_t p)
 {
-   return procode(p);
+   return tr7_to_promise(p)->code_or_value;
 }
 
 INLINE tr7_t promise_env(tr7_t p)
 {
-   return proenv(p);
+   return tr7_to_promise(p)->env;
 }
 
 static tr7_t mk_promise(tr7_scheme_t tsc, tr7_t code, tr7_t env)
 {
-   tr7_cell_t x = (tr7_cell_t) get_items(tsc, 3, 0);
+   tr7_promise_t x = (tr7_promise_t) get_items(tsc, 3, 0);
 
-   cellflag(x) = TR7_HEAD_KIND_PROMISE;
-   cellprocode(x) = code;
-   cellproenv(x) = env;
-   push_recent_alloc(tsc, tr7_from_cell(x));
-   return tr7_from_cell(x);
+   x->head = TR7_HEAD_KIND_PROMISE;
+   x->code_or_value = code;
+   x->env = env;
+   return push_recent_alloc(tsc, tr7_from_cell(x));
 }
 
 static tr7_t mk_promise_value(tr7_scheme_t tsc, tr7_t value)
 {
-   tr7_cell_t x = (tr7_cell_t) get_items(tsc, 3, 0);
+   tr7_promise_t x = (tr7_promise_t) get_items(tsc, 3, 0);
 
-   cellflag(x) = TR7_HEAD_KIND_PROMISE | TR7_MASK_HEAD_IMMUTABLE;
-   cellprocode(x) = value;
-   cellproenv(x) = tr7_NIL;
-   push_recent_alloc(tsc, tr7_from_cell(x));
-   return tr7_from_cell(x);
+   x->head = TR7_HEAD_KIND_PROMISE | TR7_MASK_HEAD_IMMUTABLE;
+   x->code_or_value = value;
+   x->env = tr7_NIL;
+   return push_recent_alloc(tsc, tr7_from_cell(x));
 }
 
 /*
@@ -1403,9 +1370,9 @@ static tr7_t mk_promise_value(tr7_scheme_t tsc, tr7_t value)
 #define mk_typeid(idx,len)    (((idx) << RECORD_COUNT_WIDTH) | (len))
 #define typeofid(id)          tr7_from_int(id)
 
-#define cellrecordtype(c)     typeofid(tr7_head_uvalue((c)->record.head))
-#define cellrecordlength(c)   ((int)(tr7_head_uvalue((c)->record.head) & ((1 << RECORD_COUNT_WIDTH) - 1)))
-#define cellrecorditem(c,i)   ((c)->record.items[i])
+#define cellrecordtype(c)     typeofid(tr7_head_uvalue(tr7_cell_head(c)))
+#define cellrecordlength(c)   ((int)(tr7_head_uvalue(tr7_cell_head(c)) & ((1 << RECORD_COUNT_WIDTH) - 1)))
+#define cellrecorditem(c,i)   (((tr7_record_t)(c))->items[i])
 #define recordtype(t)         cellrecordtype(tr7_to_cell(t))
 #define recordlength(t)       cellrecordlength(tr7_to_cell(t))
 #define recorditem(t,i)       cellrecorditem(tr7_to_cell(t),i)
@@ -1417,31 +1384,28 @@ static tr7_t mk_record(tr7_scheme_t tsc, tr7_t type, tr7_t init)
    int len;
 
    len = typelength(type);
-   tr7_cell_t rec = (tr7_cell_t) get_items(tsc, 1 + len, 0);
-   if (rec == NULL) {
+   tr7_record_t rec = (tr7_record_t) get_items(tsc, 1 + len, 0);
+   if (rec == NULL)
       return tr7_NIL;
-   }
 
    /* Record it as a record so that gc understands it. */
-   rec->record.head = tr7_make_head(typeid(type), TR7_HEAD_KIND_RECORD);
+   rec->head = tr7_make_head(typeid(type), TR7_HEAD_KIND_RECORD);
    i = 0;
    while (i < len) {
-      if (!tr7_is_pair(init)) {
+      if (!tr7_is_pair(init))
          return tr7_NIL;
-      }
-      rec->record.items[i++] = tr7_car(init);
+      rec->items[i++] = tr7_car(init);
       init = tr7_cdr(init);
    }
 
    result = tr7_from_cell(rec);
-   push_recent_alloc(tsc, result);
-   return result;
+   return push_recent_alloc(tsc, result);
 }
 
 static const char *record_typename(tr7_scheme_t tsc, tr7_t value)
 {
    tr7_pair_t it;
-   if (is_record(value)) {
+   if (tr7_is_record(value)) {
       it = tr7_assq_pair(recordtype(value), tsc->types);
       if (it != NULL)
             return symname(tr7_car(it->cdr));
@@ -1515,14 +1479,12 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    /* create the constructor */
    order = 1 + list_length(tsc->types);
    tid = typeofid(mk_typeid(order, field_count));       /* tid is the type */
-   type_record = cons3(tsc, tid, type_name, constr_flds); /* triplet (tid name fields...) TODO: copy flds */
+   type_record = cons3(tsc, tid, type_name, constr_flds); /* triplet (tid name fields...) */
    tsc->types = tr7_cons(tsc, type_record, tsc->types);
    tsc->recent_count = memo_recent_count;
-   environment_set(tsc, tsc->envir, constr_name, mk_closure(tsc, list2(tsc,
-constr_name, cons3(tsc, tr7_from_oper(OP_TYPCON), tid, constr_name)), tsc->envir), 1);
+   environment_set(tsc, tsc->envir, constr_name, mk_closure(tsc, list2(tsc, constr_name, cons3(tsc, tr7_from_oper(OP_TYPCON), tid, constr_name)), tsc->envir), 1);
    tsc->recent_count = memo_recent_count;
-   environment_set(tsc, tsc->envir, pred_name, mk_closure(tsc, list2(tsc,
-pred_name, cons3(tsc, tr7_from_oper(OP_TYPP), tid, pred_name)), tsc->envir), 1);
+   environment_set(tsc, tsc->envir, pred_name, mk_closure(tsc, list2(tsc, pred_name, cons3(tsc, tr7_from_oper(OP_TYPP), tid, pred_name)), tsc->envir), 1);
    tsc->recent_count = memo_recent_count;
 
    /* iterate over fields */
@@ -1551,8 +1513,7 @@ pred_name, cons3(tsc, tr7_from_oper(OP_TYPP), tid, pred_name)), tsc->envir), 1);
       if (!is_symbol(access_name))
          goto end;
 
-      environment_set(tsc, tsc->envir, access_name, mk_closure(tsc, list2(tsc,
-access_name, cons4(tsc, tr7_from_oper(OP_TYPACC), tid, tr7_from_int(idx), access_name)), tsc->envir), 1);
+      environment_set(tsc, tsc->envir, access_name, mk_closure(tsc, list2(tsc, access_name, cons4(tsc, tr7_from_oper(OP_TYPACC), tid, tr7_from_int(idx), access_name)), tsc->envir), 1);
       tsc->recent_count = memo_recent_count;
 
       /* optionaly creates the modifier */
@@ -1560,8 +1521,7 @@ access_name, cons4(tsc, tr7_from_oper(OP_TYPACC), tid, tr7_from_int(idx), access
          modif_name = pairs[1]->car;
          if (!is_symbol(modif_name))
             goto end;
-         environment_set(tsc, tsc->envir, modif_name, mk_closure(tsc, list2(tsc,
-modif_name, cons4(tsc, tr7_from_oper(OP_TYPMOD), tid, tr7_from_int(idx), modif_name)), tsc->envir), 1);
+         environment_set(tsc, tsc->envir, modif_name, mk_closure(tsc, list2(tsc, modif_name, cons4(tsc, tr7_from_oper(OP_TYPMOD), tid, tr7_from_int(idx), modif_name)), tsc->envir), 1);
          tsc->recent_count = memo_recent_count;
       }
       idx++;
@@ -1576,22 +1536,22 @@ end:
 *
 */
 
-#define transform_name(t) symname(tr7_car(tr7_to_cell(t)->_transform._literals))
+#define transform_name(t) symname(tr7_car(tr7_to_transform(t)->literals))
 
 static tr7_t mk_transform(tr7_scheme_t tsc, tr7_t name, tr7_t ellipsis, tr7_t literals, tr7_t rules, tr7_t envir)
 {
-   tr7_cell_t t;
+   tr7_transform_t t;
 
    /* record the rule */
-   t = (tr7_cell_t) get_items(tsc, 5, 0);
+   t = (tr7_transform_t) get_items(tsc, 5, 0);
    if (t == NULL)
       return tr7_NIL;
 
-   t->_transform._head = TR7_HEAD_KIND_TRANSFORM;
-   t->_transform._ellipsis = tr7_is_FALSE(tr7_memq(ellipsis, literals)) ? ellipsis : tr7_NIL;
-   t->_transform._literals = tr7_cons(tsc, name, literals);
-   t->_transform._rules = rules;
-   t->_transform._env = envir;
+   t->head = TR7_HEAD_KIND_TRANSFORM;
+   t->ellipsis = tr7_is_FALSE(tr7_memq(ellipsis, literals)) ? ellipsis : tr7_NIL;
+   t->literals = tr7_cons(tsc, name, literals);
+   t->rules = rules;
+   t->env = envir;
 
    return tr7_from_cell(t);
 }
@@ -1618,33 +1578,35 @@ INLINE void setimmutable(tr7_t t)
 */
 
 #define cellportof(p) ((p)->_port._port)
-#define portof(p)     cellportof(tr7_to_cell(p))
-INLINE int is_inport(tr7_t p)
+#define portof(p)     (tr7_to_port(p)->port)
+
+INLINE int tr7_is_inport(tr7_t p)
 {
-   return is_port(p) && portof(p)->kind & port_input;
+   return tr7_is_port(p) && portof(p)->kind & port_input;
 }
 
-INLINE int is_outport(tr7_t p)
+INLINE int tr7_is_outport(tr7_t p)
 {
-   return is_port(p) && portof(p)->kind & port_output;
+   return tr7_is_port(p) && (portof(p)->kind & port_output);
 }
 
 static tr7_t mk_port(tr7_scheme_t tsc, port * p)
 {
-   tr7_cell_t x = (tr7_cell_t) get_items(tsc, 2, 1);
+   tr7_port_t x = (tr7_port_t) get_items(tsc, 2, 1);
 
-   cellflag(x) = TR7_HEAD_KIND_PORT;
-   cellportof(x) = p;
-   push_recent_alloc(tsc, tr7_from_cell(x));
-   return tr7_from_cell(x);
+   x->head = TR7_HEAD_KIND_PORT;
+   x->port = p;
+   return push_recent_alloc(tsc, tr7_from_cell(x));
 }
 
 static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a)
 {
-   if (cellportof(a)->kind & port_file && cellportof(a)->rep.stdio.closeit) {
+   tr7_port_t x = (tr7_port_t)a;
+   
+   if ((x->port->kind & port_file) && x->port->rep.stdio.closeit) {
       port_close(tsc, tr7_from_cell(a), port_input | port_output);
    }
-   tsc->free(cellportof(a));
+   tsc->free(x->port);
 }
 
 /*
@@ -1657,8 +1619,8 @@ static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a)
 static struct memseg *alloc_memseg(tr7_scheme_t tsc, size_t count)
 {
    struct memseg *ms;
-   tr7_item_t last;
-   tr7_item_t p;
+   tr7_cell_t last;
+   tr7_cell_t p;
    size_t size;
    size_t nru32;
 
@@ -1666,7 +1628,7 @@ static struct memseg *alloc_memseg(tr7_scheme_t tsc, size_t count)
    nru32 = (count + 31) >> 5;   /* ((count + 31) / 32) */
    size = sizeof(struct memseg);
    size += nru32 << (2 + 1);    /* 2 * nru32 * sizeof(uint32_t) */
-   size += count * sizeof(union tr7_item);
+   size += count * sizeof(union tr7_cell);
 
    /* allocates */
    ms = (struct memseg *) tsc->malloc(size);
@@ -1715,10 +1677,10 @@ static int alloc_cellseg(tr7_scheme_t tsc, int n)
    return n;
 }
 
-static tr7_item_t find_consecutive_items(tr7_scheme_t tsc, int n, int final)
+static tr7_cell_t find_consecutive_items(tr7_scheme_t tsc, int n, int final)
 {
    struct memseg *ms;
-   tr7_item_t *px, x, y, z;
+   tr7_cell_t *px, x, y, z;
    int c;
    int i;
 
@@ -1755,9 +1717,9 @@ static tr7_item_t find_consecutive_items(tr7_scheme_t tsc, int n, int final)
  * The boolean 'final' tells to set of not the finalize bit for the
  * allocated bloc.
  */
-static tr7_item_t get_items(tr7_scheme_t tsc, int n, int final)
+static tr7_cell_t get_items(tr7_scheme_t tsc, int n, int final)
 {
-   tr7_item_t x;
+   tr7_cell_t x;
 
    if (tsc->no_memory) {
       return NULL;
@@ -1827,7 +1789,7 @@ static void pack_recents(tr7_scheme_t tsc)
    }
 }
 
-static void push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
+static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
 {
    int i;
 
@@ -1854,6 +1816,7 @@ static void push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
          tsc->_sink.cdr = tr7_from_pair(holder);
       }
    }
+   return last;
 }
 
 static INLINE void ok_to_freely_gc(tr7_scheme_t tsc)
@@ -1864,7 +1827,7 @@ static INLINE void ok_to_freely_gc(tr7_scheme_t tsc)
 
 /* ========== garbage collector ========== */
 
-static int setmarked(tr7_scheme_t tsc, tr7_item_t c, int count)
+static int setmarked(tr7_scheme_t tsc, tr7_cell_t c, int count)
 {
    struct memseg *ms;
    int i;
@@ -1922,7 +1885,7 @@ mark_a:
       goto mark_cell;
 
    case TR7_KIND_DOUBLE:
-      setmarked(tsc, (tr7_item_t) tr7_to_double(a), NRITEMTYPE(double));
+      setmarked(tsc, (tr7_cell_t) tr7_to_double(a), NRITEMTYPE(double));
       goto mark_next;
 
    case TR7_KIND_SPECIAL:
@@ -1935,7 +1898,7 @@ mark_a:
 
 mark_pair:
    p = tr7_to_pair(a);
-   if (setmarked(tsc, (tr7_item_t) p, 2))
+   if (setmarked(tsc, (tr7_cell_t) p, 2))
       goto mark_next;
 
    /* down car */
@@ -1948,7 +1911,7 @@ mark_pair:
 
 mark_cell:
    c = tr7_to_cell(a);
-   if (setmarked(tsc, (tr7_item_t) c, 1))
+   if (setmarked(tsc, (tr7_cell_t) c, 1))
       goto mark_next;
 
    switch (tr7_cell_kind(c)) {
@@ -1995,23 +1958,23 @@ mark_cell:
    }
 
 mark_cell_next:
-   setmarked(tsc, ((tr7_item_t) c) + 1, i);
+   setmarked(tsc, ((tr7_cell_t) c) + 1, i);
    goto mark_next;
 
 mark_cell_items:
-   setmarked(tsc, ((tr7_item_t) c) + 1, i);
+   setmarked(tsc, ((tr7_cell_t) c) + 1, i);
    if (--i > TR7_MAX_HEAD_MARKIDX) {
       /* too much items, be recursive */
-      mark(tsc, c->vector.items[i]);
+      mark(tsc, ((tr7_vector_t)c)->items[i]);
       while (i)
-         mark(tsc, c->vector.items[--i]);
+         mark(tsc, ((tr7_vector_t)c)->items[--i]);
       goto mark_next;
    }
 
    /* backtrack algo E */
    cellflag(c) = tr7_head_markidx_set(cellflag(c), i);
-   x = c->vector.items[i];
-   c->vector.items[i] = t;
+   x = ((tr7_vector_t)c)->items[i];
+   ((tr7_vector_t)c)->items[i] = t;
    t = a;
    a = x;
    goto mark_a;
@@ -2044,13 +2007,13 @@ mark_next:                    /* up.  Undo the link switching from steps E4 and 
 
    c = tr7_to_cell(t);
    i = tr7_head_markidx_get(cellflag(c));
-   x = c->vector.items[i];
-   c->vector.items[i] = a;
+   x = ((tr7_vector_t)c)->items[i];
+   ((tr7_vector_t)c)->items[i] = a;
    if (i > 0) {
       i--;
       cellflag(c) = tr7_head_markidx_set(cellflag(c), i);
-      a = c->vector.items[i];
-      c->vector.items[i] = x;
+      a = ((tr7_vector_t)c)->items[i];
+      ((tr7_vector_t)c)->items[i] = x;
       goto mark_a;
    }
 
@@ -2063,7 +2026,7 @@ mark_next:                    /* up.  Undo the link switching from steps E4 and 
 static void gc(tr7_scheme_t tsc)
 {
    struct memseg *ms;
-   tr7_item_t y, *p;
+   tr7_cell_t y, *p;
    tr7_cell_t c;
    int i, j, ji, n;
    uint32_t jm;
@@ -2155,14 +2118,14 @@ static void gc(tr7_scheme_t tsc)
    if (tsc->gc_verbose) {
 #if 1
       char msg[80];
-      snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld).\n", (tsc->free_items - prev), (long) ((sizeof(union tr7_item)) * (tsc->free_items - prev))
+      snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld).\n", (tsc->free_items - prev), (long) ((sizeof(union tr7_cell)) * (tsc->free_items - prev))
           );
 #else
       char msg[120];
       snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld), %ld free now (%ld/%ld).\n",
                (tsc->free_items - prev),
-               (long) ((sizeof(union tr7_item)) * (tsc->free_items - prev)),
-               tsc->free_items, (long) (tsc->free_items * (long) sizeof(union tr7_item)), (long) (tsc->segment_count * (long) sizeof(union tr7_item) * ITEM_SEGSIZE)
+               (long) ((sizeof(union tr7_cell)) * (tsc->free_items - prev)),
+               tsc->free_items, (long) (tsc->free_items * (long) sizeof(union tr7_cell)), (long) (tsc->segment_count * (long) sizeof(union tr7_cell) * ITEM_SEGSIZE)
           );
 #endif
       putstr(tsc, msg);
@@ -3000,7 +2963,7 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
    else if (tr7_is_EOF(l)) {
       p = "#<EOF>";
    }
-   else if (is_port(l)) {
+   else if (tr7_is_port(l)) {
       p = "#<PORT>";
    }
    else if (tr7_is_number(l)) {
@@ -3122,28 +3085,28 @@ tr7_to_oper(l));
       p = tsc->strbuff;
       snprintf(p, STRBUFFSIZE, "#<%s KEYWORD %d>", keywordname(l), (int) tr7_to_keyword(l));
    }
-   else if (is_macro(l)) {
+   else if (tr7_is_macro(l)) {
       p = "#<MACRO>";
    }
-   else if (is_closure(l)) {
+   else if (tr7_is_closure(l)) {
       p = "#<CLOSURE>";
    }
-   else if (is_promise(l)) {
+   else if (tr7_is_promise(l)) {
       p = "#<PROMISE>";
    }
-   else if (is_foreign(l)) {
+   else if (tr7_is_ff(l)) {
       p = tsc->strbuff;
       snprintf(p, STRBUFFSIZE, "#<FOREIGN PROCEDURE %ld>", 0L /* TODO: it was
 tr7_to_oper(l) */ );
    }
-   else if (is_continuation(l)) {
+   else if (tr7_is_continuation(l)) {
       p = "#<CONTINUATION>";
    }
-   else if (is_record(l)) {
+   else if (tr7_is_record(l)) {
       p = tsc->strbuff;
       snprintf(p, STRBUFFSIZE, "#<RECORD %s>", record_typename(tsc, l));
    }
-   else if (is_transform(l)) {
+   else if (tr7_is_transform(l)) {
       p = tsc->strbuff;
       snprintf(p, STRBUFFSIZE, "#<SYNTAX %s>", transform_name(l));
    }
@@ -3176,7 +3139,7 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
    for (;;) {
       /* loop print item */
       for (;;) {
-         if (is_vector(item)) {
+         if (tr7_is_vector(item)) {
             if (!vectorlength(item)) {
                putstr(tsc, "#()");
                break;
@@ -3193,14 +3156,14 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
                item = vector_elem(item, 0);
             }
          }
-         else if (is_environment(item)) {
+         else if (tr7_is_environment(item)) {
             putstr(tsc, "#<ENVIRONMENT>");
             break;
          }
 #if DUMP_CLOSURE
-         else if (is_closure(item)) {
+         else if (tr7_is_closure(item)) {
             putstr(tsc, "#<CLOSURE ");
-            print_item(tsc, closure_code(item));
+            print_item(tsc, tr7_to_closure(item)->code);
             putstr(tsc, ">");
             break;
          }
@@ -3407,8 +3370,8 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t * value)
    int location;
 
    while (!tr7_is_NIL(env)) {
-      y = envupper(env);
-      if (is_vector(y)) {
+      y = tr7_to_environment(env)->upper;
+      if (tr7_is_vector(y)) {
          location = hash_fn(symname(symbol)) % vectorlength(y);
          y = vector_elem(y, location);
       }
@@ -3419,7 +3382,7 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t * value)
          }
          y = tr7_cdr(y);
       }
-      env = envlower(env);
+      env = tr7_to_environment(env)->lower;
    }
    return 0;
 }
@@ -3430,8 +3393,8 @@ static int environment_set(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t valu
    int location = 0;
 
    while (!tr7_is_NIL(env)) {
-      y = envupper(env);
-      if (is_vector(y)) {
+      y = tr7_to_environment(env)->upper;
+      if (tr7_is_vector(y)) {
          location = hash_fn(symname(symbol)) % vectorlength(y);
          y = vector_elem(y, location);
       }
@@ -3445,16 +3408,16 @@ static int environment_set(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t valu
       }
       if (create) {
          h = tr7_cons(tsc, tr7_cons(tsc, symbol, value), h);
-         y = envupper(env);
-         if (is_vector(y)) {
+         y = tr7_to_environment(env)->upper;
+         if (tr7_is_vector(y)) {
             set_vector_elem(y, location, h);
          }
          else {
-            envupper(env) = h;
+            tr7_to_environment(env)->upper = h;
          }
          return 1;
       }
-      env = envlower(env);
+      env = tr7_to_environment(env)->lower;
    }
    return 0;
 }
@@ -3979,18 +3942,18 @@ static tr7_t true_eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t code)
 static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t code)
 #endif
 {
-   tr7_cell_t t;
+   tr7_transform_t t;
    tr7_t pattern, rules, scanned, template, result;
    struct trf trf;
 
    /* retrieve the rules */
-   t = tr7_to_cell(transform);
+   t = tr7_to_transform(transform);
    trf.tsc = tsc;
-   trf.ellipsis = t->_transform._ellipsis;
+   trf.ellipsis = t->ellipsis;
    trf.underscore = tsc->UNDERSCORE;
-   trf.literals = t->_transform._literals;
-   trf.envir = t->_transform._env;
-   rules = t->_transform._rules;
+   trf.literals = t->literals;
+   trf.envir = t->env;
+   rules = t->rules;
    scanned = tr7_cdr(code);
    while (!tr7_is_NIL(rules)) {
       /* inspect the rule */
@@ -4435,14 +4398,14 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->code = tr7_cdr(tsc->code);
          return s_goto(tsc, tr7_to_keyword(tsc->value));
       }
-      if (is_transform(x)) {    /* syntax rule */
+      if (tr7_is_transform(x)) {    /* syntax rule */
          y = eval_transform(tsc, x, tsc->code);
          if (tr7_is_NIL(y))
             return Error_1(tsc, "unmatched syntax:", tsc->code);
          tsc->code = y;
          return s_goto(tsc, OP_EVAL);
       }
-      if (is_macro(x)) {        /* macro expansion */
+      if (tr7_is_macro(x)) {        /* macro expansion */
          s_save(tsc, OP_DOMACRO, tr7_NIL, tr7_NIL);
          tsc->args = tr7_cons(tsc, tsc->code, tr7_NIL);
          tsc->code = x;
@@ -4486,17 +4449,17 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (tr7_is_oper(tsc->code)) {
          return s_goto(tsc, tr7_to_oper(tsc->code)); /* PROCEDURE */
       }
-      else if (is_foreign(tsc->code)) {
+      else if (tr7_is_ff(tsc->code)) {
          /* Keep nested calls from GC'ing the arglist */
          push_recent_alloc(tsc, tsc->args);
-         x = tr7_to_cell(tsc->code)->_ff._ff(tsc, tsc->args);
+         x = tr7_to_ff(tsc->code)->ff(tsc, tsc->args);
          return s_return_single(tsc, x);
       }
-      else if (is_closure(tsc->code) || is_macro(tsc->code)) {    /* CLOSURE */
+      else if (tr7_is_closure(tsc->code) || tr7_is_macro(tsc->code)) {    /* CLOSURE */
          /* make environment */
-         tsc->envir = closure_env(tsc->code);
+         tsc->envir = tr7_to_closure(tsc->code)->env;
          new_frame_in_env(tsc);
-         z = closure_code(tsc->code);
+         z = tr7_to_closure(tsc->code)->code;
          x = tr7_car(z);
          switch (bind_list(tsc, x, tsc->args)) {
          case BIND_LIST_OK:
@@ -4513,8 +4476,8 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->args = tr7_NIL;
          return s_goto(tsc, OP_BEGIN);
       }
-      else if (is_continuation(tsc->code)) {     /* CONTINUATION */
-         tsc->dump = cont_dump(tsc->code);
+      else if (tr7_is_continuation(tsc->code)) {     /* CONTINUATION */
+         tsc->dump = tr7_to_continuation(tsc->code)->dump;
          return s_return_single(tsc, !tr7_is_NIL(tsc->args) ? tr7_car(tsc->args) : tr7_NIL);
       }
       else if (tr7_is_parameter(tsc->code)) {    /* PARAMETER */
@@ -5045,12 +5008,12 @@ case_found:
          return Error_0(tsc, "error type predicat");
       }
       z = tr7_car(y);
-      return s_retbool(tsc, is_record(z) && tr7eq(tr7_car(x), recordtype(z)));
+      return s_retbool(tsc, tr7_is_record(z) && tr7eq(tr7_car(x), recordtype(z)));
 
    case OP_TYPACC:             /* record-type (accessor TYPE INDEX TARGET) */
       x = tsc->args;
       if (!tr7_is_pair(x) || (y = tr7_cdr(x), !tr7_is_pair(y)) || (z = tr7_cdr(y), !tr7_is_pair(z))
-          || (z = tr7_car(z), !is_record(z)) || (y = tr7_car(y), !tr7_is_int(y))) {
+          || (z = tr7_car(z), !tr7_is_record(z)) || (y = tr7_car(y), !tr7_is_int(y))) {
          return Error_0(tsc, "error type accessor");
       }
       if (!tr7eq(tr7_car(x), recordtype(z))) {
@@ -5062,7 +5025,7 @@ case_found:
       x = tsc->args;
       if (!tr7_is_pair(x)
           || (y = tr7_cdr(x), !tr7_is_pair(y)) || (zz = tr7_cdr(y), !tr7_is_pair(zz))
-          || (z = tr7_car(zz), !is_record(z)) || (y = tr7_car(y), !tr7_is_int(y))
+          || (z = tr7_car(zz), !tr7_is_record(z)) || (y = tr7_car(y), !tr7_is_int(y))
           || (zz = tr7_cdr(zz), !tr7_is_pair(zz))) {
          return Error_0(tsc, "error type modifier");
       }
@@ -5200,13 +5163,13 @@ static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = mk_promise(tsc, tsc->code, tsc->envir);
       return s_return_single(tsc, x);
    case OP_PROMISEP:           /* promise? */
-      return s_retbool(tsc, is_promise(tr7_car(tsc->args)));
+      return s_retbool(tsc, tr7_is_promise(tr7_car(tsc->args)));
 
    case OP_FORCE:              /* force */
       x = tr7_car(tsc->args);
-      if (is_promise(x)) {
+      if (tr7_is_promise(x)) {
          if (promise_has_value(x))
-            x = promise_value(x);
+            x = tr7_promise_value(x);
          else {
             s_save(tsc, OP_SAVE_FORCED, tr7_NIL, x);
             tsc->envir = promise_env(x);
@@ -5219,7 +5182,7 @@ static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, x);
 
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
-      promise_set_value(tsc->code, tsc->value);
+      tr7_promise_set_value(tsc->code, tsc->value);
       return s_return(tsc);
 
    case OP_MKPROMISE:
@@ -5843,7 +5806,7 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_PAIRP:              /* pair? */
       return s_retbool(tsc, tr7_is_pair(tr7_car(tsc->args)));
    case OP_PORTP:              /* port? */
-      return s_retbool(tsc, is_port(tr7_car(tsc->args)));
+      return s_retbool(tsc, tr7_is_port(tr7_car(tsc->args)));
    case OP_PROCP:              /* procedure? */
       return s_retbool(tsc, tr7_is_proc(tr7_car(tsc->args)));
    case OP_STRINGP:            /* string? */
@@ -5851,7 +5814,7 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_SYMBOLP:            /* symbol? */
       return s_retbool(tsc, is_symbol(tr7_car(tsc->args)));
    case OP_VECTORP:            /* vector? */
-      return s_retbool(tsc, is_vector(tr7_car(tsc->args)));
+      return s_retbool(tsc, tr7_is_vector(tr7_car(tsc->args)));
 
    case OP_NUMBERP:            /* number? */
       return s_retbool(tsc, tr7_is_number(tr7_car(tsc->args)));
@@ -5877,13 +5840,13 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, tr7_is_NaN(tr7_car(tsc->args)));
 
    case OP_INPORTP:            /* input-port? */
-      return s_retbool(tsc, is_inport(tr7_car(tsc->args)));
+      return s_retbool(tsc, tr7_is_inport(tr7_car(tsc->args)));
    case OP_OUTPORTP:           /* output-port? */
-      return s_retbool(tsc, is_outport(tr7_car(tsc->args)));
+      return s_retbool(tsc, tr7_is_outport(tr7_car(tsc->args)));
    case OP_LISTP:              /* list? */
       return s_retbool(tsc, list_length(tr7_car(tsc->args)) >= 0);
    case OP_ENVP:               /* environment? */
-      return s_retbool(tsc, is_environment(tr7_car(tsc->args)));
+      return s_retbool(tsc, tr7_is_environment(tr7_car(tsc->args)));
 
    case OP_CHARAP:             /* char-alphabetic? */
       return s_retbool(tsc, Cisalpha((int)tr7_to_char(tr7_car(tsc->args))));
@@ -6143,7 +6106,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (!tr7_is_pair(tsc->args)) {
          return s_goto(tsc, OP_READ_INTERNAL);
       }
-      if (!is_inport(tr7_car(tsc->args))) {
+      if (!tr7_is_inport(tr7_car(tsc->args))) {
          return Error_1(tsc, "read: not an input port:", tr7_car(tsc->args));
       }
       if (tr7eq(tr7_car(tsc->args), tsc->inport)) {
@@ -6365,13 +6328,13 @@ static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
       x = tr7_car(tsc->args);
-      if (is_closure(x) || is_macro(x))
-         return s_return_single(tsc, tr7_cons(tsc, tsc->LAMBDA, closure_code(x)));
+      if (tr7_is_closure(x) || tr7_is_macro(x))
+         return s_return_single(tsc, tr7_cons(tsc, tsc->LAMBDA, tr7_to_closure(x)->code));
       return s_return_single(tsc, tr7_FALSE);
    case OP_CLOSUREP:           /* closure? */
-      return s_retbool(tsc, is_closure(tr7_car(tsc->args)));
+      return s_retbool(tsc, tr7_is_closure(tr7_car(tsc->args)));
    case OP_MACROP:             /* macro? */
-      return s_retbool(tsc, is_macro(tr7_car(tsc->args)));
+      return s_retbool(tsc, tr7_is_macro(tr7_car(tsc->args)));
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
@@ -6458,11 +6421,11 @@ typedef int (*test_predicate)(tr7_t);
 static int _is_any(tr7_t p) { return 1; }
 static int _is_string(tr7_t p) { return tr7_is_string(p); }
 static int _is_symbol(tr7_t p) { return is_symbol(p); }
-static int _is_port(tr7_t p) { return is_port(p); }
-static int _is_environment(tr7_t p) { return is_environment(p); }
+static int _is_port(tr7_t p) { return tr7_is_port(p); }
+static int _is_environment(tr7_t p) { return tr7_is_environment(p); }
 static int _is_pair(tr7_t p) { return tr7_is_pair(p); }
 static int _is_character(tr7_t p) { return tr7_is_char(p); }
-static int _is_vector(tr7_t p) { return is_vector(p); }
+static int _is_vector(tr7_t p) { return tr7_is_vector(p); }
 static int _is_number(tr7_t p) { return tr7_is_number(p); }
 static int _is_integer(tr7_t p) { return tr7_is_integer(p); }
 static int _is_nonneg(tr7_t p) { return tr7_is_integer(p) && ivalue(p) >= 0; }
@@ -6477,8 +6440,8 @@ static struct {
    { _is_string, "string" },
    { _is_symbol, "symbol" },
    { _is_port, "port" },
-   { is_inport, "input port" },
-   { is_outport, "output port" },
+   { tr7_is_inport, "input port" },
+   { tr7_is_outport, "output port" },
    { _is_environment, "environment" },
    { _is_pair, "pair" },
    { 0, "pair or '()" },
@@ -6750,16 +6713,16 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->args = tr7_NIL;
    tsc->isvalues = 0;
    tsc->value = tr7_NIL;
-   if (is_port(tsc->inport)) {
+   if (tr7_is_port(tsc->inport)) {
       typeflag(tsc->inport) = TR7_HEAD_KIND_NONE;
    }
    tsc->inport = tr7_NIL;
    tsc->outport = tr7_NIL;
-   if (is_port(tsc->save_inport)) {
+   if (tr7_is_port(tsc->save_inport)) {
       typeflag(tsc->save_inport) = TR7_HEAD_KIND_NONE;
    }
    tsc->save_inport = tr7_NIL;
-   if (is_port(tsc->loadport)) {
+   if (tr7_is_port(tsc->loadport)) {
       typeflag(tsc->loadport) = TR7_HEAD_KIND_NONE;
    }
    tsc->loadport = tr7_NIL;
