@@ -171,7 +171,7 @@ x
    (lambda (x)
       (let try ((i 1))
          (if (< x (* i i))
-             (let ((i (- i 1))) (list i (- x (* i i))))
+             (let ((i (- i 1))) (values i (- x (* i i))))
              (try (+ i 1))))))
 (exact-integer-sqrt 4)
 (exact-integer-sqrt 5)
@@ -483,6 +483,10 @@ radix
          (lambda (x) (if (negative? x) (exit x)))
          '(54 0 37 -3 245 19))
       #t))
+
+(call-with-values (lambda () (values 4 5)) (lambda (a b) a))
+(call-with-values (lambda () (values 4 5)) (lambda (a b) b))
+(call-with-values * -)
 
 ;;;; section 6.11
 

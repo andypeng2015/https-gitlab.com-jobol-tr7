@@ -46,7 +46,7 @@ Please read accompanying file COPYING.
      ---------------------------------------------
 
      There are no hygienic macros. No rational or
-     complex numbers. No unwind-protect and call-with-values.
+     complex numbers. No unwind-protect.
 
      Maybe (a subset of) SLIB will work with TinySCHEME...
 
@@ -221,13 +221,8 @@ Please read accompanying file COPYING.
      Apart from procedure?, also macro? and closure?
      map, for-each, force, delay, call-with-current-continuation (or call/cc),
      eval, apply. 'Forcing' a value that is not a promise produces the value.
-     There is no call-with-values, values, nor dynamic-wind. Dynamic-wind in
-     the presence of continuations would require support from the abstract
-     machine itself.
-
-          Property lists
-     TinyScheme inherited from MiniScheme property lists for symbols.
-     put, get.
+     There is no dynamic-wind. Dynamic-wind in the presence of continuations
+     would require support from the abstract machine itself.
 
           Dynamically-loaded extensions
      (load-extension <filename without extension>)

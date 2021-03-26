@@ -5156,8 +5156,8 @@ next_parameterize:
       }
       return s_return(tsc);
 
-   case OP_INCLUDE:
-   case OP_INCLUDE_CI:
+   case OP_INCLUDE:     /* include */
+   case OP_INCLUDE_CI:  /* include-ci */
       x = tsc->args;
       y = tr7_car(x);
       x = tr7_cdr(x);
@@ -5171,6 +5171,20 @@ next_parameterize:
       tsc->foldcase = op == OP_INCLUDE_CI;
       tsc->args = mk_integer(tsc, tsc->file_i);
       return s_goto(tsc, OP_T0LVL);
+
+   case OP_VALUES:     /* values */
+      return s_return_values(tsc, tsc->args);
+
+   case OP_CALLVALS0:  /* call-with-values */
+      s_save(tsc, OP_CALLVALS1, tr7_cdr(tsc->args), tr7_NIL);
+      tsc->code = tr7_car(tsc->args);
+      tsc->args = tr7_NIL;
+      return s_goto(tsc, OP_APPLY);
+
+   case OP_CALLVALS1:
+      tsc->code = tr7_car(tsc->args);
+      tsc->args = tsc->isvalues ? tsc->value : list1(tsc, tsc->value);
+      return s_goto(tsc, OP_APPLY);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);

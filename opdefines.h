@@ -79,6 +79,9 @@
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_PARAMCVT)
     _OP_DEF(opexe_0, "include", 1, INF_ARG, TST_STRING, OP_INCLUDE)
     _OP_DEF(opexe_0, "include-ci", 1, INF_ARG, TST_STRING, OP_INCLUDE_CI)
+    _OP_DEF(opexe_0, "values", 0, INF_ARG, TST_ANY, OP_VALUES)
+    _OP_DEF(opexe_0, "call-with-values", 2, 2, TST_ANY, OP_CALLVALS0)
+    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_CALLVALS1)
 
 /*================= opexe num ====================*/
     _OP_DEF(opexe_num, "+", 0, INF_ARG, TST_NUMBER, OP_ADD)
