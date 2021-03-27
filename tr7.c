@@ -358,7 +358,8 @@ void tr7_set_argv(char **argv)
 
 
 static tr7_cell_t get_items(tr7_scheme_t tsc, int n, int final);
-static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t recent);
+static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last);
+static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last);
 static void port_close(tr7_scheme_t tsc, tr7_t p, int flag);
 static void gc(tr7_scheme_t tsc);
 static port *port_rep_from_file(tr7_scheme_t tsc, FILE *, int prop);
@@ -416,8 +417,8 @@ tr7_t mk_integer(tr7_scheme_t tsc, intptr_t num)
 tr7_t mk_double(tr7_scheme_t tsc, double n)
 {
    tr7_double_t x = (tr7_double_t) get_items(tsc, NRITEMTYPE(double), 0);
-   push_recent_alloc(tsc, tr7_from_cell(x));
    *x = n;
+   push_recent_cell(tsc, x);
    return tr7_from_double(x);
 }
 
@@ -984,26 +985,22 @@ static char *store_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill)
 
 static tr7_t create_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill, int kind)
 {
-   tr7_cell_t cells;
    tr7_buffer_t buffer;
    tr7_t result;
    char *sptr;
    int copy = fill >= 0;
 
    result = tr7_NIL;
-   cells = get_items(tsc, 2, copy);
-   if (cells != NULL) {
-      buffer = (tr7_buffer_t)cells;
+   buffer = (tr7_buffer_t)get_items(tsc, 2, copy);
+   if (buffer != NULL) {
       buffer->head = tr7_make_head(len, kind);
       if (!copy)
          sptr = (char*)buf;
       else
          sptr = store_buffer(tsc, buf, len, fill);
       buffer->value = sptr;
-      if (sptr) {
-         result = tr7_from_cell(cells);
-         push_recent_alloc(tsc, result);
-      }
+      if (sptr)
+         result = push_recent_cell(tsc, buffer);
    }
    return result;
 }
@@ -1073,14 +1070,6 @@ static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a)
 #define cellvectorlength(c)   ((int)tr7_head_uvalue(((tr7_vector_t)(c))->head))
 #define vectorlength(t)       cellvectorlength(tr7_to_cell(t))
 
-static void fill_vector(tr7_t vec, tr7_t obj)
-{
-   tr7_vector_t x = (tr7_vector_t)tr7_to_cell(vec);
-   int i = (int)tr7_head_uvalue(x->head);
-   while (i)
-      x->items[--i] = obj;
-}
-
 static tr7_t vector_elem(tr7_t vec, int ielem)
 {
    tr7_vector_t x = (tr7_vector_t)tr7_to_cell(vec);
@@ -1093,22 +1082,17 @@ static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
    return x->items[ielem] = a;
 }
 
-static tr7_t get_vector_object(tr7_scheme_t tsc, int len, tr7_t init)
+static tr7_t mk_vector(tr7_scheme_t tsc, int len, tr7_t init)
 {
-   tr7_t result;
+   int i;
    tr7_vector_t vec = (tr7_vector_t) get_items(tsc, 1 + len, 0);
    if (vec == NULL)
       return tr7_VOID;
    /* Record it as a vector so that gc understands it. */
    vec->head = tr7_make_head(len, TR7_HEAD_KIND_VECTOR);
-   result = tr7_from_cell(vec);
-   fill_vector(result, init);
-   return push_recent_alloc(tsc, result);
-}
-
-static tr7_t mk_vector(tr7_scheme_t tsc, int len)
-{
-   return get_vector_object(tsc, len, tr7_NIL);
+   for(i = 0 ; i < len ; i++)
+      vec->items[i] = init;
+   return push_recent_cell(tsc, vec);
 }
 
 /*
@@ -1119,7 +1103,7 @@ static tr7_t mk_vector(tr7_scheme_t tsc, int len)
 
 static tr7_t oblist_initial_value(tr7_scheme_t tsc, int size)
 {
-   return mk_vector(tsc, size);  /* probably should be bigger */
+   return mk_vector(tsc, size, tr7_NIL);  /* probably should be bigger */
 }
 
 static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy)
@@ -1178,7 +1162,7 @@ tr7_t mk_environment(tr7_scheme_t tsc, tr7_t lower)
    tr7_t upper;
 
    if (tr7_is_NIL(lower)) {
-      upper = mk_vector(tsc, SYMBOL_DICTIONARY_SIZE);
+      upper = mk_vector(tsc, SYMBOL_DICTIONARY_SIZE, tr7_NIL);
    }
    else {
       upper = tr7_NIL;          /* empty list */
@@ -1188,7 +1172,7 @@ tr7_t mk_environment(tr7_scheme_t tsc, tr7_t lower)
    x->head = TR7_HEAD_KIND_ENVIRONMENT;
    x->upper = upper;
    x->lower = lower;
-   return push_recent_alloc(tsc, tr7_from_cell(x));
+   return push_recent_cell(tsc, x);
 }
 
 /*
@@ -1225,7 +1209,7 @@ tr7_t mk_foreign_func(tr7_scheme_t tsc, foreign_func f)
 
    x->head = TR7_HEAD_KIND_FOREIGN;
    x->ff = f;
-   return push_recent_alloc(tsc, tr7_from_cell(x));
+   return push_recent_cell(tsc, x);
 }
 
 /*
@@ -1241,7 +1225,7 @@ static tr7_t mk_closure(tr7_scheme_t tsc, tr7_t code, tr7_t env)
    x->head = TR7_HEAD_KIND_CLOSURE;
    x->code = code;
    x->env = env;
-   return push_recent_alloc(tsc, tr7_from_cell(x));
+   return push_recent_cell(tsc, x);
 }
 
 /*
@@ -1295,7 +1279,7 @@ static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t dump)
 
    x->head = TR7_HEAD_KIND_CONTINUATION;
    x->dump = dump;
-   return push_recent_alloc(tsc, tr7_from_cell(x));
+   return push_recent_cell(tsc, x);
 }
 
 /*
@@ -1345,7 +1329,7 @@ static tr7_t mk_promise(tr7_scheme_t tsc, tr7_t code, tr7_t env)
    x->head = TR7_HEAD_KIND_PROMISE;
    x->code_or_value = code;
    x->env = env;
-   return push_recent_alloc(tsc, tr7_from_cell(x));
+   return push_recent_cell(tsc, x);
 }
 
 static tr7_t mk_promise_value(tr7_scheme_t tsc, tr7_t value)
@@ -1355,7 +1339,7 @@ static tr7_t mk_promise_value(tr7_scheme_t tsc, tr7_t value)
    x->head = TR7_HEAD_KIND_PROMISE | TR7_MASK_HEAD_IMMUTABLE;
    x->code_or_value = value;
    x->env = tr7_NIL;
-   return push_recent_alloc(tsc, tr7_from_cell(x));
+   return push_recent_cell(tsc, x);
 }
 
 /*
@@ -1379,7 +1363,6 @@ static tr7_t mk_promise_value(tr7_scheme_t tsc, tr7_t value)
 
 static tr7_t mk_record(tr7_scheme_t tsc, tr7_t type, tr7_t init)
 {
-   tr7_t result;
    int i;
    int len;
 
@@ -1398,8 +1381,7 @@ static tr7_t mk_record(tr7_scheme_t tsc, tr7_t type, tr7_t init)
       init = tr7_cdr(init);
    }
 
-   result = tr7_from_cell(rec);
-   return push_recent_alloc(tsc, result);
+   return push_recent_cell(tsc, rec);
 }
 
 static const char *record_typename(tr7_scheme_t tsc, tr7_t value)
@@ -1596,7 +1578,7 @@ static tr7_t mk_port(tr7_scheme_t tsc, port * p)
 
    x->head = TR7_HEAD_KIND_PORT;
    x->port = p;
-   return push_recent_alloc(tsc, tr7_from_cell(x));
+   return push_recent_cell(tsc, x);
 }
 
 static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a)
@@ -1789,7 +1771,7 @@ static void pack_recents(tr7_scheme_t tsc)
    }
 }
 
-static tr7_t push_recent_cell(tr7_scheme_t tsc, tr7_cell_t last)
+static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last)
 {
    return push_recent_alloc(tsc, tr7_from_cell(last));
 }
@@ -5724,7 +5706,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (len < 0) {
             return Error_1(tsc, "vector: not a proper list:", tsc->args);
          }
-         vec = mk_vector(tsc, len);
+         vec = mk_vector(tsc, len, tr7_NIL);
          if (tr7_is_NIL(vec)) {
             return Error_0(tsc, "memory depletion");
          }
@@ -5744,12 +5726,9 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (!tr7_is_NIL(tr7_cdr(tsc->args))) {
             fill = tr7_cadr(tsc->args);
          }
-         vec = mk_vector(tsc, len);
+         vec = mk_vector(tsc, len, fill);
          if (tr7_is_NIL(vec)) {
             return Error_0(tsc, "memory depletion");
-         }
-         if (!tr7_is_NIL(fill)) {
-            fill_vector(vec, fill);
          }
          return s_return_single(tsc, vec);
       }
