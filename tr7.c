@@ -1087,7 +1087,7 @@ static tr7_t mk_vector(tr7_scheme_t tsc, int len, tr7_t init)
    int i;
    tr7_vector_t vec = (tr7_vector_t) get_items(tsc, 1 + len, 0);
    if (vec == NULL)
-      return tr7_VOID;
+      return tr7_NIL;
    /* Record it as a vector so that gc understands it. */
    vec->head = tr7_make_head(len, TR7_HEAD_KIND_VECTOR);
    for(i = 0 ; i < len ; i++)
@@ -4246,6 +4246,10 @@ static void s_push(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t c
    }
    else {
       s = (tr7_stack_t) get_items(tsc, 5, 0);
+      if (s == NULL) {
+         fprintf(stderr, "stack overflow!\n");
+         exit(1); /* TODO: quiece gently */
+      }
       d = tr7_from_stack(s);
    }
    s->head = tr7_make_head(op, TR7_HEAD_KIND_STACK);
@@ -5303,6 +5307,32 @@ compare:
          v = nvalue(tr7_car(x));
       }
       return s_retbool(tsc, 1);
+
+   case OP_ZEROP:            /* zero? */
+      x = tr7_car(tsc->args);
+      if (tr7_is_int(x))
+         return s_retbool(tsc, tr7_to_int(x) == 0);
+      return s_retbool(tsc, *tr7_to_double(x) == 0);
+
+   case OP_POSITIVEP:        /* positive? */
+      x = tr7_car(tsc->args);
+      if (tr7_is_int(x))
+         return s_retbool(tsc, tr7_to_int(x) > 0);
+      return s_retbool(tsc, *tr7_to_double(x) > 0);
+
+   case OP_NEGATIVEP:        /* negative? */
+      x = tr7_car(tsc->args);
+      if (tr7_is_int(x))
+         return s_retbool(tsc, tr7_to_int(x) < 0);
+      return s_retbool(tsc, *tr7_to_double(x) < 0);
+
+   case OP_ODDP:             /* odd? */
+      x = tr7_car(tsc->args);
+      return s_retbool(tsc, 0 != (tr7_to_int(x) & 1));
+
+   case OP_EVENP:            /* even? */
+      x = tr7_car(tsc->args);
+      return s_retbool(tsc, 0 == (tr7_to_int(x) & 1));
 
    case OP_MIN:               /* min */
       minmax_func = num_min;

@@ -71,11 +71,6 @@
          (apply (lambda ,(cdadr dform) ,@(cddr dform)) (cdr ,form))))))
 
 ; Utilities for math.
-(define (even? n) (= (remainder n 2) 0))
-(define (odd? n) (not (= (remainder n 2) 0)))
-(define (zero? n) (= n 0))
-(define (positive? n) (> n 0))
-(define (negative? n) (< n 0))
 (define (abs n) (if (>= n 0) n (- n)))
 (define (<> n1 n2) (not (= n1 n2)))
 
