@@ -1789,6 +1789,11 @@ static void pack_recents(tr7_scheme_t tsc)
    }
 }
 
+static tr7_t push_recent_cell(tr7_scheme_t tsc, tr7_cell_t last)
+{
+   return push_recent_alloc(tsc, tr7_from_cell(last));
+}
+
 static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
 {
    int i;
