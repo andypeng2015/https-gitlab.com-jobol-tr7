@@ -5334,6 +5334,18 @@ compare:
       x = tr7_car(tsc->args);
       return s_retbool(tsc, 0 == (tr7_to_int(x) & 1));
 
+   case OP_ABS:              /* abs */
+      x = tr7_car(tsc->args);
+      if (tr7_is_int(x)) {
+         if (tr7_to_int(x) < 0)
+            x = tr7_from_int(-tr7_to_int(x));
+      }
+      else {
+         if (*tr7_to_double(x) < 0)
+            x = mk_double(tsc, -*tr7_to_double(x));
+      }
+      return s_return_single(tsc, x);
+
    case OP_MIN:               /* min */
       minmax_func = num_min;
       goto minmax;

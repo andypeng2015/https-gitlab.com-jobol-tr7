@@ -71,7 +71,6 @@
          (apply (lambda ,(cdadr dform) ,@(cddr dform)) (cdr ,form))))))
 
 ; Utilities for math.
-(define (abs n) (if (>= n 0) n (- n)))
 (define (<> n1 n2) (not (= n1 n2)))
 
 (define gcd
