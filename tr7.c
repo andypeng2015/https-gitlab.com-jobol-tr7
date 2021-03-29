@@ -2779,6 +2779,40 @@ static int directive(tr7_scheme_t tsc)
    return c;
 }
 
+static int block_comment(tr7_scheme_t tsc)
+{
+   int c, state = 0, nest = 1;
+   for(;;) {
+      c = inchar(tsc);
+      if (c == EOF)
+         return c;
+      if (c == '|') {
+         if (state == '#') {
+            nest++;
+            state = 0;
+         }
+         else
+            state = c;        
+      }
+      else if (c == '#') {
+         if (state == '|') {
+            if (0 == --nest)
+               return c;
+            state = 0;
+         }
+         else
+            state = c;        
+      }
+      else {
+         state = 0;
+#if SHOW_ERROR_LINE
+         if (c == '\n' && tsc->load_stack[tsc->file_i].kind & port_file)
+            tsc->load_stack[tsc->file_i].rep.stdio.curr_line++;
+#endif
+      }
+   }
+}
+
 /* get token */
 static int token(tr7_scheme_t tsc)
 {
@@ -2837,6 +2871,10 @@ static int token(tr7_scheme_t tsc)
       if (c == '(') {
          return (TOK_VEC);
       }
+      else if (c == '|') {
+         c = block_comment(tsc);
+         return c == EOF ? TOK_EOF : token(tsc);
+      }
       else if (c == '!') {
          c = directive(tsc);
          while (c != '\n' && c != EOF)
@@ -2847,12 +2885,7 @@ static int token(tr7_scheme_t tsc)
             tsc->load_stack[tsc->file_i].rep.stdio.curr_line++;
 #endif
 
-         if (c == EOF) {
-            return (TOK_EOF);
-         }
-         else {
-            return (token(tsc));
-         }
+         return c == EOF ? TOK_EOF : token(tsc);
       }
       else {
          backchar(tsc, c);
