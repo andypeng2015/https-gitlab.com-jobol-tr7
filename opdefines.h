@@ -199,8 +199,9 @@
     _KW_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)
     _OP_DEF(opexe_lazy, "promise?", 1, 1, TST_ANY, OP_PROMISEP)
     _OP_DEF(opexe_lazy, "force", 1, 1, TST_ANY, OP_FORCE)
-/*    _OP_DEF(opexe_lazy, "delay-force", 1, 1, TST_ANY, OP_DELAYFORCE) */
+    _KW_DEF(opexe_lazy, "delay-force", 1, 1, TST_ANY, OP_DELAYFORCE)
     _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_SAVE_FORCED)
+    _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_FORCE_DELAYED)
     _OP_DEF(opexe_lazy, "make-promise", 1, 1, TST_ANY, OP_MKPROMISE)
 
 /*================= opexe 4 ====================*/

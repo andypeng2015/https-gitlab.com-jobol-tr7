@@ -1294,9 +1294,14 @@ static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t dump)
 #define procode(t)      cellprocode(tr7_to_cell(t))
 #define proenv(t)       cellproenv(tr7_to_cell(t))
 
-INLINE int promise_has_value(tr7_t p)
+INLINE int promise_was_forced(tr7_t p)
 {
-   return tr7_to_promise(p)->head & TR7_MASK_HEAD_IMMUTABLE;
+   return tr7_to_promise(p)->head & TR7_PROMISE_FLAG_FORCED;
+}
+
+INLINE int promise_is_delay_force(tr7_t p)
+{
+   return tr7_to_promise(p)->head & TR7_PROMISE_FLAG_DELAY_FORCE;
 }
 
 INLINE tr7_t tr7_promise_value(tr7_t p)
@@ -1307,7 +1312,7 @@ INLINE tr7_t tr7_promise_value(tr7_t p)
 INLINE void tr7_promise_set_value(tr7_t p, tr7_t value)
 {
    tr7_promise_t x = tr7_to_promise(p);
-   x->head |= TR7_MASK_HEAD_IMMUTABLE;
+   x->head |= TR7_PROMISE_FLAG_FORCED;
    x->code_or_value = value;
    x->env = tr7_NIL;
 }
@@ -1322,23 +1327,13 @@ INLINE tr7_t promise_env(tr7_t p)
    return tr7_to_promise(p)->env;
 }
 
-static tr7_t mk_promise(tr7_scheme_t tsc, tr7_t code, tr7_t env)
+static tr7_t mk_promise(tr7_scheme_t tsc, int flags, tr7_t code, tr7_t env)
 {
    tr7_promise_t x = (tr7_promise_t) get_items(tsc, 3, 0);
 
-   x->head = TR7_HEAD_KIND_PROMISE;
+   x->head = TR7_HEAD_KIND_PROMISE | flags;
    x->code_or_value = code;
    x->env = env;
-   return push_recent_cell(tsc, x);
-}
-
-static tr7_t mk_promise_value(tr7_scheme_t tsc, tr7_t value)
-{
-   tr7_promise_t x = (tr7_promise_t) get_items(tsc, 3, 0);
-
-   x->head = TR7_HEAD_KIND_PROMISE | TR7_MASK_HEAD_IMMUTABLE;
-   x->code_or_value = value;
-   x->env = tr7_NIL;
    return push_recent_cell(tsc, x);
 }
 
@@ -4867,7 +4862,7 @@ let_start:
       return s_goto(tsc, OP_EVAL);
 
    case OP_C1STREAM:           /* cons-stream */
-      x = mk_promise(tsc, tsc->code, tsc->envir);
+      x = mk_promise(tsc, 0, tsc->code, tsc->envir);
       return s_return_single(tsc, tr7_cons(tsc, tsc->value, x));
 
    case OP_MACRO0:             /* macro */
@@ -5148,38 +5143,59 @@ next_parameterize:
 
 static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x;
+   tr7_t x, y;
    switch (op) {
    case OP_DELAY:              /* delay */
-      x = mk_promise(tsc, tsc->code, tsc->envir);
+      x = mk_promise(tsc, 0, tsc->code, tsc->envir);
       return s_return_single(tsc, x);
+
+   case OP_DELAYFORCE:         /* delay-force */
+      x = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, tsc->code, tsc->envir);
+      return s_return_single(tsc, x);
+
    case OP_PROMISEP:           /* promise? */
       return s_retbool(tsc, tr7_is_promise(tr7_car(tsc->args)));
 
    case OP_FORCE:              /* force */
       x = tr7_car(tsc->args);
-      if (tr7_is_promise(x)) {
-         if (promise_has_value(x))
-            x = tr7_promise_value(x);
-         else {
-            s_save(tsc, OP_SAVE_FORCED, tr7_NIL, x);
-            tsc->envir = promise_env(x);
-            tsc->code = promise_code(x);
-            new_frame_in_env(tsc);
-            tsc->args = tr7_NIL;
-            return s_goto(tsc, OP_BEGIN);
-         }
-      }
-      return s_return_single(tsc, x);
+      if (!tr7_is_promise(x))
+         return s_return_single(tsc, x);
+      if (promise_was_forced(x))
+         return s_return_single(tsc, tr7_promise_value(x));
+
+force_now:
+      if (promise_is_delay_force(x))
+         s_save(tsc, OP_FORCE_DELAYED, tr7_NIL, x);
+      else
+         s_save(tsc, OP_SAVE_FORCED, tr7_NIL, x);
+      tsc->envir = promise_env(x);
+      tsc->code = promise_code(x);
+      new_frame_in_env(tsc);
+      tsc->args = tr7_NIL;
+      return s_goto(tsc, OP_BEGIN);
 
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
       tr7_promise_set_value(tsc->code, tsc->value);
       return s_return(tsc);
 
+   case OP_FORCE_DELAYED:
+      y = tsc->code;
+      x = tsc->value;
+      if (tr7_is_promise(x)) {
+         if (promise_was_forced(x))
+            tsc->value = x = tr7_promise_value(x);
+         else {
+            s_save(tsc, OP_SAVE_FORCED, tr7_NIL, y);
+            goto force_now;
+         }
+      }
+      tr7_promise_set_value(y, x);
+      return s_return(tsc);
+
    case OP_MKPROMISE:
       x = tr7_car(tsc->args);
-      return s_return_single(tsc, mk_promise_value(tsc, x));
-
+      x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, tr7_NIL);
+      return s_return_single(tsc, x);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);

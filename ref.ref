@@ -76,7 +76,6 @@ tr7> integers
 tr7> head
 tr7> tail
 tr7> 2
-tr7> delay-force
 tr7> stream-filter
 tr7> 5
 tr7> count

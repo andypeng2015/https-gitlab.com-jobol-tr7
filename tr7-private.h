@@ -276,8 +276,12 @@ struct tr7_promise {
    tr7_t code_or_value;
    tr7_t env;
 };
-#define tr7_is_promise(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_PROMISE)
-#define tr7_to_promise(t)    ((tr7_promise_t)tr7_to_cell(t))
+#define tr7_is_promise(t)             tr7_is_cell_kind((t), TR7_HEAD_KIND_PROMISE)
+#define tr7_to_promise(t)             ((tr7_promise_t)tr7_to_cell(t))
+#define TR7_PROMISE_FLAG_FORCED       tr7_make_head(1,0)
+#define TR7_PROMISE_FLAG_DELAY_FORCE  tr7_make_head(2,0)
+#define TR7_PROMISE_IS_FORCED(p)      (((p)->head & TR7_PROMISE_FLAG_FORCED) != 0)
+#define TR7_PROMISE_IS_DELAY_FORCE(p) (((p)->head & TR7_PROMISE_FLAG_DELAY_FORCE) != 0)
 /*
 **************************************************************************
 *

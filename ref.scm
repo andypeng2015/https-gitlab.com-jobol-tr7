@@ -237,7 +237,6 @@ x
    (lambda (stream) (cdr (force stream))))
 (head (tail (tail integers)))
 
-(define (delay-force p) (delay (force p))) ;;;; !!!!! TO IMPLEMENT ? ???
 (define (stream-filter p? s)
    (delay-force
       (if (null? (force s))
