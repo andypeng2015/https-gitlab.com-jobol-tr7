@@ -339,18 +339,6 @@ static void get_control_name(char *buf, size_t size, int c)
 **************************************************************************
 *
 */
-extern char **environ;
-static char **memo_argv = NULL;
-
-void tr7_set_argv(char **argv)
-{
-   memo_argv = argv;
-}
-
-/*
-**************************************************************************
-*
-*/
 
 
 #define NRITEMSIZE(size)   (((size) + sizeof(union tr7_cell) - 1) / sizeof(union tr7_cell))
@@ -1071,6 +1059,36 @@ static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a)
 static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a)
 {
    tsc->free(cell_symvalue(a));
+}
+
+/*
+**************************************************************************
+*
+*/
+extern char **environ;
+static char **memo_argv = NULL;
+
+void tr7_set_argv(char **argv)
+{
+   memo_argv = argv;
+}
+
+tr7_t tr7_command_line(tr7_scheme_t tsc)
+{
+   tr7_t result, item;
+   char **argv;
+
+   result = tr7_NIL;
+   argv = memo_argv;
+   if (argv) {
+      while (*argv) {
+         /* TODO: avoid copy and make immutable */
+         item = mk_string(tsc, *argv++);
+         result = tr7_cons(tsc, item, result);
+      }
+      result = reverse_in_place(tr7_NIL, result);
+   }
+   return result;
 }
 
 /*
@@ -6422,17 +6440,7 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
    switch (op) {
 
    case OP_CMDLINE:     /* command-line */
-      /* TODO: avoid copy and make immutable */
-      x = tr7_NIL;
-      argv = memo_argv;
-      if (argv) {
-         while (*argv) {
-            y = mk_string(tsc, *argv);
-            x = tr7_cons(tsc, y, x);
-            argv++;
-         }
-         x = reverse_in_place(tr7_NIL, x);
-      }
+      x = tr7_command_line(tsc);
       return s_return_single(tsc, x);
 
    case OP_EXIT:         /* exit */
