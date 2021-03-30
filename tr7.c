@@ -375,12 +375,9 @@ static const char *keywordname(tr7_t x);
 /* check c is in chars */
 static INLINE int is_one_of(char *s, int c)
 {
-   if (c == EOF)
-      return 1;
-   while (*s)
-      if (*s++ == c)
-         return (1);
-   return (0);
+   if (c == EOF) return 1;
+   while (*s && *s != c) s++;
+   return *s != 0;
 }
 
 /*
