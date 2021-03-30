@@ -911,6 +911,20 @@ int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
    return i;
 }
 
+/* reverse list --- in-place */
+static tr7_t reverse_in_place(tr7_t tail, tr7_t list)
+{
+   tr7_t p = list, result = tail, q;
+
+   while (tr7_is_pair(p)) {
+      q = tr7_cdr(p);
+      tr7_cdr(p) = result;
+      result = p;
+      p = q;
+   }
+   return result;
+}
+
 /* Like scheme's assq but returns a pair pointer or NULL */
 tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list)
 {
@@ -3294,20 +3308,6 @@ static tr7_t reverse(tr7_scheme_t tsc, tr7_t a)
       p = tr7_cons(tsc, tr7_car(a), p);
    }
    return (p);
-}
-
-/* reverse list --- in-place */
-static tr7_t reverse_in_place(tr7_t term, tr7_t list)
-{
-   tr7_t p = list, result = term, q;
-
-   while (tr7_is_pair(p)) {
-      q = tr7_cdr(p);
-      tr7_cdr(p) = result;
-      result = p;
-      p = q;
-   }
-   return result;
 }
 
 /* append list -- produce new list (in reverse order) */
