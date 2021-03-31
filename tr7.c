@@ -2733,31 +2733,36 @@ static tr7_t readstrexp(tr7_scheme_t tsc)
    }
 }
 
-/* read characters up to delimiter, but cater to character constants */
-static char *readstr_upto(tr7_scheme_t tsc, char *delim)
-{
-   char *p = tsc->strbuff;
-
-   while ((p < &tsc->strbuff[sizeof(tsc->strbuff)]) && !is_one_of(delim, (*p++ = inchar(tsc))));
-
-   if (p == tsc->strbuff + 2 && p[-2] == '\\') {
-      *p = 0;
-   }
-   else {
-      backchar(tsc, p[-1]);
-      *--p = '\0';
-   }
-   return tsc->strbuff;
-}
-
 static tr7_t read_atom(tr7_scheme_t tsc)
 {
-   return mk_atom(tsc, readstr_upto(tsc, DELIMITERS));
+   int i = 0, c = inchar(tsc);
+
+   while (i < (int)sizeof(tsc->strbuff) && !is_one_of(DELIMITERS, c)) {
+      tsc->strbuff[i++] = c;
+      c = inchar(tsc);
+   }
+   backchar(tsc, c);
+   tsc->strbuff[i] = 0;
+
+   return mk_atom(tsc, tsc->strbuff);
 }
 
 static tr7_t read_sharp_const(tr7_scheme_t tsc)
 {
-   return mk_sharp_const(tsc, readstr_upto(tsc, DELIMITERS));
+   int i = 0, c = inchar(tsc);
+
+   while (i < (int)sizeof(tsc->strbuff) && !is_one_of(DELIMITERS, c)) {
+      tsc->strbuff[i++] = c;
+      c = inchar(tsc);
+   }
+
+   if (tsc->strbuff[0] == '\\' && i == 1)
+      tsc->strbuff[i++] = c;
+   else
+      backchar(tsc, c);
+   tsc->strbuff[i] = 0;
+
+   return mk_sharp_const(tsc, tsc->strbuff);
 }
 
 /* skip white characters */
