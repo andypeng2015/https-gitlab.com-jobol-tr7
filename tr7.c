@@ -2618,23 +2618,6 @@ void putcharacter(tr7_scheme_t tsc, int c)
    putchars_port(tsc, &x, 1, pt);
 }
 
-/* read characters up to delimiter, but cater to character constants */
-static char *readstr_upto(tr7_scheme_t tsc, char *delim)
-{
-   char *p = tsc->strbuff;
-
-   while ((p < &tsc->strbuff[sizeof(tsc->strbuff)]) && !is_one_of(delim, (*p++ = inchar(tsc))));
-
-   if (p == tsc->strbuff + 2 && p[-2] == '\\') {
-      *p = 0;
-   }
-   else {
-      backchar(tsc, p[-1]);
-      *--p = '\0';
-   }
-   return tsc->strbuff;
-}
-
 /* read string expression "xxx...xxx" */
 static tr7_t readstrexp(tr7_scheme_t tsc)
 {
@@ -2748,6 +2731,33 @@ static tr7_t readstrexp(tr7_scheme_t tsc)
 
       }
    }
+}
+
+/* read characters up to delimiter, but cater to character constants */
+static char *readstr_upto(tr7_scheme_t tsc, char *delim)
+{
+   char *p = tsc->strbuff;
+
+   while ((p < &tsc->strbuff[sizeof(tsc->strbuff)]) && !is_one_of(delim, (*p++ = inchar(tsc))));
+
+   if (p == tsc->strbuff + 2 && p[-2] == '\\') {
+      *p = 0;
+   }
+   else {
+      backchar(tsc, p[-1]);
+      *--p = '\0';
+   }
+   return tsc->strbuff;
+}
+
+static tr7_t read_atom(tr7_scheme_t tsc)
+{
+   return mk_atom(tsc, readstr_upto(tsc, DELIMITERS));
+}
+
+static tr7_t read_sharp_const(tr7_scheme_t tsc)
+{
+   return mk_sharp_const(tsc, readstr_upto(tsc, DELIMITERS));
 }
 
 /* skip white characters */
@@ -6282,30 +6292,24 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->tok = token(tsc);
          return s_goto(tsc, OP_RDSEXPR);
       case TOK_ATOM:
-         return s_return_single(tsc, mk_atom(tsc, readstr_upto(tsc, DELIMITERS)));
+         x = read_atom(tsc);
+         return s_return_single(tsc, x);
       case TOK_DQUOTE:
          x = readstrexp(tsc);
-         if (tr7eq(x, tr7_FALSE)) {
+         if (tr7eq(x, tr7_FALSE))
             return Error_0(tsc, "Error reading string");
-         }
          setimmutable(x);
          return s_return_single(tsc, x);
       case TOK_SHARP:
-         if (!environment_get(tsc->envir, tsc->SHARP_HOOK, &x)) {
+         if (!environment_get(tsc->envir, tsc->SHARP_HOOK, &x))
             return Error_0(tsc, "undefined sharp expression");
-         }
-         else {
-            tsc->code = tr7_cons(tsc, x, tr7_NIL);
-            return s_goto(tsc, OP_EVAL);
-         }
+         tsc->code = tr7_cons(tsc, x, tr7_NIL);
+         return s_goto(tsc, OP_EVAL);
       case TOK_SHARP_CONST:
-         x = mk_sharp_const(tsc, readstr_upto(tsc, DELIMITERS));
-         if (tr7_is_NIL(x)) {
+         x = read_sharp_const(tsc);
+         if (tr7_is_NIL(x))
             return Error_0(tsc, "undefined sharp expression");
-         }
-         else {
-            return s_return_single(tsc, x);
-         }
+         return s_return_single(tsc, x);
       default:
          return Error_0(tsc, "syntax error: illegal token");
       }
