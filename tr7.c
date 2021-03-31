@@ -2778,9 +2778,14 @@ static INLINE int skipspace(tr7_scheme_t tsc)
    }
 }
 
-static int directive(tr7_scheme_t tsc)
+/*
+ * read started (#!) directives
+ * return either '\n' or EOF depending on end condition
+ */
+static int skip_directive(tr7_scheme_t tsc)
 {
    int c;
+
    static const char nfc[] = "no-fold-case";
    static const char *directives[] = { nfc, &nfc[3] };
 #define NDIRECTIVES ((int)(sizeof directives / sizeof *directives))
@@ -2805,10 +2810,22 @@ static int directive(tr7_scheme_t tsc)
          tsc->foldcase = i; /* simple choice at the moment: fold-case or not */
    }
 #undef NDIRECTIVES
+
+   while (c != '\n' && c != EOF)
+      c = inchar(tsc);
+#if SHOW_ERROR_LINE
+   if (c == '\n' && tsc->load_stack[tsc->file_i].kind & port_file)
+      tsc->load_stack[tsc->file_i].rep.stdio.curr_line++;
+#endif
+
    return c;
 }
 
-static int block_comment(tr7_scheme_t tsc)
+/*
+ * read/skip started (#|) nestable block of comments #|...|#
+ * return either '#' or EOF depending on end condition
+ */
+static int skip_block_comment(tr7_scheme_t tsc)
 {
    int c, state = 0, nest = 1;
    for(;;) {
@@ -2816,21 +2833,21 @@ static int block_comment(tr7_scheme_t tsc)
       if (c == EOF)
          return c;
       if (c == '|') {
-         if (state == '#') {
+         if (state != '#')
+            state = c;        
+         else {
             nest++;
             state = 0;
          }
-         else
-            state = c;        
       }
       else if (c == '#') {
-         if (state == '|') {
+         if (state != '|')
+            state = c;        
+         else {
             if (0 == --nest)
                return c;
             state = 0;
          }
-         else
-            state = c;        
       }
       else {
          state = 0;
@@ -2847,28 +2864,25 @@ static int token(tr7_scheme_t tsc)
 {
    int c;
    c = skipspace(tsc);
-   if (c == EOF) {
-      return (TOK_EOF);
-   }
-   switch (c = inchar(tsc)) {
+   if (c == EOF)
+      return TOK_EOF;
+   c = inchar(tsc);
+   switch (c) {
    case EOF:
-      return (TOK_EOF);
+      return TOK_EOF;
    case '(':
-      return (TOK_LPAREN);
+      return TOK_LPAREN;
    case ')':
-      return (TOK_RPAREN);
+      return TOK_RPAREN;
    case '.':
       c = inchar(tsc);
-      if (is_one_of(" \n\t", c)) {
-         return (TOK_DOT);
-      }
-      else {
-         backchar(tsc, c);
-         backchar(tsc, '.');
-         return TOK_ATOM;
-      }
+      if (is_one_of(" \n\t", c))
+         return TOK_DOT;
+      backchar(tsc, c);
+      backchar(tsc, '.');
+      return TOK_ATOM;
    case '\'':
-      return (TOK_QUOTE);
+      return TOK_QUOTE;
    case ';':
       while ((c = inchar(tsc)) != '\n' && c != EOF);
 
@@ -2876,58 +2890,35 @@ static int token(tr7_scheme_t tsc)
       if (c == '\n' && tsc->load_stack[tsc->file_i].kind & port_file)
          tsc->load_stack[tsc->file_i].rep.stdio.curr_line++;
 #endif
-
-      if (c == EOF) {
-         return (TOK_EOF);
-      }
-      else {
-         return (token(tsc));
-      }
+      return c == EOF ? TOK_EOF : token(tsc);
    case '"':
-      return (TOK_DQUOTE);
+      return TOK_DQUOTE;
    case BACKQUOTE:
-      return (TOK_BQUOTE);
+      return TOK_BQUOTE;
    case ',':
-      if ((c = inchar(tsc)) == '@') {
-         return (TOK_ATMARK);
-      }
-      else {
-         backchar(tsc, c);
-         return (TOK_COMMA);
-      }
+      if ((c = inchar(tsc)) == '@')
+         return TOK_ATMARK;
+      backchar(tsc, c);
+      return TOK_COMMA;
    case '#':
       c = inchar(tsc);
-      if (c == '(') {
-         return (TOK_VEC);
-      }
-      else if (c == '|') {
-         c = block_comment(tsc);
+      if (c == '(') 
+         return TOK_VEC;
+      if (c == '|') {
+         c = skip_block_comment(tsc);
          return c == EOF ? TOK_EOF : token(tsc);
       }
-      else if (c == '!') {
-         c = directive(tsc);
-         while (c != '\n' && c != EOF)
-            c = inchar(tsc);
-
-#if SHOW_ERROR_LINE
-         if (c == '\n' && tsc->load_stack[tsc->file_i].kind & port_file)
-            tsc->load_stack[tsc->file_i].rep.stdio.curr_line++;
-#endif
-
+      if (c == '!') {
+         c = skip_directive(tsc);
          return c == EOF ? TOK_EOF : token(tsc);
       }
-      else {
-         backchar(tsc, c);
-         if (is_one_of(" tfodxb\\", c)) {
-            return TOK_SHARP_CONST;
-         }
-         else {
-            return (TOK_SHARP);
-         }
-      }
+      backchar(tsc, c);
+      if (is_one_of(" tfodxb\\", c))
+         return TOK_SHARP_CONST;
+      return TOK_SHARP;
    default:
       backchar(tsc, c);
-      return (TOK_ATOM);
+      return TOK_ATOM;
    }
 }
 
