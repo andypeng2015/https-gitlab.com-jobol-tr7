@@ -533,6 +533,18 @@ radix
    (lambda ()
        (+ (raise-continuable "should be a number\n") 23)))
 
+;;;; section 6.13
+
+(let ((f (open-input-file "ref.scm.aux")))
+   (let loop ((v (read f)))
+      (unless (eof-object? v)
+         (write v)
+         (newline)
+         (loop (read f))))
+   (close-port f))
+
+(call-with-input-file "ref.scm.aux" read)
+
 (display "END\n")
 
 ;(tracing 0)
