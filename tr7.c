@@ -6252,26 +6252,26 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
       switch (tsc->tok) {
       case TOK_EOF:
          return s_return_single(tsc, tr7_EOF);
+
       case TOK_VEC:
          s_save(tsc, OP_RDVEC, tr7_NIL, tr7_NIL);
          /* fall through */
+
       case TOK_LPAREN:
          tsc->tok = token(tsc);
-         if (tsc->tok == TOK_RPAREN) {
+         if (tsc->tok == TOK_RPAREN)
             return s_return_single(tsc, tr7_NIL);
-         }
-         else if (tsc->tok == TOK_DOT) {
+         if (tsc->tok == TOK_DOT)
             return Error_0(tsc, "syntax error: illegal dot expression");
-         }
-         else {
-            tsc->nesting_stack[tsc->file_i]++;
-            s_save(tsc, OP_RDLIST, tr7_NIL, tr7_NIL);
-            return s_goto(tsc, OP_RDSEXPR);
-         }
+         tsc->nesting_stack[tsc->file_i]++;
+         s_save(tsc, OP_RDLIST, tr7_NIL, tr7_NIL);
+         return s_goto(tsc, OP_RDSEXPR);
+
       case TOK_QUOTE:
          s_save(tsc, OP_RDQUOTE, tr7_NIL, tr7_NIL);
          tsc->tok = token(tsc);
          return s_goto(tsc, OP_RDSEXPR);
+
       case TOK_BQUOTE:
          tsc->tok = token(tsc);
          if (tsc->tok == TOK_VEC) {
@@ -6279,86 +6279,69 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
             tsc->tok = TOK_LPAREN;
             return s_goto(tsc, OP_RDSEXPR);
          }
-         else {
-            s_save(tsc, OP_RDQQUOTE, tr7_NIL, tr7_NIL);
-         }
+         s_save(tsc, OP_RDQQUOTE, tr7_NIL, tr7_NIL);
          return s_goto(tsc, OP_RDSEXPR);
+
       case TOK_COMMA:
          s_save(tsc, OP_RDUNQUOTE, tr7_NIL, tr7_NIL);
          tsc->tok = token(tsc);
          return s_goto(tsc, OP_RDSEXPR);
+
       case TOK_ATMARK:
          s_save(tsc, OP_RDUQTSP, tr7_NIL, tr7_NIL);
          tsc->tok = token(tsc);
          return s_goto(tsc, OP_RDSEXPR);
+
       case TOK_ATOM:
          x = read_atom(tsc);
          return s_return_single(tsc, x);
+
       case TOK_DQUOTE:
          x = readstrexp(tsc);
          if (tr7eq(x, tr7_FALSE))
             return Error_0(tsc, "Error reading string");
          setimmutable(x);
          return s_return_single(tsc, x);
+
       case TOK_SHARP:
          if (!environment_get(tsc->envir, tsc->SHARP_HOOK, &x))
             return Error_0(tsc, "undefined sharp expression");
          tsc->code = tr7_cons(tsc, x, tr7_NIL);
          return s_goto(tsc, OP_EVAL);
+
       case TOK_SHARP_CONST:
          x = read_sharp_const(tsc);
          if (tr7_is_NIL(x))
             return Error_0(tsc, "undefined sharp expression");
          return s_return_single(tsc, x);
-      default:
-         return Error_0(tsc, "syntax error: illegal token");
-      }
-      break;
 
-   case OP_RDLIST:{
+      default:
+         break;
+      }
+      return Error_0(tsc, "syntax error: illegal token");
+
+   case OP_RDLIST:
          tsc->args = tr7_cons(tsc, tsc->value, tsc->args);
          tsc->tok = token(tsc);
-/* We now skip comments in the scanner
-          while (tsc->tok == TOK_COMMENT) {
-               int c;
-               while ((c=inchar(tsc)) != '\n' && c!=EOF)
-                    ;
-               tsc->tok = token(tsc);
-          }
-*/
-         if (tsc->tok == TOK_EOF) {
+         if (tsc->tok == TOK_EOF)
             return s_return_single(tsc, tr7_EOF);
-         }
-         else if (tsc->tok == TOK_RPAREN) {
-            int c = inchar(tsc);
-            if (c != '\n')
-               backchar(tsc, c);
-#if SHOW_ERROR_LINE
-            else if (tsc->load_stack[tsc->file_i].kind & port_file)
-               tsc->load_stack[tsc->file_i].rep.stdio.curr_line++;
-#endif
+         if (tsc->tok == TOK_RPAREN) {
             tsc->nesting_stack[tsc->file_i]--;
             return s_return_single(tsc, reverse_in_place(tr7_NIL, tsc->args));
          }
-         else if (tsc->tok == TOK_DOT) {
+         if (tsc->tok == TOK_DOT) {
             s_save(tsc, OP_RDDOT, tsc->args, tr7_NIL);
             tsc->tok = token(tsc);
             return s_goto(tsc, OP_RDSEXPR);
          }
-         else {
-            s_save(tsc, OP_RDLIST, tsc->args, tr7_NIL);;
-            return s_goto(tsc, OP_RDSEXPR);
-         }
-      }
+         s_save(tsc, OP_RDLIST, tsc->args, tr7_NIL);;
+         return s_goto(tsc, OP_RDSEXPR);
 
    case OP_RDDOT:
-      if (token(tsc) != TOK_RPAREN) {
+      if (token(tsc) != TOK_RPAREN)
          return Error_0(tsc, "syntax error: illegal dot expression");
-      }
-      else {
-         tsc->nesting_stack[tsc->file_i]--;
-         return s_return_single(tsc, reverse_in_place(tsc->value, tsc->args));
-      }
+      tsc->nesting_stack[tsc->file_i]--;
+      return s_return_single(tsc, reverse_in_place(tsc->value, tsc->args));
 
    case OP_RDQUOTE:
       return s_return_single(tsc, list2(tsc, tsc->QUOTE, tsc->value));
