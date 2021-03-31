@@ -5999,6 +5999,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, tr7_TRUE);
 
    case OP_ERR0:               /* error */
+      /* TODO: implement raise error-object */
       tsc->retcode = -1;
       if (!tr7_is_string(tr7_car(tsc->args))) {
          tsc->args = tr7_cons(tsc, mk_string(tsc, " -- "), tsc->args);
@@ -6020,7 +6021,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (tsc->interactive_repl) {
          return s_goto(tsc, OP_T0LVL);
       }
-      return 1;
+      return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN EVAL!!!!*/
 
    case OP_REVERSE:            /* reverse */
       return s_return_single(tsc, reverse(tsc, tr7_car(tsc->args)));

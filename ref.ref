@@ -1,4 +1,6 @@
 TinyR7 0.01
+Error: eval: unbound variable: TOTO
+tr7> 
 tr7> fact
 tr7> 120
 Error: eval: unbound variable: FACT
