@@ -1,10 +1,24 @@
-;;;; section 2.2
 
+;;;; section 2.1 and 2.2
+
+#|
+  The FACT procedure computes the factorial
+  of a non-negative integer.
+|#
 (define fact
    (lambda (n)
       (if (= n 0)
           1            ;Base case: return 1
           (* n (fact (- n 1))))))
+
+(fact 5)
+(FACT 5)
+#!fold-case
+(FACT 5)
+(fact 5)
+#!no-fold-case
+(FACT 5)
+(fact 5)
 
 ;;;; section 4.1.1
 

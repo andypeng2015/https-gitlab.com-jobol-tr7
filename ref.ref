@@ -1,5 +1,13 @@
 TinyR7 0.01
 tr7> fact
+tr7> 120
+Error: eval: unbound variable: FACT
+tr7> 
+tr7> 120
+tr7> 120
+Error: eval: unbound variable: FACT
+tr7> 
+tr7> 120
 tr7> x
 tr7> 28
 tr7> a
