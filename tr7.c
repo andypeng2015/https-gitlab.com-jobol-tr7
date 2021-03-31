@@ -7069,7 +7069,7 @@ int main(int argc, char **argv)
       printf("          -c <Scheme commands> [<arg1> <arg2> ...]\n");
       printf("assuming that the executable is named tr7.\n");
       printf("Use - as filename for stdin.\n");
-      return 1;
+      return 0;
    }
    if (!scheme_init(&tsc, NULL)) {
       fprintf(stderr, "Could not initialize!\n");
@@ -7090,8 +7090,8 @@ int main(int argc, char **argv)
          fin = stdin;
       }
       else if (strcmp(file_name, "-1") == 0 || strcmp(file_name, "-c") == 0) {
-         tr7_t args = tr7_NIL;
          isfile = file_name[1] == '1';
+         tr7_set_argv(argv);
          file_name = *argv++;
          if (strcmp(file_name, "-") == 0) {
             fin = stdin;
@@ -7099,13 +7099,7 @@ int main(int argc, char **argv)
          else if (isfile) {
             fin = fopen(file_name, "r");
          }
-         for (; *argv; argv++) {
-            tr7_t value = mk_string(&tsc, *argv);
-            args = tr7_cons(&tsc, value, args);
-         }
-         args = reverse_in_place(tr7_NIL, args);
-         scheme_define(&tsc, tsc.global_env, get_symbol(&tsc, "*args*", 0), args);
-
+         while (*argv) argv++;
       }
       else {
          fin = fopen(file_name, "r");

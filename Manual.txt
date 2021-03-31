@@ -345,7 +345,7 @@ Please read accompanying file COPYING.
      following script echoes the Scheme list of its arguments.
 
 	       #! /somewhere/tinyscheme -1
-	       (display *args*)
+	       (display (command-line))
 
      The -c flag permits execution of arbitrary Scheme code.
 
