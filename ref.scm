@@ -188,14 +188,19 @@ x
           (y x))
        y)
 
-(define exact-integer-sqrt
-   (lambda (x)
-      (let try ((i 1))
-         (if (< x (* i i))
-             (let ((i (- i 1))) (values i (- x (* i i))))
-             (try (+ i 1))))))
-(exact-integer-sqrt 4)
-(exact-integer-sqrt 5)
+(define (exact-integer-sqrt x)
+   (let try ((i (+ (quotient x 2) 1)))
+      (let* ((i2 (square i)) (r (- x i2)) (ii (+ i i)))
+         (if (<= 0 r ii)
+            (values i r)
+            (try (quotient (+ i2 x) ii))))))
+
+(let again ((i 0))
+   (write (exact-integer-sqrt i))
+   (newline)
+   (unless (> i 20) (again (+ i 1))))
+(exact-integer-sqrt 50000)
+
 
 (let-values (((root rem) (exact-integer-sqrt 32)))
         (* root rem))
