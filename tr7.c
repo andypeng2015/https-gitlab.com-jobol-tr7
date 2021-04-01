@@ -2618,8 +2618,8 @@ void putcharacter(tr7_scheme_t tsc, int c)
    putchars_port(tsc, &x, 1, pt);
 }
 
-/* read string expression "xxx...xxx" */
-static tr7_t readstrexp(tr7_scheme_t tsc)
+/* read string string like expression (")xxx...xxx" or (|)xxx...xxx| */
+static int read_str_like_exp(tr7_scheme_t tsc, char term)
 {
    char *p = tsc->strbuff;
    int c;
@@ -2629,7 +2629,7 @@ static tr7_t readstrexp(tr7_scheme_t tsc)
    for (;;) {
       c = inchar(tsc);
       if (c == EOF || p >= &tsc->strbuff[sizeof(tsc->strbuff)]) {
-         return tr7_FALSE;
+         return -1;
       }
       switch (state) {
       case st_ok:
@@ -2637,10 +2637,11 @@ static tr7_t readstrexp(tr7_scheme_t tsc)
          case '\\':
             state = st_bsl;
             break;
-         case '"':
-            *p = 0;
-            return mk_counted_string(tsc, tsc->strbuff, p - tsc->strbuff);
          default:
+            if (c == term) {
+               *p = 0;
+               return (int)(p - tsc->strbuff);
+            }
             *p++ = c;
             break;
          }
@@ -2704,7 +2705,7 @@ static tr7_t readstrexp(tr7_scheme_t tsc)
             }
          }
          else {
-            return tr7_FALSE;
+            return -1;
          }
          break;
       case st_oct1:
@@ -2716,7 +2717,7 @@ static tr7_t readstrexp(tr7_scheme_t tsc)
          }
          else {
             if (state == st_oct2 && c1 >= 32)
-               return tr7_FALSE;
+               return -1;
 
             c1 = (c1 << 3) + (c - '0');
 
@@ -2733,16 +2734,31 @@ static tr7_t readstrexp(tr7_scheme_t tsc)
    }
 }
 
+/* read string expression "xxx...xxx" */
+static tr7_t readstrexp(tr7_scheme_t tsc)
+{
+   int len = read_str_like_exp(tsc, '"');
+   return len < 0 ? tr7_FALSE : mk_counted_string(tsc, tsc->strbuff, len);
+}
+
 static tr7_t read_atom(tr7_scheme_t tsc)
 {
    int i = 0, c = inchar(tsc);
 
-   while (i < (int)sizeof(tsc->strbuff) && !is_one_of(DELIMITERS, c)) {
-      tsc->strbuff[i++] = c;
-      c = inchar(tsc);
+   if (c == '|') {
+      i = read_str_like_exp(tsc, '|');
+      if (i >= 0)
+         return get_symbol(tsc, tsc->strbuff, 1);
+      tsc->strbuff[0] = 0; /*TODO: <- find a correct error processing */
    }
-   backchar(tsc, c);
-   tsc->strbuff[i] = 0;
+   else {
+      while (i < (int)sizeof(tsc->strbuff) && !is_one_of(DELIMITERS, c)) {
+         tsc->strbuff[i++] = c;
+         c = inchar(tsc);
+      }
+      backchar(tsc, c);
+      tsc->strbuff[i] = 0;
+   }
 
    return mk_atom(tsc, tsc->strbuff);
 }

@@ -2,6 +2,12 @@ TOTO
 
 ;;;; section 2.1 and 2.2
 
+(define |two words| "due parole")
+|two words|
+|two\x20;words|
+|two\x20words|
+|two\040words|
+
 #|
   The FACT procedure computes the factorial
   of a non-negative integer.
