@@ -387,10 +387,6 @@ static double round_per_R5RS(double x);
 static int is_zero_double(double x);
 
 #define INIT_INUM(v,i) ((v).is_fixnum = 1, (v).value.ivalue = i)
-#define cell_ivalue_unchecked(c)  ((c)->_number._number.value.ivalue)
-#define cell_rvalue_unchecked(c)  ((c)->_number._number.value.rvalue)
-#define cell_set_num_integer(c)   ((c)->_number._number.is_fixnum=1)
-#define cell_set_num_double(c)    ((c)->_number._number.is_fixnum=0)
 
 /* get number atom (integer) */
 tr7_t mk_integer(tr7_scheme_t tsc, intptr_t num)
