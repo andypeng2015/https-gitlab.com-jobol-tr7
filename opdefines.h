@@ -104,6 +104,7 @@
     _OP_DEF(opexe_num, "abs", 1, 1, TST_NUMBER, OP_ABS)
     _OP_DEF(opexe_num, "max", 1, INF_ARG, TST_NUMBER, OP_MAX)
     _OP_DEF(opexe_num, "min", 1, INF_ARG, TST_NUMBER, OP_MIN)
+    _OP_DEF(opexe_num, "square", 1, 1, TST_NUMBER, OP_SQUARE)
 #if USE_MATH
     _OP_DEF(opexe_num, "exact", 1, 1, TST_NUMBER, OP_INEX2EX)
     _OP_DEF(opexe_num, "inexact", 1, 1, TST_NUMBER, OP_EX2INEX)

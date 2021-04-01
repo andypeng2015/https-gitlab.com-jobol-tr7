@@ -5432,6 +5432,12 @@ compare:
       }
       return s_return_single(tsc, x);
 
+   case OP_SQUARE:           /* square */
+      x = tr7_car(tsc->args);
+      v = nvalue(x);
+      v = num_mul(v, v);
+      return s_return_single(tsc, mk_number(tsc, v));
+
    case OP_MIN:               /* min */
       minmax_func = num_min;
       goto minmax;

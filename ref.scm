@@ -495,6 +495,9 @@ radix
 
 (abs -7)
 
+(square 7)
+(square -1.1)
+
 ;;;; section 6.10
 
 (call/cc
