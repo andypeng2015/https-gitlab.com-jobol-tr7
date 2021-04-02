@@ -524,7 +524,7 @@ tr7_t tr7_num_get(tr7_scheme_t tsc, tr7_num_t *n)
    }
 }
 
-/* n += t */
+/* n += i */
 void tr7_num_add_int(tr7_num_t *n, tr7_int_t i)
 {
    if (n->is_int)
@@ -533,14 +533,14 @@ void tr7_num_add_int(tr7_num_t *n, tr7_int_t i)
       n->real.rvalue += (double)i;
 }
 
-/* n += t */
+/* n += d */
 void tr7_num_add_double(tr7_num_t *n, double d)
 {
    if (!n->is_int)
       n->real.rvalue += d;
    else {
       n->is_int = 0;
-      n->real.rvalue = d + (double)n->real.ivalue;
+      n->real.rvalue = (double)n->real.ivalue + d;
    }
 }
 
@@ -554,6 +554,42 @@ void tr7_num_add(tr7_num_t *n, tr7_t t)
       break;
    case TR7_KIND_DOUBLE:
       tr7_num_add_double(n, *tr7_to_double(t));
+      break;
+   default:
+      break;
+   }
+}
+
+/* n -= i */
+void tr7_num_sub_int(tr7_num_t *n, tr7_int_t i)
+{
+   if (n->is_int)
+      n->real.ivalue -= i;
+   else
+      n->real.rvalue -= (double)i;
+}
+
+/* n -= d */
+void tr7_num_sub_double(tr7_num_t *n, double d)
+{
+   if (!n->is_int)
+      n->real.rvalue -= d;
+   else {
+      n->is_int = 0;
+      n->real.rvalue = (double)n->real.ivalue - d;
+   }
+}
+
+/* n -= t */
+void tr7_num_sub(tr7_num_t *n, tr7_t t)
+{
+   switch (tr7_kind(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      tr7_num_sub_int(n, tr7_to_int(t));
+      break;
+   case TR7_KIND_DOUBLE:
+      tr7_num_sub_double(n, *tr7_to_double(t));
       break;
    default:
       break;
@@ -637,27 +673,6 @@ static num num_min(num a, num b)
       else if (b.is_fixnum)
          b.value.rvalue = (double) b.value.ivalue;
       r = a.value.rvalue <= b.value.rvalue ? a : b;
-      r.is_fixnum = 0;
-   }
-   return r;
-}
-
-/* r <- a - b */
-static num num_sub(num a, num b)
-{
-   num r;
-   if (a.is_fixnum) {
-      if (b.is_fixnum) {
-         r.value.ivalue = a.value.ivalue - b.value.ivalue;
-         r.is_fixnum = 1;
-      }
-      else {
-         r.value.rvalue = (double) a.value.ivalue - b.value.rvalue;
-         r.is_fixnum = 0;
-      }
-   }
-   else {
-      r.value.rvalue = a.value.rvalue - (b.is_fixnum ? (double) b.value.ivalue : b.value.rvalue);
       r.is_fixnum = 0;
    }
    return r;
@@ -5362,25 +5377,25 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_ADD:                /* + */
-      tr7_num_set_int(&n, 0);
-      for (x = tsc->args; !tr7_is_NIL(x); x = tr7_cdr(x)) {
+      x = tsc->args;
+      if (tr7_is_NIL(x))
+         return s_return_single(tsc, tr7_from_int(0));
+      tr7_num_set(&n, tr7_car(x));
+      for (x = tr7_cdr(x); !tr7_is_NIL(x); x = tr7_cdr(x))
          tr7_num_add(&n, tr7_car(x));
-      }
       return s_return_single(tsc, tr7_num_get(tsc, &n));
 
    case OP_SUB:                /* - */
-      if (tr7_is_NIL(tr7_cdr(tsc->args))) {
-         x = tsc->args;
-         INIT_INUM(v, 0);
-      }
+      x = tsc->args;
+      if (tr7_is_NIL(tr7_cdr(x)))
+         tr7_num_set_int(&n, 0);
       else {
-         x = tr7_cdr(tsc->args);
-         v = nvalue(tr7_car(tsc->args));
+         tr7_num_set(&n, tr7_car(x));
+         x = tr7_cdr(x);
       }
-      for (; !tr7_is_NIL(x); x = tr7_cdr(x)) {
-         v = num_sub(v, nvalue(tr7_car(x)));
-      }
-      return s_return_single(tsc, mk_number(tsc, v));
+      for (; !tr7_is_NIL(x) ; x = tr7_cdr(x))
+         tr7_num_sub(&n, tr7_car(x));
+      return s_return_single(tsc, tr7_num_get(tsc, &n));
 
    case OP_MUL:                /* * */
       INIT_INUM(v, 1);
