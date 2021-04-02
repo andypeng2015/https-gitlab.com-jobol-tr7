@@ -1,6 +1,10 @@
-TOTO
+#! ./tr7 -1
+;
+; vim: noai ts=3 sw=3 expandtab
 
 ;;;; section 2.1 and 2.2
+
+TOTO
 
 (define |two words| "due parole")
 |two words|

@@ -348,10 +348,12 @@ static void get_control_name(char *buf, size_t size, int c)
 static tr7_cell_t get_items(tr7_scheme_t tsc, int n, int final);
 static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last);
 static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last);
-static void port_close(tr7_scheme_t tsc, tr7_t p, int flag);
 static void gc(tr7_scheme_t tsc);
+
+static void port_close(tr7_scheme_t tsc, tr7_t p, int flag);
 static port *port_rep_from_file(tr7_scheme_t tsc, FILE *, int prop);
 static int basic_inchar(port * pt);
+
 static int environment_set(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value, int create);
 static const char *keywordname(tr7_t x);
 
