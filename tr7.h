@@ -296,6 +296,11 @@ typedef tr7_pair_t tr7_t;
 #define TR7_INT_MAX        (INTPTR_MAX >> TR7_WIDTH_INT)
 #define TR7_INT_MIN        (INTPTR_MIN >> TR7_WIDTH_INT)
 /*
+* Defines the integer types to be used
+*/
+typedef intptr_t tr7_int_t;
+typedef uintptr_t tr7_uint_t;
+/*
 * Macros for manipulating integers, tr7_t value wraps an integer value
 *
 * tr7_is_int(t): returns a boolean true if the tr7 value t is an integer
@@ -303,8 +308,10 @@ typedef tr7_pair_t tr7_t;
 * tr7_from_int(i): returns the tr7_t value for the integer i
 */
 #define tr7_is_int(t)     ((tr72i(t) & TR7_MASK_INT) == TR7_TAG_INT)
-#define tr7_to_int(t)     (tr72i(t) >> TR7_WIDTH_INT)
+#define tr7_to_int(t)     (((tr7_int_t)tr72i(t)) >> TR7_WIDTH_INT)
 #define tr7_from_int(i)   tr7_make_eq((i) << TR7_WIDTH_INT, TR7_TAG_INT)
+#define tr7_to_uint(t)    (((tr7_uint_t)tr72i(t)) >> TR7_WIDTH_INT)
+#define tr7_from_uint(i)  tr7_make_eq((i) << TR7_WIDTH_INT, TR7_TAG_INT)
 /*
 *****************************************************************************
 *

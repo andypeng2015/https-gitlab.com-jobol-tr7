@@ -379,7 +379,7 @@ static double round_per_R5RS(double x);
 static int is_zero_double(double x);
 
 /* get number atom (integer) */
-tr7_t mk_integer(tr7_scheme_t tsc, intptr_t num)
+tr7_t mk_integer(tr7_scheme_t tsc, tr7_int_t num)
 {
    /* TODO shift to long integer if overflow */
    return tr7_from_int(num);
@@ -450,10 +450,10 @@ int tr7_is_infinite(tr7_t t)
    return tr7_is_double(t) && isinf(*tr7_to_double(t));
 }
 
-intptr_t ivalue(tr7_t t)
+tr7_int_t ivalue(tr7_t t)
 {
    if (tr7_kind(t) == TR7_KIND_DOUBLE)
-      return (intptr_t)*tr7_to_double(t);
+      return (tr7_int_t)*tr7_to_double(t);
    return tr7_to_int(t);
 }
 
@@ -474,13 +474,13 @@ typedef struct tr7_num tr7_num_t;
 struct tr7_num {
    unsigned is_int: 1;
    union {
-      intptr_t ivalue;
+      tr7_int_t ivalue;
       double rvalue;
    } real;
 };
 
 /* n <- i */
-void tr7_num_set_int(tr7_num_t *n, intptr_t i)
+void tr7_num_set_int(tr7_num_t *n, tr7_int_t i)
 {
    n->is_int = 1;
    n->real.ivalue = i;
@@ -523,7 +523,7 @@ tr7_t tr7_num_get(tr7_scheme_t tsc, tr7_num_t *n)
 }
 
 /* n += t */
-void tr7_num_add_int(tr7_num_t *n, intptr_t i)
+void tr7_num_add_int(tr7_num_t *n, tr7_int_t i)
 {
    if (n->is_int)
       n->real.ivalue += i;
@@ -566,7 +566,7 @@ void tr7_num_add(tr7_num_t *n, tr7_t t)
 typedef struct num_ {
    char is_fixnum;
    union {
-      intptr_t ivalue;
+      tr7_int_t ivalue;
       double rvalue;
    } value;
 } num;
@@ -732,13 +732,13 @@ static num num_intdiv(num a, num b)
    return r;
 }
 
-#define num_ivalue(n)       (n.is_fixnum ? (n).value.ivalue : (intptr_t)(n).value.rvalue)
+#define num_ivalue(n)       (n.is_fixnum ? (n).value.ivalue : (tr7_int_t)(n).value.rvalue)
 #define num_rvalue(n)       (n.is_fixnum ? (double)(n).value.ivalue : (n).value.rvalue)
 
 static num num_rem(num a, num b)
 {
    num ret;
-   intptr_t e1, e2, res;
+   tr7_int_t e1, e2, res;
    ret.is_fixnum = a.is_fixnum && b.is_fixnum;
    e1 = num_ivalue(a);
    e2 = num_ivalue(b);
@@ -761,7 +761,7 @@ static num num_rem(num a, num b)
 static num num_mod(num a, num b)
 {
    num ret;
-   intptr_t e1, e2, res;
+   tr7_int_t e1, e2, res;
    ret.is_fixnum = a.is_fixnum && b.is_fixnum;
    e1 = num_ivalue(a);
    e2 = num_ivalue(b);
@@ -2223,9 +2223,9 @@ static void gc(tr7_scheme_t tsc)
 */
 /* ========== atoms implementation  ========== */
 
-static intptr_t binary_decode(const char *s)
+static tr7_int_t binary_decode(const char *s)
 {
-   intptr_t x = 0;
+   tr7_int_t x = 0;
 
    while (*s != 0 && (*s == '1' || *s == '0')) {
       x <<= 1;
@@ -3131,7 +3131,7 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
          }
       }
       else {
-         intptr_t v = ivalue(l);
+         tr7_int_t v = ivalue(l);
          if (f == 16) {
             if (v >= 0)
                snprintf(p, STRBUFFSIZE, "%llx", (long long)v);
@@ -3145,7 +3145,7 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
                snprintf(p, STRBUFFSIZE, "-%llo", (long long)-v);
          }
          else if (f == 2) {
-            uintptr_t b = (uintptr_t)((v < 0) ? -v : v);
+            tr7_uint_t b = (tr7_uint_t)((v < 0) ? -v : v);
             p = &p[STRBUFFSIZE - 1];
             *p = 0;
             do {
@@ -5538,7 +5538,7 @@ minmax:
             return Error_1(tsc, "exact: not integral:", x);
          if (dd > TR7_INT_MAX || dd < TR7_INT_MIN)
             return Error_1(tsc, "exact: out of range:", x);
-         x = tr7_from_int((intptr_t)dd);
+         x = tr7_from_int((tr7_int_t)dd);
       }
       return s_return_single(tsc, x);
 
@@ -5608,7 +5608,7 @@ minmax:
          /* Before returning integer result make sure we can. */
          /* If the test fails, result is too big for integer. */
          if (!real_result) {
-            intptr_t result_as_int = (intptr_t) result;
+            tr7_int_t result_as_int = (tr7_int_t) result;
             if (result != (double) result_as_int)
                real_result = 1;
          }
@@ -5742,7 +5742,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_STR2ATOM:           /* string->atom */  {
          char *s = strvalue(tr7_car(tsc->args));
-         intptr_t pf = 0;
+         tr7_int_t pf = 0;
          if (!tr7_is_NIL(tr7_cdr(tsc->args))) {
             /* we know cadr(tsc->args) is a natural number */
             /* see if it is 2, 8, 10, or 16, or error */
@@ -5768,7 +5768,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
                char *ep;
                long long iv = strtoll(s, &ep, (int) pf);
                if (*ep == 0) {
-                  return s_return_single(tsc, mk_integer(tsc, (intptr_t)iv));
+                  return s_return_single(tsc, mk_integer(tsc, (tr7_int_t)iv));
                }
                else {
                   return s_return_single(tsc, tr7_FALSE);
@@ -5778,7 +5778,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
    case OP_ATOM2STR:           /* atom->string */  {
-         intptr_t pf = 0;
+         tr7_int_t pf = 0;
          x = tr7_car(tsc->args);
          if (!tr7_is_NIL(tr7_cdr(tsc->args))) {
             /* we know cadr(tsc->args) is a natural number */
@@ -6482,11 +6482,11 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y;
-   intptr_t v;
+   tr7_int_t v;
 
    switch (op) {
    case OP_LIST_LENGTH:        /* length *//* a.k */
-      v = (intptr_t)list_length(tr7_car(tsc->args));
+      v = (tr7_int_t)list_length(tr7_car(tsc->args));
       if (v < 0) {
          return Error_1(tsc, "length: not a list:", tr7_car(tsc->args));
       }
