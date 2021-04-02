@@ -469,6 +469,100 @@ double rvalue(tr7_t t)
 *
 */
 
+typedef struct tr7_num tr7_num_t;
+
+struct tr7_num {
+   unsigned is_int: 1;
+   union {
+      intptr_t ivalue;
+      double rvalue;
+   } real;
+};
+
+/* n <- i */
+void tr7_num_set_int(tr7_num_t *n, intptr_t i)
+{
+   n->is_int = 1;
+   n->real.ivalue = i;
+}
+
+/* n <- i */
+void tr7_num_set_double(tr7_num_t *n, double d)
+{
+   n->is_int = 0;
+   n->real.ivalue = d;
+}
+
+/* n <- t */
+void tr7_num_set(tr7_num_t *n, tr7_t t)
+{
+   switch (tr7_kind(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      n->is_int = 1;
+      n->real.ivalue = tr7_to_int(t);
+      break;
+   case TR7_KIND_DOUBLE:
+      n->is_int = 0;
+      n->real.rvalue = *tr7_to_double(t);
+      break;
+   default:
+      break;
+   }
+}
+
+/* get the tr7_t for the number n */
+tr7_t tr7_num_get(tr7_scheme_t tsc, tr7_num_t *n)
+{
+   if (n->is_int) {
+      return mk_integer(tsc, n->real.ivalue);
+   }
+   else {
+      return mk_double(tsc, n->real.rvalue);
+   }
+}
+
+/* n += t */
+void tr7_num_add_int(tr7_num_t *n, intptr_t i)
+{
+   if (n->is_int)
+      n->real.ivalue += i;
+   else
+      n->real.rvalue += (double)i;
+}
+
+/* n += t */
+void tr7_num_add_double(tr7_num_t *n, double d)
+{
+   if (!n->is_int)
+      n->real.rvalue += d;
+   else {
+      n->is_int = 0;
+      n->real.rvalue = d + (double)n->real.ivalue;
+   }
+}
+
+/* n += t */
+void tr7_num_add(tr7_num_t *n, tr7_t t)
+{
+   switch (tr7_kind(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      tr7_num_add_int(n, tr7_to_int(t));
+      break;
+   case TR7_KIND_DOUBLE:
+      tr7_num_add_double(n, *tr7_to_double(t));
+      break;
+   default:
+      break;
+   }
+}
+
+/*
+**************************************************************************
+*
+*/
+
 typedef struct num_ {
    char is_fixnum;
    union {
@@ -541,27 +635,6 @@ static num num_min(num a, num b)
       else if (b.is_fixnum)
          b.value.rvalue = (double) b.value.ivalue;
       r = a.value.rvalue <= b.value.rvalue ? a : b;
-      r.is_fixnum = 0;
-   }
-   return r;
-}
-
-/* r <- a + b */
-static num num_add(num a, num b)
-{
-   num r;
-   if (a.is_fixnum) {
-      if (b.is_fixnum) {
-         r.value.ivalue = a.value.ivalue + b.value.ivalue;
-         r.is_fixnum = 1;
-      }
-      else {
-         r.value.rvalue = (double) a.value.ivalue + b.value.rvalue;
-         r.is_fixnum = 0;
-      }
-   }
-   else {
-      r.value.rvalue = a.value.rvalue + (b.is_fixnum ? (double) b.value.ivalue : b.value.rvalue);
       r.is_fixnum = 0;
    }
    return r;
@@ -5277,6 +5350,7 @@ force_now:
 static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x;
+   tr7_num_t n;
    num v;
 #if USE_MATH
    double dd;
@@ -5286,11 +5360,11 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_ADD:                /* + */
-      INIT_INUM(v, 0);
+      tr7_num_set_int(&n, 0);
       for (x = tsc->args; !tr7_is_NIL(x); x = tr7_cdr(x)) {
-         v = num_add(v, nvalue(tr7_car(x)));
+         tr7_num_add(&n, tr7_car(x));
       }
-      return s_return_single(tsc, mk_number(tsc, v));
+      return s_return_single(tsc, tr7_num_get(tsc, &n));
 
    case OP_SUB:                /* - */
       if (tr7_is_NIL(tr7_cdr(tsc->args))) {
