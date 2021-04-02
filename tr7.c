@@ -373,20 +373,10 @@ static INLINE int is_one_of(char *s, int c)
 *
 */
 
-typedef struct num_ {
-   char is_fixnum;
-   union {
-      intptr_t ivalue;
-      double rvalue;
-   } value;
-} num;
-
 #if USE_MATH
 static double round_per_R5RS(double x);
 #endif
 static int is_zero_double(double x);
-
-#define INIT_INUM(v,i) ((v).is_fixnum = 1, (v).value.ivalue = i)
 
 /* get number atom (integer) */
 tr7_t mk_integer(tr7_scheme_t tsc, intptr_t num)
@@ -401,16 +391,6 @@ tr7_t mk_double(tr7_scheme_t tsc, double n)
    *x = n;
    push_recent_cell(tsc, x);
    return tr7_from_double(x);
-}
-
-static tr7_t mk_number(tr7_scheme_t tsc, num n)
-{
-   if (n.is_fixnum) {
-      return mk_integer(tsc, n.value.ivalue);
-   }
-   else {
-      return mk_double(tsc, n.value.rvalue);
-   }
 }
 
 int tr7_is_number(tr7_t t)
@@ -470,6 +450,45 @@ int tr7_is_infinite(tr7_t t)
    return tr7_is_double(t) && isinf(*tr7_to_double(t));
 }
 
+intptr_t ivalue(tr7_t t)
+{
+   if (tr7_kind(t) == TR7_KIND_DOUBLE)
+      return (intptr_t)*tr7_to_double(t);
+   return tr7_to_int(t);
+}
+
+double rvalue(tr7_t t)
+{
+   if (tr7_kind(t) == TR7_KIND_DOUBLE)
+      return *tr7_to_double(t);
+   return (double)tr7_to_int(t);
+}
+
+/*
+**************************************************************************
+*
+*/
+
+typedef struct num_ {
+   char is_fixnum;
+   union {
+      intptr_t ivalue;
+      double rvalue;
+   } value;
+} num;
+
+#define INIT_INUM(v,i) ((v).is_fixnum = 1, (v).value.ivalue = i)
+
+static tr7_t mk_number(tr7_scheme_t tsc, num n)
+{
+   if (n.is_fixnum) {
+      return mk_integer(tsc, n.value.ivalue);
+   }
+   else {
+      return mk_double(tsc, n.value.rvalue);
+   }
+}
+
 INLINE num nvalue(tr7_t t)
 {
    num n;
@@ -487,20 +506,6 @@ INLINE num nvalue(tr7_t t)
       break;
    }
    return n;
-}
-
-intptr_t ivalue(tr7_t t)
-{
-   if (tr7_kind(t) == TR7_KIND_DOUBLE)
-      return (intptr_t)*tr7_to_double(t);
-   return tr7_to_int(t);
-}
-
-double rvalue(tr7_t t)
-{
-   if (tr7_kind(t) == TR7_KIND_DOUBLE)
-      return *tr7_to_double(t);
-   return (double)tr7_to_int(t);
 }
 
 /* r <- max(a, b) */
