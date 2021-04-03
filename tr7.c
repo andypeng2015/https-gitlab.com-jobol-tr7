@@ -5487,11 +5487,13 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, tr7_num_get(tsc, &n));
 
    case OP_MUL:                /* * */
-      INIT_INUM(v, 1);
-      for (x = tsc->args; !tr7_is_NIL(x); x = tr7_cdr(x)) {
-         v = num_mul(v, nvalue(tr7_car(x)));
-      }
-      return s_return_single(tsc, mk_number(tsc, v));
+      x = tsc->args;
+      if (tr7_is_NIL(x))
+         return s_return_single(tsc, tr7_from_int(1));
+      tr7_num_set(&n, tr7_car(x));
+      for (x = tr7_cdr(x); !tr7_is_NIL(x); x = tr7_cdr(x))
+         tr7_num_mul(&n, tr7_car(x));
+      return s_return_single(tsc, tr7_num_get(tsc, &n));
 
    case OP_DIV:                /* / */
       if (tr7_is_NIL(tr7_cdr(tsc->args))) {
