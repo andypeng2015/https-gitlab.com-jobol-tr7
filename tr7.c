@@ -767,27 +767,6 @@ INLINE num nvalue(tr7_t t)
    return n;
 }
 
-/* r <- a * b */
-static num num_mul(num a, num b)
-{
-   num r;
-   if (a.is_fixnum) {
-      if (b.is_fixnum) {
-         r.value.ivalue = a.value.ivalue * b.value.ivalue;
-         r.is_fixnum = 1;
-      }
-      else {
-         r.value.rvalue = (double) a.value.ivalue * b.value.rvalue;
-         r.is_fixnum = 0;
-      }
-   }
-   else {
-      r.value.rvalue = a.value.rvalue * (b.is_fixnum ? (double) b.value.ivalue : b.value.rvalue);
-      r.is_fixnum = 0;
-   }
-   return r;
-}
-
 /* r <- a / b */
 static num num_div(num a, num b)
 {
@@ -5617,9 +5596,9 @@ compare:
 
    case OP_SQUARE:           /* square */
       x = tr7_car(tsc->args);
-      v = nvalue(x);
-      v = num_mul(v, v);
-      return s_return_single(tsc, mk_number(tsc, v));
+      tr7_num_set(&n, x);
+      tr7_num_mul(&n, x);
+      return s_return_single(tsc, tr7_num_get(tsc, &n));
 
    case OP_MIN:               /* min */
       minmax_func = tr7_num_min;
