@@ -375,11 +375,6 @@ static INLINE int is_one_of(char *s, int c)
 *
 */
 
-#if USE_MATH
-static double round_per_R5RS(double x);
-#endif
-static int is_zero_double(double x);
-
 /* get number atom (integer) */
 tr7_t mk_integer(tr7_scheme_t tsc, tr7_int_t num)
 {
@@ -471,6 +466,145 @@ double rvalue(tr7_t t)
 *
 */
 
+#if USE_MATH
+/* Round to nearest. Round to even if midway */
+static double round_per_R5RS(double x)
+{
+   double fl = floor(x);
+   double ce = ceil(x);
+   double dfl = x - fl;
+   double dce = ce - x;
+   if (dfl > dce) {
+      return ce;
+   }
+   else if (dfl < dce) {
+      return fl;
+   }
+   else {
+      if (fmod(fl, 2.0) == 0.0) {       /* I imagine this holds */
+         return fl;
+      }
+      else {
+         return ce;
+      }
+   }
+}
+#endif
+
+static int is_zero_double(double x)
+{
+   return x < DBL_MIN && x > -DBL_MIN;
+}
+
+/*
+**************************************************************************
+*
+*/
+
+/* a == b */
+int tr7_eq_num(tr7_t a, tr7_t b)
+{
+   switch (tr7_kind(a)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      switch (tr7_kind(b)) {
+      case TR7_KIND_EINT:
+      case TR7_KIND_OINT:
+         return tr7_to_int(a) == tr7_to_int(b);
+      case TR7_KIND_DOUBLE:
+         return (double)tr7_to_int(a) == *tr7_to_double(b);
+      default:
+         break;
+      }
+      break;
+   case TR7_KIND_DOUBLE:
+      switch (tr7_kind(b)) {
+      case TR7_KIND_EINT:
+      case TR7_KIND_OINT:
+         return *tr7_to_double(a) == (double)tr7_to_int(b);
+      case TR7_KIND_DOUBLE:
+         return *tr7_to_double(a) == *tr7_to_double(b);
+      default:
+         break;
+      }
+      break;
+   default:
+      break;
+   }
+   return 0;
+}
+
+/* a < b */
+int tr7_lt_num(tr7_t a, tr7_t b)
+{
+   switch (tr7_kind(a)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      switch (tr7_kind(b)) {
+      case TR7_KIND_EINT:
+      case TR7_KIND_OINT:
+         return tr7_to_int(a) < tr7_to_int(b);
+      case TR7_KIND_DOUBLE:
+         return (double)tr7_to_int(a) < *tr7_to_double(b);
+      default:
+         break;
+      }
+      break;
+   case TR7_KIND_DOUBLE:
+      switch (tr7_kind(b)) {
+      case TR7_KIND_EINT:
+      case TR7_KIND_OINT:
+         return *tr7_to_double(a) < (double)tr7_to_int(b);
+      case TR7_KIND_DOUBLE:
+         return *tr7_to_double(a) < *tr7_to_double(b);
+      default:
+         break;
+      }
+      break;
+   default:
+      break;
+   }
+   return 0;
+}
+
+/* a <= b */
+int tr7_le_num(tr7_t a, tr7_t b)
+{
+   switch (tr7_kind(a)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      switch (tr7_kind(b)) {
+      case TR7_KIND_EINT:
+      case TR7_KIND_OINT:
+         return tr7_to_int(a) <= tr7_to_int(b);
+      case TR7_KIND_DOUBLE:
+         return (double)tr7_to_int(a) <= *tr7_to_double(b);
+      default:
+         break;
+      }
+      break;
+   case TR7_KIND_DOUBLE:
+      switch (tr7_kind(b)) {
+      case TR7_KIND_EINT:
+      case TR7_KIND_OINT:
+         return *tr7_to_double(a) <= (double)tr7_to_int(b);
+      case TR7_KIND_DOUBLE:
+         return *tr7_to_double(a) <= *tr7_to_double(b);
+      default:
+         break;
+      }
+      break;
+   default:
+      break;
+   }
+   return 0;
+}
+
+/*
+**************************************************************************
+*
+*/
+
 typedef struct tr7_num tr7_num_t;
 
 struct tr7_num {
@@ -512,6 +646,14 @@ void tr7_num_set(tr7_num_t *n, tr7_t t)
    }
 }
 
+/* n <- t */
+tr7_num_t tr7_num(tr7_t t)
+{
+   tr7_num_t n;
+   tr7_num_set(&n, t);
+   return n;
+}
+
 /* get the tr7_t for the number n */
 tr7_t tr7_num_get(tr7_scheme_t tsc, tr7_num_t *n)
 {
@@ -520,78 +662,6 @@ tr7_t tr7_num_get(tr7_scheme_t tsc, tr7_num_t *n)
    }
    else {
       return mk_double(tsc, n->real.rvalue);
-   }
-}
-
-/* n += i */
-void tr7_num_add_int(tr7_num_t *n, tr7_int_t i)
-{
-   if (n->is_int)
-      n->real.ivalue += i;
-   else
-      n->real.rvalue += (double)i;
-}
-
-/* n += d */
-void tr7_num_add_double(tr7_num_t *n, double d)
-{
-   if (!n->is_int)
-      n->real.rvalue += d;
-   else {
-      n->is_int = 0;
-      n->real.rvalue = (double)n->real.ivalue + d;
-   }
-}
-
-/* n += t */
-void tr7_num_add(tr7_num_t *n, tr7_t t)
-{
-   switch (tr7_kind(t)) {
-   case TR7_KIND_EINT:
-   case TR7_KIND_OINT:
-      tr7_num_add_int(n, tr7_to_int(t));
-      break;
-   case TR7_KIND_DOUBLE:
-      tr7_num_add_double(n, *tr7_to_double(t));
-      break;
-   default:
-      break;
-   }
-}
-
-/* n -= i */
-void tr7_num_sub_int(tr7_num_t *n, tr7_int_t i)
-{
-   if (n->is_int)
-      n->real.ivalue -= i;
-   else
-      n->real.rvalue -= (double)i;
-}
-
-/* n -= d */
-void tr7_num_sub_double(tr7_num_t *n, double d)
-{
-   if (!n->is_int)
-      n->real.rvalue -= d;
-   else {
-      n->is_int = 0;
-      n->real.rvalue = (double)n->real.ivalue - d;
-   }
-}
-
-/* n -= t */
-void tr7_num_sub(tr7_num_t *n, tr7_t t)
-{
-   switch (tr7_kind(t)) {
-   case TR7_KIND_EINT:
-   case TR7_KIND_OINT:
-      tr7_num_sub_int(n, tr7_to_int(t));
-      break;
-   case TR7_KIND_DOUBLE:
-      tr7_num_sub_double(n, *tr7_to_double(t));
-      break;
-   default:
-      break;
    }
 }
 
@@ -681,6 +751,78 @@ void tr7_num_max(tr7_num_t *n, tr7_t t)
       break;
    case TR7_KIND_DOUBLE:
       tr7_num_max_double(n, *tr7_to_double(t));
+      break;
+   default:
+      break;
+   }
+}
+
+/* n += i */
+void tr7_num_add_int(tr7_num_t *n, tr7_int_t i)
+{
+   if (n->is_int)
+      n->real.ivalue += i;
+   else
+      n->real.rvalue += (double)i;
+}
+
+/* n += d */
+void tr7_num_add_double(tr7_num_t *n, double d)
+{
+   if (!n->is_int)
+      n->real.rvalue += d;
+   else {
+      n->is_int = 0;
+      n->real.rvalue = (double)n->real.ivalue + d;
+   }
+}
+
+/* n += t */
+void tr7_num_add(tr7_num_t *n, tr7_t t)
+{
+   switch (tr7_kind(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      tr7_num_add_int(n, tr7_to_int(t));
+      break;
+   case TR7_KIND_DOUBLE:
+      tr7_num_add_double(n, *tr7_to_double(t));
+      break;
+   default:
+      break;
+   }
+}
+
+/* n -= i */
+void tr7_num_sub_int(tr7_num_t *n, tr7_int_t i)
+{
+   if (n->is_int)
+      n->real.ivalue -= i;
+   else
+      n->real.rvalue -= (double)i;
+}
+
+/* n -= d */
+void tr7_num_sub_double(tr7_num_t *n, double d)
+{
+   if (!n->is_int)
+      n->real.rvalue -= d;
+   else {
+      n->is_int = 0;
+      n->real.rvalue = (double)n->real.ivalue - d;
+   }
+}
+
+/* n -= t */
+void tr7_num_sub(tr7_num_t *n, tr7_t t)
+{
+   switch (tr7_kind(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      tr7_num_sub_int(n, tr7_to_int(t));
+      break;
+   case TR7_KIND_DOUBLE:
+      tr7_num_sub_double(n, *tr7_to_double(t));
       break;
    default:
       break;
@@ -857,85 +999,6 @@ static num num_mod(num a, num b)
    }
    ret.value.ivalue = res;
    return ret;
-}
-
-static int num_eq(num a, num b)
-{
-   int ret;
-   int is_fixnum = a.is_fixnum && b.is_fixnum;
-   if (is_fixnum) {
-      ret = a.value.ivalue == b.value.ivalue;
-   }
-   else {
-      ret = num_rvalue(a) == num_rvalue(b);
-   }
-   return ret;
-}
-
-static int num_lt(num a, num b)
-{
-   int ret;
-   int is_fixnum = a.is_fixnum && b.is_fixnum;
-   if (is_fixnum) {
-      ret = a.value.ivalue < b.value.ivalue;
-   }
-   else {
-      ret = num_rvalue(a) < num_rvalue(b);
-   }
-   return ret;
-}
-
-static int num_gt(num a, num b)
-{
-   return num_lt(b, a);
-}
-
-static int num_le(num a, num b)
-{
-   int ret;
-   int is_fixnum = a.is_fixnum && b.is_fixnum;
-   if (is_fixnum) {
-      ret = a.value.ivalue <= b.value.ivalue;
-   }
-   else {
-      ret = num_rvalue(a) <= num_rvalue(b);
-   }
-   return ret;
-}
-
-static int num_ge(num a, num b)
-{
-   return num_le(b, a);
-}
-
-#if USE_MATH
-/* Round to nearest. Round to even if midway */
-static double round_per_R5RS(double x)
-{
-   double fl = floor(x);
-   double ce = ceil(x);
-   double dfl = x - fl;
-   double dce = ce - x;
-   if (dfl > dce) {
-      return ce;
-   }
-   else if (dfl < dce) {
-      return fl;
-   }
-   else {
-      if (fmod(fl, 2.0) == 0.0) {       /* I imagine this holds */
-         return fl;
-      }
-      else {
-         return ce;
-      }
-   }
-}
-#endif
-
-static int is_zero_double(double x)
-{
-   return x < DBL_MIN && x > -DBL_MIN;
 }
 
 /*
@@ -3531,33 +3594,23 @@ static tr7_t revappend(tr7_scheme_t tsc, tr7_t a, tr7_t b)
 int eqv(tr7_t a, tr7_t b)
 {
    if (tr7eq(a, b))
-      return 1;
+      return 1; /* symbols, integers, specials, identity */
 
-   if (tr7_is_string(a)) {
-      if (tr7_is_string(b))
-         return (strvalue(a) == strvalue(b));
-   }
-   else if (tr7_is_number(a)) {
-      if (tr7_is_number(b))
-         return num_eq(nvalue(a), nvalue(b));   /*TODO: optimize for reals */
-   }
-   return 0;
+   if (tr7_is_string(a))
+      return tr7_is_string(b) && strvalue(a) == strvalue(b);
+
+   return tr7_eq_num(a, b);
 }
 
 int equal(tr7_t a, tr7_t b)
 {
    if (tr7eq(a, b))
-      return 1;
+      return 1; /* symbols, integers, specials, identity */
 
-   if (tr7_is_string(a)) {
-      if (tr7_is_string(b))
-         return !strcmp(strvalue(a), strvalue(b));
-   }
-   else if (tr7_is_number(a)) {
-      if (tr7_is_number(b))
-         return num_eq(nvalue(a), nvalue(b));   /*TODO: optimize for reals */
-   }
-   return 0;
+   if (tr7_is_string(a))
+      return tr7_is_string(b) && !strcmp(strvalue(a), strvalue(b));
+
+   return tr7_eq_num(a, b);
 }
 
 /* true or false value macro */
@@ -5434,13 +5487,14 @@ force_now:
 
 static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x;
+   tr7_t x, a, b;
    tr7_num_t n;
    num v;
 #if USE_MATH
    double dd;
 #endif
-   int (*comp_func)(num, num) = 0;
+   int s;
+   int (*comp_func)(tr7_t, tr7_t) = 0;
    void (*minmax_func)(tr7_num_t*, tr7_t) = 0;
 
    switch (op) {
@@ -5529,32 +5583,44 @@ static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, mk_number(tsc, v));
 
    case OP_NUMEQ:              /* = */
-      comp_func = num_eq;
+      comp_func = tr7_eq_num;
       goto compare;
    case OP_LESS:               /* < */
-      comp_func = num_lt;
-      goto compare;
-   case OP_GRE:                /* > */
-      comp_func = num_gt;
+      comp_func = tr7_lt_num;
       goto compare;
    case OP_LEQ:                /* <= */
-      comp_func = num_le;
+      comp_func = tr7_le_num;
       goto compare;
+   case OP_GRE:                /* > */
+      comp_func = tr7_lt_num;
+      goto revcompare;
    case OP_GEQ:                /* >= */
-      comp_func = num_ge;
-      goto compare;
+      comp_func = tr7_le_num;
+      goto revcompare;
 compare:
       x = tsc->args;
-      v = nvalue(tr7_car(x));
+      b = tr7_car(x);
       x = tr7_cdr(x);
-
-      for (; !tr7_is_NIL(x); x = tr7_cdr(x)) {
-         if (!comp_func(v, nvalue(tr7_car(x)))) {
-            return s_retbool(tsc, 0);
-         }
-         v = nvalue(tr7_car(x));
+      s = 1;
+      while (s && tr7_is_pair(x)) {
+         a = b;
+         b = tr7_car(x);
+         x = tr7_cdr(x);
+         s = comp_func(a, b);
       }
-      return s_retbool(tsc, 1);
+      return s_retbool(tsc, s);
+revcompare:
+      x = tsc->args;
+      b = tr7_car(x);
+      x = tr7_cdr(x);
+      s = 1;
+      while (s && tr7_is_pair(x)) {
+         a = b;
+         b = tr7_car(x);
+         x = tr7_cdr(x);
+         s = comp_func(b, a);
+      }
+      return s_retbool(tsc, s);
 
    case OP_ZEROP:            /* zero? */
       x = tr7_car(tsc->args);
