@@ -135,33 +135,19 @@ typedef intptr_t tr7_head_t;
 /*
 **************************************************************************
 *
-* Definition of items. Items are used in the head. Heap contains values:
-* the items that can have many types. The more important cases are:
+* Definition of cels. Cels are used in the head. Heap contains values:
+* the cells that can have many types. The more important cases are:
 *
-*   - a head: tr7_head_t
-*   - any pointer: for its usefulness a pointer to an item, tr7_item_t
+*   - head: identify the content
+*   - link: used for memory management
 */
-/*
-typedef union tr7_cell *tr7_cell_t;
-
-union tr7_cell {
-   tr7_head_t head;
-   tr7_cell_t item;
-};
-*/
-/*
-**************************************************************************
-*
-* Definition of cell headers
-*/
-/* cell is an union of types */
 union tr7_cell {
 
    /* most common case */
    tr7_head_t head;
 
    /* for links */
-   tr7_cell_t item;
+   tr7_cell_t link;
 };
 
 /*

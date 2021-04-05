@@ -610,8 +610,8 @@ typedef struct tr7_num tr7_num_t;
 struct tr7_num {
    unsigned is_int: 1;
    union {
-      tr7_int_t ivalue;
-      double rvalue;
+      tr7_int_t _int;
+      double _double;
    } real;
 };
 
@@ -619,14 +619,14 @@ struct tr7_num {
 void tr7_num_set_int(tr7_num_t *n, tr7_int_t i)
 {
    n->is_int = 1;
-   n->real.ivalue = i;
+   n->real._int = i;
 }
 
 /* n <- i */
 void tr7_num_set_double(tr7_num_t *n, double d)
 {
    n->is_int = 0;
-   n->real.ivalue = d;
+   n->real._int = d;
 }
 
 /* n <- t */
@@ -636,10 +636,10 @@ void tr7_num_set(tr7_num_t *n, tr7_t t)
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
       n->is_int = 1;
-      n->real.ivalue = tr7_to_int(t);
+      n->real._int = tr7_to_int(t);
       break;
    case TR7_KIND_DOUBLE:n->is_int = 0;
-      n->real.rvalue = *tr7_to_double(t);
+      n->real._double = *tr7_to_double(t);
       break;
    default:
       break;
@@ -658,10 +658,10 @@ tr7_num_t tr7_num(tr7_t t)
 tr7_t tr7_num_get(tr7_scheme_t tsc, tr7_num_t *n)
 {
    if (n->is_int) {
-      return mk_integer(tsc, n->real.ivalue);
+      return mk_integer(tsc, n->real._int);
    }
    else {
-      return mk_double(tsc, n->real.rvalue);
+      return mk_double(tsc, n->real._double);
    }
 }
 
@@ -670,13 +670,13 @@ void tr7_num_min_int(tr7_num_t *n, tr7_int_t i)
 {
    double di;
    if (n->is_int) {
-      if (i < n->real.ivalue)
-         n->real.ivalue = i;
+      if (i < n->real._int)
+         n->real._int = i;
    }
    else {
       di = (double)i;
-      if (di < n->real.rvalue)
-         n->real.rvalue = di;
+      if (di < n->real._double)
+         n->real._double = di;
    }
 }
 
@@ -685,13 +685,13 @@ void tr7_num_min_double(tr7_num_t *n, double d)
 {
    double di;
    if (!n->is_int) {
-      if (d < n->real.rvalue)
-         n->real.rvalue = d;
+      if (d < n->real._double)
+         n->real._double = d;
    }
    else {
-      di = (double)n->real.ivalue;
+      di = (double)n->real._int;
       n->is_int = 0;
-      n->real.rvalue = d < di ? d : di;
+      n->real._double = d < di ? d : di;
    }
 }
 
@@ -716,13 +716,13 @@ void tr7_num_max_int(tr7_num_t *n, tr7_int_t i)
 {
    double di;
    if (n->is_int) {
-      if (i > n->real.ivalue)
-         n->real.ivalue = i;
+      if (i > n->real._int)
+         n->real._int = i;
    }
    else {
       di = (double)i;
-      if (di > n->real.rvalue)
-         n->real.rvalue = di;
+      if (di > n->real._double)
+         n->real._double = di;
    }
 }
 
@@ -731,13 +731,13 @@ void tr7_num_max_double(tr7_num_t *n, double d)
 {
    double di;
    if (!n->is_int) {
-      if (d > n->real.rvalue)
-         n->real.rvalue = d;
+      if (d > n->real._double)
+         n->real._double = d;
    }
    else {
-      di = (double)n->real.ivalue;
+      di = (double)n->real._int;
       n->is_int = 0;
-      n->real.rvalue = d > di ? d : di;
+      n->real._double = d > di ? d : di;
    }
 }
 
@@ -761,19 +761,19 @@ void tr7_num_max(tr7_num_t *n, tr7_t t)
 void tr7_num_add_int(tr7_num_t *n, tr7_int_t i)
 {
    if (n->is_int)
-      n->real.ivalue += i;
+      n->real._int += i;
    else
-      n->real.rvalue += (double)i;
+      n->real._double += (double)i;
 }
 
 /* n += d */
 void tr7_num_add_double(tr7_num_t *n, double d)
 {
    if (!n->is_int)
-      n->real.rvalue += d;
+      n->real._double += d;
    else {
       n->is_int = 0;
-      n->real.rvalue = (double)n->real.ivalue + d;
+      n->real._double = (double)n->real._int + d;
    }
 }
 
@@ -797,19 +797,19 @@ void tr7_num_add(tr7_num_t *n, tr7_t t)
 void tr7_num_sub_int(tr7_num_t *n, tr7_int_t i)
 {
    if (n->is_int)
-      n->real.ivalue -= i;
+      n->real._int -= i;
    else
-      n->real.rvalue -= (double)i;
+      n->real._double -= (double)i;
 }
 
 /* n -= d */
 void tr7_num_sub_double(tr7_num_t *n, double d)
 {
    if (!n->is_int)
-      n->real.rvalue -= d;
+      n->real._double -= d;
    else {
       n->is_int = 0;
-      n->real.rvalue = (double)n->real.ivalue - d;
+      n->real._double = (double)n->real._int - d;
    }
 }
 
@@ -833,19 +833,19 @@ void tr7_num_sub(tr7_num_t *n, tr7_t t)
 void tr7_num_mul_int(tr7_num_t *n, tr7_int_t i)
 {
    if (n->is_int)
-      n->real.ivalue *= i;
+      n->real._int *= i;
    else
-      n->real.rvalue *= (double)i;
+      n->real._double *= (double)i;
 }
 
 /* n *= d */
 void tr7_num_mul_double(tr7_num_t *n, double d)
 {
    if (!n->is_int)
-      n->real.rvalue *= d;
+      n->real._double *= d;
    else {
       n->is_int = 0;
-      n->real.rvalue = (double)n->real.ivalue * d;
+      n->real._double = (double)n->real._int * d;
    }
 }
 
@@ -1873,8 +1873,8 @@ static struct memseg *alloc_memseg(tr7_scheme_t tsc, size_t count)
 
    /* init entries */
    while (p != last)
-      p = (p->item = p + 1);
-   p->item = NULL;
+      p = (p->link = p + 1);
+   p->link = NULL;
 
    /* end */
    return ms;
@@ -1920,12 +1920,12 @@ static tr7_cell_t find_consecutive_items(tr7_scheme_t tsc, int n, int final)
       while ((x = *px) != NULL) {
          c = 1;
          y = x;
-         while (c < n && y->item == (z = y + 1)) {
+         while (c < n && y->link == (z = y + 1)) {
             y = z;
             c++;
          }
          if (c >= n) {
-            *px = y->item;
+            *px = y->link;
             tsc->free_items -= n;
             if (final) {
                i = (int) (x - ms->items);
@@ -1933,7 +1933,7 @@ static tr7_cell_t find_consecutive_items(tr7_scheme_t tsc, int n, int final)
             }
             return x;
          }
-         px = &(x->item);
+         px = &(x->link);
       }
    }
    return NULL;
@@ -2340,7 +2340,7 @@ static void gc(tr7_scheme_t tsc)
                }
             }
             *p = y;
-            p = &y->item;
+            p = &y->link;
             ++n;
          }
       }
