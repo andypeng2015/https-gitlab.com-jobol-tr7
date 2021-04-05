@@ -204,6 +204,7 @@ static const char *fold(char low[STRBUFFSIZE], const char *p)
 #define TOK_SHARP   10
 #define TOK_SHARP_CONST 11
 #define TOK_VEC     12
+#define TOK_VEC_U8  13
 
 #define BACKQUOTE '`'
 #define DELIMITERS  "()\";\f\t\v\n\r "
@@ -1204,26 +1205,30 @@ static char *store_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill)
    return q;
 }
 
-static tr7_t create_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill, int kind)
+static tr7_buffer_t create_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill, int kind)
 {
    tr7_buffer_t buffer;
-   tr7_t result;
    char *sptr;
    int copy = fill >= 0;
 
-   result = tr7_NIL;
-   buffer = (tr7_buffer_t)get_items(tsc, 2, copy);
-   if (buffer != NULL) {
-      buffer->head = tr7_make_head(len, kind);
-      if (!copy)
-         sptr = (char*)buf;
-      else
-         sptr = store_buffer(tsc, buf, len, fill);
-      buffer->value = sptr;
-      if (sptr)
-         result = push_recent_cell(tsc, buffer);
+   if (!copy)
+      sptr = (char*)buf;
+   else {
+      sptr = store_buffer(tsc, buf, len, fill);
+      if (!sptr)
+         return NULL;
    }
-   return result;
+   buffer = (tr7_buffer_t)get_items(tsc, 2, copy);
+   if (buffer == NULL) {
+      if (copy)
+         free(sptr);
+   }
+   else {
+      buffer->head = tr7_make_head(len, kind);
+      buffer->value = sptr;
+      push_recent_cell(tsc, buffer);
+   }
+   return buffer;
 }
 
 /*
@@ -1248,7 +1253,8 @@ INLINE char *symname(tr7_t p)
 
 tr7_t mk_counted_string_fill(tr7_scheme_t tsc, const char *str, int len, char fill)
 {
-   return create_buffer(tsc, str, len, fill, TR7_HEAD_KIND_STRING);
+   tr7_buffer_t buf = create_buffer(tsc, str, len, fill, TR7_HEAD_KIND_STRING);
+   return buf ? tr7_from_cell(buf) : tr7_NIL;
 }
 
 tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, int len)
@@ -1270,7 +1276,8 @@ tr7_t mk_string(tr7_scheme_t tsc, const char *str)
 /* returns the new symbol */
 static tr7_t mk_symbol(tr7_scheme_t tsc, const char *name, int copy)
 {
-   return create_buffer(tsc, name, strlen(name), -!copy, TR7_HEAD_KIND_SYMBOL);
+   tr7_buffer_t buf = create_buffer(tsc, name, strlen(name), -!copy, TR7_HEAD_KIND_SYMBOL);
+   return buf ? tr7_from_cell(buf) : tr7_NIL;
 }
 
 static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a)
@@ -1281,6 +1288,21 @@ static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a)
 static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a)
 {
    tsc->free(cell_symvalue(a));
+}
+
+/*
+**************************************************************************
+*
+*/
+/* get a new bytevector */
+tr7_buffer_t mk_bytevector(tr7_scheme_t tsc, int len, char fill)
+{
+   return create_buffer(tsc, 0, len, fill, TR7_HEAD_KIND_BYTEVECTOR);
+}
+
+static void finalize_bytevector(tr7_scheme_t tsc, tr7_cell_t a)
+{
+   tsc->free(tr7_to_buffer(a)->value);
 }
 
 /*
@@ -1318,7 +1340,7 @@ tr7_t tr7_command_line(tr7_scheme_t tsc)
 *
 */
 
-#define cellvectorlength(c)   ((int)tr7_head_uvalue(((tr7_vector_t)(c))->head))
+#define cellvectorlength(c)   tr7_head_uvalue(((tr7_vector_t)(c))->head)
 #define vectorlength(t)       cellvectorlength(tr7_to_cell(t))
 
 static tr7_t vector_elem(tr7_t vec, int ielem)
@@ -1386,7 +1408,7 @@ tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy)
 
 static tr7_t oblist_all_symbols(tr7_scheme_t tsc)
 {
-   int i;
+   tr7_uint_t i;
    tr7_t x;
    tr7_t ob_list = tr7_NIL;
 
@@ -2332,6 +2354,9 @@ static void gc(tr7_scheme_t tsc)
                case TR7_HEAD_KIND_SYMBOL:
                   finalize_symbol(tsc, c);
                   break;
+               case TR7_HEAD_KIND_BYTEVECTOR:
+                  finalize_bytevector(tsc, c);
+                  break;
                case TR7_HEAD_KIND_PORT:
                   finalize_port(tsc, c);
                   break;
@@ -3157,6 +3182,19 @@ static int token(tr7_scheme_t tsc)
       c = inchar(tsc);
       if (c == '(') 
          return TOK_VEC;
+      if (c == 'u') {
+         c = inchar(tsc);
+         if (c == '8') {
+            c = inchar(tsc);
+            if (c == '(')
+               return TOK_VEC_U8;
+            backchar(tsc, c);
+            c = '8';
+         }
+         backchar(tsc, c);
+         backchar(tsc, 'u');
+         return TOK_SHARP;
+      }
       if (c == '|') {
          c = skip_block_comment(tsc);
          return c == EOF ? TOK_EOF : token(tsc);
@@ -3413,11 +3451,12 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
 {
 #define STACKSIZE 8
    tr7_t stack[STACKSIZE];
-   int top, i, idxs[STACKSIZE], n;
-   char *satom;
+   tr7_uint_t idx, idxs[STACKSIZE], len;
+   int top;
    int latom;
+   char *satom;
 
-   top = 0;
+   top = -1;
    for (;;) {
       /* loop print item */
       for (;;) {
@@ -3426,17 +3465,29 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
                putstr(tsc, "#()");
                break;
             }
-            else if (top == STACKSIZE) {
+            else if (top == STACKSIZE - 1) {
                print_item(tsc, item);
                break;
             }
             else {
                putstr(tsc, "#(");
-               idxs[top] = 1;
+               idxs[++top] = 1;
                stack[top] = item;
-               top++;
                item = vector_elem(item, 0);
             }
+         }
+         else if (tr7_is_bytevector(item)) {
+            char strbuf[5];
+            tr7_buffer_t buf = tr7_to_bytevector(item);
+            len = tr7_buffer_length(buf);
+            putstr(tsc, "#u8(");
+            strbuf[0] = ' ';
+            for (idx = 0 ; idx < len ; idx++) {
+               sprintf(&strbuf[1], "%d", (int)(unsigned char)(buf->value[idx]));
+               putstr(tsc, &strbuf[!idx]);
+            }
+            putstr(tsc, ")");
+            break;
          }
          else if (tr7_is_environment(item)) {
             putstr(tsc, "#<ENVIRONMENT>");
@@ -3476,15 +3527,14 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
             item = tr7_cadr(item);
          }
          else {
-            if (top == STACKSIZE) {
+            if (top == STACKSIZE - 1) {
                print_item(tsc, item);
                break;
             }
             else {
                putstr(tsc, "(");
-               idxs[top] = 0;
+               idxs[++top] = 0;
                stack[top] = tr7_cdr(item);
-               top++;
                item = tr7_car(item);
             }
          }
@@ -3492,38 +3542,36 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
 
       /* loop search next item */
       for (;;) {
-         if (top == 0) {
+         if (top < 0)
             return;
-         }
-         n = top - 1;
-         i = idxs[n];
-         item = stack[n];
-         if (i) {
-            if (i >= vectorlength(item)) {
+         idx = idxs[top];
+         item = stack[top];
+         if (idx) {
+            if (idx >= vectorlength(item)) {
                putstr(tsc, ")");
-               top = n;
+               top--;
             }
             else {
-               idxs[n] = i + 1;
+               idxs[top] = idx + 1;
                putstr(tsc, " ");
-               item = vector_elem(item, i);
+               item = vector_elem(item, idx);
                break;
             }
          }
          else {
             if (tr7_is_NIL(item)) {
                putstr(tsc, ")");
-               top = n;
+               top--;
             }
             else if (tr7_is_pair(item)) {
-               stack[n] = tr7_cdr(item);
+               stack[top] = tr7_cdr(item);
                putstr(tsc, " ");
                item = tr7_car(item);
                break;
             }
             else {
                putstr(tsc, " . ");
-               stack[n] = tr7_NIL;
+               stack[top] = tr7_NIL;
                break;
             }
          }
@@ -6070,6 +6118,29 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          return s_return_single(tsc, vec);
       }
 
+   case OP_BYTEVECTOR:{        /* bytevector */
+         int i;
+         tr7_int_t v;
+         tr7_t k;
+         tr7_buffer_t byvec;
+         int len = list_length(tsc->args);
+         if (len < 0) {
+            return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
+         }
+         byvec = mk_bytevector(tsc, len, 0);
+         if (NULL == byvec) {
+            return Error_0(tsc, "memory depletion");
+         }
+         for (x = tsc->args, i = 0; tr7_is_pair(x); x = tr7_cdr(x), i++) {
+            k = tr7_car(x);
+            v = tr7_is_int(k) ? tr7_to_int(k) : -1;
+            if (v < 0 || v > 255)
+               return Error_1(tsc, "wrong byte value", k);
+            byvec->value[i] = (char)v;
+         }
+         return s_return_single(tsc, tr7_from_cell(byvec));
+      }
+
    case OP_MKVECTOR:{          /* make-vector */
          tr7_t fill = tr7_NIL;
          int len;
@@ -6091,9 +6162,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, mk_integer(tsc, vectorlength(tr7_car(tsc->args))));
 
    case OP_VECREF:{            /* vector-ref */
-         int index;
-
-         index = ivalue(tr7_cadr(tsc->args));
+         tr7_uint_t index = (tr7_uint_t)ivalue(tr7_cadr(tsc->args));
 
          if (index >= vectorlength(tr7_car(tsc->args))) {
             return Error_1(tsc, "vector-ref: out of bounds:", tr7_cadr(tsc->args));
@@ -6103,13 +6172,13 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
    case OP_VECSET:{            /* vector-set! */
-         int index;
+         tr7_uint_t index;
 
          if (is_immutable(tr7_car(tsc->args))) {
             return Error_1(tsc, "vector-set!: unable to alter immutable vector:", tr7_car(tsc->args));
          }
 
-         index = ivalue(tr7_cadr(tsc->args));
+         index = (tr7_uint_t)ivalue(tr7_cadr(tsc->args));
          if (index >= vectorlength(tr7_car(tsc->args))) {
             return Error_1(tsc, "vector-set!: out of bounds:", tr7_cadr(tsc->args));
          }
@@ -6501,11 +6570,16 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
       case TOK_EOF:
          return s_return_single(tsc, tr7_EOF);
 
+      case TOK_VEC_U8:
+         s_save(tsc, OP_RDVEC_U8, tr7_NIL, tr7_NIL);
+         goto lparen;
+
       case TOK_VEC:
          s_save(tsc, OP_RDVEC, tr7_NIL, tr7_NIL);
          /* fall through */
 
       case TOK_LPAREN:
+lparen:
          tsc->tok = token(tsc);
          if (tsc->tok == TOK_RPAREN)
             return s_return_single(tsc, tr7_NIL);
@@ -6524,8 +6598,11 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->tok = token(tsc);
          if (tsc->tok == TOK_VEC) {
             s_save(tsc, OP_RDQQUOTEVEC, tr7_NIL, tr7_NIL);
-            tsc->tok = TOK_LPAREN;
-            return s_goto(tsc, OP_RDSEXPR);
+            goto lparen;
+         }
+         if (tsc->tok == TOK_VEC_U8) {
+            s_save(tsc, OP_RDQQUOTEVEC_U8, tr7_NIL, tr7_NIL);
+            goto lparen;
          }
          s_save(tsc, OP_RDQQUOTE, tr7_NIL, tr7_NIL);
          return s_goto(tsc, OP_RDSEXPR);
@@ -6607,15 +6684,15 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, list2(tsc, tsc->UNQUOTESP, tsc->value));
 
    case OP_RDVEC:
-      /*tsc->code=tr7_cons(tsc,tr7_from_oper(OP_VECTOR),tsc->value);
-         return s_goto(tsc,OP_EVAL); Cannot be quoted */
-      /*x=tr7_cons(tsc,tr7_from_oper(OP_VECTOR),tsc->value);
-         return s_return_single(tsc,x); Cannot be part of pairs */
-      /*tsc->code=tr7_from_oper(OP_VECTOR);
-         tsc->args=tsc->value;
-         return s_goto(tsc,OP_APPLY); */
       tsc->args = tsc->value;
       return s_goto(tsc, OP_VECTOR);
+
+   case OP_RDVEC_U8:
+      tsc->args = tsc->value;
+      return s_goto(tsc, OP_BYTEVECTOR);
+
+   case OP_RDQQUOTEVEC_U8:
+      return s_return_single(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "bytevector", 0), list2(tsc, tsc->QQUOTE, tsc->value)));
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);

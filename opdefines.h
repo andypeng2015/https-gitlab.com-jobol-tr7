@@ -153,6 +153,7 @@
     _OP_DEF(opexe_2, "vector-length", 1, 1, TST_VECTOR, OP_VECLEN)
     _OP_DEF(opexe_2, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, OP_VECREF)
     _OP_DEF(opexe_2, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, OP_VECSET)
+    _OP_DEF(opexe_2, "bytevector", 0, INF_ARG, TST_NONE, OP_BYTEVECTOR)
 
 /*================= opexe 3 ====================*/
     _OP_DEF(opexe_3, "not", 1, 1, TST_NONE, OP_NOT)
@@ -248,6 +249,8 @@
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDUNQUOTE)
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDUQTSP)
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDVEC)
+    _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDVEC_U8)
+    _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDQQUOTEVEC_U8)
 /*================= opexe 4 ====================*/
     _OP_DEF(opexe_6, "length", 1, 1, TST_LIST, OP_LIST_LENGTH)
     _OP_DEF(opexe_6, "assq", 2, 2, TST_NONE, OP_ASSQ)

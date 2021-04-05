@@ -507,6 +507,13 @@ radix
 (square 7)
 (square -1.1)
 
+;;;; section 6.9
+
+#u8(0 10 5)
+
+(bytevector? #(0 10 5))
+(bytevector? #u8(0 10 5))
+
 ;;;; section 6.10
 
 (call/cc
