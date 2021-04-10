@@ -3409,19 +3409,13 @@ tr7_to_oper(l) */ );
 }
 
 /* print atoms */
-static void printatom(tr7_scheme_t tsc, tr7_t l, int f)
-{
-   char *p;
-   int len;
-   atom2str(tsc, l, f, &p, &len);
-   putchars(tsc, p, len);
-}
-
 static void print_item(tr7_scheme_t tsc, tr7_t item)
 {
 #define STACKSIZE 8
    tr7_t stack[STACKSIZE];
    int top, i, idxs[STACKSIZE], n;
+   char *satom;
+   int latom;
 
    top = 0;
    for (;;) {
@@ -3457,7 +3451,8 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
          }
 #endif
          else if (!tr7_is_pair(item)) {
-            printatom(tsc, item, tsc->print_flag);
+            atom2str(tsc, item, tsc->print_flag, &satom, &latom);
+            putchars(tsc, satom, latom);
             break;
          }
          else if (tr7eq(tr7_car(item), tsc->QUOTE)
