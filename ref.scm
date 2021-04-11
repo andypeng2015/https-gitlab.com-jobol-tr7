@@ -511,8 +511,13 @@ radix
 
 #u8(0 10 5)
 
+(make-bytevector 2 12)
+(make-bytevector 3)
+
 (bytevector? #(0 10 5))
 (bytevector? #u8(0 10 5))
+
+(bytevector-length (make-bytevector 8 7))
 
 ;;;; section 6.10
 
