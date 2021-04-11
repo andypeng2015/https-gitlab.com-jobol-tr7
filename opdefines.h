@@ -153,14 +153,25 @@
     _OP_DEF(opexe_2, "vector-length", 1, 1, TST_VECTOR, OP_VECLEN)
     _OP_DEF(opexe_2, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, OP_VECREF)
     _OP_DEF(opexe_2, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, OP_VECSET)
-    _OP_DEF(opexe_2, "bytevector", 0, INF_ARG, TST_NONE, OP_BYTEVECTOR)
+
+/*================= opexe bytevector ====================*/
+    _OP_DEF(opexe_bytevector, "bytevector?", 1, 1, TST_NONE, OP_BYTEVECP)
+    _OP_DEF(opexe_bytevector, "bytevector", 0, INF_ARG, TST_NONE, OP_BYTEVECTOR)
+    _OP_DEF(opexe_bytevector, "make-bytevector", 1, 2, TST_NATURAL, OP_MKBYTEVEC)
+    _OP_DEF(opexe_bytevector, "bytevector-length", 1, 1, TST_BYTEVEC, OP_BYTEVECLEN)
+    _OP_DEF(opexe_bytevector, "bytevector-u8-ref", 2, 2, TST_BYTEVEC TST_NATURAL, OP_BYTEVECREF)
+    _OP_DEF(opexe_bytevector, "bytevector-u8-set!", 2, 2, TST_BYTEVEC TST_NATURAL, OP_BYTEVECSET)
+    _OP_DEF(opexe_bytevector, "bytevector-copy", 1, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECCOPY)
+    _OP_DEF(opexe_bytevector, "bytevector-copy!", 3, 5, TST_BYTEVEC TST_NATURAL TST_BYTEVEC TST_NATURAL, OP_BYTEVECCOPYSET)
+    _OP_DEF(opexe_bytevector, "bytevector-append", 1, INF_ARG, TST_BYTEVEC, OP_BYTEVECAPPEND)
+    _OP_DEF(opexe_bytevector, "utf8->string", 1, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECSTRING)
+    _OP_DEF(opexe_bytevector, "string->utf8", 1, 3, TST_STRING TST_NATURAL, OP_STRINGBYTEVEC)
 
 /*================= opexe 3 ====================*/
     _OP_DEF(opexe_3, "not", 1, 1, TST_NONE, OP_NOT)
     _OP_DEF(opexe_3, "eof-object", 0, 0, 0, OP_EOFOBJ)
 /* typing (see 3.2) */
     _OP_DEF(opexe_3, "boolean?", 1, 1, TST_NONE, OP_BOOLP)
-    _OP_DEF(opexe_3, "bytevector?", 1, 1, TST_NONE, OP_BYTEVECP)
     _OP_DEF(opexe_3, "char?", 1, 1, TST_ANY, OP_CHARP)
     _OP_DEF(opexe_3, "eof-object?", 1, 1, TST_NONE, OP_EOFOBJP)
     _OP_DEF(opexe_3, "null?", 1, 1, TST_NONE, OP_NULLP)

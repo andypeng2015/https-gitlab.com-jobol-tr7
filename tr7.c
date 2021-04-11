@@ -6118,29 +6118,6 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          return s_return_single(tsc, vec);
       }
 
-   case OP_BYTEVECTOR:{        /* bytevector */
-         int i;
-         tr7_int_t v;
-         tr7_t k;
-         tr7_buffer_t byvec;
-         int len = list_length(tsc->args);
-         if (len < 0) {
-            return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
-         }
-         byvec = mk_bytevector(tsc, len, 0);
-         if (NULL == byvec) {
-            return Error_0(tsc, "memory depletion");
-         }
-         for (x = tsc->args, i = 0; tr7_is_pair(x); x = tr7_cdr(x), i++) {
-            k = tr7_car(x);
-            v = tr7_is_int(k) ? tr7_to_int(k) : -1;
-            if (v < 0 || v > 255)
-               return Error_1(tsc, "wrong byte value", k);
-            byvec->value[i] = (char)v;
-         }
-         return s_return_single(tsc, tr7_from_cell(byvec));
-      }
-
    case OP_MKVECTOR:{          /* make-vector */
          tr7_t fill = tr7_NIL;
          int len;
@@ -6193,6 +6170,41 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   switch (op) {
+   case OP_BYTEVECP:           /* bytevector? */
+      return s_retbool(tsc, tr7_is_bytevector(tr7_car(tsc->args)));
+
+   case OP_BYTEVECTOR:{        /* bytevector */
+         int i;
+         tr7_int_t v;
+         tr7_t k, x;
+         tr7_buffer_t byvec;
+         int len = list_length(tsc->args);
+         if (len < 0) {
+            return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
+         }
+         byvec = mk_bytevector(tsc, len, 0);
+         if (NULL == byvec) {
+            return Error_0(tsc, "memory depletion");
+         }
+         for (x = tsc->args, i = 0; tr7_is_pair(x); x = tr7_cdr(x), i++) {
+            k = tr7_car(x);
+            v = tr7_is_int(k) ? tr7_to_int(k) : -1;
+            if (v < 0 || v > 255)
+               return Error_1(tsc, "wrong byte value", k);
+            byvec->value[i] = (char)v;
+         }
+         return s_return_single(tsc, tr7_from_cell(byvec));
+      }
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
 static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
@@ -6202,8 +6214,6 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, tr7_EOF);
    case OP_BOOLP:              /* boolean? */
       return s_retbool(tsc, tr7_is_boolean(tr7_car(tsc->args)));
-   case OP_BYTEVECP:           /* bytevector? */
-      return s_retbool(tsc, tr7_is_bytevector(tr7_car(tsc->args)));
    case OP_CHARP:              /* char? */
       return s_retbool(tsc, tr7_is_char(tr7_car(tsc->args)));
    case OP_EOFOBJP:            /* eof-object? */
@@ -6812,27 +6822,29 @@ static int _is_vector(tr7_t p) { return tr7_is_vector(p); }
 static int _is_number(tr7_t p) { return tr7_is_number(p); }
 static int _is_integer(tr7_t p) { return tr7_is_integer(p); }
 static int _is_nonneg(tr7_t p) { return tr7_is_integer(p) && ivalue(p) >= 0; }
+static int _is_bytevector(tr7_t p) { return tr7_is_bytevector(p); }
 
 /* Correspond carefully with following defines! */
 static struct {
    test_predicate fct;
    const char *kind;
 } tests[] = {
-   { 0, 0 },                    /* unused */
-   { _is_any, 0 },
-   { _is_string, "string" },
-   { _is_symbol, "symbol" },
-   { _is_port, "port" },
-   { tr7_is_inport, "input port" },
-   { tr7_is_outport, "output port" },
-   { _is_environment, "environment" },
-   { _is_pair, "pair" },
-   { 0, "pair or '()" },
-   { _is_character, "character" },
-   { _is_vector, "vector" },
-   { _is_number, "number" },
-   { _is_integer, "integer" },
-   { _is_nonneg, "non-negative integer" }
+/* 000 */   { 0, 0 },                    /* unused */
+/* 001 */   { _is_any, 0 },
+/* 002 */   { _is_string, "string" },
+/* 003 */   { _is_symbol, "symbol" },
+/* 004 */   { _is_port, "port" },
+/* 005 */   { tr7_is_inport, "input port" },
+/* 006 */   { tr7_is_outport, "output port" },
+/* 007 */   { _is_environment, "environment" },
+/* 010 */   { _is_pair, "pair" },
+/* 011 */   { 0, "pair or '()" },
+/* 012 */   { _is_character, "character" },
+/* 013 */   { _is_vector, "vector" },
+/* 014 */   { _is_number, "number" },
+/* 015 */   { _is_integer, "integer" },
+/* 016 */   { _is_nonneg, "non-negative integer" },
+/* 017 */   { _is_bytevector, "bytevector" }
 };
 
 #define TST_NONE 0
@@ -6850,6 +6862,7 @@ static struct {
 #define TST_NUMBER "\014"
 #define TST_INTEGER "\015"
 #define TST_NATURAL "\016"
+#define TST_BYTEVEC "\017"
 
 typedef struct {
    dispatch_func func;
