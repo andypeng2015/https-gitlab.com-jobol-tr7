@@ -5526,7 +5526,7 @@ force_now:
    }
 }
 
-static int opexe_num(tr7_scheme_t tsc, enum scheme_opcodes op)
+static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, a, b;
    tr7_num_t n;
@@ -6330,15 +6330,34 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_boolean(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t v, x;
+   switch (op) {
+   case OP_BOOLP:              /* boolean? */
+      return s_retbool(tsc, tr7_is_boolean(tr7_car(tsc->args)));
+   case OP_NOT:                /* not */
+      return s_retbool(tsc, is_as_false(tr7_car(tsc->args)));
+   case OP_BOOLEQP:
+      x = tsc->args;
+      v = tr7_car(x);
+      if (!tr7_is_boolean(v))
+         return s_return_single(tsc, tr7_FALSE);
+      for (x = tr7_cdr(x) ; tr7_is_pair(x) ; x = tr7_cdr(x))
+         if (v != tr7_car(x))
+            return s_return_single(tsc, tr7_FALSE);
+      return s_return_single(tsc, tr7_TRUE);
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
 static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
-   case OP_NOT:                /* not */
-      return s_retbool(tsc, is_as_false(tr7_car(tsc->args)));
    case OP_EOFOBJ:             /* eof-object */
       return s_return_single(tsc, tr7_EOF);
-   case OP_BOOLP:              /* boolean? */
-      return s_retbool(tsc, tr7_is_boolean(tr7_car(tsc->args)));
    case OP_CHARP:              /* char? */
       return s_retbool(tsc, tr7_is_char(tr7_car(tsc->args)));
    case OP_EOFOBJP:            /* eof-object? */

@@ -228,6 +228,23 @@ tr7> 0.3333333333
 tr7> 7
 tr7> 49
 tr7> 1.21
+tr7> #t
+tr7> #f
+tr7> #f
+tr7> #f
+tr7> #f
+tr7> #f
+tr7> #t
+tr7> #f
+tr7> #f
+tr7> #f
+tr7> #t
+tr7> #f
+tr7> #f
+tr7> #f
+tr7> #t
+tr7> #t
+tr7> #f
 tr7> #u8(0 10 5)
 tr7> #u8(12 12)
 tr7> #u8(0 0 0)

@@ -507,6 +507,30 @@ radix
 (square 7)
 (square -1.1)
 
+;;;; section 6.3
+
+#t
+#f
+'#f
+
+(not #t)
+(not 3)
+(not (list 3))
+(not #f)
+(not '())
+(not (list))
+(not 'nil)
+
+(boolean? #f)
+(boolean? 0)
+(boolean? '())
+
+(boolean=? 1 1 1)
+(boolean=? #f #f #f)
+(boolean=? #t #t #t)
+(boolean=? #f #f #t)
+
+
 ;;;; section 6.9
 
 #u8(0 10 5)
