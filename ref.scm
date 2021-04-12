@@ -528,6 +528,11 @@ radix
 (let ((a #u8(1 2 3 4 5)))
    (bytevector-copy a 2 4))
 
+(let ((a (bytevector 1 2 3 4 5))
+      (b (bytevector 10 20 30 40 50)))
+   (bytevector-copy! b 1 a 0 2)
+   b)
+
 (bytevector-append #u8(0 1 2) #u8(3 4 5))
 
 

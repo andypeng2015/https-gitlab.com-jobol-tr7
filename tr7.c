@@ -6271,7 +6271,38 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, tr7_from_cell(bvto));
 
    case OP_BYTEVECCOPYSET:    /* bytevector-copy! */
-      goto illegal;
+      x = tsc->args;
+      bvto = tr7_to_bytevector(tr7_car(x));
+      length = tr7_buffer_length(bvto);
+      x = tr7_cdr(x);
+      iat = tr7_to_int(tr7_car(x));
+      if ((tr7_uint_t)iat >= length)
+         return Error_1(tsc, "bad bytevector index", tr7_car(x));
+      x = tr7_cdr(x);
+      bvfrom = tr7_to_bytevector(tr7_car(x));
+      len = tr7_buffer_length(bvto);
+      istart = 0;
+      iend = (tr7_int_t)len;
+      x = tr7_cdr(x);
+      if (tr7_is_pair(x)) {
+         istart =  tr7_to_int(tr7_car(x));
+         if ((tr7_uint_t)istart >= len)
+            return Error_1(tsc, "bad bytevector start", tr7_car(x));
+         x = tr7_cdr(x);
+         if (tr7_is_pair(x)) {
+            iend =  tr7_to_int(tr7_car(x));
+            if ((tr7_uint_t)iend > len || iend < istart)
+               return Error_1(tsc, "bad bytevector end", tr7_car(x));
+         }
+      }
+      len = (tr7_uint_t)(iend - istart);
+      if ((tr7_uint_t)iat + len > length)
+         return Error_0(tsc, "bad bytevector length");
+      if (bvto == bvfrom)
+         memmove(&bvto->value[iat], &bvto->value[istart], len);
+      else
+         memcpy(&bvto->value[iat], &bvfrom->value[istart], len);
+      return s_return_void(tsc);
 
    case OP_BYTEVECAPPEND:     /* bytevector-append */
       length = 0;
@@ -6293,7 +6324,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_BYTEVECSTRING:     /* utf8->string */
    case OP_STRINGBYTEVEC:     /* string->utf8 */
-illegal:
+   default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
    }
