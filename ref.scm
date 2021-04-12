@@ -525,6 +525,9 @@ radix
    (bytevector-u8-set! bv 1 3)
    bv)
 
+(bytevector-append #u8(0 1 2) #u8(3 4 5))
+
+
 ;;;; section 6.10
 
 (call/cc

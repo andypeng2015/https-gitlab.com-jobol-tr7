@@ -1184,7 +1184,7 @@ tr7_t tr7_memq(tr7_t x, tr7_t list)
 
 /* copy/init a buffer of memory (TODO: adding a zero at end is not needed for
  * true buffers) */
-static char *store_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill)
+static char *store_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int fill)
 {
    char *q;
 
@@ -1203,7 +1203,7 @@ static char *store_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill)
    return q;
 }
 
-static tr7_buffer_t create_buffer(tr7_scheme_t tsc, const char *buf, int len, int fill, int kind)
+static tr7_buffer_t create_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int fill, int kind)
 {
    tr7_buffer_t buffer;
    char *sptr;
@@ -1249,18 +1249,18 @@ INLINE char *symname(tr7_t p)
    return symvalue(p);
 }
 
-tr7_t mk_counted_string_fill(tr7_scheme_t tsc, const char *str, int len, int fill)
+tr7_t mk_counted_string_fill(tr7_scheme_t tsc, const char *str, size_t len, int fill)
 {
    tr7_buffer_t buf = create_buffer(tsc, str, len, fill, TR7_HEAD_KIND_STRING);
    return buf ? tr7_from_cell(buf) : tr7_NIL;
 }
 
-tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, int len)
+tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len)
 {
    return mk_counted_string_fill(tsc, str, len, 0);
 }
 
-tr7_t mk_empty_string(tr7_scheme_t tsc, int len, int fill)
+tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill)
 {
    return mk_counted_string_fill(tsc, 0, len, fill);
 }
@@ -1293,7 +1293,7 @@ static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a)
 *
 */
 /* get a new bytevector */
-tr7_buffer_t tr7_make_bytevector(tr7_scheme_t tsc, int len, int fill)
+tr7_buffer_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len, int fill)
 {
    return create_buffer(tsc, 0, len, fill, TR7_HEAD_KIND_BYTEVECTOR);
 }
@@ -6172,10 +6172,10 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    char c;
    int i;
-   tr7_uint_t length;
+   tr7_uint_t length, len;
    tr7_int_t ia, ib;
    tr7_t k, x;
-   tr7_buffer_t byvec;
+   tr7_buffer_t byvec, bv;
    int listlen;
 
    switch (op) {
@@ -6249,10 +6249,30 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_BYTEVECCOPY:       /* bytevector-copy */
    case OP_BYTEVECCOPYSET:    /* bytevector-copy! */
+      goto illegal;
+
    case OP_BYTEVECAPPEND:     /* bytevector-append */
+      length = 0;
+      for (x = tsc->args; tr7_is_pair(x); x = tr7_cdr(x)) {
+         bv = tr7_to_bytevector(tr7_car(x));
+         length += tr7_buffer_length(bv);
+      }
+      byvec = tr7_make_bytevector(tsc, length, 256);
+      if (NULL == byvec)
+         return Error_0(tsc, "memory depletion");
+      length = 0;
+      for (x = tsc->args; tr7_is_pair(x); x = tr7_cdr(x)) {
+         bv = tr7_to_bytevector(tr7_car(x));
+         len = tr7_buffer_length(bv);
+         memcpy(&byvec->value[length], bv->value, len);
+         length += len;
+      }
+      return s_return_single(tsc, tr7_from_cell(byvec));
+
    case OP_BYTEVECSTRING:     /* utf8->string */
    case OP_STRINGBYTEVEC:     /* string->utf8 */
    default:
+illegal:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
    }
