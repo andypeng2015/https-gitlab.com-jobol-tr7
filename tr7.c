@@ -6170,6 +6170,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
+   char c;
    int i;
    tr7_uint_t length;
    tr7_int_t ia, ib;
@@ -6197,7 +6198,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       return s_return_single(tsc, tr7_from_cell(byvec));
 
-	case OP_MKBYTEVEC:         /* make-bytevector */
+   case OP_MKBYTEVEC:         /* make-bytevector */
       x = tsc->args;
       ia = tr7_to_int(tr7_car(x));
       x = tr7_cdr(x);
@@ -6214,18 +6215,43 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
          return Error_0(tsc, "memory depletion");
       return s_return_single(tsc, tr7_from_cell(byvec));
 
-	case OP_BYTEVECLEN:        /* bytevector-length */
+   case OP_BYTEVECLEN:        /* bytevector-length */
       byvec = tr7_to_bytevector(tr7_car(tsc->args));
       length = tr7_buffer_length(byvec);
       return s_return_single(tsc, tr7_from_int(length));
 
-	case OP_BYTEVECREF:        /* bytevector-u8-ref */
-	case OP_BYTEVECSET:        /* bytevector-u8-set! */
-	case OP_BYTEVECCOPY:       /* bytevector-copy */
-	case OP_BYTEVECCOPYSET:    /* bytevector-copy! */
-	case OP_BYTEVECAPPEND:     /* bytevector-append */
-	case OP_BYTEVECSTRING:     /* utf8->string */
-	case OP_STRINGBYTEVEC:     /* string->utf8 */
+   case OP_BYTEVECREF:        /* bytevector-u8-ref */
+      x = tsc->args;
+      byvec = tr7_to_bytevector(tr7_car(x));
+      length = tr7_buffer_length(byvec);
+      x = tr7_cadr(x);
+      ia = tr7_to_int(x);
+      if ((tr7_uint_t)ia >= length)
+         return Error_1(tsc, "bad bytevector index", x);
+      c = byvec->value[(tr7_uint_t)ia];
+      return s_return_single(tsc, tr7_from_int((tr7_int_t)(unsigned char)c));
+
+   case OP_BYTEVECSET:        /* bytevector-u8-set! */
+      x = tsc->args;
+      byvec = tr7_to_bytevector(tr7_car(x));
+      length = tr7_buffer_length(byvec);
+      x = tr7_cdr(x);
+      k = tr7_car(x);
+      ia = tr7_to_int(k);
+      if ((tr7_uint_t)ia >= length)
+         return Error_1(tsc, "bad bytevector index", k);
+      k = tr7_cadr(x);
+      ib = tr7_to_int(k);
+      if (ib < 0 || ib > 255)
+         return Error_1(tsc, "wrong byte value", k);
+      byvec->value[(tr7_uint_t)ia] = (char)ib;
+      return s_return_void(tsc);
+
+   case OP_BYTEVECCOPY:       /* bytevector-copy */
+   case OP_BYTEVECCOPYSET:    /* bytevector-copy! */
+   case OP_BYTEVECAPPEND:     /* bytevector-append */
+   case OP_BYTEVECSTRING:     /* utf8->string */
+   case OP_STRINGBYTEVEC:     /* string->utf8 */
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);

@@ -519,6 +519,12 @@ radix
 
 (bytevector-length (make-bytevector 8 7))
 
+(bytevector-u8-ref #u8(1 1 2 3 5 8 13 21) 5)
+
+(let ((bv (bytevector 1 2 3 4)))
+   (bytevector-u8-set! bv 1 3)
+   bv)
+
 ;;;; section 6.10
 
 (call/cc

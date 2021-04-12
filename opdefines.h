@@ -160,7 +160,7 @@
     _OP_DEF(opexe_bytevector, "make-bytevector", 1, 2, TST_NATURAL, OP_MKBYTEVEC)
     _OP_DEF(opexe_bytevector, "bytevector-length", 1, 1, TST_BYTEVEC, OP_BYTEVECLEN)
     _OP_DEF(opexe_bytevector, "bytevector-u8-ref", 2, 2, TST_BYTEVEC TST_NATURAL, OP_BYTEVECREF)
-    _OP_DEF(opexe_bytevector, "bytevector-u8-set!", 2, 2, TST_BYTEVEC TST_NATURAL, OP_BYTEVECSET)
+    _OP_DEF(opexe_bytevector, "bytevector-u8-set!", 3, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECSET)
     _OP_DEF(opexe_bytevector, "bytevector-copy", 1, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECCOPY)
     _OP_DEF(opexe_bytevector, "bytevector-copy!", 3, 5, TST_BYTEVEC TST_NATURAL TST_BYTEVEC TST_NATURAL, OP_BYTEVECCOPYSET)
     _OP_DEF(opexe_bytevector, "bytevector-append", 1, INF_ARG, TST_BYTEVEC, OP_BYTEVECAPPEND)
