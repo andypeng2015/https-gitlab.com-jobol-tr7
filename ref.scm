@@ -525,6 +525,9 @@ radix
    (bytevector-u8-set! bv 1 3)
    bv)
 
+(let ((a #u8(1 2 3 4 5)))
+   (bytevector-copy a 2 4))
+
 (bytevector-append #u8(0 1 2) #u8(3 4 5))
 
 

@@ -6173,9 +6173,9 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
    char c;
    int i;
    tr7_uint_t length, len;
-   tr7_int_t ia, ib;
+   tr7_int_t iat, istart, iend, ilen, ival;
    tr7_t k, x;
-   tr7_buffer_t byvec, bv;
+   tr7_buffer_t bvfrom, bvto;
    int listlen;
 
    switch (op) {
@@ -6186,92 +6186,113 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
       listlen = list_length(tsc->args);
       if (listlen < 0)
          return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
-      byvec = tr7_make_bytevector(tsc, listlen, 256);
-      if (NULL == byvec)
+      bvto = tr7_make_bytevector(tsc, listlen, 256);
+      if (NULL == bvto)
          return Error_0(tsc, "memory depletion");
       for (x = tsc->args, i = 0; tr7_is_pair(x); x = tr7_cdr(x), i++) {
          k = tr7_car(x);
-         ia = tr7_is_int(k) ? tr7_to_int(k) : -1;
-         if (ia < 0 || ia > 255)
+         ival = tr7_is_int(k) ? tr7_to_int(k) : -1;
+         if (ival < 0 || ival > 255)
             return Error_1(tsc, "wrong byte value", k);
-         byvec->value[i] = (char)ia;
+         bvto->value[i] = (char)ival;
       }
-      return s_return_single(tsc, tr7_from_cell(byvec));
+      return s_return_single(tsc, tr7_from_cell(bvto));
 
    case OP_MKBYTEVEC:         /* make-bytevector */
       x = tsc->args;
-      ia = tr7_to_int(tr7_car(x));
+      ilen = tr7_to_int(tr7_car(x));
       x = tr7_cdr(x);
       if (!tr7_is_pair(x))
-         ib = 0;
+         ival = 0;
       else {
          k = tr7_car(x);
-         ib = tr7_to_int(k);
-         if (ib < 0 || ib > 255)
+         ival = tr7_to_int(k);
+         if (ival < 0 || ival > 255)
             return Error_1(tsc, "wrong byte value", k);
       }
-      byvec = tr7_make_bytevector(tsc, (int)ia, (int)ib);
-      if (NULL == byvec)
+      bvto = tr7_make_bytevector(tsc, (size_t)ilen, (int)ival);
+      if (NULL == bvto)
          return Error_0(tsc, "memory depletion");
-      return s_return_single(tsc, tr7_from_cell(byvec));
+      return s_return_single(tsc, tr7_from_cell(bvto));
 
    case OP_BYTEVECLEN:        /* bytevector-length */
-      byvec = tr7_to_bytevector(tr7_car(tsc->args));
-      length = tr7_buffer_length(byvec);
+      bvfrom = tr7_to_bytevector(tr7_car(tsc->args));
+      length = tr7_buffer_length(bvfrom);
       return s_return_single(tsc, tr7_from_int(length));
 
    case OP_BYTEVECREF:        /* bytevector-u8-ref */
       x = tsc->args;
-      byvec = tr7_to_bytevector(tr7_car(x));
-      length = tr7_buffer_length(byvec);
+      bvfrom = tr7_to_bytevector(tr7_car(x));
+      length = tr7_buffer_length(bvfrom);
       x = tr7_cadr(x);
-      ia = tr7_to_int(x);
-      if ((tr7_uint_t)ia >= length)
+      iat = tr7_to_int(x);
+      if ((tr7_uint_t)iat >= length)
          return Error_1(tsc, "bad bytevector index", x);
-      c = byvec->value[(tr7_uint_t)ia];
+      c = bvfrom->value[(tr7_uint_t)iat];
       return s_return_single(tsc, tr7_from_int((tr7_int_t)(unsigned char)c));
 
    case OP_BYTEVECSET:        /* bytevector-u8-set! */
       x = tsc->args;
-      byvec = tr7_to_bytevector(tr7_car(x));
-      length = tr7_buffer_length(byvec);
+      bvto = tr7_to_bytevector(tr7_car(x));
+      length = tr7_buffer_length(bvto);
       x = tr7_cdr(x);
-      k = tr7_car(x);
-      ia = tr7_to_int(k);
-      if ((tr7_uint_t)ia >= length)
-         return Error_1(tsc, "bad bytevector index", k);
-      k = tr7_cadr(x);
-      ib = tr7_to_int(k);
-      if (ib < 0 || ib > 255)
-         return Error_1(tsc, "wrong byte value", k);
-      byvec->value[(tr7_uint_t)ia] = (char)ib;
+      iat = tr7_to_int(tr7_car(x));
+      if ((tr7_uint_t)iat >= length)
+         return Error_1(tsc, "bad bytevector index", tr7_car(x));
+      ival = tr7_to_int(tr7_cadr(x));
+      if (ival < 0 || ival > 255)
+         return Error_1(tsc, "wrong byte value", tr7_cadr(x));
+      bvto->value[(tr7_uint_t)iat] = (char)ival;
       return s_return_void(tsc);
 
    case OP_BYTEVECCOPY:       /* bytevector-copy */
+      x = tsc->args;
+      bvfrom = tr7_to_bytevector(tr7_car(x));
+      length = tr7_buffer_length(bvfrom);
+      istart = 0;
+      iend = (tr7_int_t)length;
+      x = tr7_cdr(x);
+      if (tr7_is_pair(x)) {
+         istart =  tr7_to_int(tr7_car(x));
+         if ((tr7_uint_t)istart >= length)
+            return Error_1(tsc, "bad bytevector start", tr7_car(x));
+         x = tr7_cdr(x);
+         if (tr7_is_pair(x)) {
+            iend =  tr7_to_int(tr7_car(x));
+            if ((tr7_uint_t)iend > length || iend < istart)
+               return Error_1(tsc, "bad bytevector end", tr7_car(x));
+         }
+      }
+      length = (tr7_uint_t)(iend - istart);
+      bvto = tr7_make_bytevector(tsc, length, 256);
+      if (NULL == bvto)
+         return Error_0(tsc, "memory depletion");
+      memcpy(bvto->value, &bvfrom->value[istart], length);
+      return s_return_single(tsc, tr7_from_cell(bvto));
+
    case OP_BYTEVECCOPYSET:    /* bytevector-copy! */
       goto illegal;
 
    case OP_BYTEVECAPPEND:     /* bytevector-append */
       length = 0;
       for (x = tsc->args; tr7_is_pair(x); x = tr7_cdr(x)) {
-         bv = tr7_to_bytevector(tr7_car(x));
-         length += tr7_buffer_length(bv);
+         bvfrom = tr7_to_bytevector(tr7_car(x));
+         length += tr7_buffer_length(bvfrom);
       }
-      byvec = tr7_make_bytevector(tsc, length, 256);
-      if (NULL == byvec)
+      bvto = tr7_make_bytevector(tsc, length, 256);
+      if (NULL == bvto)
          return Error_0(tsc, "memory depletion");
       length = 0;
       for (x = tsc->args; tr7_is_pair(x); x = tr7_cdr(x)) {
-         bv = tr7_to_bytevector(tr7_car(x));
-         len = tr7_buffer_length(bv);
-         memcpy(&byvec->value[length], bv->value, len);
+         bvfrom = tr7_to_bytevector(tr7_car(x));
+         len = tr7_buffer_length(bvfrom);
+         memcpy(&bvto->value[length], bvfrom->value, len);
          length += len;
       }
-      return s_return_single(tsc, tr7_from_cell(byvec));
+      return s_return_single(tsc, tr7_from_cell(bvto));
 
    case OP_BYTEVECSTRING:     /* utf8->string */
    case OP_STRINGBYTEVEC:     /* string->utf8 */
-   default:
 illegal:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
