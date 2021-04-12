@@ -76,6 +76,9 @@ extern "C" {
 #define SHOW_ERROR_LINE 1
 #endif
 
+#ifndef NIL_IS_NULL             /* how to implement tr7_NIL ? as NULL ? */
+#define NIL_IS_NULL 0
+#endif
 /*
 *****************************************************************************
 * Defining tr7_t types
@@ -221,8 +224,7 @@ typedef tr7_pair_t tr7_t;
 #define TR7_TAG_PTR          000 /* value identifying pointers */
 
 #define tr7_is_ptr(t)        ((tr72i(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
-#define tr7_is_ptr_kind(t,k) (tr7_is_kind(t,k) \
-                                 && ((k) != 0 || ((void*)(t)) != NULL))
+#define tr7_is_ptr_kind(t,k) tr7_is_kind(t,k)
 #define tr7_to_ptr(t,k)      ((void*)((k) ? tr7_value_eq(t) : tr72i(t)))
 #define tr7_as_ptr(t,k)      (tr7_kind(t) == (k) ? tr7_to_ptr(t,k) : NULL)
 #define tr7_from_ptr(p,k)    tr7_make_eq(p,k)
@@ -241,14 +243,6 @@ typedef tr7_pair_t tr7_t;
 #define tr7_to_pair(t)    ((tr7_pair_t)tr7_to_ptr(t,TR7_KIND_PAIR))
 #define tr7_as_pair(t)    ((tr7_pair_t)tr7_as_ptr(t,TR7_KIND_PAIR))
 #define tr7_from_pair(p)  tr7_from_ptr(p,TR7_KIND_PAIR)
-/*
-*****************************************************************************
-*
-* Within the pairs, a special pair is used for NIL: the value zero aka the
-* pointeur null.
-*/
-#define tr7_NIL           tr7_from_pair(0)
-#define tr7_is_NIL(t)     tr7eq(t,tr7_NIL)
 /*
 *****************************************************************************
 *
@@ -353,15 +347,26 @@ typedef uintptr_t tr7_uint_t;
 * The very special kind VSP_PREDEF is used to encode some well known
 * predefineds:
 *
+*  - the NIL value (if not set to NULL)
 *  - the booleans values for False and True
 *  - the EOF (end-of-file) mark
 *  - the VOID value
 */
-#define tr7_FALSE         tr7_make_vsp(TR7_VSP_PREDEF,0)
-#define tr7_TRUE          tr7_make_vsp(TR7_VSP_PREDEF,1)
-#define tr7_EOF           tr7_make_vsp(TR7_VSP_PREDEF,2)
-#define tr7_VOID          tr7_make_vsp(TR7_VSP_PREDEF,3)
+#if NIL_IS_NULL
+#undef  tr7_is_ptr_kind
+#define tr7_is_ptr_kind(t,k) \
+                          (tr7_is_kind(t,k) && ((k) != 0 || ((void*)(t)) != NULL))
+#define tr7_NIL           tr7_from_pair(0)
+#else
+#define tr7_NIL           tr7_make_vsp(TR7_VSP_PREDEF,0)
+#endif
 
+#define tr7_FALSE         tr7_make_vsp(TR7_VSP_PREDEF,1)
+#define tr7_TRUE          tr7_make_vsp(TR7_VSP_PREDEF,2)
+#define tr7_EOF           tr7_make_vsp(TR7_VSP_PREDEF,3)
+#define tr7_VOID          tr7_make_vsp(TR7_VSP_PREDEF,4)
+
+#define tr7_is_NIL(t)     tr7eq(t,tr7_NIL)
 #define tr7_is_FALSE(t)   tr7eq(t, tr7_FALSE)
 #define tr7_is_TRUE(t)    tr7eq(t, tr7_TRUE)
 #define tr7_is_boolean(t) (tr7_is_FALSE(t) || tr7_is_TRUE(t))
