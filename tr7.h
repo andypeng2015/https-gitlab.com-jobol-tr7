@@ -437,40 +437,39 @@ struct tr7_pair {
 #define tr7_cdddar(t)    tr7_cdr(tr7_cddar(t))
 #define tr7_cddddr(t)    tr7_cdr(tr7_cdddr(t))
 
-#define tr7_car_ck(t)       (tr7_is_pair(t) ? tr7_car(t) : tr7_VOID)
-#define tr7_cdr_ck(t)       (tr7_is_pair(t) ? tr7_cdr(t) : tr7_VOID)
+extern tr7_t tr7_car_or_void(tr7_t t);
+extern tr7_t tr7_cdr_or_void(tr7_t t);
 
-#define tr7_caar_ck(t)      tr7_car_ck(tr7_car_ck(t))
-#define tr7_cadr_ck(t)      tr7_car_ck(tr7_cdr_ck(t))
-#define tr7_cdar_ck(t)      tr7_cdr_ck(tr7_car_ck(t))
-#define tr7_cddr_ck(t)      tr7_cdr_ck(tr7_cdr_ck(t))
+extern tr7_t tr7_caar_or_void(tr7_t t);
+extern tr7_t tr7_cadr_or_void(tr7_t t);
+extern tr7_t tr7_cdar_or_void(tr7_t t);
+extern tr7_t tr7_cddr_or_void(tr7_t t);
 
-#define tr7_caaar_ck(t)     tr7_car_ck(tr7_caar_ck(t))
-#define tr7_caadr_ck(t)     tr7_car_ck(tr7_cadr_ck(t))
-#define tr7_cadar_ck(t)     tr7_car_ck(tr7_cdar_ck(t))
-#define tr7_caddr_ck(t)     tr7_car_ck(tr7_cddr_ck(t))
-#define tr7_cdaar_ck(t)     tr7_cdr_ck(tr7_caar_ck(t))
-#define tr7_cdadr_ck(t)     tr7_cdr_ck(tr7_cadr_ck(t))
-#define tr7_cddar_ck(t)     tr7_cdr_ck(tr7_cdar_ck(t))
-#define tr7_cdddr_ck(t)     tr7_cdr_ck(tr7_cddr_ck(t))
+extern tr7_t tr7_caaar_or_void(tr7_t t);
+extern tr7_t tr7_caadr_or_void(tr7_t t);
+extern tr7_t tr7_cadar_or_void(tr7_t t);
+extern tr7_t tr7_caddr_or_void(tr7_t t);
+extern tr7_t tr7_cdaar_or_void(tr7_t t);
+extern tr7_t tr7_cdadr_or_void(tr7_t t);
+extern tr7_t tr7_cddar_or_void(tr7_t t);
+extern tr7_t tr7_cdddr_or_void(tr7_t t);
 
-#define tr7_caaaar_ck(t)    tr7_car_ck(tr7_caaar_ck(t))
-#define tr7_caaadr_ck(t)    tr7_car_ck(tr7_caadr_ck(t))
-#define tr7_caadar_ck(t)    tr7_car_ck(tr7_cadar_ck(t))
-#define tr7_caaddr_ck(t)    tr7_car_ck(tr7_caddr_ck(t))
-#define tr7_cadaar_ck(t)    tr7_car_ck(tr7_cdaar_ck(t))
-#define tr7_cadadr_ck(t)    tr7_car_ck(tr7_cdadr_ck(t))
-#define tr7_caddar_ck(t)    tr7_car_ck(tr7_cddar_ck(t))
-#define tr7_cadddr_ck(t)    tr7_car_ck(tr7_cdddr_ck(t))
-#define tr7_cdaaar_ck(t)    tr7_cdr_ck(tr7_caaar_ck(t))
-#define tr7_cdaadr_ck(t)    tr7_cdr_ck(tr7_caadr_ck(t))
-#define tr7_cdadar_ck(t)    tr7_cdr_ck(tr7_cadar_ck(t))
-#define tr7_cdaddr_ck(t)    tr7_cdr_ck(tr7_caddr_ck(t))
-#define tr7_cddaar_ck(t)    tr7_cdr_ck(tr7_cdaar_ck(t))
-#define tr7_cddadr_ck(t)    tr7_cdr_ck(tr7_cdadr_ck(t))
-#define tr7_cdddar_ck(t)    tr7_cdr_ck(tr7_cddar_ck(t))
-#define tr7_cddddr_ck(t)    tr7_cdr_ck(tr7_cdddr_ck(t))
-
+extern tr7_t tr7_caaaar_or_void(tr7_t t);
+extern tr7_t tr7_caaadr_or_void(tr7_t t);
+extern tr7_t tr7_caadar_or_void(tr7_t t);
+extern tr7_t tr7_caaddr_or_void(tr7_t t);
+extern tr7_t tr7_cadaar_or_void(tr7_t t);
+extern tr7_t tr7_cadadr_or_void(tr7_t t);
+extern tr7_t tr7_caddar_or_void(tr7_t t);
+extern tr7_t tr7_cadddr_or_void(tr7_t t);
+extern tr7_t tr7_cdaaar_or_void(tr7_t t);
+extern tr7_t tr7_cdaadr_or_void(tr7_t t);
+extern tr7_t tr7_cdadar_or_void(tr7_t t);
+extern tr7_t tr7_cdaddr_or_void(tr7_t t);
+extern tr7_t tr7_cddaar_or_void(tr7_t t);
+extern tr7_t tr7_cddadr_or_void(tr7_t t);
+extern tr7_t tr7_cdddar_or_void(tr7_t t);
+extern tr7_t tr7_cddddr_or_void(tr7_t t);
 /*
 *****************************************************************************
 */
