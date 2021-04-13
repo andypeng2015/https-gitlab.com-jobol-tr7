@@ -129,6 +129,31 @@
     _OP_DEF(opexe_boolean, "not", 1, 1, TST_NONE, OP_NOT)
     _OP_DEF(opexe_boolean, "boolean=?", 1, INF_ARG, TST_NONE, OP_BOOLEQP)
 
+/*================= opexe char ====================*/
+    _OP_DEF(opexe_char, "char?", 1, 1, TST_ANY, OP_CHARP)
+    _OP_DEF(opexe_char, "char=?", 2, INF_ARG, TST_CHAR, OP_CHAREQP)
+    _OP_DEF(opexe_char, "char<?", 2, INF_ARG, TST_CHAR, OP_CHARLTP)
+    _OP_DEF(opexe_char, "char>?", 2, INF_ARG, TST_CHAR, OP_CHARGTP)
+    _OP_DEF(opexe_char, "char<=?", 2, INF_ARG, TST_CHAR, OP_CHARLEP)
+    _OP_DEF(opexe_char, "char>=?", 2, INF_ARG, TST_CHAR, OP_CHARGEP)
+    _OP_DEF(opexe_char, "char->integer", 1, 1, TST_CHAR, OP_CHAR2INT)
+    _OP_DEF(opexe_char, "integer->char", 1, 1, TST_NATURAL, OP_INT2CHAR)
+
+    _OP_DEF(opexe_char, "char-ci=?", 2, INF_ARG, TST_CHAR, OP_CHARCIEQP)
+    _OP_DEF(opexe_char, "char-ci<?", 2, INF_ARG, TST_CHAR, OP_CHARCILTP)
+    _OP_DEF(opexe_char, "char-ci>?", 2, INF_ARG, TST_CHAR, OP_CHARCIGTP)
+    _OP_DEF(opexe_char, "char-ci<=?", 2, INF_ARG, TST_CHAR, OP_CHARCILEP)
+    _OP_DEF(opexe_char, "char-ci>=?", 2, INF_ARG, TST_CHAR, OP_CHARCIGEP)
+    _OP_DEF(opexe_char, "char-alphabetic?", 1, 1, TST_CHAR, OP_CHARAP)
+    _OP_DEF(opexe_char, "char-numeric?", 1, 1, TST_CHAR, OP_CHARNP)
+    _OP_DEF(opexe_char, "char-whitespace?", 1, 1, TST_CHAR, OP_CHARWP)
+    _OP_DEF(opexe_char, "char-upper-case?", 1, 1, TST_CHAR, OP_CHARUP)
+    _OP_DEF(opexe_char, "char-lower-case?", 1, 1, TST_CHAR, OP_CHARLP)
+    _OP_DEF(opexe_char, "digit-value", 1, 1, TST_CHAR, OP_DIGVAL)
+    _OP_DEF(opexe_char, "char-upcase", 1, 1, TST_CHAR, OP_CHARUPCASE)
+    _OP_DEF(opexe_char, "char-downcase", 1, 1, TST_CHAR, OP_CHARDNCASE)
+    _OP_DEF(opexe_char, "char-foldcase", 1, 1, TST_CHAR, OP_CHARFOCASE)
+
 /*================= opexe 2 ====================*/
     _OP_DEF(opexe_2, "car", 1, 1, TST_PAIR, OP_CAR)
     _OP_DEF(opexe_2, "cdr", 1, 1, TST_PAIR, OP_CDR)
@@ -139,10 +164,6 @@
     _OP_DEF(opexe_2, "cons", 2, 2, TST_NONE, OP_CONS)
     _OP_DEF(opexe_2, "set-car!", 2, 2, TST_PAIR TST_ANY, OP_SETCAR)
     _OP_DEF(opexe_2, "set-cdr!", 2, 2, TST_PAIR TST_ANY, OP_SETCDR)
-    _OP_DEF(opexe_2, "char->integer", 1, 1, TST_CHAR, OP_CHAR2INT)
-    _OP_DEF(opexe_2, "integer->char", 1, 1, TST_NATURAL, OP_INT2CHAR)
-    _OP_DEF(opexe_2, "char-upcase", 1, 1, TST_CHAR, OP_CHARUPCASE)
-    _OP_DEF(opexe_2, "char-downcase", 1, 1, TST_CHAR, OP_CHARDNCASE)
     _OP_DEF(opexe_2, "symbol->string", 1, 1, TST_SYMBOL, OP_SYM2STR)
     _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
     _OP_DEF(opexe_2, "string->symbol", 1, 1, TST_STRING, OP_STR2SYM)
@@ -175,7 +196,6 @@
 /*================= opexe 3 ====================*/
     _OP_DEF(opexe_3, "eof-object", 0, 0, 0, OP_EOFOBJ)
 /* typing (see 3.2) */
-    _OP_DEF(opexe_3, "char?", 1, 1, TST_ANY, OP_CHARP)
     _OP_DEF(opexe_3, "eof-object?", 1, 1, TST_NONE, OP_EOFOBJP)
     _OP_DEF(opexe_3, "null?", 1, 1, TST_NONE, OP_NULLP)
     _OP_DEF(opexe_3, "pair?", 1, 1, TST_ANY, OP_PAIRP)
@@ -204,12 +224,6 @@
 
     _OP_DEF(opexe_3, "eq?", 2, 2, TST_ANY, OP_EQ)
     _OP_DEF(opexe_3, "eqv?", 2, 2, TST_ANY, OP_EQV)
-
-    _OP_DEF(opexe_3, "char-alphabetic?", 1, 1, TST_CHAR, OP_CHARAP)
-    _OP_DEF(opexe_3, "char-numeric?", 1, 1, TST_CHAR, OP_CHARNP)
-    _OP_DEF(opexe_3, "char-whitespace?", 1, 1, TST_CHAR, OP_CHARWP)
-    _OP_DEF(opexe_3, "char-upper-case?", 1, 1, TST_CHAR, OP_CHARUP)
-    _OP_DEF(opexe_3, "char-lower-case?", 1, 1, TST_CHAR, OP_CHARLP)
 
 /*================= opexe lazy ====================*/
     _KW_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)
