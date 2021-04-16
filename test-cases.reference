@@ -1,4 +1,4 @@
-gc...done: 9772 items were recovered (78176).
+gc...done: 9514 items were recovered (76112).
 #\alarm
  => #\alarm
 
@@ -162,7 +162,7 @@ gc...done: 561 items were recovered (4488).
 (member "B" '("a" "b" "c") string-ci=?)
  => ("b" "c")
 
-gc...done: 828 items were recovered (6624).
+gc...done: 711 items were recovered (5688).
 
 (memq 101 '(100 101 102))
  => (101 102)

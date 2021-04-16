@@ -507,7 +507,7 @@ radix
 (square 7)
 (square -1.1)
 
-;;;; section 6.3
+;;;; section 6.3 - booleans
 
 #t
 #f
@@ -530,6 +530,137 @@ radix
 (boolean=? #t #t #t)
 (boolean=? #f #f #t)
 
+;;;; section 6.6 - characters
+
+#\alarm
+#\x07
+#\backspace
+#\x08
+#\delete
+#\x7f
+#\escape
+#\x1b
+#\newline
+#\x0a
+#\null
+#\x00
+#\return
+#\x0d
+#\space
+#\x20
+#\tab
+#\x09
+
+#\a
+#\A
+#\(
+#\ 
+
+(char? #t)
+(char? #\a)
+
+(char=? #\z #\z #\z) 
+(char=? #\z #\Z #\z) 
+(char=? #\z #\z #\x) 
+
+(char>? #\z #\y #\x) 
+(char>? #\Z #\y #\x) 
+(char>? #\z #\y #\y #\x) 
+(char>? #\a #\b #\c) 
+(char>? #\a #\B #\c) 
+(char>? #\a #\b #\b #\c) 
+
+(char<? #\z #\y #\x) 
+(char<? #\Z #\y #\x) 
+(char<? #\z #\y #\y #\x) 
+(char<? #\a #\b #\c) 
+(char<? #\a #\B #\c) 
+(char<? #\a #\b #\b #\c) 
+
+(char>=? #\z #\y #\x) 
+(char>=? #\Z #\y #\x) 
+(char>=? #\z #\y #\y #\x) 
+(char>=? #\a #\b #\c) 
+(char>=? #\a #\B #\c) 
+(char>=? #\a #\b #\b #\c) 
+
+(char<=? #\z #\y #\x) 
+(char<=? #\Z #\y #\x) 
+(char<=? #\z #\y #\y #\x) 
+(char<=? #\a #\b #\c) 
+(char<=? #\a #\B #\c) 
+(char<=? #\a #\b #\b #\c) 
+
+(char-ci=? #\z #\z #\z) 
+(char-ci=? #\z #\Z #\z) 
+(char-ci=? #\z #\z #\x) 
+
+(char-ci>? #\z #\y #\x) 
+(char-ci>? #\Z #\y #\x) 
+(char-ci>? #\z #\y #\y #\x) 
+(char-ci>? #\a #\b #\c) 
+(char-ci>? #\a #\B #\c) 
+(char-ci>? #\a #\b #\b #\c) 
+
+(char-ci<? #\z #\y #\x) 
+(char-ci<? #\Z #\y #\x) 
+(char-ci<? #\z #\y #\y #\x) 
+(char-ci<? #\a #\b #\c) 
+(char-ci<? #\a #\B #\c) 
+(char-ci<? #\a #\b #\b #\c) 
+
+(char-ci>=? #\z #\y #\x) 
+(char-ci>=? #\Z #\y #\x) 
+(char-ci>=? #\z #\y #\y #\x) 
+(char-ci>=? #\a #\b #\c) 
+(char-ci>=? #\a #\B #\c) 
+(char-ci>=? #\a #\b #\b #\c) 
+
+(char-ci<=? #\z #\y #\x) 
+(char-ci<=? #\Z #\y #\x) 
+(char-ci<=? #\z #\y #\y #\x) 
+(char-ci<=? #\a #\b #\c) 
+(char-ci<=? #\a #\B #\c) 
+(char-ci<=? #\a #\b #\b #\c) 
+
+(char-alphabetic? #\a)
+(char-alphabetic? #\B)
+(char-alphabetic? #\5)
+(char-alphabetic? #\,)
+(char-alphabetic? #\tab)
+
+(char-numeric? #\a)
+(char-numeric? #\B)
+(char-numeric? #\5)
+(char-numeric? #\,)
+(char-numeric? #\tab)
+
+(char-whitespace? #\a)
+(char-whitespace? #\B)
+(char-whitespace? #\5)
+(char-whitespace? #\,)
+(char-whitespace? #\tab)
+
+(char-upper-case? #\a)
+(char-upper-case? #\B)
+(char-upper-case? #\5)
+(char-upper-case? #\,)
+(char-upper-case? #\tab)
+
+(char-lower-case? #\a)
+(char-lower-case? #\B)
+(char-lower-case? #\5)
+(char-lower-case? #\,)
+(char-lower-case? #\tab)
+
+(digit-value #\3)
+(digit-value #\e)
+
+(char->integer #\3)
+(char->integer #\e)
+
+(integer->char 51)
+(integer->char 101)
 
 ;;;; section 6.9
 
