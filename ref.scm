@@ -270,7 +270,7 @@ x
 (define (stream-filter p? s)
    (delay-force
       (if (null? (force s))
-         (delay ’())
+         (delay '())
          (let ((h (car (force s)))
                (t (cdr (force s))))
             (if (p? h)
@@ -529,6 +529,70 @@ radix
 (boolean=? #f #f #f)
 (boolean=? #t #t #t)
 (boolean=? #f #f #t)
+
+;;;; section 6.4 - pairs and lists
+
+(pair? '(a . b))
+(pair? '(a b c))
+(pair? '())
+(pair? '#(a b))
+
+(cons 'a '())
+(cons '(a) '(b c d))
+(cons "a" '(b c))
+(cons 'a 3)
+(cons '(a b) 'c)
+
+
+(car '(a b c))
+(car '((a) b c d))
+(car '(1 . 2))
+(car '())
+
+(cdr '((a) b c d))
+(cdr '(1 . 2))
+(cdr '())
+
+(list? '(a b c))
+(list? '())
+(list? '(a . b))
+(let ((x (list 'a)))
+   (set-cdr! x x)
+   (list? x))
+
+(make-list 2 3)
+
+(list 'a (+ 3 4) 'c)
+(list)
+
+(length '(a b c))
+(length '(a (b) (c d e)))
+(length '())
+
+(append '(x) '(y))
+(append '(a) '(b c d))
+(append '(a (b)) '((c)))
+(append '(a b) '(c . d))
+(append '() 'a)
+(let* ((a '(a b c))
+       (d '(d e f))
+       (u (append a d)))
+   (set-cdr! a 1)
+   (set-cdr! d 4)
+   u)
+
+(reverse '(a b c))
+(reverse '(a (b c) d (e (f))))
+
+(list-ref '(a b c d) 2)
+(list-ref '(a b c d)
+   (exact (round 1.8)))
+ 
+
+(let ((ls (list 'one 'two 'five!)))
+   (list-set! ls 2 'three)
+   ls)
+
 
 ;;;; section 6.6 - characters
 

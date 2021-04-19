@@ -207,14 +207,6 @@
                (cdrs (cdr unz)))
           (apply proc cars) (apply for-each (cons proc cdrs))))))
 
-(define (list-tail x k)
-    (if (zero? k)
-        x
-        (list-tail (cdr x) (- k 1))))
-
-(define (list-ref x k)
-    (car (list-tail x k)))
-
 (define (last-pair x)
     (if (pair? (cdr x))
         (last-pair (cdr x))

@@ -1887,7 +1887,7 @@ static tr7_t mk_port(tr7_scheme_t tsc, port * p)
 static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a)
 {
    tr7_port_t x = (tr7_port_t)a;
-   
+
    if ((x->port->kind & port_file) && x->port->rep.stdio.closeit) {
       port_close(tsc, tr7_from_cell(a), port_input | port_output);
    }
@@ -3147,7 +3147,7 @@ static int skip_block_comment(tr7_scheme_t tsc)
          return c;
       if (c == '|') {
          if (state != '#')
-            state = c;        
+            state = c;
          else {
             nest++;
             state = 0;
@@ -3155,7 +3155,7 @@ static int skip_block_comment(tr7_scheme_t tsc)
       }
       else if (c == '#') {
          if (state != '|')
-            state = c;        
+            state = c;
          else {
             if (0 == --nest)
                return c;
@@ -3215,7 +3215,7 @@ static int token(tr7_scheme_t tsc)
       return TOK_COMMA;
    case '#':
       c = inchar(tsc);
-      if (c == '(') 
+      if (c == '(')
          return TOK_VEC;
       if (c == 'u') {
          c = inchar(tsc);
@@ -5886,58 +5886,6 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x;
 
    switch (op) {
-   case OP_CAR:                /* car */
-      return s_return_single(tsc, tr7_caar(tsc->args));
-
-   case OP_CDR:                /* cdr */
-      return s_return_single(tsc, tr7_cdar(tsc->args));
-
-   case OP_CAAR:                /* caar */
-      x = tr7_caar(tsc->args);
-      if (!tr7_is_pair(x))
-         return Error_0(tsc, "caar: first car isn't a pair");
-      return s_return_single(tsc, tr7_car(x));
-
-   case OP_CADR:                /* cadr */
-      x = tr7_cdar(tsc->args);
-      if (!tr7_is_pair(x))
-         return Error_0(tsc, "cadr: first cdr isn't a pair");
-      return s_return_single(tsc, tr7_car(x));
-
-   case OP_CDAR:                /* cdar */
-      x = tr7_caar(tsc->args);
-      if (!tr7_is_pair(x))
-         return Error_0(tsc, "cdar: first car isn't a pair");
-      return s_return_single(tsc, tr7_cdr(x));
-
-   case OP_CDDR:                /* cddr */
-      x = tr7_cdar(tsc->args);
-      if (!tr7_is_pair(x))
-         return Error_0(tsc, "cddr: first cdr isn't a pair");
-      return s_return_single(tsc, tr7_cdr(x));
-
-   case OP_CONS:               /* cons */
-      tr7_cdr(tsc->args) = tr7_cadr(tsc->args);
-      return s_return_single(tsc, tsc->args);
-
-   case OP_SETCAR:             /* set-car! */
-      if (!is_immutable(tr7_car(tsc->args))) {
-         tr7_caar(tsc->args) = tr7_cadr(tsc->args);
-         return s_return_single(tsc, tr7_car(tsc->args));
-      }
-      else {
-         return Error_0(tsc, "set-car!: unable to alter immutable pair");
-      }
-
-   case OP_SETCDR:             /* set-cdr! */
-      if (!is_immutable(tr7_car(tsc->args))) {
-         tr7_cdar(tsc->args) = tr7_cadr(tsc->args);
-         return s_return_single(tsc, tr7_car(tsc->args));
-      }
-      else {
-         return Error_0(tsc, "set-cdr!: unable to alter immutable pair");
-      }
-
    case OP_STR2SYM:            /* string->symbol */
       return s_return_single(tsc, get_symbol(tsc, strvalue(tr7_car(tsc->args)), 1));
 
@@ -6368,6 +6316,144 @@ static int opexe_boolean(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t v, x;
+   tr7_int_t n;
+
+   switch (op) {
+   case OP_PAIRP:              /* pair? */
+      return s_retbool(tsc, tr7_is_pair(tr7_car(tsc->args)));
+
+   case OP_CONS:               /* cons */
+      tr7_cdr(tsc->args) = tr7_cadr(tsc->args);
+      return s_return_single(tsc, tsc->args);
+
+   case OP_CAR:                /* car */
+      return s_return_single(tsc, tr7_caar(tsc->args));
+
+   case OP_CDR:                /* cdr */
+      return s_return_single(tsc, tr7_cdar(tsc->args));
+
+   case OP_SETCAR:             /* set-car! */
+      if (is_immutable(tr7_car(tsc->args)))
+         return Error_0(tsc, "set-car!: unable to alter immutable pair");
+      tr7_caar(tsc->args) = tr7_cadr(tsc->args);
+      return s_return_single(tsc, tr7_car(tsc->args));
+
+   case OP_SETCDR:             /* set-cdr! */
+      if (is_immutable(tr7_car(tsc->args)))
+         return Error_0(tsc, "set-cdr!: unable to alter immutable pair");
+      tr7_cdar(tsc->args) = tr7_cadr(tsc->args);
+      return s_return_single(tsc, tr7_car(tsc->args));
+
+   case OP_CAAR:                /* caar */
+      x = tr7_caar(tsc->args);
+      if (!tr7_is_pair(x))
+         return Error_0(tsc, "caar: first car isn't a pair");
+      return s_return_single(tsc, tr7_car(x));
+
+   case OP_CADR:                /* cadr */
+      x = tr7_cdar(tsc->args);
+      if (!tr7_is_pair(x))
+         return Error_0(tsc, "cadr: first cdr isn't a pair");
+      return s_return_single(tsc, tr7_car(x));
+
+   case OP_CDAR:                /* cdar */
+      x = tr7_caar(tsc->args);
+      if (!tr7_is_pair(x))
+         return Error_0(tsc, "cdar: first car isn't a pair");
+      return s_return_single(tsc, tr7_cdr(x));
+
+   case OP_CDDR:                /* cddr */
+      x = tr7_cdar(tsc->args);
+      if (!tr7_is_pair(x))
+         return Error_0(tsc, "cddr: first cdr isn't a pair");
+      return s_return_single(tsc, tr7_cdr(x));
+
+   case OP_NULLP:              /* null? */
+      return s_retbool(tsc, tr7_is_NIL(tr7_car(tsc->args)));
+
+   case OP_LISTP:              /* list? */
+      return s_retbool(tsc, list_length(tr7_car(tsc->args)) >= 0);
+
+   case OP_MKLIST:             /* make-list */
+      x = tsc->args;
+      n = tr7_to_int(tr7_car(x));
+      x = tr7_cdr(x);
+      x = tr7_is_pair(x) ? tr7_car(x) : tr7_NIL;
+      for (v = tr7_NIL ; n > 0 ; n--)
+         v = tr7_cons(tsc, x, v);
+      return s_return_single(tsc, v);
+
+   case OP_LIST:               /* list */
+      return s_return_single(tsc, tsc->args);
+
+   case OP_LIST_LENGTH:        /* length */
+      n = (tr7_int_t)list_length(tr7_car(tsc->args));
+      if (n < 0)
+         return Error_1(tsc, "length: not a list:", tr7_car(tsc->args));
+      return s_return_single(tsc, mk_integer(tsc, n));
+
+   case OP_APPEND:             /* append */
+      v = tr7_NIL;
+      x = tsc->args;
+      if (tr7eq(x, v))
+         return s_return_single(tsc, v);
+
+      /* tr7_cdr() in the while condition is not a typo. If tr7_car() */
+      /* is used (append '() 'a) will return the wrong result. */
+      while (!tr7_is_NIL(tr7_cdr(x))) {
+         v = revappend(tsc, v, tr7_car(x));
+         if (tr7eq(v, tr7_FALSE))
+            return Error_0(tsc, "non-list argument to append");
+         x = tr7_cdr(x);
+      }
+      return s_return_single(tsc, reverse_in_place(tr7_car(x), v)); /* TODO: avoid reversing */
+
+   case OP_REVERSE:            /* reverse */
+      return s_return_single(tsc, reverse(tsc, tr7_car(tsc->args)));
+
+   case OP_LISTTAIL:           /* list-tail */
+      x = tsc->args;
+      v = tr7_car(x);
+      for (n = tr7_to_int(tr7_cadr(x)) ; n > 0 ; n--, v = tr7_cdr(v))
+         if (!tr7_is_pair(v))
+            return Error_0(tsc, "invalid list-tail arguments");
+      return s_return_single(tsc, v);
+
+   case OP_LISTREF:           /* list-ref */
+      x = tsc->args;
+      v = tr7_car(x);
+      for (n = tr7_to_int(tr7_cadr(x)) ; n > 0 ; n--, v = tr7_cdr(v))
+         if (!tr7_is_pair(v))
+            return Error_0(tsc, "invalid list-ref arguments");
+      if (!tr7_is_pair(v))
+         return Error_0(tsc, "invalid list-ref arguments");
+      return s_return_single(tsc, tr7_car(v));
+
+   case OP_LISTSET:           /* list-set! */
+      x = tsc->args;
+      v = tr7_car(x);
+      x = tr7_cdr(x);
+      for (n = tr7_to_int(tr7_car(x)) ; n > 0 ; n--, v = tr7_cdr(v))
+         if (!tr7_is_pair(v))
+            return Error_0(tsc, "invalid list-set! arguments");
+      if (!tr7_is_pair(v))
+         return Error_0(tsc, "invalid list-set! arguments");
+      tr7_car(v) = tr7_cadr(x);
+      return s_return_void(tsc);
+
+   case OP_ASSQ:               /* assq */
+      x = tsc->args;
+      return s_return_single(tsc, tr7_assq(tr7_car(x), tr7_cadr(x)));
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
 static int opexe_char(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    int c, oc;
@@ -6536,10 +6622,6 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, tr7_EOF);
    case OP_EOFOBJP:            /* eof-object? */
       return s_retbool(tsc, tr7_is_EOF(tr7_car(tsc->args)));
-   case OP_NULLP:              /* null? */
-      return s_retbool(tsc, tr7_is_NIL(tr7_car(tsc->args)));
-   case OP_PAIRP:              /* pair? */
-      return s_retbool(tsc, tr7_is_pair(tr7_car(tsc->args)));
    case OP_PORTP:              /* port? */
       return s_retbool(tsc, tr7_is_port(tr7_car(tsc->args)));
    case OP_PROCP:              /* procedure? */
@@ -6578,8 +6660,6 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, tr7_is_inport(tr7_car(tsc->args)));
    case OP_OUTPORTP:           /* output-port? */
       return s_retbool(tsc, tr7_is_outport(tr7_car(tsc->args)));
-   case OP_LISTP:              /* list? */
-      return s_retbool(tsc, list_length(tr7_car(tsc->args)) >= 0);
    case OP_ENVP:               /* environment? */
       return s_retbool(tsc, tr7_is_environment(tr7_car(tsc->args)));
 
@@ -6656,30 +6736,8 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN EVAL!!!!*/
 
-   case OP_REVERSE:            /* reverse */
-      return s_return_single(tsc, reverse(tsc, tr7_car(tsc->args)));
-
    case OP_LIST_STAR:          /* list* */
       return s_return_single(tsc, list_star(tsc, tsc->args));
-
-   case OP_APPEND:             /* append */
-      x = tr7_NIL;
-      y = tsc->args;
-      if (tr7eq(y, x)) {
-         return s_return_single(tsc, x);
-      }
-
-      /* tr7_cdr() in the while condition is not a typo. If tr7_car() */
-      /* is used (append '() 'a) will return the wrong result. */
-      while (!tr7_is_NIL(tr7_cdr(y))) {
-         x = revappend(tsc, x, tr7_car(y));
-         y = tr7_cdr(y);
-         if (tr7eq(x, tr7_FALSE)) {
-            return Error_0(tsc, "non-list argument to append");
-         }
-      }
-
-      return s_return_single(tsc, reverse_in_place(tr7_car(y), x));
 
    case OP_QUIT:               /* quit */
       if (tr7_is_pair(tsc->args)) {
@@ -7020,22 +7078,9 @@ lparen:
 
 static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y;
-   tr7_int_t v;
+   tr7_t x;
 
    switch (op) {
-   case OP_LIST_LENGTH:        /* length *//* a.k */
-      v = (tr7_int_t)list_length(tr7_car(tsc->args));
-      if (v < 0) {
-         return Error_1(tsc, "length: not a list:", tr7_car(tsc->args));
-      }
-      return s_return_single(tsc, mk_integer(tsc, v));
-
-   case OP_ASSQ:               /* assq *//* a.k */
-      x = tr7_car(tsc->args);
-      y = tr7_cadr(tsc->args);
-      return s_return_single(tsc, tr7_assq(x, y));
-
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
       x = tr7_car(tsc->args);
       if (tr7_is_closure(x) || tr7_is_macro(x))

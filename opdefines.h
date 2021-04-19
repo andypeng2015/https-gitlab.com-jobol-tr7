@@ -129,6 +129,32 @@
     _OP_DEF(opexe_boolean, "not", 1, 1, TST_NONE, OP_NOT)
     _OP_DEF(opexe_boolean, "boolean=?", 1, INF_ARG, TST_NONE, OP_BOOLEQP)
 
+/*================= opexe pair and list ====================*/
+    _OP_DEF(opexe_pair_list, "pair?", 1, 1, TST_ANY, OP_PAIRP)
+    _OP_DEF(opexe_pair_list, "cons", 2, 2, TST_NONE, OP_CONS)
+    _OP_DEF(opexe_pair_list, "car", 1, 1, TST_PAIR, OP_CAR)
+    _OP_DEF(opexe_pair_list, "cdr", 1, 1, TST_PAIR, OP_CDR)
+    _OP_DEF(opexe_pair_list, "set-car!", 2, 2, TST_PAIR TST_ANY, OP_SETCAR)
+    _OP_DEF(opexe_pair_list, "set-cdr!", 2, 2, TST_PAIR TST_ANY, OP_SETCDR)
+    _OP_DEF(opexe_pair_list, "caar", 1, 1, TST_PAIR, OP_CAAR)
+    _OP_DEF(opexe_pair_list, "cadr", 1, 1, TST_PAIR, OP_CADR)
+    _OP_DEF(opexe_pair_list, "cdar", 1, 1, TST_PAIR, OP_CDAR)
+    _OP_DEF(opexe_pair_list, "cddr", 1, 1, TST_PAIR, OP_CDDR)
+    _OP_DEF(opexe_pair_list, "null?", 1, 1, TST_NONE, OP_NULLP)
+    _OP_DEF(opexe_pair_list, "list?", 1, 1, TST_ANY, OP_LISTP)
+    _OP_DEF(opexe_pair_list, "make-list", 1, 2, TST_NATURAL TST_ANY, OP_MKLIST)
+    _OP_DEF(opexe_pair_list, "list", 0, INF_ARG, TST_ANY, OP_LIST)
+    _OP_DEF(opexe_pair_list, "length", 1, 1, TST_LIST, OP_LIST_LENGTH)
+    _OP_DEF(opexe_pair_list, "append", 0, INF_ARG, TST_NONE, OP_APPEND)
+    _OP_DEF(opexe_pair_list, "reverse", 1, 1, TST_LIST, OP_REVERSE)
+    _OP_DEF(opexe_pair_list, "list-tail", 2, 2, TST_LIST TST_NATURAL, OP_LISTTAIL)
+    _OP_DEF(opexe_pair_list, "list-ref", 2, 2, TST_LIST TST_NATURAL, OP_LISTREF)
+    _OP_DEF(opexe_pair_list, "list-set!", 3, 3, TST_LIST TST_NATURAL TST_ANY, OP_LISTSET)
+    _OP_DEF(opexe_pair_list, "assq", 2, 2, TST_ANY TST_LIST, OP_ASSQ)
+/*TODO memq, memv member, assv, assoc, list-copy */
+
+/*================= opexe symbol ====================*/
+
 /*================= opexe char ====================*/
     _OP_DEF(opexe_char, "char?", 1, 1, TST_ANY, OP_CHARP)
     _OP_DEF(opexe_char, "char=?", 2, INF_ARG, TST_CHAR, OP_CHAREQP)
@@ -154,16 +180,10 @@
     _OP_DEF(opexe_char, "char-downcase", 1, 1, TST_CHAR, OP_CHARDNCASE)
     _OP_DEF(opexe_char, "char-foldcase", 1, 1, TST_CHAR, OP_CHARFOCASE)
 
+/*================= opexe string ====================*/
+/*================= opexe vector ====================*/
+
 /*================= opexe 2 ====================*/
-    _OP_DEF(opexe_2, "car", 1, 1, TST_PAIR, OP_CAR)
-    _OP_DEF(opexe_2, "cdr", 1, 1, TST_PAIR, OP_CDR)
-    _OP_DEF(opexe_2, "caar", 1, 1, TST_PAIR, OP_CAAR)
-    _OP_DEF(opexe_2, "cadr", 1, 1, TST_PAIR, OP_CADR)
-    _OP_DEF(opexe_2, "cdar", 1, 1, TST_PAIR, OP_CDAR)
-    _OP_DEF(opexe_2, "cddr", 1, 1, TST_PAIR, OP_CDDR)
-    _OP_DEF(opexe_2, "cons", 2, 2, TST_NONE, OP_CONS)
-    _OP_DEF(opexe_2, "set-car!", 2, 2, TST_PAIR TST_ANY, OP_SETCAR)
-    _OP_DEF(opexe_2, "set-cdr!", 2, 2, TST_PAIR TST_ANY, OP_SETCDR)
     _OP_DEF(opexe_2, "symbol->string", 1, 1, TST_SYMBOL, OP_SYM2STR)
     _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
     _OP_DEF(opexe_2, "string->symbol", 1, 1, TST_STRING, OP_STR2SYM)
@@ -197,8 +217,6 @@
     _OP_DEF(opexe_3, "eof-object", 0, 0, 0, OP_EOFOBJ)
 /* typing (see 3.2) */
     _OP_DEF(opexe_3, "eof-object?", 1, 1, TST_NONE, OP_EOFOBJP)
-    _OP_DEF(opexe_3, "null?", 1, 1, TST_NONE, OP_NULLP)
-    _OP_DEF(opexe_3, "pair?", 1, 1, TST_ANY, OP_PAIRP)
     _OP_DEF(opexe_3, "port?", 1, 1, TST_ANY, OP_PORTP)
     _OP_DEF(opexe_3, "procedure?", 1, 1, TST_ANY, OP_PROCP)
     _OP_DEF(opexe_3, "string?", 1, 1, TST_ANY, OP_STRINGP)
@@ -219,7 +237,6 @@
 
     _OP_DEF(opexe_3, "input-port?", 1, 1, TST_ANY, OP_INPORTP)
     _OP_DEF(opexe_3, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)
-    _OP_DEF(opexe_3, "list?", 1, 1, TST_ANY, OP_LISTP)
     _OP_DEF(opexe_3, "environment?", 1, 1, TST_ANY, OP_ENVP)
 
     _OP_DEF(opexe_3, "eq?", 2, 2, TST_ANY, OP_EQ)
@@ -240,9 +257,7 @@
     _OP_DEF(opexe_4, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
     _OP_DEF(opexe_4, "newline", 0, 1, TST_OUTPORT, OP_NEWLINE)
     _OP_DEF(opexe_4, "error", 1, INF_ARG, TST_STRING TST_ANY, OP_ERR0)
-    _OP_DEF(opexe_4, "reverse", 1, 1, TST_LIST, OP_REVERSE)
     _OP_DEF(opexe_4, "list*", 1, INF_ARG, TST_NONE, OP_LIST_STAR)
-    _OP_DEF(opexe_4, "append", 0, INF_ARG, TST_NONE, OP_APPEND)
     _OP_DEF(opexe_4, "quit", 0, 1, TST_NUMBER, OP_QUIT)
     _OP_DEF(opexe_4, "gc", 0, 0, 0, OP_GC)
     _OP_DEF(opexe_4, "gc-verbose", 0, 1, TST_NONE, OP_GCVERB)
@@ -261,7 +276,7 @@
     _OP_DEF(opexe_4, "close-output-port", 1, 1, TST_OUTPORT, OP_CLOSE_OUTPORT)
     _OP_DEF(opexe_4, "interaction-environment", 0, 0, 0, OP_INT_ENV)
     _OP_DEF(opexe_4, "current-environment", 0, 0, 0, OP_CURR_ENV)
-/*================= opexe 4 ====================*/
+/*================= opexe 5 ====================*/
     _OP_DEF(opexe_5, "read", 0, 1, TST_INPORT, OP_READ)
     _OP_DEF(opexe_5, "read-char", 0, 1, TST_INPORT, OP_READ_CHAR)
     _OP_DEF(opexe_5, "peek-char", 0, 1, TST_INPORT, OP_PEEK_CHAR)
@@ -279,9 +294,7 @@
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDVEC)
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDVEC_U8)
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDQQUOTEVEC_U8)
-/*================= opexe 4 ====================*/
-    _OP_DEF(opexe_6, "length", 1, 1, TST_LIST, OP_LIST_LENGTH)
-    _OP_DEF(opexe_6, "assq", 2, 2, TST_NONE, OP_ASSQ)
+/*================= opexe 6 ====================*/
     _OP_DEF(opexe_6, "get-closure-code", 1, 1, TST_NONE, OP_GET_CLOSURE)
     _OP_DEF(opexe_6, "closure?", 1, 1, TST_NONE, OP_CLOSUREP)
     _OP_DEF(opexe_6, "macro?", 1, 1, TST_NONE, OP_MACROP)

@@ -245,6 +245,45 @@ tr7> #f
 tr7> #t
 tr7> #t
 tr7> #f
+tr7> #t
+tr7> #t
+tr7> #f
+tr7> #f
+tr7> (a)
+tr7> ((a) b c d)
+tr7> ("a" b c)
+tr7> (a . 3)
+tr7> ((a b) . c)
+tr7> a
+tr7> (a)
+tr7> 1
+Error: car: argument 1 must be: pair
+tr7> 
+tr7> (b c d)
+tr7> 2
+Error: cdr: argument 1 must be: pair
+tr7> 
+tr7> #t
+tr7> #t
+tr7> #f
+tr7> #f
+tr7> (3 3)
+tr7> (a 7 c)
+tr7> ()
+tr7> 3
+tr7> 3
+tr7> 0
+tr7> (x y)
+tr7> (a b c d)
+tr7> (a (b) (c))
+tr7> (a b c . d)
+tr7> a
+tr7> (a b c d . 4)
+tr7> (c b a)
+tr7> ((e (f)) d (b c) a)
+tr7> c
+tr7> c
+tr7> (one two three)
 tr7> #\alarm
 tr7> #\alarm
 tr7> #\backspace
