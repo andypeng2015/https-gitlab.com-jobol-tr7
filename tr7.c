@@ -1115,7 +1115,7 @@ tr7_t tr7_cddddr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdddr_or_void(t))
    not even a pair: -2
    dotted list: -2 minus length before dot
 */
-int list_length(tr7_t a)
+int tr7_list_length(tr7_t a)
 {
    int i = 0;
    tr7_t slow, fast;
@@ -1132,7 +1132,7 @@ int list_length(tr7_t a)
          /* Safe because we would have already returned if `fast'
             encountered a non-pair. */
          slow = tr7_cdr(slow);
-         if (tr7eq(fast,slow)) {
+         if (tr7eq(fast, slow)) {
             /* the fast tr7_t has looped back around and caught up
                with the slow tr7_t, hence the structure is circular,
                not of finite length, and therefore not a list */
@@ -1140,11 +1140,6 @@ int list_length(tr7_t a)
          }
       }
    }
-}
-
-static int is_list(tr7_t a)
-{
-   return list_length(a) >= 0;
 }
 
 /*Get 'count' pairs of the 'list' in 'pairs' and return the found count */
@@ -1747,7 +1742,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    constr_flds = tr7_cdr(constructor);
 
    /* check length */
-   field_count = list_length(field_descs);
+   field_count = tr7_list_length(field_descs);
    if (field_count < 0)
       goto end;
 
@@ -1762,7 +1757,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
       goto end;
 
    /* create the constructor */
-   order = 1 + list_length(tsc->types);
+   order = 1 + tr7_list_length(tsc->types);
    tid = typeofid(mk_typeid(order, field_count));       /* tid is the type */
    type_record = cons3(tsc, tid, type_name, constr_flds); /* triplet (tid name fields...) */
    tsc->types = tr7_cons(tsc, type_record, tsc->types);
@@ -5342,7 +5337,7 @@ case_found:
 
    case OP_TYPCON:             /* record-type (constructor TYPE VALUES...) */
       x = tsc->args;
-      if (!tr7_is_pair(x) || (y = tr7_car(x), z = tr7_cdr(x), typelength(y) != list_length(z))) {
+      if (!tr7_is_pair(x) || (y = tr7_car(x), z = tr7_cdr(x), typelength(y) != tr7_list_length(z))) {
          return Error_0(tsc, "error type constructor");
       }
       x = mk_record(tsc, y, z);
@@ -5981,12 +5976,9 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          int index;
 
          str = strvalue(tr7_car(tsc->args));
-
          index = ivalue(tr7_cadr(tsc->args));
-
-         if (index >= strlength(tr7_car(tsc->args))) {
+         if (index >= strlength(tr7_car(tsc->args)))
             return Error_1(tsc, "string-ref: out of bounds:", tr7_cadr(tsc->args));
-         }
 
          return s_return_single(tsc, tr7_from_char(((unsigned char *) str)[index]));
       }
@@ -6065,7 +6057,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_VECTOR:{            /* vector */
          int i;
          tr7_t vec;
-         int len = list_length(tsc->args);
+         int len = tr7_list_length(tsc->args);
          if (len < 0) {
             return Error_1(tsc, "vector: not a proper list:", tsc->args);
          }
@@ -6146,7 +6138,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, tr7_is_bytevector(tr7_car(tsc->args)));
 
    case OP_BYTEVECTOR:         /* bytevector */
-      listlen = list_length(tsc->args);
+      listlen = tr7_list_length(tsc->args);
       if (listlen < 0)
          return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
       bvto = tr7_make_bytevector(tsc, listlen, 256);
@@ -6375,7 +6367,7 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, tr7_is_NIL(tr7_car(tsc->args)));
 
    case OP_LISTP:              /* list? */
-      return s_retbool(tsc, list_length(tr7_car(tsc->args)) >= 0);
+      return s_retbool(tsc, tr7_list_length(tr7_car(tsc->args)) >= 0);
 
    case OP_MKLIST:             /* make-list */
       x = tsc->args;
@@ -6390,7 +6382,7 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, tsc->args);
 
    case OP_LIST_LENGTH:        /* length */
-      n = (tr7_int_t)list_length(tr7_car(tsc->args));
+      n = (tr7_int_t)tr7_list_length(tr7_car(tsc->args));
       if (n < 0)
          return Error_1(tsc, "length: not a list:", tr7_car(tsc->args));
       return s_return_single(tsc, mk_integer(tsc, n));
@@ -7297,7 +7289,7 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
 #endif
       if (pcd->function) {      /* if built-in function, check arguments */
          arglist = tsc->args;
-         n = list_length(arglist);
+         n = tr7_list_length(arglist);
          /* Check number of arguments */
          if (n < pcd->min_arity) {
             snprintf(msg, STRBUFFSIZE, "%s: needs%s %d argument(s)", pcd->name, pcd->min_arity == pcd->max_arity ? "" : " at least", pcd->min_arity);
