@@ -176,12 +176,12 @@ struct tr7_buffer {
    char *value;
 };
 
-#define tr7_to_buffer(t)     ((tr7_buffer_t)tr7_to_cell(t))
-#define tr7_buffer_length(b) ((tr7_uint_t)tr7_head_uvalue((b)->head))
+#define tr7_to_buffer(t)        ((tr7_buffer_t)tr7_to_cell(t))
+#define tr7_buffer_length(b)    ((tr7_uint_t)tr7_head_uvalue((b)->head))
 
-#define tr7_is_string(t)     tr7_is_cell_kind((t), TR7_HEAD_KIND_STRING)
-#define tr7_to_string(t)     tr7_to_buffer(t)
-#define tr7_string_value(t)  (tr7_to_string(t)->value)
+#define tr7_is_string(t)        tr7_is_cell_kind((t), TR7_HEAD_KIND_STRING)
+#define tr7_to_string(t)        tr7_to_buffer(t)
+#define tr7_string_value(t)     (tr7_to_string(t)->value)
 
 #define tr7_is_bytevector(t)    tr7_is_cell_kind((t), TR7_HEAD_KIND_BYTEVECTOR)
 #define tr7_to_bytevector(t)    tr7_to_buffer(t)
