@@ -496,8 +496,6 @@ struct tr7_scheme {
    int tok;
    int print_flag;
 
-   void *ext_data;           /* For the benefit of foreign functions */
-
    void *dump_base;          /* tr7_t to base of allocated dump stack */
    int dump_size;            /* number of frames allocated for dump stack */
 };

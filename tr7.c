@@ -7565,11 +7565,6 @@ void tr7_set_error_port_string(tr7_scheme_t tsc, char *start, char *past_the_end
    tsc->errport = port_from_string(tsc, start, past_the_end, port_output);
 }
 
-void scheme_set_external_data(tr7_scheme_t tsc, void *p)
-{
-   tsc->ext_data = p;
-}
-
 void scheme_load_file(tr7_scheme_t tsc, FILE * fin)
 {
    scheme_load_named_file(tsc, fin, 0);
@@ -7617,6 +7612,7 @@ void scheme_load_string(tr7_scheme_t tsc, const char *cmd)
    tsc->loadport = mk_port(tsc, tsc->load_stack);
    tsc->retcode = 0;
    tsc->interactive_repl = 0;
+
    tsc->inport = tsc->loadport;
    tsc->args = mk_integer(tsc, tsc->file_i);
    Eval_Cycle(tsc, OP_T0LVL);
@@ -7742,7 +7738,7 @@ int main(int argc, char **argv)
 {
 #endif
    struct tr7_scheme tsc;
-   FILE *fin;
+   FILE *fin = 0;
    char *file_name = InitFile;
    int retcode;
    int isfile = 1;

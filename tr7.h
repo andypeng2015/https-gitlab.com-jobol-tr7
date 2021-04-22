@@ -513,7 +513,6 @@ TR7_EXPORT void scheme_load_string(tr7_scheme_t tsc, const char *cmd);
 TR7_EXPORT tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname);
 TR7_EXPORT tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args);
 TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
-TR7_EXPORT void scheme_set_external_data(tr7_scheme_t tsc, void *p);
 TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
 
 extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
