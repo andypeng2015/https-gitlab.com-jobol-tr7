@@ -516,6 +516,9 @@ TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
 TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
 
 extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
+
+
+
 extern tr7_t mk_integer(tr7_scheme_t tsc, long num);
 extern tr7_t mk_double(tr7_scheme_t tsc, double num);
 extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy);
@@ -526,8 +529,12 @@ extern tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill);
 extern tr7_t mk_character(int c);
 extern tr7_t mk_foreign_func(tr7_scheme_t tsc, foreign_func f);
 extern void putstr(tr7_scheme_t tsc, const char *s);
-extern int eqv(tr7_t a, tr7_t b);
+
 extern int tr7_list_length(tr7_t a);
+
+extern int tr7_eq(tr7_t a, tr7_t b);
+extern int tr7_eqv(tr7_t a, tr7_t b);
+extern int tr7_equal(tr7_t a, tr7_t b);
 
 
 extern int tr7_is_proc(tr7_t t);

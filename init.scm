@@ -216,15 +216,6 @@
 
 (define (tail stream) (force (cdr stream)))
 
-(define (vector-equal? x y)
-     (and (vector? x) (vector? y) (= (vector-length x) (vector-length y))
-          (let ((n (vector-length x)))
-               (let loop ((i 0))
-                    (if (= i n)
-                         #t
-                         (and (equal? (vector-ref x i) (vector-ref y i))
-                              (loop (+ 1 i))))))))
-
 (define (list->vector x)
      (apply vector x))
 
@@ -408,26 +399,6 @@
          outer-env)))
 
 (define call/cc call-with-current-continuation)
-
-
-;;;;; atom? and equal? written by a.k
-
-;;;; atom?
-(define (atom? x)
-  (not (pair? x)))
-
-;;;;    equal?
-(define (equal? x y)
-     (cond
-          ((pair? x)
-               (and (pair? y)
-                    (equal? (car x) (car y))
-                    (equal? (cdr x) (cdr y))))
-          ((vector? x)
-               (and (vector? y) (vector-equal? x y)))
-          ((string? x)
-               (and (string? y) (string=? x y)))
-          (else (eqv? x y))))
 
 ;;;; (do ((var init inc) ...) (endtest result ...) body ...)
 ;;

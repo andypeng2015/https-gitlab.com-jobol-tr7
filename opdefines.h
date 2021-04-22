@@ -83,6 +83,11 @@
     _OP_DEF(opexe_0, "call-with-values", 2, 2, TST_ANY, OP_CALLVALS0)
     _OP_DEF(opexe_0, 0, 0, 0, 0, OP_CALLVALS1)
 
+/*================= opexe equivalence ====================*/
+    _OP_DEF(opexe_eq, "eq?", 2, 2, TST_ANY, OP_EQ)
+    _OP_DEF(opexe_eq, "eqv?", 2, 2, TST_ANY, OP_EQV)
+    _OP_DEF(opexe_eq, "equal?", 2, 2, TST_ANY, OP_EQUAL)
+
 /*================= opexe number ====================*/
     _OP_DEF(opexe_number, "+", 0, INF_ARG, TST_NUMBER, OP_ADD)
     _OP_DEF(opexe_number, "-", 1, INF_ARG, TST_NUMBER, OP_SUB)
@@ -239,8 +244,6 @@
     _OP_DEF(opexe_3, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)
     _OP_DEF(opexe_3, "environment?", 1, 1, TST_ANY, OP_ENVP)
 
-    _OP_DEF(opexe_3, "eq?", 2, 2, TST_ANY, OP_EQ)
-    _OP_DEF(opexe_3, "eqv?", 2, 2, TST_ANY, OP_EQV)
 
 /*================= opexe lazy ====================*/
     _KW_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)

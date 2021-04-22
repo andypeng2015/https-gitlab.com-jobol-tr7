@@ -405,6 +405,78 @@ radix
    (set-kar! k 3)
    (kar k))
 
+;;;; section 6.1 - equivalence predicates
+
+(eqv? 'a 'a)
+(eqv? 'a 'b)
+(eqv? 2 2)
+; TODO: (eqv? 2 2.0)
+(eqv? '() '())
+(eqv? 100000000 100000000)
+(eqv? 0.0 +nan.0)
+(eqv? (cons 1 2) (cons 1 2))
+(eqv? (lambda () 1)  (lambda () 2))
+(let ((p (lambda (x) x))) (eqv? p p))
+(eqv? #f '())
+
+(eqv? "" "")
+(eqv? '#() '#())
+(eqv? (lambda (x) x)
+   (lambda (x) x))
+(eqv? (lambda (x) x)
+   (lambda (y) y))
+; TODO: (eqv? 1.0e0 1.0f0)
+(eqv? +nan.0 +nan.0)
+
+(define gen-counter
+   (lambda ()
+      (let ((n 0))
+         (lambda () (set! n (+ n 1)) n))))
+
+(let ((g (gen-counter))) (eqv? g g))
+(eqv? (gen-counter) (gen-counter))
+
+(define gen-loser
+   (lambda ()
+      (let ((n 0))
+         (lambda () (set! n (+ n 1)) 27))))
+
+(let ((g (gen-loser))) (eqv? g g))
+(eqv? (gen-loser) (gen-loser))
+
+(letrec ((f (lambda () (if (eqv? f g) 'f 'both)))
+         (g (lambda () (if (eqv? f g) 'g 'both))))
+      (eqv? f g))
+
+(eqv? '(a) '(a))
+(eqv? "a" "a")
+(eqv? '(b) (cdr '(a b)))
+(let ((x '(a))) (eqv? x x))
+
+(eq?  'a 'a)
+(eq?  '(a) '(a))
+(eq?  (list 'a) (list 'a))
+(eq?  "a" "a")
+(eq?  "" "")
+(eq?  '() '())
+(eq?  2 2)
+(eq?  #\A #\A)
+(eq?  car car)
+(let ((n (+ 2 3))) (eq? n n))
+(let ((x '(a))) (eq? x x))
+(let ((x '#())) (eq? x x))
+(let ((p (lambda (x) x))) (eq? p p))
+
+(equal? 'a 'a)
+(equal? '(a) '(a))
+(equal? '(a (b) c) '(a (b) c))
+(equal? "abc" "abc")
+(equal? 2 2)
+(equal? (make-vector 5 'a) (make-vector 5 'a))
+; TODO: (equal? '#1=(a b . #1#) '#2=(a b a b . #2#))
+(let ((u '(a b)) (v '(a b a b))) (set-cdr! (cdr u) u) (set-cdr! (cdddr v) v) (equal? u v))
+(equal? (lambda (x) x) (lambda (y) y))
+
 ;;;; section 6.2.6
 
 ;(complex? 3+4i)	;#t

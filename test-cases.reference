@@ -1,4 +1,4 @@
-gc...done: 9472 items were recovered (75776).
+gc...done: 9409 items were recovered (75272).
 #\alarm
  => #\alarm
 
@@ -157,7 +157,7 @@ gc...done: 526 items were recovered (4208).
 (member (list 'a) '(b (a) c))
  => ((a) c)
 
-gc...done: 561 items were recovered (4488).
+gc...done: 437 items were recovered (3496).
 
 (member "B" '("a" "b" "c") string-ci=?)
  => ("b" "c")

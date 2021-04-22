@@ -1121,14 +1121,14 @@ int tr7_list_length(tr7_t a)
    tr7_t slow, fast;
 
    slow = fast = a;
-   while (1) {
+   for (;;) {
       if (tr7_is_NIL(fast))
          return i;
       if (!tr7_is_pair(fast))
          return -2 - i;
       fast = tr7_cdr(fast);
-      ++i;
-      if ((i & 1) == 0) {       /* TODO check if using & 3 works */
+      i++;
+      if ((i & 1) == 0) {
          /* Safe because we would have already returned if `fast'
             encountered a non-pair. */
          slow = tr7_cdr(slow);
@@ -1137,6 +1137,45 @@ int tr7_list_length(tr7_t a)
                with the slow tr7_t, hence the structure is circular,
                not of finite length, and therefore not a list */
             return -1;
+         }
+      }
+   }
+}
+
+/* compares 2 lists for equality 'equal?' */
+int tr7_list_equal(tr7_t a, tr7_t b)
+{
+   int i = 0;
+   tr7_t slowa, fasta;
+   tr7_t slowb, fastb;
+
+   slowa = fasta = a;
+   slowb = fastb = b;
+   for (;;) {
+      if (tr7_is_NIL(fasta))
+         return tr7_is_NIL(fastb);
+      if (!tr7_is_pair(fasta))
+         return tr7_equal(fasta, fastb);
+      if (!tr7_is_pair(fastb))
+         return 0;
+      if (!tr7_equal(tr7_car(fasta), tr7_car(fastb)))
+         return 0;
+      fasta = tr7_cdr(fasta);
+      fastb = tr7_cdr(fastb);
+      i = i ^ 1;
+      if ((i & 1) == 0) {
+         slowa = tr7_cdr(slowa);
+         slowb = tr7_cdr(slowb);
+         if (tr7eq(fasta, slowa))
+            i |= 2;
+         if (tr7eq(fastb, slowb))
+            i |= 4;
+         if (i == 8 + 4 + 2)
+            return 1;
+         if (i == 4 + 2) {
+            i = 8;
+            slowa = fasta;
+            slowb = fastb;
          }
       }
    }
@@ -1183,13 +1222,6 @@ tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list)
    return NULL;
 }
 
-/* Like scheme's assq */
-tr7_t tr7_assq(tr7_t x, tr7_t list)
-{
-   tr7_pair_t pair = tr7_assq_pair(x, list);
-   return pair ? tr7_from_pair(pair) : tr7_FALSE;
-}
-
 /* Like scheme's memq but returns a pair pointer or NULL */
 tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list)
 {
@@ -1199,6 +1231,13 @@ tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list)
    while (plist != NULL && !tr7eq(x, plist->car))
       plist = tr7_as_pair(plist->cdr);
    return plist;
+}
+
+/* Like scheme's assq */
+tr7_t tr7_assq(tr7_t x, tr7_t list)
+{
+   tr7_pair_t pair = tr7_assq_pair(x, list);
+   return pair ? tr7_from_pair(pair) : tr7_FALSE;
 }
 
 /* Like scheme's memq */
@@ -3664,26 +3703,107 @@ static tr7_t revappend(tr7_scheme_t tsc, tr7_t a, tr7_t b)
 }
 
 /* equivalence of atoms */
-int eqv(tr7_t a, tr7_t b)
+int tr7_eq(tr7_t a, tr7_t b)
 {
-   if (tr7eq(a, b))
-      return 1; /* symbols, integers, specials, identity */
-
-   if (tr7_is_string(a))
-      return tr7_is_string(b) && strvalue(a) == strvalue(b);
-
-   return tr7_eq_num(a, b);
+   return tr7eq(a, b);
 }
 
-int equal(tr7_t a, tr7_t b)
+int tr7_eqv(tr7_t a, tr7_t b)
 {
    if (tr7eq(a, b))
       return 1; /* symbols, integers, specials, identity */
 
-   if (tr7_is_string(a))
-      return tr7_is_string(b) && !strcmp(strvalue(a), strvalue(b));
+   return tr7_eq_num(a, b); /* TODO: avoid equality if inexacts */
+}
 
-   return tr7_eq_num(a, b);
+/* protection against infinite equality search */
+struct eqguard { tr7_t a, b; struct eqguard *prv; };
+static int equal_unchecked(tr7_t a, tr7_t b, struct eqguard *prv);
+
+/* checked and also not equals */
+static int equal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
+{
+   tr7_cell_t cella, cellb;
+   tr7_head_t heada, headb;
+   tr7_uint_t length;
+   tr7_t *itemsa, *itemsb;
+
+   if (tr7_is_pair(a))
+      return tr7_list_equal(a, b);
+
+   if (!tr7_is_cell(a))
+      return tr7_eq_num(a, b); /* TODO: what about inexacts? */
+
+   if (!tr7_is_cell(b))
+      return 0;
+
+   /* CAUTION: next is optimized!!! be aware!!! */
+   cella = tr7_to_cell(a);
+   cellb = tr7_to_cell(b);
+   heada = tr7_cell_head(cella);
+   headb = tr7_cell_head(cellb);
+
+   if (tr7_head_kind(heada ^ headb) == 0)
+      switch (tr7_head_kind(heada)) {
+      case TR7_HEAD_KIND_STRING:
+      case TR7_HEAD_KIND_BYTEVECTOR:
+         length = tr7_head_uvalue(heada);
+         return length == tr7_head_uvalue(headb)
+            && !memcmp(((tr7_buffer_t)cella)->value, ((tr7_buffer_t)cellb)->value, length);
+      case TR7_HEAD_KIND_RECORD:
+         length = tr7_head_uvalue(heada);
+         if (length != tr7_head_uvalue(headb))
+            return 0;
+         length &= ((1 << RECORD_COUNT_WIDTH) - 1);
+         goto itemseq;
+      case TR7_HEAD_KIND_VECTOR:
+         length = tr7_head_uvalue(heada);
+         if (length != tr7_head_uvalue(headb))
+            return 0;
+itemseq:
+         itemsa = (tr7_t*)cella;
+         itemsb = (tr7_t*)cellb;
+         while (length) {
+            if (!equal_unchecked(*++itemsa, *++itemsb, prv))
+               return 0;
+            length--;
+         }
+         return 1;
+      }
+
+   return 0;
+}
+
+static int equal_unchecked(tr7_t a, tr7_t b, struct eqguard *prv)
+{
+   struct eqguard guard;
+
+   /* check pure equality */
+   if (tr7eq(a, b))
+      return 1; /* symbols, integers, specials, identity */
+
+   /* init the guard */
+   if ((intptr_t)a < (intptr_t)b) {
+      guard.a = a;
+      guard.b = b;
+   } else {
+      guard.a = b;
+      guard.b = a;
+   }
+   guard.prv = prv;
+   while (prv != NULL) {
+      if (prv->a == guard.a && prv->b == guard.b)
+         return 1; /* equals? yes, doesn't avoid to fail later */
+      prv = prv->prv;
+   }
+
+   /* recurse safely now */
+   return equal_checked(guard.a, guard.b, &guard);
+}
+
+int tr7_equal(tr7_t a, tr7_t b)
+{
+   return equal_unchecked(a, b, NULL);
 }
 
 /* true or false value macro */
@@ -4095,9 +4215,9 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
       print_item(trf->tsc, pattern);
       putstr(trf->tsc, " }{ ");
       print_item(trf->tsc, scan);
-      putstr(trf->tsc, equal(pattern, scan) ? " } = yes\n" : " } = NO\n");
+      putstr(trf->tsc, tr7_equal(pattern, scan) ? " } = yes\n" : " } = NO\n");
 #endif
-   return equal(pattern, scan);
+   return tr7_equal(pattern, scan);
 }
 
 #if 0
@@ -5286,7 +5406,7 @@ let_start:
          }
          else if (tr7_is_pair(z)) {
             do {
-               if (eqv(tr7_car(z), tsc->value)) {
+               if (tr7_eqv(tr7_car(z), tsc->value)) {
                   goto case_found;
                }
                z = tr7_cdr(z);
@@ -5551,6 +5671,25 @@ force_now:
       x = tr7_car(tsc->args);
       x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, tr7_NIL);
       return s_return_single(tsc, x);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_eq(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   switch (op) {
+
+   case OP_EQ:                 /* eq? */
+      return s_retbool(tsc, tr7eq(tr7_car(tsc->args), tr7_cadr(tsc->args)));
+
+   case OP_EQV:                /* eqv? */
+      return s_retbool(tsc, tr7_eqv(tr7_car(tsc->args), tr7_cadr(tsc->args)));
+
+   case OP_EQUAL:              /* equal? */
+      return s_retbool(tsc, tr7_equal(tr7_car(tsc->args), tr7_cadr(tsc->args)));
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -6654,11 +6793,6 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, tr7_is_outport(tr7_car(tsc->args)));
    case OP_ENVP:               /* environment? */
       return s_retbool(tsc, tr7_is_environment(tr7_car(tsc->args)));
-
-   case OP_EQ:                 /* eq? */
-      return s_retbool(tsc, tr7eq(tr7_car(tsc->args), tr7_cadr(tsc->args)));
-   case OP_EQV:                /* eqv? */
-      return s_retbool(tsc, eqv(tr7_car(tsc->args), tr7_cadr(tsc->args)));
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
