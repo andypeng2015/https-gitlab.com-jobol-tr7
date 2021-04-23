@@ -148,6 +148,9 @@ union tr7_cell {
 
    /* for links */
    tr7_cell_t link;
+
+   /* for item */
+   tr7_t item;
 };
 
 /*
@@ -396,7 +399,7 @@ struct memseg {
    uint32_t *final;
    uint32_t *marked;
    tr7_cell_t frees;
-   union tr7_cell items[];
+   union tr7_cell cells[];
 };
 /*
 **************************************************************************
@@ -425,7 +428,7 @@ struct tr7_scheme {
 #endif
    int segment_count;
    struct memseg *segments[ITEM_NSEGMENT];
-   long free_items;          /* # of free items */
+   size_t free_cells;          /* # of free items */
    char gc_verbose;          /* if gc_verbose is not zero, print gc status */
    char no_memory;           /* Whether mem. alloc. has failed */
 
@@ -456,11 +459,11 @@ struct tr7_scheme {
 /* global pointers to special symbols */
    tr7_t LAMBDA;             /* tr7_t to syntax lambda */
    tr7_t QUOTE;              /* tr7_t to syntax quote */
-
    tr7_t ELSE;               /* tr7_t to symbol else */
    tr7_t QQUOTE;             /* tr7_t to symbol quasiquote */
    tr7_t UNQUOTE;            /* tr7_t to symbol unquote */
    tr7_t UNQUOTESP;          /* tr7_t to symbol unquote-splicing */
+
    tr7_t FEED_TO;            /* => */
    tr7_t ELLIPSIS;           /* ... */
    tr7_t UNDERSCORE;         /* _ */
