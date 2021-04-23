@@ -477,6 +477,9 @@ radix
 (let ((u '(a b)) (v '(a b a b))) (set-cdr! (cdr u) u) (set-cdr! (cdddr v) v) (equal? u v))
 (equal? (lambda (x) x) (lambda (y) y))
 
+(letrec ((u `(,x ,y c)) (v `(,x ,y c)) (x `#(a b ,u ,v)) (y `(a b ,u ,v)))
+   (equal? u v))
+
 ;;;; section 6.2.6
 
 ;(complex? 3+4i)	;#t

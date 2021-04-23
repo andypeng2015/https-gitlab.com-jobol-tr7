@@ -1142,45 +1142,6 @@ int tr7_list_length(tr7_t a)
    }
 }
 
-/* compares 2 lists for equality 'equal?' */
-int tr7_list_equal(tr7_t a, tr7_t b)
-{
-   int i = 0;
-   tr7_t slowa, fasta;
-   tr7_t slowb, fastb;
-
-   slowa = fasta = a;
-   slowb = fastb = b;
-   for (;;) {
-      if (tr7_is_NIL(fasta))
-         return tr7_is_NIL(fastb);
-      if (!tr7_is_pair(fasta))
-         return tr7_equal(fasta, fastb);
-      if (!tr7_is_pair(fastb))
-         return 0;
-      if (!tr7_equal(tr7_car(fasta), tr7_car(fastb)))
-         return 0;
-      fasta = tr7_cdr(fasta);
-      fastb = tr7_cdr(fastb);
-      i = i ^ 1;
-      if ((i & 1) == 0) {
-         slowa = tr7_cdr(slowa);
-         slowb = tr7_cdr(slowb);
-         if (tr7eq(fasta, slowa))
-            i |= 2;
-         if (tr7eq(fastb, slowb))
-            i |= 4;
-         if (i == 8 + 4 + 2)
-            return 1;
-         if (i == 4 + 2) {
-            i = 8;
-            slowa = fasta;
-            slowb = fastb;
-         }
-      }
-   }
-}
-
 /*Get 'count' pairs of the 'list' in 'pairs' and return the found count */
 int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
 {
@@ -3720,22 +3681,52 @@ int tr7_eqv(tr7_t a, tr7_t b)
 struct eqguard { tr7_t a, b; struct eqguard *prv; };
 static int equal_unchecked(tr7_t a, tr7_t b, struct eqguard *prv);
 
-/* checked and also not equals */
-static int equal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
+/* compares 2 lists for equality */
+static int listequal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
+{
+   int i = 0;
+   tr7_t slowa, fasta;
+   tr7_t slowb, fastb;
+
+   slowa = fasta = a;
+   slowb = fastb = b;
+   for (;;) {
+      if (!equal_unchecked(tr7_car(fasta), tr7_car(fastb), prv))
+         return 0;
+      fasta = tr7_cdr(fasta);
+      fastb = tr7_cdr(fastb);
+      if (tr7_is_NIL(fasta))
+         return tr7_is_NIL(fastb);
+      if (!tr7_is_pair(fasta))
+         return tr7_equal(fasta, fastb);
+      if (!tr7_is_pair(fastb))
+         return 0;
+      i = i ^ 1;
+      if ((i & 1) == 0) {
+         slowa = tr7_cdr(slowa);
+         slowb = tr7_cdr(slowb);
+         if (tr7eq(fasta, slowa))
+            i |= 2;
+         if (tr7eq(fastb, slowb))
+            i |= 4;
+         if (i == 8 + 4 + 2)
+            return 1;
+         if (i == 4 + 2) {
+            i = 8;
+            slowa = fasta;
+            slowb = fastb;
+         }
+      }
+   }
+}
+
+/* compares 2 cells for equality */
+static int cellequal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
 {
    tr7_cell_t cella, cellb;
    tr7_head_t heada, headb;
    tr7_uint_t length;
    tr7_t *itemsa, *itemsb;
-
-   if (tr7_is_pair(a))
-      return tr7_list_equal(a, b);
-
-   if (!tr7_is_cell(a))
-      return tr7_eq_num(a, b); /* TODO: what about inexacts? */
-
-   if (!tr7_is_cell(b))
-      return 0;
 
    /* CAUTION: next is optimized!!! be aware!!! */
    cella = tr7_to_cell(a);
@@ -3774,6 +3765,7 @@ itemseq:
    return 0;
 }
 
+/* unchecked recursive equality */
 static int equal_unchecked(tr7_t a, tr7_t b, struct eqguard *prv)
 {
    struct eqguard guard;
@@ -3797,8 +3789,14 @@ static int equal_unchecked(tr7_t a, tr7_t b, struct eqguard *prv)
       prv = prv->prv;
    }
 
-   /* recurse safely now */
-   return equal_checked(guard.a, guard.b, &guard);
+   /* recurse safely (if needed) now */
+   if (tr7_is_pair(guard.a))
+      return tr7_is_pair(guard.b) && listequal_checked(guard.a, guard.b, &guard);
+
+   if (tr7_is_cell(guard.a))
+      return tr7_is_cell(guard.b) && cellequal_checked(guard.a, guard.b, &guard);
+
+   return tr7_eq_num(guard.a, guard.b); /* TODO: what about inexacts? */
 }
 
 int tr7_equal(tr7_t a, tr7_t b)
