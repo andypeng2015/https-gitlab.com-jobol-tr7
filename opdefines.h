@@ -156,7 +156,8 @@
     _OP_DEF(opexe_pair_list, "list-ref", 2, 2, TST_LIST TST_NATURAL, OP_LISTREF)
     _OP_DEF(opexe_pair_list, "list-set!", 3, 3, TST_LIST TST_NATURAL TST_ANY, OP_LISTSET)
     _OP_DEF(opexe_pair_list, "assq", 2, 2, TST_ANY TST_LIST, OP_ASSQ)
-/*TODO memq, memv member, assv, assoc, list-copy */
+/*TODO memq, memv member, assv, assoc  */
+    _OP_DEF(opexe_pair_list, "list-copy", 1, 1, TST_ANY, OP_LISTCOPY)
 
 /*================= opexe symbol ====================*/
 

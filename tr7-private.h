@@ -4,8 +4,6 @@
 #define _TR7_PRIVATE_H
 
 #include "tr7.h"
-/*------------------ Ugly internals -----------------------------------*/
-/*------------------ Of interest only to FFI users --------------------*/
 
 #ifdef __cplusplus
 extern "C" {

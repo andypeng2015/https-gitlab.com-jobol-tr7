@@ -663,11 +663,27 @@ radix
 (list-ref '(a b c d)
    (exact (round 1.8)))
  
-
 (let ((ls (list 'one 'two 'five!)))
    (list-set! ls 2 'three)
    ls)
 
+(list-copy 7)
+(list-copy '())
+(list-copy #u8(0 0 0 0))
+(list-copy '(a b 1 2 3))
+
+(let* ((a '(1 8 2 8))) (eq? a (list-copy a)))
+(let* ((a '(1 8 2 8))) (eqv? a (list-copy a)))
+(let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
+
+(let* ((a '(1 8 2 8))
+       (b (list-copy a)))
+   (set-car! b 3)
+   b)
+
+(let ((v '(a b a b)))
+   (set-cdr! (cdddr v) v)
+   (list-copy v))
 
 ;;;; section 6.6 - characters
 

@@ -332,6 +332,16 @@ tr7> ((e (f)) d (b c) a)
 tr7> c
 tr7> c
 tr7> (one two three)
+tr7> 7
+tr7> ()
+tr7> #u8(0 0 0 0)
+tr7> (a b 1 2 3)
+tr7> #f
+tr7> #f
+tr7> #t
+tr7> (3 8 2 8)
+Error: improper list-copy argument
+tr7> 
 tr7> #\alarm
 tr7> #\alarm
 tr7> #\backspace

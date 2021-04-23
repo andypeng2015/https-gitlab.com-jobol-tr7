@@ -1144,6 +1144,53 @@ int tr7_list_length(tr7_t a)
    }
 }
 
+static int list_copy(tr7_scheme_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
+{
+   int i = 0;
+   tr7_t cdr;
+   tr7_pair_t slow, iter, copy, prev = NULL;
+
+   slow = iter = TR7_TO_PAIR(a);
+   for (;;) {
+      /* copy if possible */
+      copy = GET_CELLS(tsc, copy, 0);
+      if (copy == NULL) {
+         cdr = TR7_NIL;
+         break;
+      }
+      copy->car = iter->car;
+      if (prev == NULL)
+         *head =  TR7_FROM_PAIR(copy);
+      else
+         prev->cdr =  TR7_FROM_PAIR(copy);
+
+      /* next */
+      prev = copy;
+      cdr = iter->cdr;
+      if (!TR7_IS_PAIR(cdr))
+         break;
+      iter = TR7_TO_PAIR(cdr);
+
+      /* check loop */
+      i++;
+      if ((i & 1) == 0) {
+         slow = TR7_TO_PAIR(slow->cdr);
+         if (iter == slow) {
+            *head = *tail = TR7_NIL;
+            return 0;
+         }
+      }
+   }
+   if (prev == NULL) {
+      *tail = *head = TR7_NIL;
+      return 0;
+   }
+   prev->cdr = cdr;
+   *tail = TR7_FROM_PAIR(prev);
+   push_recent_alloc(tsc, *head);
+   return TR7_IS_NIL(cdr);
+}
+
 /*Get 'count' pairs of the 'list' in 'pairs' and return the found count */
 int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
 {
@@ -6574,6 +6621,14 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_ASSQ:               /* assq */
       x = tsc->args;
       return s_return_single(tsc, tr7_assq(TR7_CAR(x), TR7_CADR(x)));
+
+   case OP_LISTCOPY:               /* assq */
+      x = TR7_CAR(tsc->args);
+      if (!TR7_IS_PAIR(x))
+         return s_return_single(tsc, x);
+      if (!list_copy(tsc, x, &v, &x))
+         return Error_0(tsc, "improper list-copy argument");
+      return s_return_single(tsc, v);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
