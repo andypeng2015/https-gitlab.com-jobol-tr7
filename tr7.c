@@ -4387,7 +4387,7 @@ static tr7_t true_eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t code);
 static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t code)
 {
    tr7_t r;
-   int opf = tsc->print_flag;
+   unsigned opf = tsc->print_flag;
    tsc->print_flag = 1;
    r = true_eval_transform(tsc, transform, code);
    tsc->print_flag = opf;
@@ -4958,8 +4958,8 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 #if USE_TRACING
    case OP_TRACING:{
-         int tr = tsc->tracing;
-         tsc->tracing = ivalue(TR7_CAR(tsc->args));
+         unsigned tr = tsc->tracing;
+         tsc->tracing = 0 != ivalue(TR7_CAR(tsc->args));
          return s_return_single(tsc, mk_integer(tsc, tr));
       }
 #endif
@@ -6804,12 +6804,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_WRITE:              /* write */
    case OP_DISPLAY:            /* display */
    case OP_WRITE_CHAR:         /* write-char */
-      if (op == OP_WRITE) {
-         tsc->print_flag = 1;
-      }
-      else {
-         tsc->print_flag = 0;
-      }
+      tsc->print_flag = (op == OP_WRITE);
       x = tsc->args;
       z = TR7_CDR(x);
       if (!TR7_IS_PAIR(z) || (z = TR7_CAR(z), y = tsc->outport, tr7eq(z, y))) {

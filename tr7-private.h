@@ -429,13 +429,18 @@ struct tr7_scheme {
    int segment_count;
    struct memseg *segments[ITEM_NSEGMENT];
    size_t free_cells;          /* # of free items */
-   char gc_verbose;          /* if gc_verbose is not zero, print gc status */
-   char no_memory;           /* Whether mem. alloc. has failed */
+
+   unsigned gc_verbose: 1;          /* if gc_verbose is not zero, print gc status */
+   unsigned no_memory: 1;           /* Whether mem. alloc. has failed */
+   unsigned no_recent: 1;           /* set to avoid recent recording */
+   unsigned tracing: 1;
+   unsigned foldcase: 1;             /* should fold the case or no */
+   unsigned print_flag: 1;
+   unsigned interactive_repl: 1;     /* are we in an interactive REPL? */
 
 #ifndef NRECENTS
 #define NRECENTS 15
 #endif
-   char no_recent;           /* set to avoid recent recording */
    int recent_count;         /* count of recent pushed */
    tr7_t recents[NRECENTS];  /* the recents recorded */
 
@@ -445,15 +450,12 @@ struct tr7_scheme {
 
 /* return code */
    int retcode;
-   int tracing;
 
-   int interactive_repl;     /* are we in an interactive REPL? */
 
    struct tr7_pair _sink;
    tr7_t sink;               /* when mem. alloc. fails */
    tr7_t global_env;         /* tr7_t to global environment */
    tr7_t c_nest;             /* stack for nested calls from C */
-   int foldcase;             /* should fold the case or no */
    tr7_t types;              /* the recorded types */
 
 /* global pointers to special symbols */
@@ -497,7 +499,6 @@ struct tr7_scheme {
 
    FILE *tmpfp;
    int tok;
-   int print_flag;
 
    void *dump_base;          /* tr7_t to base of allocated dump stack */
    int dump_size;            /* number of frames allocated for dump stack */
