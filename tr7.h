@@ -133,13 +133,13 @@ typedef tr7_pair_t tr7_t;
 * i2tr7(i): casts a intptr_t value 'i' to a tr7_t value
 * tr72u(t): casts a tr7_t value 't' to a uintptr_t value
 * u2tr7(u): casts a uintptr_t value 'u' to a tr7_t value
-* tr7eq(a,b): returns a boolean value true if a==b
+* TR7EQ(a,b): returns a boolean value true if a==b
 */
 #define tr72i(t)          ((intptr_t)(t))
 #define i2tr7(i)          ((tr7_t)(intptr_t)(i))
 #define tr72u(t)          ((uintptr_t)(t))
 #define u2tr7(u)          ((tr7_t)(uintptr_t)(u))
-#define tr7eq(a,b)        ((a) == (b))
+#define TR7EQ(a,b)        ((a) == (b))
 /*
 *****************************************************************************
 *
@@ -366,12 +366,12 @@ typedef uintptr_t tr7_uint_t;
 #define TR7_EOF           TR7_MAKE_VSP(TR7_VSP_PREDEF,3)
 #define TR7_VOID          TR7_MAKE_VSP(TR7_VSP_PREDEF,4)
 
-#define TR7_IS_NIL(t)     tr7eq(t,TR7_NIL)
-#define TR7_IS_FALSE(t)   tr7eq(t, TR7_FALSE)
-#define TR7_IS_TRUE(t)    tr7eq(t, TR7_TRUE)
+#define TR7_IS_NIL(t)     TR7EQ(t,TR7_NIL)
+#define TR7_IS_FALSE(t)   TR7EQ(t, TR7_FALSE)
+#define TR7_IS_TRUE(t)    TR7EQ(t, TR7_TRUE)
 #define TR7_IS_BOOLEAN(t) (TR7_IS_FALSE(t) || TR7_IS_TRUE(t))
-#define TR7_IS_EOF(t)     tr7eq(t, TR7_EOF)
-#define TR7_IS_VOID(t)    tr7eq(t, TR7_VOID)
+#define TR7_IS_EOF(t)     TR7EQ(t, TR7_EOF)
+#define TR7_IS_VOID(t)    TR7EQ(t, TR7_VOID)
 /*
 *****************************************************************************
 *

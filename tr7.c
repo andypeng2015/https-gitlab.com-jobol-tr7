@@ -1134,7 +1134,7 @@ int tr7_list_length(tr7_t a)
          /* Safe because we would have already returned if `fast'
             encountered a non-pair. */
          slow = TR7_CDR(slow);
-         if (tr7eq(fast, slow)) {
+         if (TR7EQ(fast, slow)) {
             /* the fast tr7_t has looped back around and caught up
                with the slow tr7_t, hence the structure is circular,
                not of finite length, and therefore not a list */
@@ -1226,7 +1226,7 @@ tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list)
    slow = plist = TR7_AS_PAIR(list);
    while (plist != NULL) {
       pitem = TR7_AS_PAIR(plist->car);
-      if (pitem != NULL && tr7eq(x, pitem->car))
+      if (pitem != NULL && TR7EQ(x, pitem->car))
          return pitem;
       plist = TR7_AS_PAIR(plist->cdr);
       i ^= 1;
@@ -1247,7 +1247,7 @@ tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list)
 
    slow = plist = TR7_AS_PAIR(list);
    while (plist != NULL) {
-      if (tr7eq(x, plist->car))
+      if (TR7EQ(x, plist->car))
          return plist;
       plist = TR7_AS_PAIR(plist->cdr);
       i ^= 1;
@@ -2106,7 +2106,7 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
 
 static int contains(tr7_t lst, tr7_t elem)
 {
-   return tr7eq(lst, elem)
+   return TR7EQ(lst, elem)
        || (TR7_IS_PAIR(lst) && (contains(TR7_CAR(lst), elem) || contains(TR7_CDR(lst), elem)));
 }
 
@@ -2861,7 +2861,7 @@ static int inchar(tr7_scheme_t tsc)
       return EOF;
    }
    c = basic_inchar(pt);
-   if (c == EOF && tr7eq(tsc->inport, tsc->loadport)) {
+   if (c == EOF && TR7EQ(tsc->inport, tsc->loadport)) {
       /* Instead, set port_saw_EOF */
       pt->kind |= port_saw_EOF;
 
@@ -3601,22 +3601,22 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
             putchars(tsc, satom, latom);
             break;
          }
-         else if (tr7eq(TR7_CAR(item), tsc->QUOTE)
+         else if (TR7EQ(TR7_CAR(item), tsc->QUOTE)
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, "'");
             item = TR7_CADR(item);
          }
-         else if (tr7eq(TR7_CAR(item), tsc->QQUOTE)
+         else if (TR7EQ(TR7_CAR(item), tsc->QQUOTE)
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, "`");
             item = TR7_CADR(item);
          }
-         else if (tr7eq(TR7_CAR(item), tsc->UNQUOTE)
+         else if (TR7EQ(TR7_CAR(item), tsc->UNQUOTE)
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, ",");
             item = TR7_CADR(item);
          }
-         else if (tr7eq(TR7_CAR(item), tsc->UNQUOTESP)
+         else if (TR7EQ(TR7_CAR(item), tsc->UNQUOTESP)
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, ",@");
             item = TR7_CADR(item);
@@ -3731,12 +3731,12 @@ static tr7_t revappend(tr7_scheme_t tsc, tr7_t a, tr7_t b)
 /* equivalence of atoms */
 int tr7_eq(tr7_t a, tr7_t b)
 {
-   return tr7eq(a, b);
+   return TR7EQ(a, b);
 }
 
 int tr7_eqv(tr7_t a, tr7_t b)
 {
-   if (tr7eq(a, b))
+   if (TR7EQ(a, b))
       return 1; /* symbols, integers, specials, identity */
 
    return tr7_eq_num(a, b); /* TODO: avoid equality if inexacts */
@@ -3770,9 +3770,9 @@ static int listequal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
       if ((i & 1) == 0) {
          slowa = TR7_CDR(slowa);
          slowb = TR7_CDR(slowb);
-         if (tr7eq(fasta, slowa))
+         if (TR7EQ(fasta, slowa))
             i |= 2;
-         if (tr7eq(fastb, slowb))
+         if (TR7EQ(fastb, slowb))
             i |= 4;
          if (i == 8 + 4 + 2)
             return 1;
@@ -3836,7 +3836,7 @@ static int equal_unchecked(tr7_t a, tr7_t b, struct eqguard *prv)
    struct eqguard guard;
 
    /* check pure equality */
-   if (tr7eq(a, b))
+   if (TR7EQ(a, b))
       return 1; /* symbols, integers, specials, identity */
 
    /* init the guard */
@@ -3896,7 +3896,7 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t * value)
          y = vector_elem(y, location);
       }
       while (!TR7_IS_NIL(y)) {
-         if (tr7eq(TR7_CAAR(y), symbol)) {
+         if (TR7EQ(TR7_CAAR(y), symbol)) {
             *value = TR7_CDAR(y);
             return 1;
          }
@@ -3920,7 +3920,7 @@ static int environment_set(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t valu
       }
       h = y;
       while (!TR7_IS_NIL(y)) {
-         if (tr7eq(TR7_CAAR(y), symbol)) {
+         if (TR7EQ(TR7_CAAR(y), symbol)) {
             TR7_CDAR(y) = value;
             return 1;
          }
@@ -4099,7 +4099,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
       y = TR7_CAR(x);
       if (!TR7_IS_PAIR(y) || !TR7_IS_PAIR(TR7_CAR(y)))
          goto error;
-      if (!tr7eq(TR7_CAAR(y), name))
+      if (!TR7EQ(TR7_CAAR(y), name))
          goto error;
       y = TR7_CDR(y);
       if (!TR7_IS_PAIR(y))
@@ -4182,14 +4182,14 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
       /* literal ? */
       match = tr7_memq(pattern, trf->literals); /* search in literals */
       if (!TR7_IS_FALSE(match)) /* if found, is a literal */
-         return tr7eq(pattern, scan);   /* TODO conformity */
+         return TR7EQ(pattern, scan);   /* TODO conformity */
 
       /* matches if it where the question */
       if (!trf->capture)
          return 1;
 
       /* don't capture underscore */
-      if (tr7eq(pattern, trf->underscore))
+      if (TR7EQ(pattern, trf->underscore))
          return 1;
 
       /* get the capture data */
@@ -4226,7 +4226,7 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
          pat = TR7_CAR(pattern);
          pattern = TR7_CDR(pattern);
          /* check if ellipsis follows */
-         if (!TR7_IS_PAIR(pattern) || !tr7eq(TR7_CAR(pattern), trf->ellipsis) || TR7_IS_NIL(trf->ellipsis)) {
+         if (!TR7_IS_PAIR(pattern) || !TR7EQ(TR7_CAR(pattern), trf->ellipsis) || TR7_IS_NIL(trf->ellipsis)) {
             /* no ellipsis, check if pair matching */
             if (!TR7_IS_PAIR(scan) || !matching_transform(trf, pat, TR7_CAR(scan)))
                return 0;
@@ -4257,7 +4257,7 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
                trf->capture = 1;
                trf->indexes[depth] = 0;
                i = y;
-               while (!tr7eq(i, scan)) {
+               while (!TR7EQ(i, scan)) {
                   matching_transform(trf, pat, TR7_CAR(i));
                   i = TR7_CDR(i);
                   trf->indexes[depth]++;
@@ -4361,7 +4361,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
       /* special case of an ellipsis at start */
       t = TR7_CAR(template);
       template = TR7_CDR(template);
-      if (tr7eq(t, trf->ellipsis) && !TR7_IS_NIL(t)) {
+      if (TR7EQ(t, trf->ellipsis) && !TR7_IS_NIL(t)) {
          return TR7_IS_PAIR(template) ? TR7_CAR(template) : template;
       }
       /* make a list */
@@ -4370,7 +4370,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
       for (;;) {
          /* yes, how many ellipsis ? */
          dupp = dlow;
-         while (TR7_IS_PAIR(template) && (x = TR7_CAR(template), !TR7_IS_NIL(x)) && tr7eq(x, trf->ellipsis)) {
+         while (TR7_IS_PAIR(template) && (x = TR7_CAR(template), !TR7_IS_NIL(x)) && TR7EQ(x, trf->ellipsis)) {
             dupp++;
             template = TR7_CDR(template);
          }
@@ -5049,7 +5049,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_MKCLOSURE:          /* make-closure */
       x = TR7_CAR(tsc->args);
-      if (tr7eq(TR7_CAR(x), tsc->LAMBDA)) {
+      if (TR7EQ(TR7_CAR(x), tsc->LAMBDA)) {
          x = TR7_CDR(x);
       }
       if (TR7_IS_NIL(TR7_CDR(tsc->args))) {
@@ -5327,7 +5327,7 @@ let_start:
          if (TR7_IS_NIL(x)) {
             return s_return(tsc);
          }
-         if (tr7eq(TR7_CAR(x), tsc->FEED_TO)) {
+         if (TR7EQ(TR7_CAR(x), tsc->FEED_TO)) {
             if (!TR7_IS_PAIR(TR7_CDR(x))) {
                return Error_0(tsc, "syntax error in cond");
             }
@@ -5461,7 +5461,7 @@ let_start:
          if (!TR7_IS_PAIR(y))
             return Error_0(tsc, "case clause is not a list");
          z = TR7_CAR(y);
-         if (tr7eq(z, tsc->ELSE)) {
+         if (TR7EQ(z, tsc->ELSE)) {
             goto case_found;
          }
          else if (TR7_IS_PAIR(z)) {
@@ -5480,7 +5480,7 @@ let_start:
 
 case_found:
       x = TR7_CDR(y);
-      if (!TR7_IS_PAIR(x) || !tr7eq(TR7_CAR(x), tsc->FEED_TO)) {
+      if (!TR7_IS_PAIR(x) || !TR7EQ(TR7_CAR(x), tsc->FEED_TO)) {
          tsc->code = x;
          return s_goto(tsc, OP_BEGIN);
       }
@@ -5529,7 +5529,7 @@ case_found:
          return Error_0(tsc, "error type predicat");
       }
       z = TR7_CAR(y);
-      return s_retbool(tsc, TR7_IS_RECORD(z) && tr7eq(TR7_CAR(x), recordtype(z)));
+      return s_retbool(tsc, TR7_IS_RECORD(z) && TR7EQ(TR7_CAR(x), recordtype(z)));
 
    case OP_TYPACC:             /* record-type (accessor TYPE INDEX TARGET) */
       x = tsc->args;
@@ -5537,7 +5537,7 @@ case_found:
           || (z = TR7_CAR(z), !TR7_IS_RECORD(z)) || (y = TR7_CAR(y), !TR7_IS_INT(y))) {
          return Error_0(tsc, "error type accessor");
       }
-      if (!tr7eq(TR7_CAR(x), recordtype(z))) {
+      if (!TR7EQ(TR7_CAR(x), recordtype(z))) {
          return Error_0(tsc, "bad type");
       }
       return s_return_single(tsc, recorditem(z, TR7_TO_INT(y)));
@@ -5550,7 +5550,7 @@ case_found:
           || (zz = TR7_CDR(zz), !TR7_IS_PAIR(zz))) {
          return Error_0(tsc, "error type modifier");
       }
-      if (!tr7eq(TR7_CAR(x), recordtype(z))) {
+      if (!TR7EQ(TR7_CAR(x), recordtype(z))) {
          return Error_0(tsc, "bad type");
       }
       zz = TR7_CAR(zz);
@@ -5743,7 +5743,7 @@ static int opexe_eq(tr7_scheme_t tsc, enum scheme_opcodes op)
    switch (op) {
 
    case OP_EQ:                 /* eq? */
-      return s_retbool(tsc, tr7eq(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
+      return s_retbool(tsc, TR7EQ(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 
    case OP_EQV:                /* eqv? */
       return s_retbool(tsc, tr7_eqv(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
@@ -6589,14 +6589,14 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_APPEND:             /* append */
       v = TR7_NIL;
       x = tsc->args;
-      if (tr7eq(x, v))
+      if (TR7EQ(x, v))
          return s_return_single(tsc, v);
 
       /* TR7_CDR() in the while condition is not a typo. If TR7_CAR() */
       /* is used (append '() 'a) will return the wrong result. */
       while (!TR7_IS_NIL(TR7_CDR(x))) {
          v = revappend(tsc, v, TR7_CAR(x));
-         if (tr7eq(v, TR7_FALSE))
+         if (TR7EQ(v, TR7_FALSE))
             return Error_0(tsc, "non-list argument to append");
          x = TR7_CDR(x);
       }
@@ -6879,7 +6879,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->print_flag = (op == OP_WRITE);
       x = tsc->args;
       z = TR7_CDR(x);
-      if (!TR7_IS_PAIR(z) || (z = TR7_CAR(z), y = tsc->outport, tr7eq(z, y))) {
+      if (!TR7_IS_PAIR(z) || (z = TR7_CAR(z), y = tsc->outport, TR7EQ(z, y))) {
          print_item(tsc, TR7_CAR(x));
       }
       else {
@@ -6891,7 +6891,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_NEWLINE:            /* newline */
       if (TR7_IS_PAIR(tsc->args)) {
-         if (!tr7eq(TR7_CAR(tsc->args), tsc->outport)) {
+         if (!TR7EQ(TR7_CAR(tsc->args), tsc->outport)) {
             x = tr7_cons(tsc, tsc->outport, TR7_NIL);
             s_save(tsc, OP_SET_OUTPORT, x, TR7_NIL);
             tsc->outport = TR7_CAR(tsc->args);
@@ -7081,7 +7081,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (!tr7_is_inport(TR7_CAR(tsc->args))) {
          return Error_1(tsc, "read: not an input port:", TR7_CAR(tsc->args));
       }
-      if (tr7eq(TR7_CAR(tsc->args), tsc->inport)) {
+      if (TR7EQ(TR7_CAR(tsc->args), tsc->inport)) {
          return s_goto(tsc, OP_READ_INTERNAL);
       }
       x = tsc->inport;
@@ -7094,7 +7094,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_PEEK_CHAR:          /* peek-char */  {
          int c;
          if (TR7_IS_PAIR(tsc->args)) {
-            if (!tr7eq(TR7_CAR(tsc->args), tsc->inport)) {
+            if (!TR7EQ(TR7_CAR(tsc->args), tsc->inport)) {
                x = tsc->inport;
                x = tr7_cons(tsc, x, TR7_NIL);
                s_save(tsc, OP_SET_INPORT, x, TR7_NIL);
@@ -7187,7 +7187,7 @@ lparen:
 
       case TOK_DQUOTE:
          x = readstrexp(tsc);
-         if (tr7eq(x, TR7_FALSE))
+         if (TR7EQ(x, TR7_FALSE))
             return Error_0(tsc, "Error reading string");
          setimmutable(x);
          return s_return_single(tsc, x);
