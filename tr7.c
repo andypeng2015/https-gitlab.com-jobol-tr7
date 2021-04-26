@@ -1220,14 +1220,21 @@ static tr7_t reverse_in_place(tr7_t tail, tr7_t list)
 /* Like scheme's assq but returns a pair pointer or NULL */
 tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list)
 {
-   tr7_pair_t plist, pitem;
+   int i = 0;
+   tr7_pair_t plist, pitem, slow;
 
-   plist = TR7_AS_PAIR(list);
+   slow = plist = TR7_AS_PAIR(list);
    while (plist != NULL) {
       pitem = TR7_AS_PAIR(plist->car);
       if (pitem != NULL && tr7eq(x, pitem->car))
          return pitem;
       plist = TR7_AS_PAIR(plist->cdr);
+      i ^= 1;
+      if (i == 0) {
+         slow = TR7_TO_PAIR(slow->cdr);
+         if (slow == plist)
+            break;
+      }
    }
    return NULL;
 }
@@ -1235,12 +1242,22 @@ tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list)
 /* Like scheme's memq but returns a pair pointer or NULL */
 tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list)
 {
-   tr7_pair_t plist;
+   int i = 0;
+   tr7_pair_t plist, slow;
 
-   plist = TR7_AS_PAIR(list);
-   while (plist != NULL && !tr7eq(x, plist->car))
+   slow = plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      if (tr7eq(x, plist->car))
+         return plist;
       plist = TR7_AS_PAIR(plist->cdr);
-   return plist;
+      i ^= 1;
+      if (i == 0) {
+         slow = TR7_TO_PAIR(slow->cdr);
+         if (slow == plist)
+            break;
+      }
+   }
+   return NULL;
 }
 
 /* Like scheme's assq */
