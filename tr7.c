@@ -2462,7 +2462,7 @@ mark_pair:
    x = p->car;
    p->car = t;
    /* down */
-   t = i2tr7(tr72i(a) ^ TR7_MASK_PTR);    /* note that moved car */
+   t = I2TR7(TR72I(a) ^ TR7_MASK_PTR);    /* note that moved car */
    a = x;
    goto mark_a;
 
@@ -2542,7 +2542,7 @@ mark_next:                    /* up.  Undo the link switching from steps E4 and 
 
    if (!TR7_IS_PTR(t)) {
       /* restore car and down cdr */
-      t = i2tr7(tr72i(t) ^ TR7_MASK_PTR); /* remove the mark */
+      t = I2TR7(TR72I(t) ^ TR7_MASK_PTR); /* remove the mark */
       p = TR7_TO_PAIR(t);
       x = p->car;
       p->car = a;

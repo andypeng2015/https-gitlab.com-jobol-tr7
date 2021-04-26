@@ -129,16 +129,16 @@ typedef tr7_pair_t tr7_t;
 * allow to have pointers to cells instead of integers, the below
 * macros are used to cast:
 *
-* tr72i(t): casts a tr7_t value 't' to a intptr_t value
-* i2tr7(i): casts a intptr_t value 'i' to a tr7_t value
-* tr72u(t): casts a tr7_t value 't' to a uintptr_t value
-* u2tr7(u): casts a uintptr_t value 'u' to a tr7_t value
+* TR72I(t): casts a tr7_t value 't' to a intptr_t value
+* I2TR7(i): casts a intptr_t value 'i' to a tr7_t value
+* TR72U(t): casts a tr7_t value 't' to a uintptr_t value
+* U2TR7(u): casts a uintptr_t value 'u' to a tr7_t value
 * TR7EQ(a,b): returns a boolean value true if a==b
 */
-#define tr72i(t)          ((intptr_t)(t))
-#define i2tr7(i)          ((tr7_t)(intptr_t)(i))
-#define tr72u(t)          ((uintptr_t)(t))
-#define u2tr7(u)          ((tr7_t)(uintptr_t)(u))
+#define TR72I(t)          ((intptr_t)(t))
+#define I2TR7(i)          ((tr7_t)(intptr_t)(i))
+#define TR72U(t)          ((uintptr_t)(t))
+#define U2TR7(u)          ((tr7_t)(uintptr_t)(u))
 #define TR7EQ(a,b)        ((a) == (b))
 /*
 *****************************************************************************
@@ -197,12 +197,12 @@ typedef tr7_pair_t tr7_t;
 *                   !WARNING! for TR7_MAKE_EQ the 3 lower bits of v
 *                   MUST be zero
 */
-#define TR7_KIND(t)       (tr72i(t) & TR7_MASK_KIND)
+#define TR7_KIND(t)       (TR72I(t) & TR7_MASK_KIND)
 #define TR7_IS_KIND(t,k)  (TR7_KIND(t) == (k))
-#define TR7_VALUE_SH(t)   (tr72i(t) >> TR7_WIDTH_KIND)
-#define TR7_VALUE_EQ(t)   (tr72i(t) & ~(intptr_t)TR7_MASK_KIND)
-#define TR7_MAKE_SH(v,k)  i2tr7(((intptr_t)(v) << TR7_WIDTH_KIND) | (intptr_t)(k))
-#define TR7_MAKE_EQ(v,k)  i2tr7((intptr_t)(v) | (intptr_t)(k))
+#define TR7_VALUE_SH(t)   (TR72I(t) >> TR7_WIDTH_KIND)
+#define TR7_VALUE_EQ(t)   (TR72I(t) & ~(intptr_t)TR7_MASK_KIND)
+#define TR7_MAKE_SH(v,k)  I2TR7(((intptr_t)(v) << TR7_WIDTH_KIND) | (intptr_t)(k))
+#define TR7_MAKE_EQ(v,k)  I2TR7((intptr_t)(v) | (intptr_t)(k))
 /*
 *****************************************************************************
 *
@@ -223,9 +223,9 @@ typedef tr7_pair_t tr7_t;
 #define TR7_MASK_PTR         001 /* mask for identifying pointers */
 #define TR7_TAG_PTR          000 /* value identifying pointers */
 
-#define TR7_IS_PTR(t)        ((tr72i(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
+#define TR7_IS_PTR(t)        ((TR72I(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
 #define TR7_IS_PTR_KIND(t,k) TR7_IS_KIND(t,k)
-#define TR7_TO_PTR(t,k)      ((void*)((k) ? TR7_VALUE_EQ(t) : tr72i(t)))
+#define TR7_TO_PTR(t,k)      ((void*)((k) ? TR7_VALUE_EQ(t) : TR72I(t)))
 #define TR7_AS_PTR(t,k)      (TR7_KIND(t) == (k) ? TR7_TO_PTR(t,k) : NULL)
 #define TR7_FROM_PTR(p,k)    TR7_MAKE_EQ(p,k)
 /*
@@ -301,10 +301,10 @@ typedef uintptr_t tr7_uint_t;
 * TR7_TO_INT(t): returns the integer value of the tr7 value t
 * TR7_FROM_INT(i): returns the tr7_t value for the integer i
 */
-#define TR7_IS_INT(t)     ((tr72i(t) & TR7_MASK_INT) == TR7_TAG_INT)
-#define TR7_TO_INT(t)     (((tr7_int_t)tr72i(t)) >> TR7_WIDTH_INT)
+#define TR7_IS_INT(t)     ((TR72I(t) & TR7_MASK_INT) == TR7_TAG_INT)
+#define TR7_TO_INT(t)     (((tr7_int_t)TR72I(t)) >> TR7_WIDTH_INT)
 #define TR7_FROM_INT(i)   TR7_MAKE_EQ((i) << TR7_WIDTH_INT, TR7_TAG_INT)
-#define TR7_TO_UINT(t)    (((tr7_uint_t)tr72i(t)) >> TR7_WIDTH_INT)
+#define TR7_TO_UINT(t)    (((tr7_uint_t)TR72I(t)) >> TR7_WIDTH_INT)
 #define TR7_FROM_UINT(i)  TR7_MAKE_EQ((i) << TR7_WIDTH_INT, TR7_TAG_INT)
 /*
 *****************************************************************************
@@ -324,10 +324,10 @@ typedef uintptr_t tr7_uint_t;
 #define TR7_MASK_VSP      (070 | TR7_MASK_KIND)
 #define TR7_TAG_VSP(n)    (((n) << TR7_WIDTH_KIND) | TR7_KIND_SPECIAL)
 
-#define TR7_VSP(t)        (tr72i(t) & TR7_MASK_VSP)
+#define TR7_VSP(t)        (TR72I(t) & TR7_MASK_VSP)
 #define TR7_IS_VSP(n,t)   (TR7_VSP(t) == TR7_TAG_VSP(n))
-#define TR7_VSP_VALUE(t)  (tr72i(t) >> TR7_WIDTH_VSP)
-#define TR7_MAKE_VSP(n,v) i2tr7(((intptr_t)(v) << TR7_WIDTH_VSP) | (intptr_t)TR7_TAG_VSP(n))
+#define TR7_VSP_VALUE(t)  (TR72I(t) >> TR7_WIDTH_VSP)
+#define TR7_MAKE_VSP(n,v) I2TR7(((intptr_t)(v) << TR7_WIDTH_VSP) | (intptr_t)TR7_TAG_VSP(n))
 /*
 *****************************************************************************
 *
