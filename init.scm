@@ -429,34 +429,6 @@
                         `,vars)))))
       do-macro)))
 
-;;;; member
-(define (memq obj lst)
-   (member obj lst eq?))
-(define (memv obj lst)
-   (member obj lst eqv?))
-(define (member obj lst . cmp)
-   (letrec ((m (lambda (o l c)
-                (if (null? l)
-                    #f
-                    (if (c o (car l))
-                       l
-                       (m o (cdr l) c))))))
-         (m obj lst (if (null? cmp) equal? (car cmp)))))
-
-;;;; assoc (assq is an OP)
-;(define (assq obj alst)
-;     (assoc obj alst eq?))
-(define (assv obj alst)
-     (assoc obj alst eqv?))
-(define (assoc obj alst . cmp)
-   (letrec ((a (lambda (o l c)
-                (if (null? l)
-                    #f
-                    (if (c o (caar l))
-                       (car l)
-                       (a o (cdr l) c))))))
-         (a obj alst (if (null? cmp) equal? (car cmp)))))
-
 (define (acons x y z) (cons (cons x y) z))
 
 ;;;; Handy for imperative programs

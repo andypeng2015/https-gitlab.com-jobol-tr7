@@ -36,8 +36,24 @@
 # define INLINE
 #endif
 
-#define cellflag(c)      TR7_CELL_HEAD(c)
-#define typeflag(p)      cellflag(TR7_TO_CELL(p))
+
+/*
+**************************************************************************
+*
+*/
+
+#define _OP_DEF(A,B,C,D,E,OP) _X_DEF(A,B,C,D,E,OP,0)
+#define _KW_DEF(A,B,C,D,E,OP) _X_DEF(A,B,C,D,E,OP,1)
+
+/* operator code */
+enum scheme_opcodes {
+#define _X_DEF(A,B,C,D,E,OP,K) OP,
+#include "opdefines.h"
+#undef _X_DEF
+   OP_MAXDEFINED
+};
+
+static const char *opername(tr7_t x);
 
 /*
 **************************************************************************
@@ -359,6 +375,13 @@ static int basic_inchar(port * pt);
 
 static int environment_set(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value, int create);
 static const char *keywordname(tr7_t x);
+
+static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op);
+
+/* true or false value macro */
+/* () is #t in R5RS */
+#define is_as_false(p)      TR7_IS_FALSE(p)
+#define is_as_true(p)       (!TR7_IS_FALSE(p))
 
 /*
 **************************************************************************
@@ -1239,6 +1262,91 @@ tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list)
    return NULL;
 }
 
+/* Like scheme's assq but returns a pair pointer or NULL */
+tr7_pair_t tr7_assv_pair(tr7_t x, tr7_t list)
+{
+   int i = 0;
+   tr7_pair_t plist, pitem, slow;
+
+   slow = plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      pitem = TR7_AS_PAIR(plist->car);
+      if (pitem != NULL && tr7_eqv(x, pitem->car))
+         return pitem;
+      plist = TR7_AS_PAIR(plist->cdr);
+      i ^= 1;
+      if (i == 0) {
+         slow = TR7_TO_PAIR(slow->cdr);
+         if (slow == plist)
+            break;
+      }
+   }
+   return NULL;
+}
+
+/* Like scheme's assoc for equal but returns a pair pointer or NULL */
+tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list)
+{
+   int i = 0;
+   tr7_pair_t plist, pitem, slow;
+
+   slow = plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      pitem = TR7_AS_PAIR(plist->car);
+      if (pitem != NULL && tr7_equal(x, pitem->car))
+         return pitem;
+      plist = TR7_AS_PAIR(plist->cdr);
+      i ^= 1;
+      if (i == 0) {
+         slow = TR7_TO_PAIR(slow->cdr);
+         if (slow == plist)
+            break;
+      }
+   }
+   return NULL;
+}
+
+/* Like scheme's assoc for equal but returns a pair pointer or NULL */
+tr7_pair_t tr7_assoc_pair(tr7_scheme_t tsc, tr7_t x, tr7_t list, tr7_t cmpfun)
+{
+   int i;
+   tr7_pair_t plist, pitem, slow;
+   tr7_t dump;
+
+   if (TR7EQ(cmpfun, TR7_TO_OPER(OP_EQUAL)))
+      return tr7_asse_pair(x, list);
+   if (TR7EQ(cmpfun, TR7_TO_OPER(OP_EQV)))
+      return tr7_assv_pair(x, list);
+   if (TR7EQ(cmpfun, TR7_TO_OPER(OP_EQ)))
+      return tr7_assq_pair(x, list);
+
+   i = 0;
+   dump = tsc->dump;
+   tsc->dump = TR7_NIL;
+   slow = plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      pitem = TR7_AS_PAIR(plist->car);
+      if (pitem != NULL) {
+         tsc->args = list2(tsc, x, pitem->car);
+         tsc->code = cmpfun;
+         Eval_Cycle(tsc, OP_APPLY); /* TODO manage call/cc */
+         if (is_as_true(tsc->value)) {
+            tsc->dump = dump;
+            return pitem;
+         }
+      }
+      plist = TR7_AS_PAIR(plist->cdr);
+      i ^= 1;
+      if (i == 0) {
+         slow = TR7_TO_PAIR(slow->cdr);
+         if (slow == plist)
+            break;
+      }
+   }
+   tsc->dump = dump;
+   return NULL;
+}
+
 /* Like scheme's memq but returns a pair pointer or NULL */
 tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list)
 {
@@ -1260,6 +1368,86 @@ tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list)
    return NULL;
 }
 
+/* Like scheme's memv but returns a pair pointer or NULL */
+tr7_pair_t tr7_memv_pair(tr7_t x, tr7_t list)
+{
+   int i = 0;
+   tr7_pair_t plist, slow;
+
+   slow = plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      if (tr7_eqv(x, plist->car))
+         return plist;
+      plist = TR7_AS_PAIR(plist->cdr);
+      i ^= 1;
+      if (i == 0) {
+         slow = TR7_TO_PAIR(slow->cdr);
+         if (slow == plist)
+            break;
+      }
+   }
+   return NULL;
+}
+
+/* Like scheme's member for equal but returns a pair pointer or NULL */
+tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list)
+{
+   int i = 0;
+   tr7_pair_t plist, slow;
+
+   slow = plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      if (tr7_equal(x, plist->car))
+         return plist;
+      plist = TR7_AS_PAIR(plist->cdr);
+      i ^= 1;
+      if (i == 0) {
+         slow = TR7_TO_PAIR(slow->cdr);
+         if (slow == plist)
+            break;
+      }
+   }
+   return NULL;
+}
+
+/* Like scheme's member for equal but returns a pair pointer or NULL */
+tr7_pair_t tr7_member_pair(tr7_scheme_t tsc, tr7_t x, tr7_t list, tr7_t cmpfun)
+{
+   int i;
+   tr7_pair_t plist, slow;
+   tr7_t dump;
+
+   if (TR7EQ(cmpfun, TR7_TO_OPER(OP_EQUAL)))
+      return tr7_meme_pair(x, list);
+   if (TR7EQ(cmpfun, TR7_TO_OPER(OP_EQV)))
+      return tr7_memv_pair(x, list);
+   if (TR7EQ(cmpfun, TR7_TO_OPER(OP_EQ)))
+      return tr7_memq_pair(x, list);
+
+   i = 0;
+   dump = tsc->dump;
+   tsc->dump = TR7_NIL;
+   slow = plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      tsc->args = list2(tsc, x, plist->car);
+      tsc->code = cmpfun;
+      Eval_Cycle(tsc, OP_APPLY); /* TODO manage call/cc */
+      if (is_as_true(tsc->value)) {
+         tsc->dump = dump;
+         return plist;
+      }
+      plist = TR7_AS_PAIR(plist->cdr);
+      i ^= 1;
+      if (i == 0) {
+         slow = TR7_TO_PAIR(slow->cdr);
+         if (slow == plist)
+            break;
+      }
+   }
+   tsc->dump = dump;
+   return NULL;
+}
+
 /* Like scheme's assq */
 tr7_t tr7_assq(tr7_t x, tr7_t list)
 {
@@ -1267,10 +1455,52 @@ tr7_t tr7_assq(tr7_t x, tr7_t list)
    return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
 }
 
+/* Like scheme's assv */
+tr7_t tr7_assv(tr7_t x, tr7_t list)
+{
+   tr7_pair_t pair = tr7_assv_pair(x, list);
+   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+}
+
+/* Like scheme's assoc but for equal */
+tr7_t tr7_asse(tr7_t x, tr7_t list)
+{
+   tr7_pair_t pair = tr7_asse_pair(x, list);
+   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+}
+
+/* Like scheme's assoc */
+tr7_t tr7_assoc(tr7_scheme_t tsc, tr7_t x, tr7_t list, tr7_t cmpfun)
+{
+   tr7_pair_t pair = tr7_assoc_pair(tsc, x, list, cmpfun);
+   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+}
+
 /* Like scheme's memq */
 tr7_t tr7_memq(tr7_t x, tr7_t list)
 {
    tr7_pair_t pair = tr7_memq_pair(x, list);
+   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+}
+
+/* Like scheme's memv */
+tr7_t tr7_memv(tr7_t x, tr7_t list)
+{
+   tr7_pair_t pair = tr7_memv_pair(x, list);
+   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+}
+
+/* Like scheme's member but for equal */
+tr7_t tr7_meme(tr7_t x, tr7_t list)
+{
+   tr7_pair_t pair = tr7_meme_pair(x, list);
+   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+}
+
+/* Like scheme's member */
+tr7_t tr7_member(tr7_scheme_t tsc, tr7_t x, tr7_t list, tr7_t cmpfun)
+{
+   tr7_pair_t pair = tr7_member_pair(tsc, x, list, cmpfun);
    return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
 }
 
@@ -1543,29 +1773,6 @@ tr7_t mk_environment(tr7_scheme_t tsc, tr7_t lower)
    x->lower = lower;
    return push_recent_cell(tsc, x);
 }
-
-/*
-**************************************************************************
-*
-*/
-
-#define _OP_DEF(A,B,C,D,E,OP) _X_DEF(A,B,C,D,E,OP,0)
-#define _KW_DEF(A,B,C,D,E,OP) _X_DEF(A,B,C,D,E,OP,1)
-
-/* operator code */
-enum scheme_opcodes {
-#define _X_DEF(A,B,C,D,E,OP,K) OP,
-#include "opdefines.h"
-#undef _X_DEF
-   OP_MAXDEFINED
-};
-
-
-
-#define opernum(t)       ((enum scheme_opcodes)TR7_TO_OPER(t))
-
-
-static const char *opername(tr7_t x);
 
 /*
 **************************************************************************
@@ -2322,7 +2529,7 @@ mark_cell_items:
    }
 
    /* backtrack algo E */
-   cellflag(c) = TR7_HEAD_MARKIDX_SET(cellflag(c), i);
+   TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), i);
    x = ((tr7_vector_t)c)->items[i];
    ((tr7_vector_t)c)->items[i] = t;
    t = a;
@@ -2356,12 +2563,12 @@ mark_next:                    /* up.  Undo the link switching from steps E4 and 
    }
 
    c = TR7_TO_CELL(t);
-   i = TR7_HEAD_MARKIDX_GET(cellflag(c));
+   i = TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(c));
    x = ((tr7_vector_t)c)->items[i];
    ((tr7_vector_t)c)->items[i] = a;
    if (i > 0) {
       i--;
-      cellflag(c) = TR7_HEAD_MARKIDX_SET(cellflag(c), i);
+      TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), i);
       a = ((tr7_vector_t)c)->items[i];
       ((tr7_vector_t)c)->items[i] = x;
       goto mark_a;
@@ -3868,11 +4075,6 @@ int tr7_equal(tr7_t a, tr7_t b)
 {
    return equal_unchecked(a, b, NULL);
 }
-
-/* true or false value macro */
-/* () is #t in R5RS */
-#define is_as_false(p)      TR7_IS_FALSE(p)
-#define is_as_true(p)       (!TR7_IS_FALSE(p))
 
 /* ========== Environment implementation  ========== */
 
@@ -6635,9 +6837,31 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
       TR7_CAR(v) = TR7_CADR(x);
       return s_return_void(tsc);
 
+   case OP_MEMQ:               /* memq */
+      x = tsc->args;
+      return s_return_single(tsc, tr7_memq(TR7_CAR(x), TR7_CADR(x)));
+
+   case OP_MEMV:               /* memv */
+      x = tsc->args;
+      return s_return_single(tsc, tr7_memv(TR7_CAR(x), TR7_CADR(x)));
+
+   case OP_MEMBER:             /* member */
+      x = tsc->args;
+      v = TR7_IS_NIL(TR7_CDDR(x)) ? TR7_TO_OPER(OP_EQ) : TR7_CADDR(x);
+      return s_return_single(tsc, tr7_member(tsc, TR7_CAR(x), TR7_CADR(x), v));
+
    case OP_ASSQ:               /* assq */
       x = tsc->args;
       return s_return_single(tsc, tr7_assq(TR7_CAR(x), TR7_CADR(x)));
+
+   case OP_ASSV:               /* assv */
+      x = tsc->args;
+      return s_return_single(tsc, tr7_assv(TR7_CAR(x), TR7_CADR(x)));
+
+   case OP_ASSOC:              /* assoc */
+      x = tsc->args;
+      v = TR7_IS_NIL(TR7_CDDR(x)) ? TR7_TO_OPER(OP_EQ) : TR7_CADDR(x);
+      return s_return_single(tsc, tr7_assoc(tsc, TR7_CAR(x), TR7_CADR(x), v));
 
    case OP_LISTCOPY:               /* assq */
       x = TR7_CAR(tsc->args);

@@ -1,4 +1,4 @@
-gc...done: 9409 items were recovered (75272).
+gc...done: 9304 items were recovered (74432).
 #\alarm
  => #\alarm
 
@@ -137,42 +137,42 @@ gc...done: 270 items were recovered (2160).
 (memq 'a '(a b c))
  => (a b c)
 
-gc...done: 390 items were recovered (3120).
+gc...done: 266 items were recovered (2128).
 
 (memq 'b '(a b c))
  => (b c)
 
-gc...done: 443 items were recovered (3544).
+gc...done: 278 items were recovered (2224).
 
 (memq 'a '(b c d))
  => #f
 
-gc...done: 515 items were recovered (4120).
+gc...done: 278 items were recovered (2224).
 
 (memq (list 'a) '(b (a) c))
  => #f
 
-gc...done: 526 items were recovered (4208).
+gc...done: 294 items were recovered (2352).
 
 (member (list 'a) '(b (a) c))
  => ((a) c)
 
-gc...done: 437 items were recovered (3496).
+gc...done: 300 items were recovered (2400).
 
 (member "B" '("a" "b" "c") string-ci=?)
  => ("b" "c")
 
-gc...done: 711 items were recovered (5688).
+gc...done: 583 items were recovered (4664).
 
 (memq 101 '(100 101 102))
  => (101 102)
 
-gc...done: 449 items were recovered (3592).
+gc...done: 284 items were recovered (2272).
 
 (memv 101 '(100 101 102))
  => (101 102)
 
-gc...done: 439 items were recovered (3512).
+gc...done: 274 items were recovered (2192).
 
 (if #t 1)
  => 1

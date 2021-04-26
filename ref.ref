@@ -332,6 +332,22 @@ tr7> ((e (f)) d (b c) a)
 tr7> c
 tr7> c
 tr7> (one two three)
+tr7> (a b c)
+tr7> (b c)
+tr7> #f
+tr7> #f
+tr7> ((a) c)
+tr7> ("b" "c")
+tr7> (101 102)
+tr7> (101 102)
+tr7> (a 1)
+tr7> (b 2)
+tr7> #f
+tr7> #f
+tr7> ((a))
+tr7> (2 4)
+tr7> (5 7)
+tr7> (5 7)
 tr7> 7
 tr7> ()
 tr7> #u8(0 0 0 0)

@@ -155,8 +155,12 @@
     _OP_DEF(opexe_pair_list, "list-tail", 2, 2, TST_LIST TST_NATURAL, OP_LISTTAIL)
     _OP_DEF(opexe_pair_list, "list-ref", 2, 2, TST_LIST TST_NATURAL, OP_LISTREF)
     _OP_DEF(opexe_pair_list, "list-set!", 3, 3, TST_LIST TST_NATURAL TST_ANY, OP_LISTSET)
+    _OP_DEF(opexe_pair_list, "memq", 2, 2, TST_ANY TST_LIST, OP_MEMQ)
+    _OP_DEF(opexe_pair_list, "memv", 2, 2, TST_ANY TST_LIST, OP_MEMV)
+    _OP_DEF(opexe_pair_list, "member", 2, 3, TST_ANY TST_LIST TST_ANY, OP_MEMBER)
     _OP_DEF(opexe_pair_list, "assq", 2, 2, TST_ANY TST_LIST, OP_ASSQ)
-/*TODO memq, memv member, assv, assoc  */
+    _OP_DEF(opexe_pair_list, "assv", 2, 2, TST_ANY TST_LIST, OP_ASSV)
+    _OP_DEF(opexe_pair_list, "assoc", 2, 3, TST_ANY TST_LIST TST_ANY, OP_ASSOC)
     _OP_DEF(opexe_pair_list, "list-copy", 1, 1, TST_ANY, OP_LISTCOPY)
 
 /*================= opexe symbol ====================*/

@@ -382,10 +382,7 @@ struct tr7_record {
 */
 
 
-
-
-#define cellflag(c)      TR7_CELL_HEAD(c)
-#define typeflag(p)      cellflag(TR7_TO_CELL(p))
+#define typeflag(p)      TR7_CELL_HEAD(TR7_TO_CELL(p))
 
 /*
 **************************************************************************
