@@ -703,6 +703,26 @@ radix
    (set-cdr! (cdddr v) v)
    (list-copy v))
 
+;;;; section 6.5 - symbols
+
+(symbol? 'foo)
+(symbol? (car '(a b)))
+(symbol? "bar")
+(symbol? 'nil)
+(symbol? '())
+(symbol? #f)
+
+(symbol=? 'a 'a (string->symbol "a"))
+(symbol=? 'a 'a (string->symbol "a") 'h)
+
+(symbol->string 'flying-fish)
+(symbol->string 'Martin)
+(symbol->string (string->symbol "Malvina"))
+(string->symbol "mISSISSIppi")
+(eqv? 'bitBlt (string->symbol "bitBlt"))
+(eqv? 'LollyPop (string->symbol (symbol->string 'LollyPop)))
+(string=? "K. Harper, M.D." (symbol->string (string->symbol "K. Harper, M.D.")))
+
 ;;;; section 6.6 - characters
 
 #\alarm

@@ -358,6 +358,21 @@ tr7> #t
 tr7> (3 8 2 8)
 Error: improper list-copy argument
 tr7> 
+tr7> #t
+tr7> #t
+tr7> #f
+tr7> #t
+tr7> #f
+tr7> #f
+tr7> #t
+tr7> #f
+tr7> "flying-fish"
+tr7> "Martin"
+tr7> "Malvina"
+tr7> mISSISSIppi
+tr7> #t
+tr7> #t
+tr7> #t
 tr7> #\alarm
 tr7> #\alarm
 tr7> #\backspace

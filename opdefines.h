@@ -164,6 +164,10 @@
     _OP_DEF(opexe_pair_list, "list-copy", 1, 1, TST_ANY, OP_LISTCOPY)
 
 /*================= opexe symbol ====================*/
+    _OP_DEF(opexe_symbol, "symbol?", 1, 1, TST_ANY, OP_SYMBOLP)
+    _OP_DEF(opexe_symbol, "symbol=?", 1, INF_ARG, TST_ANY, OP_SYMBOLEQP)
+    _OP_DEF(opexe_symbol, "symbol->string", 1, 1, TST_SYMBOL, OP_SYM2STR)
+    _OP_DEF(opexe_symbol, "string->symbol", 1, 1, TST_STRING, OP_STR2SYM)
 
 /*================= opexe char ====================*/
     _OP_DEF(opexe_char, "char?", 1, 1, TST_ANY, OP_CHARP)
@@ -194,9 +198,7 @@
 /*================= opexe vector ====================*/
 
 /*================= opexe 2 ====================*/
-    _OP_DEF(opexe_2, "symbol->string", 1, 1, TST_SYMBOL, OP_SYM2STR)
     _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
-    _OP_DEF(opexe_2, "string->symbol", 1, 1, TST_STRING, OP_STR2SYM)
     _OP_DEF(opexe_2, "string->atom", 1, 2, TST_STRING TST_NATURAL, OP_STR2ATOM)
     _OP_DEF(opexe_2, "make-string", 1, 2, TST_NATURAL TST_CHAR, OP_MKSTRING)
     _OP_DEF(opexe_2, "string-length", 1, 1, TST_STRING, OP_STRLEN)
@@ -230,7 +232,6 @@
     _OP_DEF(opexe_3, "port?", 1, 1, TST_ANY, OP_PORTP)
     _OP_DEF(opexe_3, "procedure?", 1, 1, TST_ANY, OP_PROCP)
     _OP_DEF(opexe_3, "string?", 1, 1, TST_ANY, OP_STRINGP)
-    _OP_DEF(opexe_3, "symbol?", 1, 1, TST_ANY, OP_SYMBOLP)
     _OP_DEF(opexe_3, "vector?", 1, 1, TST_ANY, OP_VECTORP)
 
     _OP_DEF(opexe_3, "number?", 1, 1, TST_ANY, OP_NUMBERP)

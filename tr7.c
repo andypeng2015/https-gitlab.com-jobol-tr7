@@ -6282,14 +6282,6 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x;
 
    switch (op) {
-   case OP_STR2SYM:            /* string->symbol */
-      return s_return_single(tsc, get_symbol(tsc, strvalue(TR7_CAR(tsc->args)), 1));
-
-   case OP_SYM2STR:            /* symbol->string */
-      x = mk_string(tsc, symname(TR7_CAR(tsc->args)));
-      setimmutable(x);
-      return s_return_single(tsc, x);
-
    case OP_STR2ATOM:           /* string->atom */  {
          char *s = strvalue(TR7_CAR(tsc->args));
          tr7_int_t pf = 0;
@@ -6877,6 +6869,39 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_symbol(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t v, x;
+
+   switch (op) {
+   case OP_SYMBOLP:            /* symbol? */
+      return s_retbool(tsc, is_symbol(TR7_CAR(tsc->args)));
+
+   case OP_SYMBOLEQP:          /* symbol=? */
+      x = tsc->args;
+      v = TR7_CAR(x);
+      if (is_symbol(v))
+         do {
+            x = TR7_CDR(x);
+            if (TR7_IS_NIL(x))
+               return s_return_single(tsc, TR7_TRUE);
+         } while(v == TR7_CAR(x));
+      return s_return_single(tsc, TR7_FALSE);
+
+   case OP_STR2SYM:            /* string->symbol */
+      return s_return_single(tsc, get_symbol(tsc, strvalue(TR7_CAR(tsc->args)), 1));
+
+   case OP_SYM2STR:            /* symbol->string */
+      x = mk_string(tsc, symname(TR7_CAR(tsc->args)));
+      setimmutable(x);
+      return s_return_single(tsc, x);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
 static int opexe_char(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    int c, oc;
@@ -7051,8 +7076,6 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, tr7_is_proc(TR7_CAR(tsc->args)));
    case OP_STRINGP:            /* string? */
       return s_retbool(tsc, TR7_IS_STRING(TR7_CAR(tsc->args)));
-   case OP_SYMBOLP:            /* symbol? */
-      return s_retbool(tsc, is_symbol(TR7_CAR(tsc->args)));
    case OP_VECTORP:            /* vector? */
       return s_retbool(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
 
