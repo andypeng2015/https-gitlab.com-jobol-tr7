@@ -7609,7 +7609,8 @@ static struct {
 /* 014 */   { _is_number, "number" },
 /* 015 */   { _is_integer, "integer" },
 /* 016 */   { _is_nonneg, "non-negative integer" },
-/* 017 */   { _is_bytevector, "bytevector" }
+/* 017 */   { _is_bytevector, "bytevector" },
+/* 020 */   { tr7_is_proc, "proc" }
 };
 
 #define TST_NONE 0
@@ -7628,6 +7629,7 @@ static struct {
 #define TST_INTEGER "\015"
 #define TST_NATURAL "\016"
 #define TST_BYTEVEC "\017"
+#define TST_PROC "\020"
 
 typedef struct {
    dispatch_func func;

@@ -39,7 +39,7 @@ Please read accompanying file COPYING.
      Known bugs
      ----------
 
-     TinyScheme is known to misbehave when memory is exhausted.
+     TR7 is known to misbehave when memory is exhausted.
 
 
      Things that keep missing, or that need fixing
