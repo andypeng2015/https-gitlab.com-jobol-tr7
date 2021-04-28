@@ -1565,8 +1565,8 @@ static tr7_buffer_t create_buffer(tr7_scheme_t tsc, const char *buf, size_t len,
 
 #define cell_strvalue(c)   (((tr7_buffer_t)(c))->value)
 #define cell_symvalue(c)   (((tr7_buffer_t)(c))->value)
-#define cell_strlength(c)  ((int)(TR7_HEAD_UVALUE(((tr7_buffer_t)(c))->head)))
-#define cell_symlength(c)  ((int)(TR7_HEAD_UVALUE(((tr7_buffer_t)(c))->head)))
+#define cell_strlength(c)  (TR7_HEAD_UVALUE(((tr7_buffer_t)(c))->head))
+#define cell_symlength(c)  (TR7_HEAD_UVALUE(((tr7_buffer_t)(c))->head))
 #define strvalue(p)        cell_strvalue(TR7_TO_CELL(p))
 #define symvalue(p)        cell_symvalue(TR7_TO_CELL(p))
 #define strlength(p)       cell_strlength(TR7_TO_CELL(p))
@@ -5972,6 +5972,55 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
    void (*minmax_func)(tr7_num_t*, tr7_t) = 0;
 
    switch (op) {
+   case OP_NUMBERP:            /* number? */
+      return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));
+   case OP_INTEGERP:           /* integer? */
+      return s_retbool(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
+   case OP_REALP:              /* real? */
+      return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));      /* All numbers are real */
+   case OP_COMPLEXP:           /* complex? */
+      return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));
+   case OP_RATIONALP:          /* rational? */
+      return s_retbool(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
+   case OP_EXACTP:             /* exact? */
+      return s_retbool(tsc, tr7_is_exact(TR7_CAR(tsc->args)));
+   case OP_INEXACTP:           /* inexact? */
+      return s_retbool(tsc, !tr7_is_exact(TR7_CAR(tsc->args)));
+   case OP_EXACTINTP:          /* exact-integer? */
+      return s_retbool(tsc, tr7_is_exact_integer(TR7_CAR(tsc->args)));
+   case OP_FINITEP:            /* finite? */
+      return s_retbool(tsc, tr7_is_finite(TR7_CAR(tsc->args)));
+   case OP_INFINITEP:          /* infinite? */
+      return s_retbool(tsc, tr7_is_infinite(TR7_CAR(tsc->args)));
+   case OP_NANP:               /* nan? */
+      return s_retbool(tsc, tr7_is_NaN(TR7_CAR(tsc->args)));
+
+   case OP_ZEROP:            /* zero? */
+      x = TR7_CAR(tsc->args);
+      if (TR7_IS_INT(x))
+         return s_retbool(tsc, TR7_TO_INT(x) == 0);
+      return s_retbool(tsc, *TR7_TO_DOUBLE(x) == 0);
+
+   case OP_POSITIVEP:        /* positive? */
+      x = TR7_CAR(tsc->args);
+      if (TR7_IS_INT(x))
+         return s_retbool(tsc, TR7_TO_INT(x) > 0);
+      return s_retbool(tsc, *TR7_TO_DOUBLE(x) > 0);
+
+   case OP_NEGATIVEP:        /* negative? */
+      x = TR7_CAR(tsc->args);
+      if (TR7_IS_INT(x))
+         return s_retbool(tsc, TR7_TO_INT(x) < 0);
+      return s_retbool(tsc, *TR7_TO_DOUBLE(x) < 0);
+
+   case OP_ODDP:             /* odd? */
+      x = TR7_CAR(tsc->args);
+      return s_retbool(tsc, 0 != (TR7_TO_INT(x) & 1));
+
+   case OP_EVENP:            /* even? */
+      x = TR7_CAR(tsc->args);
+      return s_retbool(tsc, 0 == (TR7_TO_INT(x) & 1));
+
    case OP_ADD:                /* + */
       x = tsc->args;
       if (TR7_IS_NIL(x))
@@ -6095,32 +6144,6 @@ revcompare:
          s = comp_func(b, a);
       }
       return s_retbool(tsc, s);
-
-   case OP_ZEROP:            /* zero? */
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_INT(x))
-         return s_retbool(tsc, TR7_TO_INT(x) == 0);
-      return s_retbool(tsc, *TR7_TO_DOUBLE(x) == 0);
-
-   case OP_POSITIVEP:        /* positive? */
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_INT(x))
-         return s_retbool(tsc, TR7_TO_INT(x) > 0);
-      return s_retbool(tsc, *TR7_TO_DOUBLE(x) > 0);
-
-   case OP_NEGATIVEP:        /* negative? */
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_INT(x))
-         return s_retbool(tsc, TR7_TO_INT(x) < 0);
-      return s_retbool(tsc, *TR7_TO_DOUBLE(x) < 0);
-
-   case OP_ODDP:             /* odd? */
-      x = TR7_CAR(tsc->args);
-      return s_retbool(tsc, 0 != (TR7_TO_INT(x) & 1));
-
-   case OP_EVENP:            /* even? */
-      x = TR7_CAR(tsc->args);
-      return s_retbool(tsc, 0 == (TR7_TO_INT(x) & 1));
 
    case OP_ABS:              /* abs */
       x = TR7_CAR(tsc->args);
@@ -6347,104 +6370,6 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          else {
             return Error_1(tsc, "atom->string: not an atom:", x);
          }
-      }
-
-   case OP_MKSTRING:{          /* make-string */
-         int fill = ' ';
-         int len;
-
-         len = ivalue(TR7_CAR(tsc->args));
-
-         if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-            fill = (int)TR7_TO_CHAR(TR7_CADR(tsc->args));
-         }
-         return s_return_single(tsc, mk_empty_string(tsc, len, (char) fill));
-      }
-
-   case OP_STRLEN:             /* string-length */
-      return s_return_single(tsc, mk_integer(tsc, strlength(TR7_CAR(tsc->args))));
-
-   case OP_STRREF:{            /* string-ref */
-         char *str;
-         int index;
-
-         str = strvalue(TR7_CAR(tsc->args));
-         index = ivalue(TR7_CADR(tsc->args));
-         if (index >= strlength(TR7_CAR(tsc->args)))
-            return Error_1(tsc, "string-ref: out of bounds:", TR7_CADR(tsc->args));
-
-         return s_return_single(tsc, TR7_FROM_CHAR(((unsigned char *) str)[index]));
-      }
-
-   case OP_STRSET:{            /* string-set! */
-         char *str;
-         int index;
-         int c;
-
-         if (is_immutable(TR7_CAR(tsc->args))) {
-            return Error_1(tsc, "string-set!: unable to alter immutable string:", TR7_CAR(tsc->args));
-         }
-         str = strvalue(TR7_CAR(tsc->args));
-
-         index = ivalue(TR7_CADR(tsc->args));
-         if (index >= strlength(TR7_CAR(tsc->args))) {
-            return Error_1(tsc, "string-set!: out of bounds:", TR7_CADR(tsc->args));
-         }
-
-         c = (int)TR7_TO_CHAR(TR7_CADDR(tsc->args));
-
-         str[index] = (char) c;
-         return s_return_single(tsc, TR7_CAR(tsc->args));
-      }
-
-   case OP_STRAPPEND:{         /* string-append */
-         /* in 1.29 string-append was in Scheme in init.scm but was too slow */
-         int len = 0;
-         tr7_t newstr;
-         char *pos;
-
-         /* compute needed length for new string */
-         for (x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x)) {
-            len += strlength(TR7_CAR(x));
-         }
-         newstr = mk_empty_string(tsc, len, ' ');
-         /* store the contents of the argument strings into the new string */
-         for (pos = strvalue(newstr), x = tsc->args; !TR7_IS_NIL(x); pos += strlength(TR7_CAR(x)), x = TR7_CDR(x)) {
-            memcpy(pos, strvalue(TR7_CAR(x)), strlength(TR7_CAR(x)));
-         }
-         return s_return_single(tsc, newstr);
-      }
-
-   case OP_SUBSTR:{            /* substring */
-         char *str;
-         int index0;
-         int index1;
-         int len;
-
-         str = strvalue(TR7_CAR(tsc->args));
-
-         index0 = ivalue(TR7_CADR(tsc->args));
-
-         if (index0 > strlength(TR7_CAR(tsc->args))) {
-            return Error_1(tsc, "substring: start out of bounds:", TR7_CADR(tsc->args));
-         }
-
-         if (!TR7_IS_NIL(TR7_CDDR(tsc->args))) {
-            index1 = ivalue(TR7_CADDR(tsc->args));
-            if (index1 > strlength(TR7_CAR(tsc->args)) || index1 < index0) {
-               return Error_1(tsc, "substring: end out of bounds:", TR7_CADDR(tsc->args));
-            }
-         }
-         else {
-            index1 = strlength(TR7_CAR(tsc->args));
-         }
-
-         len = index1 - index0;
-         x = mk_empty_string(tsc, len, ' ');
-         memcpy(strvalue(x), str + index0, len);
-         strvalue(x)[len] = 0;
-
-         return s_return_single(tsc, x);
       }
 
    case OP_VECTOR:{            /* vector */
@@ -7063,6 +6988,86 @@ static int opexe_char(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, newstr;
+   char *str;
+   tr7_int_t car;
+   tr7_uint_t len, index, index2;
+
+   switch (op) {
+   case OP_STRINGP:            /* string? */
+      return s_retbool(tsc, TR7_IS_STRING(TR7_CAR(tsc->args)));
+
+   case OP_MKSTRING:           /* make-string */
+         len = (tr7_uint_t)ivalue(TR7_CAR(tsc->args));
+         car = ' ';
+         if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
+            car = TR7_TO_CHAR(TR7_CADR(tsc->args));
+         return s_return_single(tsc, mk_empty_string(tsc, len, (char)car));
+
+   case OP_STRLEN:             /* string-length */
+      return s_return_single(tsc, mk_integer(tsc, strlength(TR7_CAR(tsc->args))));
+
+   case OP_STRREF:             /* string-ref */
+         str = strvalue(TR7_CAR(tsc->args));
+         index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
+         if (index >= strlength(TR7_CAR(tsc->args)))
+            return Error_1(tsc, "string-ref: out of bounds:", TR7_CADR(tsc->args));
+
+         return s_return_single(tsc, TR7_FROM_CHAR(((unsigned char *) str)[index]));
+
+   case OP_STRSET:             /* string-set! */
+         if (is_immutable(TR7_CAR(tsc->args)))
+            return Error_1(tsc, "string-set!: unable to alter immutable string:", TR7_CAR(tsc->args));
+         str = strvalue(TR7_CAR(tsc->args));
+         index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
+         if (index >= strlength(TR7_CAR(tsc->args)))
+            return Error_1(tsc, "string-set!: out of bounds:", TR7_CADR(tsc->args));
+         car = TR7_TO_CHAR(TR7_CADDR(tsc->args));
+         str[index] = (char) car;
+         return s_return_void(tsc);
+
+   case OP_STRAPPEND:          /* string-append */
+         /* compute needed length for new string */
+         len = 0;
+         for (x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x))
+            len += strlength(TR7_CAR(x));
+         newstr = mk_empty_string(tsc, len, 256);
+         /* store the contents of the argument strings into the new string */
+         for (x = tsc->args, str = strvalue(newstr); ; ) {
+            len = strlength(TR7_CAR(x));
+            memcpy(str, strvalue(TR7_CAR(x)), len);
+            x = TR7_CDR(x);
+            if (TR7_IS_NIL(x))
+               break;
+            str += len;
+         }
+         return s_return_single(tsc, newstr);
+
+   case OP_SUBSTR:             /* substring */
+         str = strvalue(TR7_CAR(tsc->args));
+         index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
+         if (index > strlength(TR7_CAR(tsc->args)))
+            return Error_1(tsc, "substring: start out of bounds:", TR7_CADR(tsc->args));
+         if (TR7_IS_NIL(TR7_CDDR(tsc->args)))
+            index2 = strlength(TR7_CAR(tsc->args));
+         else {
+            index2 = (tr7_uint_t)ivalue(TR7_CADDR(tsc->args));
+            if (index2 > strlength(TR7_CAR(tsc->args)) || index2 < index)
+               return Error_1(tsc, "substring: end out of bounds:", TR7_CADDR(tsc->args));
+         }
+         len = index2 - index;
+         x = mk_empty_string(tsc, len, 256);
+         memcpy(strvalue(x), str + index, len);
+         return s_return_single(tsc, x);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
 static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
@@ -7074,33 +7079,8 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, TR7_IS_PORT(TR7_CAR(tsc->args)));
    case OP_PROCP:              /* procedure? */
       return s_retbool(tsc, tr7_is_proc(TR7_CAR(tsc->args)));
-   case OP_STRINGP:            /* string? */
-      return s_retbool(tsc, TR7_IS_STRING(TR7_CAR(tsc->args)));
    case OP_VECTORP:            /* vector? */
       return s_retbool(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
-
-   case OP_NUMBERP:            /* number? */
-      return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));
-   case OP_INTEGERP:           /* integer? */
-      return s_retbool(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
-   case OP_REALP:              /* real? */
-      return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));      /* All numbers are real */
-   case OP_COMPLEXP:           /* complex? */
-      return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));
-   case OP_RATIONALP:          /* rational? */
-      return s_retbool(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
-   case OP_EXACTP:             /* exact? */
-      return s_retbool(tsc, tr7_is_exact(TR7_CAR(tsc->args)));
-   case OP_INEXACTP:           /* inexact? */
-      return s_retbool(tsc, !tr7_is_exact(TR7_CAR(tsc->args)));
-   case OP_EXACTINTP:          /* exact-integer? */
-      return s_retbool(tsc, tr7_is_exact_integer(TR7_CAR(tsc->args)));
-   case OP_FINITEP:            /* finite? */
-      return s_retbool(tsc, tr7_is_finite(TR7_CAR(tsc->args)));
-   case OP_INFINITEP:          /* infinite? */
-      return s_retbool(tsc, tr7_is_infinite(TR7_CAR(tsc->args)));
-   case OP_NANP:               /* nan? */
-      return s_retbool(tsc, tr7_is_NaN(TR7_CAR(tsc->args)));
 
    case OP_INPORTP:            /* input-port? */
       return s_retbool(tsc, tr7_is_inport(TR7_CAR(tsc->args)));

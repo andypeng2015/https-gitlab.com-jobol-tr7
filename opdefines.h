@@ -89,6 +89,24 @@
     _OP_DEF(opexe_eq, "equal?", 2, 2, TST_ANY, OP_EQUAL)
 
 /*================= opexe number ====================*/
+    _OP_DEF(opexe_number, "number?", 1, 1, TST_ANY, OP_NUMBERP)
+    _OP_DEF(opexe_number, "integer?", 1, 1, TST_ANY, OP_INTEGERP)
+    _OP_DEF(opexe_number, "real?", 1, 1, TST_ANY, OP_REALP)
+    _OP_DEF(opexe_number, "complex?", 1, 1, TST_ANY, OP_COMPLEXP)
+    _OP_DEF(opexe_number, "rational?", 1, 1, TST_ANY, OP_RATIONALP)
+    _OP_DEF(opexe_number, "exact?", 1, 1, TST_NUMBER, OP_EXACTP)
+    _OP_DEF(opexe_number, "inexact?", 1, 1, TST_NUMBER, OP_INEXACTP)
+    _OP_DEF(opexe_number, "exact-integer?", 1, 1, TST_NUMBER, OP_EXACTINTP)
+    _OP_DEF(opexe_number, "finite?", 1, 1, TST_NUMBER, OP_FINITEP)
+    _OP_DEF(opexe_number, "infinite?", 1, 1, TST_NUMBER, OP_INFINITEP)
+    _OP_DEF(opexe_number, "nan?", 1, 1, TST_NUMBER, OP_NANP)
+
+    _OP_DEF(opexe_number, "zero?", 1, 1, TST_NUMBER, OP_ZEROP)
+    _OP_DEF(opexe_number, "positive?", 1, 1, TST_NUMBER, OP_POSITIVEP)
+    _OP_DEF(opexe_number, "negative?", 1, 1, TST_NUMBER, OP_NEGATIVEP)
+    _OP_DEF(opexe_number, "odd?", 1, 1, TST_INTEGER, OP_ODDP)
+    _OP_DEF(opexe_number, "even?", 1, 1, TST_INTEGER, OP_EVENP)
+
     _OP_DEF(opexe_number, "+", 0, INF_ARG, TST_NUMBER, OP_ADD)
     _OP_DEF(opexe_number, "-", 1, INF_ARG, TST_NUMBER, OP_SUB)
     _OP_DEF(opexe_number, "*", 0, INF_ARG, TST_NUMBER, OP_MUL)
@@ -101,11 +119,6 @@
     _OP_DEF(opexe_number, ">", 2, INF_ARG, TST_NUMBER, OP_GRE)
     _OP_DEF(opexe_number, "<=", 2, INF_ARG, TST_NUMBER, OP_LEQ)
     _OP_DEF(opexe_number, ">=", 2, INF_ARG, TST_NUMBER, OP_GEQ)
-    _OP_DEF(opexe_number, "zero?", 1, 1, TST_NUMBER, OP_ZEROP)
-    _OP_DEF(opexe_number, "positive?", 1, 1, TST_NUMBER, OP_POSITIVEP)
-    _OP_DEF(opexe_number, "negative?", 1, 1, TST_NUMBER, OP_NEGATIVEP)
-    _OP_DEF(opexe_number, "odd?", 1, 1, TST_INTEGER, OP_ODDP)
-    _OP_DEF(opexe_number, "even?", 1, 1, TST_INTEGER, OP_EVENP)
     _OP_DEF(opexe_number, "abs", 1, 1, TST_NUMBER, OP_ABS)
     _OP_DEF(opexe_number, "max", 1, INF_ARG, TST_NUMBER, OP_MAX)
     _OP_DEF(opexe_number, "min", 1, INF_ARG, TST_NUMBER, OP_MIN)
@@ -195,22 +208,15 @@
     _OP_DEF(opexe_char, "char-foldcase", 1, 1, TST_CHAR, OP_CHARFOCASE)
 
 /*================= opexe string ====================*/
-/*================= opexe vector ====================*/
+    _OP_DEF(opexe_string, "string?", 1, 1, TST_ANY, OP_STRINGP)
+    _OP_DEF(opexe_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, OP_MKSTRING)
+    _OP_DEF(opexe_string, "string-length", 1, 1, TST_STRING, OP_STRLEN)
+    _OP_DEF(opexe_string, "string-ref", 2, 2, TST_STRING TST_NATURAL, OP_STRREF)
+    _OP_DEF(opexe_string, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, OP_STRSET)
+    _OP_DEF(opexe_string, "string-append", 0, INF_ARG, TST_STRING, OP_STRAPPEND)
+    _OP_DEF(opexe_string, "substring", 2, 3, TST_STRING TST_NATURAL, OP_SUBSTR)
 
-/*================= opexe 2 ====================*/
-    _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
-    _OP_DEF(opexe_2, "string->atom", 1, 2, TST_STRING TST_NATURAL, OP_STR2ATOM)
-    _OP_DEF(opexe_2, "make-string", 1, 2, TST_NATURAL TST_CHAR, OP_MKSTRING)
-    _OP_DEF(opexe_2, "string-length", 1, 1, TST_STRING, OP_STRLEN)
-    _OP_DEF(opexe_2, "string-ref", 2, 2, TST_STRING TST_NATURAL, OP_STRREF)
-    _OP_DEF(opexe_2, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, OP_STRSET)
-    _OP_DEF(opexe_2, "string-append", 0, INF_ARG, TST_STRING, OP_STRAPPEND)
-    _OP_DEF(opexe_2, "substring", 2, 3, TST_STRING TST_NATURAL, OP_SUBSTR)
-    _OP_DEF(opexe_2, "vector", 0, INF_ARG, TST_NONE, OP_VECTOR)
-    _OP_DEF(opexe_2, "make-vector", 1, 2, TST_NATURAL TST_ANY, OP_MKVECTOR)
-    _OP_DEF(opexe_2, "vector-length", 1, 1, TST_VECTOR, OP_VECLEN)
-    _OP_DEF(opexe_2, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, OP_VECREF)
-    _OP_DEF(opexe_2, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, OP_VECSET)
+/*================= opexe vector ====================*/
 
 /*================= opexe bytevector ====================*/
     _OP_DEF(opexe_bytevector, "bytevector?", 1, 1, TST_NONE, OP_BYTEVECP)
@@ -225,26 +231,22 @@
     _OP_DEF(opexe_bytevector, "utf8->string", 1, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECSTRING)
     _OP_DEF(opexe_bytevector, "string->utf8", 1, 3, TST_STRING TST_NATURAL, OP_STRINGBYTEVEC)
 
+/*================= opexe 2 ====================*/
+    _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
+    _OP_DEF(opexe_2, "string->atom", 1, 2, TST_STRING TST_NATURAL, OP_STR2ATOM)
+    _OP_DEF(opexe_2, "vector", 0, INF_ARG, TST_NONE, OP_VECTOR)
+    _OP_DEF(opexe_2, "make-vector", 1, 2, TST_NATURAL TST_ANY, OP_MKVECTOR)
+    _OP_DEF(opexe_2, "vector-length", 1, 1, TST_VECTOR, OP_VECLEN)
+    _OP_DEF(opexe_2, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, OP_VECREF)
+    _OP_DEF(opexe_2, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, OP_VECSET)
+
 /*================= opexe 3 ====================*/
     _OP_DEF(opexe_3, "eof-object", 0, 0, 0, OP_EOFOBJ)
 /* typing (see 3.2) */
     _OP_DEF(opexe_3, "eof-object?", 1, 1, TST_NONE, OP_EOFOBJP)
     _OP_DEF(opexe_3, "port?", 1, 1, TST_ANY, OP_PORTP)
     _OP_DEF(opexe_3, "procedure?", 1, 1, TST_ANY, OP_PROCP)
-    _OP_DEF(opexe_3, "string?", 1, 1, TST_ANY, OP_STRINGP)
     _OP_DEF(opexe_3, "vector?", 1, 1, TST_ANY, OP_VECTORP)
-
-    _OP_DEF(opexe_3, "number?", 1, 1, TST_ANY, OP_NUMBERP)
-    _OP_DEF(opexe_3, "integer?", 1, 1, TST_ANY, OP_INTEGERP)
-    _OP_DEF(opexe_3, "real?", 1, 1, TST_ANY, OP_REALP)
-    _OP_DEF(opexe_3, "complex?", 1, 1, TST_ANY, OP_COMPLEXP)
-    _OP_DEF(opexe_3, "rational?", 1, 1, TST_ANY, OP_RATIONALP)
-    _OP_DEF(opexe_3, "exact?", 1, 1, TST_NUMBER, OP_EXACTP)
-    _OP_DEF(opexe_3, "inexact?", 1, 1, TST_NUMBER, OP_INEXACTP)
-    _OP_DEF(opexe_3, "exact-integer?", 1, 1, TST_NUMBER, OP_EXACTINTP)
-    _OP_DEF(opexe_3, "finite?", 1, 1, TST_NUMBER, OP_FINITEP)
-    _OP_DEF(opexe_3, "infinite?", 1, 1, TST_NUMBER, OP_INFINITEP)
-    _OP_DEF(opexe_3, "nan?", 1, 1, TST_NUMBER, OP_NANP)
 
     _OP_DEF(opexe_3, "input-port?", 1, 1, TST_ANY, OP_INPORTP)
     _OP_DEF(opexe_3, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)
@@ -285,6 +287,7 @@
     _OP_DEF(opexe_4, "close-output-port", 1, 1, TST_OUTPORT, OP_CLOSE_OUTPORT)
     _OP_DEF(opexe_4, "interaction-environment", 0, 0, 0, OP_INT_ENV)
     _OP_DEF(opexe_4, "current-environment", 0, 0, 0, OP_CURR_ENV)
+
 /*================= opexe 5 ====================*/
     _OP_DEF(opexe_5, "read", 0, 1, TST_INPORT, OP_READ)
     _OP_DEF(opexe_5, "read-char", 0, 1, TST_INPORT, OP_READ_CHAR)
@@ -303,10 +306,12 @@
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDVEC)
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDVEC_U8)
     _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDQQUOTEVEC_U8)
+
 /*================= opexe 6 ====================*/
     _OP_DEF(opexe_6, "get-closure-code", 1, 1, TST_NONE, OP_GET_CLOSURE)
     _OP_DEF(opexe_6, "closure?", 1, 1, TST_NONE, OP_CLOSUREP)
     _OP_DEF(opexe_6, "macro?", 1, 1, TST_NONE, OP_MACROP)
+
 /*================= opexe process-context ====================*/
     _OP_DEF(opexe_process_context, "command-line", 0, 0, 0, OP_CMDLINE)
     _OP_DEF(opexe_process_context, "exit", 0, 1, TST_NONE, OP_EXIT)
