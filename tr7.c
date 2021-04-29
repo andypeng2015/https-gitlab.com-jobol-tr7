@@ -277,6 +277,7 @@ static unsigned int hash_fn(const char *key)
 /*
 **************************************************************************
 *
+* Characters
 */
 /* is c alphabetic and ASCII? */
 static INLINE int Cisalpha(int c)
@@ -306,6 +307,17 @@ static INLINE int Cisupper(int c)
 static INLINE int Cislower(int c)
 {
    return isascii(c) && islower(c);
+}
+
+/* compare characters */
+static int char_cmp(int a, int b)
+{
+   return a < b ? TR7_CMP_LESSER : a == b ? TR7_CMP_EQUAL : TR7_CMP_GREATER;
+}
+
+static int char_cmp_ci(int a, int b)
+{
+   return char_cmp(toupper(a), toupper(b));
 }
 
 /*
@@ -6829,7 +6841,8 @@ static int opexe_symbol(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int opexe_char(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   int c, oc;
+   int c, oc, cmp;
+   int (*cmpfun)(int,int);
    tr7_t x;
 
    switch (op) {
@@ -6837,59 +6850,35 @@ static int opexe_char(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, TR7_IS_CHAR(TR7_CAR(tsc->args)));
 
    case OP_CHAREQP:            /* char=? */
+      cmp = TR7_CMP_EQUAL;
+cmpcs:
+      cmpfun = char_cmp;
+cmploop:
       x = tsc->args;
       c = (int)TR7_TO_CHAR(TR7_CAR(x));
       for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
          oc = (int)TR7_TO_CHAR(TR7_CAR(x));
-         if (!(c == oc))
+         if (!(cmpfun(c, oc) & cmp))
             return s_return_single(tsc, TR7_FALSE);
          c = oc;
       }
       return s_return_single(tsc, TR7_TRUE);
 
    case OP_CHARLTP:           /* char<? */
-      x = tsc->args;
-      c = (int)TR7_TO_CHAR(TR7_CAR(x));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         oc = (int)TR7_TO_CHAR(TR7_CAR(x));
-         if (!(c < oc))
-            return s_return_single(tsc, TR7_FALSE);
-         c = oc;
-      }
-      return s_return_single(tsc, TR7_TRUE);
+      cmp = TR7_CMP_LESSER;
+      goto cmpcs;
 
    case OP_CHARGTP:           /* char>? */
-      x = tsc->args;
-      c = (int)TR7_TO_CHAR(TR7_CAR(x));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         oc = (int)TR7_TO_CHAR(TR7_CAR(x));
-         if (!(c > oc))
-            return s_return_single(tsc, TR7_FALSE);
-         c = oc;
-      }
-      return s_return_single(tsc, TR7_TRUE);
+      cmp = TR7_CMP_GREATER;
+      goto cmpcs;
 
    case OP_CHARLEP:           /* char<=? */
-      x = tsc->args;
-      c = (int)TR7_TO_CHAR(TR7_CAR(x));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         oc = (int)TR7_TO_CHAR(TR7_CAR(x));
-         if (!(c <= oc))
-            return s_return_single(tsc, TR7_FALSE);
-         c = oc;
-      }
-      return s_return_single(tsc, TR7_TRUE);
+      cmp = TR7_CMP_LESSER | TR7_CMP_EQUAL;
+      goto cmpcs;
 
    case OP_CHARGEP:           /* char>=? */
-      x = tsc->args;
-      c = (int)TR7_TO_CHAR(TR7_CAR(x));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         oc = (int)TR7_TO_CHAR(TR7_CAR(x));
-         if (!(c >= oc))
-            return s_return_single(tsc, TR7_FALSE);
-         c = oc;
-      }
-      return s_return_single(tsc, TR7_TRUE);
+      cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
+      goto cmpcs;
 
    case OP_CHAR2INT:           /* char->integer */
       c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
@@ -6900,59 +6889,26 @@ static int opexe_char(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, TR7_FROM_CHAR(c));
 
    case OP_CHARCIEQP:          /* char-ci=? */
-      x = tsc->args;
-      c = toupper((int)TR7_TO_CHAR(TR7_CAR(x)));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         oc = toupper((int)TR7_TO_CHAR(TR7_CAR(x)));
-         if (!(c == oc))
-            return s_return_single(tsc, TR7_FALSE);
-         c = oc;
-      }
-      return s_return_single(tsc, TR7_TRUE);
+      cmp = TR7_CMP_EQUAL;
+cmpci:
+      cmpfun = char_cmp_ci;
+      goto cmploop;
 
    case OP_CHARCILTP:         /* char-ci<? */
-      x = tsc->args;
-      c = toupper((int)TR7_TO_CHAR(TR7_CAR(x)));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         oc = toupper((int)TR7_TO_CHAR(TR7_CAR(x)));
-         if (!(c < oc))
-            return s_return_single(tsc, TR7_FALSE);
-         c = oc;
-      }
-      return s_return_single(tsc, TR7_TRUE);
+      cmp = TR7_CMP_LESSER;
+      goto cmpci;
 
    case OP_CHARCIGTP:         /* char-ci>? */
-      x = tsc->args;
-      c = toupper((int)TR7_TO_CHAR(TR7_CAR(x)));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         oc = toupper((int)TR7_TO_CHAR(TR7_CAR(x)));
-         if (!(c > oc))
-            return s_return_single(tsc, TR7_FALSE);
-         c = oc;
-      }
-      return s_return_single(tsc, TR7_TRUE);
+      cmp = TR7_CMP_GREATER;
+      goto cmpci;
 
    case OP_CHARCILEP:         /* char-ci<=? */
-      x = tsc->args;
-      c = toupper((int)TR7_TO_CHAR(TR7_CAR(x)));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         oc = toupper((int)TR7_TO_CHAR(TR7_CAR(x)));
-         if (!(c <= oc))
-            return s_return_single(tsc, TR7_FALSE);
-         c = oc;
-      }
-      return s_return_single(tsc, TR7_TRUE);
+      cmp = TR7_CMP_LESSER | TR7_CMP_EQUAL;
+      goto cmpci;
 
    case OP_CHARCIGEP:         /* char-ci>=? */
-      x = tsc->args;
-      c = toupper((int)TR7_TO_CHAR(TR7_CAR(x)));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         oc = toupper((int)TR7_TO_CHAR(TR7_CAR(x)));
-         if (!(c >= oc))
-            return s_return_single(tsc, TR7_FALSE);
-         c = oc;
-      }
-      return s_return_single(tsc, TR7_TRUE);
+      cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
+      goto cmpci;
 
    case OP_CHARAP:             /* char-alphabetic? */
       return s_retbool(tsc, Cisalpha((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));

@@ -397,6 +397,14 @@ typedef uintptr_t tr7_uint_t;
 #define TR7_TO_CHAR(t)    TR7_VSP_VALUE(t)
 #define TR7_FROM_CHAR(v)  TR7_MAKE_VSP(TR7_VSP_CHARACTER,v)
 /*
+*****************************************************************************
+*
+* Definition of comparison results
+*/
+#define TR7_CMP_LESSER  1
+#define TR7_CMP_EQUAL   2
+#define TR7_CMP_GREATER 4
+/*
 **************************************************************************
 *
 * Definition of pairs and helpers
