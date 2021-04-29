@@ -192,6 +192,7 @@
     _OP_DEF(opexe_char, "char->integer", 1, 1, TST_CHAR, OP_CHAR2INT)
     _OP_DEF(opexe_char, "integer->char", 1, 1, TST_NATURAL, OP_INT2CHAR)
 
+    /* char library */
     _OP_DEF(opexe_char, "char-ci=?", 2, INF_ARG, TST_CHAR, OP_CHARCIEQP)
     _OP_DEF(opexe_char, "char-ci<?", 2, INF_ARG, TST_CHAR, OP_CHARCILTP)
     _OP_DEF(opexe_char, "char-ci>?", 2, INF_ARG, TST_CHAR, OP_CHARCIGTP)
@@ -213,8 +214,20 @@
     _OP_DEF(opexe_string, "string-length", 1, 1, TST_STRING, OP_STRLEN)
     _OP_DEF(opexe_string, "string-ref", 2, 2, TST_STRING TST_NATURAL, OP_STRREF)
     _OP_DEF(opexe_string, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, OP_STRSET)
+    _OP_DEF(opexe_string, "string=?", 2, INF_ARG, TST_STRING, OP_STRING_EQP)
+    _OP_DEF(opexe_string, "string<?", 2, INF_ARG, TST_STRING, OP_STRING_LTP)
+    _OP_DEF(opexe_string, "string>?", 2, INF_ARG, TST_STRING, OP_STRING_GTP)
+    _OP_DEF(opexe_string, "string<=?", 2, INF_ARG, TST_STRING, OP_STRING_LEP)
+    _OP_DEF(opexe_string, "string>=?", 2, INF_ARG, TST_STRING, OP_STRING_GEP)
     _OP_DEF(opexe_string, "string-append", 0, INF_ARG, TST_STRING, OP_STRAPPEND)
     _OP_DEF(opexe_string, "substring", 2, 3, TST_STRING TST_NATURAL, OP_SUBSTR)
+
+    /* string library */
+    _OP_DEF(opexe_string, "string-ci=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_EQP)
+    _OP_DEF(opexe_string, "string-ci<?", 2, INF_ARG, TST_STRING, OP_STRINGCI_LTP)
+    _OP_DEF(opexe_string, "string-ci>?", 2, INF_ARG, TST_STRING, OP_STRINGCI_GTP)
+    _OP_DEF(opexe_string, "string-ci<=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_LEP)
+    _OP_DEF(opexe_string, "string-ci>=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_GEP)
 
 /*================= opexe vector ====================*/
 

@@ -140,35 +140,6 @@
 (define (number->string n . base)
     (atom->string n (if (null? base) 10 (car base))))
 
-; Note the trick of returning (cmp x y)
-(define (string-cmp? cheq chcmp a b)
-     (let ((na (string-length a)) (nb (string-length b)))
-          (let loop ((i 0))
-               (cond
-                    ((= i na)
-                         (if (= i nb) (chcmp #\x00 #\x00) (chcmp #\x00 #\x01)))
-                    ((= i nb)
-                         (chcmp #\x01 #\x00))
-                    ((cheq (string-ref a i) (string-ref b i))
-                         (loop (+ 1 i)))
-                    (else
-                         (chcmp (string-ref a i) (string-ref b i)))))))
-
-
-(define (string=? a b) (string-cmp? char=? char=? a b))
-(define (string<? a b) (string-cmp? char=? char<? a b))
-(define (string>? a b) (string-cmp? char=? char>? a b))
-(define (string<=? a b) (string-cmp? char=? char<=? a b))
-(define (string>=? a b) (string-cmp? char=? char>=? a b))
-
-(define (string-ci=? a b) (string-cmp? char-ci=? char-ci=? a b))
-(define (string-ci<? a b) (string-cmp? char-ci=? char-ci<? a b))
-(define (string-ci>? a b) (string-cmp? char-ci=? char-ci>? a b))
-(define (string-ci<=? a b) (string-cmp? char-ci=? char-ci<=? a b))
-(define (string-ci>=? a b) (string-cmp? char-ci=? char-ci>=? a b))
-
-(define (list . x) x)
-
 (define (foldr f x lst)
      (if (null? lst)
           x

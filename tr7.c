@@ -6947,9 +6947,11 @@ cmpci:
 static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, newstr;
-   char *str;
+   char *str, *str2;
    tr7_int_t car;
-   tr7_uint_t len, index, index2;
+   tr7_uint_t len, len2, index, index2;
+   int c, cmp;
+   int (*cmpfun)(int,int);
 
    switch (op) {
    case OP_STRINGP:            /* string? */
@@ -6984,6 +6986,54 @@ static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
          str[index] = (char) car;
          return s_return_void(tsc);
 
+   case OP_STRING_EQP:         /* string=? */
+      cmp = TR7_CMP_EQUAL;
+cmpcs:
+      cmpfun = char_cmp;
+cmploop:
+      x = tsc->args;
+      str = strvalue(TR7_CAR(x));
+      len = strlength(TR7_CAR(x));
+      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
+         str2 = strvalue(TR7_CAR(x));
+         len2 = strlength(TR7_CAR(x));
+         index2 = len < len2 ? len : len2;
+         index = 0;
+         for (;;) {
+            if (index < index2) {
+               c = cmpfun(str[index], str2[index]);
+               if (c != TR7_CMP_EQUAL)
+                  break;
+               index++;
+            }
+            else {
+               c = len < len2 ? TR7_CMP_LESSER : len == len2 ? TR7_CMP_EQUAL : TR7_CMP_GREATER;
+               break;
+            }
+         }
+         if (!(c & cmp))
+            return s_return_single(tsc, TR7_FALSE);
+         str = str2;
+         len = len2;
+      }
+      return s_return_single(tsc, TR7_TRUE);
+
+   case OP_STRING_LTP:         /* string<? */
+      cmp = TR7_CMP_LESSER;
+      goto cmpcs;
+
+   case OP_STRING_GTP:         /* string>? */
+      cmp = TR7_CMP_GREATER;
+      goto cmpcs;
+
+   case OP_STRING_LEP:         /* string<=? */
+      cmp = TR7_CMP_LESSER | TR7_CMP_EQUAL;
+      goto cmpcs;
+
+   case OP_STRING_GEP:         /* string>=? */
+      cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
+      goto cmpcs;
+
    case OP_STRAPPEND:          /* string-append */
          /* compute needed length for new string */
          len = 0;
@@ -7017,6 +7067,29 @@ static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
          x = mk_empty_string(tsc, len, 256);
          memcpy(strvalue(x), str + index, len);
          return s_return_single(tsc, x);
+
+    /* string library */
+   case OP_STRINGCI_EQP:       /* string-ci=? */
+      cmp = TR7_CMP_EQUAL;
+cmpci:
+      cmpfun = char_cmp_ci;
+      goto cmploop;
+
+   case OP_STRINGCI_LTP:       /* string-ci<? */
+      cmp = TR7_CMP_LESSER;
+      goto cmpci;
+
+   case OP_STRINGCI_GTP:       /* string-ci>? */
+      cmp = TR7_CMP_GREATER;
+      goto cmpci;
+
+   case OP_STRINGCI_LEP:       /* string-ci<=? */
+      cmp = TR7_CMP_LESSER | TR7_CMP_EQUAL;
+      goto cmpci;
+
+   case OP_STRINGCI_GEP:       /* string-ci>=? */
+      cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
+      goto cmpci;
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
