@@ -6888,6 +6888,7 @@ cmploop:
       c = ivalue(TR7_CAR(tsc->args));
       return s_return_single(tsc, TR7_FROM_CHAR(c));
 
+   /* char library */
    case OP_CHARCIEQP:          /* char-ci=? */
       cmp = TR7_CMP_EQUAL;
 cmpci:
@@ -7068,7 +7069,7 @@ cmploop:
          memcpy(strvalue(x), str + index, len);
          return s_return_single(tsc, x);
 
-    /* string library */
+   /* char library */
    case OP_STRINGCI_EQP:       /* string-ci=? */
       cmp = TR7_CMP_EQUAL;
 cmpci:
