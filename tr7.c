@@ -6947,7 +6947,7 @@ cmpci:
 
 static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, newstr;
+   tr7_t x, newstr, l;
    char *str, *str2;
    tr7_int_t car;
    tr7_uint_t len, len2, index, index2;
@@ -7079,6 +7079,32 @@ cmploop:
             str += len;
          }
          return s_return_single(tsc, newstr);
+
+   case OP_STR2LST:            /* string->list */
+         x = tsc->args;
+         str = strvalue(TR7_CAR(x));
+         len = strlength(TR7_CAR(x));
+         x = TR7_CDR(x);
+         if (TR7_IS_NIL(x)) {
+            index = 0;
+            index2 = len;
+         }
+         else {
+            index = (tr7_uint_t)ivalue(TR7_CAR(x));
+            x = TR7_CDR(x);
+            if (TR7_IS_NIL(x))
+               index2 = len;
+            else
+               index2 = (tr7_uint_t)ivalue(TR7_CAR(x));
+         }
+         if (index > len || index2 > len || index > index2)
+            return Error_0(tsc, "string->list: bound error");
+         l = TR7_NIL;
+         while(index < index2) {
+            car = (unsigned char)str[--index2];
+            l = tr7_cons(tsc, TR7_FROM_CHAR(car), l);
+         }
+         return s_return_single(tsc, l);
 
    case OP_LST2STR:            /* list->string */
          x = TR7_CAR(tsc->args);

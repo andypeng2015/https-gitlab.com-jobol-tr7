@@ -223,6 +223,7 @@
    _OP_DEF(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, OP_SUBSTR)
    _OP_DEF(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, OP_STRCPY)
    _OP_DEF(opexe_string, "string-append", 0, INF_ARG, TST_STRING, OP_STRAPPEND)
+   _OP_DEF(opexe_string, "string->list", 1, 3, TST_STRING TST_NATURAL TST_NATURAL, OP_STR2LST)
    _OP_DEF(opexe_string, "list->string", 1, 1, TST_LIST, OP_LST2STR)
 
    /* char library */

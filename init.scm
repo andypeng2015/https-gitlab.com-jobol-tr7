@@ -100,12 +100,6 @@
                     s
                     (begin (string-set! s i e) (loop (+ 1 i)))))))
 
-(define (string->list s)
-     (let loop ((n (- (string-length s) 1)) (l '()))
-          (if (= n -1)
-               l
-               (loop (- n 1) (cons (string-ref s n) l)))))
-
 (define (string->anyatom str pred)
      (let* ((a (string->atom str)))
        (if (pred a) a
