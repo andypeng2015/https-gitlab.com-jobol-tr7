@@ -211,6 +211,7 @@
 /*================= opexe string ====================*/
    _OP_DEF(opexe_string, "string?", 1, 1, TST_ANY, OP_STRINGP)
    _OP_DEF(opexe_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, OP_MKSTRING)
+   _OP_DEF(opexe_string, "string", 0, INF_ARG, TST_CHAR, OP_STRING)
    _OP_DEF(opexe_string, "string-length", 1, 1, TST_STRING, OP_STRLEN)
    _OP_DEF(opexe_string, "string-ref", 2, 2, TST_STRING TST_NATURAL, OP_STRREF)
    _OP_DEF(opexe_string, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, OP_STRSET)
@@ -222,6 +223,7 @@
    _OP_DEF(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, OP_SUBSTR)
    _OP_DEF(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, OP_STRCPY)
    _OP_DEF(opexe_string, "string-append", 0, INF_ARG, TST_STRING, OP_STRAPPEND)
+   _OP_DEF(opexe_string, "list->string", 1, 1, TST_LIST, OP_LST2STR)
 
    /* char library */
    _OP_DEF(opexe_string, "string-ci=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_EQP)

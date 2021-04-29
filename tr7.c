@@ -6965,6 +6965,10 @@ static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
             car = TR7_TO_CHAR(TR7_CADR(tsc->args));
          return s_return_single(tsc, mk_empty_string(tsc, len, (char)car));
 
+   case OP_STRING:             /* string */
+         x = tsc->args;
+         goto lis2str;
+
    case OP_STRLEN:             /* string-length */
       return s_return_single(tsc, mk_integer(tsc, strlength(TR7_CAR(tsc->args))));
 
@@ -7076,7 +7080,22 @@ cmploop:
          }
          return s_return_single(tsc, newstr);
 
+   case OP_LST2STR:            /* list->string */
+         x = TR7_CAR(tsc->args);
+lis2str:
+         c = tr7_list_length(x);
+         if (c < 0)
+            return Error_0(tsc, "list->string: improper list");
+         len = (tr7_uint_t)c;
+         newstr = mk_empty_string(tsc, len, 256);
+         str = strvalue(newstr);
+         for (index = 0; index < len ; index++, x = TR7_CDR(x)) {
+            if (!TR7_IS_CHAR(TR7_CAR(x)))
+               return Error_1(tsc, "list->string: expected char but got ", TR7_CAR(x));
+            car = TR7_TO_CHAR(TR7_CAR(x));
+            str[index] = (char) car;
          }
+         return s_return_single(tsc, newstr);
 
    /* char library */
    case OP_STRINGCI_EQP:       /* string-ci=? */
