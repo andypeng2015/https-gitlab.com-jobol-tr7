@@ -219,8 +219,9 @@
    _OP_DEF(opexe_string, "string>?", 2, INF_ARG, TST_STRING, OP_STRING_GTP)
    _OP_DEF(opexe_string, "string<=?", 2, INF_ARG, TST_STRING, OP_STRING_LEP)
    _OP_DEF(opexe_string, "string>=?", 2, INF_ARG, TST_STRING, OP_STRING_GEP)
+   _OP_DEF(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, OP_SUBSTR)
+   _OP_DEF(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, OP_STRCPY)
    _OP_DEF(opexe_string, "string-append", 0, INF_ARG, TST_STRING, OP_STRAPPEND)
-   _OP_DEF(opexe_string, "substring", 2, 3, TST_STRING TST_NATURAL, OP_SUBSTR)
 
    /* char library */
    _OP_DEF(opexe_string, "string-ci=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_EQP)

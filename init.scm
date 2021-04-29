@@ -120,9 +120,6 @@
                l
                (loop (- n 1) (cons (string-ref s n) l)))))
 
-(define (string-copy str)
-     (string-append str))
-
 (define (string->anyatom str pred)
      (let* ((a (string->atom str)))
        (if (pred a) a

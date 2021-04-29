@@ -7035,6 +7035,30 @@ cmploop:
       cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
       goto cmpcs;
 
+   case OP_SUBSTR:             /* substring */
+   case OP_STRCPY:             /* string-copy */
+         x = tsc->args;
+         str = strvalue(TR7_CAR(x));
+         len = strlength(TR7_CAR(x));
+         x = TR7_CDR(x);
+         if (TR7_IS_NIL(x)) {
+            index = 0;
+            index2 = len;
+         }
+         else {
+            index = (tr7_uint_t)ivalue(TR7_CAR(x));
+            x = TR7_CDR(x);
+            if (TR7_IS_NIL(x))
+               index2 = len;
+            else
+               index2 = (tr7_uint_t)ivalue(TR7_CAR(x));
+         }
+         if (index > len || index2 > len || index > index2)
+            return Error_0(tsc, "string-copy: bound error");
+         len = index2 - index;
+         newstr = mk_counted_string_fill(tsc, str + index, len, 0);
+         return s_return_single(tsc, newstr);
+
    case OP_STRAPPEND:          /* string-append */
          /* compute needed length for new string */
          len = 0;
@@ -7052,22 +7076,7 @@ cmploop:
          }
          return s_return_single(tsc, newstr);
 
-   case OP_SUBSTR:             /* substring */
-         str = strvalue(TR7_CAR(tsc->args));
-         index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
-         if (index > strlength(TR7_CAR(tsc->args)))
-            return Error_1(tsc, "substring: start out of bounds:", TR7_CADR(tsc->args));
-         if (TR7_IS_NIL(TR7_CDDR(tsc->args)))
-            index2 = strlength(TR7_CAR(tsc->args));
-         else {
-            index2 = (tr7_uint_t)ivalue(TR7_CADDR(tsc->args));
-            if (index2 > strlength(TR7_CAR(tsc->args)) || index2 < index)
-               return Error_1(tsc, "substring: end out of bounds:", TR7_CADDR(tsc->args));
          }
-         len = index2 - index;
-         x = mk_empty_string(tsc, len, 256);
-         memcpy(strvalue(x), str + index, len);
-         return s_return_single(tsc, x);
 
    /* char library */
    case OP_STRINGCI_EQP:       /* string-ci=? */
