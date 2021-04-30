@@ -6950,7 +6950,7 @@ static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x, newstr, l;
    char *str, *str2;
    tr7_int_t car;
-   tr7_uint_t len, len2, index, index2;
+   tr7_uint_t len, len2, index, index2, pos;
    int c, cmp;
    int (*cmpfun)(int,int);
 
@@ -7039,30 +7039,6 @@ cmploop:
       cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
       goto cmpcs;
 
-   case OP_SUBSTR:             /* substring */
-   case OP_STRCPY:             /* string-copy */
-         x = tsc->args;
-         str = strvalue(TR7_CAR(x));
-         len = strlength(TR7_CAR(x));
-         x = TR7_CDR(x);
-         if (TR7_IS_NIL(x)) {
-            index = 0;
-            index2 = len;
-         }
-         else {
-            index = (tr7_uint_t)ivalue(TR7_CAR(x));
-            x = TR7_CDR(x);
-            if (TR7_IS_NIL(x))
-               index2 = len;
-            else
-               index2 = (tr7_uint_t)ivalue(TR7_CAR(x));
-         }
-         if (index > len || index2 > len || index > index2)
-            return Error_0(tsc, "string-copy: bound error");
-         len = index2 - index;
-         newstr = mk_counted_string_fill(tsc, str + index, len, 0);
-         return s_return_single(tsc, newstr);
-
    case OP_STRAPPEND:          /* string-append */
          /* compute needed length for new string */
          len = 0;
@@ -7122,6 +7098,47 @@ lis2str:
             str[index] = (char) car;
          }
          return s_return_single(tsc, newstr);
+
+   case OP_SUBSTR:             /* substring */
+   case OP_STRCPY:             /* string-copy */
+         x = tsc->args;
+         newstr = 0;
+         pos = 0;
+docopy:
+         str = strvalue(TR7_CAR(x));
+         len = strlength(TR7_CAR(x));
+         x = TR7_CDR(x);
+         if (TR7_IS_NIL(x)) {
+            index = 0;
+            index2 = len;
+         }
+         else {
+            index = (tr7_uint_t)ivalue(TR7_CAR(x));
+            x = TR7_CDR(x);
+            if (TR7_IS_NIL(x))
+               index2 = len;
+            else
+               index2 = (tr7_uint_t)ivalue(TR7_CAR(x));
+         }
+         if (index > len || index2 > len || index > index2)
+            return Error_0(tsc, "string-copy: bound error");
+         len = index2 - index;
+         if (!newstr)
+            newstr = mk_counted_string_fill(tsc, str + index, len, 0);
+         else {
+            if (pos + len > strlength(newstr))
+               return Error_0(tsc, "string-copy!: bound error");
+            memmove(strvalue(newstr) + pos, str + index, len);
+         }
+         return s_return_single(tsc, newstr);
+
+   case OP_STRCPYSET:          /* string-copy! */
+         x = tsc->args;
+         newstr = TR7_CAR(x);
+         x = TR7_CDR(x);
+         pos = (tr7_uint_t)ivalue(TR7_CAR(x));
+         x = TR7_CDR(x);
+         goto docopy;
 
    /* char library */
    case OP_STRINGCI_EQP:       /* string-ci=? */
