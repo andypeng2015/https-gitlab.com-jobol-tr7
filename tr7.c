@@ -6911,24 +6911,24 @@ cmpci:
       cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
       goto cmpci;
 
-   case OP_CHARAP:             /* char-alphabetic? */
+   case OP_CHARALPHAP:         /* char-alphabetic? */
       return s_retbool(tsc, Cisalpha((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-   case OP_CHARNP:             /* char-numeric? */
+   case OP_CHARNUMP:           /* char-numeric? */
       return s_retbool(tsc, Cisdigit((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-   case OP_CHARWP:             /* char-whitespace? */
+   case OP_CHARWHITEP:         /* char-whitespace? */
       return s_retbool(tsc, Cisspace((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-   case OP_CHARUP:             /* char-upper-case? */
+   case OP_CHARUPPERP:         /* char-upper-case? */
       return s_retbool(tsc, Cisupper((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-   case OP_CHARLP:             /* char-lower-case? */
+   case OP_CHARLOWERP:         /* char-lower-case? */
       return s_retbool(tsc, Cislower((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
 
-   case OP_CHARUPCASE:         /* char-upcase */
+   case OP_CHARUP:             /* char-upcase */
       c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
       c = toupper(c);
       return s_return_single(tsc, TR7_FROM_CHAR(c));
 
-   case OP_CHARDNCASE:         /* char-downcase */
-   case OP_CHARFOCASE:         /* char-foldcase */
+   case OP_CHARDOWN:           /* char-downcase */
+   case OP_CHARFOLD:           /* char-foldcase */
       c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
       c = tolower(c);
       return s_return_single(tsc, TR7_FROM_CHAR(c));
