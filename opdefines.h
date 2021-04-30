@@ -233,6 +233,9 @@
    _OP_DEF(opexe_string, "string-ci>?", 2, INF_ARG, TST_STRING, OP_STRINGCI_GTP)
    _OP_DEF(opexe_string, "string-ci<=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_LEP)
    _OP_DEF(opexe_string, "string-ci>=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_GEP)
+   _OP_DEF(opexe_string, "string-upcase", 1, 1, TST_STRING, OP_STRUP)
+   _OP_DEF(opexe_string, "string-downcase", 1, 1, TST_STRING, OP_STRDOWN)
+   _OP_DEF(opexe_string, "string-foldcase", 1, 1, TST_STRING, OP_STRFOLD)
 
 /*================= opexe vector ====================*/
 

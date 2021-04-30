@@ -6953,6 +6953,7 @@ static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_uint_t len, len2, index, index2, pos;
    int c, cmp;
    int (*cmpfun)(int,int);
+   int (*cvtfun)(int);
 
    switch (op) {
    case OP_STRINGP:            /* string? */
@@ -7162,6 +7163,23 @@ cmpci:
    case OP_STRINGCI_GEP:       /* string-ci>=? */
       cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
       goto cmpci;
+
+   case OP_STRUP:              /* string-upcase */
+         cvtfun = toupper;
+         goto chgcase;
+
+   case OP_STRDOWN:            /* string-downcase */
+   case OP_STRFOLD:            /* string-foldcase */
+         cvtfun = tolower;
+chgcase:
+         x = tsc->args;
+         str = strvalue(TR7_CAR(x));
+         len = strlength(TR7_CAR(x));
+         newstr = mk_counted_string_fill(tsc, 0, len, 256);
+         if (TR7_IS_STRING(newstr))
+            for (index = 0 ; index < len ; index++)
+               strvalue(newstr)[index] = cvtfun(str[index]);
+         return s_return_single(tsc, newstr);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
