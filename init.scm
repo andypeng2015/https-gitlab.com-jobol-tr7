@@ -92,14 +92,6 @@
              0
              (abs (* (quotient aa (gcd aa bb)) bb)))))))
 
-
-(define (string-fill! s e)
-     (let ((n (string-length s)))
-          (let loop ((i 0))
-               (if (= i n)
-                    s
-                    (begin (string-set! s i e) (loop (+ 1 i)))))))
-
 (define (string->anyatom str pred)
      (let* ((a (string->atom str)))
        (if (pred a) a

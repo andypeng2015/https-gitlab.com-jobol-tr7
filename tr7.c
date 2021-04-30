@@ -6947,7 +6947,7 @@ cmpci:
 
 static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, newstr, l;
+   tr7_t x, deststr, l;
    char *str, *str2;
    tr7_int_t car;
    tr7_uint_t len, len2, index, index2, pos;
@@ -7045,9 +7045,9 @@ cmploop:
          len = 0;
          for (x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x))
             len += strlength(TR7_CAR(x));
-         newstr = mk_empty_string(tsc, len, 256);
+         deststr = mk_empty_string(tsc, len, 256);
          /* store the contents of the argument strings into the new string */
-         for (x = tsc->args, str = strvalue(newstr); ; ) {
+         for (x = tsc->args, str = strvalue(deststr); ; ) {
             len = strlength(TR7_CAR(x));
             memcpy(str, strvalue(TR7_CAR(x)), len);
             x = TR7_CDR(x);
@@ -7055,7 +7055,7 @@ cmploop:
                break;
             str += len;
          }
-         return s_return_single(tsc, newstr);
+         return s_return_single(tsc, deststr);
 
    case OP_STR2LST:            /* string->list */
          x = tsc->args;
@@ -7090,21 +7090,29 @@ lis2str:
          if (c < 0)
             return Error_0(tsc, "list->string: improper list");
          len = (tr7_uint_t)c;
-         newstr = mk_empty_string(tsc, len, 256);
-         str = strvalue(newstr);
+         deststr = mk_empty_string(tsc, len, 256);
+         str = strvalue(deststr);
          for (index = 0; index < len ; index++, x = TR7_CDR(x)) {
             if (!TR7_IS_CHAR(TR7_CAR(x)))
                return Error_1(tsc, "list->string: expected char but got ", TR7_CAR(x));
             car = TR7_TO_CHAR(TR7_CAR(x));
             str[index] = (char) car;
          }
-         return s_return_single(tsc, newstr);
+         return s_return_single(tsc, deststr);
 
    case OP_SUBSTR:             /* substring */
    case OP_STRCPY:             /* string-copy */
          x = tsc->args;
-         newstr = 0;
+         deststr = 0;
          pos = 0;
+         goto docopy;
+
+   case OP_STRCPYSET:          /* string-copy! */
+         x = tsc->args;
+         deststr = TR7_CAR(x);
+         x = TR7_CDR(x);
+         pos = (tr7_uint_t)ivalue(TR7_CAR(x));
+         x = TR7_CDR(x);
 docopy:
          str = strvalue(TR7_CAR(x));
          len = strlength(TR7_CAR(x));
@@ -7124,22 +7132,39 @@ docopy:
          if (index > len || index2 > len || index > index2)
             return Error_0(tsc, "string-copy: bound error");
          len = index2 - index;
-         if (!newstr)
-            newstr = mk_counted_string_fill(tsc, str + index, len, 0);
+         if (!deststr)
+            deststr = mk_counted_string_fill(tsc, str + index, len, 0);
          else {
-            if (pos + len > strlength(newstr))
+            if (pos + len > strlength(deststr))
                return Error_0(tsc, "string-copy!: bound error");
-            memmove(strvalue(newstr) + pos, str + index, len);
+            memmove(strvalue(deststr) + pos, str + index, len);
          }
-         return s_return_single(tsc, newstr);
+         return s_return_single(tsc, deststr);
 
-   case OP_STRCPYSET:          /* string-copy! */
+   case OP_STRFILL:            /* string-fill! */
          x = tsc->args;
-         newstr = TR7_CAR(x);
+         deststr = TR7_CAR(x);
          x = TR7_CDR(x);
-         pos = (tr7_uint_t)ivalue(TR7_CAR(x));
+         car = TR7_TO_CHAR(TR7_CAR(x));
          x = TR7_CDR(x);
-         goto docopy;
+         len = strlength(deststr);
+         if (TR7_IS_NIL(x)) {
+            index = 0;
+            index2 = len;
+         }
+         else {
+            index = (tr7_uint_t)ivalue(TR7_CAR(x));
+            x = TR7_CDR(x);
+            if (TR7_IS_NIL(x))
+               index2 = len;
+            else
+               index2 = (tr7_uint_t)ivalue(TR7_CAR(x));
+            if (index > len || index2 > len || index > index2)
+               return Error_0(tsc, "string-fill!: bound error");
+         }
+         if (index < index2)
+            memset(strvalue(deststr) + index, (char)car, index2 - index);
+         return s_return_single(tsc, deststr);
 
    /* char library */
    case OP_STRINGCI_EQP:       /* string-ci=? */
@@ -7175,11 +7200,11 @@ chgcase:
          x = tsc->args;
          str = strvalue(TR7_CAR(x));
          len = strlength(TR7_CAR(x));
-         newstr = mk_counted_string_fill(tsc, 0, len, 256);
-         if (TR7_IS_STRING(newstr))
+         deststr = mk_counted_string_fill(tsc, 0, len, 256);
+         if (TR7_IS_STRING(deststr))
             for (index = 0 ; index < len ; index++)
-               strvalue(newstr)[index] = cvtfun(str[index]);
-         return s_return_single(tsc, newstr);
+               strvalue(deststr)[index] = cvtfun(str[index]);
+         return s_return_single(tsc, deststr);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);

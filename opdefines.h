@@ -226,6 +226,7 @@
    _OP_DEF(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, OP_SUBSTR)
    _OP_DEF(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, OP_STRCPY)
    _OP_DEF(opexe_string, "string-copy!", 3, 5, TST_STRING TST_NATURAL TST_STRING TST_NATURAL, OP_STRCPYSET)
+   _OP_DEF(opexe_string, "string-fill!", 2, 4, TST_STRING TST_CHAR TST_NATURAL, OP_STRFILL)
 
    /* char library */
    _OP_DEF(opexe_string, "string-ci=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_EQP)

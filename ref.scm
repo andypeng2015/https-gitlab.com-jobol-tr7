@@ -855,6 +855,51 @@ radix
 (integer->char 51)
 (integer->char 101)
 
+;;;; section 6.7
+
+(string? "hello")
+(string? 5)
+
+(make-string 6)
+(make-string 10 #\X)
+
+(string #\0 #\1 #\2 #\3 #\4 #\5 #\6 #\7)
+(string)
+
+(string-length "")
+(string-length "test")
+
+(string-ref "0123456789" 5)
+(let ((s (string-copy "0123456789"))) (string-set! s 5 #\X) s)
+
+(string=? "123" "123" "123" "123")
+(string=? "123" "123" "123" "456")
+(string<=? "123" "123" "123" "456")
+
+(string-upcase "Hello")
+(string-downcase "Hello")
+(string-foldcase "Hello")
+
+(string-append "123" "456" "789")
+(string->list "Hello")
+(string->list "Hello" 2)
+(string->list "Hello" 2 4)
+
+(list->string (list #\H #\e #\l #\l #\o #\H #\e #\l #\l #\o))
+
+(string-copy "0123456789")
+(string-copy "0123456789" 3)
+(string-copy "0123456789" 3 8)
+
+(let ((s (string-copy "0123456789"))) (string-copy! s 3 "ABCD") s)
+(let ((s (string-copy "0123456789"))) (string-copy! s 3 "ABCD" 2) s)
+(let ((s (string-copy "0123456789"))) (string-copy! s 3 "ABCD" 1 3) s)
+
+(let ((s (string-copy "0123456789"))) (string-fill! s #\x) s)
+(let ((s (string-copy "0123456789"))) (string-fill! s #\x 3) s)
+(let ((s (string-copy "0123456789"))) (string-fill! s #\x 3 7) s)
+
+
 ;;;; section 6.9
 
 #u8(0 10 5)
