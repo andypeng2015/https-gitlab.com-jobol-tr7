@@ -90,13 +90,15 @@
 
 /*================= opexe number ====================*/
    _OP_DEF(opexe_number, "number?", 1, 1, TST_ANY, OP_NUMBERP)
-   _OP_DEF(opexe_number, "integer?", 1, 1, TST_ANY, OP_INTEGERP)
-   _OP_DEF(opexe_number, "real?", 1, 1, TST_ANY, OP_REALP)
    _OP_DEF(opexe_number, "complex?", 1, 1, TST_ANY, OP_COMPLEXP)
+   _OP_DEF(opexe_number, "real?", 1, 1, TST_ANY, OP_REALP)
    _OP_DEF(opexe_number, "rational?", 1, 1, TST_ANY, OP_RATIONALP)
+   _OP_DEF(opexe_number, "integer?", 1, 1, TST_ANY, OP_INTEGERP)
+
    _OP_DEF(opexe_number, "exact?", 1, 1, TST_NUMBER, OP_EXACTP)
    _OP_DEF(opexe_number, "inexact?", 1, 1, TST_NUMBER, OP_INEXACTP)
    _OP_DEF(opexe_number, "exact-integer?", 1, 1, TST_NUMBER, OP_EXACTINTP)
+
    _OP_DEF(opexe_number, "finite?", 1, 1, TST_NUMBER, OP_FINITEP)
    _OP_DEF(opexe_number, "infinite?", 1, 1, TST_NUMBER, OP_INFINITEP)
    _OP_DEF(opexe_number, "nan?", 1, 1, TST_NUMBER, OP_NANP)
@@ -107,40 +109,83 @@
    _OP_DEF(opexe_number, "odd?", 1, 1, TST_INTEGER, OP_ODDP)
    _OP_DEF(opexe_number, "even?", 1, 1, TST_INTEGER, OP_EVENP)
 
-   _OP_DEF(opexe_number, "+", 0, INF_ARG, TST_NUMBER, OP_ADD)
-   _OP_DEF(opexe_number, "-", 1, INF_ARG, TST_NUMBER, OP_SUB)
-   _OP_DEF(opexe_number, "*", 0, INF_ARG, TST_NUMBER, OP_MUL)
-   _OP_DEF(opexe_number, "/", 1, INF_ARG, TST_NUMBER, OP_DIV)
-   _OP_DEF(opexe_number, "quotient", 1, INF_ARG, TST_INTEGER, OP_INTDIV)
-   _OP_DEF(opexe_number, "remainder", 2, 2, TST_INTEGER, OP_REM)
-   _OP_DEF(opexe_number, "modulo", 2, 2, TST_INTEGER, OP_MOD)
    _OP_DEF(opexe_number, "=", 2, INF_ARG, TST_NUMBER, OP_NUMEQ)
    _OP_DEF(opexe_number, "<", 2, INF_ARG, TST_NUMBER, OP_LESS)
    _OP_DEF(opexe_number, ">", 2, INF_ARG, TST_NUMBER, OP_GRE)
    _OP_DEF(opexe_number, "<=", 2, INF_ARG, TST_NUMBER, OP_LEQ)
    _OP_DEF(opexe_number, ">=", 2, INF_ARG, TST_NUMBER, OP_GEQ)
-   _OP_DEF(opexe_number, "abs", 1, 1, TST_NUMBER, OP_ABS)
+
    _OP_DEF(opexe_number, "max", 1, INF_ARG, TST_NUMBER, OP_MAX)
    _OP_DEF(opexe_number, "min", 1, INF_ARG, TST_NUMBER, OP_MIN)
-   _OP_DEF(opexe_number, "square", 1, 1, TST_NUMBER, OP_SQUARE)
+
+   _OP_DEF(opexe_number, "+", 0, INF_ARG, TST_NUMBER, OP_ADD)
+   _OP_DEF(opexe_number, "*", 0, INF_ARG, TST_NUMBER, OP_MUL)
+   _OP_DEF(opexe_number, "-", 1, INF_ARG, TST_NUMBER, OP_SUB)
+   _OP_DEF(opexe_number, "/", 1, INF_ARG, TST_NUMBER, OP_DIV)
+
+   _OP_DEF(opexe_number, "abs", 1, 1, TST_NUMBER, OP_ABS)
+
+//   _OP_DEF(opexe_number, "floor/", 1, INF_ARG, TST_NUMBER, OP_FLOOR_DIV)
+//   _OP_DEF(opexe_number, "floor-quotient", 1, INF_ARG, TST_INTEGER, OP_FLOOR_QUO)
+//   _OP_DEF(opexe_number, "floor-remainder", 2, 2, TST_INTEGER, OP_FLOOR_REM)
+//   _OP_DEF(opexe_number, "truncate/", 1, INF_ARG, TST_NUMBER, OP_TRUNC_DIV)
+//   _OP_DEF(opexe_number, "truncate-quotient", 1, INF_ARG, TST_INTEGER, OP_TRUNC_QUO)
+//   _OP_DEF(opexe_number, "truncate-remainder", 2, 2, TST_INTEGER, OP_TRUNC_REM)
+
+   _OP_DEF(opexe_number, "quotient", 1, INF_ARG, TST_INTEGER, OP_INTDIV)
+   _OP_DEF(opexe_number, "remainder", 2, 2, TST_INTEGER, OP_REM)
+   _OP_DEF(opexe_number, "modulo", 2, 2, TST_INTEGER, OP_MOD)
+
+//   _OP_DEF(opexe_number, "gcd", 1, INF_ARG, TST_INTEGER, OP_GCD)
+//   _OP_DEF(opexe_number, "lcm", 1, INF_ARG, TST_INTEGER, OP_LCM)
+
+//   _OP_DEF(opexe_number, "numerator", 1, 1, TST_NUMBER, OP_NUMERATOR)
+//   _OP_DEF(opexe_number, "denominator", 1, 1, TST_NUMBER, OP_DENOMINATOR)
+
 #if USE_MATH
+   _OP_DEF(opexe_number, "floor", 1, 1, TST_NUMBER, OP_FLOOR)
+   _OP_DEF(opexe_number, "truncate", 1, 1, TST_NUMBER, OP_TRUNCATE)
+   _OP_DEF(opexe_number, "ceiling", 1, 1, TST_NUMBER, OP_CEILING)
+   _OP_DEF(opexe_number, "round", 1, 1, TST_NUMBER, OP_ROUND)
+#endif
+
+//   _OP_DEF(opexe_number, "rationalize", 2, 2, TST_NUMBER, OP_RATIONALIZE)
+
+   _OP_DEF(opexe_number, "square", 1, 1, TST_NUMBER, OP_SQUARE)
+
+//   _OP_DEF(opexe_number, "exact-integer-sqrt", 1, 1, TST_NUMBER, OP_EXACT_SQRT)
+
+#if USE_MATH
+   _OP_DEF(opexe_number, "expt", 2, 2, TST_NUMBER, OP_EXPT)
+
    _OP_DEF(opexe_number, "exact", 1, 1, TST_NUMBER, OP_INEX2EX)
    _OP_DEF(opexe_number, "inexact", 1, 1, TST_NUMBER, OP_EX2INEX)
+#endif
+
+//   _OP_DEF(opexe_number, "number->string", 1, 2, TST_NUMBER TST_INTEGER, OP_NUM2STR)
+//   _OP_DEF(opexe_number, "string->number", 1, 2, TST_STRING TST_INTEGER, OP_STR2NUM)
+
+   /* inexact library */
+#if USE_MATH
    _OP_DEF(opexe_number, "exp", 1, 1, TST_NUMBER, OP_EXP)
-   _OP_DEF(opexe_number, "log", 1, 1, TST_NUMBER, OP_LOG)
+   _OP_DEF(opexe_number, "log", 1, 1, TST_NUMBER, OP_LOG) // 1, 2!!
    _OP_DEF(opexe_number, "sin", 1, 1, TST_NUMBER, OP_SIN)
    _OP_DEF(opexe_number, "cos", 1, 1, TST_NUMBER, OP_COS)
    _OP_DEF(opexe_number, "tan", 1, 1, TST_NUMBER, OP_TAN)
    _OP_DEF(opexe_number, "asin", 1, 1, TST_NUMBER, OP_ASIN)
    _OP_DEF(opexe_number, "acos", 1, 1, TST_NUMBER, OP_ACOS)
    _OP_DEF(opexe_number, "atan", 1, 2, TST_NUMBER, OP_ATAN)
+
    _OP_DEF(opexe_number, "sqrt", 1, 1, TST_NUMBER, OP_SQRT)
-   _OP_DEF(opexe_number, "expt", 2, 2, TST_NUMBER, OP_EXPT)
-   _OP_DEF(opexe_number, "floor", 1, 1, TST_NUMBER, OP_FLOOR)
-   _OP_DEF(opexe_number, "ceiling", 1, 1, TST_NUMBER, OP_CEILING)
-   _OP_DEF(opexe_number, "truncate", 1, 1, TST_NUMBER, OP_TRUNCATE)
-   _OP_DEF(opexe_number, "round", 1, 1, TST_NUMBER, OP_ROUND)
 #endif
+
+   /* complex library */
+//   _OP_DEF(opexe_number, "make-rectangular", 2, 2, TST_NUMBER, OP_CPLX_MKREC)
+//   _OP_DEF(opexe_number, "make-polar", 2, 2, TST_NUMBER, OP_CPLX_MKPOL)
+//   _OP_DEF(opexe_number, "real-part", 1, 1, TST_NUMBER, OP_CPLX_REAL)
+//   _OP_DEF(opexe_number, "imag-part", 1, 1, TST_NUMBER, OP_CPLX_IMAG)
+//   _OP_DEF(opexe_number, "magnitude", 1, 1, TST_NUMBER, OP_CPLX_MAGN)
+//   _OP_DEF(opexe_number, "angle", 1, 1, TST_NUMBER, OP_CPLX_ANGLE)
 
 /*================= opexe boolean ====================*/
    _OP_DEF(opexe_boolean, "boolean?", 1, 1, TST_NONE, OP_BOOLP)

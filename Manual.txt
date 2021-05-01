@@ -170,7 +170,7 @@ Please read accompanying file COPYING.
      As usual.
 
           Immutable values
-     Immutable pairs cannot be modified by set-car! and set-cdr!.
+     (not the case for tr7! to be checked later! Immutable pairs cannot be modified by set-car! and set-cdr!.)
      Immutable strings cannot be modified via string-set!
 
           I/O
