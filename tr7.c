@@ -6384,68 +6384,67 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
       }
 
-   case OP_VECTOR:{            /* vector */
-         int i;
-         tr7_t vec;
-         int len = tr7_list_length(tsc->args);
-         if (len < 0) {
-            return Error_1(tsc, "vector: not a proper list:", tsc->args);
-         }
-         vec = mk_vector(tsc, len, TR7_NIL);
-         if (TR7_IS_NIL(vec)) {
-            return Error_0(tsc, "memory depletion");
-         }
-         for (x = tsc->args, i = 0; TR7_IS_PAIR(x); x = TR7_CDR(x), i++) {
-            set_vector_elem(vec, i, TR7_CAR(x));
-         }
-         return s_return_single(tsc, vec);
-      }
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
 
-   case OP_MKVECTOR:{          /* make-vector */
-         tr7_t fill = TR7_NIL;
-         int len;
-         tr7_t vec;
+static int opexe_vector(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   int i;
+   tr7_uint_t len, idx;
+   tr7_t k, x, vec;
 
-         len = ivalue(TR7_CAR(tsc->args));
+   switch (op) {
+   case OP_VECTORP:            /* vector? */
+      return s_retbool(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
 
-         if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-            fill = TR7_CADR(tsc->args);
-         }
-         vec = mk_vector(tsc, len, fill);
-         if (TR7_IS_NIL(vec)) {
-            return Error_0(tsc, "memory depletion");
-         }
-         return s_return_single(tsc, vec);
-      }
+   case OP_VECTOR:             /* vector */
+      x = tsc->args;
+      i = tr7_list_length(x);
+      if (i < 0)
+         return Error_1(tsc, "vector: not a proper list:", tsc->args);
+      len = (tr7_uint_t)i;
+      vec = mk_vector(tsc, len, TR7_NIL);
+      if (TR7_IS_NIL(vec))
+         return Error_0(tsc, "memory depletion");
+      for (idx = 0; idx < len ; x = TR7_CDR(x))
+         set_vector_elem(vec, idx++, TR7_CAR(x));
+      return s_return_single(tsc, vec);
+
+   case OP_MKVECTOR:           /* make-vector */
+      x = tsc->args;
+      len = (tr7_uint_t)ivalue(TR7_CAR(x));
+      x = TR7_CDR(x);
+      k = TR7_IS_NIL(x) ? TR7_NIL : TR7_CAR(x);
+      vec = mk_vector(tsc, len, k);
+      if (TR7_IS_NIL(vec))
+         return Error_0(tsc, "memory depletion");
+      return s_return_single(tsc, vec);
 
    case OP_VECLEN:             /* vector-length */
       return s_return_single(tsc, mk_integer(tsc, vectorlength(TR7_CAR(tsc->args))));
 
-   case OP_VECREF:{            /* vector-ref */
-         tr7_uint_t index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
+   case OP_VECREF:             /* vector-ref */
+      x = tsc->args;
+      vec = TR7_CAR(x);
+      idx = (tr7_uint_t)ivalue(TR7_CADR(x));
+      if (idx >= vectorlength(vec))
+         return Error_1(tsc, "vector-ref: out of bounds:", TR7_CADR(x));
+      return s_return_single(tsc, vector_elem(vec, idx));
 
-         if (index >= vectorlength(TR7_CAR(tsc->args))) {
-            return Error_1(tsc, "vector-ref: out of bounds:", TR7_CADR(tsc->args));
-         }
-
-         return s_return_single(tsc, vector_elem(TR7_CAR(tsc->args), index));
-      }
-
-   case OP_VECSET:{            /* vector-set! */
-         tr7_uint_t index;
-
-         if (is_immutable(TR7_CAR(tsc->args))) {
-            return Error_1(tsc, "vector-set!: unable to alter immutable vector:", TR7_CAR(tsc->args));
-         }
-
-         index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
-         if (index >= vectorlength(TR7_CAR(tsc->args))) {
-            return Error_1(tsc, "vector-set!: out of bounds:", TR7_CADR(tsc->args));
-         }
-
-         set_vector_elem(TR7_CAR(tsc->args), index, TR7_CADDR(tsc->args));
-         return s_return_single(tsc, TR7_CAR(tsc->args));
-      }
+   case OP_VECSET:             /* vector-set! */
+      x = tsc->args;
+      vec = TR7_CAR(x);
+      if (is_immutable(vec))
+         return Error_0(tsc, "vector-set!: unable to alter immutable vector");
+      x = TR7_CDR(x);
+      idx = (tr7_uint_t)ivalue(TR7_CAR(x));
+      if (idx >= vectorlength(vec))
+         return Error_1(tsc, "vector-set!: out of bounds:", TR7_CAR(x));
+      set_vector_elem(vec, idx, TR7_CADR(x));
+      return s_return_single(tsc, vec);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -7223,8 +7222,6 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, TR7_IS_PORT(TR7_CAR(tsc->args)));
    case OP_PROCP:              /* procedure? */
       return s_retbool(tsc, tr7_is_proc(TR7_CAR(tsc->args)));
-   case OP_VECTORP:            /* vector? */
-      return s_retbool(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
 
    case OP_INPORTP:            /* input-port? */
       return s_retbool(tsc, tr7_is_inport(TR7_CAR(tsc->args)));

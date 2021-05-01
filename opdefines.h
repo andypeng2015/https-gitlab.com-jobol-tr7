@@ -310,6 +310,12 @@
    _OP_DEF(opexe_string, "string-foldcase", 1, 1, TST_STRING, OP_STRFOLD)
 
 /*================= opexe vector ====================*/
+   _OP_DEF(opexe_vector, "vector?", 1, 1, TST_ANY, OP_VECTORP)
+   _OP_DEF(opexe_vector, "make-vector", 1, 2, TST_NATURAL TST_ANY, OP_MKVECTOR)
+   _OP_DEF(opexe_vector, "vector", 0, INF_ARG, TST_NONE, OP_VECTOR)
+   _OP_DEF(opexe_vector, "vector-length", 1, 1, TST_VECTOR, OP_VECLEN)
+   _OP_DEF(opexe_vector, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, OP_VECREF)
+   _OP_DEF(opexe_vector, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, OP_VECSET)
 
 /*================= opexe bytevector ====================*/
    _OP_DEF(opexe_bytevector, "bytevector?", 1, 1, TST_NONE, OP_BYTEVECP)
@@ -327,11 +333,6 @@
 /*================= opexe 2 ====================*/
    _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
    _OP_DEF(opexe_2, "string->atom", 1, 2, TST_STRING TST_NATURAL, OP_STR2ATOM)
-   _OP_DEF(opexe_2, "vector", 0, INF_ARG, TST_NONE, OP_VECTOR)
-   _OP_DEF(opexe_2, "make-vector", 1, 2, TST_NATURAL TST_ANY, OP_MKVECTOR)
-   _OP_DEF(opexe_2, "vector-length", 1, 1, TST_VECTOR, OP_VECLEN)
-   _OP_DEF(opexe_2, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, OP_VECREF)
-   _OP_DEF(opexe_2, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, OP_VECSET)
 
 /*================= opexe 3 ====================*/
    _OP_DEF(opexe_3, "eof-object", 0, 0, 0, OP_EOFOBJ)
@@ -339,7 +340,6 @@
    _OP_DEF(opexe_3, "eof-object?", 1, 1, TST_NONE, OP_EOFOBJP)
    _OP_DEF(opexe_3, "port?", 1, 1, TST_ANY, OP_PORTP)
    _OP_DEF(opexe_3, "procedure?", 1, 1, TST_ANY, OP_PROCP)
-   _OP_DEF(opexe_3, "vector?", 1, 1, TST_ANY, OP_VECTORP)
 
    _OP_DEF(opexe_3, "input-port?", 1, 1, TST_ANY, OP_INPORTP)
    _OP_DEF(opexe_3, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)
