@@ -1,9 +1,3 @@
-/*================= opexe load ====================*/
-   _OP_DEF(opexe_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
-#if USE_DL
-   _OP_DEF(opexe_load, "load-extension", 1, 1, TST_STRING, OP_LOADEXT)
-#endif
-
 /*================= opexe 0 ====================*/
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T1LVL)
@@ -64,8 +58,6 @@
    _KW_DEF(opexe_0, "case", 0, 0, 0, OP_CASE0)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_CASE1)
    _OP_DEF(opexe_0, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, OP_PEVAL)
-   _OP_DEF(opexe_0, "apply", 1, INF_ARG, TST_NONE, OP_PAPPLY)
-   _OP_DEF(opexe_0, "call-with-current-continuation", 1, 1, TST_NONE, OP_CONTINUATION)
    _KW_DEF(opexe_0, "define-record-type", 0, 0, 0, OP_TYPDEF)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_TYPCON)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_TYPP)
@@ -79,9 +71,6 @@
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_PARAMCVT)
    _OP_DEF(opexe_0, "include", 1, INF_ARG, TST_STRING, OP_INCLUDE)
    _OP_DEF(opexe_0, "include-ci", 1, INF_ARG, TST_STRING, OP_INCLUDE_CI)
-   _OP_DEF(opexe_0, "values", 0, INF_ARG, TST_ANY, OP_VALUES)
-   _OP_DEF(opexe_0, "call-with-values", 2, 2, TST_ANY, OP_CALLVALS0)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_CALLVALS1)
 
 /*================= opexe equivalence ====================*/
    _OP_DEF(opexe_eq, "eq?", 2, 2, TST_ANY, OP_EQ)
@@ -317,8 +306,17 @@
    _OP_DEF(opexe_vector, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, OP_VECREF)
    _OP_DEF(opexe_vector, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, OP_VECSET)
 
+//   _OP_DEF(opexe_vector, "vector->list", 1, 3, TST_VECTOR TST_NATURAL, OP_VEC2LST)
+//   _OP_DEF(opexe_vector, "list->vector", 1, 1, TST_LIST, OP_LST2VEC)
+//   _OP_DEF(opexe_vector, "vector->string", 1, 3, TST_VECTOR TST_NATURAL, OP_VEC2STR)
+//   _OP_DEF(opexe_vector, "string->vector", 1, 3, TST_STRING TST_NATURAL, OP_STR2VEC)
+//   _OP_DEF(opexe_vector, "vector-copy", 1, 3, TST_VECTOR TST_NATURAL, OP_VECCPY)
+//   _OP_DEF(opexe_vector, "vector-copy!", 3, 5, TST_VECTOR TST_NATURAL TST_VECTOR TST_NATURAL, OP_VECCPYSET)
+//   _OP_DEF(opexe_vector, "vector-append", 1, INF_ARG, TST_VECTOR, OP_VECAPPEND)
+//   _OP_DEF(opexe_vector, "vector-fill!", 2, 4, TST_VECTOR TST_ANY TST_NATURAL, OP_VECFILL)
+
 /*================= opexe bytevector ====================*/
-   _OP_DEF(opexe_bytevector, "bytevector?", 1, 1, TST_NONE, OP_BYTEVECP)
+   _OP_DEF(opexe_bytevector, "bytevector?", 1, 1, TST_ANY, OP_BYTEVECP)
    _OP_DEF(opexe_bytevector, "bytevector", 0, INF_ARG, TST_NONE, OP_BYTEVECTOR)
    _OP_DEF(opexe_bytevector, "make-bytevector", 1, 2, TST_NATURAL, OP_MKBYTEVEC)
    _OP_DEF(opexe_bytevector, "bytevector-length", 1, 1, TST_BYTEVEC, OP_BYTEVECLEN)
@@ -327,8 +325,24 @@
    _OP_DEF(opexe_bytevector, "bytevector-copy", 1, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECCOPY)
    _OP_DEF(opexe_bytevector, "bytevector-copy!", 3, 5, TST_BYTEVEC TST_NATURAL TST_BYTEVEC TST_NATURAL, OP_BYTEVECCOPYSET)
    _OP_DEF(opexe_bytevector, "bytevector-append", 1, INF_ARG, TST_BYTEVEC, OP_BYTEVECAPPEND)
+//   _OP_DEF(opexe_bytevector, "bytevector-fill!", 2, 4, TST_BYTEVEC TST_ANY TST_NATURAL, OP_BYTEVECFILL) // NOT IN R7RS
    _OP_DEF(opexe_bytevector, "utf8->string", 1, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECSTRING)
    _OP_DEF(opexe_bytevector, "string->utf8", 1, 3, TST_STRING TST_NATURAL, OP_STRINGBYTEVEC)
+
+/*================= opexe control ====================*/
+   _OP_DEF(opexe_control, "procedure?", 1, 1, TST_ANY, OP_PROCP)
+   _OP_DEF(opexe_control, "apply", 1, INF_ARG, TST_NONE, OP_PAPPLY)
+//   _OP_DEF(opexe_control, "map", 1, INF_ARG, TST_LIST, OP_MAP)
+//   _OP_DEF(opexe_control, "string-map", 1, INF_ARG, TST_STRING, OP_STRMAP)
+//   _OP_DEF(opexe_control, "vector-map", 1, INF_ARG, TST_VECTOR, OP_VECMAP)
+//   _OP_DEF(opexe_control, "for-each", 1, INF_ARG, TST_LIST, OP_FOREACH)
+//   _OP_DEF(opexe_control, "string-for-each", 1, INF_ARG, TST_STRING, OP_STRFOREACH)
+//   _OP_DEF(opexe_control, "vector-for-each", 1, INF_ARG, TST_VECTOR, OP_VECFOREACH)
+   _OP_DEF(opexe_control, "call-with-current-continuation", 1, 1, TST_NONE, OP_CONTINUATION)
+   _OP_DEF(opexe_control, "values", 0, INF_ARG, TST_ANY, OP_VALUES)
+   _OP_DEF(opexe_control, "call-with-values", 2, 2, TST_ANY, OP_CALLVALS0)
+   _OP_DEF(opexe_control, 0, 0, 0, 0, OP_CALLVALS1)
+//   _OP_DEF(opexe_control, "dynamic-wind", 3, 3, TST_VECTOR, OP_DYNWIND)
 
 /*================= opexe 2 ====================*/
    _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
@@ -339,12 +353,10 @@
 /* typing (see 3.2) */
    _OP_DEF(opexe_3, "eof-object?", 1, 1, TST_NONE, OP_EOFOBJP)
    _OP_DEF(opexe_3, "port?", 1, 1, TST_ANY, OP_PORTP)
-   _OP_DEF(opexe_3, "procedure?", 1, 1, TST_ANY, OP_PROCP)
 
    _OP_DEF(opexe_3, "input-port?", 1, 1, TST_ANY, OP_INPORTP)
    _OP_DEF(opexe_3, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)
    _OP_DEF(opexe_3, "environment?", 1, 1, TST_ANY, OP_ENVP)
-
 
 /*================= opexe lazy ====================*/
    _KW_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)
@@ -411,4 +423,10 @@
    _OP_DEF(opexe_process_context, "emergency-exit", 0, 1, TST_NONE, OP_EMERGEXIT)
    _OP_DEF(opexe_process_context, "get-environment-variable", 1, 1, TST_STRING, OP_GETENVVAR)
    _OP_DEF(opexe_process_context, "get-environment-variables", 0, 0, 0, OP_GETENVVARS)
+
+/*================= opexe load ====================*/
+   _OP_DEF(opexe_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
+#if USE_DL
+   _OP_DEF(opexe_load, "load-extension", 1, 1, TST_STRING, OP_LOADEXT)
+#endif
 

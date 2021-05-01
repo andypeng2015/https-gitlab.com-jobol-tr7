@@ -5011,30 +5011,6 @@ static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t c
 
 /* ========== Evaluation Cycle ========== */
 
-static int opexe_load(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   switch (op) {
-   case OP_LOAD:               /* load */
-      if (!file_push(tsc, strvalue(TR7_CAR(tsc->args))))
-         return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
-      if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
-         tsc->envir = TR7_CADR(tsc->args); /* TODO: else (interaction-environment) */
-      tsc->args = mk_integer(tsc, tsc->file_i);
-      return s_goto(tsc, OP_T0LVL);
-
-#if USE_DL
-   case OP_LOADEXT:            /* load-extension */
-      if (!dl_load_ext(tsc, strvalue(TR7_CAR(tsc->args))))
-         return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
-      return s_return_void(tsc);
-#endif
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z, zz;
@@ -5706,22 +5682,12 @@ case_found:
       tsc->code = list2(tsc, TR7_CAR(x), y);
       return s_goto(tsc, OP_EVAL);
 
-   case OP_PAPPLY:             /* apply */
-      tsc->code = TR7_CAR(tsc->args);
-      tsc->args = list_star(tsc, TR7_CDR(tsc->args));
-      return s_goto(tsc, OP_APPLY);
-
    case OP_PEVAL:              /* eval */
       if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
          tsc->envir = TR7_CADR(tsc->args);
       }
       tsc->code = TR7_CAR(tsc->args);
       return s_goto(tsc, OP_EVAL);
-
-   case OP_CONTINUATION:       /* call-with-current-continuation */
-      tsc->code = TR7_CAR(tsc->args);
-      tsc->args = tr7_cons(tsc, mk_continuation(tsc, tsc->dump), TR7_NIL);
-      return s_goto(tsc, OP_APPLY);
 
    case OP_TYPDEF:             /* define-record-type */
       x = tsc->code;
@@ -5869,82 +5835,6 @@ next_parameterize:
       tsc->foldcase = op == OP_INCLUDE_CI;
       tsc->args = mk_integer(tsc, tsc->file_i);
       return s_goto(tsc, OP_T0LVL);
-
-   case OP_VALUES:     /* values */
-      return s_return_values(tsc, tsc->args);
-
-   case OP_CALLVALS0:  /* call-with-values */
-      s_save(tsc, OP_CALLVALS1, TR7_CDR(tsc->args), TR7_NIL);
-      tsc->code = TR7_CAR(tsc->args);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_APPLY);
-
-   case OP_CALLVALS1:
-      tsc->code = TR7_CAR(tsc->args);
-      tsc->args = tsc->isvalues ? tsc->value : list1(tsc, tsc->value);
-      return s_goto(tsc, OP_APPLY);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
-static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   tr7_t x, y;
-   switch (op) {
-   case OP_DELAY:              /* delay */
-      x = mk_promise(tsc, 0, tsc->code, tsc->envir);
-      return s_return_single(tsc, x);
-
-   case OP_DELAYFORCE:         /* delay-force */
-      x = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, tsc->code, tsc->envir);
-      return s_return_single(tsc, x);
-
-   case OP_PROMISEP:           /* promise? */
-      return s_retbool(tsc, TR7_IS_PROMISE(TR7_CAR(tsc->args)));
-
-   case OP_FORCE:              /* force */
-      x = TR7_CAR(tsc->args);
-      if (!TR7_IS_PROMISE(x))
-         return s_return_single(tsc, x);
-      if (promise_was_forced(x))
-         return s_return_single(tsc, tr7_promise_value(x));
-
-force_now:
-      if (promise_is_delay_force(x))
-         s_save(tsc, OP_FORCE_DELAYED, TR7_NIL, x);
-      else
-         s_save(tsc, OP_SAVE_FORCED, TR7_NIL, x);
-      tsc->envir = promise_env(x);
-      tsc->code = promise_code(x);
-      new_frame_in_env(tsc);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_BEGIN);
-
-   case OP_SAVE_FORCED:        /* Save forced value replacing promise */
-      tr7_promise_set_value(tsc->code, tsc->value);
-      return s_return(tsc);
-
-   case OP_FORCE_DELAYED:
-      y = tsc->code;
-      x = tsc->value;
-      if (TR7_IS_PROMISE(x)) {
-         if (promise_was_forced(x))
-            tsc->value = x = tr7_promise_value(x);
-         else {
-            s_save(tsc, OP_SAVE_FORCED, TR7_NIL, y);
-            goto force_now;
-         }
-      }
-      tr7_promise_set_value(y, x);
-      return s_return(tsc);
-
-   case OP_MKPROMISE:
-      x = TR7_CAR(tsc->args);
-      x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
-      return s_return_single(tsc, x);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -6306,308 +6196,6 @@ minmax:
       return s_return_single(tsc, mk_double(tsc, round_per_R5RS(rvalue(x))));
 #endif
 
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
-static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   tr7_t x;
-
-   switch (op) {
-   case OP_STR2ATOM:           /* string->atom */  {
-         char *s = strvalue(TR7_CAR(tsc->args));
-         tr7_int_t pf = 0;
-         if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-            /* we know cadr(tsc->args) is a natural number */
-            /* see if it is 2, 8, 10, or 16, or error */
-            pf = ivalue(TR7_CADR(tsc->args));
-            if (pf == 16 || pf == 10 || pf == 8 || pf == 2) {
-               /* base is OK */
-            }
-            else {
-               pf = -1;
-            }
-         }
-         if (pf < 0) {
-            return Error_1(tsc, "string->atom: bad base:", TR7_CADR(tsc->args));
-         }
-         else if (*s == '#') {  /* no use of base! */
-            return s_return_single(tsc, mk_sharp_const(tsc, s + 1));
-         }
-         else {
-            if (pf == 0 || pf == 10) {
-               return s_return_single(tsc, mk_atom(tsc, s));
-            }
-            else {
-               char *ep;
-               long long iv = strtoll(s, &ep, (int) pf);
-               if (*ep == 0) {
-                  return s_return_single(tsc, mk_integer(tsc, (tr7_int_t)iv));
-               }
-               else {
-                  return s_return_single(tsc, TR7_FALSE);
-               }
-            }
-         }
-      }
-
-   case OP_ATOM2STR:           /* atom->string */  {
-         tr7_int_t pf = 0;
-         x = TR7_CAR(tsc->args);
-         if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-            /* we know cadr(tsc->args) is a natural number */
-            /* see if it is 2, 8, 10, or 16, or error */
-            pf = ivalue(TR7_CADR(tsc->args));
-            if (tr7_is_number(x)
-                && (pf == 16 || pf == 10 || pf == 8 || pf == 2)) {
-               /* base is OK */
-            }
-            else {
-               pf = -1;
-            }
-         }
-         if (pf < 0) {
-            return Error_1(tsc, "atom->string: bad base:", TR7_CADR(tsc->args));
-         }
-         else if (tr7_is_number(x) || TR7_IS_CHAR(x) || TR7_IS_STRING(x)
-                  || is_symbol(x)) {
-            char *p;
-            int len;
-            atom2str(tsc, x, (int) pf, &p, &len);
-            return s_return_single(tsc, mk_counted_string(tsc, p, len));
-         }
-         else {
-            return Error_1(tsc, "atom->string: not an atom:", x);
-         }
-      }
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
-static int opexe_vector(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   int i;
-   tr7_uint_t len, idx;
-   tr7_t k, x, vec;
-
-   switch (op) {
-   case OP_VECTORP:            /* vector? */
-      return s_retbool(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
-
-   case OP_VECTOR:             /* vector */
-      x = tsc->args;
-      i = tr7_list_length(x);
-      if (i < 0)
-         return Error_1(tsc, "vector: not a proper list:", tsc->args);
-      len = (tr7_uint_t)i;
-      vec = mk_vector(tsc, len, TR7_NIL);
-      if (TR7_IS_NIL(vec))
-         return Error_0(tsc, "memory depletion");
-      for (idx = 0; idx < len ; x = TR7_CDR(x))
-         set_vector_elem(vec, idx++, TR7_CAR(x));
-      return s_return_single(tsc, vec);
-
-   case OP_MKVECTOR:           /* make-vector */
-      x = tsc->args;
-      len = (tr7_uint_t)ivalue(TR7_CAR(x));
-      x = TR7_CDR(x);
-      k = TR7_IS_NIL(x) ? TR7_NIL : TR7_CAR(x);
-      vec = mk_vector(tsc, len, k);
-      if (TR7_IS_NIL(vec))
-         return Error_0(tsc, "memory depletion");
-      return s_return_single(tsc, vec);
-
-   case OP_VECLEN:             /* vector-length */
-      return s_return_single(tsc, mk_integer(tsc, vectorlength(TR7_CAR(tsc->args))));
-
-   case OP_VECREF:             /* vector-ref */
-      x = tsc->args;
-      vec = TR7_CAR(x);
-      idx = (tr7_uint_t)ivalue(TR7_CADR(x));
-      if (idx >= vectorlength(vec))
-         return Error_1(tsc, "vector-ref: out of bounds:", TR7_CADR(x));
-      return s_return_single(tsc, vector_elem(vec, idx));
-
-   case OP_VECSET:             /* vector-set! */
-      x = tsc->args;
-      vec = TR7_CAR(x);
-      if (is_immutable(vec))
-         return Error_0(tsc, "vector-set!: unable to alter immutable vector");
-      x = TR7_CDR(x);
-      idx = (tr7_uint_t)ivalue(TR7_CAR(x));
-      if (idx >= vectorlength(vec))
-         return Error_1(tsc, "vector-set!: out of bounds:", TR7_CAR(x));
-      set_vector_elem(vec, idx, TR7_CADR(x));
-      return s_return_single(tsc, vec);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
-static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   char c;
-   int i;
-   tr7_uint_t length, len;
-   tr7_int_t iat, istart, iend, ilen, ival;
-   tr7_t k, x;
-   tr7_buffer_t bvfrom, bvto;
-   int listlen;
-
-   switch (op) {
-   case OP_BYTEVECP:           /* bytevector? */
-      return s_retbool(tsc, TR7_IS_BYTEVECTOR(TR7_CAR(tsc->args)));
-
-   case OP_BYTEVECTOR:         /* bytevector */
-      listlen = tr7_list_length(tsc->args);
-      if (listlen < 0)
-         return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
-      bvto = tr7_make_bytevector(tsc, listlen, 256);
-      if (NULL == bvto)
-         return Error_0(tsc, "memory depletion");
-      for (x = tsc->args, i = 0; TR7_IS_PAIR(x); x = TR7_CDR(x), i++) {
-         k = TR7_CAR(x);
-         ival = TR7_IS_INT(k) ? TR7_TO_INT(k) : -1;
-         if (ival < 0 || ival > 255)
-            return Error_1(tsc, "wrong byte value", k);
-         bvto->value[i] = (char)ival;
-      }
-      return s_return_single(tsc, TR7_FROM_CELL(bvto));
-
-   case OP_MKBYTEVEC:         /* make-bytevector */
-      x = tsc->args;
-      ilen = TR7_TO_INT(TR7_CAR(x));
-      x = TR7_CDR(x);
-      if (!TR7_IS_PAIR(x))
-         ival = 0;
-      else {
-         k = TR7_CAR(x);
-         ival = TR7_TO_INT(k);
-         if (ival < 0 || ival > 255)
-            return Error_1(tsc, "wrong byte value", k);
-      }
-      bvto = tr7_make_bytevector(tsc, (size_t)ilen, (int)ival);
-      if (NULL == bvto)
-         return Error_0(tsc, "memory depletion");
-      return s_return_single(tsc, TR7_FROM_CELL(bvto));
-
-   case OP_BYTEVECLEN:        /* bytevector-length */
-      bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(tsc->args));
-      length = TR7_BUFFER_LENGTH(bvfrom);
-      return s_return_single(tsc, TR7_FROM_INT(length));
-
-   case OP_BYTEVECREF:        /* bytevector-u8-ref */
-      x = tsc->args;
-      bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
-      length = TR7_BUFFER_LENGTH(bvfrom);
-      x = TR7_CADR(x);
-      iat = TR7_TO_INT(x);
-      if ((tr7_uint_t)iat >= length)
-         return Error_1(tsc, "bad bytevector index", x);
-      c = bvfrom->value[(tr7_uint_t)iat];
-      return s_return_single(tsc, TR7_FROM_INT((tr7_int_t)(unsigned char)c));
-
-   case OP_BYTEVECSET:        /* bytevector-u8-set! */
-      x = tsc->args;
-      bvto = TR7_TO_BYTEVECTOR(TR7_CAR(x));
-      length = TR7_BUFFER_LENGTH(bvto);
-      x = TR7_CDR(x);
-      iat = TR7_TO_INT(TR7_CAR(x));
-      if ((tr7_uint_t)iat >= length)
-         return Error_1(tsc, "bad bytevector index", TR7_CAR(x));
-      ival = TR7_TO_INT(TR7_CADR(x));
-      if (ival < 0 || ival > 255)
-         return Error_1(tsc, "wrong byte value", TR7_CADR(x));
-      bvto->value[(tr7_uint_t)iat] = (char)ival;
-      return s_return_void(tsc);
-
-   case OP_BYTEVECCOPY:       /* bytevector-copy */
-      x = tsc->args;
-      bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
-      length = TR7_BUFFER_LENGTH(bvfrom);
-      istart = 0;
-      iend = (tr7_int_t)length;
-      x = TR7_CDR(x);
-      if (TR7_IS_PAIR(x)) {
-         istart =  TR7_TO_INT(TR7_CAR(x));
-         if ((tr7_uint_t)istart >= length)
-            return Error_1(tsc, "bad bytevector start", TR7_CAR(x));
-         x = TR7_CDR(x);
-         if (TR7_IS_PAIR(x)) {
-            iend =  TR7_TO_INT(TR7_CAR(x));
-            if ((tr7_uint_t)iend > length || iend < istart)
-               return Error_1(tsc, "bad bytevector end", TR7_CAR(x));
-         }
-      }
-      length = (tr7_uint_t)(iend - istart);
-      bvto = tr7_make_bytevector(tsc, length, 256);
-      if (NULL == bvto)
-         return Error_0(tsc, "memory depletion");
-      memcpy(bvto->value, &bvfrom->value[istart], length);
-      return s_return_single(tsc, TR7_FROM_CELL(bvto));
-
-   case OP_BYTEVECCOPYSET:    /* bytevector-copy! */
-      x = tsc->args;
-      bvto = TR7_TO_BYTEVECTOR(TR7_CAR(x));
-      length = TR7_BUFFER_LENGTH(bvto);
-      x = TR7_CDR(x);
-      iat = TR7_TO_INT(TR7_CAR(x));
-      if ((tr7_uint_t)iat >= length)
-         return Error_1(tsc, "bad bytevector index", TR7_CAR(x));
-      x = TR7_CDR(x);
-      bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
-      len = TR7_BUFFER_LENGTH(bvto);
-      istart = 0;
-      iend = (tr7_int_t)len;
-      x = TR7_CDR(x);
-      if (TR7_IS_PAIR(x)) {
-         istart =  TR7_TO_INT(TR7_CAR(x));
-         if ((tr7_uint_t)istart >= len)
-            return Error_1(tsc, "bad bytevector start", TR7_CAR(x));
-         x = TR7_CDR(x);
-         if (TR7_IS_PAIR(x)) {
-            iend =  TR7_TO_INT(TR7_CAR(x));
-            if ((tr7_uint_t)iend > len || iend < istart)
-               return Error_1(tsc, "bad bytevector end", TR7_CAR(x));
-         }
-      }
-      len = (tr7_uint_t)(iend - istart);
-      if ((tr7_uint_t)iat + len > length)
-         return Error_0(tsc, "bad bytevector length");
-      if (bvto == bvfrom)
-         memmove(&bvto->value[iat], &bvto->value[istart], len);
-      else
-         memcpy(&bvto->value[iat], &bvfrom->value[istart], len);
-      return s_return_void(tsc);
-
-   case OP_BYTEVECAPPEND:     /* bytevector-append */
-      length = 0;
-      for (x = tsc->args; TR7_IS_PAIR(x); x = TR7_CDR(x)) {
-         bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
-         length += TR7_BUFFER_LENGTH(bvfrom);
-      }
-      bvto = tr7_make_bytevector(tsc, length, 256);
-      if (NULL == bvto)
-         return Error_0(tsc, "memory depletion");
-      length = 0;
-      for (x = tsc->args; TR7_IS_PAIR(x); x = TR7_CDR(x)) {
-         bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
-         len = TR7_BUFFER_LENGTH(bvfrom);
-         memcpy(&bvto->value[length], bvfrom->value, len);
-         length += len;
-      }
-      return s_return_single(tsc, TR7_FROM_CELL(bvto));
-
-   case OP_BYTEVECSTRING:     /* utf8->string */
-   case OP_STRINGBYTEVEC:     /* string->utf8 */
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
@@ -7211,6 +6799,345 @@ chgcase:
    }
 }
 
+static int opexe_vector(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   int i;
+   tr7_uint_t len, idx;
+   tr7_t k, x, vec;
+
+   switch (op) {
+   case OP_VECTORP:            /* vector? */
+      return s_retbool(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
+
+   case OP_VECTOR:             /* vector */
+      x = tsc->args;
+      i = tr7_list_length(x);
+      if (i < 0)
+         return Error_1(tsc, "vector: not a proper list:", tsc->args);
+      len = (tr7_uint_t)i;
+      vec = mk_vector(tsc, len, TR7_NIL);
+      if (TR7_IS_NIL(vec))
+         return Error_0(tsc, "memory depletion");
+      for (idx = 0; idx < len ; x = TR7_CDR(x))
+         set_vector_elem(vec, idx++, TR7_CAR(x));
+      return s_return_single(tsc, vec);
+
+   case OP_MKVECTOR:           /* make-vector */
+      x = tsc->args;
+      len = (tr7_uint_t)ivalue(TR7_CAR(x));
+      x = TR7_CDR(x);
+      k = TR7_IS_NIL(x) ? TR7_NIL : TR7_CAR(x);
+      vec = mk_vector(tsc, len, k);
+      if (TR7_IS_NIL(vec))
+         return Error_0(tsc, "memory depletion");
+      return s_return_single(tsc, vec);
+
+   case OP_VECLEN:             /* vector-length */
+      return s_return_single(tsc, mk_integer(tsc, vectorlength(TR7_CAR(tsc->args))));
+
+   case OP_VECREF:             /* vector-ref */
+      x = tsc->args;
+      vec = TR7_CAR(x);
+      idx = (tr7_uint_t)ivalue(TR7_CADR(x));
+      if (idx >= vectorlength(vec))
+         return Error_1(tsc, "vector-ref: out of bounds:", TR7_CADR(x));
+      return s_return_single(tsc, vector_elem(vec, idx));
+
+   case OP_VECSET:             /* vector-set! */
+      x = tsc->args;
+      vec = TR7_CAR(x);
+      if (is_immutable(vec))
+         return Error_0(tsc, "vector-set!: unable to alter immutable vector");
+      x = TR7_CDR(x);
+      idx = (tr7_uint_t)ivalue(TR7_CAR(x));
+      if (idx >= vectorlength(vec))
+         return Error_1(tsc, "vector-set!: out of bounds:", TR7_CAR(x));
+      set_vector_elem(vec, idx, TR7_CADR(x));
+      return s_return_single(tsc, vec);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   char c;
+   int i;
+   tr7_uint_t length, len;
+   tr7_int_t iat, istart, iend, ilen, ival;
+   tr7_t k, x;
+   tr7_buffer_t bvfrom, bvto;
+   int listlen;
+
+   switch (op) {
+   case OP_BYTEVECP:           /* bytevector? */
+      return s_retbool(tsc, TR7_IS_BYTEVECTOR(TR7_CAR(tsc->args)));
+
+   case OP_BYTEVECTOR:         /* bytevector */
+      listlen = tr7_list_length(tsc->args);
+      if (listlen < 0)
+         return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
+      bvto = tr7_make_bytevector(tsc, listlen, 256);
+      if (NULL == bvto)
+         return Error_0(tsc, "memory depletion");
+      for (x = tsc->args, i = 0; TR7_IS_PAIR(x); x = TR7_CDR(x), i++) {
+         k = TR7_CAR(x);
+         ival = TR7_IS_INT(k) ? TR7_TO_INT(k) : -1;
+         if (ival < 0 || ival > 255)
+            return Error_1(tsc, "wrong byte value", k);
+         bvto->value[i] = (char)ival;
+      }
+      return s_return_single(tsc, TR7_FROM_CELL(bvto));
+
+   case OP_MKBYTEVEC:         /* make-bytevector */
+      x = tsc->args;
+      ilen = TR7_TO_INT(TR7_CAR(x));
+      x = TR7_CDR(x);
+      if (!TR7_IS_PAIR(x))
+         ival = 0;
+      else {
+         k = TR7_CAR(x);
+         ival = TR7_TO_INT(k);
+         if (ival < 0 || ival > 255)
+            return Error_1(tsc, "wrong byte value", k);
+      }
+      bvto = tr7_make_bytevector(tsc, (size_t)ilen, (int)ival);
+      if (NULL == bvto)
+         return Error_0(tsc, "memory depletion");
+      return s_return_single(tsc, TR7_FROM_CELL(bvto));
+
+   case OP_BYTEVECLEN:        /* bytevector-length */
+      bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(tsc->args));
+      length = TR7_BUFFER_LENGTH(bvfrom);
+      return s_return_single(tsc, TR7_FROM_INT(length));
+
+   case OP_BYTEVECREF:        /* bytevector-u8-ref */
+      x = tsc->args;
+      bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
+      length = TR7_BUFFER_LENGTH(bvfrom);
+      x = TR7_CADR(x);
+      iat = TR7_TO_INT(x);
+      if ((tr7_uint_t)iat >= length)
+         return Error_1(tsc, "bad bytevector index", x);
+      c = bvfrom->value[(tr7_uint_t)iat];
+      return s_return_single(tsc, TR7_FROM_INT((tr7_int_t)(unsigned char)c));
+
+   case OP_BYTEVECSET:        /* bytevector-u8-set! */
+      x = tsc->args;
+      bvto = TR7_TO_BYTEVECTOR(TR7_CAR(x));
+      length = TR7_BUFFER_LENGTH(bvto);
+      x = TR7_CDR(x);
+      iat = TR7_TO_INT(TR7_CAR(x));
+      if ((tr7_uint_t)iat >= length)
+         return Error_1(tsc, "bad bytevector index", TR7_CAR(x));
+      ival = TR7_TO_INT(TR7_CADR(x));
+      if (ival < 0 || ival > 255)
+         return Error_1(tsc, "wrong byte value", TR7_CADR(x));
+      bvto->value[(tr7_uint_t)iat] = (char)ival;
+      return s_return_void(tsc);
+
+   case OP_BYTEVECCOPY:       /* bytevector-copy */
+      x = tsc->args;
+      bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
+      length = TR7_BUFFER_LENGTH(bvfrom);
+      istart = 0;
+      iend = (tr7_int_t)length;
+      x = TR7_CDR(x);
+      if (TR7_IS_PAIR(x)) {
+         istart =  TR7_TO_INT(TR7_CAR(x));
+         if ((tr7_uint_t)istart >= length)
+            return Error_1(tsc, "bad bytevector start", TR7_CAR(x));
+         x = TR7_CDR(x);
+         if (TR7_IS_PAIR(x)) {
+            iend =  TR7_TO_INT(TR7_CAR(x));
+            if ((tr7_uint_t)iend > length || iend < istart)
+               return Error_1(tsc, "bad bytevector end", TR7_CAR(x));
+         }
+      }
+      length = (tr7_uint_t)(iend - istart);
+      bvto = tr7_make_bytevector(tsc, length, 256);
+      if (NULL == bvto)
+         return Error_0(tsc, "memory depletion");
+      memcpy(bvto->value, &bvfrom->value[istart], length);
+      return s_return_single(tsc, TR7_FROM_CELL(bvto));
+
+   case OP_BYTEVECCOPYSET:    /* bytevector-copy! */
+      x = tsc->args;
+      bvto = TR7_TO_BYTEVECTOR(TR7_CAR(x));
+      length = TR7_BUFFER_LENGTH(bvto);
+      x = TR7_CDR(x);
+      iat = TR7_TO_INT(TR7_CAR(x));
+      if ((tr7_uint_t)iat >= length)
+         return Error_1(tsc, "bad bytevector index", TR7_CAR(x));
+      x = TR7_CDR(x);
+      bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
+      len = TR7_BUFFER_LENGTH(bvto);
+      istart = 0;
+      iend = (tr7_int_t)len;
+      x = TR7_CDR(x);
+      if (TR7_IS_PAIR(x)) {
+         istart =  TR7_TO_INT(TR7_CAR(x));
+         if ((tr7_uint_t)istart >= len)
+            return Error_1(tsc, "bad bytevector start", TR7_CAR(x));
+         x = TR7_CDR(x);
+         if (TR7_IS_PAIR(x)) {
+            iend =  TR7_TO_INT(TR7_CAR(x));
+            if ((tr7_uint_t)iend > len || iend < istart)
+               return Error_1(tsc, "bad bytevector end", TR7_CAR(x));
+         }
+      }
+      len = (tr7_uint_t)(iend - istart);
+      if ((tr7_uint_t)iat + len > length)
+         return Error_0(tsc, "bad bytevector length");
+      if (bvto == bvfrom)
+         memmove(&bvto->value[iat], &bvto->value[istart], len);
+      else
+         memcpy(&bvto->value[iat], &bvfrom->value[istart], len);
+      return s_return_void(tsc);
+
+   case OP_BYTEVECAPPEND:     /* bytevector-append */
+      length = 0;
+      for (x = tsc->args; TR7_IS_PAIR(x); x = TR7_CDR(x)) {
+         bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
+         length += TR7_BUFFER_LENGTH(bvfrom);
+      }
+      bvto = tr7_make_bytevector(tsc, length, 256);
+      if (NULL == bvto)
+         return Error_0(tsc, "memory depletion");
+      length = 0;
+      for (x = tsc->args; TR7_IS_PAIR(x); x = TR7_CDR(x)) {
+         bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
+         len = TR7_BUFFER_LENGTH(bvfrom);
+         memcpy(&bvto->value[length], bvfrom->value, len);
+         length += len;
+      }
+      return s_return_single(tsc, TR7_FROM_CELL(bvto));
+
+   case OP_BYTEVECSTRING:     /* utf8->string */
+   case OP_STRINGBYTEVEC:     /* string->utf8 */
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_control(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   switch (op) {
+
+   case OP_PROCP:              /* procedure? */
+      return s_retbool(tsc, tr7_is_proc(TR7_CAR(tsc->args)));
+
+   case OP_PAPPLY:             /* apply */
+      tsc->code = TR7_CAR(tsc->args);
+      tsc->args = list_star(tsc, TR7_CDR(tsc->args));
+      return s_goto(tsc, OP_APPLY);
+
+   case OP_CONTINUATION:       /* call-with-current-continuation */
+      tsc->code = TR7_CAR(tsc->args);
+      tsc->args = tr7_cons(tsc, mk_continuation(tsc, tsc->dump), TR7_NIL);
+      return s_goto(tsc, OP_APPLY);
+
+   case OP_VALUES:     /* values */
+      return s_return_values(tsc, tsc->args);
+
+   case OP_CALLVALS0:  /* call-with-values */
+      s_save(tsc, OP_CALLVALS1, TR7_CDR(tsc->args), TR7_NIL);
+      tsc->code = TR7_CAR(tsc->args);
+      tsc->args = TR7_NIL;
+      return s_goto(tsc, OP_APPLY);
+
+   case OP_CALLVALS1:
+      tsc->code = TR7_CAR(tsc->args);
+      tsc->args = tsc->isvalues ? tsc->value : list1(tsc, tsc->value);
+      return s_goto(tsc, OP_APPLY);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x;
+
+   switch (op) {
+   case OP_STR2ATOM:           /* string->atom */  {
+         char *s = strvalue(TR7_CAR(tsc->args));
+         tr7_int_t pf = 0;
+         if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
+            /* we know cadr(tsc->args) is a natural number */
+            /* see if it is 2, 8, 10, or 16, or error */
+            pf = ivalue(TR7_CADR(tsc->args));
+            if (pf == 16 || pf == 10 || pf == 8 || pf == 2) {
+               /* base is OK */
+            }
+            else {
+               pf = -1;
+            }
+         }
+         if (pf < 0) {
+            return Error_1(tsc, "string->atom: bad base:", TR7_CADR(tsc->args));
+         }
+         else if (*s == '#') {  /* no use of base! */
+            return s_return_single(tsc, mk_sharp_const(tsc, s + 1));
+         }
+         else {
+            if (pf == 0 || pf == 10) {
+               return s_return_single(tsc, mk_atom(tsc, s));
+            }
+            else {
+               char *ep;
+               long long iv = strtoll(s, &ep, (int) pf);
+               if (*ep == 0) {
+                  return s_return_single(tsc, mk_integer(tsc, (tr7_int_t)iv));
+               }
+               else {
+                  return s_return_single(tsc, TR7_FALSE);
+               }
+            }
+         }
+      }
+
+   case OP_ATOM2STR:           /* atom->string */  {
+         tr7_int_t pf = 0;
+         x = TR7_CAR(tsc->args);
+         if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
+            /* we know cadr(tsc->args) is a natural number */
+            /* see if it is 2, 8, 10, or 16, or error */
+            pf = ivalue(TR7_CADR(tsc->args));
+            if (tr7_is_number(x)
+                && (pf == 16 || pf == 10 || pf == 8 || pf == 2)) {
+               /* base is OK */
+            }
+            else {
+               pf = -1;
+            }
+         }
+         if (pf < 0) {
+            return Error_1(tsc, "atom->string: bad base:", TR7_CADR(tsc->args));
+         }
+         else if (tr7_is_number(x) || TR7_IS_CHAR(x) || TR7_IS_STRING(x)
+                  || is_symbol(x)) {
+            char *p;
+            int len;
+            atom2str(tsc, x, (int) pf, &p, &len);
+            return s_return_single(tsc, mk_counted_string(tsc, p, len));
+         }
+         else {
+            return Error_1(tsc, "atom->string: not an atom:", x);
+         }
+      }
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
 static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
@@ -7220,8 +7147,6 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, TR7_IS_EOF(TR7_CAR(tsc->args)));
    case OP_PORTP:              /* port? */
       return s_retbool(tsc, TR7_IS_PORT(TR7_CAR(tsc->args)));
-   case OP_PROCP:              /* procedure? */
-      return s_retbool(tsc, tr7_is_proc(TR7_CAR(tsc->args)));
 
    case OP_INPORTP:            /* input-port? */
       return s_retbool(tsc, tr7_is_inport(TR7_CAR(tsc->args)));
@@ -7229,6 +7154,68 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, tr7_is_outport(TR7_CAR(tsc->args)));
    case OP_ENVP:               /* environment? */
       return s_retbool(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y;
+   switch (op) {
+   case OP_DELAY:              /* delay */
+      x = mk_promise(tsc, 0, tsc->code, tsc->envir);
+      return s_return_single(tsc, x);
+
+   case OP_DELAYFORCE:         /* delay-force */
+      x = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, tsc->code, tsc->envir);
+      return s_return_single(tsc, x);
+
+   case OP_PROMISEP:           /* promise? */
+      return s_retbool(tsc, TR7_IS_PROMISE(TR7_CAR(tsc->args)));
+
+   case OP_FORCE:              /* force */
+      x = TR7_CAR(tsc->args);
+      if (!TR7_IS_PROMISE(x))
+         return s_return_single(tsc, x);
+      if (promise_was_forced(x))
+         return s_return_single(tsc, tr7_promise_value(x));
+
+force_now:
+      if (promise_is_delay_force(x))
+         s_save(tsc, OP_FORCE_DELAYED, TR7_NIL, x);
+      else
+         s_save(tsc, OP_SAVE_FORCED, TR7_NIL, x);
+      tsc->envir = promise_env(x);
+      tsc->code = promise_code(x);
+      new_frame_in_env(tsc);
+      tsc->args = TR7_NIL;
+      return s_goto(tsc, OP_BEGIN);
+
+   case OP_SAVE_FORCED:        /* Save forced value replacing promise */
+      tr7_promise_set_value(tsc->code, tsc->value);
+      return s_return(tsc);
+
+   case OP_FORCE_DELAYED:
+      y = tsc->code;
+      x = tsc->value;
+      if (TR7_IS_PROMISE(x)) {
+         if (promise_was_forced(x))
+            tsc->value = x = tr7_promise_value(x);
+         else {
+            s_save(tsc, OP_SAVE_FORCED, TR7_NIL, y);
+            goto force_now;
+         }
+      }
+      tr7_promise_set_value(y, x);
+      return s_return(tsc);
+
+   case OP_MKPROMISE:
+      x = TR7_CAR(tsc->args);
+      x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
+      return s_return_single(tsc, x);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -7716,6 +7703,33 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
       return Error_0(tsc, tsc->strbuff);
    }
 }
+
+static int opexe_load(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   switch (op) {
+   case OP_LOAD:               /* load */
+      if (!file_push(tsc, strvalue(TR7_CAR(tsc->args))))
+         return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
+      if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
+         tsc->envir = TR7_CADR(tsc->args); /* TODO: else (interaction-environment) */
+      tsc->args = mk_integer(tsc, tsc->file_i);
+      return s_goto(tsc, OP_T0LVL);
+
+#if USE_DL
+   case OP_LOADEXT:            /* load-extension */
+      if (!dl_load_ext(tsc, strvalue(TR7_CAR(tsc->args))))
+         return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
+      return s_return_void(tsc);
+#endif
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+
+/*****************************************************************************/
 
 typedef int (*dispatch_func)(tr7_scheme_t , enum scheme_opcodes);
 
