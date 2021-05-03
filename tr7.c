@@ -6393,6 +6393,44 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_cxr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t v;
+
+   switch (op) {
+   case OP_CAAAR: v = tr7_caaar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CAADR: v = tr7_caadr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CADAR: v = tr7_cadar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CADDR: v = tr7_caddr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDAAR: v = tr7_cdaar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDADR: v = tr7_cdadr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDDAR: v = tr7_cddar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDDDR: v = tr7_cdddr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CAAAAR: v = tr7_caaaar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CAAADR: v = tr7_caaadr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CAADAR: v = tr7_caadar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CAADDR: v = tr7_caaddr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CADAAR: v = tr7_cadaar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CADADR: v = tr7_cadadr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CADDAR: v = tr7_caddar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CADDDR: v = tr7_cadddr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDAAAR: v = tr7_cdaaar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDAADR: v = tr7_cdaadr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDADAR: v = tr7_cdadar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDADDR: v = tr7_cdaddr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDDAAR: v = tr7_cddaar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDDADR: v = tr7_cddadr_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDDDAR: v = tr7_cdddar_or_void(TR7_CAR(tsc->args)); break;
+   case OP_CDDDDR: v = tr7_cddddr_or_void(TR7_CAR(tsc->args)); break;
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+   if (TR7_IS_VOID(v))
+      return Error_0(tsc, "bad cxr argument");
+   return s_return_single(tsc, v);
+}
+
 static int opexe_symbol(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t v, x;

@@ -618,7 +618,6 @@ radix
 (cons 'a 3)
 (cons '(a b) 'c)
 
-
 (car '(a b c))
 (car '((a) b c d))
 (car '(1 . 2))
@@ -627,6 +626,40 @@ radix
 (cdr '((a) b c d))
 (cdr '(1 . 2))
 (cdr '())
+
+(car '(car . cdr))
+(cdr '(car . cdr))
+
+(caar '((caar . cdar) cadr . cddr))
+(cadr '((caar . cdar) cadr . cddr))
+(cdar '((caar . cdar) cadr . cddr))
+(cddr '((caar . cdar) cadr . cddr))
+
+(caaar '(((caaar . cdaar) cadar . cddar) (caadr . cdadr) caddr . cdddr))
+(caadr '(((caaar . cdaar) cadar . cddar) (caadr . cdadr) caddr . cdddr))
+(cadar '(((caaar . cdaar) cadar . cddar) (caadr . cdadr) caddr . cdddr))
+(caddr '(((caaar . cdaar) cadar . cddar) (caadr . cdadr) caddr . cdddr))
+(cdaar '(((caaar . cdaar) cadar . cddar) (caadr . cdadr) caddr . cdddr))
+(cdadr '(((caaar . cdaar) cadar . cddar) (caadr . cdadr) caddr . cdddr))
+(cddar '(((caaar . cdaar) cadar . cddar) (caadr . cdadr) caddr . cdddr))
+(cdddr '(((caaar . cdaar) cadar . cddar) (caadr . cdadr) caddr . cdddr))
+
+(caaaar '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(caaadr '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(caadar '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(caaddr '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cadaar '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cadadr '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(caddar '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cadddr '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cdaaar '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cdaadr '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cdadar '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cdaddr '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cddaar '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cddadr '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cdddar '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
+(cddddr '((((caaaar . cdaaar) cadaar . cddaar) (caadar . cdadar) caddar . cdddar) ((caaadr . cdaadr) cadadr . cddadr) (caaddr . cdaddr) cadddr . cddddr))
 
 (list? '(a b c))
 (list? '())

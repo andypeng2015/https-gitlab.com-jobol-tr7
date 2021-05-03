@@ -311,6 +311,36 @@ tr7> (b c d)
 tr7> 2
 Error: cdr: argument 1 must be: pair
 tr7> 
+tr7> car
+tr7> cdr
+tr7> caar
+tr7> cadr
+tr7> cdar
+tr7> cddr
+tr7> caaar
+tr7> caadr
+tr7> cadar
+tr7> caddr
+tr7> cdaar
+tr7> cdadr
+tr7> cddar
+tr7> cdddr
+tr7> caaaar
+tr7> caaadr
+tr7> caadar
+tr7> caaddr
+tr7> cadaar
+tr7> cadadr
+tr7> caddar
+tr7> cadddr
+tr7> cdaaar
+tr7> cdaadr
+tr7> cdadar
+tr7> cdaddr
+tr7> cddaar
+tr7> cddadr
+tr7> cdddar
+tr7> cddddr
 tr7> #t
 tr7> #t
 tr7> #f
