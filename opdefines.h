@@ -19,10 +19,6 @@
    _KW_DEF(opexe_0, "define", 0, 0, 0, OP_DEF0)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_DEF1)
    _OP_DEF(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, OP_DEFP)
-   _KW_DEF(opexe_0, "guard", 0, 0, 0, OP_GUARD)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_RERAISE)
-   _OP_DEF(opexe_0, "raise", 1, 1, TST_NONE, OP_RAISE)
-   _OP_DEF(opexe_0, "raise-continuable", 1, 1, TST_NONE, OP_RAISECON)
    _KW_DEF(opexe_0, "begin", 0, 0, 0, OP_BEGIN)
    _KW_DEF(opexe_0, "if", 0, 0, 0, OP_IF0)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_IF1)
@@ -342,6 +338,19 @@
    _OP_DEF(opexe_control, "call-with-values", 2, 2, TST_ANY, OP_CALLVALS0)
    _OP_DEF(opexe_control, 0, 0, 0, 0, OP_CALLVALS1)
 //   _OP_DEF(opexe_control, "dynamic-wind", 3, 3, TST_VECTOR, OP_DYNWIND)
+
+/*================= opexe exception ====================*/
+//   _OP_DEF(opexe_exception, "with-exception-handler", 2, 2, TST_NONE, OP_WITH_EXC_HNDL)
+   _KW_DEF(opexe_exception, "guard", 0, 0, 0, OP_GUARD) // HERITED, TODO: DROP
+   _OP_DEF(opexe_exception, "raise", 1, 1, TST_NONE, OP_RAISE)
+   _OP_DEF(opexe_exception, "raise-continuable", 1, 1, TST_NONE, OP_RAISECON)
+   _OP_DEF(opexe_exception, 0, 0, 0, 0, OP_RERAISE)
+//   _OP_DEF(opexe_exception, "error", 1, INF_ARG, TST_STRING TST_ANY, OP_ERROR)
+//   _OP_DEF(opexe_exception, "error-object?", 1, 1, TST_NONE, OP_ERROROBJP)
+//   _OP_DEF(opexe_exception, "error-object-message", 1, 1, TST_ERROBJ, OP_ERRMSG)
+//   _OP_DEF(opexe_exception, "error-object-irritants", 1, 1, TST_ERROBJ, OP_ERRIRRIT)
+//   _OP_DEF(opexe_exception, "read-error?", 1, 1, TST_NONE, OP_READERRP)
+//   _OP_DEF(opexe_exception, "file-error?", 1, 1, TST_NONE, OP_FILEERRP)
 
 /*================= opexe 2 ====================*/
    _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)

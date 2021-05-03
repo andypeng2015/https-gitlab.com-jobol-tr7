@@ -5226,41 +5226,6 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       return s_retbool(tsc, environment_get(x, TR7_CAR(tsc->args), &y));
 
-   case OP_GUARD:
-      x = tsc->code;
-      if (!TR7_IS_PAIR(x) || !TR7_IS_PAIR(TR7_CDR(x))
-         || !TR7_IS_PAIR(TR7_CAR(x)) || !is_symbol(TR7_CAAR(x))
-         || !TR7_IS_PAIR(TR7_CDAR(x)))
-         return Error_1(tsc, "invalid guard:", x);
-      s_guard(tsc, TR7_CAR(x));
-      tsc->code = TR7_CADR(x);
-      return s_goto(tsc, OP_EVAL);
-
-   case OP_RAISE:
-   case OP_RAISECON:
-      z = tsc->args;
-      z = TR7_CAR(z);
-      tsc->value = z;
-      /* fallthrough */
-
-   case OP_RERAISE:
-      y = s_get_guard(tsc, tsc->dump);
-      if (TR7_IS_NIL(y)) {
-         /* return Error_1(tsc, "unguarded raise:", tsc->value); */
-         return s_return(tsc);
-      }
-      tsc->envir = mk_environment(tsc, guard_env(y));
-      x = guard_code(y);
-      new_slot_in_env(tsc, TR7_CAR(x), tsc->value);
-      x = TR7_CDR(x);
-      s_reguard(tsc, y);
-      if (op != OP_RAISECON)
-         s_save(tsc, OP_RERAISE, TR7_NIL, TR7_NIL);
-      s_save(tsc, OP_COND1, tsc->value, x);
-      tsc->code = TR7_CAAR(x);
-      return s_goto(tsc, OP_EVAL);
-
-
    case OP_SET0:               /* set! */
       if (is_immutable(TR7_CAR(tsc->code)))
          return Error_1(tsc, "set!: unable to alter immutable variable", TR7_CAR(tsc->code));
@@ -7052,6 +7017,52 @@ static int opexe_control(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->code = TR7_CAR(tsc->args);
       tsc->args = tsc->isvalues ? tsc->value : list1(tsc, tsc->value);
       return s_goto(tsc, OP_APPLY);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z;
+
+   switch (op) {
+
+   case OP_GUARD:
+      x = tsc->code;
+      if (!TR7_IS_PAIR(x) || !TR7_IS_PAIR(TR7_CDR(x))
+         || !TR7_IS_PAIR(TR7_CAR(x)) || !is_symbol(TR7_CAAR(x))
+         || !TR7_IS_PAIR(TR7_CDAR(x)))
+         return Error_1(tsc, "invalid guard:", x);
+      s_guard(tsc, TR7_CAR(x));
+      tsc->code = TR7_CADR(x);
+      return s_goto(tsc, OP_EVAL);
+
+   case OP_RAISE:
+   case OP_RAISECON:
+      z = tsc->args;
+      z = TR7_CAR(z);
+      tsc->value = z;
+      /* fallthrough */
+
+   case OP_RERAISE:
+      y = s_get_guard(tsc, tsc->dump);
+      if (TR7_IS_NIL(y)) {
+         /* return Error_1(tsc, "unguarded raise:", tsc->value); */
+         return s_return(tsc);
+      }
+      tsc->envir = mk_environment(tsc, guard_env(y));
+      x = guard_code(y);
+      new_slot_in_env(tsc, TR7_CAR(x), tsc->value);
+      x = TR7_CDR(x);
+      s_reguard(tsc, y);
+      if (op != OP_RAISECON)
+         s_save(tsc, OP_RERAISE, TR7_NIL, TR7_NIL);
+      s_save(tsc, OP_COND1, tsc->value, x);
+      tsc->code = TR7_CAAR(x);
+      return s_goto(tsc, OP_EVAL);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
