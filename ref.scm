@@ -932,8 +932,13 @@ radix
 (let ((s (string-copy "0123456789"))) (string-fill! s #\x 3) s)
 (let ((s (string-copy "0123456789"))) (string-fill! s #\x 3 7) s)
 
+;;;; section 6.8 - vectors
 
-;;;; section 6.9
+(vector->list '#(dah dah didah))
+(vector->list '#(dah dah didah) 1 2)
+(list->vector '(dididit dah))
+
+;;;; section 6.9 - byte arrays
 
 #u8(0 10 5)
 

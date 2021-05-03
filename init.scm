@@ -130,21 +130,12 @@
 
 (define (tail stream) (force (cdr stream)))
 
-(define (list->vector x)
-     (apply vector x))
-
 (define (vector-fill! v e)
      (let ((n (vector-length v)))
           (let loop ((i 0))
                (if (= i n)
                     v
                     (begin (vector-set! v i e) (loop (+ 1 i)))))))
-
-(define (vector->list v)
-     (let loop ((n (- (vector-length v) 1)) (l '()))
-          (if (= n -1)
-               l
-               (loop (- n 1) (cons (vector-ref v n) l)))))
 
 ;; The following quasiquote macro is due to Eric S. Tiedemann.
 ;;   Copyright 1988 by Eric S. Tiedemann; all rights reserved.

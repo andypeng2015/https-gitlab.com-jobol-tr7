@@ -305,9 +305,8 @@
    _OP_DEF(opexe_vector, "vector-length", 1, 1, TST_VECTOR, OP_VECLEN)
    _OP_DEF(opexe_vector, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, OP_VECREF)
    _OP_DEF(opexe_vector, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, OP_VECSET)
-
-//   _OP_DEF(opexe_vector, "vector->list", 1, 3, TST_VECTOR TST_NATURAL, OP_VEC2LST)
-//   _OP_DEF(opexe_vector, "list->vector", 1, 1, TST_LIST, OP_LST2VEC)
+   _OP_DEF(opexe_vector, "vector->list", 1, 3, TST_VECTOR TST_NATURAL, OP_VEC2LST)
+   _OP_DEF(opexe_vector, "list->vector", 1, 1, TST_LIST, OP_LST2VEC)
 //   _OP_DEF(opexe_vector, "vector->string", 1, 3, TST_VECTOR TST_NATURAL, OP_VEC2STR)
 //   _OP_DEF(opexe_vector, "string->vector", 1, 3, TST_STRING TST_NATURAL, OP_STR2VEC)
 //   _OP_DEF(opexe_vector, "vector-copy", 1, 3, TST_VECTOR TST_NATURAL, OP_VECCPY)

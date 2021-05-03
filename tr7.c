@@ -6770,8 +6770,8 @@ chgcase:
 static int opexe_vector(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    int i;
-   tr7_uint_t len, idx;
-   tr7_t k, x, vec;
+   tr7_uint_t len, idx, idx2;
+   tr7_t l, k, x, vec;
 
    switch (op) {
    case OP_VECTORP:            /* vector? */
@@ -6779,6 +6779,7 @@ static int opexe_vector(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_VECTOR:             /* vector */
       x = tsc->args;
+lsttovec:
       i = tr7_list_length(x);
       if (i < 0)
          return Error_1(tsc, "vector: not a proper list:", tsc->args);
@@ -6822,6 +6823,36 @@ static int opexe_vector(tr7_scheme_t tsc, enum scheme_opcodes op)
          return Error_1(tsc, "vector-set!: out of bounds:", TR7_CAR(x));
       set_vector_elem(vec, idx, TR7_CADR(x));
       return s_return_single(tsc, vec);
+
+   case OP_VEC2LST:            /* vector->list */
+      x = tsc->args;
+      vec = TR7_CAR(x);
+      len = vectorlength(vec);
+      x = TR7_CDR(x);
+      if (TR7_IS_NIL(x)) {
+         idx = 0;
+         idx2 = len;
+      }
+      else {
+         idx = (tr7_uint_t)ivalue(TR7_CAR(x));
+         x = TR7_CDR(x);
+         if (TR7_IS_NIL(x))
+            idx2 = len;
+         else
+            idx2 = (tr7_uint_t)ivalue(TR7_CAR(x));
+      }
+      if (idx > len || idx2 > len || idx > idx2)
+         return Error_0(tsc, "vector->list: bound error");
+      l = TR7_NIL;
+      while(idx < idx2) {
+         k = vector_elem(vec, --idx2);
+         l = tr7_cons(tsc, k, l);
+      }
+      return s_return_single(tsc, l);
+
+   case OP_LST2VEC:            /* list->vector */
+      x = TR7_CAR(tsc->args);
+      goto lsttovec;
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
