@@ -539,103 +539,46 @@ static int is_zero_double(double x)
 *
 */
 
-/* a == b */
-int tr7_eq_num(tr7_t a, tr7_t b)
+/* compares a and b */
+int tr7_cmp_num(tr7_t a, tr7_t b)
 {
+   tr7_int_t ia, ib;
+   double da, db;
    switch (TR7_KIND(a)) {
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
+      ia = TR7_TO_INT(a);
       switch (TR7_KIND(b)) {
       case TR7_KIND_EINT:
       case TR7_KIND_OINT:
-         return TR7_TO_INT(a) == TR7_TO_INT(b);
+         ib = TR7_TO_INT(b);
+         return ia == ib ? TR7_CMP_EQUAL : ia < ib ? TR7_CMP_LESSER : TR7_CMP_GREATER;
       case TR7_KIND_DOUBLE:
-         return (double)TR7_TO_INT(a) == *TR7_TO_DOUBLE(b);
-      default:
+         da = (double)ia;
+         db = *TR7_TO_DOUBLE(b);
          break;
+      default:
+         return 0;
       }
       break;
    case TR7_KIND_DOUBLE:
+      da = *TR7_TO_DOUBLE(a);
       switch (TR7_KIND(b)) {
       case TR7_KIND_EINT:
       case TR7_KIND_OINT:
-         return *TR7_TO_DOUBLE(a) == (double)TR7_TO_INT(b);
-      case TR7_KIND_DOUBLE:
-         return *TR7_TO_DOUBLE(a) == *TR7_TO_DOUBLE(b);
-      default:
+         db = (double)TR7_TO_INT(b);
          break;
+      case TR7_KIND_DOUBLE:
+         db = *TR7_TO_DOUBLE(b);
+         break;
+      default:
+         return 0;
       }
       break;
    default:
-      break;
+      return 0;
    }
-   return 0;
-}
-
-/* a < b */
-int tr7_lt_num(tr7_t a, tr7_t b)
-{
-   switch (TR7_KIND(a)) {
-   case TR7_KIND_EINT:
-   case TR7_KIND_OINT:
-      switch (TR7_KIND(b)) {
-      case TR7_KIND_EINT:
-      case TR7_KIND_OINT:
-         return TR7_TO_INT(a) < TR7_TO_INT(b);
-      case TR7_KIND_DOUBLE:
-         return (double)TR7_TO_INT(a) < *TR7_TO_DOUBLE(b);
-      default:
-         break;
-      }
-      break;
-   case TR7_KIND_DOUBLE:
-      switch (TR7_KIND(b)) {
-      case TR7_KIND_EINT:
-      case TR7_KIND_OINT:
-         return *TR7_TO_DOUBLE(a) < (double)TR7_TO_INT(b);
-      case TR7_KIND_DOUBLE:
-         return *TR7_TO_DOUBLE(a) < *TR7_TO_DOUBLE(b);
-      default:
-         break;
-      }
-      break;
-   default:
-      break;
-   }
-   return 0;
-}
-
-/* a <= b */
-int tr7_le_num(tr7_t a, tr7_t b)
-{
-   switch (TR7_KIND(a)) {
-   case TR7_KIND_EINT:
-   case TR7_KIND_OINT:
-      switch (TR7_KIND(b)) {
-      case TR7_KIND_EINT:
-      case TR7_KIND_OINT:
-         return TR7_TO_INT(a) <= TR7_TO_INT(b);
-      case TR7_KIND_DOUBLE:
-         return (double)TR7_TO_INT(a) <= *TR7_TO_DOUBLE(b);
-      default:
-         break;
-      }
-      break;
-   case TR7_KIND_DOUBLE:
-      switch (TR7_KIND(b)) {
-      case TR7_KIND_EINT:
-      case TR7_KIND_OINT:
-         return *TR7_TO_DOUBLE(a) <= (double)TR7_TO_INT(b);
-      case TR7_KIND_DOUBLE:
-         return *TR7_TO_DOUBLE(a) <= *TR7_TO_DOUBLE(b);
-      default:
-         break;
-      }
-      break;
-   default:
-      break;
-   }
-   return 0;
+   return da == db ? TR7_CMP_EQUAL : da < db ? TR7_CMP_LESSER : da > db ? TR7_CMP_GREATER : 0;
 }
 
 /*
@@ -650,21 +593,21 @@ struct tr7_num {
    union {
       tr7_int_t _int;
       double _double;
-   } real;
+   } value;
 };
 
 /* n <- i */
 void tr7_num_set_int(tr7_num_t *n, tr7_int_t i)
 {
    n->is_int = 1;
-   n->real._int = i;
+   n->value._int = i;
 }
 
 /* n <- i */
 void tr7_num_set_double(tr7_num_t *n, double d)
 {
    n->is_int = 0;
-   n->real._int = d;
+   n->value._int = d;
 }
 
 /* n <- t */
@@ -674,10 +617,10 @@ void tr7_num_set(tr7_num_t *n, tr7_t t)
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
       n->is_int = 1;
-      n->real._int = TR7_TO_INT(t);
+      n->value._int = TR7_TO_INT(t);
       break;
    case TR7_KIND_DOUBLE:n->is_int = 0;
-      n->real._double = *TR7_TO_DOUBLE(t);
+      n->value._double = *TR7_TO_DOUBLE(t);
       break;
    default:
       break;
@@ -696,10 +639,10 @@ tr7_num_t tr7_num(tr7_t t)
 tr7_t tr7_num_get(tr7_scheme_t tsc, tr7_num_t *n)
 {
    if (n->is_int) {
-      return mk_integer(tsc, n->real._int);
+      return mk_integer(tsc, n->value._int);
    }
    else {
-      return mk_double(tsc, n->real._double);
+      return mk_double(tsc, n->value._double);
    }
 }
 
@@ -708,13 +651,13 @@ void tr7_num_min_int(tr7_num_t *n, tr7_int_t i)
 {
    double di;
    if (n->is_int) {
-      if (i < n->real._int)
-         n->real._int = i;
+      if (i < n->value._int)
+         n->value._int = i;
    }
    else {
       di = (double)i;
-      if (di < n->real._double)
-         n->real._double = di;
+      if (di < n->value._double)
+         n->value._double = di;
    }
 }
 
@@ -723,13 +666,13 @@ void tr7_num_min_double(tr7_num_t *n, double d)
 {
    double di;
    if (!n->is_int) {
-      if (d < n->real._double)
-         n->real._double = d;
+      if (d < n->value._double)
+         n->value._double = d;
    }
    else {
-      di = (double)n->real._int;
+      di = (double)n->value._int;
       n->is_int = 0;
-      n->real._double = d < di ? d : di;
+      n->value._double = d < di ? d : di;
    }
 }
 
@@ -754,13 +697,13 @@ void tr7_num_max_int(tr7_num_t *n, tr7_int_t i)
 {
    double di;
    if (n->is_int) {
-      if (i > n->real._int)
-         n->real._int = i;
+      if (i > n->value._int)
+         n->value._int = i;
    }
    else {
       di = (double)i;
-      if (di > n->real._double)
-         n->real._double = di;
+      if (di > n->value._double)
+         n->value._double = di;
    }
 }
 
@@ -769,13 +712,13 @@ void tr7_num_max_double(tr7_num_t *n, double d)
 {
    double di;
    if (!n->is_int) {
-      if (d > n->real._double)
-         n->real._double = d;
+      if (d > n->value._double)
+         n->value._double = d;
    }
    else {
-      di = (double)n->real._int;
+      di = (double)n->value._int;
       n->is_int = 0;
-      n->real._double = d > di ? d : di;
+      n->value._double = d > di ? d : di;
    }
 }
 
@@ -799,19 +742,19 @@ void tr7_num_max(tr7_num_t *n, tr7_t t)
 void tr7_num_add_int(tr7_num_t *n, tr7_int_t i)
 {
    if (n->is_int)
-      n->real._int += i;
+      n->value._int += i;
    else
-      n->real._double += (double)i;
+      n->value._double += (double)i;
 }
 
 /* n += d */
 void tr7_num_add_double(tr7_num_t *n, double d)
 {
    if (!n->is_int)
-      n->real._double += d;
+      n->value._double += d;
    else {
       n->is_int = 0;
-      n->real._double = (double)n->real._int + d;
+      n->value._double = (double)n->value._int + d;
    }
 }
 
@@ -835,19 +778,19 @@ void tr7_num_add(tr7_num_t *n, tr7_t t)
 void tr7_num_sub_int(tr7_num_t *n, tr7_int_t i)
 {
    if (n->is_int)
-      n->real._int -= i;
+      n->value._int -= i;
    else
-      n->real._double -= (double)i;
+      n->value._double -= (double)i;
 }
 
 /* n -= d */
 void tr7_num_sub_double(tr7_num_t *n, double d)
 {
    if (!n->is_int)
-      n->real._double -= d;
+      n->value._double -= d;
    else {
       n->is_int = 0;
-      n->real._double = (double)n->real._int - d;
+      n->value._double = (double)n->value._int - d;
    }
 }
 
@@ -871,19 +814,19 @@ void tr7_num_sub(tr7_num_t *n, tr7_t t)
 void tr7_num_mul_int(tr7_num_t *n, tr7_int_t i)
 {
    if (n->is_int)
-      n->real._int *= i;
+      n->value._int *= i;
    else
-      n->real._double *= (double)i;
+      n->value._double *= (double)i;
 }
 
 /* n *= d */
 void tr7_num_mul_double(tr7_num_t *n, double d)
 {
    if (!n->is_int)
-      n->real._double *= d;
+      n->value._double *= d;
    else {
       n->is_int = 0;
-      n->real._double = (double)n->real._int * d;
+      n->value._double = (double)n->value._int * d;
    }
 }
 
@@ -3958,7 +3901,7 @@ int tr7_eqv(tr7_t a, tr7_t b)
    if (TR7EQ(a, b))
       return 1; /* symbols, integers, specials, identity */
 
-   return tr7_eq_num(a, b); /* TODO: avoid equality if inexacts */
+   return tr7_cmp_num(a, b) == TR7_CMP_EQUAL; /* TODO: avoid equality if inexacts */
 }
 
 /* protection against infinite equality search */
@@ -4080,7 +4023,7 @@ static int equal_unchecked(tr7_t a, tr7_t b, struct eqguard *prv)
    if (TR7_IS_CELL(guard.a))
       return TR7_IS_CELL(guard.b) && cellequal_checked(guard.a, guard.b, &guard);
 
-   return tr7_eq_num(guard.a, guard.b); /* TODO: what about inexacts? */
+   return tr7_cmp_num(guard.a, guard.b) == TR7_CMP_EQUAL; /* TODO: avoid equality if inexacts */
 }
 
 int tr7_equal(tr7_t a, tr7_t b)
@@ -5869,8 +5812,7 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 #if USE_MATH
    double dd;
 #endif
-   int s;
-   int (*comp_func)(tr7_t, tr7_t) = 0;
+   int comp;
    void (*minmax_func)(tr7_num_t*, tr7_t) = 0;
 
    switch (op) {
@@ -6008,44 +5950,32 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, mk_number(tsc, v));
 
    case OP_NUMEQ:              /* = */
-      comp_func = tr7_eq_num;
+      comp = TR7_CMP_EQUAL;
       goto compare;
    case OP_LESS:               /* < */
-      comp_func = tr7_lt_num;
+      comp = TR7_CMP_LESSER;
       goto compare;
    case OP_LEQ:                /* <= */
-      comp_func = tr7_le_num;
+      comp = TR7_CMP_LESSER | TR7_CMP_EQUAL;
       goto compare;
    case OP_GRE:                /* > */
-      comp_func = tr7_lt_num;
-      goto revcompare;
+      comp = TR7_CMP_GREATER;
+      goto compare;
    case OP_GEQ:                /* >= */
-      comp_func = tr7_le_num;
-      goto revcompare;
+      comp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
+      goto compare;
 compare:
       x = tsc->args;
       b = TR7_CAR(x);
       x = TR7_CDR(x);
-      s = 1;
-      while (s && TR7_IS_PAIR(x)) {
+      while (TR7_IS_PAIR(x)) {
          a = b;
          b = TR7_CAR(x);
          x = TR7_CDR(x);
-         s = comp_func(a, b);
+         if (0 == (comp & tr7_cmp_num(a, b)))
+            return s_return_single(tsc, TR7_FALSE);
       }
-      return s_retbool(tsc, s);
-revcompare:
-      x = tsc->args;
-      b = TR7_CAR(x);
-      x = TR7_CDR(x);
-      s = 1;
-      while (s && TR7_IS_PAIR(x)) {
-         a = b;
-         b = TR7_CAR(x);
-         x = TR7_CDR(x);
-         s = comp_func(b, a);
-      }
-      return s_retbool(tsc, s);
+      return s_return_single(tsc, TR7_TRUE);
 
    case OP_ABS:              /* abs */
       x = TR7_CAR(tsc->args);
