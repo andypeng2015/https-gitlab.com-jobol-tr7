@@ -6710,21 +6710,21 @@ cmpci:
       goto cmpci;
 
    case OP_STRUP:              /* string-upcase */
-         cvtfun = toupper;
-         goto chgcase;
+      cvtfun = toupper;
+      goto chgcase;
 
    case OP_STRDOWN:            /* string-downcase */
    case OP_STRFOLD:            /* string-foldcase */
-         cvtfun = tolower;
+      cvtfun = tolower;
 chgcase:
-         x = tsc->args;
-         str = strvalue(TR7_CAR(x));
-         len = strlength(TR7_CAR(x));
-         deststr = mk_counted_string_fill(tsc, 0, len, 256);
-         if (TR7_IS_STRING(deststr))
-            for (index = 0 ; index < len ; index++)
-               strvalue(deststr)[index] = cvtfun(str[index]);
-         return s_return_single(tsc, deststr);
+      x = tsc->args;
+      str = strvalue(TR7_CAR(x));
+      len = strlength(TR7_CAR(x));
+      deststr = mk_counted_string_fill(tsc, 0, len, 256);
+      if (TR7_IS_STRING(deststr))
+         for (index = 0 ; index < len ; index++)
+            strvalue(deststr)[index] = cvtfun(str[index]);
+      return s_return_single(tsc, deststr);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -6735,8 +6735,8 @@ chgcase:
 static int opexe_vector(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    int i;
-   tr7_uint_t len, idx, idx2;
-   tr7_t l, k, x, vec;
+   tr7_uint_t len, idx, idx2, pos;
+   tr7_t l, k, x, vec, destvec;
    char *str;
 
    switch (op) {
@@ -6878,6 +6878,61 @@ lsttovec:
          set_vector_elem(vec, idx2 - idx, x);
       }
       return s_return_single(tsc, vec);
+
+   case OP_VECCPY:             /* vector-copy */
+      x = tsc->args;
+      destvec = 0;
+      pos = 0;
+      goto docopy;
+
+   case OP_VECCPYSET:          /* vector-copy! */
+      x = tsc->args;
+      destvec = TR7_CAR(x);
+      x = TR7_CDR(x);
+      pos = (tr7_uint_t)ivalue(TR7_CAR(x));
+      x = TR7_CDR(x);
+docopy:
+      vec = TR7_CAR(x);
+      len = vectorlength(vec);
+      x = TR7_CDR(x);
+      if (TR7_IS_NIL(x)) {
+         idx = 0;
+         idx2 = len;
+      }
+      else {
+         idx = (tr7_uint_t)ivalue(TR7_CAR(x));
+         x = TR7_CDR(x);
+         if (TR7_IS_NIL(x))
+            idx2 = len;
+         else
+            idx2 = (tr7_uint_t)ivalue(TR7_CAR(x));
+         if (idx > len || idx2 > len || idx > idx2)
+            return Error_0(tsc, "vector-copy: bound error");
+      }
+      if (!destvec) {
+         destvec = mk_vector(tsc, (tr7_uint_t)(idx2 - idx), TR7_NIL);
+         if (TR7_IS_NIL(destvec))
+            return Error_0(tsc, "memory depletion");
+      }
+      else {
+         if (pos + (tr7_uint_t)(idx2 - idx) > vectorlength(destvec))
+            return Error_0(tsc, "vector-copy!: bound error");
+      }
+      /* TODO: memmove */
+      if (pos < idx) {
+         while (idx < idx2) {
+            x = vector_elem(vec, idx++);
+            set_vector_elem(destvec, pos++, x);
+         }
+      }
+      else {
+         pos += idx2 - idx;
+         while (idx < idx2) {
+            x = vector_elem(vec, --idx2);
+            set_vector_elem(destvec, --pos, x);
+         }
+      }
+      return s_return_single(tsc, destvec);
 
    case OP_VECFILL:            /* vector-fill! */
       x = tsc->args;

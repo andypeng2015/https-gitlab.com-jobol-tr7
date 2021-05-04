@@ -951,9 +951,19 @@ radix
 (string->vector "0123456789")
 (string->vector "0123456789" 2)
 (string->vector "0123456789" 2 4)
+
 (vector->string #(#\0 #\1 #\2 #\3 #\4 #\5))
 (vector->string #(#\0 #\1 #\2 #\3 #\4 #\5) 2)
 (vector->string #(#\0 #\1 #\2 #\3 #\4 #\5) 2 4)
+
+(vector-copy (string->vector "0123456789"))
+(vector-copy (string->vector "0123456789") 3)
+(vector-copy (string->vector "0123456789") 3 8)
+
+(let ((s (string->vector "0123456789"))) (vector-copy! s 3 #(#\a #\b #\c)) s)
+(let ((s (string->vector "0123456789"))) (vector-copy! s 3 #(#\a #\b #\c) 2) s)
+(let ((s (string->vector "0123456789"))) (vector-copy! s 3 #(#\a #\b #\c) 1 3) s)
+
 
 (let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash) a)
 (let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash 2) a)
