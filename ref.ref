@@ -555,6 +555,9 @@ tr7> #(#\2 #\3)
 tr7> "012345"
 tr7> "2345"
 tr7> "23"
+tr7> #(smash smash smash smash smash)
+tr7> #(1 2 smash smash smash)
+tr7> #(1 2 smash smash 5)
 tr7> #u8(0 10 5)
 tr7> #u8(12 12)
 tr7> #u8(0 0 0)

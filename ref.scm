@@ -955,6 +955,9 @@ radix
 (vector->string #(#\0 #\1 #\2 #\3 #\4 #\5) 2)
 (vector->string #(#\0 #\1 #\2 #\3 #\4 #\5) 2 4)
 
+(let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash) a)
+(let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash 2) a)
+(let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash 2 4) a)
 
 ;;;; section 6.9 - byte arrays
 

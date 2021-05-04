@@ -6879,6 +6879,31 @@ lsttovec:
       }
       return s_return_single(tsc, vec);
 
+   case OP_VECFILL:            /* vector-fill! */
+      x = tsc->args;
+      vec = TR7_CAR(x);
+      len = vectorlength(vec);
+      x = TR7_CDR(x);
+      k = TR7_CAR(x);
+      x = TR7_CDR(x);
+      if (TR7_IS_NIL(x)) {
+         idx = 0;
+         idx2 = len;
+      }
+      else {
+         idx = (tr7_uint_t)ivalue(TR7_CAR(x));
+         x = TR7_CDR(x);
+         if (TR7_IS_NIL(x))
+            idx2 = len;
+         else
+            idx2 = (tr7_uint_t)ivalue(TR7_CAR(x));
+         if (idx > len || idx2 > len || idx > idx2)
+            return Error_0(tsc, "vector-fill!: bound error");
+      }
+      while (idx < idx2)
+         set_vector_elem(vec, idx++, k);
+      return s_return_single(tsc, vec);
+
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
