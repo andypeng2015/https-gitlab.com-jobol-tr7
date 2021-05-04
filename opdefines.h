@@ -307,7 +307,7 @@
    _OP_DEF(opexe_vector, "string->vector", 1, 3, TST_STRING TST_NATURAL, OP_STR2VEC)
    _OP_DEF(opexe_vector, "vector-copy", 1, 3, TST_VECTOR TST_NATURAL, OP_VECCPY)
    _OP_DEF(opexe_vector, "vector-copy!", 3, 5, TST_VECTOR TST_NATURAL TST_VECTOR TST_NATURAL, OP_VECCPYSET)
-//   _OP_DEF(opexe_vector, "vector-append", 1, INF_ARG, TST_VECTOR, OP_VECAPPEND)
+   _OP_DEF(opexe_vector, "vector-append", 1, INF_ARG, TST_VECTOR, OP_VECAPPEND)
    _OP_DEF(opexe_vector, "vector-fill!", 2, 4, TST_VECTOR TST_ANY TST_NATURAL, OP_VECFILL)
 
 /*================= opexe bytevector ====================*/

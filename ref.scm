@@ -964,6 +964,7 @@ radix
 (let ((s (string->vector "0123456789"))) (vector-copy! s 3 #(#\a #\b #\c) 2) s)
 (let ((s (string->vector "0123456789"))) (vector-copy! s 3 #(#\a #\b #\c) 1 3) s)
 
+(vector-append #(0 1 2) #(3 4 5) #(6 7 8 9 10))
 
 (let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash) a)
 (let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash 2) a)
@@ -995,7 +996,7 @@ radix
    (bytevector-copy! b 1 a 0 2)
    b)
 
-(bytevector-append #u8(0 1 2) #u8(3 4 5))
+(bytevector-append #u8(0 1 2) #u8(3 4 5) #u8(6 7 8 9 10))
 
 
 ;;;; section 6.10

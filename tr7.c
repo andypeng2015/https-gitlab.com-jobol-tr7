@@ -6934,6 +6934,21 @@ docopy:
       }
       return s_return_single(tsc, destvec);
 
+   case OP_VECAPPEND:          /* vector-append */
+         /* compute needed length for new vector */
+         len = 0;
+         for (x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x))
+            len += vectorlength(TR7_CAR(x));
+         destvec = mk_vector(tsc, len, TR7_NIL);
+         /* store the contents of the argument vectors into the new vector */
+         for (pos = 0, x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x)) {
+            vec = TR7_CAR(x);
+            len = vectorlength(vec);
+            for (idx = 0 ; idx < len ; idx++)
+               set_vector_elem(destvec, pos++, vector_elem(vec, idx));
+         }
+         return s_return_single(tsc, destvec);
+
    case OP_VECFILL:            /* vector-fill! */
       x = tsc->args;
       vec = TR7_CAR(x);
