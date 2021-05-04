@@ -934,9 +934,27 @@ radix
 
 ;;;; section 6.8 - vectors
 
+(vector 'a 'b 'c)
+(vector-ref '#(1 1 2 3 5 8 13 21) 5)
+
+(vector-ref '#(1 1 2 3 5 8 13 21)
+   (exact (round (* 2 (acos -1)))))
+
+(let ((vec (vector 0 '(2 2 2 2) "Anna")))
+   (vector-set! vec 1 '("Sue" "Sue"))
+   vec)
+
 (vector->list '#(dah dah didah))
 (vector->list '#(dah dah didah) 1 2)
 (list->vector '(dididit dah))
+
+(string->vector "0123456789")
+(string->vector "0123456789" 2)
+(string->vector "0123456789" 2 4)
+(vector->string #(#\0 #\1 #\2 #\3 #\4 #\5))
+(vector->string #(#\0 #\1 #\2 #\3 #\4 #\5) 2)
+(vector->string #(#\0 #\1 #\2 #\3 #\4 #\5) 2 4)
+
 
 ;;;; section 6.9 - byte arrays
 
