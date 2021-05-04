@@ -4843,7 +4843,7 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
       x = tr7_cons(tsc, a, x);
    }
    tsc->args = tr7_cons(tsc, t, x);
-   tsc->op = (int) OP_ERR0;
+   tsc->op = (int) OP_ERROR;
    return Cycle_Error;
 }
 
@@ -7219,6 +7219,144 @@ static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->code = TR7_CAAR(x);
       return s_goto(tsc, OP_EVAL);
 
+   case OP_ERROR:              /* error */
+      /* TODO: implement raise error-object */
+      tsc->retcode = -1;
+      if (!TR7_IS_STRING(TR7_CAR(tsc->args))) {
+         tsc->args = tr7_cons(tsc, mk_string(tsc, " -- "), tsc->args);
+         setimmutable(TR7_CAR(tsc->args));
+      }
+      x = tsc->outport;
+      tsc->outport = tsc->errport;
+      putstr(tsc, "Error: ");
+      putstr(tsc, strvalue(TR7_CAR(tsc->args)));
+      tsc->args = TR7_CDR(tsc->args);
+      while (!TR7_IS_NIL(tsc->args)) {
+         tsc->print_flag = 1;
+         putstr(tsc, " ");
+         print_item(tsc, TR7_CAR(tsc->args));
+         tsc->args = TR7_CDR(tsc->args);
+      }
+      putstr(tsc, "\n");
+      tsc->outport = x;
+      if (tsc->interactive_repl) {
+         return s_goto(tsc, OP_T0LVL);
+      }
+      return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN EVAL!!!!*/
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_inout(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   switch (op) {
+
+   case OP_INPORTP:            /* input-port? */
+      return s_retbool(tsc, tr7_is_inport(TR7_CAR(tsc->args)));
+
+   case OP_OUTPORTP:           /* output-port? */
+      return s_retbool(tsc, tr7_is_outport(TR7_CAR(tsc->args)));
+
+   case OP_PORTP:              /* port? */
+      return s_retbool(tsc, TR7_IS_PORT(TR7_CAR(tsc->args)));
+
+   case OP_CURR_INPORT:        /* current-input-port */
+      return s_return_single(tsc, tsc->inport);
+
+   case OP_CURR_OUTPORT:       /* current-output-port */
+      return s_return_single(tsc, tsc->outport);
+
+   case OP_CLOSE_INPORT:       /* close-input-port */
+      port_close(tsc, TR7_CAR(tsc->args), port_input);
+      return s_return_single(tsc, TR7_TRUE);
+
+   case OP_CLOSE_OUTPORT:      /* close-output-port */
+      port_close(tsc, TR7_CAR(tsc->args), port_output);
+      return s_return_single(tsc, TR7_TRUE);
+
+   case OP_OPEN_INSTRING:      /* open-input-string */
+   case OP_OPEN_INOUTSTRING:   /* open-input-output-string */  {
+         int prop = 0;
+         tr7_t p;
+         switch (op) {
+         case OP_OPEN_INSTRING:
+            prop = port_input;
+            break;
+         case OP_OPEN_INOUTSTRING:
+            prop = port_input | port_output;
+            break;
+         }
+         p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), strvalue(TR7_CAR(tsc->args)) + strlength(TR7_CAR(tsc->args)), prop);
+         if (TR7_IS_NIL(p)) {
+            return s_return_single(tsc, TR7_FALSE);
+         }
+         return s_return_single(tsc, p);
+      }
+   case OP_OPEN_OUTSTRING:     /* open-output-string */  {
+         tr7_t p;
+         if (TR7_IS_NIL(TR7_CAR(tsc->args))) {
+            p = port_from_scratch(tsc);
+            if (TR7_IS_NIL(p)) {
+               return s_return_single(tsc, TR7_FALSE);
+            }
+         }
+         else {
+            p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), strvalue(TR7_CAR(tsc->args)) + strlength(TR7_CAR(tsc->args)), port_output);
+            if (TR7_IS_NIL(p)) {
+               return s_return_single(tsc, TR7_FALSE);
+            }
+         }
+         return s_return_single(tsc, p);
+      }
+   case OP_GET_OUTSTRING:      /* get-output-string */  {
+         port *p;
+
+         if ((p = portof(TR7_CAR(tsc->args)))->kind & port_string) {
+            off_t size;
+            char *str;
+
+            size = p->rep.string.curr - p->rep.string.start + 1;
+            str = tsc->malloc(size);
+            if (str != NULL) {
+               tr7_t s;
+
+               memcpy(str, p->rep.string.start, size - 1);
+               str[size - 1] = '\0';
+               s = mk_string(tsc, str);
+               tsc->free(str);
+               return s_return_single(tsc, s);
+            }
+         }
+         return s_return_single(tsc, TR7_FALSE);
+      }
+
+   /* file library */
+   case OP_OPEN_INFILE:        /* open-input-file */
+   case OP_OPEN_OUTFILE:       /* open-output-file */
+   case OP_OPEN_INOUTFILE:     /* open-input-output-file */  {
+         int prop = 0;
+         tr7_t p;
+         switch (op) {
+         case OP_OPEN_INFILE:
+            prop = port_input;
+            break;
+         case OP_OPEN_OUTFILE:
+            prop = port_output;
+            break;
+         case OP_OPEN_INOUTFILE:
+            prop = port_input | port_output;
+            break;
+         }
+         p = port_from_filename(tsc, strvalue(TR7_CAR(tsc->args)), prop);
+         if (TR7_IS_NIL(p)) {
+            return s_return_single(tsc, TR7_FALSE);
+         }
+         return s_return_single(tsc, p);
+      }
+
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
@@ -7310,13 +7448,7 @@ static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, TR7_EOF);
    case OP_EOFOBJP:            /* eof-object? */
       return s_retbool(tsc, TR7_IS_EOF(TR7_CAR(tsc->args)));
-   case OP_PORTP:              /* port? */
-      return s_retbool(tsc, TR7_IS_PORT(TR7_CAR(tsc->args)));
 
-   case OP_INPORTP:            /* input-port? */
-      return s_retbool(tsc, tr7_is_inport(TR7_CAR(tsc->args)));
-   case OP_OUTPORTP:           /* output-port? */
-      return s_retbool(tsc, tr7_is_outport(TR7_CAR(tsc->args)));
    case OP_ENVP:               /* environment? */
       return s_retbool(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
 
@@ -7420,31 +7552,6 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
       putstr(tsc, "\n");
       return s_return_single(tsc, TR7_TRUE);
 
-   case OP_ERR0:               /* error */
-      /* TODO: implement raise error-object */
-      tsc->retcode = -1;
-      if (!TR7_IS_STRING(TR7_CAR(tsc->args))) {
-         tsc->args = tr7_cons(tsc, mk_string(tsc, " -- "), tsc->args);
-         setimmutable(TR7_CAR(tsc->args));
-      }
-      x = tsc->outport;
-      tsc->outport = tsc->errport;
-      putstr(tsc, "Error: ");
-      putstr(tsc, strvalue(TR7_CAR(tsc->args)));
-      tsc->args = TR7_CDR(tsc->args);
-      while (!TR7_IS_NIL(tsc->args)) {
-         tsc->print_flag = 1;
-         putstr(tsc, " ");
-         print_item(tsc, TR7_CAR(tsc->args));
-         tsc->args = TR7_CDR(tsc->args);
-      }
-      putstr(tsc, "\n");
-      tsc->outport = x;
-      if (tsc->interactive_repl) {
-         return s_goto(tsc, OP_T0LVL);
-      }
-      return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN EVAL!!!!*/
-
    case OP_LIST_STAR:          /* list* */
       return s_return_single(tsc, list_star(tsc, tsc->args));
 
@@ -7475,99 +7582,6 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_OBLIST:             /* oblist */
       return s_return_single(tsc, oblist_all_symbols(tsc));
-
-   case OP_CURR_INPORT:        /* current-input-port */
-      return s_return_single(tsc, tsc->inport);
-
-   case OP_CURR_OUTPORT:       /* current-output-port */
-      return s_return_single(tsc, tsc->outport);
-
-   case OP_OPEN_INFILE:        /* open-input-file */
-   case OP_OPEN_OUTFILE:       /* open-output-file */
-   case OP_OPEN_INOUTFILE:     /* open-input-output-file */  {
-         int prop = 0;
-         tr7_t p;
-         switch (op) {
-         case OP_OPEN_INFILE:
-            prop = port_input;
-            break;
-         case OP_OPEN_OUTFILE:
-            prop = port_output;
-            break;
-         case OP_OPEN_INOUTFILE:
-            prop = port_input | port_output;
-            break;
-         }
-         p = port_from_filename(tsc, strvalue(TR7_CAR(tsc->args)), prop);
-         if (TR7_IS_NIL(p)) {
-            return s_return_single(tsc, TR7_FALSE);
-         }
-         return s_return_single(tsc, p);
-      }
-
-   case OP_OPEN_INSTRING:      /* open-input-string */
-   case OP_OPEN_INOUTSTRING:   /* open-input-output-string */  {
-         int prop = 0;
-         tr7_t p;
-         switch (op) {
-         case OP_OPEN_INSTRING:
-            prop = port_input;
-            break;
-         case OP_OPEN_INOUTSTRING:
-            prop = port_input | port_output;
-            break;
-         }
-         p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), strvalue(TR7_CAR(tsc->args)) + strlength(TR7_CAR(tsc->args)), prop);
-         if (TR7_IS_NIL(p)) {
-            return s_return_single(tsc, TR7_FALSE);
-         }
-         return s_return_single(tsc, p);
-      }
-   case OP_OPEN_OUTSTRING:     /* open-output-string */  {
-         tr7_t p;
-         if (TR7_IS_NIL(TR7_CAR(tsc->args))) {
-            p = port_from_scratch(tsc);
-            if (TR7_IS_NIL(p)) {
-               return s_return_single(tsc, TR7_FALSE);
-            }
-         }
-         else {
-            p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), strvalue(TR7_CAR(tsc->args)) + strlength(TR7_CAR(tsc->args)), port_output);
-            if (TR7_IS_NIL(p)) {
-               return s_return_single(tsc, TR7_FALSE);
-            }
-         }
-         return s_return_single(tsc, p);
-      }
-   case OP_GET_OUTSTRING:      /* get-output-string */  {
-         port *p;
-
-         if ((p = portof(TR7_CAR(tsc->args)))->kind & port_string) {
-            off_t size;
-            char *str;
-
-            size = p->rep.string.curr - p->rep.string.start + 1;
-            str = tsc->malloc(size);
-            if (str != NULL) {
-               tr7_t s;
-
-               memcpy(str, p->rep.string.start, size - 1);
-               str[size - 1] = '\0';
-               s = mk_string(tsc, str);
-               tsc->free(str);
-               return s_return_single(tsc, s);
-            }
-         }
-         return s_return_single(tsc, TR7_FALSE);
-      }
-
-   case OP_CLOSE_INPORT:       /* close-input-port */
-      port_close(tsc, TR7_CAR(tsc->args), port_input);
-      return s_return_single(tsc, TR7_TRUE);
-
-   case OP_CLOSE_OUTPORT:      /* close-output-port */
-      port_close(tsc, TR7_CAR(tsc->args), port_output);
-      return s_return_single(tsc, TR7_TRUE);
 
    case OP_INT_ENV:            /* interaction-environment */
       return s_return_single(tsc, tsc->global_env);

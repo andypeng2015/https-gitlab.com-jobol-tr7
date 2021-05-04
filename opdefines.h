@@ -345,12 +345,54 @@
    _OP_DEF(opexe_exception, "raise", 1, 1, TST_NONE, OP_RAISE)
    _OP_DEF(opexe_exception, "raise-continuable", 1, 1, TST_NONE, OP_RAISECON)
    _OP_DEF(opexe_exception, 0, 0, 0, 0, OP_RERAISE)
-//   _OP_DEF(opexe_exception, "error", 1, INF_ARG, TST_STRING TST_ANY, OP_ERROR)
+   _OP_DEF(opexe_exception, "error", 1, INF_ARG, TST_STRING TST_ANY, OP_ERROR)
 //   _OP_DEF(opexe_exception, "error-object?", 1, 1, TST_NONE, OP_ERROROBJP)
 //   _OP_DEF(opexe_exception, "error-object-message", 1, 1, TST_ERROBJ, OP_ERRMSG)
 //   _OP_DEF(opexe_exception, "error-object-irritants", 1, 1, TST_ERROBJ, OP_ERRIRRIT)
 //   _OP_DEF(opexe_exception, "read-error?", 1, 1, TST_NONE, OP_READERRP)
 //   _OP_DEF(opexe_exception, "file-error?", 1, 1, TST_NONE, OP_FILEERRP)
+
+/*================= opexe inout ====================*/
+//   _OP_DEF(opexe_inout, "call-with-port", 2, 2, TST_PORT TST_PROC, OP_CALLWPORT)
+
+   _OP_DEF(opexe_inout, "input-port?", 1, 1, TST_ANY, OP_INPORTP)
+   _OP_DEF(opexe_inout, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)
+//   _OP_DEF(opexe_inout, "textual-port?", 1, 1, TST_ANY, OP_TXTPORTP)
+//   _OP_DEF(opexe_inout, "binary-port?", 1, 1, TST_ANY, OP_BINPORTP)
+   _OP_DEF(opexe_inout, "port?", 1, 1, TST_ANY, OP_PORTP)
+
+//   _OP_DEF(opexe_inout, "input-port-open?", 1, 1, TST_PORT, OP_INPORTOPENP)
+//   _OP_DEF(opexe_inout, "output-port-open?", 1, 1, TST_PORT, OP_OUTPORTOPENP)
+
+   _OP_DEF(opexe_inout, "current-input-port", 0, 0, 0, OP_CURR_INPORT)
+   _OP_DEF(opexe_inout, "current-output-port", 0, 0, 0, OP_CURR_OUTPORT)
+//   _OP_DEF(opexe_inout, "current-error-port", 0, 0, 0, OP_CURR_ERRPORT)
+
+   _OP_DEF(opexe_inout, "close-input-port", 1, 1, TST_INPORT, OP_CLOSE_INPORT)
+   _OP_DEF(opexe_inout, "close-output-port", 1, 1, TST_OUTPORT, OP_CLOSE_OUTPORT)
+
+   _OP_DEF(opexe_inout, "open-input-string", 1, 1, TST_STRING, OP_OPEN_INSTRING)
+   _OP_DEF(opexe_inout, "open-input-output-string", 1, 1, TST_STRING, OP_OPEN_INOUTSTRING) //CHECK
+   _OP_DEF(opexe_inout, "open-output-string", 0, 1, TST_STRING, OP_OPEN_OUTSTRING)
+   _OP_DEF(opexe_inout, "get-output-string", 1, 1, TST_OUTPORT, OP_GET_OUTSTRING)
+
+//   _OP_DEF(opexe_inout, "open-input-bytevector", 1, 1, TST_STRING, OP_OPEN_INBYTEVEC)
+//   _OP_DEF(opexe_inout, "open-output-bytevector", 0, 1, TST_STRING, OP_OPEN_OUTBYTEVEC)
+//   _OP_DEF(opexe_inout, "get-output-bytevector", 1, 1, TST_OUTPORT, OP_GET_OUTBYTEVEC)
+
+   /* file library */
+//   _OP_DEF(opexe_inout, "call-with-input-file", 2, 2, TST_STRING TST_PROC, OP_CALLWINFILE)
+//   _OP_DEF(opexe_inout, "call-with-output-file", 2, 2, TST_STRING TST_PROC, OP_CALLWOUTFILE)
+
+//   _OP_DEF(opexe_inout, "with-input-from-file", 2, 2, TST_STRING TST_PROC, OP_WITHINFILE)
+//   _OP_DEF(opexe_inout, "with-output-to-file", 2, 2, TST_STRING TST_PROC, OP_WITHOUTFILE)
+
+   _OP_DEF(opexe_inout, "open-input-file", 1, 1, TST_STRING, OP_OPEN_INFILE)
+//   _OP_DEF(opexe_inout, "open-binary-input-file", 1, 1, TST_STRING, OP_OPEN_BININFILE)
+   _OP_DEF(opexe_inout, "open-output-file", 1, 1, TST_STRING, OP_OPEN_OUTFILE)
+//   _OP_DEF(opexe_inout, "open-binary-output-file", 1, 1, TST_STRING, OP_OPEN_BINOUTFILE)
+   _OP_DEF(opexe_4, "open-input-output-file", 1, 1, TST_STRING, OP_OPEN_INOUTFILE) // CHECK
+
 
 /*================= opexe 2 ====================*/
    _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
@@ -360,10 +402,6 @@
    _OP_DEF(opexe_3, "eof-object", 0, 0, 0, OP_EOFOBJ)
 /* typing (see 3.2) */
    _OP_DEF(opexe_3, "eof-object?", 1, 1, TST_NONE, OP_EOFOBJP)
-   _OP_DEF(opexe_3, "port?", 1, 1, TST_ANY, OP_PORTP)
-
-   _OP_DEF(opexe_3, "input-port?", 1, 1, TST_ANY, OP_INPORTP)
-   _OP_DEF(opexe_3, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)
    _OP_DEF(opexe_3, "environment?", 1, 1, TST_ANY, OP_ENVP)
 
 /*================= opexe lazy ====================*/
@@ -380,24 +418,12 @@
    _OP_DEF(opexe_4, "write-char", 1, 2, TST_CHAR TST_OUTPORT, OP_WRITE_CHAR)
    _OP_DEF(opexe_4, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
    _OP_DEF(opexe_4, "newline", 0, 1, TST_OUTPORT, OP_NEWLINE)
-   _OP_DEF(opexe_4, "error", 1, INF_ARG, TST_STRING TST_ANY, OP_ERR0)
    _OP_DEF(opexe_4, "list*", 1, INF_ARG, TST_NONE, OP_LIST_STAR)
    _OP_DEF(opexe_4, "quit", 0, 1, TST_NUMBER, OP_QUIT)
    _OP_DEF(opexe_4, "gc", 0, 0, 0, OP_GC)
    _OP_DEF(opexe_4, "gc-verbose", 0, 1, TST_NONE, OP_GCVERB)
    _OP_DEF(opexe_4, "new-segment", 0, 1, TST_NUMBER, OP_NEWSEGMENT)
    _OP_DEF(opexe_4, "oblist", 0, 0, 0, OP_OBLIST)
-   _OP_DEF(opexe_4, "current-input-port", 0, 0, 0, OP_CURR_INPORT)
-   _OP_DEF(opexe_4, "current-output-port", 0, 0, 0, OP_CURR_OUTPORT)
-   _OP_DEF(opexe_4, "open-input-file", 1, 1, TST_STRING, OP_OPEN_INFILE)
-   _OP_DEF(opexe_4, "open-output-file", 1, 1, TST_STRING, OP_OPEN_OUTFILE)
-   _OP_DEF(opexe_4, "open-input-output-file", 1, 1, TST_STRING, OP_OPEN_INOUTFILE)
-   _OP_DEF(opexe_4, "open-input-string", 1, 1, TST_STRING, OP_OPEN_INSTRING)
-   _OP_DEF(opexe_4, "open-input-output-string", 1, 1, TST_STRING, OP_OPEN_INOUTSTRING)
-   _OP_DEF(opexe_4, "open-output-string", 0, 1, TST_STRING, OP_OPEN_OUTSTRING)
-   _OP_DEF(opexe_4, "get-output-string", 1, 1, TST_OUTPORT, OP_GET_OUTSTRING)
-   _OP_DEF(opexe_4, "close-input-port", 1, 1, TST_INPORT, OP_CLOSE_INPORT)
-   _OP_DEF(opexe_4, "close-output-port", 1, 1, TST_OUTPORT, OP_CLOSE_OUTPORT)
    _OP_DEF(opexe_4, "interaction-environment", 0, 0, 0, OP_INT_ENV)
    _OP_DEF(opexe_4, "current-environment", 0, 0, 0, OP_CURR_ENV)
 
