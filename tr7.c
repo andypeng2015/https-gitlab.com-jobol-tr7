@@ -7250,7 +7250,7 @@ static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
-static int opexe_inout(tr7_scheme_t tsc, enum scheme_opcodes op)
+static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
 
@@ -7363,6 +7363,79 @@ static int opexe_inout(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x;
+
+   if (tsc->nesting != 0) {
+      int n = tsc->nesting;
+      tsc->nesting = 0;
+      tsc->retcode = -1;
+      return Error_1(tsc, "unmatched parentheses:", mk_integer(tsc, n));
+   }
+
+   switch (op) {
+   case OP_READ_CHAR:          /* read-char */
+   case OP_PEEK_CHAR:          /* peek-char */  {
+         int c;
+         if (TR7_IS_PAIR(tsc->args)) {
+            if (!TR7EQ(TR7_CAR(tsc->args), tsc->inport)) {
+               x = tsc->inport;
+               x = tr7_cons(tsc, x, TR7_NIL);
+               s_save(tsc, OP_SET_INPORT, x, TR7_NIL);
+               tsc->inport = TR7_CAR(tsc->args);
+            }
+         }
+         c = inchar(tsc);
+         if (c == EOF) {
+            return s_return_single(tsc, TR7_EOF);
+         }
+         if (tsc->op == OP_PEEK_CHAR) {
+            backchar(tsc, c);
+         }
+         return s_return_single(tsc, TR7_FROM_CHAR(c));
+      }
+
+   case OP_EOFOBJP:            /* eof-object? */
+      return s_retbool(tsc, TR7_IS_EOF(TR7_CAR(tsc->args)));
+
+   case OP_EOFOBJ:             /* eof-object */
+      return s_return_single(tsc, TR7_EOF);
+
+   case OP_CHAR_READY:         /* char-ready? */  {
+         tr7_t p = tsc->inport;
+         int res;
+         if (TR7_IS_PAIR(tsc->args)) {
+            p = TR7_CAR(tsc->args);
+         }
+         res = portof(p)->kind & port_string;
+         return s_retbool(tsc, res);
+      }
+
+   case OP_READ:
+      if (!TR7_IS_PAIR(tsc->args)) {
+         return s_goto(tsc, OP_READ_INTERNAL);
+      }
+      if (!tr7_is_inport(TR7_CAR(tsc->args))) {
+         return Error_1(tsc, "read: not an input port:", TR7_CAR(tsc->args));
+      }
+      if (TR7EQ(TR7_CAR(tsc->args), tsc->inport)) {
+         return s_goto(tsc, OP_READ_INTERNAL);
+      }
+      x = tsc->inport;
+      tsc->inport = TR7_CAR(tsc->args);
+      x = tr7_cons(tsc, x, TR7_NIL);
+      s_save(tsc, OP_SET_INPORT, x, TR7_NIL);
+      return s_goto(tsc, OP_READ_INTERNAL);
+
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+
+   }
+}
+
 static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x;
@@ -7434,20 +7507,6 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
             return Error_1(tsc, "atom->string: not an atom:", x);
          }
       }
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
-static int opexe_3(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   switch (op) {
-   case OP_EOFOBJ:             /* eof-object */
-      return s_return_single(tsc, TR7_EOF);
-   case OP_EOFOBJP:            /* eof-object? */
-      return s_retbool(tsc, TR7_IS_EOF(TR7_CAR(tsc->args)));
 
    case OP_ENVP:               /* environment? */
       return s_retbool(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
@@ -7599,62 +7658,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x;
 
-   if (tsc->nesting != 0) {
-      int n = tsc->nesting;
-      tsc->nesting = 0;
-      tsc->retcode = -1;
-      return Error_1(tsc, "unmatched parentheses:", mk_integer(tsc, n));
-   }
-
    switch (op) {
-      /* ========== reading part ========== */
-   case OP_READ:
-      if (!TR7_IS_PAIR(tsc->args)) {
-         return s_goto(tsc, OP_READ_INTERNAL);
-      }
-      if (!tr7_is_inport(TR7_CAR(tsc->args))) {
-         return Error_1(tsc, "read: not an input port:", TR7_CAR(tsc->args));
-      }
-      if (TR7EQ(TR7_CAR(tsc->args), tsc->inport)) {
-         return s_goto(tsc, OP_READ_INTERNAL);
-      }
-      x = tsc->inport;
-      tsc->inport = TR7_CAR(tsc->args);
-      x = tr7_cons(tsc, x, TR7_NIL);
-      s_save(tsc, OP_SET_INPORT, x, TR7_NIL);
-      return s_goto(tsc, OP_READ_INTERNAL);
-
-   case OP_READ_CHAR:          /* read-char */
-   case OP_PEEK_CHAR:          /* peek-char */  {
-         int c;
-         if (TR7_IS_PAIR(tsc->args)) {
-            if (!TR7EQ(TR7_CAR(tsc->args), tsc->inport)) {
-               x = tsc->inport;
-               x = tr7_cons(tsc, x, TR7_NIL);
-               s_save(tsc, OP_SET_INPORT, x, TR7_NIL);
-               tsc->inport = TR7_CAR(tsc->args);
-            }
-         }
-         c = inchar(tsc);
-         if (c == EOF) {
-            return s_return_single(tsc, TR7_EOF);
-         }
-         if (tsc->op == OP_PEEK_CHAR) {
-            backchar(tsc, c);
-         }
-         return s_return_single(tsc, TR7_FROM_CHAR(c));
-      }
-
-   case OP_CHAR_READY:         /* char-ready? */  {
-         tr7_t p = tsc->inport;
-         int res;
-         if (TR7_IS_PAIR(tsc->args)) {
-            p = TR7_CAR(tsc->args);
-         }
-         res = portof(p)->kind & port_string;
-         return s_retbool(tsc, res);
-      }
-
    case OP_SET_INPORT:         /* set-input-port */
       tsc->inport = TR7_CAR(tsc->args);
       return s_return(tsc);
