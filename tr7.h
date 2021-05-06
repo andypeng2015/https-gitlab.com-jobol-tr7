@@ -15,70 +15,18 @@ extern "C" {
 /*
  * Default values for #define'd symbols
  */
-#ifndef STANDALONE              /* If used as standalone interpreter */
-#define STANDALONE 1
-#endif
-
-#ifndef _MSC_VER
-#  define USE_STRCASECMP 1
-#  ifndef USE_STRLWR
-#    define USE_STRLWR 1
-#  endif
-#  define TR7_EXPORT
-#else
-#  define USE_STRCASECMP 0
-#  define USE_STRLWR 0
-#  ifdef TR7_SOURCE
-#    define TR7_EXPORT __declspec(dllexport)
+#ifndef TR7_EXPORT
+#  ifndef _MSC_VER
+#    define TR7_EXPORT
 #  else
-#    define TR7_EXPORT __declspec(dllimport)
+#    ifdef TR7_SOURCE
+#      define TR7_EXPORT __declspec(dllexport)
+#    else
+#      define TR7_EXPORT __declspec(dllimport)
+#    endif
 #  endif
 #endif
 
-#if USE_NO_FEATURES
-#  define USE_MATH 0
-#  define USE_ASCII_NAMES 0
-#  define USE_ERROR_HOOK 0
-#  define USE_TRACING 0
-#  define USE_DL 0
-#endif
-
-#ifndef USE_MATH                /* If math support is needed */
-#define USE_MATH 1
-#endif
-
-#ifndef USE_ASCII_NAMES         /* If extended escaped characters are needed */
-#define USE_ASCII_NAMES 1
-#endif
-
-#ifndef USE_TRACING
-#define USE_TRACING 1
-#endif
-
-/* To force system errors through user-defined error handling (see *error-hook*) */
-#ifndef USE_ERROR_HOOK
-#define USE_ERROR_HOOK 1
-#endif
-
-#ifndef USE_STRCASECMP          /* stricmp for Unix */
-#define USE_STRCASECMP 0
-#endif
-
-#ifndef USE_STRLWR
-#define USE_STRLWR 1
-#endif
-
-#ifndef STDIO_ADDS_CR           /* Define if DOS/Windows */
-#define STDIO_ADDS_CR 0
-#endif
-
-#ifndef SHOW_ERROR_LINE         /* Show error line in file */
-#define SHOW_ERROR_LINE 1
-#endif
-
-#ifndef NIL_IS_NULL             /* how to implement TR7_NIL ? as NULL ? */
-#define NIL_IS_NULL 0
-#endif
 /*
 *****************************************************************************
 * Defining tr7_t types
@@ -352,15 +300,7 @@ typedef uintptr_t tr7_uint_t;
 *  - the EOF (end-of-file) mark
 *  - the VOID value
 */
-#if NIL_IS_NULL
-#undef  TR7_IS_PTR_KIND
-#define TR7_IS_PTR_KIND(t,k) \
-                          (TR7_IS_KIND(t,k) && ((k) != 0 || ((void*)(t)) != NULL))
-#define TR7_NIL           TR7_FROM_PAIR(0)
-#else
 #define TR7_NIL           TR7_MAKE_VSP(TR7_VSP_PREDEF,0)
-#endif
-
 #define TR7_FALSE         TR7_MAKE_VSP(TR7_VSP_PREDEF,1)
 #define TR7_TRUE          TR7_MAKE_VSP(TR7_VSP_PREDEF,2)
 #define TR7_EOF           TR7_MAKE_VSP(TR7_VSP_PREDEF,3)
@@ -556,15 +496,12 @@ extern tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
 extern tr7_t tr7_assq(tr7_t x, tr7_t list);
 extern tr7_t tr7_memq(tr7_t x, tr7_t list);
 
-#if !STANDALONE
 typedef struct scheme_registerable {
 foreign_func f;
 const char *name;
 } scheme_registerable;
 
 void scheme_register_foreign_func_list(tr7_scheme_t tsc, scheme_registerable * list, int n);
-
-#endif                          /* !STANDALONE */
 
 #ifdef __cplusplus
 }

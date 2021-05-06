@@ -24,6 +24,10 @@ enum scheme_port_kind {
    port_saw_EOF = 64
 };
 
+#ifndef SHOW_ERROR_LINE         /* Show error line in file */
+#define SHOW_ERROR_LINE 1
+#endif
+
 typedef struct port {
    unsigned char kind;
    union {

@@ -3,8 +3,64 @@
  * Based on tinyscheme
  */
 
+#ifndef STANDALONE              /* If used as standalone interpreter */
+#define STANDALONE 1
+#endif
+
+#ifndef _MSC_VER
+#  define USE_STRCASECMP 1
+#  ifndef USE_STRLWR
+#    define USE_STRLWR 1
+#  endif
+#else
+#  define USE_STRCASECMP 0
+#  define USE_STRLWR 0
+#endif
+
+#ifndef USE_STRCASECMP          /* stricmp for Unix */
+#define USE_STRCASECMP 0
+#endif
+
+#ifndef USE_STRLWR
+#define USE_STRLWR 1
+#endif
+
+#if USE_NO_FEATURES
+#  define USE_MATH 0
+#  define USE_ASCII_NAMES 0
+#  define USE_TRACING 0
+#  define USE_DL 0
+#  define USE_ERROR_HOOK 0
+#endif
+
+#ifndef USE_MATH                /* If math support is needed */
+#define USE_MATH 1
+#endif
+
+#ifndef USE_ASCII_NAMES         /* If extended escaped characters are needed */
+#define USE_ASCII_NAMES 1
+#endif
+
+#ifndef USE_TRACING
+#define USE_TRACING 1
+#endif
+
+#ifndef USE_DL
+#define USE_DL 1
+#endif
+
+/* To force system errors through user-defined error handling (see *error-hook*) */
+#ifndef USE_ERROR_HOOK
+#define USE_ERROR_HOOK 1
+#endif
+
+#ifndef SHOW_ERROR_LINE         /* Show error line in file */
+#define SHOW_ERROR_LINE 1
+#endif
+
 #define _TR7_SOURCE
 #include "tr7-private.h"
+
 #ifndef WIN32
 # include <unistd.h>
 #endif
@@ -4852,6 +4908,8 @@ static int Error_0(tr7_scheme_t tsc, const char *s)
    return Error_1(tsc, s, TR7_NIL);
 }
 
+#define Error_unimplemented_feature(tsc, feat) Error_0(tsc, "not implmented when " feat " is 0")
+
 /* ========== Evaluation Cycle: handling stack ========== */
 
 static int s_goto(tr7_scheme_t tsc, int op)
@@ -5153,12 +5211,15 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          return Error_0(tsc, "illegal function");
       }
 
+   case OP_TRACING:
 #if USE_TRACING
-   case OP_TRACING:{
+      {
          unsigned tr = tsc->tracing;
          tsc->tracing = 0 != ivalue(TR7_CAR(tsc->args));
          return s_return_single(tsc, mk_integer(tsc, tr));
       }
+#else
+      return Error_unimplemented_feature(tsc, "USE_TRACING");
 #endif
 
    case OP_DOMACRO:            /* do macro */
@@ -6089,6 +6150,24 @@ minmax:
       if (TR7_IS_INT(x))
          return s_return_single(tsc, x);
       return s_return_single(tsc, mk_double(tsc, round_per_R5RS(rvalue(x))));
+#else
+   case OP_INEX2EX:
+   case OP_EX2INEX:
+   case OP_EXP:
+   case OP_LOG:
+   case OP_SIN:
+   case OP_COS:
+   case OP_TAN:
+   case OP_ASIN:
+   case OP_ACOS:
+   case OP_ATAN:
+   case OP_SQRT:
+   case OP_EXPT:
+   case OP_FLOOR:
+   case OP_CEILING:
+   case OP_TRUNCATE:
+   case OP_ROUND:
+      return Error_unimplemented_feature(tsc, "USE_MATH");
 #endif
 
    default:
@@ -7907,11 +7986,13 @@ static int opexe_load(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->args = mk_integer(tsc, tsc->file_i);
       return s_goto(tsc, OP_T0LVL);
 
-#if USE_DL
    case OP_LOADEXT:            /* load-extension */
+#if USE_DL
       if (!dl_load_ext(tsc, strvalue(TR7_CAR(tsc->args))))
          return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
       return s_return_void(tsc);
+#else
+      return Error_unimplemented_feature(tsc, "USE_DL");
 #endif
 
    default:

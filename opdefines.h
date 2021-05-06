@@ -8,9 +8,7 @@
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E1ARGS)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E2ARGS)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_APPLY)
-#if USE_TRACING
    _OP_DEF(opexe_0, "tracing", 1, 1, TST_NATURAL, OP_TRACING)
-#endif
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_DOMACRO)
    _KW_DEF(opexe_0, "lambda", 0, 0, 0, OP_LAMBDA)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_LAMBDA1)
@@ -127,12 +125,10 @@
 //   _OP_DEF(opexe_number, "numerator", 1, 1, TST_NUMBER, OP_NUMERATOR)
 //   _OP_DEF(opexe_number, "denominator", 1, 1, TST_NUMBER, OP_DENOMINATOR)
 
-#if USE_MATH
    _OP_DEF(opexe_number, "floor", 1, 1, TST_NUMBER, OP_FLOOR)
    _OP_DEF(opexe_number, "truncate", 1, 1, TST_NUMBER, OP_TRUNCATE)
    _OP_DEF(opexe_number, "ceiling", 1, 1, TST_NUMBER, OP_CEILING)
    _OP_DEF(opexe_number, "round", 1, 1, TST_NUMBER, OP_ROUND)
-#endif
 
 //   _OP_DEF(opexe_number, "rationalize", 2, 2, TST_NUMBER, OP_RATIONALIZE)
 
@@ -140,18 +136,15 @@
 
 //   _OP_DEF(opexe_number, "exact-integer-sqrt", 1, 1, TST_NUMBER, OP_EXACT_SQRT)
 
-#if USE_MATH
    _OP_DEF(opexe_number, "expt", 2, 2, TST_NUMBER, OP_EXPT)
 
    _OP_DEF(opexe_number, "exact", 1, 1, TST_NUMBER, OP_INEX2EX)
    _OP_DEF(opexe_number, "inexact", 1, 1, TST_NUMBER, OP_EX2INEX)
-#endif
 
 //   _OP_DEF(opexe_number, "number->string", 1, 2, TST_NUMBER TST_INTEGER, OP_NUM2STR)
 //   _OP_DEF(opexe_number, "string->number", 1, 2, TST_STRING TST_INTEGER, OP_STR2NUM)
 
    /* inexact library */
-#if USE_MATH
    _OP_DEF(opexe_number, "exp", 1, 1, TST_NUMBER, OP_EXP)
    _OP_DEF(opexe_number, "log", 1, 1, TST_NUMBER, OP_LOG) // 1, 2!!
    _OP_DEF(opexe_number, "sin", 1, 1, TST_NUMBER, OP_SIN)
@@ -162,7 +155,6 @@
    _OP_DEF(opexe_number, "atan", 1, 2, TST_NUMBER, OP_ATAN)
 
    _OP_DEF(opexe_number, "sqrt", 1, 1, TST_NUMBER, OP_SQRT)
-#endif
 
    /* complex library */
 //   _OP_DEF(opexe_number, "make-rectangular", 2, 2, TST_NUMBER, OP_CPLX_MKREC)
@@ -477,7 +469,5 @@
 
 /*================= opexe load ====================*/
    _OP_DEF(opexe_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
-#if USE_DL
    _OP_DEF(opexe_load, "load-extension", 1, 1, TST_STRING, OP_LOADEXT)
-#endif
 
