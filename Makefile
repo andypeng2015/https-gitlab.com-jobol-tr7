@@ -66,7 +66,7 @@ tr7$(EXE_EXT): $(OBJS)
 $(STATICLIBTARGET): $(OBJS)
 	$(AR) $@ $(OBJS)
 
-$(OBJS): tr7.h tr7-private.h opdefines.h
+$(OBJS): tr7.h
 
 clean:
 	$(RM) $(OBJS) $(LIBTARGET) $(STATICLIBTARGET) tr7$(EXE_EXT)
