@@ -1,6 +1,6 @@
 /*
  * T R 7    0 . 0 1
- * Based on tinyscheme
+ * tiny R7RS-small scheme interpreter
  */
 
 #ifndef STANDALONE              /* If used as standalone interpreter */
@@ -64,9 +64,11 @@
 #ifndef WIN32
 # include <unistd.h>
 #endif
+
 #ifdef WIN32
 # define snprintf _snprintf
 #endif
+
 #if USE_MATH
 # include <math.h>
 #endif
@@ -294,39 +296,24 @@ static const char *fold(char low[STRBUFFSIZE], const char *p)
 *
 */
 /*
- * Computes a hasing code for the key
+ * Computes a hashing code for the key
  * the returned value is wrapped to be in the
  * interval 0 .. table_size - 1
  *
- * If FOLD_HASH_CODE is defined, the returned code is independant
- * of the case of the key, allowing keys to be later checked
- * with case sensitivity. This is not defined mainline, because
- * the effect of #!fold-case directive is to translate to lowercases
- * before any hashing.
+ * There is no case folding because the effect of the directive
+ * #!fold-case is to translate to lowercases before hashing.
  */
 static unsigned int hash_fn(const char *key)
 {
    unsigned int hashed;
-   const char *i;
    char c;
 
-   i = key;
-   if (!(c = *i))
-      hashed = 0;
-   else {
-#ifdef FOLD_HASH_CODE
-#define CODEOF(x) ((unsigned int)tolower(x))
-#else
-#define CODEOF(x) ((unsigned int)(x))
-#endif
-      hashed = CODEOF(c);
-      while ((c = *++i)) {
-         hashed = (hashed << 5) | (hashed >> (sizeof(unsigned int) * CHAR_BIT - 5));
-         hashed ^= CODEOF(c);
-      }
-#undef CODEOF
-   }
-
+   hashed = (unsigned)(c = *key);
+   if (c)
+      while((c = *++key))
+         hashed = (hashed << 5)
+                + (hashed >> (sizeof(unsigned int) * CHAR_BIT - 5))
+                + (unsigned int)c;
    return hashed;
 }
 
@@ -4908,7 +4895,7 @@ static int Error_0(tr7_scheme_t tsc, const char *s)
    return Error_1(tsc, s, TR7_NIL);
 }
 
-#define Error_unimplemented_feature(tsc, feat) Error_0(tsc, "not implmented when " feat " is 0")
+#define Error_unimplemented_feature(tsc, feat) Error_0(tsc, "not implemented (" feat "=0)")
 
 /* ========== Evaluation Cycle: handling stack ========== */
 
