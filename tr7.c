@@ -7428,6 +7428,44 @@ static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
       s_save(tsc, OP_SET_INPORT, x, TR7_NIL);
       return s_goto(tsc, OP_READ_INTERNAL);
 
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z;
+
+   switch (op) {
+
+   case OP_WRITE:              /* write */
+   case OP_DISPLAY:            /* display */
+   case OP_WRITE_CHAR:         /* write-char */
+      tsc->print_flag = (op == OP_WRITE);
+      x = tsc->args;
+      z = TR7_CDR(x);
+      if (!TR7_IS_PAIR(z) || (z = TR7_CAR(z), y = tsc->outport, TR7EQ(z, y))) {
+         print_item(tsc, TR7_CAR(x));
+      }
+      else {
+         tsc->outport = z;
+         print_item(tsc, TR7_CAR(x));
+         tsc->outport = y;
+      }
+      return s_return_single(tsc, TR7_TRUE);
+
+   case OP_NEWLINE:            /* newline */
+      if (TR7_IS_PAIR(tsc->args)) {
+         if (!TR7EQ(TR7_CAR(tsc->args), tsc->outport)) {
+            x = tr7_cons(tsc, tsc->outport, TR7_NIL);
+            s_save(tsc, OP_SET_OUTPORT, x, TR7_NIL);
+            tsc->outport = TR7_CAR(tsc->args);
+         }
+      }
+      putstr(tsc, "\n");
+      return s_return_single(tsc, TR7_TRUE);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -7581,36 +7619,7 @@ force_now:
 
 static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y, z;
-
    switch (op) {
-   case OP_WRITE:              /* write */
-   case OP_DISPLAY:            /* display */
-   case OP_WRITE_CHAR:         /* write-char */
-      tsc->print_flag = (op == OP_WRITE);
-      x = tsc->args;
-      z = TR7_CDR(x);
-      if (!TR7_IS_PAIR(z) || (z = TR7_CAR(z), y = tsc->outport, TR7EQ(z, y))) {
-         print_item(tsc, TR7_CAR(x));
-      }
-      else {
-         tsc->outport = z;
-         print_item(tsc, TR7_CAR(x));
-         tsc->outport = y;
-      }
-      return s_return_single(tsc, TR7_TRUE);
-
-   case OP_NEWLINE:            /* newline */
-      if (TR7_IS_PAIR(tsc->args)) {
-         if (!TR7EQ(TR7_CAR(tsc->args), tsc->outport)) {
-            x = tr7_cons(tsc, tsc->outport, TR7_NIL);
-            s_save(tsc, OP_SET_OUTPORT, x, TR7_NIL);
-            tsc->outport = TR7_CAR(tsc->args);
-         }
-      }
-      putstr(tsc, "\n");
-      return s_return_single(tsc, TR7_TRUE);
-
    case OP_LIST_STAR:          /* list* */
       return s_return_single(tsc, list_star(tsc, tsc->args));
 

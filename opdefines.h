@@ -368,6 +368,7 @@
    _OP_DEF(opexe_port, "current-output-port", 0, 0, 0, OP_CURR_OUTPORT)
 //   _OP_DEF(opexe_port, "current-error-port", 0, 0, 0, OP_CURR_ERRPORT)
 
+//   _OP_DEF(opexe_port, "close-port", 1, 1, TST_PORT, OP_CLOSE_PORT)
    _OP_DEF(opexe_port, "close-input-port", 1, 1, TST_INPORT, OP_CLOSE_INPORT)
    _OP_DEF(opexe_port, "close-output-port", 1, 1, TST_OUTPORT, OP_CLOSE_OUTPORT)
 
@@ -405,10 +406,23 @@
 //   _OP_DEF(opexe_input, "peek-u8", 0, 1, TST_INPORT, OP_PEEK_BYTE)
 //   _OP_DEF(opexe_input, "u8-ready?", 0, 1, TST_INPORT, OP_BYTE_READY)
 //   _OP_DEF(opexe_input, "read-bytevector", 1, 2, TST_NATURAL TST_INPORT, OP_READ_BYTEVEC)
-//   _OP_DEF(opexe_input, "read-bytevector!", 1, 4, TST_NATURAL TST_INPORT TST_NATURAL, OP_READ_BYTEVEC_SET)
+//   _OP_DEF(opexe_input, "read-bytevector!", 1, 4, TST_BYTEVEC TST_INPORT TST_NATURAL, OP_READ_BYTEVEC_SET)
 
    /* read library */
    _OP_DEF(opexe_input, "read", 0, 1, TST_INPORT, OP_READ)
+
+/*================= opexe output ====================*/
+   _OP_DEF(opexe_output, "write-char", 1, 2, TST_CHAR TST_OUTPORT, OP_WRITE_CHAR)
+   _OP_DEF(opexe_output, "newline", 0, 1, TST_OUTPORT, OP_NEWLINE)
+//   _OP_DEF(opexe_output, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, OP_WRITE_STRING)
+//   _OP_DEF(opexe_output, "write-bytevector", 1, 4, TST_BYTEVEC TST_OUTPORT TST_NATURAL, OP_WRITE_BYTEVEC)
+//   _OP_DEF(opexe_output, "flush-output-port", 0, 1, TST_OUTPORT, OP_FLUSH_OUTPORT)
+
+   /* write library */
+   _OP_DEF(opexe_output, "write", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE)
+//   _OP_DEF(opexe_output, "write-shared", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE_SHARED)
+//   _OP_DEF(opexe_output, "write-simple", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE_SIMPLE)
+   _OP_DEF(opexe_output, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
 
 /*================= opexe 2 ====================*/
    _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
@@ -425,10 +439,6 @@
    _OP_DEF(opexe_lazy, "make-promise", 1, 1, TST_ANY, OP_MKPROMISE)
 
 /*================= opexe 4 ====================*/
-   _OP_DEF(opexe_4, "write", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE)
-   _OP_DEF(opexe_4, "write-char", 1, 2, TST_CHAR TST_OUTPORT, OP_WRITE_CHAR)
-   _OP_DEF(opexe_4, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
-   _OP_DEF(opexe_4, "newline", 0, 1, TST_OUTPORT, OP_NEWLINE)
    _OP_DEF(opexe_4, "list*", 1, INF_ARG, TST_NONE, OP_LIST_STAR)
    _OP_DEF(opexe_4, "quit", 0, 1, TST_NUMBER, OP_QUIT)
    _OP_DEF(opexe_4, "gc", 0, 0, 0, OP_GC)
