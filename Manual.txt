@@ -238,10 +238,6 @@ Please read accompanying file COPYING.
      (macro-expand <form>)
      Returns the expanded form of the macro call denoted by the argument
 
-     (define-with-return (<procname> <args>...) <body>)
-     Like plain 'define', but makes the continuation available as 'return'
-     inside the procedure. Handy for imperative programs.
-
      (new-segment <num>)
      Allocates more memory segments.
 
