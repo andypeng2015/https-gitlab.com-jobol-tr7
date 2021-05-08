@@ -1,5 +1,6 @@
 ;    Initialization file for tr7 0.01
 (gc-verbose #t)
+(gc-verbose #t)
 ;(tracing 0)
 
 ;;=============================== new for tr7 ============================================
