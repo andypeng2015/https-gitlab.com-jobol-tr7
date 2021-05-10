@@ -63,6 +63,12 @@
 #define SHOW_ERROR_LINE 1
 #endif
 
+#if __STDC_VERSION__ >= 199901L
+# define INLINE inline
+#else
+# define INLINE
+#endif
+
 #define _TR7_SOURCE
 #include "tr7.h"
 
@@ -92,13 +98,39 @@
 # endif
 #endif
 
-#if __STDC_VERSION__ >= 199901L
-//# define INLINE inline
-# define INLINE
-#else
-# define INLINE
+/*
+**************************************************************************
+*
+*/
+
+/* # of cells in one segment */
+#ifndef ITEM_SEGSIZE
+#define ITEM_SEGSIZE    15000
 #endif
 
+/* # of segments */
+#ifndef ITEM_NSEGMENT
+#define ITEM_NSEGMENT   10
+#endif
+
+/* # of segments initial */
+#ifndef NSEGMENT_INITIAL
+#define NSEGMENT_INITIAL 3
+#endif
+
+/* # of recent allocated */
+#ifndef NRECENTS
+#define NRECENTS 15
+#endif
+
+/* # of files */
+#ifndef MAXFIL
+#define MAXFIL 64
+#endif
+
+#ifndef STRBUFFSIZE
+#define STRBUFFSIZE 256
+#endif
 
 /*
 **************************************************************************
@@ -185,12 +217,6 @@ struct tr7_scheme {
    tr7_t dumpsave;           /* save of stack register */
    tr7_t oblist;             /* tr7_t to symbol table */
 
-#ifndef ITEM_SEGSIZE
-#define ITEM_SEGSIZE    15000   /* # of items in one segment */
-#endif
-#ifndef ITEM_NSEGMENT
-#define ITEM_NSEGMENT   10      /* # of segments for items */
-#endif
    int segment_count;
    struct memseg *segments[ITEM_NSEGMENT];
    size_t free_cells;          /* # of free items */
@@ -203,9 +229,6 @@ struct tr7_scheme {
    unsigned print_flag: 1;
    unsigned interactive_repl: 1;     /* are we in an interactive REPL? */
 
-#ifndef NRECENTS
-#define NRECENTS 15
-#endif
    int recent_count;         /* count of recent pushed */
    tr7_t recents[NRECENTS];  /* the recents recorded */
 
@@ -215,7 +238,6 @@ struct tr7_scheme {
 
 /* return code */
    int retcode;
-
 
    struct tr7_pair _sink;
    tr7_t sink;               /* when mem. alloc. fails */
@@ -244,35 +266,19 @@ struct tr7_scheme {
    tr7_t save_inport;
    tr7_t loadport;
 
-#ifndef MAXFIL
-#define MAXFIL 64
-#endif
    port load_stack[MAXFIL];  /* Stack of open files for port -1 (LOADing) */
    int nesting_stack[MAXFIL];
    int foldcase_stack[MAXFIL];
    int file_i;
    int nesting;
 
-#ifndef LINESIZE
-#define LINESIZE 1024
-#endif
-   char linebuff[LINESIZE];
-#ifndef STRBUFFSIZE
-#define STRBUFFSIZE 256
-#endif
    char strbuff[STRBUFFSIZE];
 
-   FILE *tmpfp;
    int tok;
 
    void *dump_base;          /* tr7_t to base of allocated dump stack */
    int dump_size;            /* number of frames allocated for dump stack */
 };
-
-/*
-**************************************************************************
-*
-*/
 
 /*
 **************************************************************************
@@ -446,10 +452,6 @@ static const char *fold(char low[STRBUFFSIZE], const char *p)
 
 #ifndef prompt
 #define prompt "tr7> "
-#endif
-
-#ifndef FIRST_CELLSEGS
-#define FIRST_CELLSEGS 3
 #endif
 
 /*
@@ -1075,7 +1077,7 @@ static tr7_t mk_number(tr7_scheme_t tsc, num n)
    }
 }
 
-INLINE num nvalue(tr7_t t)
+num nvalue(tr7_t t)
 {
    num n;
    switch (TR7_KIND(t)) {
@@ -1731,7 +1733,7 @@ static tr7_buffer_t create_buffer(tr7_scheme_t tsc, const char *buf, size_t len,
 #define strlength(p)       cell_strlength(TR7_TO_CELL(p))
 #define symlength(p)       cell_symlength(TR7_TO_CELL(p))
 
-INLINE char *symname(tr7_t p)
+char *symname(tr7_t p)
 {
    return symvalue(p);
 }
@@ -2029,22 +2031,22 @@ static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t dump)
 #define procode(t)      cellprocode(TR7_TO_CELL(t))
 #define proenv(t)       cellproenv(TR7_TO_CELL(t))
 
-INLINE int promise_was_forced(tr7_t p)
+static INLINE int promise_was_forced(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->head & TR7_PROMISE_FLAG_FORCED;
 }
 
-INLINE int promise_is_delay_force(tr7_t p)
+static INLINE int promise_is_delay_force(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->head & TR7_PROMISE_FLAG_DELAY_FORCE;
 }
 
-INLINE tr7_t tr7_promise_value(tr7_t p)
+tr7_t tr7_promise_value(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->code_or_value;
 }
 
-INLINE void tr7_promise_set_value(tr7_t p, tr7_t value)
+void tr7_promise_set_value(tr7_t p, tr7_t value)
 {
    tr7_promise_t x = TR7_TO_PROMISE(p);
    x->head |= TR7_PROMISE_FLAG_FORCED;
@@ -2052,12 +2054,12 @@ INLINE void tr7_promise_set_value(tr7_t p, tr7_t value)
    x->env = TR7_NIL;
 }
 
-INLINE tr7_t promise_code(tr7_t p)
+static INLINE tr7_t promise_code(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->code_or_value;
 }
 
-INLINE tr7_t promise_env(tr7_t p)
+static INLINE tr7_t promise_env(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->env;
 }
@@ -2272,12 +2274,12 @@ static tr7_t mk_transform(tr7_scheme_t tsc, tr7_t name, tr7_t ellipsis, tr7_t li
 *
 */
 
-INLINE int is_immutable(tr7_t t)
+int is_immutable(tr7_t t)
 {
    return TR7_IS_CELL(t) && TR7_HEAD_IS_IMMUTABLE(typeflag(t));
 }
 
-INLINE void setimmutable(tr7_t t)
+void setimmutable(tr7_t t)
 {
    if (TR7_IS_CELL(t))
       typeflag(t) = TR7_HEAD_SET_IMMUTABLE(typeflag(t));
@@ -2291,12 +2293,12 @@ INLINE void setimmutable(tr7_t t)
 #define cellportof(p) ((p)->_port._port)
 #define portof(p)     (TR7_TO_PORT(p)->port)
 
-INLINE int tr7_is_inport(tr7_t p)
+int tr7_is_inport(tr7_t p)
 {
    return TR7_IS_PORT(p) && portof(p)->kind & port_input;
 }
 
-INLINE int tr7_is_outport(tr7_t p)
+int tr7_is_outport(tr7_t p)
 {
    return TR7_IS_PORT(p) && (portof(p)->kind & port_output);
 }
@@ -8431,7 +8433,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->nesting = 0;
    tsc->interactive_repl = 0;
 
-   if (alloc_cellseg(tsc, FIRST_CELLSEGS) != FIRST_CELLSEGS) {
+   if (alloc_cellseg(tsc, NSEGMENT_INITIAL) != NSEGMENT_INITIAL) {
       tsc->no_memory = 1;
       return 0;
    }
