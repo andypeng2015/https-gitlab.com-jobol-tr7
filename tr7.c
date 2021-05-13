@@ -2390,10 +2390,10 @@ static port *port_rep_from_scratch(tr7_scheme_t tsc)
    return pt;
 }
 
-static int port_rep_realloc_scratch(tr7_scheme_t tsc, port * p)
+static int port_rep_realloc_scratch(tr7_scheme_t tsc, port * pt)
 {
-   char *start = p->rep.string.start;
-   size_t old_size = p->rep.string.past_the_end - start + 1;
+   char *start = pt->rep.string.start;
+   size_t old_size = pt->rep.string.past_the_end - start + 1;
    size_t new_size = old_size + OUTSTR_BLOCK_SIZE;
    char *str = tsc->malloc(new_size);
    if (!str)
@@ -2401,9 +2401,9 @@ static int port_rep_realloc_scratch(tr7_scheme_t tsc, port * p)
    memcpy(str, start, old_size - 1);
    memset(&str[old_size - 1], ' ', OUTSTR_BLOCK_SIZE);
    str[new_size - 1] = '\0';
-   p->rep.string.start = str;
-   p->rep.string.past_the_end = str + new_size - 1;
-   p->rep.string.curr = &str[p->rep.string.curr - start];
+   pt->rep.string.start = str;
+   pt->rep.string.past_the_end = str + new_size - 1;
+   pt->rep.string.curr = &str[pt->rep.string.curr - start];
    tsc->free(start);
    return 1;
 }
@@ -2450,44 +2450,29 @@ static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a)
    tsc->free(x->port);
 }
 
+static tr7_t mk_port_cond(tr7_scheme_t tsc, port * pt)
+{
+   return pt ? mk_port(tsc, pt) : TR7_NIL;
+}
+
 static tr7_t port_from_filename(tr7_scheme_t tsc, const char *fn, int prop)
 {
-   port *pt;
-   pt = port_rep_from_filename(tsc, fn, prop);
-   if (pt == 0) {
-      return TR7_NIL;
-   }
-   return mk_port(tsc, pt);
+   return mk_port_cond(tsc, port_rep_from_filename(tsc, fn, prop));
 }
 
 static tr7_t port_from_file(tr7_scheme_t tsc, FILE * f, int prop)
 {
-   port *pt;
-   pt = port_rep_from_file(tsc, f, prop);
-   if (pt == 0) {
-      return TR7_NIL;
-   }
-   return mk_port(tsc, pt);
+   return mk_port_cond(tsc, port_rep_from_file(tsc, f, prop));
 }
 
 static tr7_t port_from_string(tr7_scheme_t tsc, char *start, char *past_the_end, int prop)
 {
-   port *pt;
-   pt = port_rep_from_string(tsc, start, past_the_end, prop);
-   if (pt == 0) {
-      return TR7_NIL;
-   }
-   return mk_port(tsc, pt);
+   return mk_port_cond(tsc, port_rep_from_string(tsc, start, past_the_end, prop));
 }
 
 static tr7_t port_from_scratch(tr7_scheme_t tsc)
 {
-   port *pt;
-   pt = port_rep_from_scratch(tsc);
-   if (pt == 0) {
-      return TR7_NIL;
-   }
-   return mk_port(tsc, pt);
+   return mk_port_cond(tsc, port_rep_from_scratch(tsc));
 }
 
 /*
