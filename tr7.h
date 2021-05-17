@@ -476,6 +476,7 @@ extern tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len);
 extern tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill);
 extern tr7_t mk_character(int c);
 extern tr7_t mk_foreign_func(tr7_scheme_t tsc, foreign_func f);
+
 extern int putstr(tr7_scheme_t tsc, const char *s);
 
 extern int tr7_list_length(tr7_t a);
