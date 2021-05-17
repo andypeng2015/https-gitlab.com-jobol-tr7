@@ -210,6 +210,7 @@ struct memseg {
 * Definition of
 */
 struct tr7_scheme {
+
 /* We use 4 registers. */
    tr7_t args;               /* register for arguments of function */
    tr7_t envir;              /* stack register for current environment */
@@ -7259,10 +7260,9 @@ static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_RERAISE:
       y = s_get_guard(tsc, tsc->dump);
-      if (TR7_IS_NIL(y)) {
+      if (TR7_IS_NIL(y))
          /* return Error_1(tsc, "unguarded raise:", tsc->value); */
          return s_return(tsc);
-      }
       tsc->envir = mk_environment(tsc, guard_env(y));
       x = guard_code(y);
       new_slot_in_env(tsc, TR7_CAR(x), tsc->value);
@@ -7529,6 +7529,88 @@ static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z;
+   char *str, **argv;
+   int rc;
+
+   switch (op) {
+
+   case OP_CMDLINE:     /* command-line */
+      x = tr7_command_line(tsc);
+      return s_return_single(tsc, x);
+
+   case OP_EXIT:         /* exit */
+      /* TODO unwind afters */
+
+   case OP_EMERGEXIT:    /* emergency-exit */
+      rc = EXIT_SUCCESS;
+      if (TR7_IS_PAIR(tsc->args)) {
+         x = TR7_CAR(tsc->args);
+         if (!TR7_IS_TRUE(x)) {
+            if (TR7_IS_INT(x))
+               rc = (int)TR7_TO_INT(x);
+            else
+               rc = EXIT_FAILURE;
+         }
+      }
+      exit(rc);
+      return Error_0(tsc, "exit failed?");
+
+   case OP_GETENVVAR:   /* get-environment-variable */
+      /* TODO: avoid copy and make immutable */
+      str = getenv(TR7_STRING_VALUE(TR7_CAR(tsc->args)));
+      if (str == NULL)
+         x = TR7_FALSE;
+      else
+         x = mk_string(tsc, str);
+      return s_return_single(tsc, x);
+
+   case OP_GETENVVARS:  /* get-environment-variables */
+      /* TODO: avoid copy and make immutable */
+      x = TR7_NIL;
+      argv = environ;
+      if (argv) {
+         while (*argv) {
+            str = strchr(*argv, '=');
+            if (str == NULL) {
+               y = mk_string(tsc, *argv);
+               z = mk_string(tsc, "");
+            } else {
+               y = mk_counted_string(tsc, *argv, (int)(str - *argv));
+               z = mk_string(tsc, &str[1]);
+            }
+            x = tr7_cons(tsc, tr7_cons(tsc, y, z), x);
+            argv++;
+         }
+      }
+      return s_return_single(tsc, x);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_load(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   switch (op) {
+   case OP_LOAD:               /* load */
+      if (!file_push(tsc, strvalue(TR7_CAR(tsc->args))))
+         return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
+      if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
+         tsc->envir = TR7_CADR(tsc->args); /* TODO: else (interaction-environment) */
+      tsc->args = mk_integer(tsc, tsc->file_i);
+      return s_goto(tsc, OP_T0LVL);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z, zz;
@@ -7573,9 +7655,8 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_READ_INTERNAL:      /* internal read */
       tsc->tok = token(tsc);
-      if (tsc->tok == TOK_EOF) {
+      if (tsc->tok == TOK_EOF)
          return s_return_single(tsc, TR7_EOF);
-      }
       return s_goto(tsc, OP_RDSEXPR);
 
    case OP_VALUEPRINT:         /* print evaluation result */
@@ -7926,6 +8007,15 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_CURR_ENV:           /* current-environment */
       return s_return_single(tsc, tsc->envir);
 
+   case OP_LOADEXT:            /* load-extension */
+#if USE_DL
+      if (!dl_load_ext(tsc, strvalue(TR7_CAR(tsc->args))))
+         return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
+      return s_return_void(tsc);
+#else
+      return Error_unimplemented_feature(tsc, "USE_DL");
+#endif
+
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
@@ -8100,97 +8190,6 @@ static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
       return Error_0(tsc, tsc->strbuff);
    }
 }
-
-static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   tr7_t x, y, z;
-   char *str, **argv;
-   int rc;
-
-   switch (op) {
-
-   case OP_CMDLINE:     /* command-line */
-      x = tr7_command_line(tsc);
-      return s_return_single(tsc, x);
-
-   case OP_EXIT:         /* exit */
-      /* TODO unwind afters */
-
-   case OP_EMERGEXIT:    /* emergency-exit */
-      rc = EXIT_SUCCESS;
-      if (TR7_IS_PAIR(tsc->args)) {
-         x = TR7_CAR(tsc->args);
-         if (!TR7_IS_TRUE(x)) {
-            if (TR7_IS_INT(x))
-               rc = (int)TR7_TO_INT(x);
-            else
-               rc = EXIT_FAILURE;
-         }
-      }
-      exit(rc);
-      return Error_0(tsc, "exit failed?");
-
-   case OP_GETENVVAR:   /* get-environment-variable */
-      /* TODO: avoid copy and make immutable */
-      str = getenv(TR7_STRING_VALUE(TR7_CAR(tsc->args)));
-      if (str == NULL)
-         x = TR7_FALSE;
-      else
-         x = mk_string(tsc, str);
-      return s_return_single(tsc, x);
-
-   case OP_GETENVVARS:  /* get-environment-variables */
-      /* TODO: avoid copy and make immutable */
-      x = TR7_NIL;
-      argv = environ;
-      if (argv) {
-         while (*argv) {
-            str = strchr(*argv, '=');
-            if (str == NULL) {
-               y = mk_string(tsc, *argv);
-               z = mk_string(tsc, "");
-            } else {
-               y = mk_counted_string(tsc, *argv, (int)(str - *argv));
-               z = mk_string(tsc, &str[1]);
-            }
-            x = tr7_cons(tsc, tr7_cons(tsc, y, z), x);
-            argv++;
-         }
-      }
-      return s_return_single(tsc, x);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
-static int opexe_load(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   switch (op) {
-   case OP_LOAD:               /* load */
-      if (!file_push(tsc, strvalue(TR7_CAR(tsc->args))))
-         return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
-      if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
-         tsc->envir = TR7_CADR(tsc->args); /* TODO: else (interaction-environment) */
-      tsc->args = mk_integer(tsc, tsc->file_i);
-      return s_goto(tsc, OP_T0LVL);
-
-   case OP_LOADEXT:            /* load-extension */
-#if USE_DL
-      if (!dl_load_ext(tsc, strvalue(TR7_CAR(tsc->args))))
-         return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
-      return s_return_void(tsc);
-#else
-      return Error_unimplemented_feature(tsc, "USE_DL");
-#endif
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
 
 /*****************************************************************************/
 
@@ -9311,6 +9310,16 @@ int main(int argc, char **argv)
 /*   _OP_DEF(opexe_output, "write-simple", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE_SIMPLE) */
    _OP_DEF(opexe_output, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
 
+/*================= opexe process-context ====================*/
+   _OP_DEF(opexe_process_context, "command-line", 0, 0, 0, OP_CMDLINE)
+   _OP_DEF(opexe_process_context, "exit", 0, 1, TST_NONE, OP_EXIT)
+   _OP_DEF(opexe_process_context, "emergency-exit", 0, 1, TST_NONE, OP_EMERGEXIT)
+   _OP_DEF(opexe_process_context, "get-environment-variable", 1, 1, TST_STRING, OP_GETENVVAR)
+   _OP_DEF(opexe_process_context, "get-environment-variables", 0, 0, 0, OP_GETENVVARS)
+
+/*================= opexe load ====================*/
+   _OP_DEF(opexe_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
+
 /*================= opexe 0 ====================*/
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T1LVL)
@@ -9345,6 +9354,7 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_4, "oblist", 0, 0, 0, OP_OBLIST)
    _OP_DEF(opexe_4, "interaction-environment", 0, 0, 0, OP_INT_ENV)
    _OP_DEF(opexe_4, "current-environment", 0, 0, 0, OP_CURR_ENV)
+   _OP_DEF(opexe_4, "load-extension", 1, 1, TST_STRING, OP_LOADEXT)
 
 /*================= opexe 5 ====================*/
    _OP_DEF(opexe_5, "set-input-port", 1, 1, TST_INPORT, OP_SET_INPORT)
@@ -9365,17 +9375,6 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_6, "get-closure-code", 1, 1, TST_NONE, OP_GET_CLOSURE)
    _OP_DEF(opexe_6, "closure?", 1, 1, TST_NONE, OP_CLOSUREP)
    _OP_DEF(opexe_6, "macro?", 1, 1, TST_NONE, OP_MACROP)
-
-/*================= opexe process-context ====================*/
-   _OP_DEF(opexe_process_context, "command-line", 0, 0, 0, OP_CMDLINE)
-   _OP_DEF(opexe_process_context, "exit", 0, 1, TST_NONE, OP_EXIT)
-   _OP_DEF(opexe_process_context, "emergency-exit", 0, 1, TST_NONE, OP_EMERGEXIT)
-   _OP_DEF(opexe_process_context, "get-environment-variable", 1, 1, TST_STRING, OP_GETENVVAR)
-   _OP_DEF(opexe_process_context, "get-environment-variables", 0, 0, 0, OP_GETENVVARS)
-
-/*================= opexe load ====================*/
-   _OP_DEF(opexe_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
-   _OP_DEF(opexe_load, "load-extension", 1, 1, TST_STRING, OP_LOADEXT)
 /*
 **************************************************************************
 */
