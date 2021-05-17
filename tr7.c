@@ -63,6 +63,11 @@
 #define SHOW_ERROR_LINE 1
 #endif
 
+/* record name of invisible opcodes */
+#ifndef SHOW_OPCODES
+#define SHOW_OPCODES 1
+#endif
+
 #if __STDC_VERSION__ >= 199901L
 # define INLINE inline
 #else
@@ -139,20 +144,17 @@
 /*
 **************************************************************************
 *
+* Definition of opcodes
 */
+#define _XX_DEF(FUNC,NAME,MINARG,MAXARG,TYPARG,OPCODE,ISSYNTAX)  OPCODE,
 
-#define _OP_DEF(A,B,C,D,E,OP) _XX_DEF(A,B,C,D,E,OP,0)
-#define _KW_DEF(A,B,C,D,E,OP) _XX_DEF(A,B,C,D,E,OP,1)
-
-/* operator code */
 enum scheme_opcodes {
-#define _XX_DEF(A,B,C,D,E,OP,K) OP,
 #include __FILE__
-#undef _XX_DEF
    OP_MAXDEFINED
 };
 
 static const char *opername(tr7_t x);
+static const char *syntaxname(tr7_t x);
 
 /*
 **************************************************************************
@@ -594,7 +596,6 @@ static void gc(tr7_scheme_t tsc);
 static int basic_inchar(port * pt);
 
 static int environment_set(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value, int create);
-static const char *keywordname(tr7_t x);
 
 static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op);
 
@@ -3899,9 +3900,9 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
       snprintf(p, STRBUFFSIZE, "#<%s PROCEDURE %ld>", opername(l), (long)
 TR7_TO_OPER(l));
    }
-   else if (TR7_IS_KEYWORD(l)) {
+   else if (TR7_IS_SYNTAX(l)) {
       p = tsc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<%s KEYWORD %d>", keywordname(l), (int) TR7_TO_KEYWORD(l));
+      snprintf(p, STRBUFFSIZE, "#<%s SYNTAX %d>", syntaxname(l), (int) TR7_TO_SYNTAX(l));
    }
    else if (TR7_IS_MACRO(l)) {
       p = "#<MACRO>";
@@ -7622,9 +7623,9 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_E0ARGS:             /* eval arguments */
       x = tsc->value;
-      if (TR7_IS_KEYWORD(x)) {
+      if (TR7_IS_SYNTAX(x)) {
          tsc->code = TR7_CDR(tsc->code);
-         return s_goto(tsc, TR7_TO_KEYWORD(tsc->value));
+         return s_goto(tsc, TR7_TO_SYNTAX(tsc->value));
       }
       if (TR7_IS_TRANSFORM(x)) {    /* syntax rule */
          y = eval_transform(tsc, x, tsc->code);
@@ -8253,23 +8254,31 @@ static struct {
 
 typedef struct {
    dispatch_func func;
-   unsigned function:1;
-   unsigned keyword:1;
+   unsigned check:1;
+   unsigned named:1;
+   unsigned syntax:1;
    unsigned min_arity:5;
-   unsigned max_arity:24;
+   unsigned max_arity:23;
    char *arg_tests_encoding;
    char *name;
 } op_code_info;
 
-#define INF_ARG 0xffffff
+#define INF_ARG 0x7fffff
+
+#if SHOW_OPCODES
+# define  OPNAME(x) #x
+#else
+# define  OPNAME(x) 0
+#endif
+#define _XX_DEF(FUNC,NAME,MINARG,MAXARG,TYPARG,OPCODE,ISSYNTAX)  \
+   {FUNC,(!!NAME && !ISSYNTAX),!!NAME,ISSYNTAX,MINARG,MAXARG,TYPARG,(NAME?NAME:OPNAME(OPCODE))},
 
 static op_code_info dispatch_table[] = {
-#define _XX_DEF(DFUN,NAME,MIN,MAX,ARGS,OP,KEYW) \
-   {DFUN,(!!NAME && !KEYW),KEYW,MIN,MAX,ARGS,(NAME?NAME:#OP)},
 #include __FILE__
-#undef _XX_DEF
    { 0 }
 };
+
+#undef OPNAME
 
 static const char *opname(int index)
 {
@@ -8282,9 +8291,9 @@ static const char *opername(tr7_t x)
    return opname((int)TR7_TO_OPER(x));
 }
 
-static const char *keywordname(tr7_t x)
+static const char *syntaxname(tr7_t x)
 {
-   return opname((int)TR7_TO_KEYWORD(x));
+   return opname((int)TR7_TO_SYNTAX(x));
 }
 
 static void init_opers(tr7_scheme_t tsc)
@@ -8295,10 +8304,10 @@ static void init_opers(tr7_scheme_t tsc)
    i = sizeof(dispatch_table) / sizeof(dispatch_table[0]);
    while (i) {
       i--;
-      if (dispatch_table[i].name) {
+      if (dispatch_table[i].named) {
          x = get_symbol(tsc, dispatch_table[i].name, 0);
-         if (dispatch_table[i].keyword)
-            y = TR7_FROM_KEYWORD(i);
+         if (dispatch_table[i].syntax)
+            y = TR7_FROM_SYNTAX(i);
          else
             y = TR7_FROM_OPER(i);
          new_slot_in_env(tsc, x, y);
@@ -8330,7 +8339,7 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
          putstr(tsc, msg);
       }
 #endif
-      if (pcd->function) {      /* if built-in function, check arguments */
+      if (pcd->check) {      /* if check arguments */
          arglist = tsc->args;
          n = tr7_list_length(arglist);
          /* Check number of arguments */
@@ -8393,7 +8402,7 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
-/* ========== Initialization of internal keywords ========== */
+/* ========== Initialization of internals ========== */
 
 /* initialization of TinyScheme */
 
@@ -8862,93 +8871,96 @@ int main(int argc, char **argv)
 *
 * Definition of operations
 */
+#define _OP_DEF(A,B,C,D,E,OP) _XX_DEF(A,B,C,D,E,OP,0)
+#define _SY_DEF(A,B,C,D,E,OP) _XX_DEF(A,B,C,D,E,OP,1)
+
 /*================= opexe primitive (4.1) ====================*/
-   _KW_DEF(opexe_primitive, "quote", 0, 0, 0, OP_QUOTE)
-   _KW_DEF(opexe_primitive, "lambda", 0, 0, 0, OP_LAMBDA)
+   _SY_DEF(opexe_primitive, "quote", 0, 0, 0, OP_QUOTE)
+   _SY_DEF(opexe_primitive, "lambda", 0, 0, 0, OP_LAMBDA)
    _OP_DEF(opexe_primitive, 0, 0, 0, 0, OP_LAMBDA1)
-   _KW_DEF(opexe_primitive, "if", 0, 0, 0, OP_IF0)
+   _SY_DEF(opexe_primitive, "if", 0, 0, 0, OP_IF0)
    _OP_DEF(opexe_primitive, 0, 0, 0, 0, OP_IF1)
-   _KW_DEF(opexe_primitive, "set!", 0, 0, 0, OP_SET0)
+   _SY_DEF(opexe_primitive, "set!", 0, 0, 0, OP_SET0)
    _OP_DEF(opexe_primitive, 0, 0, 0, 0, OP_SET1)
    _OP_DEF(opexe_primitive, "include", 1, INF_ARG, TST_STRING, OP_INCLUDE)
    _OP_DEF(opexe_primitive, "include-ci", 1, INF_ARG, TST_STRING, OP_INCLUDE_CI)
 
 /*================= opexe derived (4.2) ====================*/
 
-   _KW_DEF(opexe_derived, "cond", 0, 0, 0, OP_COND0)
+   _SY_DEF(opexe_derived, "cond", 0, 0, 0, OP_COND0)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_COND1)
-   _KW_DEF(opexe_derived, "case", 0, 0, 0, OP_CASE0)
+   _SY_DEF(opexe_derived, "case", 0, 0, 0, OP_CASE0)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_CASE1)
 
-   _KW_DEF(opexe_derived, "and", 0, 0, 0, OP_AND0)
+   _SY_DEF(opexe_derived, "and", 0, 0, 0, OP_AND0)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_AND1)
-   _KW_DEF(opexe_derived, "or", 0, 0, 0, OP_OR0)
+   _SY_DEF(opexe_derived, "or", 0, 0, 0, OP_OR0)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_OR1)
 
-   _KW_DEF(opexe_derived, "when", 0, 0, 0, OP_WHEN0)
+   _SY_DEF(opexe_derived, "when", 0, 0, 0, OP_WHEN0)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_WHEN1)
-   _KW_DEF(opexe_derived, "unless", 0, 0, 0, OP_UNLESS0)
+   _SY_DEF(opexe_derived, "unless", 0, 0, 0, OP_UNLESS0)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_UNLESS1)
 
-/*   _KW_DEF(opexe_derived, "cond-expand", 0, 0, 0, OP_COND_EXPAND) */
+/*   _SY_DEF(opexe_derived, "cond-expand", 0, 0, 0, OP_COND_EXPAND) */
 
-   _KW_DEF(opexe_derived, "let", 0, 0, 0, OP_LET0)
-   _KW_DEF(opexe_derived, "letrec", 0, 0, 0, OP_LET0REC)
-   _KW_DEF(opexe_derived, "let-values", 0, 0, 0, OP_LET0VAL)
+   _SY_DEF(opexe_derived, "let", 0, 0, 0, OP_LET0)
+   _SY_DEF(opexe_derived, "letrec", 0, 0, 0, OP_LET0REC)
+   _SY_DEF(opexe_derived, "let-values", 0, 0, 0, OP_LET0VAL)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_LET1)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_LET2)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_LET3)
 
-   _KW_DEF(opexe_derived, "let*", 0, 0, 0, OP_LET0AST)
-   _KW_DEF(opexe_derived, "letrec*", 0, 0, 0, OP_LET0ASTREC)
-   _KW_DEF(opexe_derived, "let*-values", 0, 0, 0, OP_LET0ASTVAL)
+   _SY_DEF(opexe_derived, "let*", 0, 0, 0, OP_LET0AST)
+   _SY_DEF(opexe_derived, "letrec*", 0, 0, 0, OP_LET0ASTREC)
+   _SY_DEF(opexe_derived, "let*-values", 0, 0, 0, OP_LET0ASTVAL)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_LET1AST)
 
-   _KW_DEF(opexe_derived, "begin", 0, 0, 0, OP_BEGIN)
-/*   _KW_DEF(opexe_derived, "do", 0, 0, 0, OP_DO) */
+   _SY_DEF(opexe_derived, "begin", 0, 0, 0, OP_BEGIN)
+/*   _SY_DEF(opexe_derived, "do", 0, 0, 0, OP_DO) */
 
    _OP_DEF(opexe_derived, "make-parameter", 1, 2, TST_ANY, OP_MKPARAM)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_MKPARAMCVT)
-   _KW_DEF(opexe_derived, "parameterize", 1, INF_ARG, TST_LIST TST_ANY, OP_PARAM0)
+   _SY_DEF(opexe_derived, "parameterize", 1, INF_ARG, TST_LIST TST_ANY, OP_PARAM0)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_PARAM1)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_PARAM2)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_PARAMCVT)
 
-   _KW_DEF(opexe_derived, "guard", 0, 0, 0, OP_GUARD)
+   _SY_DEF(opexe_derived, "guard", 0, 0, 0, OP_GUARD)
 
-/*   _KW_DEF(opexe_derived, "quasiquote", 0, 0, 0, OP_QUASIQUOTE) */
-/*   _KW_DEF(opexe_derived, "case-lambda", 0, 0, 0, OP_CASE_LAMBDA) */
+/*   _SY_DEF(opexe_derived, "quasiquote", 0, 0, 0, OP_QUASIQUOTE) */
+/*   _SY_DEF(opexe_derived, "case-lambda", 0, 0, 0, OP_CASE_LAMBDA) */
 
 /*================= opexe lazy ====================*/
-   _KW_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)
+   _SY_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)
    _OP_DEF(opexe_lazy, "promise?", 1, 1, TST_ANY, OP_PROMISEP)
    _OP_DEF(opexe_lazy, "force", 1, 1, TST_ANY, OP_FORCE)
-   _KW_DEF(opexe_lazy, "delay-force", 1, 1, TST_ANY, OP_DELAYFORCE)
+   _SY_DEF(opexe_lazy, "delay-force", 1, 1, TST_ANY, OP_DELAYFORCE)
    _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_SAVE_FORCED)
    _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_FORCE_DELAYED)
    _OP_DEF(opexe_lazy, "make-promise", 1, 1, TST_ANY, OP_MKPROMISE)
 
 /*================= opexe macro (4.3) ====================*/
-   _KW_DEF(opexe_macro, "let-syntax", 0, 0, 0, OP_LET0SYN)
-   _KW_DEF(opexe_macro, "letrec-syntax", 0, 0, 0, OP_LET0SYNREC)
+   _SY_DEF(opexe_macro, "let-syntax", 0, 0, 0, OP_LET0SYN)
+   _SY_DEF(opexe_macro, "letrec-syntax", 0, 0, 0, OP_LET0SYNREC)
 
 /*================= opexe program (5) ====================*/
-/*   _KW_DEF(opexe_program, "import", 0, 0, 0, OP_IMPORT) */
+/*   _SY_DEF(opexe_program, "import", 0, 0, 0, OP_IMPORT) */
 
-   _KW_DEF(opexe_program, "define", 0, 0, 0, OP_DEF0)
+   _SY_DEF(opexe_program, "define", 0, 0, 0, OP_DEF0)
    _OP_DEF(opexe_program, 0, 0, 0, 0, OP_DEF1)
 
-/*   _KW_DEF(opexe_program, "define-values", 0, 0, 0, OP_DEFVAL) */
+/*   _SY_DEF(opexe_program, "define-values", 0, 0, 0, OP_DEFVAL) */
 
-   _KW_DEF(opexe_program, "define-syntax", 0, 0, 0, OP_DEF0SYN)
+   _SY_DEF(opexe_program, "define-syntax", 0, 0, 0, OP_DEF0SYN)
 
-   _KW_DEF(opexe_program, "define-record-type", 0, 0, 0, OP_TYPDEF)
+   _SY_DEF(opexe_program, "define-record-type", 0, 0, 0, OP_TYPDEF)
    _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPCON)
    _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPP)
    _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPACC)
    _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPMOD)
 
-/*   _KW_DEF(opexe_program, "define-library", 0, 0, 0, OP_DEFLIB) */
+/*   _SY_DEF(opexe_program, "define-library", 0, 0, 0, OP_DEFLIB) */
 
 /*================= opexe equivalence ====================*/
    _OP_DEF(opexe_eq, "eq?", 2, 2, TST_ANY, OP_EQ)
@@ -9313,9 +9325,9 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_DOMACRO)
    _OP_DEF(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, OP_MKCLOSURE)
    _OP_DEF(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, OP_DEFP)
-   _KW_DEF(opexe_0, "cons-stream", 0, 0, 0, OP_C0STREAM)
+   _SY_DEF(opexe_0, "cons-stream", 0, 0, 0, OP_C0STREAM)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_C1STREAM)
-   _KW_DEF(opexe_0, "macro", 0, 0, 0, OP_MACRO0)
+   _SY_DEF(opexe_0, "macro", 0, 0, 0, OP_MACRO0)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_MACRO1)
    _OP_DEF(opexe_0, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, OP_PEVAL)
 
@@ -9367,6 +9379,9 @@ int main(int argc, char **argv)
 /*
 **************************************************************************
 */
+#undef _OP_DEF
+#undef _SY_DEF
+#undef _XX_DEF
 #endif /* _XX_DEF */
 /*
 Local variables:

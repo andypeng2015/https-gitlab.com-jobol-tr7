@@ -283,7 +283,7 @@ typedef uintptr_t tr7_uint_t;
 */
 #define TR7_VSP_PREDEF       0    /* predefined constants */
 #define TR7_VSP_OPERATOR     1    /* predefined operators */
-#define TR7_VSP_KEYWORD      2    /* predefined keywords */
+#define TR7_VSP_SYNTAX       2    /* predefined syntaxes */
 #define TR7_VSP_CHARACTER    3    /* character */
 #define TR7_VSP_SPARE4       4
 #define TR7_VSP_SPARE5       5
@@ -323,11 +323,11 @@ typedef uintptr_t tr7_uint_t;
 /*
 *****************************************************************************
 *
-* The very special kind VSP_KEYWORD is used to encode keywords
+* The very special kind VSP_SYNTAX is used to encode syntaxes
 */
-#define TR7_IS_KEYWORD(t)    TR7_IS_VSP(TR7_VSP_KEYWORD,t)
-#define TR7_TO_KEYWORD(t)    TR7_VSP_VALUE(t)
-#define TR7_FROM_KEYWORD(v)  TR7_MAKE_VSP(TR7_VSP_KEYWORD,v)
+#define TR7_IS_SYNTAX(t)    TR7_IS_VSP(TR7_VSP_SYNTAX,t)
+#define TR7_TO_SYNTAX(t)    TR7_VSP_VALUE(t)
+#define TR7_FROM_SYNTAX(v)  TR7_MAKE_VSP(TR7_VSP_SYNTAX,v)
 /*
 *****************************************************************************
 *
@@ -859,15 +859,15 @@ int is_real(tr7_t p);
 int is_character(tr7_t p);
 int charvalue(tr7_t p);
 
-//int is_port(tr7_t p);
+/*int is_port(tr7_t p);*/
 
-//int is_symbol(tr7_t p);
+/*int is_symbol(tr7_t p);*/
 char *symname(tr7_t p);
 int hasprop(tr7_t p);
 
 int is_syntax(tr7_t p);
 int is_proc(tr7_t p);
-char *syntaxname(tr7_t p);
+/*char *syntaxname(tr7_t p);*/
 tr7_t closure_code(tr7_t p);
 tr7_t closure_env(tr7_t p);
 
