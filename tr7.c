@@ -5191,381 +5191,6 @@ static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t c
 
 /* ========== Evaluation Cycle ========== */
 
-static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   tr7_t x, y, z, zz;
-
-   switch (op) {
-   case OP_T0LVL:              /* top level */
-      /* If we reached the end of file, this loop is done. */
-      if (portof(tsc->loadport)->kind & port_saw_EOF) {
-         if (tsc->file_i == 0) {
-            tsc->args = TR7_NIL;
-            return s_goto(tsc, OP_QUIT);
-         }
-         else {
-            file_pop(tsc);
-            return s_return(tsc);
-         }
-         /* NOTREACHED */
-      }
-
-      /* If interactive, be nice to user. */
-      if (file_interactive(tsc)) {
-         tsc->envir = tsc->global_env;
-         tsc->dump = TR7_NIL;
-         tsc->dumpsave = TR7_NIL;
-         putstr(tsc, "\n");
-         putstr(tsc, prompt);
-      }
-
-      /* Set up another iteration of REPL */
-      tsc->nesting = 0;
-      tsc->save_inport = tsc->inport;
-      tsc->inport = tsc->loadport;
-      s_save(tsc, OP_T0LVL, TR7_NIL, TR7_NIL);
-      s_save(tsc, OP_VALUEPRINT, TR7_NIL, TR7_NIL);
-      s_save(tsc, OP_T1LVL, TR7_NIL, TR7_NIL);
-      return s_goto(tsc, OP_READ_INTERNAL);
-
-   case OP_T1LVL:              /* top level */
-      tsc->code = tsc->value;
-      tsc->inport = tsc->save_inport;
-      return s_goto(tsc, OP_EVAL);
-
-   case OP_READ_INTERNAL:      /* internal read */
-      tsc->tok = token(tsc);
-      if (tsc->tok == TOK_EOF) {
-         return s_return_single(tsc, TR7_EOF);
-      }
-      return s_goto(tsc, OP_RDSEXPR);
-
-   case OP_VALUEPRINT:         /* print evaluation result */
-      /* OP_VALUEPRINT is always pushed, because when changing from
-         non-interactive to interactive mode, it needs to be
-         already on the stack */
-      if (tsc->tracing) {
-         putstr(tsc, "\nGives: ");
-      }
-      if (file_interactive(tsc)) {
-         tsc->print_flag = 1;
-         print_item(tsc, tsc->value);
-      }
-      return s_return(tsc);
-
-   case OP_EVAL:               /* main part of evaluation */
-#if USE_TRACING
-      if (tsc->tracing) {
-         putstr(tsc, "\nEval: ");
-         print_item(tsc, tsc->code);
-      }
-#endif
-      x = tsc->code;
-      if (!TR7_IS_PAIR(x)) {
-         if (!is_symbol(x)) {
-            return s_return_single(tsc, x);
-         }
-         /* symbol */
-         if (environment_get(tsc->envir, x, &y)) {
-            return s_return_single(tsc, y);
-         }
-         return Error_1(tsc, "eval: unbound variable:", x);
-      }
-      /* pair */
-      x = TR7_CAR(x);
-      if (!(is_symbol(x) && environment_get(tsc->envir, x, &y))) {
-         s_save(tsc, OP_E0ARGS, TR7_NIL, tsc->code);
-         tsc->code = x;
-         return s_goto(tsc, OP_EVAL);
-      }
-      tsc->value = y;
-      tsc->args = TR7_NIL;
-      /* fallthrough */
-      return s_goto(tsc, OP_E0ARGS);
-
-   case OP_E0ARGS:             /* eval arguments */
-      x = tsc->value;
-      if (TR7_IS_KEYWORD(x)) {
-         tsc->code = TR7_CDR(tsc->code);
-         return s_goto(tsc, TR7_TO_KEYWORD(tsc->value));
-      }
-      if (TR7_IS_TRANSFORM(x)) {    /* syntax rule */
-         y = eval_transform(tsc, x, tsc->code);
-         if (TR7_IS_NIL(y))
-            return Error_1(tsc, "unmatched syntax:", tsc->code);
-         tsc->code = y;
-         return s_goto(tsc, OP_EVAL);
-      }
-      if (TR7_IS_MACRO(x)) {        /* macro expansion */
-         s_save(tsc, OP_DOMACRO, TR7_NIL, TR7_NIL);
-         tsc->args = tr7_cons(tsc, tsc->code, TR7_NIL);
-         tsc->code = x;
-         return s_goto(tsc, OP_APPLY);
-      }
-      tsc->code = TR7_CDR(tsc->code);
-      /* fallthrough */
-      return s_goto(tsc, OP_E1ARGS);
-
-   case OP_E1ARGS:             /* eval arguments */
-      tsc->args = tr7_cons(tsc, tsc->value, tsc->args);
-      if (TR7_IS_PAIR(tsc->code)) {  /* continue */
-         s_save(tsc, OP_E1ARGS, tsc->args, TR7_CDR(tsc->code));
-         tsc->code = TR7_CAR(tsc->code);
-         tsc->args = TR7_NIL;
-         return s_goto(tsc, OP_EVAL);
-      }
-      else if (!TR7_IS_NIL(tsc->code)) {
-         s_save(tsc, OP_E2ARGS, tsc->args, TR7_CDR(tsc->code));
-         tsc->args = TR7_NIL;
-         return s_goto(tsc, OP_EVAL);
-      }
-      tsc->value = TR7_NIL;
-      /* fallthrough */
-      return s_goto(tsc, OP_E2ARGS);
-
-   case OP_E2ARGS:             /* eval arguments, end */
-      x = reverse_in_place(tsc->value, tsc->args);
-      tsc->code = TR7_CAR(x);
-      tsc->args = TR7_CDR(x);
-      /* fallthrough */
-
-   case OP_APPLY:              /* apply 'code' to 'args' */
-#if USE_TRACING
-      if (tsc->tracing) {
-         tsc->print_flag = 1;
-         putstr(tsc, "\nApply to: ");
-         print_item(tsc, tsc->args);
-      }
-#endif
-      if (TR7_IS_OPER(tsc->code)) {
-         return s_goto(tsc, TR7_TO_OPER(tsc->code)); /* PROCEDURE */
-      }
-      else if (TR7_IS_FF(tsc->code)) {
-         /* Keep nested calls from GC'ing the arglist */
-         push_recent_alloc(tsc, tsc->args);
-         x = TR7_TO_FF(tsc->code)->ff(tsc, tsc->args);
-         return s_return_single(tsc, x);
-      }
-      else if (TR7_IS_CLOSURE(tsc->code) || TR7_IS_MACRO(tsc->code)) {    /* CLOSURE */
-         /* make environment */
-         tsc->envir = TR7_TO_CLOSURE(tsc->code)->env;
-         new_frame_in_env(tsc);
-         z = TR7_TO_CLOSURE(tsc->code)->code;
-         x = TR7_CAR(z);
-         switch (bind_list(tsc, x, tsc->args)) {
-         case BIND_LIST_OK:
-            break;
-         case BIND_LIST_MORE:
-            /* return Error_0(tsc,"too many arguments"); */
-            break;
-         case BIND_LIST_MISS:
-            return Error_0(tsc, "not enough arguments");
-         case BIND_LIST_BAD:
-            return Error_1(tsc, "bad parameter list: ", x);
-         }
-         tsc->code = TR7_CDR(z);
-         tsc->args = TR7_NIL;
-         return s_goto(tsc, OP_BEGIN);
-      }
-      else if (TR7_IS_CONTINUATION(tsc->code)) {     /* CONTINUATION */
-         tsc->dump = TR7_TO_CONTINUATION(tsc->code)->dump;
-         return s_return_single(tsc, !TR7_IS_NIL(tsc->args) ? TR7_CAR(tsc->args) : TR7_NIL);
-      }
-      else if (TR7_IS_PARAMETER(tsc->code)) {    /* PARAMETER */
-         x = tsc->args;
-         if (TR7_IS_NIL(x))
-            return s_return_single(tsc, TR7_TO_PARAMETER(tsc->code)->value);
-         if (!TR7_IS_PAIR(x) || !TR7_IS_NIL(TR7_CDR(x)))
-            return Error_0(tsc, "wrong parameter argument");
-         zz = TR7_TO_PARAMETER(tsc->code)->converter;
-         if (TR7_IS_NIL(zz)) {
-            TR7_TO_PARAMETER(tsc->code)->value = TR7_CAR(x);
-            return s_return_single(tsc, TR7_CAR(x));
-         }
-         s_save(tsc, OP_PARAMCVT, tsc->code, TR7_NIL);
-         tsc->code = zz;
-         return s_goto(tsc,OP_APPLY);
-      }
-      else {
-         return Error_0(tsc, "illegal function");
-      }
-
-   case OP_TRACING:
-#if USE_TRACING
-      {
-         unsigned tr = tsc->tracing;
-         tsc->tracing = 0 != ivalue(TR7_CAR(tsc->args));
-         return s_return_single(tsc, mk_integer(tsc, tr));
-      }
-#else
-      return Error_unimplemented_feature(tsc, "USE_TRACING");
-#endif
-
-   case OP_DOMACRO:            /* do macro */
-      tsc->code = tsc->value;
-      return s_goto(tsc, OP_EVAL);
-
-   case OP_MKCLOSURE:          /* make-closure */
-      x = TR7_CAR(tsc->args);
-      if (TR7EQ(TR7_CAR(x), tsc->LAMBDA)) {
-         x = TR7_CDR(x);
-      }
-      if (TR7_IS_NIL(TR7_CDR(tsc->args))) {
-         y = tsc->envir;
-      }
-      else {
-         y = TR7_CADR(tsc->args);
-      }
-      return s_return_single(tsc, mk_closure(tsc, x, y));
-
-   case OP_DEF0:               /* define */
-      if (is_immutable(TR7_CAR(tsc->code)))
-         return Error_1(tsc, "define: unable to alter immutable", TR7_CAR(tsc->code));
-
-      x = TR7_CAR(tsc->code);
-      if (TR7_IS_PAIR(x)) {
-         tsc->code = cons3(tsc, tsc->LAMBDA, TR7_CDR(x), TR7_CDR(tsc->code));
-         x = TR7_CAR(x);
-      }
-      else {
-         tsc->code = TR7_CADR(tsc->code);
-      }
-      if (!is_symbol(x)) {
-         return Error_0(tsc, "variable is not a symbol");
-      }
-      s_save(tsc, OP_DEF1, TR7_NIL, x);
-      return s_goto(tsc, OP_EVAL);
-
-   case OP_DEF1:               /* define */
-      environment_set(tsc, tsc->envir, tsc->code, tsc->value, 1);
-      return s_return_single(tsc, tsc->code);
-
-
-   case OP_DEFP:               /* defined? */
-      x = tsc->envir;
-      if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-         x = TR7_CADR(tsc->args);
-      }
-      return s_retbool(tsc, environment_get(x, TR7_CAR(tsc->args), &y));
-
-   case OP_C0STREAM:           /* cons-stream */
-      s_save(tsc, OP_C1STREAM, TR7_NIL, TR7_CDR(tsc->code));
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
-
-   case OP_C1STREAM:           /* cons-stream */
-      x = mk_promise(tsc, 0, tsc->code, tsc->envir);
-      return s_return_single(tsc, tr7_cons(tsc, tsc->value, x));
-
-   case OP_MACRO0:             /* macro */
-      x = TR7_CAR(tsc->code);
-      if (TR7_IS_PAIR(x)) {
-         tsc->code = cons3(tsc, tsc->LAMBDA, TR7_CDR(x), TR7_CDR(tsc->code));
-         x = TR7_CAR(x);
-      }
-      else {
-         tsc->code = TR7_CADR(tsc->code);
-      }
-      if (!is_symbol(x)) {
-         return Error_0(tsc, "variable is not a symbol");
-      }
-      s_save(tsc, OP_MACRO1, TR7_NIL, x);
-      return s_goto(tsc, OP_EVAL);
-
-   case OP_MACRO1:             /* macro */
-      x = mk_macro(tsc, tsc->value);
-      environment_set(tsc, tsc->envir, tsc->code, tsc->value, 1);
-      return s_return_single(tsc, tsc->code);
-
-   case OP_DEF0SYN:            /* define-syntax */
-      if (!declare_transform(tsc, tsc->envir, tsc->code))
-         return Error_1(tsc, "bad transformer spec", tsc->code);
-      return s_return_single(tsc, TR7_TRUE);
-
-   case OP_LET0SYN:            /* let-syntax */
-   case OP_LET0SYNREC:         /* letrec-syntax */
-      x = tsc->code;
-      z = mk_environment(tsc, tsc->envir);
-      if (!is_binding_spec_ok(x, 0)) {
-         return Error_1(tsc, "Bad syntax of binding:", tsc->code);
-      }
-      y = TR7_CDR(x);
-      x = TR7_CAR(x);
-      if (op == OP_LET0SYNREC) {
-         tsc->envir = z;
-         predeclare_binding_rec(tsc, x, z);
-      }
-      while (TR7_IS_PAIR(x)) {
-         if (!declare_transform(tsc, z, TR7_CAR(x)))
-            return Error_1(tsc, "bad transformer spec", TR7_CAR(x));
-         x = TR7_CDR(x);
-      }
-      tsc->envir = z;
-      tsc->code = y;
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_BEGIN);
-
-   case OP_PEVAL:              /* eval */
-      if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-         tsc->envir = TR7_CADR(tsc->args);
-      }
-      tsc->code = TR7_CAR(tsc->args);
-      return s_goto(tsc, OP_EVAL);
-
-   case OP_TYPDEF:             /* define-record-type */
-      x = tsc->code;
-      if (!mk_type(tsc, x))
-         return Error_0(tsc, "error type constructor");
-      return s_return_single(tsc, TR7_NIL);
-
-   case OP_TYPCON:             /* record-type (constructor TYPE VALUES...) */
-      x = tsc->args;
-      if (!TR7_IS_PAIR(x) || (y = TR7_CAR(x), z = TR7_CDR(x), typelength(y) != tr7_list_length(z))) {
-         return Error_0(tsc, "error type constructor");
-      }
-      x = mk_record(tsc, y, z);
-      return s_return_single(tsc, x);
-
-   case OP_TYPP:               /* record-type (predicate TYPE TARGET) */
-      x = tsc->args;
-      if (!TR7_IS_PAIR(x) || (y = TR7_CDR(x), !TR7_IS_PAIR(y))) {
-         return Error_0(tsc, "error type predicat");
-      }
-      z = TR7_CAR(y);
-      return s_retbool(tsc, TR7_IS_RECORD(z) && TR7EQ(TR7_CAR(x), recordtype(z)));
-
-   case OP_TYPACC:             /* record-type (accessor TYPE INDEX TARGET) */
-      x = tsc->args;
-      if (!TR7_IS_PAIR(x) || (y = TR7_CDR(x), !TR7_IS_PAIR(y)) || (z = TR7_CDR(y), !TR7_IS_PAIR(z))
-          || (z = TR7_CAR(z), !TR7_IS_RECORD(z)) || (y = TR7_CAR(y), !TR7_IS_INT(y))) {
-         return Error_0(tsc, "error type accessor");
-      }
-      if (!TR7EQ(TR7_CAR(x), recordtype(z))) {
-         return Error_0(tsc, "bad type");
-      }
-      return s_return_single(tsc, recorditem(z, TR7_TO_INT(y)));
-
-   case OP_TYPMOD:             /* record-type (modifier TYPE INDEX TARGET VALUE) */
-      x = tsc->args;
-      if (!TR7_IS_PAIR(x)
-          || (y = TR7_CDR(x), !TR7_IS_PAIR(y)) || (zz = TR7_CDR(y), !TR7_IS_PAIR(zz))
-          || (z = TR7_CAR(zz), !TR7_IS_RECORD(z)) || (y = TR7_CAR(y), !TR7_IS_INT(y))
-          || (zz = TR7_CDR(zz), !TR7_IS_PAIR(zz))) {
-         return Error_0(tsc, "error type modifier");
-      }
-      if (!TR7EQ(TR7_CAR(x), recordtype(z))) {
-         return Error_0(tsc, "bad type");
-      }
-      zz = TR7_CAR(zz);
-       recorditem(z, TR7_TO_INT(y)) = zz;
-      return s_return_single(tsc, zz);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
 static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y;
@@ -5982,6 +5607,188 @@ next_parameterize:
       s_guard(tsc, TR7_CAR(x));
       tsc->code = TR7_CADR(x);
       return s_goto(tsc, OP_EVAL);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y;
+   switch (op) {
+   case OP_DELAY:              /* delay */
+      x = mk_promise(tsc, 0, tsc->code, tsc->envir);
+      return s_return_single(tsc, x);
+
+   case OP_DELAYFORCE:         /* delay-force */
+      x = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, tsc->code, tsc->envir);
+      return s_return_single(tsc, x);
+
+   case OP_PROMISEP:           /* promise? */
+      return s_retbool(tsc, TR7_IS_PROMISE(TR7_CAR(tsc->args)));
+
+   case OP_FORCE:              /* force */
+      x = TR7_CAR(tsc->args);
+      if (!TR7_IS_PROMISE(x))
+         return s_return_single(tsc, x);
+      if (promise_was_forced(x))
+         return s_return_single(tsc, tr7_promise_value(x));
+
+force_now:
+      if (promise_is_delay_force(x))
+         s_save(tsc, OP_FORCE_DELAYED, TR7_NIL, x);
+      else
+         s_save(tsc, OP_SAVE_FORCED, TR7_NIL, x);
+      tsc->envir = promise_env(x);
+      tsc->code = promise_code(x);
+      new_frame_in_env(tsc);
+      tsc->args = TR7_NIL;
+      return s_goto(tsc, OP_BEGIN);
+
+   case OP_SAVE_FORCED:        /* Save forced value replacing promise */
+      tr7_promise_set_value(tsc->code, tsc->value);
+      return s_return(tsc);
+
+   case OP_FORCE_DELAYED:
+      y = tsc->code;
+      x = tsc->value;
+      if (TR7_IS_PROMISE(x)) {
+         if (promise_was_forced(x))
+            tsc->value = x = tr7_promise_value(x);
+         else {
+            s_save(tsc, OP_SAVE_FORCED, TR7_NIL, y);
+            goto force_now;
+         }
+      }
+      tr7_promise_set_value(y, x);
+      return s_return(tsc);
+
+   case OP_MKPROMISE:
+      x = TR7_CAR(tsc->args);
+      x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
+      return s_return_single(tsc, x);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_macro(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z;
+
+   switch (op) {
+
+   case OP_LET0SYN:            /* let-syntax */
+   case OP_LET0SYNREC:         /* letrec-syntax */
+      x = tsc->code;
+      z = mk_environment(tsc, tsc->envir);
+      if (!is_binding_spec_ok(x, 0))
+         return Error_1(tsc, "Bad syntax of binding:", tsc->code);
+      y = TR7_CDR(x);
+      x = TR7_CAR(x);
+      if (op == OP_LET0SYNREC) {
+         tsc->envir = z;
+         predeclare_binding_rec(tsc, x, z);
+      }
+      while (TR7_IS_PAIR(x)) {
+         if (!declare_transform(tsc, z, TR7_CAR(x)))
+            return Error_1(tsc, "bad transformer spec", TR7_CAR(x));
+         x = TR7_CDR(x);
+      }
+      tsc->envir = z;
+      tsc->code = y;
+      tsc->args = TR7_NIL;
+      return s_goto(tsc, OP_BEGIN);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
+static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z, zz;
+
+   switch (op) {
+
+   case OP_DEF0:               /* define */
+      if (is_immutable(TR7_CAR(tsc->code)))
+         return Error_1(tsc, "define: unable to alter immutable", TR7_CAR(tsc->code));
+
+      x = TR7_CAR(tsc->code);
+      if (!TR7_IS_PAIR(x))
+         tsc->code = TR7_CADR(tsc->code);
+      else {
+         tsc->code = cons3(tsc, tsc->LAMBDA, TR7_CDR(x), TR7_CDR(tsc->code));
+         x = TR7_CAR(x);
+      }
+      if (!is_symbol(x))
+         return Error_0(tsc, "variable is not a symbol");
+      s_save(tsc, OP_DEF1, TR7_NIL, x);
+      return s_goto(tsc, OP_EVAL);
+
+   case OP_DEF1:               /* define */
+      environment_set(tsc, tsc->envir, tsc->code, tsc->value, 1);
+      return s_return_single(tsc, tsc->code);
+
+   case OP_DEF0SYN:            /* define-syntax */
+      if (!declare_transform(tsc, tsc->envir, tsc->code))
+         return Error_1(tsc, "bad transformer spec", tsc->code);
+      return s_return_single(tsc, TR7_TRUE);
+
+   case OP_TYPDEF:             /* define-record-type */
+      x = tsc->code;
+      if (!mk_type(tsc, x))
+         return Error_0(tsc, "error type constructor");
+      return s_return_single(tsc, TR7_NIL);
+
+   case OP_TYPCON:             /* record-type (constructor TYPE VALUES...) */
+      x = tsc->args;
+      if (!TR7_IS_PAIR(x) || (y = TR7_CAR(x), z = TR7_CDR(x), typelength(y) != tr7_list_length(z))) {
+         return Error_0(tsc, "error type constructor");
+      }
+      x = mk_record(tsc, y, z);
+      return s_return_single(tsc, x);
+
+   case OP_TYPP:               /* record-type (predicate TYPE TARGET) */
+      x = tsc->args;
+      if (!TR7_IS_PAIR(x) || (y = TR7_CDR(x), !TR7_IS_PAIR(y))) {
+         return Error_0(tsc, "error type predicat");
+      }
+      z = TR7_CAR(y);
+      return s_retbool(tsc, TR7_IS_RECORD(z) && TR7EQ(TR7_CAR(x), recordtype(z)));
+
+   case OP_TYPACC:             /* record-type (accessor TYPE INDEX TARGET) */
+      x = tsc->args;
+      if (!TR7_IS_PAIR(x) || (y = TR7_CDR(x), !TR7_IS_PAIR(y)) || (z = TR7_CDR(y), !TR7_IS_PAIR(z))
+          || (z = TR7_CAR(z), !TR7_IS_RECORD(z)) || (y = TR7_CAR(y), !TR7_IS_INT(y))) {
+         return Error_0(tsc, "error type accessor");
+      }
+      if (!TR7EQ(TR7_CAR(x), recordtype(z))) {
+         return Error_0(tsc, "bad type");
+      }
+      return s_return_single(tsc, recorditem(z, TR7_TO_INT(y)));
+
+   case OP_TYPMOD:             /* record-type (modifier TYPE INDEX TARGET VALUE) */
+      x = tsc->args;
+      if (!TR7_IS_PAIR(x)
+          || (y = TR7_CDR(x), !TR7_IS_PAIR(y)) || (zz = TR7_CDR(y), !TR7_IS_PAIR(zz))
+          || (z = TR7_CAR(zz), !TR7_IS_RECORD(z)) || (y = TR7_CAR(y), !TR7_IS_INT(y))
+          || (zz = TR7_CDR(zz), !TR7_IS_PAIR(zz))) {
+         return Error_0(tsc, "error type modifier");
+      }
+      if (!TR7EQ(TR7_CAR(x), recordtype(z))) {
+         return Error_0(tsc, "bad type");
+      }
+      zz = TR7_CAR(zz);
+       recorditem(z, TR7_TO_INT(y)) = zz;
+      return s_return_single(tsc, zz);
+
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -7721,6 +7528,282 @@ static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z, zz;
+
+   switch (op) {
+   case OP_T0LVL:              /* top level */
+      /* If we reached the end of file, this loop is done. */
+      if (portof(tsc->loadport)->kind & port_saw_EOF) {
+         if (tsc->file_i == 0) {
+            tsc->args = TR7_NIL;
+            return s_goto(tsc, OP_QUIT);
+         }
+         else {
+            file_pop(tsc);
+            return s_return(tsc);
+         }
+         /* NOTREACHED */
+      }
+
+      /* If interactive, be nice to user. */
+      if (file_interactive(tsc)) {
+         tsc->envir = tsc->global_env;
+         tsc->dump = TR7_NIL;
+         tsc->dumpsave = TR7_NIL;
+         putstr(tsc, "\n");
+         putstr(tsc, prompt);
+      }
+
+      /* Set up another iteration of REPL */
+      tsc->nesting = 0;
+      tsc->save_inport = tsc->inport;
+      tsc->inport = tsc->loadport;
+      s_save(tsc, OP_T0LVL, TR7_NIL, TR7_NIL);
+      s_save(tsc, OP_VALUEPRINT, TR7_NIL, TR7_NIL);
+      s_save(tsc, OP_T1LVL, TR7_NIL, TR7_NIL);
+      return s_goto(tsc, OP_READ_INTERNAL);
+
+   case OP_T1LVL:              /* top level */
+      tsc->code = tsc->value;
+      tsc->inport = tsc->save_inport;
+      return s_goto(tsc, OP_EVAL);
+
+   case OP_READ_INTERNAL:      /* internal read */
+      tsc->tok = token(tsc);
+      if (tsc->tok == TOK_EOF) {
+         return s_return_single(tsc, TR7_EOF);
+      }
+      return s_goto(tsc, OP_RDSEXPR);
+
+   case OP_VALUEPRINT:         /* print evaluation result */
+      /* OP_VALUEPRINT is always pushed, because when changing from
+         non-interactive to interactive mode, it needs to be
+         already on the stack */
+      if (tsc->tracing) {
+         putstr(tsc, "\nGives: ");
+      }
+      if (file_interactive(tsc)) {
+         tsc->print_flag = 1;
+         print_item(tsc, tsc->value);
+      }
+      return s_return(tsc);
+
+   case OP_EVAL:               /* main part of evaluation */
+#if USE_TRACING
+      if (tsc->tracing) {
+         putstr(tsc, "\nEval: ");
+         print_item(tsc, tsc->code);
+      }
+#endif
+      x = tsc->code;
+      if (!TR7_IS_PAIR(x)) {
+         if (!is_symbol(x)) {
+            return s_return_single(tsc, x);
+         }
+         /* symbol */
+         if (environment_get(tsc->envir, x, &y)) {
+            return s_return_single(tsc, y);
+         }
+         return Error_1(tsc, "eval: unbound variable:", x);
+      }
+      /* pair */
+      x = TR7_CAR(x);
+      if (!(is_symbol(x) && environment_get(tsc->envir, x, &y))) {
+         s_save(tsc, OP_E0ARGS, TR7_NIL, tsc->code);
+         tsc->code = x;
+         return s_goto(tsc, OP_EVAL);
+      }
+      tsc->value = y;
+      tsc->args = TR7_NIL;
+      /* fallthrough */
+      return s_goto(tsc, OP_E0ARGS);
+
+   case OP_E0ARGS:             /* eval arguments */
+      x = tsc->value;
+      if (TR7_IS_KEYWORD(x)) {
+         tsc->code = TR7_CDR(tsc->code);
+         return s_goto(tsc, TR7_TO_KEYWORD(tsc->value));
+      }
+      if (TR7_IS_TRANSFORM(x)) {    /* syntax rule */
+         y = eval_transform(tsc, x, tsc->code);
+         if (TR7_IS_NIL(y))
+            return Error_1(tsc, "unmatched syntax:", tsc->code);
+         tsc->code = y;
+         return s_goto(tsc, OP_EVAL);
+      }
+      if (TR7_IS_MACRO(x)) {        /* macro expansion */
+         s_save(tsc, OP_DOMACRO, TR7_NIL, TR7_NIL);
+         tsc->args = tr7_cons(tsc, tsc->code, TR7_NIL);
+         tsc->code = x;
+         return s_goto(tsc, OP_APPLY);
+      }
+      tsc->code = TR7_CDR(tsc->code);
+      /* fallthrough */
+      return s_goto(tsc, OP_E1ARGS);
+
+   case OP_E1ARGS:             /* eval arguments */
+      tsc->args = tr7_cons(tsc, tsc->value, tsc->args);
+      if (TR7_IS_PAIR(tsc->code)) {  /* continue */
+         s_save(tsc, OP_E1ARGS, tsc->args, TR7_CDR(tsc->code));
+         tsc->code = TR7_CAR(tsc->code);
+         tsc->args = TR7_NIL;
+         return s_goto(tsc, OP_EVAL);
+      }
+      else if (!TR7_IS_NIL(tsc->code)) {
+         s_save(tsc, OP_E2ARGS, tsc->args, TR7_CDR(tsc->code));
+         tsc->args = TR7_NIL;
+         return s_goto(tsc, OP_EVAL);
+      }
+      tsc->value = TR7_NIL;
+      /* fallthrough */
+      return s_goto(tsc, OP_E2ARGS);
+
+   case OP_E2ARGS:             /* eval arguments, end */
+      x = reverse_in_place(tsc->value, tsc->args);
+      tsc->code = TR7_CAR(x);
+      tsc->args = TR7_CDR(x);
+      /* fallthrough */
+
+   case OP_APPLY:              /* apply 'code' to 'args' */
+#if USE_TRACING
+      if (tsc->tracing) {
+         tsc->print_flag = 1;
+         putstr(tsc, "\nApply to: ");
+         print_item(tsc, tsc->args);
+      }
+#endif
+      if (TR7_IS_OPER(tsc->code)) {
+         return s_goto(tsc, TR7_TO_OPER(tsc->code)); /* PROCEDURE */
+      }
+      else if (TR7_IS_FF(tsc->code)) {
+         /* Keep nested calls from GC'ing the arglist */
+         push_recent_alloc(tsc, tsc->args);
+         x = TR7_TO_FF(tsc->code)->ff(tsc, tsc->args);
+         return s_return_single(tsc, x);
+      }
+      else if (TR7_IS_CLOSURE(tsc->code) || TR7_IS_MACRO(tsc->code)) {    /* CLOSURE */
+         /* make environment */
+         tsc->envir = TR7_TO_CLOSURE(tsc->code)->env;
+         new_frame_in_env(tsc);
+         z = TR7_TO_CLOSURE(tsc->code)->code;
+         x = TR7_CAR(z);
+         switch (bind_list(tsc, x, tsc->args)) {
+         case BIND_LIST_OK:
+            break;
+         case BIND_LIST_MORE:
+            /* return Error_0(tsc,"too many arguments"); */
+            break;
+         case BIND_LIST_MISS:
+            return Error_0(tsc, "not enough arguments");
+         case BIND_LIST_BAD:
+            return Error_1(tsc, "bad parameter list: ", x);
+         }
+         tsc->code = TR7_CDR(z);
+         tsc->args = TR7_NIL;
+         return s_goto(tsc, OP_BEGIN);
+      }
+      else if (TR7_IS_CONTINUATION(tsc->code)) {     /* CONTINUATION */
+         tsc->dump = TR7_TO_CONTINUATION(tsc->code)->dump;
+         return s_return_single(tsc, !TR7_IS_NIL(tsc->args) ? TR7_CAR(tsc->args) : TR7_NIL);
+      }
+      else if (TR7_IS_PARAMETER(tsc->code)) {    /* PARAMETER */
+         x = tsc->args;
+         if (TR7_IS_NIL(x))
+            return s_return_single(tsc, TR7_TO_PARAMETER(tsc->code)->value);
+         if (!TR7_IS_PAIR(x) || !TR7_IS_NIL(TR7_CDR(x)))
+            return Error_0(tsc, "wrong parameter argument");
+         zz = TR7_TO_PARAMETER(tsc->code)->converter;
+         if (TR7_IS_NIL(zz)) {
+            TR7_TO_PARAMETER(tsc->code)->value = TR7_CAR(x);
+            return s_return_single(tsc, TR7_CAR(x));
+         }
+         s_save(tsc, OP_PARAMCVT, tsc->code, TR7_NIL);
+         tsc->code = zz;
+         return s_goto(tsc,OP_APPLY);
+      }
+      else {
+         return Error_0(tsc, "illegal function");
+      }
+
+   case OP_TRACING:
+#if USE_TRACING
+      {
+         unsigned tr = tsc->tracing;
+         tsc->tracing = 0 != ivalue(TR7_CAR(tsc->args));
+         return s_return_single(tsc, mk_integer(tsc, tr));
+      }
+#else
+      return Error_unimplemented_feature(tsc, "USE_TRACING");
+#endif
+
+   case OP_DOMACRO:            /* do macro */
+      tsc->code = tsc->value;
+      return s_goto(tsc, OP_EVAL);
+
+   case OP_MKCLOSURE:          /* make-closure */
+      x = TR7_CAR(tsc->args);
+      if (TR7EQ(TR7_CAR(x), tsc->LAMBDA)) {
+         x = TR7_CDR(x);
+      }
+      if (TR7_IS_NIL(TR7_CDR(tsc->args))) {
+         y = tsc->envir;
+      }
+      else {
+         y = TR7_CADR(tsc->args);
+      }
+      return s_return_single(tsc, mk_closure(tsc, x, y));
+
+   case OP_DEFP:               /* defined? */
+      x = tsc->envir;
+      if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
+         x = TR7_CADR(tsc->args);
+      }
+      return s_retbool(tsc, environment_get(x, TR7_CAR(tsc->args), &y));
+
+   case OP_C0STREAM:           /* cons-stream */
+      s_save(tsc, OP_C1STREAM, TR7_NIL, TR7_CDR(tsc->code));
+      tsc->code = TR7_CAR(tsc->code);
+      return s_goto(tsc, OP_EVAL);
+
+   case OP_C1STREAM:           /* cons-stream */
+      x = mk_promise(tsc, 0, tsc->code, tsc->envir);
+      return s_return_single(tsc, tr7_cons(tsc, tsc->value, x));
+
+   case OP_MACRO0:             /* macro */
+      x = TR7_CAR(tsc->code);
+      if (TR7_IS_PAIR(x)) {
+         tsc->code = cons3(tsc, tsc->LAMBDA, TR7_CDR(x), TR7_CDR(tsc->code));
+         x = TR7_CAR(x);
+      }
+      else {
+         tsc->code = TR7_CADR(tsc->code);
+      }
+      if (!is_symbol(x)) {
+         return Error_0(tsc, "variable is not a symbol");
+      }
+      s_save(tsc, OP_MACRO1, TR7_NIL, x);
+      return s_goto(tsc, OP_EVAL);
+
+   case OP_MACRO1:             /* macro */
+      x = mk_macro(tsc, tsc->value);
+      environment_set(tsc, tsc->envir, tsc->code, tsc->value, 1);
+      return s_return_single(tsc, tsc->code);
+
+   case OP_PEVAL:              /* eval */
+      if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
+         tsc->envir = TR7_CADR(tsc->args);
+      }
+      tsc->code = TR7_CAR(tsc->args);
+      return s_goto(tsc, OP_EVAL);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
 static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x;
@@ -7795,68 +7878,6 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_ENVP:               /* environment? */
       return s_retbool(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
-static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   tr7_t x, y;
-   switch (op) {
-   case OP_DELAY:              /* delay */
-      x = mk_promise(tsc, 0, tsc->code, tsc->envir);
-      return s_return_single(tsc, x);
-
-   case OP_DELAYFORCE:         /* delay-force */
-      x = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, tsc->code, tsc->envir);
-      return s_return_single(tsc, x);
-
-   case OP_PROMISEP:           /* promise? */
-      return s_retbool(tsc, TR7_IS_PROMISE(TR7_CAR(tsc->args)));
-
-   case OP_FORCE:              /* force */
-      x = TR7_CAR(tsc->args);
-      if (!TR7_IS_PROMISE(x))
-         return s_return_single(tsc, x);
-      if (promise_was_forced(x))
-         return s_return_single(tsc, tr7_promise_value(x));
-
-force_now:
-      if (promise_is_delay_force(x))
-         s_save(tsc, OP_FORCE_DELAYED, TR7_NIL, x);
-      else
-         s_save(tsc, OP_SAVE_FORCED, TR7_NIL, x);
-      tsc->envir = promise_env(x);
-      tsc->code = promise_code(x);
-      new_frame_in_env(tsc);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_BEGIN);
-
-   case OP_SAVE_FORCED:        /* Save forced value replacing promise */
-      tr7_promise_set_value(tsc->code, tsc->value);
-      return s_return(tsc);
-
-   case OP_FORCE_DELAYED:
-      y = tsc->code;
-      x = tsc->value;
-      if (TR7_IS_PROMISE(x)) {
-         if (promise_was_forced(x))
-            tsc->value = x = tr7_promise_value(x);
-         else {
-            s_save(tsc, OP_SAVE_FORCED, TR7_NIL, y);
-            goto force_now;
-         }
-      }
-      tr7_promise_set_value(y, x);
-      return s_return(tsc);
-
-   case OP_MKPROMISE:
-      x = TR7_CAR(tsc->args);
-      x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
-      return s_return_single(tsc, x);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -8841,36 +8862,6 @@ int main(int argc, char **argv)
 *
 * Definition of operations
 */
-/*================= opexe 0 ====================*/
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T1LVL)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_READ_INTERNAL)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_VALUEPRINT)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_EVAL)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E0ARGS)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E1ARGS)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E2ARGS)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_APPLY)
-   _OP_DEF(opexe_0, "tracing", 1, 1, TST_NATURAL, OP_TRACING)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_DOMACRO)
-   _OP_DEF(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, OP_MKCLOSURE)
-   _KW_DEF(opexe_0, "define", 0, 0, 0, OP_DEF0)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_DEF1)
-   _OP_DEF(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, OP_DEFP)
-   _KW_DEF(opexe_0, "cons-stream", 0, 0, 0, OP_C0STREAM)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_C1STREAM)
-   _KW_DEF(opexe_0, "macro", 0, 0, 0, OP_MACRO0)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_MACRO1)
-   _KW_DEF(opexe_0, "define-syntax", 0, 0, 0, OP_DEF0SYN)
-   _KW_DEF(opexe_0, "let-syntax", 0, 0, 0, OP_LET0SYN)
-   _KW_DEF(opexe_0, "letrec-syntax", 0, 0, 0, OP_LET0SYNREC)
-   _OP_DEF(opexe_0, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, OP_PEVAL)
-   _KW_DEF(opexe_0, "define-record-type", 0, 0, 0, OP_TYPDEF)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_TYPCON)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_TYPP)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_TYPACC)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_TYPMOD)
-
 /*================= opexe primitive (4.1) ====================*/
    _KW_DEF(opexe_primitive, "quote", 0, 0, 0, OP_QUOTE)
    _KW_DEF(opexe_primitive, "lambda", 0, 0, 0, OP_LAMBDA)
@@ -8899,7 +8890,7 @@ int main(int argc, char **argv)
    _KW_DEF(opexe_derived, "unless", 0, 0, 0, OP_UNLESS0)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_UNLESS1)
 
-//   _KW_DEF(opexe_derived, "cond-expand", 0, 0, 0, OP_COND_EXPAND)
+/*   _KW_DEF(opexe_derived, "cond-expand", 0, 0, 0, OP_COND_EXPAND) */
 
    _KW_DEF(opexe_derived, "let", 0, 0, 0, OP_LET0)
    _KW_DEF(opexe_derived, "letrec", 0, 0, 0, OP_LET0REC)
@@ -8914,7 +8905,7 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_LET1AST)
 
    _KW_DEF(opexe_derived, "begin", 0, 0, 0, OP_BEGIN)
-//   _KW_DEF(opexe_derived, "do", 0, 0, 0, OP_DO)
+/*   _KW_DEF(opexe_derived, "do", 0, 0, 0, OP_DO) */
 
    _OP_DEF(opexe_derived, "make-parameter", 1, 2, TST_ANY, OP_MKPARAM)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_MKPARAMCVT)
@@ -8925,11 +8916,39 @@ int main(int argc, char **argv)
 
    _KW_DEF(opexe_derived, "guard", 0, 0, 0, OP_GUARD)
 
-//   _KW_DEF(opexe_derived, "quasiquote", 0, 0, 0, OP_QUASIQUOTE)
-//   _KW_DEF(opexe_derived, "case-lambda", 0, 0, 0, OP_CASE_LAMBDA)
+/*   _KW_DEF(opexe_derived, "quasiquote", 0, 0, 0, OP_QUASIQUOTE) */
+/*   _KW_DEF(opexe_derived, "case-lambda", 0, 0, 0, OP_CASE_LAMBDA) */
+
+/*================= opexe lazy ====================*/
+   _KW_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)
+   _OP_DEF(opexe_lazy, "promise?", 1, 1, TST_ANY, OP_PROMISEP)
+   _OP_DEF(opexe_lazy, "force", 1, 1, TST_ANY, OP_FORCE)
+   _KW_DEF(opexe_lazy, "delay-force", 1, 1, TST_ANY, OP_DELAYFORCE)
+   _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_SAVE_FORCED)
+   _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_FORCE_DELAYED)
+   _OP_DEF(opexe_lazy, "make-promise", 1, 1, TST_ANY, OP_MKPROMISE)
 
 /*================= opexe macro (4.3) ====================*/
+   _KW_DEF(opexe_macro, "let-syntax", 0, 0, 0, OP_LET0SYN)
+   _KW_DEF(opexe_macro, "letrec-syntax", 0, 0, 0, OP_LET0SYNREC)
 
+/*================= opexe program (5) ====================*/
+/*   _KW_DEF(opexe_program, "import", 0, 0, 0, OP_IMPORT) */
+
+   _KW_DEF(opexe_program, "define", 0, 0, 0, OP_DEF0)
+   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_DEF1)
+
+/*   _KW_DEF(opexe_program, "define-values", 0, 0, 0, OP_DEFVAL) */
+
+   _KW_DEF(opexe_program, "define-syntax", 0, 0, 0, OP_DEF0SYN)
+
+   _KW_DEF(opexe_program, "define-record-type", 0, 0, 0, OP_TYPDEF)
+   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPCON)
+   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPP)
+   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPACC)
+   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPMOD)
+
+/*   _KW_DEF(opexe_program, "define-library", 0, 0, 0, OP_DEFLIB) */
 
 /*================= opexe equivalence ====================*/
    _OP_DEF(opexe_eq, "eq?", 2, 2, TST_ANY, OP_EQ)
@@ -8973,45 +8992,45 @@ int main(int argc, char **argv)
 
    _OP_DEF(opexe_number, "abs", 1, 1, TST_NUMBER, OP_ABS)
 
-//   _OP_DEF(opexe_number, "floor/", 1, INF_ARG, TST_NUMBER, OP_FLOOR_DIV)
-//   _OP_DEF(opexe_number, "floor-quotient", 1, INF_ARG, TST_INTEGER, OP_FLOOR_QUO)
-//   _OP_DEF(opexe_number, "floor-remainder", 2, 2, TST_INTEGER, OP_FLOOR_REM)
-//   _OP_DEF(opexe_number, "truncate/", 1, INF_ARG, TST_NUMBER, OP_TRUNC_DIV)
-//   _OP_DEF(opexe_number, "truncate-quotient", 1, INF_ARG, TST_INTEGER, OP_TRUNC_QUO)
-//   _OP_DEF(opexe_number, "truncate-remainder", 2, 2, TST_INTEGER, OP_TRUNC_REM)
+/*   _OP_DEF(opexe_number, "floor/", 1, INF_ARG, TST_NUMBER, OP_FLOOR_DIV) */
+/*   _OP_DEF(opexe_number, "floor-quotient", 1, INF_ARG, TST_INTEGER, OP_FLOOR_QUO) */
+/*   _OP_DEF(opexe_number, "floor-remainder", 2, 2, TST_INTEGER, OP_FLOOR_REM) */
+/*   _OP_DEF(opexe_number, "truncate/", 1, INF_ARG, TST_NUMBER, OP_TRUNC_DIV) */
+/*   _OP_DEF(opexe_number, "truncate-quotient", 1, INF_ARG, TST_INTEGER, OP_TRUNC_QUO) */
+/*   _OP_DEF(opexe_number, "truncate-remainder", 2, 2, TST_INTEGER, OP_TRUNC_REM) */
 
    _OP_DEF(opexe_number, "quotient", 1, INF_ARG, TST_INTEGER, OP_INTDIV)
    _OP_DEF(opexe_number, "remainder", 2, 2, TST_INTEGER, OP_REM)
    _OP_DEF(opexe_number, "modulo", 2, 2, TST_INTEGER, OP_MOD)
 
-//   _OP_DEF(opexe_number, "gcd", 1, INF_ARG, TST_INTEGER, OP_GCD)
-//   _OP_DEF(opexe_number, "lcm", 1, INF_ARG, TST_INTEGER, OP_LCM)
+/*   _OP_DEF(opexe_number, "gcd", 1, INF_ARG, TST_INTEGER, OP_GCD) */
+/*   _OP_DEF(opexe_number, "lcm", 1, INF_ARG, TST_INTEGER, OP_LCM) */
 
-//   _OP_DEF(opexe_number, "numerator", 1, 1, TST_NUMBER, OP_NUMERATOR)
-//   _OP_DEF(opexe_number, "denominator", 1, 1, TST_NUMBER, OP_DENOMINATOR)
+/*   _OP_DEF(opexe_number, "numerator", 1, 1, TST_NUMBER, OP_NUMERATOR) */
+/*   _OP_DEF(opexe_number, "denominator", 1, 1, TST_NUMBER, OP_DENOMINATOR) */
 
    _OP_DEF(opexe_number, "floor", 1, 1, TST_NUMBER, OP_FLOOR)
    _OP_DEF(opexe_number, "truncate", 1, 1, TST_NUMBER, OP_TRUNCATE)
    _OP_DEF(opexe_number, "ceiling", 1, 1, TST_NUMBER, OP_CEILING)
    _OP_DEF(opexe_number, "round", 1, 1, TST_NUMBER, OP_ROUND)
 
-//   _OP_DEF(opexe_number, "rationalize", 2, 2, TST_NUMBER, OP_RATIONALIZE)
+/*   _OP_DEF(opexe_number, "rationalize", 2, 2, TST_NUMBER, OP_RATIONALIZE) */
 
    _OP_DEF(opexe_number, "square", 1, 1, TST_NUMBER, OP_SQUARE)
 
-//   _OP_DEF(opexe_number, "exact-integer-sqrt", 1, 1, TST_NUMBER, OP_EXACT_SQRT)
+/*   _OP_DEF(opexe_number, "exact-integer-sqrt", 1, 1, TST_NUMBER, OP_EXACT_SQRT) */
 
    _OP_DEF(opexe_number, "expt", 2, 2, TST_NUMBER, OP_EXPT)
 
    _OP_DEF(opexe_number, "exact", 1, 1, TST_NUMBER, OP_INEX2EX)
    _OP_DEF(opexe_number, "inexact", 1, 1, TST_NUMBER, OP_EX2INEX)
 
-//   _OP_DEF(opexe_number, "number->string", 1, 2, TST_NUMBER TST_INTEGER, OP_NUM2STR)
-//   _OP_DEF(opexe_number, "string->number", 1, 2, TST_STRING TST_INTEGER, OP_STR2NUM)
+/*   _OP_DEF(opexe_number, "number->string", 1, 2, TST_NUMBER TST_INTEGER, OP_NUM2STR) */
+/*   _OP_DEF(opexe_number, "string->number", 1, 2, TST_STRING TST_INTEGER, OP_STR2NUM) */
 
    /* inexact library */
    _OP_DEF(opexe_number, "exp", 1, 1, TST_NUMBER, OP_EXP)
-   _OP_DEF(opexe_number, "log", 1, 1, TST_NUMBER, OP_LOG) // 1, 2!!
+   _OP_DEF(opexe_number, "log", 1, 1, TST_NUMBER, OP_LOG) /* 1, 2!! */
    _OP_DEF(opexe_number, "sin", 1, 1, TST_NUMBER, OP_SIN)
    _OP_DEF(opexe_number, "cos", 1, 1, TST_NUMBER, OP_COS)
    _OP_DEF(opexe_number, "tan", 1, 1, TST_NUMBER, OP_TAN)
@@ -9022,12 +9041,12 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_number, "sqrt", 1, 1, TST_NUMBER, OP_SQRT)
 
    /* complex library */
-//   _OP_DEF(opexe_number, "make-rectangular", 2, 2, TST_NUMBER, OP_CPLX_MKREC)
-//   _OP_DEF(opexe_number, "make-polar", 2, 2, TST_NUMBER, OP_CPLX_MKPOL)
-//   _OP_DEF(opexe_number, "real-part", 1, 1, TST_NUMBER, OP_CPLX_REAL)
-//   _OP_DEF(opexe_number, "imag-part", 1, 1, TST_NUMBER, OP_CPLX_IMAG)
-//   _OP_DEF(opexe_number, "magnitude", 1, 1, TST_NUMBER, OP_CPLX_MAGN)
-//   _OP_DEF(opexe_number, "angle", 1, 1, TST_NUMBER, OP_CPLX_ANGLE)
+/*   _OP_DEF(opexe_number, "make-rectangular", 2, 2, TST_NUMBER, OP_CPLX_MKREC) */
+/*   _OP_DEF(opexe_number, "make-polar", 2, 2, TST_NUMBER, OP_CPLX_MKPOL) */
+/*   _OP_DEF(opexe_number, "real-part", 1, 1, TST_NUMBER, OP_CPLX_REAL) */
+/*   _OP_DEF(opexe_number, "imag-part", 1, 1, TST_NUMBER, OP_CPLX_IMAG) */
+/*   _OP_DEF(opexe_number, "magnitude", 1, 1, TST_NUMBER, OP_CPLX_MAGN) */
+/*   _OP_DEF(opexe_number, "angle", 1, 1, TST_NUMBER, OP_CPLX_ANGLE) */
 
 /*================= opexe boolean ====================*/
    _OP_DEF(opexe_boolean, "boolean?", 1, 1, TST_NONE, OP_BOOLP)
@@ -9177,92 +9196,92 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_bytevector, "bytevector-copy", 1, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECCOPY)
    _OP_DEF(opexe_bytevector, "bytevector-copy!", 3, 5, TST_BYTEVEC TST_NATURAL TST_BYTEVEC TST_NATURAL, OP_BYTEVECCOPYSET)
    _OP_DEF(opexe_bytevector, "bytevector-append", 1, INF_ARG, TST_BYTEVEC, OP_BYTEVECAPPEND)
-//   _OP_DEF(opexe_bytevector, "bytevector-fill!", 2, 4, TST_BYTEVEC TST_ANY TST_NATURAL, OP_BYTEVECFILL) // NOT IN R7RS
+/*   _OP_DEF(opexe_bytevector, "bytevector-fill!", 2, 4, TST_BYTEVEC TST_ANY TST_NATURAL, OP_BYTEVECFILL) // NOT IN R7RS */
    _OP_DEF(opexe_bytevector, "utf8->string", 1, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECSTRING)
    _OP_DEF(opexe_bytevector, "string->utf8", 1, 3, TST_STRING TST_NATURAL, OP_STRINGBYTEVEC)
 
 /*================= opexe control ====================*/
    _OP_DEF(opexe_control, "procedure?", 1, 1, TST_ANY, OP_PROCP)
    _OP_DEF(opexe_control, "apply", 1, INF_ARG, TST_NONE, OP_PAPPLY)
-//   _OP_DEF(opexe_control, "map", 1, INF_ARG, TST_LIST, OP_MAP)
-//   _OP_DEF(opexe_control, "string-map", 1, INF_ARG, TST_STRING, OP_STRMAP)
-//   _OP_DEF(opexe_control, "vector-map", 1, INF_ARG, TST_VECTOR, OP_VECMAP)
-//   _OP_DEF(opexe_control, "for-each", 1, INF_ARG, TST_LIST, OP_FOREACH)
-//   _OP_DEF(opexe_control, "string-for-each", 1, INF_ARG, TST_STRING, OP_STRFOREACH)
-//   _OP_DEF(opexe_control, "vector-for-each", 1, INF_ARG, TST_VECTOR, OP_VECFOREACH)
+/*   _OP_DEF(opexe_control, "map", 1, INF_ARG, TST_LIST, OP_MAP) */
+/*   _OP_DEF(opexe_control, "string-map", 1, INF_ARG, TST_STRING, OP_STRMAP) */
+/*   _OP_DEF(opexe_control, "vector-map", 1, INF_ARG, TST_VECTOR, OP_VECMAP) */
+/*   _OP_DEF(opexe_control, "for-each", 1, INF_ARG, TST_LIST, OP_FOREACH) */
+/*   _OP_DEF(opexe_control, "string-for-each", 1, INF_ARG, TST_STRING, OP_STRFOREACH) */
+/*   _OP_DEF(opexe_control, "vector-for-each", 1, INF_ARG, TST_VECTOR, OP_VECFOREACH) */
    _OP_DEF(opexe_control, "call-with-current-continuation", 1, 1, TST_NONE, OP_CONTINUATION)
    _OP_DEF(opexe_control, "values", 0, INF_ARG, TST_ANY, OP_VALUES)
    _OP_DEF(opexe_control, "call-with-values", 2, 2, TST_ANY, OP_CALLVALS0)
    _OP_DEF(opexe_control, 0, 0, 0, 0, OP_CALLVALS1)
-//   _OP_DEF(opexe_control, "dynamic-wind", 3, 3, TST_VECTOR, OP_DYNWIND)
+/*   _OP_DEF(opexe_control, "dynamic-wind", 3, 3, TST_VECTOR, OP_DYNWIND) */
 
 /*================= opexe exception ====================*/
-//   _OP_DEF(opexe_exception, "with-exception-handler", 2, 2, TST_NONE, OP_WITH_EXC_HNDL)
+/*   _OP_DEF(opexe_exception, "with-exception-handler", 2, 2, TST_NONE, OP_WITH_EXC_HNDL) */
    _OP_DEF(opexe_exception, "raise", 1, 1, TST_NONE, OP_RAISE)
    _OP_DEF(opexe_exception, "raise-continuable", 1, 1, TST_NONE, OP_RAISECON)
    _OP_DEF(opexe_exception, 0, 0, 0, 0, OP_RERAISE)
    _OP_DEF(opexe_exception, "error", 1, INF_ARG, TST_STRING TST_ANY, OP_ERROR)
-//   _OP_DEF(opexe_exception, "error-object?", 1, 1, TST_NONE, OP_ERROROBJP)
-//   _OP_DEF(opexe_exception, "error-object-message", 1, 1, TST_ERROBJ, OP_ERRMSG)
-//   _OP_DEF(opexe_exception, "error-object-irritants", 1, 1, TST_ERROBJ, OP_ERRIRRIT)
-//   _OP_DEF(opexe_exception, "read-error?", 1, 1, TST_NONE, OP_READERRP)
-//   _OP_DEF(opexe_exception, "file-error?", 1, 1, TST_NONE, OP_FILEERRP)
+/*   _OP_DEF(opexe_exception, "error-object?", 1, 1, TST_NONE, OP_ERROROBJP) */
+/*   _OP_DEF(opexe_exception, "error-object-message", 1, 1, TST_ERROBJ, OP_ERRMSG) */
+/*   _OP_DEF(opexe_exception, "error-object-irritants", 1, 1, TST_ERROBJ, OP_ERRIRRIT) */
+/*   _OP_DEF(opexe_exception, "read-error?", 1, 1, TST_NONE, OP_READERRP) */
+/*   _OP_DEF(opexe_exception, "file-error?", 1, 1, TST_NONE, OP_FILEERRP) */
 
 /*================= opexe port ====================*/
-//   _OP_DEF(opexe_port, "call-with-port", 2, 2, TST_PORT TST_PROC, OP_CALLWPORT)
+/*   _OP_DEF(opexe_port, "call-with-port", 2, 2, TST_PORT TST_PROC, OP_CALLWPORT) */
 
    _OP_DEF(opexe_port, "input-port?", 1, 1, TST_ANY, OP_INPORTP)
    _OP_DEF(opexe_port, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)
-//   _OP_DEF(opexe_port, "textual-port?", 1, 1, TST_ANY, OP_TXTPORTP)
-//   _OP_DEF(opexe_port, "binary-port?", 1, 1, TST_ANY, OP_BINPORTP)
+/*   _OP_DEF(opexe_port, "textual-port?", 1, 1, TST_ANY, OP_TXTPORTP) */
+/*   _OP_DEF(opexe_port, "binary-port?", 1, 1, TST_ANY, OP_BINPORTP) */
    _OP_DEF(opexe_port, "port?", 1, 1, TST_ANY, OP_PORTP)
 
-//   _OP_DEF(opexe_port, "input-port-open?", 1, 1, TST_PORT, OP_INPORTOPENP)
-//   _OP_DEF(opexe_port, "output-port-open?", 1, 1, TST_PORT, OP_OUTPORTOPENP)
+/*   _OP_DEF(opexe_port, "input-port-open?", 1, 1, TST_PORT, OP_INPORTOPENP) */
+/*   _OP_DEF(opexe_port, "output-port-open?", 1, 1, TST_PORT, OP_OUTPORTOPENP) */
 
    _OP_DEF(opexe_port, "current-input-port", 0, 0, 0, OP_CURR_INPORT)
    _OP_DEF(opexe_port, "current-output-port", 0, 0, 0, OP_CURR_OUTPORT)
-//   _OP_DEF(opexe_port, "current-error-port", 0, 0, 0, OP_CURR_ERRPORT)
+/*   _OP_DEF(opexe_port, "current-error-port", 0, 0, 0, OP_CURR_ERRPORT) */
 
-//   _OP_DEF(opexe_port, "close-port", 1, 1, TST_PORT, OP_CLOSE_PORT)
+/*   _OP_DEF(opexe_port, "close-port", 1, 1, TST_PORT, OP_CLOSE_PORT) */
    _OP_DEF(opexe_port, "close-input-port", 1, 1, TST_INPORT, OP_CLOSE_INPORT)
    _OP_DEF(opexe_port, "close-output-port", 1, 1, TST_OUTPORT, OP_CLOSE_OUTPORT)
 
    _OP_DEF(opexe_port, "open-input-string", 1, 1, TST_STRING, OP_OPEN_INSTRING)
-   _OP_DEF(opexe_port, "open-input-output-string", 1, 1, TST_STRING, OP_OPEN_INOUTSTRING) //CHECK
+   _OP_DEF(opexe_port, "open-input-output-string", 1, 1, TST_STRING, OP_OPEN_INOUTSTRING) /*CHECK */
    _OP_DEF(opexe_port, "open-output-string", 0, 1, TST_STRING, OP_OPEN_OUTSTRING)
    _OP_DEF(opexe_port, "get-output-string", 1, 1, TST_OUTPORT, OP_GET_OUTSTRING)
 
-//   _OP_DEF(opexe_port, "open-input-bytevector", 1, 1, TST_STRING, OP_OPEN_INBYTEVEC)
-//   _OP_DEF(opexe_port, "open-output-bytevector", 0, 1, TST_STRING, OP_OPEN_OUTBYTEVEC)
-//   _OP_DEF(opexe_port, "get-output-bytevector", 1, 1, TST_OUTPORT, OP_GET_OUTBYTEVEC)
+/*   _OP_DEF(opexe_port, "open-input-bytevector", 1, 1, TST_STRING, OP_OPEN_INBYTEVEC) */
+/*   _OP_DEF(opexe_port, "open-output-bytevector", 0, 1, TST_STRING, OP_OPEN_OUTBYTEVEC) */
+/*   _OP_DEF(opexe_port, "get-output-bytevector", 1, 1, TST_OUTPORT, OP_GET_OUTBYTEVEC) */
 
    /* file library */
-//   _OP_DEF(opexe_port, "call-with-input-file", 2, 2, TST_STRING TST_PROC, OP_CALLWINFILE)
-//   _OP_DEF(opexe_port, "call-with-output-file", 2, 2, TST_STRING TST_PROC, OP_CALLWOUTFILE)
+/*   _OP_DEF(opexe_port, "call-with-input-file", 2, 2, TST_STRING TST_PROC, OP_CALLWINFILE) */
+/*   _OP_DEF(opexe_port, "call-with-output-file", 2, 2, TST_STRING TST_PROC, OP_CALLWOUTFILE) */
 
-//   _OP_DEF(opexe_port, "with-input-from-file", 2, 2, TST_STRING TST_PROC, OP_WITHINFILE)
-//   _OP_DEF(opexe_port, "with-output-to-file", 2, 2, TST_STRING TST_PROC, OP_WITHOUTFILE)
+/*   _OP_DEF(opexe_port, "with-input-from-file", 2, 2, TST_STRING TST_PROC, OP_WITHINFILE) */
+/*   _OP_DEF(opexe_port, "with-output-to-file", 2, 2, TST_STRING TST_PROC, OP_WITHOUTFILE) */
 
    _OP_DEF(opexe_port, "open-input-file", 1, 1, TST_STRING, OP_OPEN_INFILE)
-//   _OP_DEF(opexe_port, "open-binary-input-file", 1, 1, TST_STRING, OP_OPEN_BININFILE)
+/*   _OP_DEF(opexe_port, "open-binary-input-file", 1, 1, TST_STRING, OP_OPEN_BININFILE) */
    _OP_DEF(opexe_port, "open-output-file", 1, 1, TST_STRING, OP_OPEN_OUTFILE)
-//   _OP_DEF(opexe_port, "open-binary-output-file", 1, 1, TST_STRING, OP_OPEN_BINOUTFILE)
-   _OP_DEF(opexe_port, "open-input-output-file", 1, 1, TST_STRING, OP_OPEN_INOUTFILE) // CHECK
+/*   _OP_DEF(opexe_port, "open-binary-output-file", 1, 1, TST_STRING, OP_OPEN_BINOUTFILE) */
+   _OP_DEF(opexe_port, "open-input-output-file", 1, 1, TST_STRING, OP_OPEN_INOUTFILE) /* CHECK */
 
 /*================= opexe input ====================*/
    _OP_DEF(opexe_input, "read-char", 0, 1, TST_INPORT, OP_READ_CHAR)
    _OP_DEF(opexe_input, "peek-char", 0, 1, TST_INPORT, OP_PEEK_CHAR)
-//   _OP_DEF(opexe_input, "read-line", 0, 1, TST_INPORT, OP_READ_LINE)
+/*   _OP_DEF(opexe_input, "read-line", 0, 1, TST_INPORT, OP_READ_LINE) */
    _OP_DEF(opexe_input, "eof-object?", 1, 1, TST_NONE, OP_EOFOBJP)
    _OP_DEF(opexe_input, "eof-object", 0, 0, 0, OP_EOFOBJ)
    _OP_DEF(opexe_input, "char-ready?", 0, 1, TST_INPORT, OP_CHAR_READY)
-//   _OP_DEF(opexe_input, "read-string", 1, 2, TST_NATURAL TST_INPORT, OP_READ_STRING)
-//   _OP_DEF(opexe_input, "read-u8", 0, 1, TST_INPORT, OP_READ_BYTE)
-//   _OP_DEF(opexe_input, "peek-u8", 0, 1, TST_INPORT, OP_PEEK_BYTE)
-//   _OP_DEF(opexe_input, "u8-ready?", 0, 1, TST_INPORT, OP_BYTE_READY)
-//   _OP_DEF(opexe_input, "read-bytevector", 1, 2, TST_NATURAL TST_INPORT, OP_READ_BYTEVEC)
-//   _OP_DEF(opexe_input, "read-bytevector!", 1, 4, TST_BYTEVEC TST_INPORT TST_NATURAL, OP_READ_BYTEVEC_SET)
+/*   _OP_DEF(opexe_input, "read-string", 1, 2, TST_NATURAL TST_INPORT, OP_READ_STRING) */
+/*   _OP_DEF(opexe_input, "read-u8", 0, 1, TST_INPORT, OP_READ_BYTE) */
+/*   _OP_DEF(opexe_input, "peek-u8", 0, 1, TST_INPORT, OP_PEEK_BYTE) */
+/*   _OP_DEF(opexe_input, "u8-ready?", 0, 1, TST_INPORT, OP_BYTE_READY) */
+/*   _OP_DEF(opexe_input, "read-bytevector", 1, 2, TST_NATURAL TST_INPORT, OP_READ_BYTEVEC) */
+/*   _OP_DEF(opexe_input, "read-bytevector!", 1, 4, TST_BYTEVEC TST_INPORT TST_NATURAL, OP_READ_BYTEVEC_SET) */
 
    /* read library */
    _OP_DEF(opexe_input, "read", 0, 1, TST_INPORT, OP_READ)
@@ -9270,29 +9289,40 @@ int main(int argc, char **argv)
 /*================= opexe output ====================*/
    _OP_DEF(opexe_output, "write-char", 1, 2, TST_CHAR TST_OUTPORT, OP_WRITE_CHAR)
    _OP_DEF(opexe_output, "newline", 0, 1, TST_OUTPORT, OP_NEWLINE)
-//   _OP_DEF(opexe_output, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, OP_WRITE_STRING)
-//   _OP_DEF(opexe_output, "write-bytevector", 1, 4, TST_BYTEVEC TST_OUTPORT TST_NATURAL, OP_WRITE_BYTEVEC)
-//   _OP_DEF(opexe_output, "flush-output-port", 0, 1, TST_OUTPORT, OP_FLUSH_OUTPORT)
+/*   _OP_DEF(opexe_output, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, OP_WRITE_STRING) */
+/*   _OP_DEF(opexe_output, "write-bytevector", 1, 4, TST_BYTEVEC TST_OUTPORT TST_NATURAL, OP_WRITE_BYTEVEC) */
+/*   _OP_DEF(opexe_output, "flush-output-port", 0, 1, TST_OUTPORT, OP_FLUSH_OUTPORT) */
 
    /* write library */
    _OP_DEF(opexe_output, "write", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE)
-//   _OP_DEF(opexe_output, "write-shared", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE_SHARED)
-//   _OP_DEF(opexe_output, "write-simple", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE_SIMPLE)
+/*   _OP_DEF(opexe_output, "write-shared", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE_SHARED) */
+/*   _OP_DEF(opexe_output, "write-simple", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE_SIMPLE) */
    _OP_DEF(opexe_output, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
+
+/*================= opexe 0 ====================*/
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T1LVL)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_READ_INTERNAL)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_VALUEPRINT)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_EVAL)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E0ARGS)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E1ARGS)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E2ARGS)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_APPLY)
+   _OP_DEF(opexe_0, "tracing", 1, 1, TST_NATURAL, OP_TRACING)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_DOMACRO)
+   _OP_DEF(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, OP_MKCLOSURE)
+   _OP_DEF(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, OP_DEFP)
+   _KW_DEF(opexe_0, "cons-stream", 0, 0, 0, OP_C0STREAM)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_C1STREAM)
+   _KW_DEF(opexe_0, "macro", 0, 0, 0, OP_MACRO0)
+   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_MACRO1)
+   _OP_DEF(opexe_0, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, OP_PEVAL)
 
 /*================= opexe 2 ====================*/
    _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
    _OP_DEF(opexe_2, "string->atom", 1, 2, TST_STRING TST_NATURAL, OP_STR2ATOM)
    _OP_DEF(opexe_2, "environment?", 1, 1, TST_ANY, OP_ENVP)
-
-/*================= opexe lazy ====================*/
-   _KW_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)
-   _OP_DEF(opexe_lazy, "promise?", 1, 1, TST_ANY, OP_PROMISEP)
-   _OP_DEF(opexe_lazy, "force", 1, 1, TST_ANY, OP_FORCE)
-   _KW_DEF(opexe_lazy, "delay-force", 1, 1, TST_ANY, OP_DELAYFORCE)
-   _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_SAVE_FORCED)
-   _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_FORCE_DELAYED)
-   _OP_DEF(opexe_lazy, "make-promise", 1, 1, TST_ANY, OP_MKPROMISE)
 
 /*================= opexe 4 ====================*/
    _OP_DEF(opexe_4, "list*", 1, INF_ARG, TST_NONE, OP_LIST_STAR)
