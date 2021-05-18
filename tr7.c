@@ -7301,6 +7301,25 @@ static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int opexe_eval(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   switch (op) {
+
+   case OP_PEVAL:              /* eval */
+      if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
+         tsc->envir = TR7_CADR(tsc->args);
+      tsc->code = TR7_CAR(tsc->args);
+      return s_goto(tsc, OP_EVAL);
+
+   case OP_INT_ENV:            /* interaction-environment */
+      return s_return_single(tsc, tsc->global_env);
+
+   default:
+      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
+      return Error_0(tsc, tsc->strbuff);
+   }
+}
+
 static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
@@ -7869,13 +7888,6 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       environment_set(tsc, tsc->envir, tsc->code, tsc->value, 1);
       return s_return_single(tsc, tsc->code);
 
-   case OP_PEVAL:              /* eval */
-      if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-         tsc->envir = TR7_CADR(tsc->args);
-      }
-      tsc->code = TR7_CAR(tsc->args);
-      return s_goto(tsc, OP_EVAL);
-
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
@@ -7993,9 +8005,6 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_OBLIST:             /* oblist */
       return s_return_single(tsc, oblist_all_symbols(tsc));
-
-   case OP_INT_ENV:            /* interaction-environment */
-      return s_return_single(tsc, tsc->global_env);
 
    case OP_CURR_ENV:           /* current-environment */
       return s_return_single(tsc, tsc->envir);
@@ -9231,6 +9240,13 @@ int main(int argc, char **argv)
 /*   _OP_DEF(opexe_exception, "read-error?", 1, 1, TST_NONE, OP_READERRP) */
 /*   _OP_DEF(opexe_exception, "file-error?", 1, 1, TST_NONE, OP_FILEERRP) */
 
+/*================= opexe eval ====================*/
+/*   _OP_DEF(opexe_eval, "environment", 0, INF_ARG, TST_NONE, OP_ENV) */
+   _OP_DEF(opexe_eval, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, OP_PEVAL)
+/*   _OP_DEF(opexe_eval, "scheme-report-environment", 1, 1, TST_NATURAL, OP_SCH_ENV) */
+/*   _OP_DEF(opexe_eval, "null-environment", 1, 1, TST_NATURAL, OP_NUL_ENV) */
+   _OP_DEF(opexe_eval, "interaction-environment", 0, 0, 0, OP_INT_ENV)
+
 /*================= opexe port ====================*/
 /*   _OP_DEF(opexe_port, "call-with-port", 2, 2, TST_PORT TST_PROC, OP_CALLWPORT) */
 
@@ -9331,7 +9347,6 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_C1STREAM)
    _SY_DEF(opexe_0, "macro", 0, 0, 0, OP_MACRO0)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_MACRO1)
-   _OP_DEF(opexe_0, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, OP_PEVAL)
 
 /*================= opexe 2 ====================*/
    _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
@@ -9344,7 +9359,6 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_4, "gc-verbose", 0, 1, TST_NONE, OP_GCVERB)
    _OP_DEF(opexe_4, "new-segment", 0, 1, TST_NUMBER, OP_NEWSEGMENT)
    _OP_DEF(opexe_4, "oblist", 0, 0, 0, OP_OBLIST)
-   _OP_DEF(opexe_4, "interaction-environment", 0, 0, 0, OP_INT_ENV)
    _OP_DEF(opexe_4, "current-environment", 0, 0, 0, OP_CURR_ENV)
    _OP_DEF(opexe_4, "load-extension", 1, 1, TST_STRING, OP_LOADEXT)
 
