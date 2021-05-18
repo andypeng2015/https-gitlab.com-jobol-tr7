@@ -4080,22 +4080,18 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
 */
 /* ========== Routines for Evaluation Cycle ========== */
 
+/* transform (a b ... x y) to (a b ... x . y) */
 static tr7_t list_star(tr7_scheme_t tsc, tr7_t d)
 {
-   tr7_t p, q;
-   if (TR7_IS_NIL(TR7_CDR(d))) {
-      return TR7_CAR(d);
+   tr7_t r, *prev = &r;
+
+   while (TR7_IS_PAIR(d) && !TR7_IS_NIL(TR7_CDR(d))) {
+      *prev = tr7_cons(tsc, TR7_CAR(d), TR7_NIL);
+      prev = &TR7_CDR(*prev);
+      d = TR7_CDR(d);
    }
-   p = tr7_cons(tsc, TR7_CAR(d), TR7_CDR(d));
-   q = p;
-   while (!TR7_IS_NIL(TR7_CDR(TR7_CDR(p)))) {
-      d = tr7_cons(tsc, TR7_CAR(p), TR7_CDR(p));
-      if (!TR7_IS_NIL(TR7_CDR(TR7_CDR(p)))) {
-         p = TR7_CDR(d);
-      }
-   }
-   TR7_CDR(p) = TR7_CAR(TR7_CDR(p));
-   return q;
+   *prev = TR7_IS_PAIR(d) ? TR7_CAR(d) : d;
+   return r;
 }
 
 /* reverse list -- produce new list */
@@ -7970,9 +7966,6 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
-   case OP_LIST_STAR:          /* list* */
-      return s_return_single(tsc, list_star(tsc, tsc->args));
-
    case OP_QUIT:               /* quit */
       if (TR7_IS_PAIR(tsc->args)) {
          tsc->retcode = ivalue(TR7_CAR(tsc->args));
@@ -9346,7 +9339,6 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_2, "environment?", 1, 1, TST_ANY, OP_ENVP)
 
 /*================= opexe 4 ====================*/
-   _OP_DEF(opexe_4, "list*", 1, INF_ARG, TST_NONE, OP_LIST_STAR)
    _OP_DEF(opexe_4, "quit", 0, 1, TST_NUMBER, OP_QUIT)
    _OP_DEF(opexe_4, "gc", 0, 0, 0, OP_GC)
    _OP_DEF(opexe_4, "gc-verbose", 0, 1, TST_NONE, OP_GCVERB)
