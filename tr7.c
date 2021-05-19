@@ -7335,6 +7335,12 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
 
+   case OP_CALLWPORT:          /* call-with-port */
+      tsc->code = TR7_CADR(tsc->args);
+      TR7_CDR(tsc->args) = TR7_NIL;
+      s_save(tsc, OP_CLOSE_PORT, tsc->args, TR7_NIL);
+      return s_goto(tsc, OP_APPLY);
+
    case OP_INPORTP:            /* input-port? */
       return s_retbool(tsc, tr7_is_inport(TR7_CAR(tsc->args)));
 
@@ -9263,7 +9269,7 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_eval, "interaction-environment", 0, 0, 0, OP_INT_ENV)
 
 /*================= opexe port ====================*/
-/*   _OP_DEF(opexe_port, "call-with-port", 2, 2, TST_PORT TST_PROC, OP_CALLWPORT) */
+   _OP_DEF(opexe_port, "call-with-port", 2, 2, TST_PORT TST_PROC, OP_CALLWPORT)
 
    _OP_DEF(opexe_port, "input-port?", 1, 1, TST_ANY, OP_INPORTP)
    _OP_DEF(opexe_port, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)

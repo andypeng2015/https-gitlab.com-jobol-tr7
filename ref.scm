@@ -1045,15 +1045,20 @@ radix
 
 ;;;; section 6.13
 
-(let ((f (open-input-file "ref.scm.aux")))
-   (let loop ((v (read f)))
+(define (cat-port port)
+   (let loop ((v (read port)))
       (unless (eof-object? v)
          (write v)
          (newline)
-         (loop (read f))))
+         (loop (read port)))))
+
+(let ((f (open-input-file "ref.scm.aux")))
+   (cat-port f)
    (close-port f))
 
-(call-with-input-file "ref.scm.aux" read)
+(call-with-input-file "ref.scm.aux" cat-port)
+(call-with-port (open-input-file "ref.scm.aux") cat-port)
+
 
 (display "END\n")
 

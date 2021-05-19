@@ -588,10 +588,16 @@ Error: +: argument 2 must be: number
 
 tr7> should be a number
 65
+tr7> cat-port
 tr7> (display "COUCOU\n")
 (display "KUKU\n")
 #t
 tr7> (display "COUCOU\n")
+(display "KUKU\n")
+#t
+tr7> (display "COUCOU\n")
+(display "KUKU\n")
+#t
 tr7> END
 #t
 tr7> #<EOF>

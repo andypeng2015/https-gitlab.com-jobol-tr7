@@ -398,13 +398,6 @@
 (define (input-output-port? p)
      (and (input-port? p) (output-port? p)))
 
-(define (close-port p)
-     (cond
-          ((input-output-port? p) (close-input-port p) (close-output-port p))
-          ((input-port? p) (close-input-port p))
-          ((output-port? p) (close-output-port p))
-          (else (throw "Not a port" p))))
-
 (define (call-with-input-file s p)
      (let ((inport (open-input-file s)))
           (if (eq? inport #f)
