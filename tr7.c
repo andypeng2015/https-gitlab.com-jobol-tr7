@@ -7339,6 +7339,10 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_CURR_OUTPORT:       /* current-output-port */
       return s_return_single(tsc, tsc->outport);
 
+   case OP_CLOSE_PORT:         /* close-port */
+      port_close(tsc, TR7_CAR(tsc->args), port_input|port_output);
+      return s_return_single(tsc, TR7_TRUE);
+
    case OP_CLOSE_INPORT:       /* close-input-port */
       port_close(tsc, TR7_CAR(tsc->args), port_input);
       return s_return_single(tsc, TR7_TRUE);
@@ -9263,7 +9267,7 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_port, "current-output-port", 0, 0, 0, OP_CURR_OUTPORT)
 /*   _OP_DEF(opexe_port, "current-error-port", 0, 0, 0, OP_CURR_ERRPORT) */
 
-/*   _OP_DEF(opexe_port, "close-port", 1, 1, TST_PORT, OP_CLOSE_PORT) */
+   _OP_DEF(opexe_port, "close-port", 1, 1, TST_PORT, OP_CLOSE_PORT)
    _OP_DEF(opexe_port, "close-input-port", 1, 1, TST_INPORT, OP_CLOSE_INPORT)
    _OP_DEF(opexe_port, "close-output-port", 1, 1, TST_OUTPORT, OP_CLOSE_OUTPORT)
 
