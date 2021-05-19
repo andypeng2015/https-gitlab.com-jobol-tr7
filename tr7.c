@@ -5130,30 +5130,41 @@ static int s_return(tr7_scheme_t tsc)
    return Cycle_Return;         /* should not stop */
 }
 
-static int s_return_single(tr7_scheme_t tsc, tr7_t a)
+static int s_return_something(tr7_scheme_t tsc, tr7_t a, int isvalue)
 {
    tsc->value = a;
-   tsc->isvalues = 0;
+   tsc->isvalues = isvalue;
    return s_return(tsc);
+}
+
+static int s_return_single(tr7_scheme_t tsc, tr7_t a)
+{
+   return s_return_something(tsc, a, 0);
 }
 
 static int s_return_void(tr7_scheme_t tsc)
 {
-   tsc->value = TR7_VOID;
-   tsc->isvalues = 0;
-   return s_return(tsc);
+   return s_return_single(tsc, TR7_VOID);
 }
 
-static int s_return_values(tr7_scheme_t tsc, tr7_t a)
+static int s_return_false(tr7_scheme_t tsc)
 {
-   tsc->value = a;
-   tsc->isvalues = 1;
-   return s_return(tsc);
+   return s_return_single(tsc, TR7_FALSE);
+}
+
+static int s_return_true(tr7_scheme_t tsc)
+{
+   return s_return_single(tsc, TR7_TRUE);
 }
 
 static int s_retbool(tr7_scheme_t tsc, int value)
 {
-   return s_return_single(tsc, value ? TR7_TRUE : TR7_FALSE);
+   return value ? s_return_true(tsc) : s_return_false(tsc);
+}
+
+static int s_return_values(tr7_scheme_t tsc, tr7_t a)
+{
+   return s_return_something(tsc, a, 1);
 }
 
 static void s_push(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env)
@@ -5229,7 +5240,7 @@ static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
       else {
          x = TR7_CDR(tsc->code);
          if (TR7_IS_NIL(x))
-            return s_return_single(tsc, TR7_FALSE);
+            return s_return_false(tsc);
          tsc->code = TR7_CADR(tsc->code);
       }
       return s_goto(tsc, OP_EVAL);
@@ -5341,7 +5352,7 @@ case_found:
 
    case OP_AND0:               /* and */
       if (TR7_IS_NIL(tsc->code))
-         return s_return_single(tsc, TR7_TRUE);
+         return s_return_true(tsc);
       s_save(tsc, OP_AND1, TR7_NIL, TR7_CDR(tsc->code));
       tsc->code = TR7_CAR(tsc->code);
       return s_goto(tsc, OP_EVAL);
@@ -5357,7 +5368,7 @@ case_found:
 
    case OP_OR0:                /* or */
       if (TR7_IS_NIL(tsc->code))
-         return s_return_single(tsc, TR7_FALSE);
+         return s_return_false(tsc);
       s_save(tsc, OP_OR1, TR7_NIL, TR7_CDR(tsc->code));
       tsc->code = TR7_CAR(tsc->code);
       return s_goto(tsc, OP_EVAL);
@@ -5737,7 +5748,7 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_DEF0SYN:            /* define-syntax */
       if (!declare_transform(tsc, tsc->envir, tsc->code))
          return Error_1(tsc, "bad transformer spec", tsc->code);
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    case OP_TYPDEF:             /* define-record-type */
       x = tsc->code;
@@ -5982,9 +5993,9 @@ compare:
          b = TR7_CAR(x);
          x = TR7_CDR(x);
          if (0 == (comp & tr7_cmp_num(a, b)))
-            return s_return_single(tsc, TR7_FALSE);
+            return s_return_false(tsc);
       }
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    case OP_ABS:              /* abs */
       x = TR7_CAR(tsc->args);
@@ -6171,11 +6182,11 @@ static int opexe_boolean(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = tsc->args;
       v = TR7_CAR(x);
       if (!TR7_IS_BOOLEAN(v))
-         return s_return_single(tsc, TR7_FALSE);
+         return s_return_false(tsc);
       for (x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x))
          if (v != TR7_CAR(x))
-            return s_return_single(tsc, TR7_FALSE);
-      return s_return_single(tsc, TR7_TRUE);
+            return s_return_false(tsc);
+      return s_return_true(tsc);
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
@@ -6403,9 +6414,9 @@ static int opexe_symbol(tr7_scheme_t tsc, enum scheme_opcodes op)
          do {
             x = TR7_CDR(x);
             if (TR7_IS_NIL(x))
-               return s_return_single(tsc, TR7_TRUE);
+               return s_return_true(tsc);
          } while(v == TR7_CAR(x));
-      return s_return_single(tsc, TR7_FALSE);
+      return s_return_false(tsc);
 
    case OP_STR2SYM:            /* string->symbol */
       return s_return_single(tsc, get_symbol(tsc, strvalue(TR7_CAR(tsc->args)), 1));
@@ -6441,10 +6452,10 @@ cmploop:
       for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
          oc = (int)TR7_TO_CHAR(TR7_CAR(x));
          if (!(cmpfun(c, oc) & cmp))
-            return s_return_single(tsc, TR7_FALSE);
+            return s_return_false(tsc);
          c = oc;
       }
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    case OP_CHARLTP:           /* char<? */
       cmp = TR7_CMP_LESSER;
@@ -6518,7 +6529,7 @@ cmpci:
    case OP_DIGVAL:             /* char->integer */
       c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
       if (!Cisdigit(c))
-         return s_return_single(tsc, TR7_FALSE);
+         return s_return_false(tsc);
       return s_return_single(tsc, mk_integer(tsc, c - '0'));
 
    default:
@@ -6600,11 +6611,11 @@ cmploop:
             }
          }
          if (!(c & cmp))
-            return s_return_single(tsc, TR7_FALSE);
+            return s_return_false(tsc);
          str = str2;
          len = len2;
       }
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    case OP_STRING_LTP:         /* string<? */
       cmp = TR7_CMP_LESSER;
@@ -7341,15 +7352,15 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_CLOSE_PORT:         /* close-port */
       port_close(tsc, TR7_CAR(tsc->args), port_input|port_output);
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    case OP_CLOSE_INPORT:       /* close-input-port */
       port_close(tsc, TR7_CAR(tsc->args), port_input);
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    case OP_CLOSE_OUTPORT:      /* close-output-port */
       port_close(tsc, TR7_CAR(tsc->args), port_output);
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    case OP_OPEN_INSTRING:      /* open-input-string */
    case OP_OPEN_INOUTSTRING:   /* open-input-output-string */  {
@@ -7365,7 +7376,7 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
          p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), strvalue(TR7_CAR(tsc->args)) + strlength(TR7_CAR(tsc->args)), prop);
          if (TR7_IS_NIL(p)) {
-            return s_return_single(tsc, TR7_FALSE);
+            return s_return_false(tsc);
          }
          return s_return_single(tsc, p);
       }
@@ -7374,13 +7385,13 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (TR7_IS_NIL(TR7_CAR(tsc->args))) {
             p = port_from_scratch(tsc);
             if (TR7_IS_NIL(p)) {
-               return s_return_single(tsc, TR7_FALSE);
+               return s_return_false(tsc);
             }
          }
          else {
             p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), strvalue(TR7_CAR(tsc->args)) + strlength(TR7_CAR(tsc->args)), port_output);
             if (TR7_IS_NIL(p)) {
-               return s_return_single(tsc, TR7_FALSE);
+               return s_return_false(tsc);
             }
          }
          return s_return_single(tsc, p);
@@ -7404,7 +7415,7 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
                return s_return_single(tsc, s);
             }
          }
-         return s_return_single(tsc, TR7_FALSE);
+         return s_return_false(tsc);
       }
 
    /* file library */
@@ -7426,7 +7437,7 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
          p = port_from_filename(tsc, strvalue(TR7_CAR(tsc->args)), prop);
          if (TR7_IS_NIL(p)) {
-            return s_return_single(tsc, TR7_FALSE);
+            return s_return_false(tsc);
          }
          return s_return_single(tsc, p);
       }
@@ -7528,7 +7539,7 @@ static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
          print_item(tsc, TR7_CAR(x));
          tsc->outport = y;
       }
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    case OP_NEWLINE:            /* newline */
       if (TR7_IS_PAIR(tsc->args)) {
@@ -7539,7 +7550,7 @@ static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
       }
       putstr(tsc, "\n");
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -7934,7 +7945,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
                   return s_return_single(tsc, mk_integer(tsc, (tr7_int_t)iv));
                }
                else {
-                  return s_return_single(tsc, TR7_FALSE);
+                  return s_return_false(tsc);
                }
             }
          }
@@ -7990,7 +8001,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_GC:                 /* gc */
       gc(tsc);
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    case OP_GCVERB:             /* gc-verbose */
       {
@@ -8005,7 +8016,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
          return Error_0(tsc, "new-segment: argument must be a number");
       }
       alloc_cellseg(tsc, (int) ivalue(TR7_CAR(tsc->args)));
-      return s_return_single(tsc, TR7_TRUE);
+      return s_return_true(tsc);
 
    case OP_OBLIST:             /* oblist */
       return s_return_single(tsc, oblist_all_symbols(tsc));
@@ -8186,7 +8197,7 @@ static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = TR7_CAR(tsc->args);
       if (TR7_IS_CLOSURE(x) || TR7_IS_MACRO(x))
          return s_return_single(tsc, tr7_cons(tsc, tsc->LAMBDA, TR7_TO_CLOSURE(x)->code));
-      return s_return_single(tsc, TR7_FALSE);
+      return s_return_false(tsc);
    case OP_CLOSUREP:           /* closure? */
       return s_retbool(tsc, TR7_IS_CLOSURE(TR7_CAR(tsc->args)));
    case OP_MACROP:             /* macro? */
