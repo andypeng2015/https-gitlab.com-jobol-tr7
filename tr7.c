@@ -5085,7 +5085,7 @@ static int Error_0(tr7_scheme_t tsc, const char *s)
    return Error_1(tsc, s, TR7_NIL);
 }
 
-#define Error_unimplemented_feature(tsc, feat) Error_0(tsc, "not implemented (" feat "=0)")
+#define Error_unavailable_feature(tsc, feat) Error_0(tsc, "unavailable feature (" feat "=0)")
 
 /* ========== Evaluation Cycle: handling stack ========== */
 
@@ -6161,7 +6161,7 @@ minmax:
    case OP_CEILING:
    case OP_TRUNCATE:
    case OP_ROUND:
-      return Error_unimplemented_feature(tsc, "USE_MATH");
+      return Error_unavailable_feature(tsc, "USE_MATH");
 #endif
 
    default:
@@ -7847,7 +7847,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          return s_return_single(tsc, mk_integer(tsc, tr));
       }
 #else
-      return Error_unimplemented_feature(tsc, "USE_TRACING");
+      return Error_unavailable_feature(tsc, "USE_TRACING");
 #endif
 
    case OP_DOMACRO:            /* do macro */
@@ -8030,7 +8030,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
          return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
       return s_return_void(tsc);
 #else
-      return Error_unimplemented_feature(tsc, "USE_DL");
+      return Error_unavailable_feature(tsc, "USE_DL");
 #endif
 
    default:
