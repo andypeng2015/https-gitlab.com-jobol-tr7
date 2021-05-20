@@ -8225,6 +8225,7 @@ static int _is_symbol(tr7_t p) { return is_symbol(p); }
 static int _is_port(tr7_t p) { return TR7_IS_PORT(p); }
 static int _is_environment(tr7_t p) { return TR7_IS_ENVIRONMENT(p); }
 static int _is_pair(tr7_t p) { return TR7_IS_PAIR(p); }
+static int _is_list(tr7_t p) { return TR7_IS_PAIR(p) || TR7_IS_NIL(p); }
 static int _is_character(tr7_t p) { return TR7_IS_CHAR(p); }
 static int _is_vector(tr7_t p) { return TR7_IS_VECTOR(p); }
 static int _is_number(tr7_t p) { return tr7_is_number(p); }
@@ -8236,24 +8237,24 @@ static int _is_bytevector(tr7_t p) { return TR7_IS_BYTEVECTOR(p); }
 static struct {
    test_predicate fct;
    const char *kind;
-} tests[] = {
-/* 000 */   { 0, 0 },                    /* unused */
-/* 001 */   { _is_any, 0 },
-/* 002 */   { _is_string, "string" },
-/* 003 */   { _is_symbol, "symbol" },
-/* 004 */   { _is_port, "port" },
-/* 005 */   { tr7_is_inport, "input port" },
-/* 006 */   { tr7_is_outport, "output port" },
-/* 007 */   { _is_environment, "environment" },
-/* 010 */   { _is_pair, "pair" },
-/* 011 */   { 0, "pair or '()" },
-/* 012 */   { _is_character, "character" },
-/* 013 */   { _is_vector, "vector" },
-/* 014 */   { _is_number, "number" },
-/* 015 */   { _is_integer, "integer" },
-/* 016 */   { _is_nonneg, "non-negative integer" },
-/* 017 */   { _is_bytevector, "bytevector" },
-/* 020 */   { tr7_is_proc, "proc" }
+} tests_array[] = {
+/* 000 */  { 0,               0 },       /* unused */
+/* 001 */  { _is_any,         0 },
+/* 002 */  { _is_string,      "string" },
+/* 003 */  { _is_symbol,      "symbol" },
+/* 004 */  { _is_port,        "port" },
+/* 005 */  { tr7_is_inport,   "input port" },
+/* 006 */  { tr7_is_outport,  "output port" },
+/* 007 */  { _is_environment, "environment" },
+/* 010 */  { _is_pair,        "pair" },
+/* 011 */  { _is_list,        "pair or '()" },
+/* 012 */  { _is_character,   "character" },
+/* 013 */  { _is_vector,      "vector" },
+/* 014 */  { _is_number,      "number" },
+/* 015 */  { _is_integer,     "integer" },
+/* 016 */  { _is_nonneg,      "non-negative integer" },
+/* 017 */  { _is_bytevector,  "bytevector" },
+/* 020 */  { tr7_is_proc,     "proc" }
 };
 
 #define TST_NONE 0
@@ -8362,6 +8363,7 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 #endif
       if (pcd->check) {      /* if check arguments */
+         /* TODO: avoid computing tr7_list_length */
          arglist = tsc->args;
          n = tr7_list_length(arglist);
          /* Check number of arguments */
@@ -8376,29 +8378,22 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
          else {
             ok = 1;
             t = pcd->arg_tests_encoding;
-            if (n && t != 0) {
+            if (n && t) {
                /* it is asserted that max_arity == 0 implies arg_tests_encoding == 0 */
                i = 0;
+               j = (int) t[0];
                do {
                   arg = TR7_CAR(arglist);
-                  j = (int) t[0];
-                  if (j == TST_LIST[0]) {
-                     if (!TR7_IS_NIL(arg) && !TR7_IS_PAIR(arg))
-                        break;
+                  if (!tests_array[j].fct(arg)) {
+                     snprintf(msg, STRBUFFSIZE, "%s: argument %d must be: %s", pcd->name, i + 1, tests_array[j].kind);
+                     ok = 0;
+                     break;
                   }
-                  else {
-                     if (!tests[j].fct(arg))
-                        break;
-                  }
-
-                  t = &t[t[1] != 0];    /* last test is replicated as necessary */
+                  if (t[1]) /* last test is replicated as necessary */
+                     j = (int) (t++)[1];
                   arglist = TR7_CDR(arglist);
-                  i++;
-               } while (i < n);
-               if (i < n) {
-                  snprintf(msg, STRBUFFSIZE, "%s: argument %d must be: %s", pcd->name, i + 1, tests[j].kind);
-                  ok = 0;
-               }
+
+               } while (++i < n);
             }
          }
          if (!ok) {
