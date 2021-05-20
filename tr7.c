@@ -5095,6 +5095,7 @@ static int s_goto(tr7_scheme_t tsc, int op)
    return Cycle_Goto;
 }
 
+/* exit the current frame */
 static int s_return(tr7_scheme_t tsc)
 {
    tr7_cell_t x;
@@ -5102,34 +5103,33 @@ static int s_return(tr7_scheme_t tsc)
    tr7_stack_t s;
 
    d = tsc->dump;
+   while(!TR7_IS_NIL(d)) {
+      x = TR7_TO_CELL(d);
+      switch(TR7_CELL_KIND(x)) {
+      case TR7_HEAD_KIND_GUARD:
+         /* skip guards */
+         d = TR7_CELL_TO_GUARD(x)->dump;
+         break;
 
- again:
-   /* should stop */
-   if (TR7_IS_NIL(d))
-      return Cycle_Exit;
+      default:
+         s = TR7_CELL_TO_STACK(x);
+         tsc->op = TR7_HEAD_VALUE(s->head);
+         tsc->args = s->args;
+         tsc->envir = s->env;
+         tsc->code = s->code;
+         tsc->dump = s->dump;
 
-   /* skip guards */
-   x = TR7_TO_CELL(d);
-   if (TR7_CELL_IS_GUARD(x)) {
-      d = TR7_CELL_TO_GUARD(x)->dump;
-      goto again;
+         /* save the stack for fast reuse */
+         s->dump = tsc->dumpsave;
+         tsc->dumpsave = d;
+
+         return Cycle_Return;         /* should not stop */
+      }
    }
-
-   /* return in fact */
-   s = TR7_CELL_TO_STACK(x);
-   tsc->op = TR7_HEAD_VALUE(s->head);
-   tsc->args = s->args;
-   tsc->envir = s->env;
-   tsc->code = s->code;
-   tsc->dump = s->dump;
-
-   /* save the stack for fast reuse */
-   s->dump = tsc->dumpsave;
-   tsc->dumpsave = d;
-
-   return Cycle_Return;         /* should not stop */
+   return Cycle_Exit;
 }
 
+/* return some value */
 static int s_return_something(tr7_scheme_t tsc, tr7_t a, int isvalue)
 {
    tsc->value = a;

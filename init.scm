@@ -19,7 +19,7 @@
 (define (new-error message . irritants)
    (raise (make-error-object message irritants)))
 
-;;=============================== new for tr7 ============================================
+;;=============================== old for tr7 ============================================
 
 ;;;; Utility to ease macro creation
 (define (macro-expand form)

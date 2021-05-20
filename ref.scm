@@ -1014,9 +1014,6 @@ radix
 
 ;;;; section 6.11
 
-(define (with-exception-handler handler thunk)
-   (guard (obj (else (handler obj))) (thunk)))
-
 (call-with-current-continuation
    (lambda (k)
       (with-exception-handler
