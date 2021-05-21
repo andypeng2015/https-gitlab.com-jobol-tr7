@@ -579,6 +579,30 @@ radix
 
 (abs -7)
 
+(floor/ 5 2)
+(floor/ -5 2)
+(floor/ 5 -2)
+(floor/ -5 -2)
+(truncate/ 5 2)
+(truncate/ -5 2)
+(truncate/ 5 -2)
+(truncate/ -5 -2)
+(truncate/ -5.0 -2)
+
+(floor -4.3)
+(ceiling -4.3)
+(truncate -4.3)
+(round -4.3)
+
+(floor 3.5)
+(ceiling 3.5)
+(truncate 3.5)
+(round 3.5)
+
+;(round 7/2)
+(round 7)
+
+
 (square 7)
 (square -1.1)
 
