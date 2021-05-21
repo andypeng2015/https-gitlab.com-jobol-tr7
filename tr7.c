@@ -802,42 +802,41 @@ struct tr7_num {
    unsigned is_int: 1;
    union {
       tr7_int_t _int;
-      double _double;
+      double    _double;
    } value;
 };
 
-/* n <- i */
+/* n := i */
 void tr7_num_set_int(tr7_num_t *n, tr7_int_t i)
 {
    n->is_int = 1;
    n->value._int = i;
 }
 
-/* n <- i */
+/* n := i */
 void tr7_num_set_double(tr7_num_t *n, double d)
 {
    n->is_int = 0;
-   n->value._int = d;
+   n->value._double = d;
 }
 
-/* n <- t */
+/* n := t */
 void tr7_num_set(tr7_num_t *n, tr7_t t)
 {
    switch (TR7_KIND(t)) {
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
-      n->is_int = 1;
-      n->value._int = TR7_TO_INT(t);
+      tr7_num_set_int(n, TR7_TO_INT(t));
       break;
-   case TR7_KIND_DOUBLE:n->is_int = 0;
-      n->value._double = *TR7_TO_DOUBLE(t);
+   case TR7_KIND_DOUBLE:
+      tr7_num_set_double(n, *TR7_TO_DOUBLE(t));
       break;
    default:
       break;
    }
 }
 
-/* n <- t */
+/* num(t) */
 tr7_num_t tr7_num(tr7_t t)
 {
    tr7_num_t n;
@@ -848,12 +847,9 @@ tr7_num_t tr7_num(tr7_t t)
 /* get the tr7_t for the number n */
 tr7_t tr7_num_get(tr7_scheme_t tsc, tr7_num_t *n)
 {
-   if (n->is_int) {
+   if (n->is_int)
       return mk_integer(tsc, n->value._int);
-   }
-   else {
-      return mk_double(tsc, n->value._double);
-   }
+   return mk_double(tsc, n->value._double);
 }
 
 /* n = min(n, i) */
@@ -962,10 +958,8 @@ void tr7_num_add_double(tr7_num_t *n, double d)
 {
    if (!n->is_int)
       n->value._double += d;
-   else {
-      n->is_int = 0;
-      n->value._double = (double)n->value._int + d;
-   }
+   else
+      tr7_num_set_double(n, (double)n->value._int + d);
 }
 
 /* n += t */
@@ -998,10 +992,8 @@ void tr7_num_sub_double(tr7_num_t *n, double d)
 {
    if (!n->is_int)
       n->value._double -= d;
-   else {
-      n->is_int = 0;
-      n->value._double = (double)n->value._int - d;
-   }
+   else
+      tr7_num_set_double(n, (double)n->value._int - d);
 }
 
 /* n -= t */
@@ -1034,10 +1026,8 @@ void tr7_num_mul_double(tr7_num_t *n, double d)
 {
    if (!n->is_int)
       n->value._double *= d;
-   else {
-      n->is_int = 0;
-      n->value._double = (double)n->value._int * d;
-   }
+   else
+      tr7_num_set_double(n, (double)n->value._int * d);
 }
 
 /* n *= t */
@@ -1053,6 +1043,38 @@ void tr7_num_mul(tr7_num_t *n, tr7_t t)
       break;
    default:
       break;
+   }
+}
+
+/* n /= d */
+int tr7_num_div_double(tr7_num_t *n, double d)
+{
+   if (is_zero_double(d))
+      return 0;
+   if (n->is_int)
+      tr7_num_set_double(n, (double)n->value._int / d);
+   else
+      n->value._double /= d;
+   return 1;
+}
+
+/* n /= i */
+int tr7_num_div_int(tr7_num_t *n, tr7_int_t i)
+{
+   return tr7_num_div_double(n, (double)i);
+}
+
+/* n /= t */
+int tr7_num_div(tr7_num_t *n, tr7_t t)
+{
+   switch (TR7_KIND(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      return tr7_num_div_int(n, TR7_TO_INT(t));
+   case TR7_KIND_DOUBLE:
+      return tr7_num_div_double(n, *TR7_TO_DOUBLE(t));
+   default:
+      return 0;
    }
 }
 
@@ -1098,35 +1120,6 @@ num nvalue(tr7_t t)
       break;
    }
    return n;
-}
-
-/* r <- a / b */
-static num num_div(num a, num b)
-{
-   num r;
-   ldiv_t d;
-   if (a.is_fixnum) {
-      if (b.is_fixnum) {
-         d = ldiv(a.value.ivalue, b.value.ivalue);
-         if (d.rem == 0) {
-            r.value.ivalue = d.quot;
-            r.is_fixnum = 1;
-         }
-         else {
-            r.value.rvalue = (double) a.value.ivalue / (double) b.value.ivalue;
-            r.is_fixnum = 0;
-         }
-      }
-      else {
-         r.value.rvalue = (double) a.value.ivalue / b.value.rvalue;
-         r.is_fixnum = 0;
-      }
-   }
-   else {
-      r.value.rvalue = a.value.rvalue / (b.is_fixnum ? (double) b.value.ivalue : b.value.rvalue);
-      r.is_fixnum = 0;
-   }
-   return r;
 }
 
 /* r <- a // b */
@@ -5916,22 +5909,25 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, tr7_num_get(tsc, &n));
 
    case OP_DIV:                /* / */
-      if (TR7_IS_NIL(TR7_CDR(tsc->args))) {
-         x = tsc->args;
-         INIT_INUM(v, 1);
-      }
+      x = tsc->args;
+      if (TR7_IS_NIL(TR7_CDR(x)))
+         tr7_num_set_int(&n, 1);
       else {
-         x = TR7_CDR(tsc->args);
-         v = nvalue(TR7_CAR(tsc->args));
+         tr7_num_set(&n, TR7_CAR(x));
+         x = TR7_CDR(x);
       }
       for (; !TR7_IS_NIL(x); x = TR7_CDR(x)) {
-         if (!is_zero_double(rvalue(TR7_CAR(x))))
-            v = num_div(v, nvalue(TR7_CAR(x)));
-         else {
+         if (!tr7_num_div(&n, TR7_CAR(x)))
             return Error_0(tsc, "/: division by zero");
-         }
       }
-      return s_return_single(tsc, mk_number(tsc, v));
+      return s_return_single(tsc, tr7_num_get(tsc, &n));
+
+/*   _OP_DEF(opexe_number, "floor/", 1, INF_ARG, TST_NUMBER, OP_FLOOR_DIV) */
+/*   _OP_DEF(opexe_number, "floor-quotient", 1, INF_ARG, TST_INTEGER, OP_FLOOR_QUO) */
+/*   _OP_DEF(opexe_number, "floor-remainder", 2, 2, TST_INTEGER, OP_FLOOR_REM) */
+/*   _OP_DEF(opexe_number, "truncate/", 1, INF_ARG, TST_NUMBER, OP_TRUNC_DIV) */
+/*   _OP_DEF(opexe_number, "truncate-quotient", 1, INF_ARG, TST_INTEGER, OP_TRUNC_QUO) */
+/*   _OP_DEF(opexe_number, "truncate-remainder", 2, 2, TST_INTEGER, OP_TRUNC_REM) */
 
    case OP_INTDIV:             /* quotient */
       if (TR7_IS_NIL(TR7_CDR(tsc->args))) {
