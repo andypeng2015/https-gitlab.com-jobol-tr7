@@ -714,9 +714,13 @@ double rvalue(tr7_t t)
 *
 */
 
-#if USE_MATH
+#if USE_MATH \
+ && !_ISOC99_SOURCE \
+ && _POSIX_C_SOURCE < 200112L \
+ && _XOPEN_SOURCE < 500 \
+ && !_DEFAULT_SOURCE
 /* Round to nearest. Round to even if midway */
-static double round_per_R5RS(double x)
+static double rint(double x)
 {
    double fl = floor(x);
    double ce = ceil(x);
@@ -6139,7 +6143,7 @@ minmax:
       x = TR7_CAR(tsc->args);
       if (TR7_IS_INT(x))
          return s_return_single(tsc, x);
-      return s_return_single(tsc, mk_double(tsc, round_per_R5RS(rvalue(x))));
+      return s_return_single(tsc, mk_double(tsc, rint(rvalue(x))));
 #else
    case OP_INEX2EX:
    case OP_EX2INEX:
