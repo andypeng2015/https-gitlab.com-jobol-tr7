@@ -297,8 +297,6 @@
                     result)))
          outer-env)))
 
-(define call/cc call-with-current-continuation)
-
 ;;;; (do ((var init inc) ...) (endtest result ...) body ...)
 ;;
 (macro do

@@ -7257,7 +7257,7 @@ static int opexe_control(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->args = list_star(tsc, TR7_CDR(tsc->args));
       return s_goto(tsc, OP_APPLY);
 
-   case OP_CONTINUATION:       /* call-with-current-continuation */
+   case OP_CALL_WITH_CURCONT: /* call-with-current-continuation */
       tsc->code = TR7_CAR(tsc->args);
       tsc->args = tr7_cons(tsc, mk_continuation(tsc, tsc->dump), TR7_NIL);
       return s_goto(tsc, OP_APPLY);
@@ -8348,23 +8348,23 @@ static const char *syntaxname(tr7_t x)
    return opname((int)TR7_TO_SYNTAX(x));
 }
 
+static void add_oper(tr7_scheme_t tsc, const char *name, int opnum, int issyntax)
+{
+   tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
+   tr7_t sb = get_symbol(tsc, name, 0);
+   new_slot_in_env(tsc, sb, op);
+}
+
 static void init_opers(tr7_scheme_t tsc)
 {
-   tr7_t x, y;
+   op_code_info *cur = dispatch_table;
+   op_code_info *end = &dispatch_table[sizeof(dispatch_table) / sizeof(dispatch_table[0])];
    int i;
 
-   i = sizeof(dispatch_table) / sizeof(dispatch_table[0]);
-   while (i) {
-      i--;
-      if (dispatch_table[i].named) {
-         x = get_symbol(tsc, dispatch_table[i].name, 0);
-         if (dispatch_table[i].syntax)
-            y = TR7_FROM_SYNTAX(i);
-         else
-            y = TR7_FROM_OPER(i);
-         new_slot_in_env(tsc, x, y);
-      }
-   }
+   for (i = 0 ; cur != end ; i++, cur++)
+      if (cur->named)
+         add_oper(tsc, cur->name, i, cur->syntax);
+   add_oper(tsc, "call/cc", OP_CALL_WITH_CURCONT, 0);
 }
 
 /*****************************************************************************/
@@ -9266,7 +9266,7 @@ int main(int argc, char **argv)
 /*   _OP_DEF(opexe_control, "for-each", 1, INF_ARG, TST_LIST, OP_FOREACH) */
 /*   _OP_DEF(opexe_control, "string-for-each", 1, INF_ARG, TST_STRING, OP_STRFOREACH) */
 /*   _OP_DEF(opexe_control, "vector-for-each", 1, INF_ARG, TST_VECTOR, OP_VECFOREACH) */
-   _OP_DEF(opexe_control, "call-with-current-continuation", 1, 1, TST_NONE, OP_CONTINUATION)
+   _OP_DEF(opexe_control, "call-with-current-continuation", 1, 1, TST_NONE, OP_CALL_WITH_CURCONT)
    _OP_DEF(opexe_control, "values", 0, INF_ARG, TST_ANY, OP_VALUES)
    _OP_DEF(opexe_control, "call-with-values", 2, 2, TST_ANY, OP_CALLVALS0)
    _OP_DEF(opexe_control, 0, 0, 0, 0, OP_CALLVALS1)
