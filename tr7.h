@@ -498,8 +498,8 @@ extern tr7_t tr7_assq(tr7_t x, tr7_t list);
 extern tr7_t tr7_memq(tr7_t x, tr7_t list);
 
 typedef struct scheme_registerable {
-foreign_func f;
-const char *name;
+   foreign_func f;
+   const char *name;
 } scheme_registerable;
 
 void scheme_register_foreign_func_list(tr7_scheme_t tsc, scheme_registerable * list, int n);

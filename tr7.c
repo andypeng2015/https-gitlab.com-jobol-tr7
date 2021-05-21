@@ -7792,16 +7792,20 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          print_item(tsc, tsc->args);
       }
 #endif
-      if (TR7_IS_OPER(tsc->code)) {
-         return s_goto(tsc, TR7_TO_OPER(tsc->code)); /* PROCEDURE */
-      }
-      else if (TR7_IS_FF(tsc->code)) {
+      /* PROCEDURE ? */
+      if (TR7_IS_OPER(tsc->code))
+         return s_goto(tsc, TR7_TO_OPER(tsc->code));
+
+      /* FOREIGN FUNCTION ? */
+      if (TR7_IS_FF(tsc->code)) {
          /* Keep nested calls from GC'ing the arglist */
          push_recent_alloc(tsc, tsc->args);
          x = TR7_TO_FF(tsc->code)->ff(tsc, tsc->args);
          return s_return_single(tsc, x);
       }
-      else if (TR7_IS_CLOSURE(tsc->code) || TR7_IS_MACRO(tsc->code)) {    /* CLOSURE */
+
+      /* CLOSURE or MACRO? */
+      if (TR7_IS_CLOSURE(tsc->code) || TR7_IS_MACRO(tsc->code)) {
          /* make environment */
          tsc->envir = TR7_TO_CLOSURE(tsc->code)->env;
          new_frame_in_env(tsc);
@@ -7822,11 +7826,15 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->args = TR7_NIL;
          return s_goto(tsc, OP_BEGIN);
       }
-      else if (TR7_IS_CONTINUATION(tsc->code)) {     /* CONTINUATION */
+
+      /* CONTINUATION ? */
+      if (TR7_IS_CONTINUATION(tsc->code)) {
          tsc->dump = TR7_TO_CONTINUATION(tsc->code)->dump;
          return s_return_single(tsc, !TR7_IS_NIL(tsc->args) ? TR7_CAR(tsc->args) : TR7_NIL);
       }
-      else if (TR7_IS_PARAMETER(tsc->code)) {    /* PARAMETER */
+
+      /* PARAMETER ? */
+      if (TR7_IS_PARAMETER(tsc->code)) {
          x = tsc->args;
          if (TR7_IS_NIL(x))
             return s_return_single(tsc, TR7_TO_PARAMETER(tsc->code)->value);
@@ -7841,17 +7849,13 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->code = zz;
          return s_goto(tsc,OP_APPLY);
       }
-      else {
-         return Error_0(tsc, "illegal function");
-      }
+      return Error_0(tsc, "illegal function");
 
    case OP_TRACING:
 #if USE_TRACING
-      {
-         unsigned tr = tsc->tracing;
-         tsc->tracing = 0 != ivalue(TR7_CAR(tsc->args));
-         return s_return_single(tsc, mk_integer(tsc, tr));
-      }
+      x = mk_integer(tsc, tsc->tracing);
+      tsc->tracing = 0 != ivalue(TR7_CAR(tsc->args));
+      return s_return_single(tsc, x);
 #else
       return Error_unavailable_feature(tsc, "USE_TRACING");
 #endif
@@ -7862,23 +7866,20 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_MKCLOSURE:          /* make-closure */
       x = TR7_CAR(tsc->args);
-      if (TR7EQ(TR7_CAR(x), tsc->LAMBDA)) {
+      if (TR7EQ(TR7_CAR(x), tsc->LAMBDA))
          x = TR7_CDR(x);
-      }
-      if (TR7_IS_NIL(TR7_CDR(tsc->args))) {
+      if (TR7_IS_NIL(TR7_CDR(tsc->args)))
          y = tsc->envir;
-      }
-      else {
+      else
          y = TR7_CADR(tsc->args);
-      }
       return s_return_single(tsc, mk_closure(tsc, x, y));
 
    case OP_DEFP:               /* defined? */
-      x = tsc->envir;
-      if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-         x = TR7_CADR(tsc->args);
-      }
-      return s_retbool(tsc, environment_get(x, TR7_CAR(tsc->args), &y));
+      if (TR7_IS_NIL(TR7_CDR(tsc->args)))
+         y = tsc->envir;
+      else
+         y = TR7_CADR(tsc->args);
+      return s_retbool(tsc, environment_get(y, TR7_CAR(tsc->args), &x));
 
    case OP_C0STREAM:           /* cons-stream */
       s_save(tsc, OP_C1STREAM, TR7_NIL, TR7_CDR(tsc->code));
@@ -7891,16 +7892,14 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_MACRO0:             /* macro */
       x = TR7_CAR(tsc->code);
-      if (TR7_IS_PAIR(x)) {
+      if (!TR7_IS_PAIR(x))
+         tsc->code = TR7_CADR(tsc->code);
+      else {
          tsc->code = cons3(tsc, tsc->LAMBDA, TR7_CDR(x), TR7_CDR(tsc->code));
          x = TR7_CAR(x);
       }
-      else {
-         tsc->code = TR7_CADR(tsc->code);
-      }
-      if (!is_symbol(x)) {
+      if (!is_symbol(x))
          return Error_0(tsc, "variable is not a symbol");
-      }
       s_save(tsc, OP_MACRO1, TR7_NIL, x);
       return s_goto(tsc, OP_EVAL);
 
