@@ -5746,24 +5746,48 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
    switch (op) {
 
    case OP_DEF0:               /* define */
-      if (is_immutable(TR7_CAR(tsc->code)))
-         return Error_1(tsc, "define: unable to alter immutable", TR7_CAR(tsc->code));
-
-      x = TR7_CAR(tsc->code);
+      x = tsc->code;
       if (!TR7_IS_PAIR(x))
-         tsc->code = TR7_CADR(tsc->code);
+         return Error_0(tsc, "no def");
+      y = TR7_CAR(x);
+      x = TR7_CDR(x);
+      if (!TR7_IS_PAIR(x))
+         return Error_0(tsc, "no val");
+      if (!TR7_IS_PAIR(y))
+         tsc->code = TR7_CAR(x);
       else {
-         tsc->code = cons3(tsc, tsc->LAMBDA, TR7_CDR(x), TR7_CDR(tsc->code));
-         x = TR7_CAR(x);
+         z = TR7_CDR(y);
+         if (!is_formals_spec_ok(z))
+            return Error_0(tsc, "invalid def");
+         tsc->code = cons3(tsc, tsc->LAMBDA, z, x);
+         y = TR7_CAR(y);
       }
-      if (!is_symbol(x))
+      if (!is_symbol(y))
          return Error_0(tsc, "variable is not a symbol");
-      s_save(tsc, OP_DEF1, TR7_NIL, x);
+      s_save(tsc, OP_DEF1, TR7_NIL, y);
       return s_goto(tsc, OP_EVAL);
 
    case OP_DEF1:               /* define */
       environment_set(tsc, tsc->envir, tsc->code, tsc->value, 1);
       return s_return_single(tsc, tsc->code);
+
+   case OP_DEFVAL0:            /* define-values */
+      x = tsc->code;
+      if (!TR7_IS_PAIR(x))
+         return Error_0(tsc, "no def");
+      y = TR7_CAR(x);
+      x = TR7_CDR(x);
+      if (!is_formals_spec_ok(y))
+         return Error_0(tsc, "invalid def");
+      if (!TR7_IS_PAIR(x))
+         return Error_0(tsc, "no val");
+      tsc->code = TR7_CAR(x);
+      s_save(tsc, OP_DEFVAL1, y, TR7_NIL);
+      return s_goto(tsc, OP_EVAL);
+
+   case OP_DEFVAL1:            /* define-values */
+      bind_list(tsc, tsc->args, tsc->value);
+      return s_return_single(tsc, tsc->args);
 
    case OP_DEF0SYN:            /* define-syntax */
       if (!declare_transform(tsc, tsc->envir, tsc->code))
@@ -8993,7 +9017,8 @@ int main(int argc, char **argv)
    _SY_DEF(opexe_program, "define", 0, 0, 0, OP_DEF0)
    _OP_DEF(opexe_program, 0, 0, 0, 0, OP_DEF1)
 
-/*   _SY_DEF(opexe_program, "define-values", 0, 0, 0, OP_DEFVAL) */
+   _SY_DEF(opexe_program, "define-values", 0, 0, 0, OP_DEFVAL0)
+   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_DEFVAL1)
 
    _SY_DEF(opexe_program, "define-syntax", 0, 0, 0, OP_DEF0SYN)
 

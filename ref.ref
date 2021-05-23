@@ -152,6 +152,14 @@ tr7> 7
 tr7> #t
 tr7> #t
 tr7> 4
+tr7> add3
+tr7> 6
+tr7> first
+tr7> 1
+tr7> 45
+tr7> (x y)
+tr7> (4 1)
+tr7> 3
 tr7> ()
 tr7> #t
 tr7> #f

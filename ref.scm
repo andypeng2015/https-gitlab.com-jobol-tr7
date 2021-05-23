@@ -389,6 +389,29 @@ radix
 (be-like-begin sequence)
 (sequence 1 2 3 4)
 
+;;;; section 5.3
+
+(define add3
+   (lambda (x) (+ x 3)))
+(add3 3)
+
+(define first car)
+(first '(1 2))
+
+(let ((x 5))
+  (define foo (lambda (y) (bar x y)))
+  (define bar (lambda (a b) (+ (* a b) a)))
+  (foo (+ x 3)))
+
+
+(define-values (x y) (exact-integer-sqrt 17))
+(list x y)
+
+(let ()
+  (define-values (x y) (values 1 2))
+  (+ x y))
+
+
 ;;;; section 5.5
 
 (define-record-type <pare>
