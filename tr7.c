@@ -596,7 +596,7 @@ static void gc(tr7_scheme_t tsc);
 
 static int basic_inchar(port * pt);
 
-static int environment_set(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value, int create);
+static void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value);
 
 static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op);
 
@@ -2221,9 +2221,9 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    type_record = cons3(tsc, tid, type_name, constr_flds); /* triplet (tid name fields...) */
    tsc->types = tr7_cons(tsc, type_record, tsc->types);
    tsc->recent_count = memo_recent_count;
-   environment_set(tsc, tsc->envir, constr_name, mk_closure(tsc, list2(tsc, constr_name, cons3(tsc, TR7_FROM_OPER(OP_TYPCON), tid, constr_name)), tsc->envir), 1);
+   new_slot_in_env(tsc, constr_name, mk_closure(tsc, list2(tsc, constr_name, cons3(tsc, TR7_FROM_OPER(OP_TYPCON), tid, constr_name)), tsc->envir));
    tsc->recent_count = memo_recent_count;
-   environment_set(tsc, tsc->envir, pred_name, mk_closure(tsc, list2(tsc, pred_name, cons3(tsc, TR7_FROM_OPER(OP_TYPP), tid, pred_name)), tsc->envir), 1);
+   new_slot_in_env(tsc, pred_name, mk_closure(tsc, list2(tsc, pred_name, cons3(tsc, TR7_FROM_OPER(OP_TYPP), tid, pred_name)), tsc->envir));
    tsc->recent_count = memo_recent_count;
 
    /* iterate over fields */
@@ -2252,7 +2252,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
       if (!is_symbol(access_name))
          goto end;
 
-      environment_set(tsc, tsc->envir, access_name, mk_closure(tsc, list2(tsc, access_name, cons4(tsc, TR7_FROM_OPER(OP_TYPACC), tid, TR7_FROM_INT(idx), access_name)), tsc->envir), 1);
+      new_slot_in_env(tsc, access_name, mk_closure(tsc, list2(tsc, access_name, cons4(tsc, TR7_FROM_OPER(OP_TYPACC), tid, TR7_FROM_INT(idx), access_name)), tsc->envir));
       tsc->recent_count = memo_recent_count;
 
       /* optionaly creates the modifier */
@@ -2260,7 +2260,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
          modif_name = pairs[1]->car;
          if (!is_symbol(modif_name))
             goto end;
-         environment_set(tsc, tsc->envir, modif_name, mk_closure(tsc, list2(tsc, modif_name, cons4(tsc, TR7_FROM_OPER(OP_TYPMOD), tid, TR7_FROM_INT(idx), modif_name)), tsc->envir), 1);
+         new_slot_in_env(tsc, modif_name, mk_closure(tsc, list2(tsc, modif_name, cons4(tsc, TR7_FROM_OPER(OP_TYPMOD), tid, TR7_FROM_INT(idx), modif_name)), tsc->envir));
          tsc->recent_count = memo_recent_count;
       }
       idx++;
@@ -4320,7 +4320,7 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t * value)
    return 0;
 }
 
-static int environment_set(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value, int create)
+static int environment_set(tr7_scheme_t tsc, tr7_t symbol, tr7_t value, tr7_t env, int create)
 {
    tr7_t h, y;
    int location = 0;
@@ -4362,9 +4362,9 @@ static void new_frame_in_env(tr7_scheme_t tsc)
    tsc->envir = mk_environment(tsc, tsc->envir);
 }
 
-static INLINE void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value)
+static void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value)
 {
-   environment_set(tsc, tsc->envir, variable, value, 1);
+   environment_set(tsc, variable, value, tsc->envir, 1);
 }
 
 static int is_formals_spec_ok(tr7_t formals)
@@ -4404,7 +4404,7 @@ static void predeclare_binding_rec(tr7_scheme_t tsc, tr7_t binding, tr7_t env)
 {
    tr7_t y = binding;
    while (TR7_IS_PAIR(y)) {
-      environment_set(tsc, env, TR7_CAAR(y), TR7_FALSE, 1);
+      environment_set(tsc, TR7_CAAR(y), TR7_FALSE, env, 1);
       y = TR7_CDR(y);
    }
 }
@@ -4525,7 +4525,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    /* record the rule */
    y = mk_transform(tsc, name, ellipsis, literals, rules, tsc->envir);
    if (!TR7_IS_NIL(y))
-      return environment_set(tsc, envir, name, y, 1);
+      return environment_set(tsc, name, y, envir, 1);
 
  error:
    return 0;
@@ -5273,7 +5273,7 @@ static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_goto(tsc, OP_EVAL);
 
    case OP_SET1:               /* set! */
-      if (!environment_set(tsc, tsc->envir, tsc->code, tsc->value, 0))
+      if (!environment_set(tsc, tsc->code, tsc->value, tsc->envir, 0))
          return Error_1(tsc, "set!: unbound variable:", tsc->code);
       return s_return(tsc);
 
@@ -5768,7 +5768,7 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_goto(tsc, OP_EVAL);
 
    case OP_DEF1:               /* define */
-      environment_set(tsc, tsc->envir, tsc->code, tsc->value, 1);
+      new_slot_in_env(tsc, tsc->code, tsc->value);
       return s_return_single(tsc, tsc->code);
 
    case OP_DEFVAL0:            /* define-values */
@@ -7956,7 +7956,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_MACRO1:             /* macro */
       x = mk_macro(tsc, tsc->value);
-      environment_set(tsc, tsc->envir, tsc->code, tsc->value, 1);
+      new_slot_in_env(tsc, tsc->code, tsc->value);
       return s_return_single(tsc, tsc->code);
 
    default:
@@ -8735,7 +8735,7 @@ void scheme_load_string(tr7_scheme_t tsc, const char *cmd)
 
 void scheme_define(tr7_scheme_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
 {
-   environment_set(tsc, envir, symbol, value, 1);
+   environment_set(tsc, symbol, value, envir, 1);
 }
 
 #if !STANDALONE
@@ -8747,9 +8747,8 @@ void scheme_register_foreign_func(tr7_scheme_t tsc, scheme_registerable * sr)
 void scheme_register_foreign_func_list(tr7_scheme_t tsc, scheme_registerable * list, int count)
 {
    int i;
-   for (i = 0; i < count; i++) {
+   for (i = 0; i < count; i++)
       scheme_register_foreign_func(tsc, &list[i]);
-   }
 }
 
 void save_from_C_call(tr7_scheme_t tsc)
