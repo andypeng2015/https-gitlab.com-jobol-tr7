@@ -4367,6 +4367,16 @@ static INLINE void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value
    environment_set(tsc, tsc->envir, variable, value, 1);
 }
 
+static int is_formals_spec_ok(tr7_t formals)
+{
+   while (TR7_IS_PAIR(formals)) {
+      if (!is_symbol(TR7_CAR(formals)))
+         return 0;
+      formals = TR7_CDR(formals);
+   }
+   return TR7_IS_NIL(formals) || is_symbol(formals);
+}
+
 static int is_binding_spec_ok(tr7_t binding, int values)
 {
    tr7_t x, y;
@@ -4380,21 +4390,8 @@ static int is_binding_spec_ok(tr7_t binding, int values)
       if (!TR7_IS_PAIR(y) || !TR7_IS_PAIR(TR7_CDR(y)) || !TR7_IS_NIL(TR7_CDDR(y)))
          return 1;
       y = TR7_CAR(y);
-      if (!values) {
-         if (!is_symbol(y))
-            return 0;
-      }
-      else {
-         if (!TR7_IS_PAIR(y))
-            return 0;
-         do {
-            if (!is_symbol(TR7_CAR(y)))
-               return 0;
-            y = TR7_CDR(y);
-         } while (TR7_IS_PAIR(y));
-         if (!TR7_IS_NIL(y))
-            return 0;
-      }
+      if (!(values ? is_formals_spec_ok(y) : is_symbol(y)))
+         return 0;
       x = TR7_CDR(x);
    }
    if (!TR7_IS_NIL(x))
