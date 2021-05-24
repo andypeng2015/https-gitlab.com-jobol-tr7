@@ -2186,16 +2186,16 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    pred_name = pairs[2]->car;
    field_descs = pairs[2]->cdr;
 
-   if (!is_symbol(type_name))
+   if (!TR7_IS_SYMBOL(type_name))
       goto end;
-   if (!is_symbol(pred_name))
+   if (!TR7_IS_SYMBOL(pred_name))
       goto end;
 
    if (!TR7_IS_PAIR(constructor))
       goto end;
 
    constr_name = TR7_CAR(constructor);
-   if (!is_symbol(constr_name))
+   if (!TR7_IS_SYMBOL(constr_name))
       goto end;
 
    constr_flds = TR7_CDR(constructor);
@@ -2208,7 +2208,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    /* check that constructor arguments are symbols */
    iter = constr_flds;
    idx = field_count;
-   while (idx >= 0 && TR7_IS_PAIR(iter) && is_symbol(TR7_CAR(iter))) {
+   while (idx >= 0 && TR7_IS_PAIR(iter) && TR7_IS_SYMBOL(TR7_CAR(iter))) {
       iter = TR7_CDR(iter);
       idx--;
    }
@@ -2232,7 +2232,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    while (TR7_IS_PAIR(iter)) {
       /* get field name from constructor */
       field_name = TR7_CAR(iter);
-      if (!is_symbol(field_name))
+      if (!TR7_IS_SYMBOL(field_name))
          goto end;
 
       /* prepare next and check unic field name */
@@ -2249,7 +2249,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
       if (cnt == 0 || cnt == 3 || !TR7_IS_NIL(pairs[cnt - 1]->cdr))
          goto end;
       access_name = pairs[0]->car;
-      if (!is_symbol(access_name))
+      if (!TR7_IS_SYMBOL(access_name))
          goto end;
 
       new_slot_in_env(tsc, access_name, mk_closure(tsc, list2(tsc, access_name, cons4(tsc, TR7_FROM_OPER(OP_TYPACC), tid, TR7_FROM_INT(idx), access_name)), tsc->envir));
@@ -2258,7 +2258,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
       /* optionaly creates the modifier */
       if (cnt == 2) {
          modif_name = pairs[1]->car;
-         if (!is_symbol(modif_name))
+         if (!TR7_IS_SYMBOL(modif_name))
             goto end;
          new_slot_in_env(tsc, modif_name, mk_closure(tsc, list2(tsc, modif_name, cons4(tsc, TR7_FROM_OPER(OP_TYPMOD), tid, TR7_FROM_INT(idx), modif_name)), tsc->envir));
          tsc->recent_count = memo_recent_count;
@@ -3916,7 +3916,7 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
          }
       }
    }
-   else if (is_symbol(l)) {
+   else if (TR7_IS_SYMBOL(l)) {
       p = symname(l);
    }
    else if (TR7_IS_OPER(l)) {
@@ -4370,11 +4370,11 @@ static void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value)
 static int is_formals_spec_ok(tr7_t formals)
 {
    while (TR7_IS_PAIR(formals)) {
-      if (!is_symbol(TR7_CAR(formals)))
+      if (!TR7_IS_SYMBOL(TR7_CAR(formals)))
          return 0;
       formals = TR7_CDR(formals);
    }
-   return TR7_IS_NIL(formals) || is_symbol(formals);
+   return TR7_IS_NIL(formals) || TR7_IS_SYMBOL(formals);
 }
 
 static int is_binding_spec_ok(tr7_t binding, int values)
@@ -4390,7 +4390,7 @@ static int is_binding_spec_ok(tr7_t binding, int values)
       if (!TR7_IS_PAIR(y) || !TR7_IS_PAIR(TR7_CDR(y)) || !TR7_IS_NIL(TR7_CDDR(y)))
          return 1;
       y = TR7_CAR(y);
-      if (!(values ? is_formals_spec_ok(y) : is_symbol(y)))
+      if (!(values ? is_formals_spec_ok(y) : TR7_IS_SYMBOL(y)))
          return 0;
       x = TR7_CDR(x);
    }
@@ -4425,7 +4425,7 @@ static enum bind_list_status bind_list(tr7_scheme_t tsc, tr7_t names, tr7_t valu
       names = TR7_CDR(names);
       values = TR7_CDR(values);
    }
-   if (is_symbol(names))
+   if (TR7_IS_SYMBOL(names))
       new_slot_in_env(tsc, names, values);
    else if (!TR7_IS_NIL(names)) /* || !TR7_IS_NIL(values)) */
       return BIND_LIST_BAD;
@@ -4457,7 +4457,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    if (!TR7_IS_PAIR(trfspec))
       goto error;
    name = TR7_CAR(trfspec);
-   if (!is_symbol(name))
+   if (!TR7_IS_SYMBOL(name))
       goto error;
 
    /* enter the syntax-rules */
@@ -4469,7 +4469,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    if (!TR7_IS_NIL(trfspec) || !TR7_IS_PAIR(rules))
       goto error;
    x = TR7_CAR(rules);
-   if (!is_symbol(x) || strcmp(symname(x), "syntax-rules"))     /* TODO: adjust/optimize */
+   if (!TR7_IS_SYMBOL(x) || strcmp(symname(x), "syntax-rules"))     /* TODO: adjust/optimize */
       goto error;
 
    /* get the ellipsis and the literals */
@@ -4477,7 +4477,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    if (!TR7_IS_PAIR(rules))
       goto error;
    ellipsis = TR7_CAR(rules);
-   if (!is_symbol(ellipsis)) {
+   if (!TR7_IS_SYMBOL(ellipsis)) {
       literals = ellipsis;
       ellipsis = tsc->ELLIPSIS;
    }
@@ -4491,7 +4491,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    /* check the literals */
    x = literals;
    while (TR7_IS_PAIR(x)) {
-      if (!is_symbol(TR7_CAR(x)))
+      if (!TR7_IS_SYMBOL(TR7_CAR(x)))
          goto error;
       x = TR7_CDR(x);
    }
@@ -4588,7 +4588,7 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
    tr7_t x, y, i, pat, match;
 
    /* match symbol */
-   if (is_symbol(pattern)) {
+   if (TR7_IS_SYMBOL(pattern)) {
       /* literal ? */
       match = tr7_memq(pattern, trf->literals); /* search in literals */
       if (!TR7_IS_FALSE(match)) /* if found, is a literal */
@@ -4718,7 +4718,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
    tr7_t match, x, y, t, head, tail;
 
    /* transform symbols */
-   if (is_symbol(template)) {
+   if (TR7_IS_SYMBOL(template)) {
       /* literal ? */
       match = tr7_memq(template, trf->literals); /* search in literals */
       if (!TR7_IS_FALSE(match))
@@ -5437,7 +5437,7 @@ case_found:
    case OP_LET0VAL:            /* let-values */
       z = mk_environment(tsc, tsc->envir);
       x = tsc->code;
-      if (op == OP_LET0 && TR7_IS_PAIR(x) && is_symbol(TR7_CAR(x))) {
+      if (op == OP_LET0 && TR7_IS_PAIR(x) && TR7_IS_SYMBOL(TR7_CAR(x))) {
          /* named let, section 4.2.4 */
          s_push(tsc, OP_LET3, TR7_NIL, x, z);
          x = TR7_CDR(x);
@@ -5630,7 +5630,7 @@ next_parameterize:
    case OP_GUARD:
       x = tsc->code;
       if (!TR7_IS_PAIR(x) || !TR7_IS_PAIR(TR7_CDR(x))
-         || !TR7_IS_PAIR(TR7_CAR(x)) || !is_symbol(TR7_CAAR(x))
+         || !TR7_IS_PAIR(TR7_CAR(x)) || !TR7_IS_SYMBOL(TR7_CAAR(x))
          || !TR7_IS_PAIR(TR7_CDAR(x)))
          return Error_1(tsc, "invalid guard:", x);
       s_guard(tsc, TR7_CAR(x));
@@ -5762,7 +5762,7 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->code = cons3(tsc, tsc->LAMBDA, z, x);
          y = TR7_CAR(y);
       }
-      if (!is_symbol(y))
+      if (!TR7_IS_SYMBOL(y))
          return Error_0(tsc, "variable is not a symbol");
       s_save(tsc, OP_DEF1, TR7_NIL, y);
       return s_goto(tsc, OP_EVAL);
@@ -6456,12 +6456,12 @@ static int opexe_symbol(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_SYMBOLP:            /* symbol? */
-      return s_retbool(tsc, is_symbol(TR7_CAR(tsc->args)));
+      return s_retbool(tsc, TR7_IS_SYMBOL(TR7_CAR(tsc->args)));
 
    case OP_SYMBOLEQP:          /* symbol=? */
       x = tsc->args;
       v = TR7_CAR(x);
-      if (is_symbol(v))
+      if (TR7_IS_SYMBOL(v))
          do {
             x = TR7_CDR(x);
             if (TR7_IS_NIL(x))
@@ -7768,7 +7768,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 #endif
       x = tsc->code;
       if (!TR7_IS_PAIR(x)) {
-         if (!is_symbol(x)) {
+         if (!TR7_IS_SYMBOL(x)) {
             return s_return_single(tsc, x);
          }
          /* symbol */
@@ -7779,7 +7779,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       /* pair */
       x = TR7_CAR(x);
-      if (!(is_symbol(x) && environment_get(tsc->envir, x, &y))) {
+      if (!(TR7_IS_SYMBOL(x) && environment_get(tsc->envir, x, &y))) {
          s_save(tsc, OP_E0ARGS, TR7_NIL, tsc->code);
          tsc->code = x;
          return s_goto(tsc, OP_EVAL);
@@ -7949,7 +7949,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->code = cons3(tsc, tsc->LAMBDA, TR7_CDR(x), TR7_CDR(tsc->code));
          x = TR7_CAR(x);
       }
-      if (!is_symbol(x))
+      if (!TR7_IS_SYMBOL(x))
          return Error_0(tsc, "variable is not a symbol");
       s_save(tsc, OP_MACRO1, TR7_NIL, x);
       return s_goto(tsc, OP_EVAL);
@@ -8026,7 +8026,7 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
             return Error_1(tsc, "atom->string: bad base:", TR7_CADR(tsc->args));
          }
          else if (tr7_is_number(x) || TR7_IS_CHAR(x) || TR7_IS_STRING(x)
-                  || is_symbol(x)) {
+                  || TR7_IS_SYMBOL(x)) {
             char *p;
             int len;
             atom2str(tsc, x, (int) pf, &p, &len);
@@ -8271,7 +8271,7 @@ typedef int (*dispatch_func)(tr7_scheme_t , enum scheme_opcodes);
 typedef int (*test_predicate)(tr7_t);
 static int _is_any(tr7_t p) { return 1; }
 static int _is_string(tr7_t p) { return TR7_IS_STRING(p); }
-static int _is_symbol(tr7_t p) { return is_symbol(p); }
+static int _is_symbol(tr7_t p) { return TR7_IS_SYMBOL(p); }
 static int _is_port(tr7_t p) { return TR7_IS_PORT(p); }
 static int _is_environment(tr7_t p) { return TR7_IS_ENVIRONMENT(p); }
 static int _is_pair(tr7_t p) { return TR7_IS_PAIR(p); }

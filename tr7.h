@@ -649,7 +649,7 @@ struct tr7_buffer {
 #define TR7_TO_BYTEVECTOR(t)    TR7_TO_BUFFER(t)
 #define TR7_BYTEVECTOR_VALUE(t) (TR7_TO_BYTEVECTOR(t)->value)
 
-#define     is_symbol(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_SYMBOL)
+#define TR7_IS_SYMBOL(t)         TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_SYMBOL)
 
 /*
 **************************************************************************
