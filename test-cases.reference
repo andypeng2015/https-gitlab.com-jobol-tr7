@@ -1,8 +1,8 @@
-gc...done: 8170 items were recovered (65360).
+gc...done: 7442 items were recovered (59536).
 #\alarm
  => #\alarm
 
-gc...done: 225 items were recovered (1800).
+gc...done: 212 items were recovered (1696).
 
 #\backspace
  => #\backspace

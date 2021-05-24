@@ -253,20 +253,6 @@ struct tr7_scheme {
    tr7_t types;              /* the recorded types */
 
 /* global pointers to special symbols */
-   tr7_t LAMBDA;             /* tr7_t to syntax lambda */
-   tr7_t QUOTE;              /* tr7_t to syntax quote */
-   tr7_t ELSE;               /* tr7_t to symbol else */
-   tr7_t QQUOTE;             /* tr7_t to symbol quasiquote */
-   tr7_t UNQUOTE;            /* tr7_t to symbol unquote */
-   tr7_t UNQUOTESP;          /* tr7_t to symbol unquote-splicing */
-
-   tr7_t FEED_TO;            /* => */
-   tr7_t ELLIPSIS;           /* ... */
-   tr7_t UNDERSCORE;         /* _ */
-   tr7_t ERROR_HOOK;         /* *error-hook* */
-   tr7_t SHARP_HOOK;         /* *sharp-hook* */
-   tr7_t COMPILE_HOOK;       /* *compile-hook* */
-
    tr7_t inport;
    tr7_t outport;
    tr7_t errport;
@@ -286,6 +272,46 @@ struct tr7_scheme {
    void *dump_base;          /* tr7_t to base of allocated dump stack */
    int dump_size;            /* number of frames allocated for dump stack */
 };
+
+/*
+**************************************************************************
+*
+* predefined symbols
+*/
+
+#define STRINGBUF(kind, string) {\
+            .head = TR7_MAKE_HEAD(sizeof(string)-1,kind), \
+            .value = string }
+
+#define PRDFSYM(symbol)  STRINGBUF(TR7_HEAD_KIND_SYMBOL, symbol)
+
+static const struct tr7_buffer predefined_symbols[] = {
+/*  0 */   PRDFSYM("lambda"),
+/*  1 */   PRDFSYM("quote"),
+/*  2 */   PRDFSYM("quasiquote"),
+/*  3 */   PRDFSYM("unquote"),
+/*  4 */   PRDFSYM("unquote-splicing"),
+/*  5 */   PRDFSYM("else"),
+/*  6 */   PRDFSYM("=>"),
+/*  7 */   PRDFSYM("..."),
+/*  8 */   PRDFSYM("_"),
+/*  9 */   PRDFSYM("error-hook"),
+/* 10 */   PRDFSYM("sharp-hook"),
+/* 11 */   PRDFSYM("compile-hook")
+};
+
+#define PS_LAMBDA        TR7_FROM_SYMBOL(&predefined_symbols[0])
+#define PS_QUOTE         TR7_FROM_SYMBOL(&predefined_symbols[1])
+#define PS_QQUOTE        TR7_FROM_SYMBOL(&predefined_symbols[2])
+#define PS_UNQUOTE       TR7_FROM_SYMBOL(&predefined_symbols[3])
+#define PS_UNQUOTESP     TR7_FROM_SYMBOL(&predefined_symbols[4])
+#define PS_ELSE          TR7_FROM_SYMBOL(&predefined_symbols[5])
+#define PS_FEED_TO       TR7_FROM_SYMBOL(&predefined_symbols[6])
+#define PS_ELLIPSIS      TR7_FROM_SYMBOL(&predefined_symbols[7])
+#define PS_UNDERSCORE    TR7_FROM_SYMBOL(&predefined_symbols[8])
+#define PS_ERROR_HOOK    TR7_FROM_SYMBOL(&predefined_symbols[9])
+#define PS_SHARP_HOOK    TR7_FROM_SYMBOL(&predefined_symbols[10])
+#define PS_COMPILE_HOOK  TR7_FROM_SYMBOL(&predefined_symbols[11])
 
 /*
 **************************************************************************
@@ -1886,10 +1912,28 @@ static tr7_t mk_vector(tr7_scheme_t tsc, int len, tr7_t init)
 *
 */
 
-
 static tr7_t oblist_initial_value(tr7_scheme_t tsc, int size)
 {
    return mk_vector(tsc, size, TR7_NIL);  /* probably should be bigger */
+}
+
+static void oblist_add_one_predefined_symbol(tr7_scheme_t tsc, tr7_t symbol)
+{
+   const char *string;
+   int location;
+   tr7_t x;
+
+   string = TR7_SYMBOL_VALUE(symbol);
+   location = hash_fn(string) % vectorlength(tsc->oblist);
+   x = vector_elem(tsc->oblist, location);
+   set_vector_elem(tsc->oblist, location, tr7_cons(tsc, symbol, x));
+}
+
+static void oblist_add_predefined_symbols(tr7_scheme_t tsc)
+{
+   int i = 0, n = sizeof predefined_symbols / sizeof *predefined_symbols;
+   while(i < n)
+      oblist_add_one_predefined_symbol(tsc, TR7_FROM_SYMBOL(&predefined_symbols[i++]));
 }
 
 static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy)
@@ -4023,22 +4067,22 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
             putchars(tsc, satom, latom);
             break;
          }
-         else if (TR7EQ(TR7_CAR(item), tsc->QUOTE)
+         else if (TR7EQ(TR7_CAR(item), PS_QUOTE)
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, "'");
             item = TR7_CADR(item);
          }
-         else if (TR7EQ(TR7_CAR(item), tsc->QQUOTE)
+         else if (TR7EQ(TR7_CAR(item), PS_QQUOTE)
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, "`");
             item = TR7_CADR(item);
          }
-         else if (TR7EQ(TR7_CAR(item), tsc->UNQUOTE)
+         else if (TR7EQ(TR7_CAR(item), PS_UNQUOTE)
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, ",");
             item = TR7_CADR(item);
          }
-         else if (TR7EQ(TR7_CAR(item), tsc->UNQUOTESP)
+         else if (TR7EQ(TR7_CAR(item), PS_UNQUOTESP)
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, ",@");
             item = TR7_CADR(item);
@@ -4479,7 +4523,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    ellipsis = TR7_CAR(rules);
    if (!TR7_IS_SYMBOL(ellipsis)) {
       literals = ellipsis;
-      ellipsis = tsc->ELLIPSIS;
+      ellipsis = PS_ELLIPSIS;
    }
    else {
       rules = TR7_CDR(rules);
@@ -4880,7 +4924,7 @@ static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t code)
    t = TR7_TO_TRANSFORM(transform);
    trf.tsc = tsc;
    trf.ellipsis = t->ellipsis;
-   trf.underscore = tsc->UNDERSCORE;
+   trf.underscore = PS_UNDERSCORE;
    trf.literals = t->literals;
    trf.envir = t->env;
    rules = t->rules;
@@ -5080,10 +5124,10 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
    t = mk_string(tsc, str);
 
 #if USE_ERROR_HOOK
-   if (environment_get(tsc->envir, tsc->ERROR_HOOK, &x)) {
+   if (environment_get(tsc->envir, PS_ERROR_HOOK, &x)) {
       y = TR7_NIL;
       if (!TR7_IS_NIL(a)) {
-         y = tr7_cons(tsc, list2(tsc, tsc->QUOTE, a), y);
+         y = tr7_cons(tsc, list2(tsc, PS_QUOTE, a), y);
       }
       tsc->code = cons3(tsc, x, t, y);
       tsc->op = (int) OP_EVAL;
@@ -5232,7 +5276,7 @@ static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_LAMBDA:             /* lambda */
       /* If the hook is defined, apply it to tsc->code, otherwise
          set tsc->value fall thru */
-      if (environment_get(tsc->envir, tsc->COMPILE_HOOK, &x)) {
+      if (environment_get(tsc->envir, PS_COMPILE_HOOK, &x)) {
          s_save(tsc, OP_LAMBDA1, tsc->args, tsc->code);
          tsc->args = tr7_cons(tsc, tsc->code, TR7_NIL);
          tsc->code = x;
@@ -5317,10 +5361,10 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
          x = tsc->code = TR7_CDAR(tsc->code);
          if (TR7_IS_NIL(x))
             return s_return(tsc);
-         if (TR7EQ(TR7_CAR(x), tsc->FEED_TO)) {
+         if (TR7EQ(TR7_CAR(x), PS_FEED_TO)) {
             if (!TR7_IS_PAIR(TR7_CDR(x)))
                return Error_0(tsc, "syntax error in cond");
-            y = list2(tsc, tsc->QUOTE, tsc->value);
+            y = list2(tsc, PS_QUOTE, tsc->value);
             tsc->code = list2(tsc, TR7_CADR(x), y);
             return s_goto(tsc, OP_EVAL);
          }
@@ -5345,7 +5389,7 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (!TR7_IS_PAIR(y))
             return Error_0(tsc, "case clause is not a list");
          z = TR7_CAR(y);
-         if (TR7EQ(z, tsc->ELSE))
+         if (TR7EQ(z, PS_ELSE))
             goto case_found;
          if (!TR7_IS_PAIR(z))
             return Error_0(tsc, "case clause is not valid");
@@ -5359,14 +5403,14 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 case_found:
       x = TR7_CDR(y);
-      if (!TR7_IS_PAIR(x) || !TR7EQ(TR7_CAR(x), tsc->FEED_TO)) {
+      if (!TR7_IS_PAIR(x) || !TR7EQ(TR7_CAR(x), PS_FEED_TO)) {
          tsc->code = x;
          return s_goto(tsc, OP_BEGIN);
       }
       x = TR7_CDR(x);
       if (!TR7_IS_PAIR(x))
          return Error_0(tsc, "syntax error in case");
-      y = list2(tsc, tsc->QUOTE, tsc->value);
+      y = list2(tsc, PS_QUOTE, tsc->value);
       tsc->code = list2(tsc, TR7_CAR(x), y);
       return s_goto(tsc, OP_EVAL);
 
@@ -5759,7 +5803,7 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
          z = TR7_CDR(y);
          if (!is_formals_spec_ok(z))
             return Error_0(tsc, "invalid def");
-         tsc->code = cons3(tsc, tsc->LAMBDA, z, x);
+         tsc->code = cons3(tsc, PS_LAMBDA, z, x);
          y = TR7_CAR(y);
       }
       if (!TR7_IS_SYMBOL(y))
@@ -7917,7 +7961,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_MKCLOSURE:          /* make-closure */
       x = TR7_CAR(tsc->args);
-      if (TR7EQ(TR7_CAR(x), tsc->LAMBDA))
+      if (TR7EQ(TR7_CAR(x), PS_LAMBDA))
          x = TR7_CDR(x);
       if (TR7_IS_NIL(TR7_CDR(tsc->args)))
          y = tsc->envir;
@@ -7946,7 +7990,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (!TR7_IS_PAIR(x))
          tsc->code = TR7_CADR(tsc->code);
       else {
-         tsc->code = cons3(tsc, tsc->LAMBDA, TR7_CDR(x), TR7_CDR(tsc->code));
+         tsc->code = cons3(tsc, PS_LAMBDA, TR7_CDR(x), TR7_CDR(tsc->code));
          x = TR7_CAR(x);
       }
       if (!TR7_IS_SYMBOL(x))
@@ -8172,7 +8216,7 @@ lparen:
          return s_return_single(tsc, x);
 
       case TOK_SHARP:
-         if (!environment_get(tsc->envir, tsc->SHARP_HOOK, &x))
+         if (!environment_get(tsc->envir, PS_SHARP_HOOK, &x))
             return Error_0(tsc, "undefined sharp expression");
          tsc->code = tr7_cons(tsc, x, TR7_NIL);
          return s_goto(tsc, OP_EVAL);
@@ -8212,19 +8256,19 @@ lparen:
       return s_return_single(tsc, reverse_in_place(tsc->value, tsc->args));
 
    case OP_RDQUOTE:
-      return s_return_single(tsc, list2(tsc, tsc->QUOTE, tsc->value));
+      return s_return_single(tsc, list2(tsc, PS_QUOTE, tsc->value));
 
    case OP_RDQQUOTE:
-      return s_return_single(tsc, list2(tsc, tsc->QQUOTE, tsc->value));
+      return s_return_single(tsc, list2(tsc, PS_QQUOTE, tsc->value));
 
    case OP_RDQQUOTEVEC:
-      return s_return_single(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "vector", 0), list2(tsc, tsc->QQUOTE, tsc->value)));
+      return s_return_single(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "vector", 0), list2(tsc, PS_QQUOTE, tsc->value)));
 
    case OP_RDUNQUOTE:
-      return s_return_single(tsc, list2(tsc, tsc->UNQUOTE, tsc->value));
+      return s_return_single(tsc, list2(tsc, PS_UNQUOTE, tsc->value));
 
    case OP_RDUQTSP:
-      return s_return_single(tsc, list2(tsc, tsc->UNQUOTESP, tsc->value));
+      return s_return_single(tsc, list2(tsc, PS_UNQUOTESP, tsc->value));
 
    case OP_RDVEC:
       tsc->args = tsc->value;
@@ -8235,7 +8279,7 @@ lparen:
       return s_goto(tsc, OP_BYTEVECTOR);
 
    case OP_RDQQUOTEVEC_U8:
-      return s_return_single(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "bytevector", 0), list2(tsc, tsc->QQUOTE, tsc->value)));
+      return s_return_single(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "bytevector", 0), list2(tsc, PS_QQUOTE, tsc->value)));
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -8252,7 +8296,7 @@ static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
       x = TR7_CAR(tsc->args);
       if (TR7_IS_CLOSURE(x) || TR7_IS_MACRO(x))
-         return s_return_single(tsc, tr7_cons(tsc, tsc->LAMBDA, TR7_TO_CLOSURE(x)->code));
+         return s_return_single(tsc, tr7_cons(tsc, PS_LAMBDA, TR7_TO_CLOSURE(x)->code));
       return s_return_false(tsc);
    case OP_CLOSUREP:           /* closure? */
       return s_retbool(tsc, TR7_IS_CLOSURE(TR7_CAR(tsc->args)));
@@ -8531,24 +8575,11 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    /* init global_env */
    tsc->global_env = mk_environment(tsc, TR7_NIL);
    tsc->envir = tsc->global_env;
-   /* init else */
-   tsc->ELSE = x = get_symbol(tsc, "else", 0);
-   new_slot_in_env(tsc, x, TR7_TRUE);    /* should really else be #t ? */
-
+   oblist_add_predefined_symbols(tsc);
    init_opers(tsc);
 
-   /* initialization of global pointers to special symbols */
-   tsc->LAMBDA = get_symbol(tsc, "lambda", 0);
-   tsc->QUOTE = get_symbol(tsc, "quote", 0);
-   tsc->QQUOTE = get_symbol(tsc, "quasiquote", 0);
-   tsc->UNQUOTE = get_symbol(tsc, "unquote", 0);
-   tsc->UNQUOTESP = get_symbol(tsc, "unquote-splicing", 0);
-   tsc->FEED_TO = get_symbol(tsc, "=>", 0);
-   tsc->ELLIPSIS = get_symbol(tsc, "...", 0);
-   tsc->UNDERSCORE = get_symbol(tsc, "_", 0);
-   tsc->ERROR_HOOK = get_symbol(tsc, "*error-hook*", 0);
-   tsc->SHARP_HOOK = get_symbol(tsc, "*sharp-hook*", 0);
-   tsc->COMPILE_HOOK = get_symbol(tsc, "*compile-hook*", 0);
+   /* init else */
+   new_slot_in_env(tsc, PS_ELSE, TR7_TRUE);    /* should really else be #t ? yes evals to true */
 
    tsc->no_recent = 0;           /* init done, record recents */
    return !tsc->no_memory;
