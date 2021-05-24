@@ -5437,7 +5437,7 @@ case_found:
    case OP_LET0VAL:            /* let-values */
       z = mk_environment(tsc, tsc->envir);
       x = tsc->code;
-      if (op == OP_LET0 && is_symbol(TR7_CAR(x))) {
+      if (op == OP_LET0 && TR7_IS_PAIR(x) && is_symbol(TR7_CAR(x))) {
          /* named let, section 4.2.4 */
          s_push(tsc, OP_LET3, TR7_NIL, x, z);
          x = TR7_CDR(x);
