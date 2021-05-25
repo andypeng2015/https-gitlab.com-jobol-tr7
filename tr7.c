@@ -1208,6 +1208,218 @@ int tr7_num_div_floor(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
    }
 }
 
+static tr7_int_t gcd_int(tr7_int_t a, tr7_int_t b)
+{
+   tr7_int_t x;
+
+   if (a < 0)
+      a = -a;
+   if (b < 0)
+      b = -b;
+
+   if (a != b) {
+      if (a < b) {
+         x = b;
+         b = a;
+         a = x;
+      }
+
+      while (b) {
+         x = a % b;
+         a = b;
+         b = x;
+      }
+   }
+   return a;
+}
+
+#if USE_MATH
+static double gcd_double(double a, double b)
+{
+   double x;
+
+   if (a < 0)
+      a = -a;
+   if (b < 0)
+      b = -b;
+
+   if (a != b) {
+      if (a < b) {
+         x = b;
+         b = a;
+         a = x;
+      }
+
+      while (b) {
+         x = fmod(a, b);
+         a = b;
+         b = x;
+      }
+   }
+   return a;
+}
+#endif
+
+/* n := gcd(n, i) */
+void tr7_num_gcd_int(tr7_num_t *n, tr7_int_t i)
+{
+   if (n->is_int)
+      n->value._int = gcd_int(i, n->value._int);
+   else
+      n->value._double = gcd_double((double)i, n->value._double);
+}
+
+/* n := gcd(n, d) */
+void tr7_num_gcd_double(tr7_num_t *n, double d)
+{
+   if (!n->is_int)
+      n->value._double = gcd_double(d, n->value._double);
+   else
+      tr7_num_set_double(n, gcd_double(d, (double)n->value._int));
+}
+
+/* n := gcd(n, t) */
+void tr7_num_gcd(tr7_num_t *n, tr7_t t)
+{
+   switch (TR7_KIND(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      tr7_num_gcd_int(n, TR7_TO_INT(t));
+      break;
+   case TR7_KIND_DOUBLE:
+      tr7_num_gcd_double(n, *TR7_TO_DOUBLE(t));
+      break;
+   default:
+      break;
+   }
+}
+
+static tr7_int_t lcm_int(tr7_int_t a, tr7_int_t b)
+{
+   if (a == 0 || b == 0)
+      return 0;
+
+   if (a < 0)
+      a = -a;
+   if (b < 0)
+      b = -b;
+
+   return (a / gcd_int(a, b)) * b;
+}
+
+static double lcm_double(double a, double b)
+{
+   if (a == 0 || b == 0)
+      return 0;
+
+   if (a < 0)
+      a = -a;
+   if (b < 0)
+      b = -b;
+
+   return (a / gcd_double(a, b)) * b;
+}
+
+/* n := lcm(n, i) */
+void tr7_num_lcm_int(tr7_num_t *n, tr7_int_t i)
+{
+   if (n->is_int)
+      n->value._int = lcm_int(i, n->value._int);
+   else
+      n->value._double = lcm_double((double)i, n->value._double);
+}
+
+/* n := lcm(n, d) */
+void tr7_num_lcm_double(tr7_num_t *n, double d)
+{
+   if (!n->is_int)
+      n->value._double = lcm_double(d, n->value._double);
+   else
+      tr7_num_set_double(n, lcm_double(d, (double)n->value._int));
+}
+
+/* n := lcm(n, t) */
+void tr7_num_lcm(tr7_num_t *n, tr7_t t)
+{
+   switch (TR7_KIND(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      tr7_num_lcm_int(n, TR7_TO_INT(t));
+      break;
+   case TR7_KIND_DOUBLE:
+      tr7_num_lcm_double(n, *TR7_TO_DOUBLE(t));
+      break;
+   default:
+      break;
+   }
+}
+
+static tr7_int_t exsqrt_int(tr7_int_t x, tr7_int_t *pr)
+{
+   tr7_int_t i, i2, r, ii;
+
+   i = 1 + (x >> 1);
+   for (;;) {
+      i2 = i * i;
+      r = x - i2;
+      ii = i << 1;
+      if (0 <= r && r <= ii) {
+         *pr = r;
+         return i;
+      }
+      i = (i2 + x) / ii;
+   }
+}
+
+#if USE_MATH
+static double exsqrt_double(double x, double *pr)
+{
+   double r = floor(sqrt(x));
+   *pr = x - r * r;
+   return r;
+}
+#endif
+
+/* (n, nn) := exact sqrt(i) */
+int tr7_num_exact_sqrt_int(tr7_num_t *n, tr7_num_t *nn, tr7_int_t i)
+{
+   tr7_int_t a, b;
+   if (i < 0)
+      return 0;
+   a = exsqrt_int(i, &b);
+   tr7_num_set_int(n, a);
+   tr7_num_set_int(nn, b);
+   return 1;
+}
+
+/* (n, nn) := exact sqrt(t) */
+int tr7_num_exact_sqrt_double(tr7_num_t *n, tr7_num_t *nn, double d)
+{
+   double a, b;
+   if (d < 0)
+      return 0;
+   a = exsqrt_double(d, &b);
+   tr7_num_set_double(n, a);
+   tr7_num_set_double(nn, b);
+   return 1;
+}
+
+
+/* (n, nn) := exact sqrt(t) */
+int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
+{
+   switch (TR7_KIND(t)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      return tr7_num_exact_sqrt_int(n, nn, TR7_TO_INT(t));
+   case TR7_KIND_DOUBLE:
+      return tr7_num_exact_sqrt_double(n, nn, *TR7_TO_DOUBLE(t));
+   default:
+      return 0;
+   }
+   return 0;
+}
+
 /*
 **************************************************************************
 *
@@ -6092,6 +6304,31 @@ compare:
       }
       return s_return_true(tsc);
 
+   case OP_GCD:              /* gcd */
+      x = tsc->args;
+      if (TR7_IS_NIL(x))
+         return s_return_single(tsc, TR7_FROM_INT(0));
+      tr7_num_set(&n, TR7_CAR(x));
+      for (; !TR7_IS_NIL(x); x = TR7_CDR(x))
+         tr7_num_gcd(&n, TR7_CAR(x));
+      return s_return_single(tsc, tr7_num_get(tsc, &n));
+
+   case OP_LCM:              /* lcm */
+      x = tsc->args;
+      if (TR7_IS_NIL(x))
+         return s_return_single(tsc, TR7_FROM_INT(1));
+      tr7_num_set(&n, TR7_CAR(x));
+      for (; !TR7_IS_NIL(x); x = TR7_CDR(x))
+         tr7_num_lcm(&n, TR7_CAR(x));
+      return s_return_single(tsc, tr7_num_get(tsc, &n));
+
+   case OP_EXACT_SQRT:       /* exact-integer-sqrt */
+      x = tsc->args;
+      if (!tr7_num_exact_sqrt(&n, &nn, TR7_CAR(x)))
+         return Error_0(tsc, "imaginary");
+      x = list2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
+      return s_return_values(tsc, x);
+
    case OP_ABS:              /* abs */
       x = TR7_CAR(tsc->args);
       if (TR7_IS_INT(x)) {
@@ -8526,8 +8763,6 @@ void tr7_config_init_default(tr7_config_t *config)
 
 static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
 {
-   tr7_t x;
-
    /* init sink */
    tsc->malloc = config->malloc;
    tsc->free = config->free;
@@ -9112,8 +9347,8 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_number, "truncate-remainder", 2, 2, TST_INTEGER, OP_TRUNC_REM)
    _OP_DEF(opexe_number, "remainder", 2, 2, TST_INTEGER, OP_REM)
 
-/*   _OP_DEF(opexe_number, "gcd", 1, INF_ARG, TST_INTEGER, OP_GCD) */
-/*   _OP_DEF(opexe_number, "lcm", 1, INF_ARG, TST_INTEGER, OP_LCM) */
+   _OP_DEF(opexe_number, "gcd", 0, INF_ARG, TST_INTEGER, OP_GCD)
+   _OP_DEF(opexe_number, "lcm", 0, INF_ARG, TST_INTEGER, OP_LCM)
 
 /*   _OP_DEF(opexe_number, "numerator", 1, 1, TST_NUMBER, OP_NUMERATOR) */
 /*   _OP_DEF(opexe_number, "denominator", 1, 1, TST_NUMBER, OP_DENOMINATOR) */
@@ -9127,7 +9362,7 @@ int main(int argc, char **argv)
 
    _OP_DEF(opexe_number, "square", 1, 1, TST_NUMBER, OP_SQUARE)
 
-/*   _OP_DEF(opexe_number, "exact-integer-sqrt", 1, 1, TST_NUMBER, OP_EXACT_SQRT) */
+   _OP_DEF(opexe_number, "exact-integer-sqrt", 1, 1, TST_NUMBER, OP_EXACT_SQRT)
 
    _OP_DEF(opexe_number, "expt", 2, 2, TST_NUMBER, OP_EXPT)
 

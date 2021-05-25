@@ -48,25 +48,6 @@
 ; Utilities for math.
 (define (<> n1 n2) (not (= n1 n2)))
 
-(define gcd
-  (lambda a
-    (if (null? a)
-      0
-      (let ((aa (abs (car a)))
-            (bb (abs (cadr a))))
-         (if (= bb 0)
-              aa
-              (gcd bb (remainder aa bb)))))))
-(define lcm
-  (lambda a
-    (if (null? a)
-      1
-      (let ((aa (abs (car a)))
-            (bb (abs (cadr a))))
-         (if (or (= aa 0) (= bb 0))
-             0
-             (abs (* (quotient aa (gcd aa bb)) bb)))))))
-
 (define (string->anyatom str pred)
      (let* ((a (string->atom str)))
        (if (pred a) a

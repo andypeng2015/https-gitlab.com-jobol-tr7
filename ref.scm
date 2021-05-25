@@ -192,13 +192,6 @@ x
           (y x))
        y)
 
-(define (exact-integer-sqrt x)
-   (let try ((i (+ (quotient x 2) 1)))
-      (let* ((i2 (square i)) (r (- x i2)) (ii (+ i i)))
-         (if (<= 0 r ii)
-            (values i r)
-            (try (quotient (+ i2 x) ii))))))
-
 (let again ((i 0))
    (write (exact-integer-sqrt i))
    (newline)
@@ -612,6 +605,12 @@ radix
 (truncate/ -5 -2)
 (truncate/ -5.0 -2)
 
+(gcd 32 -36)
+(gcd)
+(lcm 32 -36)
+(lcm 32.0 -36)
+(lcm)
+
 (floor -4.3)
 (ceiling -4.3)
 (truncate -4.3)
@@ -628,6 +627,10 @@ radix
 
 (square 7)
 (square -1.1)
+
+(exact-integer-sqrt 4)
+(exact-integer-sqrt 5)
+
 
 ;;;; section 6.3 - booleans
 
