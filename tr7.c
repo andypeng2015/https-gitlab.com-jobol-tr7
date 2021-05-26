@@ -291,13 +291,26 @@ static const struct tr7_buffer predefined_symbols[] = {
 /*  2 */   PRDFSYM("quasiquote"),
 /*  3 */   PRDFSYM("unquote"),
 /*  4 */   PRDFSYM("unquote-splicing"),
+
 /*  5 */   PRDFSYM("else"),
 /*  6 */   PRDFSYM("=>"),
+
 /*  7 */   PRDFSYM("..."),
 /*  8 */   PRDFSYM("_"),
-/*  9 */   PRDFSYM("error-hook"),
-/* 10 */   PRDFSYM("sharp-hook"),
-/* 11 */   PRDFSYM("compile-hook")
+
+/*  9 */   PRDFSYM("only"),
+/* 10 */   PRDFSYM("except"),
+/* 11 */   PRDFSYM("prefix"),
+/* 12 */   PRDFSYM("rename"),
+
+/* 13 */   PRDFSYM("library"),
+/* 14 */   PRDFSYM("and"),
+/* 15 */   PRDFSYM("or"),
+/* 16 */   PRDFSYM("not"),
+
+/* 17 */   PRDFSYM("error-hook"),
+/* 18 */   PRDFSYM("sharp-hook"),
+/* 19 */   PRDFSYM("compile-hook")
 };
 
 #define PS_LAMBDA        TR7_FROM_SYMBOL(&predefined_symbols[0])
@@ -305,13 +318,26 @@ static const struct tr7_buffer predefined_symbols[] = {
 #define PS_QQUOTE        TR7_FROM_SYMBOL(&predefined_symbols[2])
 #define PS_UNQUOTE       TR7_FROM_SYMBOL(&predefined_symbols[3])
 #define PS_UNQUOTESP     TR7_FROM_SYMBOL(&predefined_symbols[4])
+
 #define PS_ELSE          TR7_FROM_SYMBOL(&predefined_symbols[5])
 #define PS_FEED_TO       TR7_FROM_SYMBOL(&predefined_symbols[6])
+
 #define PS_ELLIPSIS      TR7_FROM_SYMBOL(&predefined_symbols[7])
 #define PS_UNDERSCORE    TR7_FROM_SYMBOL(&predefined_symbols[8])
-#define PS_ERROR_HOOK    TR7_FROM_SYMBOL(&predefined_symbols[9])
-#define PS_SHARP_HOOK    TR7_FROM_SYMBOL(&predefined_symbols[10])
-#define PS_COMPILE_HOOK  TR7_FROM_SYMBOL(&predefined_symbols[11])
+
+#define PS_ONLY          TR7_FROM_SYMBOL(&predefined_symbols[9])
+#define PS_EXCEPT        TR7_FROM_SYMBOL(&predefined_symbols[10])
+#define PS_PREFIX        TR7_FROM_SYMBOL(&predefined_symbols[11])
+#define PS_RENAME        TR7_FROM_SYMBOL(&predefined_symbols[12])
+
+#define PS_LIBRARY       TR7_FROM_SYMBOL(&predefined_symbols[13])
+#define PS_AND           TR7_FROM_SYMBOL(&predefined_symbols[14])
+#define PS_OR            TR7_FROM_SYMBOL(&predefined_symbols[15])
+#define PS_NOT           TR7_FROM_SYMBOL(&predefined_symbols[16])
+
+#define PS_ERROR_HOOK    TR7_FROM_SYMBOL(&predefined_symbols[17])
+#define PS_SHARP_HOOK    TR7_FROM_SYMBOL(&predefined_symbols[18])
+#define PS_COMPILE_HOOK  TR7_FROM_SYMBOL(&predefined_symbols[19])
 
 /*
 **************************************************************************
