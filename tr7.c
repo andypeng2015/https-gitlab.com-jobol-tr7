@@ -251,6 +251,7 @@ struct tr7_scheme {
    tr7_t global_env;         /* tr7_t to global environment */
    tr7_t c_nest;             /* stack for nested calls from C */
    tr7_t types;              /* the recorded types */
+   tr7_t features;           /* available features */
 
 /* global pointers to special symbols */
    tr7_t inport;
@@ -3245,6 +3246,7 @@ static void gc(tr7_scheme_t tsc)
    tsc->dumpsave = TR7_NIL;
    mark(tsc, tsc->dump);
    mark(tsc, tsc->value);
+   mark(tsc, tsc->features);
    mark(tsc, tsc->inport);
    mark(tsc, tsc->outport);
    mark(tsc, tsc->errport);
@@ -8004,6 +8006,10 @@ static int opexe_load(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int op_features(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, tsc->features);
+}
 
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -8776,6 +8782,24 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+/* ========== Featuring ========== */
+
+static const char *feature_list[] = {
+   "r7rs",
+   "tr7",
+#if USE_MATH
+   "tr7-use-math",
+#endif
+};
+
+static void init_features(tr7_scheme_t tsc)
+{
+   unsigned n = sizeof feature_list / sizeof *feature_list;
+   tsc->features = TR7_NIL;
+   while (n)
+      tsc->features = tr7_cons(tsc, get_symbol(tsc, feature_list[--n], 0), tsc->features);
+}
+
 /* ========== Initialization of internals ========== */
 
 /* initialization of TinyScheme */
@@ -8798,6 +8822,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->sink = TR7_FROM_PAIR(&tsc->_sink);
    tsc->free_cells = 0;
    tsc->no_memory = 0;
+   tsc->features = TR7_NIL;
    tsc->inport = TR7_NIL;
    tsc->outport = TR7_NIL;
    tsc->errport = TR7_NIL;
@@ -8837,6 +8862,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->global_env = mk_environment(tsc, TR7_NIL);
    tsc->envir = tsc->global_env;
    oblist_add_predefined_symbols(tsc);
+   init_features(tsc);
    init_opers(tsc);
 
    /* init else */
@@ -9667,6 +9693,7 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_output, "write-char", 1, 2, TST_CHAR TST_OUTPORT, OP_WRITE_CHAR)
    _OP_DEF(opexe_output, "newline", 0, 1, TST_OUTPORT, OP_NEWLINE)
 /*   _OP_DEF(opexe_output, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, OP_WRITE_STRING) */
+/*   _OP_DEF(opexe_output, "write-u8", 1, 2, TST_NATURAL TST_OUTPORT, OP_WRITE_U8) */
 /*   _OP_DEF(opexe_output, "write-bytevector", 1, 4, TST_BYTEVEC TST_OUTPORT TST_NATURAL, OP_WRITE_BYTEVEC) */
 /*   _OP_DEF(opexe_output, "flush-output-port", 0, 1, TST_OUTPORT, OP_FLUSH_OUTPORT) */
 
@@ -9676,6 +9703,13 @@ int main(int argc, char **argv)
 /*   _OP_DEF(opexe_output, "write-simple", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE_SIMPLE) */
    _OP_DEF(opexe_output, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
 
+/*================= opexe load ====================*/
+   _OP_DEF(opexe_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
+
+/*================= opexe file ====================*/
+//   _OP_DEF(opexe_file, "file-exists?", 1, 1, TST_STRING, OP_FILE_EXISTS_P)
+//   _OP_DEF(opexe_file, "delete-file", 1, 1, TST_STRING, OP_DELETE_FILE)
+
 /*================= opexe process-context ====================*/
    _OP_DEF(opexe_process_context, "command-line", 0, 0, 0, OP_CMDLINE)
    _OP_DEF(opexe_process_context, "exit", 0, 1, TST_NONE, OP_EXIT)
@@ -9683,8 +9717,13 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_process_context, "get-environment-variable", 1, 1, TST_STRING, OP_GETENVVAR)
    _OP_DEF(opexe_process_context, "get-environment-variables", 0, 0, 0, OP_GETENVVARS)
 
-/*================= opexe load ====================*/
-   _OP_DEF(opexe_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
+/*================= opexe time ====================*/
+//   _OP_DEF(opexe_time, "current-second", 0, 0, 0, OP_CURRENT_SECOND)
+//   _OP_DEF(opexe_time, "current-jiffy", 0, 0, 0, OP_CURRENT_JIFFY)
+//   _OP_DEF(opexe_time, "jiffies-per-second", 0, 0, 0, OP_JIFFIES_PER_SECOND)
+
+/*================= opexe feature ====================*/
+   _OP_DEF(op_features, "features", 0, 0, 0, OP_FEATURES)
 
 /*================= opexe 0 ====================*/
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
