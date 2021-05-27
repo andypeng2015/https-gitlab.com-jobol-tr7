@@ -548,8 +548,8 @@ typedef intptr_t tr7_head_t;
 #define TR7_HEAD_SET_IMMUTABLE(h)  ((h) | TR7_MASK_HEAD_IMMUTABLE)
 
 #define TR7_HEAD_FLAGS(h)          ((h) & TR7_MASK_HEAD_FLAGS)
-#define TR7_HEAD_VALUE(h)          ((h) >> TR7_WIDTH_HEAD_FLAGS)
-#define TR7_HEAD_UVALUE(h)         (((uintptr_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
+#define TR7_HEAD_VALUE(h)          (((tr7_int_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
+#define TR7_HEAD_UVALUE(h)         (((tr7_uint_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
 #define TR7_HEAD_SET_VALUE(h,v)    (((v) << TR7_WIDTH_HEAD_FLAGS) | TR7_HEAD_FLAGS(h))
 
 #define TR7_MAKE_HEAD(v,f)         (((v) << TR7_WIDTH_HEAD_FLAGS) | (f))
@@ -638,21 +638,32 @@ struct tr7_buffer {
    char *value;
 };
 
+#define TR7_BUFFER_LENGTH(b)    TR7_HEAD_UVALUE((b)->head)
+#define TR7_BUFFER_VALUE(b)     ((b)->value)
+
 #define TR7_TO_BUFFER(t)        ((tr7_buffer_t)TR7_TO_CELL(t))
-#define TR7_BUFFER_LENGTH(b)    ((tr7_uint_t)TR7_HEAD_UVALUE((b)->head))
+#define TR7_VALUE_BUFFER(t)     TR7_BUFFER_VALUE(TR7_TO_BUFFER(t))
+#define TR7_LENGTH_BUFFER(t)    TR7_BUFFER_LENGTH(TR7_TO_BUFFER(t))
+
+#define TR7_STRING_LENGTH(s)    TR7_BUFFER_LENGTH(s)
+#define TR7_STRING_VALUE(s)     ((s)->value)
 
 #define TR7_IS_STRING(t)        TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_STRING)
 #define TR7_TO_STRING(t)        TR7_TO_BUFFER(t)
-#define TR7_STRING_VALUE(t)     (TR7_TO_STRING(t)->value)
+#define TR7_FROM_STRING(s)      TR7_FROM_CELL(s)
+#define TR7_VALUE_STRING(t)     TR7_STRING_VALUE(TR7_TO_STRING(t))
 
 #define TR7_IS_BYTEVECTOR(t)    TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_BYTEVECTOR)
 #define TR7_TO_BYTEVECTOR(t)    TR7_TO_BUFFER(t)
 #define TR7_BYTEVECTOR_VALUE(t) (TR7_TO_BYTEVECTOR(t)->value)
 
-#define TR7_IS_SYMBOL(t)         TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_SYMBOL)
-#define TR7_TO_SYMBOL(t)         TR7_TO_BUFFER(t)
-#define TR7_SYMBOL_VALUE(t)      (TR7_TO_STRING(t)->value)
-#define TR7_FROM_SYMBOL(p)       TR7_FROM_CELL(p)
+#define TR7_SYMBOL_LENGTH(s)    TR7_BUFFER_LENGTH(s)
+#define TR7_SYMBOL_VALUE(s)     ((s)->value)
+
+#define TR7_IS_SYMBOL(t)        TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_SYMBOL)
+#define TR7_TO_SYMBOL(t)        TR7_TO_BUFFER(t)
+#define TR7_FROM_SYMBOL(s)      TR7_FROM_CELL(s)
+#define TR7_VALUE_SYMBOL(t)     TR7_SYMBOL_VALUE(TR7_TO_SYMBOL(t))
 
 /*
 **************************************************************************

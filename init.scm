@@ -444,41 +444,6 @@
                     (* (quotient *seed* q) r)))
           (if (< *seed* 0) (set! *seed* (+ *seed* m)))
           *seed*))
-;; SRFI-0
-;; COND-EXPAND
-;; Implemented as a macro
-(define *features* '(srfi-0 tinyscheme))
-
-(define-macro (cond-expand . cond-action-list)
-  (cond-expand-runtime cond-action-list))
-
-(define (cond-expand-runtime cond-action-list)
-  (if (null? cond-action-list)
-      #t
-      (if (cond-eval (caar cond-action-list))
-          `(begin ,@(cdar cond-action-list))
-          (cond-expand-runtime (cdr cond-action-list)))))
-
-(define (cond-eval-and cond-list)
-  (foldr (lambda (x y) (and (cond-eval x) (cond-eval y))) #t cond-list))
-
-(define (cond-eval-or cond-list)
-  (foldr (lambda (x y) (or (cond-eval x) (cond-eval y))) #f cond-list))
-
-(define (cond-eval condition)
-  (cond
-    ((symbol? condition)
-       (if (member condition *features*) #t #f))
-    ((eq? condition #t) #t)
-    ((eq? condition #f) #f)
-    (else (case (car condition)
-            ((and) (cond-eval-and (cdr condition)))
-            ((or) (cond-eval-or (cdr condition)))
-            ((not) (if (not (null? (cddr condition)))
-                     (error "cond-expand : 'not' takes 1 argument")
-                     (not (cond-eval (cadr condition)))))
-            (else (error "cond-expand : unknown operator" (car condition)))))))
-
 
 
 (gc-verbose #f)

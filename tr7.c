@@ -2162,7 +2162,7 @@ static void oblist_add_one_predefined_symbol(tr7_scheme_t tsc, tr7_t symbol)
    int location;
    tr7_t x;
 
-   string = TR7_SYMBOL_VALUE(symbol);
+   string = TR7_VALUE_SYMBOL(symbol);
    location = hash_fn(string) % vectorlength(tsc->oblist);
    x = vector_elem(tsc->oblist, location);
    set_vector_elem(tsc->oblist, location, tr7_cons(tsc, symbol, x));
@@ -5225,46 +5225,162 @@ static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t code)
 }
 #undef DEBUG_SYNTAX
 
+/* ========== Management of libraries ======================== */
 
+#define DIR_SEP_CHAR   '/'
+#define PATH_SEP_CHAR  ':'
+#define LIB_SEP_CHAR   DIR_SEP_CHAR
+#define BASENAME_SIZE  200
+#define LIBPATHVAR     "TR7LIB"
 
+/* translate libname to filename ex: (hi guy 1) -> hi/guy/1 */
+static int get_libname(tr7_t libname, char buffer[], int size)
+{
+   char bufint[30];
+   const char *ptr;
+   tr7_t x;
+   int pos = 0;
 
+   do {
+      /* should be a list */
+      if (!TR7_IS_PAIR(libname))
+         return -1; /* invalid libname */
 
+      /* get the car, should be a symbol or a non negative integer */
+      x = TR7_CAR(libname);
+      if (TR7_IS_SYMBOL(x))
+         ptr = TR7_VALUE_SYMBOL(x);
+      else if (TR7_IS_INT(x) && TR7_TO_INT(x) >= 0) {
+         sprintf(bufint, "%lld", (long long)TR7_TO_INT(x));
+         ptr = bufint;
+      }
+      else
+         return -1; /* invalid libname */
 
+      /* append the value found */
+      if (pos) {
+         if (pos < size) buffer[pos] = LIB_SEP_CHAR;
+         pos++;
+      }
+      while(*ptr) {
+         if (pos < size) buffer[pos] = *ptr;
+         pos++;
+         ptr++;
+      }
 
+      /* next of the list */
+      libname = TR7_CDR(libname);
+   } while(!TR7_IS_NIL(libname));
 
+   /* return the length excluding 0 */
+   return pos;
+}
 
+static struct {
+   const char *suffix;
+   int length;
+}
+   suffixes[] = {
+#define LOCEXT(x) { x, (int)(sizeof(x)) }
+      LOCEXT(""),
+      LOCEXT(".scm"),
+      LOCEXT("/init.scm"),
+#undef LOCEXT
+};
 
+/* locate a file based on a dirname of dirlength and a basename of baselength
+ * return the opened file for read or NULL
+ * on success, path holds the filename */
+static FILE *open_search_file_in(
+   const char *dirname, int dirlength,
+   const char *basename, int baselength,
+   char path[], int pathsize)
+{
+   int len, idx;
+   FILE *f;
 
+   /* prepare prefix */
+   len = dirlength + baselength + 1;
+   if (len >= pathsize)
+      return NULL;
+   memcpy(path, dirname, dirlength);
+   path[dirlength] = DIR_SEP_CHAR;
+   memcpy(&path[dirlength + 1], basename, baselength);
+   path[len] = 0;
 
+   /* try suffixes */
+   for (idx = 0 ; idx < (int)(sizeof suffixes / sizeof *suffixes) ; idx++) {
+      if (len + suffixes[idx].length <= pathsize) {
+         memcpy(&path[len], suffixes[idx].suffix, suffixes[idx].length);
+#if 0
+         printf("locate_file_in %s\n", path);
+#endif
+         f = fopen(path, "r");
+         if (f != NULL)
+            return f;
+      }
+   }
+   return 0;
+}
 
+/* locate a file based basename of baselength, current context and envar
+ * return the opened file for read or NULL
+ * on success, path holds the filename */
+static FILE *open_search_file(
+   tr7_scheme_t tsc,
+   const char *basename, int baselength,
+   char path[], int pathsize,
+   const char *envar)
+{
+   int len;
+   FILE *f;
+   const char *envpath;
 
+   /* TODO HERE: check relative to current context */
+   f = NULL;
 
+   /* try the current directory */
+   if (f == NULL)
+      f = open_search_file_in(".", 1, basename, baselength, path, pathsize);
 
+   if (f == NULL && envar && (envpath = getenv(envar))) {
+      /* search in environment path */
+      while(f == NULL && *envpath) {
+         while (*envpath == PATH_SEP_CHAR) envpath++;
+         if (*envpath) {
+            /* get next prefix directory */
+            for(len = 1 ; envpath[len] && envpath[len] != PATH_SEP_CHAR ; len++);
+            f = open_search_file_in(envpath, len, basename, baselength, path, pathsize);
+            envpath = &envpath[len];
+         }
+      }
+   }
+   return f;
+}
 
+/* check import in the current environment the library of libname */
+static int import_library(tr7_scheme_t tsc, tr7_t libname, int checkonly)
+{
+   char filename[PATH_MAX + 1];
+   char basename[BASENAME_SIZE + 1];
+   int sts;
+   FILE *file;
 
+   /* TODO check loaded libraries here */
 
+   sts = get_libname(libname, basename, (int)sizeof basename);
+   if (sts <= 0 || sts > BASENAME_SIZE)
+      return -1; /* invalid libanme */
 
+   file = open_search_file(tsc, basename, sts, filename, (int)sizeof filename, LIBPATHVAR);
+   if (file == NULL)
+      return 0;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+   /* TODO: process load-library */
+   sts = checkonly != 0;
+   fclose(file);
+   return sts;
+}
 
 /* ========== Evaluation Cycle: handlign exceptions ========== */
 
@@ -5822,7 +5938,7 @@ let_start:
 
    case OP_BEGIN:              /* begin */
       if (!TR7_IS_PAIR(tsc->code))
-         return s_return_single(tsc, tsc->code);
+         return s_return(tsc);
       if (!TR7_IS_NIL(TR7_CDR(tsc->code)))
          s_save(tsc, OP_BEGIN, TR7_NIL, TR7_CDR(tsc->code));
       tsc->code = TR7_CAR(tsc->code);
@@ -7956,7 +8072,7 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_GETENVVAR:   /* get-environment-variable */
       /* TODO: avoid copy and make immutable */
-      str = getenv(TR7_STRING_VALUE(TR7_CAR(tsc->args)));
+      str = getenv(TR7_VALUE_STRING(TR7_CAR(tsc->args)));
       if (str == NULL)
          x = TR7_FALSE;
       else
@@ -8006,9 +8122,89 @@ static int opexe_load(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+/* implement 'features' */
 static int op_features(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return s_return_single(tsc, tsc->features);
+}
+
+/* implement evaluation of feature requirement for 'cond-expand' */
+static int eval_feature_requirement(tr7_scheme_t tsc, tr7_t featreq)
+{
+   tr7_t kw, args;
+   int sts;
+
+   /* if symbol, check in features list */
+   if (TR7_IS_SYMBOL(featreq))
+      return tr7_memq_pair(featreq, tsc->features) != 0;
+
+   /* otherwise, should be a list */
+   if (!TR7_IS_PAIR(featreq))
+      return -1;
+ 
+   /* get keyword and arg list */
+   kw = TR7_CAR(featreq);
+   args = TR7_CDR(featreq);
+
+   /* evaluation of (not fr) */
+   if (kw == PS_NOT) {
+      if (!TR7_IS_PAIR(args))
+         return -1;
+      sts = eval_feature_requirement(tsc, TR7_CAR(args));
+      return sts < 0 ? sts : !sts;
+   }
+
+   /* evaluation of (and fr...) */
+   if (kw == PS_AND) {
+      sts = 1;
+      while(sts == 1 && !TR7_IS_NIL(args)) {
+         sts = eval_feature_requirement(tsc, TR7_CAR(args));
+         args = TR7_CDR(args);
+      }
+      return sts;
+   }
+
+   /* evaluation of (or fr...) */
+   if (kw == PS_OR) {
+      sts = 0;
+      while(sts == 0 && !TR7_IS_NIL(args)) {
+         sts = eval_feature_requirement(tsc, TR7_CAR(args));
+         args = TR7_CDR(args);
+      }
+      return sts;
+   }
+
+   /* evaluation of (library ln) */
+   if (kw == PS_LIBRARY) {
+      if (TR7_IS_PAIR(args))
+         return import_library(tsc, TR7_CAR(args), 1);
+   }
+
+   return -1;
+}
+
+/* implement 'cond-expand' */
+static int op_cond_expand(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z;
+   int sts;
+
+   for (x = tsc->code; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
+      y = TR7_CAR(x);
+      if (!TR7_IS_PAIR(x))
+         return Error_1(tsc, "invalid expand clause", y);
+
+      z = TR7_CAR(y);
+      sts = z == PS_ELSE ? 1 : eval_feature_requirement(tsc, z);
+      if (sts < 0)
+         return Error_1(tsc, "invalid feature requirement", z);
+      if (sts > 0) {
+         tsc->code = TR7_CDR(y);
+         return s_goto(tsc, OP_BEGIN);
+      }
+   }
+   return s_return(tsc);
+   
 }
 
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -9286,7 +9482,7 @@ int main(int argc, char **argv)
    _SY_DEF(opexe_derived, "unless", 0, 0, 0, OP_UNLESS0)
    _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_UNLESS1)
 
-/*   _SY_DEF(opexe_derived, "cond-expand", 0, 0, 0, OP_COND_EXPAND) */
+   _SY_DEF(op_cond_expand, "cond-expand", 0, 0, 0, OP_COND_EXPAND)
 
    _SY_DEF(opexe_derived, "let", 0, 0, 0, OP_LET0)
    _SY_DEF(opexe_derived, "letrec", 0, 0, 0, OP_LET0REC)
