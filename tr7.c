@@ -8105,21 +8105,15 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
-static int opexe_load(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* implement 'load' */
+static int op_load(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   switch (op) {
-   case OP_LOAD:               /* load */
-      if (!file_push(tsc, strvalue(TR7_CAR(tsc->args))))
-         return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
-      if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
-         tsc->envir = TR7_CADR(tsc->args); /* TODO: else (interaction-environment) */
-      tsc->args = mk_integer(tsc, tsc->file_i);
-      return s_goto(tsc, OP_T0LVL);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
+   if (!file_push(tsc, strvalue(TR7_CAR(tsc->args))))
+      return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
+   if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
+      tsc->envir = TR7_CADR(tsc->args); /* TODO: else (interaction-environment) */
+   tsc->args = mk_integer(tsc, tsc->file_i);
+   return s_goto(tsc, OP_T0LVL);
 }
 
 /* implement 'features' */
@@ -9900,7 +9894,7 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_output, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
 
 /*================= opexe load ====================*/
-   _OP_DEF(opexe_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
+   _OP_DEF(op_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
 
 /*================= opexe file ====================*/
 //   _OP_DEF(opexe_file, "file-exists?", 1, 1, TST_STRING, OP_FILE_EXISTS_P)
