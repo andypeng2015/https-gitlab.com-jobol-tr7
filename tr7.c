@@ -1,12 +1,12 @@
-#ifndef _XX_DEF
 /*
 **************************************************************************
 * T R 7    0 . 0 1
 *
 * tiny R7RS-small scheme interpreter
 *
-* far successor of tinyscheme itself successor of minischeme
+* Far successor of tinyscheme itself successor of minischeme
 */
+#ifndef _XX_DEF
 
 #ifndef STANDALONE              /* If used as standalone interpreter */
 #define STANDALONE 1
@@ -3583,9 +3583,8 @@ static int inchar(tr7_scheme_t tsc)
    port *pt;
 
    pt = portof(tsc->inport);
-   if (pt->kind & port_saw_EOF) {
+   if (pt->kind & port_saw_EOF)
       return EOF;
-   }
    c = basic_inchar(pt);
    if (c == EOF && TR7EQ(tsc->inport, tsc->loadport)) {
       /* Instead, set port_saw_EOF */
@@ -3600,17 +3599,11 @@ static int inchar(tr7_scheme_t tsc)
 
 static int basic_inchar(port * pt)
 {
-   if (pt->kind & port_file) {
+   if (pt->kind & port_file)
       return fgetc(pt->rep.stdio.file);
-   }
-   else {
-      if (*pt->rep.string.curr == 0 || pt->rep.string.curr == pt->rep.string.past_the_end) {
-         return EOF;
-      }
-      else {
-         return *pt->rep.string.curr++;
-      }
-   }
+   if (*pt->rep.string.curr == 0 || pt->rep.string.curr == pt->rep.string.past_the_end)
+      return EOF;
+   return *pt->rep.string.curr++;
 }
 
 /* back character to input buffer */
@@ -3634,6 +3627,7 @@ static int putchars_port(tr7_scheme_t tsc, const char *s, int len, port *pt)
 {
    if (pt->kind & port_file)
       return len == (int)fwrite(s, 1, len, pt->rep.stdio.file);
+   /* TODO: optimize below using memcpy(s) */
    for (; len; len--) {
       if (pt->rep.string.curr == pt->rep.string.past_the_end) {
          if (!(pt->kind & port_srfi6) || !port_rep_realloc_scratch(tsc, pt))
