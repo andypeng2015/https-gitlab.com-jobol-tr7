@@ -8096,7 +8096,6 @@ static int op_load(tr7_scheme_t tsc, enum scheme_opcodes op)
       return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       tsc->envir = TR7_CADR(tsc->args); /* TODO: else (interaction-environment) */
-   tsc->args = mk_integer(tsc, tsc->file_i);
    return s_goto(tsc, OP_T0LVL);
 }
 
@@ -8113,7 +8112,6 @@ static int op_include(tr7_scheme_t tsc, enum scheme_opcodes op)
    if (!file_push(tsc, strvalue(y)))
       return Error_1(tsc, "unable to open", y);
    tsc->foldcase = op == OP_INCLUDE_CI;
-   tsc->args = mk_integer(tsc, tsc->file_i);
    return s_goto(tsc, OP_T0LVL);
 }
 
@@ -9212,7 +9210,6 @@ void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
 #endif
 
    tsc->inport = tsc->loadport;
-   tsc->args = mk_integer(tsc, tsc->file_i);
    Eval_Cycle(tsc, OP_T0LVL);
    typeflag(tsc->loadport) = TR7_HEAD_KIND_NONE;
    if (tsc->retcode == 0) {
@@ -9234,7 +9231,6 @@ void scheme_load_string(tr7_scheme_t tsc, const char *cmd)
    tsc->interactive_repl = 0;
 
    tsc->inport = tsc->loadport;
-   tsc->args = mk_integer(tsc, tsc->file_i);
    Eval_Cycle(tsc, OP_T0LVL);
    typeflag(tsc->loadport) = TR7_HEAD_KIND_NONE;
    if (tsc->retcode == 0) {
