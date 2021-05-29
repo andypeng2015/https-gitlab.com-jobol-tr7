@@ -257,12 +257,18 @@ struct tr7_scheme {
    tr7_t outport;
    tr7_t errport;
    tr7_t save_inport;
-   tr7_t loadport;
 
-   port load_stack[MAXFIL];  /* Stack of open files for port -1 (LOADing) */
-   int nesting_stack[MAXFIL];
-   int foldcase_stack[MAXFIL];
-   int file_i;
+   tr7_t loadport;
+   port *loadpt;
+   tr7_t loadenv;
+   tr7_uint_t loadflags;
+#define LOADF_SHOW_PROMPT        1
+#define LOADF_SHOW_EVAL          2
+#define LOADF_SHOW_RESULT        4
+#define LOADF_SHOW_LOAD          8
+#define LOADF_FOLDCASE          16
+#define LOADF_NESTING           32
+#define LOADF_INTERACTIVE (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
    int nesting;
 
    char strbuff[STRBUFFSIZE];
@@ -2609,39 +2615,44 @@ static void port_rep_close(tr7_scheme_t tsc, port *pt, int flag)
    }
 }
 
-static port *port_rep_for_file(tr7_scheme_t tsc, FILE * f, unsigned prop, const char *fn, int closeit)
+static port *port_rep_for_file(tr7_scheme_t tsc, FILE * f, unsigned prop, const char *fn)
 {
    port *pt;
+   char *mode;
 
+   if (f == NULL) {
+      switch (prop) {
+      case port_input | port_output: mode = "a+"; break; /* TODO: not portable linux != BSD */
+      case port_output: mode = "w"; break;
+      default: mode = "r"; break;
+      }
+      f = fopen(fn, mode);
+      if (f == NULL)
+         return NULL;
+      prop |= port_closeit;
+   }
    pt = (port *) tsc->malloc(sizeof *pt);
    if (pt != NULL) {
-      pt->kind = port_file | prop | (closeit ? port_closeit : 0);
+      pt->kind = port_file | prop;
       pt->rep.stdio.file = f;
       pt->rep.stdio.filename = fn == NULL ? NULL :  store_buffer(tsc, fn, strlen(fn), 0);
 #if SHOW_ERROR_LINE
-      pt->curr_line = 0;
+      pt->curr_line = 1;
 #endif
    }
+   else if (prop & port_closeit)
+      fclose(f);
    return pt;
 }
 
 static port *port_rep_from_file(tr7_scheme_t tsc, FILE * f, int prop)
 {
-   return port_rep_for_file(tsc, f, prop, NULL, 0);
+   return port_rep_for_file(tsc, f, prop, NULL);
 }
 
 static port *port_rep_from_filename(tr7_scheme_t tsc, const char *fn, int prop)
 {
-   FILE *f;
-   char *rw;
-
-   switch (prop) {
-   case port_input | port_output: rw = "a+"; break; /* TODO: not portable linux != BSD */
-   case port_output: rw = "w"; break;
-   default: rw = "r"; break;
-   }
-   f = fopen(fn, rw);
-   return f == NULL ? NULL : port_rep_for_file(tsc, f, prop, fn, 1);
+   return port_rep_for_file(tsc, NULL, prop, fn);
 }
 
 static port *port_rep_from_string(tr7_scheme_t tsc, char *start, char *past_the_end, int prop)
@@ -2651,11 +2662,11 @@ static port *port_rep_from_string(tr7_scheme_t tsc, char *start, char *past_the_
    if (pt)  {
       pt->kind = port_string | prop;
 #if SHOW_ERROR_LINE
-      pt->curr_line = 0;
+      pt->curr_line = 1;
 #endif
       pt->rep.string.start = start;
       pt->rep.string.curr = start;
-      pt->rep.string.past_the_end = past_the_end;
+      pt->rep.string.past_the_end = past_the_end ? past_the_end : start + strlen(start);
    }
    return pt;
 }
@@ -2676,7 +2687,7 @@ static port *port_rep_from_scratch(tr7_scheme_t tsc)
          start[OUTSTR_BLOCK_SIZE - 1] = '\0';
          pt->kind = port_string | port_output | port_srfi6;
 #if SHOW_ERROR_LINE
-         pt->curr_line = 0;
+         pt->curr_line = 1;
 #endif
          pt->rep.string.start = start;
          pt->rep.string.curr = start;
@@ -2759,6 +2770,11 @@ static tr7_t port_from_file(tr7_scheme_t tsc, FILE * f, int prop)
    return mk_port_cond(tsc, port_rep_from_file(tsc, f, prop));
 }
 
+static tr7_t port_for_file(tr7_scheme_t tsc, FILE * f, const char *fn, int prop)
+{
+   return mk_port_cond(tsc, port_rep_for_file(tsc, f, prop, fn));
+}
+
 static tr7_t port_from_string(tr7_scheme_t tsc, char *start, char *past_the_end, int prop)
 {
    return mk_port_cond(tsc, port_rep_from_string(tsc, start, past_the_end, prop));
@@ -2775,46 +2791,61 @@ static tr7_t port_from_scratch(tr7_scheme_t tsc)
 * Routines for Reading
 */
 
-static int file_push(tr7_scheme_t tsc, const char *fname)
+static void load_set(tr7_scheme_t tsc, tr7_t port, tr7_uint_t loadflags, tr7_t loadenv)
 {
-   FILE *fin = NULL;
+   tsc->loadenv = loadenv;
+   tsc->loadport = port;
+   tsc->loadpt = TR7_IS_PORT(port) ? portof(port) : NULL;
+   tsc->nesting = (int)(loadflags / LOADF_NESTING);
+   tsc->foldcase = (loadflags & LOADF_FOLDCASE) != 0;
+   tsc->loadflags = loadflags;
+}
 
-   if (tsc->file_i == MAXFIL - 1)
-      return 0;
-   fin = fopen(fname, "r");
-   if (fin == 0)
-      return 0;
-   tsc->file_i++;
-   tsc->load_stack[tsc->file_i].kind = port_file | port_input | port_closeit;
-   tsc->load_stack[tsc->file_i].rep.stdio.file = fin;
-   tsc->nesting_stack[tsc->file_i] = 0;
-   tsc->foldcase_stack[tsc->file_i] = tsc->foldcase;
-   portof(tsc->loadport) = tsc->load_stack + tsc->file_i;
-
-#if SHOW_ERROR_LINE
-   tsc->load_stack[tsc->file_i].curr_line = 0;
-#endif
-   if (fname)
-      tsc->load_stack[tsc->file_i].rep.stdio.filename = store_buffer(tsc, fname, strlen(fname), 0);
+static int load_enter(tr7_scheme_t tsc, tr7_t port, tr7_uint_t loadflags)
+{
+   tr7_uint_t x = (tsc->nesting  * LOADF_NESTING) | tsc->loadflags | (tsc->foldcase ? LOADF_FOLDCASE : 0);
+   tr7_t e = cons3(tsc, tsc->loadport, TR7_FROM_UINT(x), tsc->loadenv);
+   load_set(tsc, port, loadflags % LOADF_NESTING, e);
    return 1;
 }
 
-static void file_pop(tr7_scheme_t tsc)
+static int load_leave(tr7_scheme_t tsc)
 {
-   if (tsc->file_i != 0) {
-      tsc->foldcase = tsc->foldcase_stack[tsc->file_i];
-      tsc->nesting = tsc->nesting_stack[tsc->file_i];
-      port_close(tsc, tsc->loadport, port_input);
-      tsc->file_i--;
-      portof(tsc->loadport) = tsc->load_stack + tsc->file_i;
-   }
+   tr7_int_t loadflags;
+   tr7_t p1, p2;
+
+   p1 = tsc->loadenv;
+   if (!TR7_IS_PAIR(p1))
+      return 0;
+   p2 = TR7_CDR(p1);
+   if (!TR7_IS_PAIR(p2))
+      return 0;
+
+   loadflags = TR7_TO_UINT(TR7_CAR(p2));
+   load_set(tsc, TR7_CAR(p1), loadflags, TR7_CDR(p2));
+   return 1;
 }
 
-static int file_interactive(tr7_scheme_t tsc)
+static int load_enter_for_file(tr7_scheme_t tsc, FILE * f, const char *fn, tr7_uint_t loadflags)
 {
-   return tsc->file_i == 0
-       && tsc->load_stack[0].rep.stdio.file == stdin
-       && (portof(tsc->inport)->kind & port_file);
+   tr7_t p = port_for_file(tsc, f, fn, port_input);
+   return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
+}
+
+static int load_enter_filename(tr7_scheme_t tsc, const char *fn, tr7_uint_t loadflags)
+{
+   return load_enter_for_file(tsc, NULL, fn, loadflags);
+}
+
+static int load_enter_file(tr7_scheme_t tsc, FILE * f, tr7_uint_t loadflags)
+{
+   return load_enter_for_file(tsc, f, NULL, loadflags);
+}
+
+static int load_enter_string(tr7_scheme_t tsc, char *start, char *past_the_end, tr7_uint_t loadflags)
+{
+   tr7_t p = port_from_string(tsc, start, past_the_end, port_input);
+   return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
 }
 
 static int basic_inchar(port * pt)
@@ -3378,6 +3409,7 @@ static void gc(tr7_scheme_t tsc)
    mark(tsc, tsc->errport);
    mark(tsc, tsc->save_inport);
    mark(tsc, tsc->loadport);
+   mark(tsc, tsc->loadenv);
 
    /* Mark recent objects the interpreter doesn't know about yet. */
    for (i = tsc->recent_count ; i ;)
@@ -3822,19 +3854,19 @@ static tr7_t read_sharp_const(tr7_scheme_t tsc)
 /* skip white characters */
 static INLINE int skipspace(tr7_scheme_t tsc)
 {
-   int c = 0, curr_line = 0;
+   int c = 0, nlf = 0;
 
    do {
       c = inchar(tsc);
 #if SHOW_ERROR_LINE
       if (c == '\n')
-         curr_line++;
+         nlf++;
 #endif
    } while (isspace(c));
 
 /* record it */
 #if SHOW_ERROR_LINE
-   tsc->load_stack[tsc->file_i].curr_line += curr_line;
+   tsc->loadpt->curr_line += nlf;
 #endif
 
    if (c != EOF) {
@@ -3883,7 +3915,7 @@ static int skip_directive(tr7_scheme_t tsc)
       c = inchar(tsc);
 #if SHOW_ERROR_LINE
    if (c == '\n')
-      tsc->load_stack[tsc->file_i].curr_line++;
+      tsc->loadpt->curr_line++;
 #endif
 
    return c;
@@ -3921,7 +3953,7 @@ static int skip_block_comment(tr7_scheme_t tsc)
          state = 0;
 #if SHOW_ERROR_LINE
          if (c == '\n')
-            tsc->load_stack[tsc->file_i].curr_line++;
+            tsc->loadpt->curr_line++;
 #endif
       }
    }
@@ -3956,7 +3988,7 @@ static int token(tr7_scheme_t tsc)
 
 #if SHOW_ERROR_LINE
       if (c == '\n')
-         tsc->load_stack[tsc->file_i].curr_line++;
+         tsc->loadpt->curr_line++;
 #endif
       return c == EOF ? TOK_EOF : token(tsc);
    case '"':
@@ -5452,19 +5484,14 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
    char sbuf[STRBUFFSIZE];
 
    /* make sure error is not in REPL */
-   if (tsc->load_stack[tsc->file_i].kind & port_file && tsc->load_stack[tsc->file_i].rep.stdio.file != stdin) {
-      int ln = tsc->load_stack[tsc->file_i].curr_line;
-      const char *fname = tsc->load_stack[tsc->file_i].rep.stdio.filename;
+   if (tsc->loadpt != NULL) {
+      int ln = tsc->loadpt->curr_line;
+      const char *fname = tsc->loadpt->kind & port_file ? tsc->loadpt->rep.stdio.filename : NULL;
 
-      /* should never happen */
-      if (!fname)
-         fname = "<unknown>";
-
-      /* we started from 0 */
-      ln++;
-      snprintf(sbuf, STRBUFFSIZE, "(%s : %i) %s", fname, ln, s);
-
-      str = (const char *) sbuf;
+      if (fname) {
+         snprintf(sbuf, STRBUFFSIZE, "(%s : %i) %s", fname, ln, s);
+         str = (const char *) sbuf;
+      }
    }
 #endif
    t = mk_string(tsc, str);
@@ -7827,7 +7854,7 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
             prop = port_input | port_output;
             break;
          }
-         p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), strvalue(TR7_CAR(tsc->args)) + strlength(TR7_CAR(tsc->args)), prop);
+         p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), NULL, prop);
          return s_return_single(tsc, p);
       }
    case OP_OPEN_OUTSTRING:     /* open-output-string */  {
@@ -7835,7 +7862,7 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (TR7_IS_NIL(TR7_CAR(tsc->args)))
             p = port_from_scratch(tsc);
          else
-            p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), strvalue(TR7_CAR(tsc->args)) + strlength(TR7_CAR(tsc->args)), port_output);
+            p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), NULL, port_output);
          return s_return_single(tsc, p);
       }
    case OP_GET_OUTSTRING:      /* get-output-string */  {
@@ -8052,7 +8079,7 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'load' */
 static int op_load(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   if (!file_push(tsc, strvalue(TR7_CAR(tsc->args))))
+   if (!load_enter_filename(tsc, strvalue(TR7_CAR(tsc->args)), 0))
       return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       tsc->envir = TR7_CADR(tsc->args); /* TODO: else (interaction-environment) */
@@ -8067,9 +8094,9 @@ static int op_include(tr7_scheme_t tsc, enum scheme_opcodes op)
    x = TR7_CDR(x);
    if (!TR7_IS_NIL(x))
       s_save(tsc, op, x, TR7_NIL);
-   if (file_interactive(tsc))
+   if (tsc->loadflags & LOADF_SHOW_LOAD)
       fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", strvalue(y));
-   if (!file_push(tsc, strvalue(y)))
+   if (!load_enter_filename(tsc, strvalue(y), 0))
       return Error_1(tsc, "unable to open", y);
    tsc->foldcase = op == OP_INCLUDE_CI;
    return s_goto(tsc, OP_T0LVL);
@@ -8167,20 +8194,16 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
    switch (op) {
    case OP_T0LVL:              /* top level */
       /* If we reached the end of file, this loop is done. */
-      if (portof(tsc->loadport)->kind & port_saw_EOF) {
-         if (tsc->file_i == 0) {
-            tsc->args = TR7_NIL;
-            return s_goto(tsc, OP_QUIT);
-         }
-         else {
-            file_pop(tsc);
+      if (tsc->loadpt && (tsc->loadpt->kind & port_saw_EOF)) {
+         if (load_leave(tsc))
             return s_return(tsc);
-         }
+         tsc->args = TR7_NIL;
+         return s_goto(tsc, OP_QUIT);
          /* NOTREACHED */
       }
 
       /* If interactive, be nice to user. */
-      if (file_interactive(tsc)) {
+      if (tsc->loadflags & LOADF_SHOW_PROMPT) {
          tsc->envir = tsc->global_env;
          tsc->dump = TR7_NIL;
          tsc->dumpsave = TR7_NIL;
@@ -8200,6 +8223,8 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_T1LVL:              /* top level */
       tsc->code = tsc->value;
       tsc->inport = tsc->save_inport;
+      if (tsc->loadflags & LOADF_SHOW_EVAL)
+         print_item(tsc, tsc->code);
       return s_goto(tsc, OP_EVAL);
 
    case OP_READ_INTERNAL:      /* internal read */
@@ -8212,10 +8237,9 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       /* OP_VALUEPRINT is always pushed, because when changing from
          non-interactive to interactive mode, it needs to be
          already on the stack */
-      if (tsc->tracing) {
+      if (tsc->tracing)
          putstr(tsc, "\nGives: ");
-      }
-      if (file_interactive(tsc)) {
+      if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
          tsc->print_flag = 1;
          print_item(tsc, tsc->value);
       }
@@ -8590,7 +8614,7 @@ lparen:
             return s_return_single(tsc, TR7_NIL);
          if (tsc->tok == TOK_DOT)
             return Error_0(tsc, "syntax error: illegal dot expression");
-         tsc->nesting_stack[tsc->file_i]++;
+         tsc->nesting++;
          s_save(tsc, OP_RDLIST, TR7_NIL, TR7_NIL);
          return s_goto(tsc, OP_RDSEXPR);
 
@@ -8656,7 +8680,7 @@ lparen:
          if (tsc->tok == TOK_EOF)
             return s_return_single(tsc, TR7_EOF);
          if (tsc->tok == TOK_RPAREN) {
-            tsc->nesting_stack[tsc->file_i]--;
+            tsc->nesting--;
             return s_return_single(tsc, reverse_in_place(TR7_NIL, tsc->args));
          }
          if (tsc->tok == TOK_DOT) {
@@ -8670,7 +8694,7 @@ lparen:
    case OP_RDDOT:
       if (token(tsc) != TOK_RPAREN)
          return Error_0(tsc, "syntax error: illegal dot expression");
-      tsc->nesting_stack[tsc->file_i]--;
+      tsc->nesting--;
       return s_return_single(tsc, reverse_in_place(tsc->value, tsc->args));
 
    case OP_RDQUOTE:
@@ -8977,6 +9001,8 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->errport = TR7_NIL;
    tsc->save_inport = TR7_NIL;
    tsc->loadport = TR7_NIL;
+   tsc->loadenv = TR7_NIL;
+   tsc->loadpt = NULL;
    tsc->global_env = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->envir = TR7_NIL;
@@ -8986,6 +9012,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->oblist = TR7_NIL;
    tsc->c_nest = TR7_NIL;
    tsc->nesting = 0;
+   tsc->loadflags = 0;
 
    if (alloc_cellseg(tsc, NSEGMENT_INITIAL) != NSEGMENT_INITIAL) {
       tsc->no_memory = 1;
@@ -9024,10 +9051,6 @@ void scheme_deinit(tr7_scheme_t tsc)
 {
    int i;
 
-#if SHOW_ERROR_LINE
-   char *fname;
-#endif
-
    tsc->oblist = TR7_NIL;
    tsc->global_env = TR7_NIL;
    tsc->types = TR7_NIL;
@@ -9048,19 +9071,13 @@ void scheme_deinit(tr7_scheme_t tsc)
    if (TR7_IS_PORT(tsc->loadport))
       TR7_HEAD(tsc->loadport) = TR7_HEAD_KIND_NONE;
    tsc->loadport = TR7_NIL;
+   tsc->loadenv = TR7_NIL;
+   tsc->loadpt = NULL;
    tsc->gc_verbose = 0;
    gc(tsc);
 
    for (i = 0; i < tsc->segment_count; i++)
       tsc->free(tsc->segments[i]);
-
-   for (i = 0; i <= tsc->file_i; i++) {
-      if (tsc->load_stack[i].kind & port_file) {
-         fname = tsc->load_stack[i].rep.stdio.filename;
-         if (fname)
-            tsc->free(fname);
-      }
-   }
 }
 
 static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
@@ -9143,46 +9160,24 @@ void scheme_load_file(tr7_scheme_t tsc, FILE * fin)
 
 void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
 {
+   load_enter_for_file(tsc, fin, filename, fin == stdin ? LOADF_INTERACTIVE : 0);
+
    tsc->dump = TR7_NIL;
    tsc->envir = tsc->global_env;
-   tsc->file_i = 0;
-   tsc->load_stack[0].kind = port_input | port_file;
-   tsc->load_stack[0].rep.stdio.file = fin;
-   tsc->loadport = mk_port(tsc, tsc->load_stack);
    tsc->retcode = 0;
-   if (fin == stdin) {
-   }
-
-#if SHOW_ERROR_LINE
-   tsc->load_stack[0].curr_line = 0;
-#endif
-   if (fin != stdin && filename)
-      tsc->load_stack[0].rep.stdio.filename = store_buffer(tsc, filename, strlen(filename), 0);
-   else
-      tsc->load_stack[0].rep.stdio.filename = NULL;
-
-   tsc->inport = tsc->loadport;
    Eval_Cycle(tsc, OP_T0LVL);
-   TR7_HEAD(tsc->loadport) = TR7_HEAD_KIND_NONE;
    if (tsc->retcode == 0)
       tsc->retcode = tsc->nesting != 0;
 }
 
 void scheme_load_string(tr7_scheme_t tsc, const char *cmd)
 {
+   load_enter_string(tsc, (char*)cmd, NULL, 0);
+
    tsc->dump = TR7_NIL;
    tsc->envir = tsc->global_env;
-   tsc->file_i = 0;
-   tsc->load_stack[0].kind = port_input | port_string;
-   tsc->load_stack[0].rep.string.start = (char *) cmd;   /* This func respects const */
-   tsc->load_stack[0].rep.string.past_the_end = (char *) cmd + strlen(cmd);
-   tsc->load_stack[0].rep.string.curr = (char *) cmd;
-   tsc->loadport = mk_port(tsc, tsc->load_stack);
    tsc->retcode = 0;
-
-   tsc->inport = tsc->loadport;
    Eval_Cycle(tsc, OP_T0LVL);
-   TR7_HEAD(tsc->loadport) = TR7_HEAD_KIND_NONE;
    if (tsc->retcode == 0)
       tsc->retcode = tsc->nesting != 0;
 }
@@ -9240,23 +9235,29 @@ void restore_from_C_call(tr7_scheme_t tsc)
 /* "func" and "args" are assumed to be already eval'ed. */
 tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args)
 {
+   tr7_uint_t old_loadflags = tsc->loadflags;
+   tsc->loadflags = 0;
    save_from_C_call(tsc);
    tsc->envir = tsc->global_env;
    tsc->args = args;
    tsc->code = func;
    tsc->retcode = 0;
    Eval_Cycle(tsc, OP_APPLY);
+   tsc->loadflags = old_loadflags;
    restore_from_C_call(tsc);
    return tsc->value;
 }
 
 tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj)
 {
+   tr7_uint_t old_loadflags = tsc->loadflags;
+   tsc->loadflags = 0;
    save_from_C_call(tsc);
    tsc->args = TR7_NIL;
    tsc->code = obj;
    tsc->retcode = 0;
    Eval_Cycle(tsc, OP_EVAL);
+   tsc->loadflags = old_loadflags;
    restore_from_C_call(tsc);
    return tsc->value;
 }
