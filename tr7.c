@@ -7964,19 +7964,12 @@ static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
    case OP_READ:
-      if (!TR7_IS_PAIR(tsc->args)) {
-         return s_goto(tsc, OP_READ_INTERNAL);
+      if (TR7_IS_PAIR(tsc->args) && !TR7EQ(TR7_CAR(tsc->args), tsc->inport)) {
+         x = tsc->inport;
+         tsc->inport = TR7_CAR(tsc->args);
+         x = tr7_cons(tsc, x, TR7_NIL);
+         s_save(tsc, OP_SET_INPORT, x, TR7_NIL);
       }
-      if (!tr7_is_inport(TR7_CAR(tsc->args))) {
-         return Error_1(tsc, "read: not an input port:", TR7_CAR(tsc->args));
-      }
-      if (TR7EQ(TR7_CAR(tsc->args), tsc->inport)) {
-         return s_goto(tsc, OP_READ_INTERNAL);
-      }
-      x = tsc->inport;
-      tsc->inport = TR7_CAR(tsc->args);
-      x = tr7_cons(tsc, x, TR7_NIL);
-      s_save(tsc, OP_SET_INPORT, x, TR7_NIL);
       return s_goto(tsc, OP_READ_INTERNAL);
 
    default:
