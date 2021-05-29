@@ -5622,7 +5622,7 @@ static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t c
 
 static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y;
+   tr7_t x;
 
    switch (op) {
 
@@ -5676,22 +5676,6 @@ static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (!environment_set(tsc, tsc->code, tsc->value, tsc->envir, 0))
          return Error_1(tsc, "set!: unbound variable:", tsc->code);
       return s_return(tsc);
-
-   case OP_INCLUDE:     /* include */
-   case OP_INCLUDE_CI:  /* include-ci */
-      x = tsc->args;
-      y = TR7_CAR(x);
-      x = TR7_CDR(x);
-      if (!TR7_IS_NIL(x))
-         s_save(tsc, op, x, TR7_NIL);
-      if (file_interactive(tsc)) {
-         fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", strvalue(y));
-      }
-      if (!file_push(tsc, strvalue(y)))
-         return Error_1(tsc, "unable to open", y);
-      tsc->foldcase = op == OP_INCLUDE_CI;
-      tsc->args = mk_integer(tsc, tsc->file_i);
-      return s_goto(tsc, OP_T0LVL);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -8116,6 +8100,23 @@ static int op_load(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_goto(tsc, OP_T0LVL);
 }
 
+/* implement 'include' and 'include-ci' */
+static int op_include(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = tsc->args;
+   tr7_t y = TR7_CAR(x);
+   x = TR7_CDR(x);
+   if (!TR7_IS_NIL(x))
+      s_save(tsc, op, x, TR7_NIL);
+   if (file_interactive(tsc))
+      fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", strvalue(y));
+   if (!file_push(tsc, strvalue(y)))
+      return Error_1(tsc, "unable to open", y);
+   tsc->foldcase = op == OP_INCLUDE_CI;
+   tsc->args = mk_integer(tsc, tsc->file_i);
+   return s_goto(tsc, OP_T0LVL);
+}
+
 /* implement 'features' */
 static int op_features(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -9456,8 +9457,8 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_primitive, 0, 0, 0, 0, OP_IF1)
    _SY_DEF(opexe_primitive, "set!", 0, 0, 0, OP_SET0)
    _OP_DEF(opexe_primitive, 0, 0, 0, 0, OP_SET1)
-   _OP_DEF(opexe_primitive, "include", 1, INF_ARG, TST_STRING, OP_INCLUDE)
-   _OP_DEF(opexe_primitive, "include-ci", 1, INF_ARG, TST_STRING, OP_INCLUDE_CI)
+   _OP_DEF(op_include, "include", 1, INF_ARG, TST_STRING, OP_INCLUDE)
+   _OP_DEF(op_include, "include-ci", 1, INF_ARG, TST_STRING, OP_INCLUDE_CI)
 
 /*================= opexe derived (4.2) ====================*/
 
