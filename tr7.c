@@ -2759,7 +2759,7 @@ static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a)
 
 static tr7_t mk_port_cond(tr7_scheme_t tsc, port * pt)
 {
-   return pt ? mk_port(tsc, pt) : TR7_NIL;
+   return pt ? mk_port(tsc, pt) : TR7_FALSE;
 }
 
 static tr7_t port_from_filename(tr7_scheme_t tsc, const char *fn, int prop)
@@ -7841,25 +7841,14 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
             break;
          }
          p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), strvalue(TR7_CAR(tsc->args)) + strlength(TR7_CAR(tsc->args)), prop);
-         if (TR7_IS_NIL(p)) {
-            return s_return_false(tsc);
-         }
          return s_return_single(tsc, p);
       }
    case OP_OPEN_OUTSTRING:     /* open-output-string */  {
          tr7_t p;
-         if (TR7_IS_NIL(TR7_CAR(tsc->args))) {
+         if (TR7_IS_NIL(TR7_CAR(tsc->args)))
             p = port_from_scratch(tsc);
-            if (TR7_IS_NIL(p)) {
-               return s_return_false(tsc);
-            }
-         }
-         else {
+         else
             p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), strvalue(TR7_CAR(tsc->args)) + strlength(TR7_CAR(tsc->args)), port_output);
-            if (TR7_IS_NIL(p)) {
-               return s_return_false(tsc);
-            }
-         }
          return s_return_single(tsc, p);
       }
    case OP_GET_OUTSTRING:      /* get-output-string */  {
@@ -7902,9 +7891,6 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
             break;
          }
          p = port_from_filename(tsc, strvalue(TR7_CAR(tsc->args)), prop);
-         if (TR7_IS_NIL(p)) {
-            return s_return_false(tsc);
-         }
          return s_return_single(tsc, p);
       }
 
