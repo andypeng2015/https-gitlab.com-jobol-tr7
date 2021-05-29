@@ -172,7 +172,7 @@ typedef tr7_pair_t tr7_t;
 #define TR7_TAG_PTR          000 /* value identifying pointers */
 
 #define TR7_IS_PTR(t)        ((TR72I(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
-#define TR7_IS_PTR_KIND(t,k) TR7_IS_KIND(t,k)
+#define TR7_IS_PTR_KIND(t,k) (TR7_IS_KIND(t,k) && ((k) || (t)))
 #define TR7_TO_PTR(t,k)      ((void*)((k) ? TR7_VALUE_EQ(t) : TR72I(t)))
 #define TR7_AS_PTR(t,k)      (TR7_KIND(t) == (k) ? TR7_TO_PTR(t,k) : NULL)
 #define TR7_FROM_PTR(p,k)    TR7_MAKE_EQ(p,k)
