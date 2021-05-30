@@ -3138,20 +3138,36 @@ static INLINE void ok_to_freely_gc(tr7_scheme_t tsc)
 static int setmarked(tr7_scheme_t tsc, tr7_cell_t c, int count)
 {
    struct memseg *ms;
-   int i;
-   int j;
+   int low, up, iseg;
+   int i, n;
 
-   i = tsc->segment_count;
-   while (i > 0) {
-      ms = tsc->segments[--i];
-      if (ms->cells <= c && c < &ms->cells[ms->count]) {
+   low = 0;
+   up = tsc->segment_count;
+   while (low < up) {
+      iseg = (low + up) >> 1;
+      ms = tsc->segments[iseg];
+      if (ms->cells > c)
+         up = iseg;
+      else if (c >= &ms->cells[ms->count])
+         low = iseg + 1;
+      else {
          i = (int) (c - ms->cells);
          if (ms->marked[i >> 5] & (((uint32_t) 1) << (i & 31)))
             return 1;
-         j = i + count;
-         while (i < j) {        /* TODO: improve me */
-            ms->marked[i >> 5] |= ((uint32_t) 1) << (i & 31);
-            i++;
+         n = 32 - (i & 31);
+         if (n >= count)
+            ms->marked[i >> 5] |= ((((uint32_t) 1) << count) - 1) << (i & 31);
+         else {
+            ms->marked[i >> 5] |= ((((uint32_t) 1) << n) - 1) << (i & 31);
+            i += n;
+            count -= n;
+            while(count >= 32) {
+               ms->marked[i >> 5] = -1;
+               i += 32;
+               count -= 32;
+            }
+            if (count)
+               ms->marked[i >> 5] |= ((((uint32_t) 1) << count) - 1);
          }
          return 0;
       }
@@ -3174,7 +3190,7 @@ static void mark(tr7_scheme_t tsc, tr7_t o)
    tr7_t a;
    tr7_t t;
    tr7_t x;
-   int i;
+   int extend, exmark;
 
    a = o;
    t = TR7_NIL;
@@ -3232,11 +3248,11 @@ mark_cell:
    case TR7_HEAD_KIND_SYMBOL:
    case TR7_HEAD_KIND_FOREIGN:
    case TR7_HEAD_KIND_PORT:
-      i = 1;
+      extend = 1;
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_CONTINUATION:
-      i = 1;
+      extend = 1;
       goto mark_cell_items;
 
    case TR7_HEAD_KIND_CLOSURE:
@@ -3244,45 +3260,47 @@ mark_cell:
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_ENVIRONMENT:
    case TR7_HEAD_KIND_PARAMETER:
-      i = 2;
+      extend = 2;
       goto mark_cell_items;
 
    case TR7_HEAD_KIND_GUARD:
-      i = 3;
+      extend = 3;
       goto mark_cell_items;
 
    case TR7_HEAD_KIND_STACK:
    case TR7_HEAD_KIND_TRANSFORM:
-      i = 4;
+      extend = 4;
       goto mark_cell_items;
 
    case TR7_HEAD_KIND_VECTOR:
-      i = cellvectorlength(c);
+      extend = cellvectorlength(c);
       goto mark_cell_items;
 
    case TR7_HEAD_KIND_RECORD:
-      i = cellrecordlength(c);
+      extend = cellrecordlength(c);
       goto mark_cell_items;
    }
 
 mark_cell_next:
-   setmarked(tsc, ((tr7_cell_t) c) + 1, i);
+   setmarked(tsc, ((tr7_cell_t) c) + 1, extend);
    goto mark_next;
 
 mark_cell_items:
-   setmarked(tsc, ((tr7_cell_t) c) + 1, i);
-   if (--i > TR7_MAX_HEAD_MARKIDX) {
+   setmarked(tsc, ((tr7_cell_t) c) + 1, extend);
+   exmark = extend;
+   if (exmark > TR7_MAX_HEAD_MARKIDX + 1) {
       /* too much items, be recursive */
-      mark(tsc, ((tr7_vector_t)c)->items[i]);
-      while (i)
-         mark(tsc, ((tr7_vector_t)c)->items[--i]);
+      do {
+         mark(tsc, ((tr7_vector_t)c)->items[--exmark]);
+      } while (exmark);
       goto mark_next;
    }
 
    /* backtrack algo E */
-   TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), i);
-   x = ((tr7_vector_t)c)->items[i];
-   ((tr7_vector_t)c)->items[i] = t;
+   exmark--;
+   TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), exmark);
+   x = ((tr7_vector_t)c)->items[exmark];
+   ((tr7_vector_t)c)->items[exmark] = t;
    t = a;
    a = x;
    goto mark_a;
@@ -3314,14 +3332,14 @@ mark_next:                    /* up.  Undo the link switching from steps E4 and 
    }
 
    c = TR7_TO_CELL(t);
-   i = TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(c));
-   x = ((tr7_vector_t)c)->items[i];
-   ((tr7_vector_t)c)->items[i] = a;
-   if (i > 0) {
-      i--;
-      TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), i);
-      a = ((tr7_vector_t)c)->items[i];
-      ((tr7_vector_t)c)->items[i] = x;
+   exmark = TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(c));
+   x = ((tr7_vector_t)c)->items[exmark];
+   ((tr7_vector_t)c)->items[exmark] = a;
+   if (exmark > 0) {
+      exmark--;
+      TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), exmark);
+      a = ((tr7_vector_t)c)->items[exmark];
+      ((tr7_vector_t)c)->items[exmark] = x;
       goto mark_a;
    }
 
@@ -3386,8 +3404,7 @@ static void gc(tr7_scheme_t tsc)
    tsc->free_cells = 0;
    /* free-list is kept sorted by address so as to maintain consecutive
       ranges, if possible, for use with vectors. Here we scan the cells
-      (which are also kept sorted by address) downwards to build the
-      free-list in sorted order.
+      (which are also kept sorted by address) to build the free-list.
     */
    i = tsc->segment_count;
    while (i > 0) {
