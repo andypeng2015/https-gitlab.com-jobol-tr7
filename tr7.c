@@ -9338,7 +9338,6 @@ int main(int argc, char **argv)
    setlinebuf(stdout);
    setlinebuf(stderr);
    tr7_set_standard_ports(&tsc);
-   argv++;
    if (access(file_name, 0) != 0) {
       char *p = getenv("TR7INIT");
       if (p != 0) {
@@ -9346,48 +9345,39 @@ int main(int argc, char **argv)
       }
    }
    do {
-      if (strcmp(file_name, "-") == 0) {
+      argv++;
+      if (strcmp(file_name, "-") == 0)
          fin = stdin;
-      }
-      else if (strcmp(file_name, "-1") == 0 || strcmp(file_name, "-c") == 0) {
+      else if (strcmp(file_name, "-1") != 0 && strcmp(file_name, "-c") != 0)
+         fin = fopen(file_name, "r");
+      else {
          isfile = file_name[1] == '1';
          tr7_set_argv(argv);
-         file_name = *argv++;
-         if (strcmp(file_name, "-") == 0) {
+         file_name = *argv;
+         while (*++argv);
+         if (strcmp(file_name, "-") == 0)
             fin = stdin;
-         }
-         else if (isfile) {
+         else if (isfile)
             fin = fopen(file_name, "r");
-         }
-         while (*argv) argv++;
       }
-      else {
-         fin = fopen(file_name, "r");
-      }
-      if (isfile && fin == 0) {
+      if (isfile && fin == 0)
          fprintf(stderr, "Could not open file %s\n", file_name);
-      }
       else {
-         if (isfile) {
+         if (isfile)
             scheme_load_named_file(&tsc, fin, file_name);
-         }
-         else {
+         else
             scheme_load_string(&tsc, file_name);
-         }
          if (!isfile || fin != stdin) {
-            if (tsc.retcode != 0) {
+            if (tsc.retcode != 0)
                fprintf(stderr, "Errors encountered reading %s\n", file_name);
-            }
-            if (isfile) {
+            if (isfile)
                fclose(fin);
-            }
          }
       }
-      file_name = *argv++;
+      file_name = *argv;
    } while (file_name != 0);
-   if (argc == 1) {
+   if (argc == 1)
       scheme_load_named_file(&tsc, stdin, 0);
-   }
    retcode = tsc.retcode;
    scheme_deinit(&tsc);
 
