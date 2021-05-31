@@ -7977,26 +7977,21 @@ static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_WRITE_CHAR:         /* write-char */
       tsc->print_flag = (op == OP_WRITE);
       x = tsc->args;
+      y = tsc->outport;
       z = TR7_CDR(x);
-      if (!TR7_IS_PAIR(z) || (z = TR7_CAR(z), y = tsc->outport, TR7EQ(z, y))) {
-         print_item(tsc, TR7_CAR(x));
-      }
-      else {
-         tsc->outport = z;
-         print_item(tsc, TR7_CAR(x));
-         tsc->outport = y;
-      }
+      if (TR7_IS_PAIR(z))
+         tsc->outport = TR7_CAR(z);
+      print_item(tsc, TR7_CAR(x));
+      tsc->outport = y;
       return s_return_true(tsc);
 
    case OP_NEWLINE:            /* newline */
-      if (TR7_IS_PAIR(tsc->args)) {
-         if (!TR7EQ(TR7_CAR(tsc->args), tsc->outport)) {
-            x = tr7_cons(tsc, tsc->outport, TR7_NIL);
-            s_save(tsc, OP_SET_OUTPORT, x, TR7_NIL);
-            tsc->outport = TR7_CAR(tsc->args);
-         }
-      }
+      y = tsc->outport;
+      x = tsc->args;
+      if (TR7_IS_PAIR(x))
+         tsc->outport = TR7_CAR(x);
       putstr(tsc, "\n");
+      tsc->outport = y;
       return s_return_true(tsc);
 
    default:
