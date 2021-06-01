@@ -173,14 +173,14 @@ enum scheme_port_kind {
 
 typedef struct port {
    unsigned char kind;
+#if SHOW_ERROR_LINE
+   int curr_line;
+#endif
    union {
       struct {
          FILE *file;
          char *filename;
          int closeit;
-#if SHOW_ERROR_LINE
-         int curr_line;
-#endif
       } stdio;
       struct {
          char *start;
@@ -2603,12 +2603,6 @@ static void port_rep_close(tr7_scheme_t tsc, port *pt, int flag)
    pt->kind &= ~flag;
    if ((pt->kind & (port_input | port_output)) == 0) {
       if (pt->kind & port_file) {
-
-#if SHOW_ERROR_LINE
-         /* Cleanup is here so (close-*-port) functions could work too */
-         pt->rep.stdio.curr_line = 0;
-#endif
-
          if (pt->rep.stdio.filename)
             tsc->free(pt->rep.stdio.filename);
 
@@ -2629,7 +2623,7 @@ static port *port_rep_for_file(tr7_scheme_t tsc, FILE * f, int prop, const char 
       pt->rep.stdio.filename = fn == NULL ? NULL :  store_buffer(tsc, fn, strlen(fn), 0);
       pt->rep.stdio.closeit = closeit;
 #if SHOW_ERROR_LINE
-      pt->rep.stdio.curr_line = 0;
+      pt->curr_line = 0;
 #endif
    }
    return pt;
@@ -2658,13 +2652,15 @@ static port *port_rep_from_string(tr7_scheme_t tsc, char *start, char *past_the_
 {
    port *pt;
    pt = (port *) tsc->malloc(sizeof(port));
-   if (pt == 0) {
-      return 0;
+   if (pt)  {
+      pt->kind = port_string | prop;
+#if SHOW_ERROR_LINE
+      pt->curr_line = 0;
+#endif
+      pt->rep.string.start = start;
+      pt->rep.string.curr = start;
+      pt->rep.string.past_the_end = past_the_end;
    }
-   pt->kind = port_string | prop;
-   pt->rep.string.start = start;
-   pt->rep.string.curr = start;
-   pt->rep.string.past_the_end = past_the_end;
    return pt;
 }
 
@@ -2673,19 +2669,24 @@ static port *port_rep_from_scratch(tr7_scheme_t tsc)
    port *pt;
    char *start;
    pt = (port *) tsc->malloc(sizeof(port));
-   if (pt == 0) {
-      return 0;
+   if (pt) {
+      start = tsc->malloc(OUTSTR_BLOCK_SIZE);
+      if (!start) {
+         tsc->free(pt);
+         pt = 0;
+      }
+      else {
+         memset(start, ' ', OUTSTR_BLOCK_SIZE - 1);
+         start[OUTSTR_BLOCK_SIZE - 1] = '\0';
+         pt->kind = port_string | port_output | port_srfi6;
+#if SHOW_ERROR_LINE
+         pt->curr_line = 0;
+#endif
+         pt->rep.string.start = start;
+         pt->rep.string.curr = start;
+         pt->rep.string.past_the_end = start + OUTSTR_BLOCK_SIZE - 1;
+      }
    }
-   start = tsc->malloc(OUTSTR_BLOCK_SIZE);
-   if (start == 0) {
-      return 0;
-   }
-   memset(start, ' ', OUTSTR_BLOCK_SIZE - 1);
-   start[OUTSTR_BLOCK_SIZE - 1] = '\0';
-   pt->kind = port_string | port_output | port_srfi6;
-   pt->rep.string.start = start;
-   pt->rep.string.curr = start;
-   pt->rep.string.past_the_end = start + OUTSTR_BLOCK_SIZE - 1;
    return pt;
 }
 
@@ -2798,7 +2799,7 @@ static int file_push(tr7_scheme_t tsc, const char *fname)
    portof(tsc->loadport) = tsc->load_stack + tsc->file_i;
 
 #if SHOW_ERROR_LINE
-   tsc->load_stack[tsc->file_i].rep.stdio.curr_line = 0;
+   tsc->load_stack[tsc->file_i].curr_line = 0;
 #endif
    if (fname)
       tsc->load_stack[tsc->file_i].rep.stdio.filename = store_buffer(tsc, fname, strlen(fname), 0);
@@ -3846,8 +3847,7 @@ static INLINE int skipspace(tr7_scheme_t tsc)
 
 /* record it */
 #if SHOW_ERROR_LINE
-   if (tsc->load_stack[tsc->file_i].kind & port_file)
-      tsc->load_stack[tsc->file_i].rep.stdio.curr_line += curr_line;
+   tsc->load_stack[tsc->file_i].curr_line += curr_line;
 #endif
 
    if (c != EOF) {
@@ -3895,8 +3895,8 @@ static int skip_directive(tr7_scheme_t tsc)
    while (c != '\n' && c != EOF)
       c = inchar(tsc);
 #if SHOW_ERROR_LINE
-   if (c == '\n' && tsc->load_stack[tsc->file_i].kind & port_file)
-      tsc->load_stack[tsc->file_i].rep.stdio.curr_line++;
+   if (c == '\n')
+      tsc->load_stack[tsc->file_i].curr_line++;
 #endif
 
    return c;
@@ -3933,8 +3933,8 @@ static int skip_block_comment(tr7_scheme_t tsc)
       else {
          state = 0;
 #if SHOW_ERROR_LINE
-         if (c == '\n' && tsc->load_stack[tsc->file_i].kind & port_file)
-            tsc->load_stack[tsc->file_i].rep.stdio.curr_line++;
+         if (c == '\n')
+            tsc->load_stack[tsc->file_i].curr_line++;
 #endif
       }
    }
@@ -3968,8 +3968,8 @@ static int token(tr7_scheme_t tsc)
       while ((c = inchar(tsc)) != '\n' && c != EOF);
 
 #if SHOW_ERROR_LINE
-      if (c == '\n' && tsc->load_stack[tsc->file_i].kind & port_file)
-         tsc->load_stack[tsc->file_i].rep.stdio.curr_line++;
+      if (c == '\n')
+         tsc->load_stack[tsc->file_i].curr_line++;
 #endif
       return c == EOF ? TOK_EOF : token(tsc);
    case '"':
@@ -5466,7 +5466,7 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
 
    /* make sure error is not in REPL */
    if (tsc->load_stack[tsc->file_i].kind & port_file && tsc->load_stack[tsc->file_i].rep.stdio.file != stdin) {
-      int ln = tsc->load_stack[tsc->file_i].rep.stdio.curr_line;
+      int ln = tsc->load_stack[tsc->file_i].curr_line;
       const char *fname = tsc->load_stack[tsc->file_i].rep.stdio.filename;
 
       /* should never happen */
@@ -9172,7 +9172,7 @@ void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
    }
 
 #if SHOW_ERROR_LINE
-   tsc->load_stack[0].rep.stdio.curr_line = 0;
+   tsc->load_stack[0].curr_line = 0;
 #endif
    if (fin != stdin && filename)
       tsc->load_stack[0].rep.stdio.filename = store_buffer(tsc, filename, strlen(filename), 0);
