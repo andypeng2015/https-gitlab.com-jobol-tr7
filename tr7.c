@@ -2579,18 +2579,18 @@ static tr7_t mk_transform(tr7_scheme_t tsc, tr7_t name, tr7_t ellipsis, tr7_t li
 
 /*
 **************************************************************************
-*
+* TODO change that
 */
 
 int is_immutable(tr7_t t)
 {
-   return TR7_IS_CELL(t) && TR7_HEAD_IS_IMMUTABLE(typeflag(t));
+   return TR7_IS_CELL(t) && TR7_HEAD_IS_IMMUTABLE(TR7_HEAD(t));
 }
 
 void setimmutable(tr7_t t)
 {
    if (TR7_IS_CELL(t))
-      typeflag(t) = TR7_HEAD_SET_IMMUTABLE(typeflag(t));
+      TR7_HEAD(t) = TR7_HEAD_SET_IMMUTABLE(TR7_HEAD(t));
 }
 
 /*
@@ -9055,18 +9055,15 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->args = TR7_NIL;
    tsc->isvalues = 0;
    tsc->value = TR7_NIL;
-   if (TR7_IS_PORT(tsc->inport)) {
-      typeflag(tsc->inport) = TR7_HEAD_KIND_NONE;
-   }
+   if (TR7_IS_PORT(tsc->inport))
+      TR7_HEAD(tsc->inport) = TR7_HEAD_KIND_NONE;
    tsc->inport = TR7_NIL;
    tsc->outport = TR7_NIL;
-   if (TR7_IS_PORT(tsc->save_inport)) {
-      typeflag(tsc->save_inport) = TR7_HEAD_KIND_NONE;
-   }
+   if (TR7_IS_PORT(tsc->save_inport))
+      TR7_HEAD(tsc->save_inport) = TR7_HEAD_KIND_NONE;
    tsc->save_inport = TR7_NIL;
-   if (TR7_IS_PORT(tsc->loadport)) {
-      typeflag(tsc->loadport) = TR7_HEAD_KIND_NONE;
-   }
+   if (TR7_IS_PORT(tsc->loadport))
+      TR7_HEAD(tsc->loadport) = TR7_HEAD_KIND_NONE;
    tsc->loadport = TR7_NIL;
    tsc->gc_verbose = 0;
    gc(tsc);
@@ -9184,7 +9181,7 @@ void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
 
    tsc->inport = tsc->loadport;
    Eval_Cycle(tsc, OP_T0LVL);
-   typeflag(tsc->loadport) = TR7_HEAD_KIND_NONE;
+   TR7_HEAD(tsc->loadport) = TR7_HEAD_KIND_NONE;
    if (tsc->retcode == 0)
       tsc->retcode = tsc->nesting != 0;
 }
@@ -9204,7 +9201,7 @@ void scheme_load_string(tr7_scheme_t tsc, const char *cmd)
 
    tsc->inport = tsc->loadport;
    Eval_Cycle(tsc, OP_T0LVL);
-   typeflag(tsc->loadport) = TR7_HEAD_KIND_NONE;
+   TR7_HEAD(tsc->loadport) = TR7_HEAD_KIND_NONE;
    if (tsc->retcode == 0)
       tsc->retcode = tsc->nesting != 0;
 }

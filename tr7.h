@@ -624,6 +624,7 @@ union tr7_cell {
 #define TR7_IS_CELL_KIND(t,k) \
             (TR7_IS_CELL(t) && (TR7_CELL_IS_KIND(TR7_TO_CELL(t), (k))))
 
+#define TR7_HEAD(t)       TR7_CELL_HEAD(TR7_TO_CELL(t))
 /*
 **************************************************************************
 *
@@ -855,9 +856,6 @@ struct tr7_record {
 *
 *
 */
-
-
-#define typeflag(p)      TR7_CELL_HEAD(TR7_TO_CELL(p))
 
 /*
 **************************************************************************
