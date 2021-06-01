@@ -161,18 +161,19 @@ static const char *syntaxname(tr7_t x);
 *
 * Definition for ports
 */
-enum scheme_port_kind {
+enum scheme_port_flags {
    port_free = 0,
    port_file = 1,
    port_string = 2,
    port_srfi6 = 4,
    port_input = 16,
    port_output = 32,
-   port_saw_EOF = 64
+   port_saw_EOF = 64,
+   port_closeit = 128
 };
 
 typedef struct port {
-   unsigned char kind;
+   unsigned kind;
 #if SHOW_ERROR_LINE
    int curr_line;
 #endif
@@ -180,7 +181,6 @@ typedef struct port {
       struct {
          FILE *file;
          char *filename;
-         int closeit;
       } stdio;
       struct {
          char *start;
@@ -2603,25 +2603,24 @@ static void port_rep_close(tr7_scheme_t tsc, port *pt, int flag)
    pt->kind &= ~flag;
    if ((pt->kind & (port_input | port_output)) == 0) {
       if (pt->kind & port_file) {
+         if (pt->kind & port_closeit)
+            fclose(pt->rep.stdio.file);
          if (pt->rep.stdio.filename)
             tsc->free(pt->rep.stdio.filename);
-
-         fclose(pt->rep.stdio.file);
       }
       pt->kind = port_free;
    }
 }
 
-static port *port_rep_for_file(tr7_scheme_t tsc, FILE * f, int prop, const char *fn, int closeit)
+static port *port_rep_for_file(tr7_scheme_t tsc, FILE * f, unsigned prop, const char *fn, int closeit)
 {
    port *pt;
 
    pt = (port *) tsc->malloc(sizeof *pt);
    if (pt != NULL) {
-      pt->kind = port_file | prop;
+      pt->kind = port_file | prop | (closeit ? port_closeit : 0);
       pt->rep.stdio.file = f;
       pt->rep.stdio.filename = fn == NULL ? NULL :  store_buffer(tsc, fn, strlen(fn), 0);
-      pt->rep.stdio.closeit = closeit;
 #if SHOW_ERROR_LINE
       pt->curr_line = 0;
 #endif
@@ -2744,9 +2743,7 @@ static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a)
 {
    tr7_port_t x = (tr7_port_t)a;
 
-   if ((x->port->kind & port_file) && x->port->rep.stdio.closeit) {
-      port_close(tsc, TR7_FROM_CELL(a), port_input | port_output);
-   }
+   port_rep_close(tsc, x->port, port_input | port_output);
    tsc->free(x->port);
 }
 
@@ -2791,9 +2788,8 @@ static int file_push(tr7_scheme_t tsc, const char *fname)
    if (fin == 0)
       return 0;
    tsc->file_i++;
-   tsc->load_stack[tsc->file_i].kind = port_file | port_input;
+   tsc->load_stack[tsc->file_i].kind = port_file | port_input | port_closeit;
    tsc->load_stack[tsc->file_i].rep.stdio.file = fin;
-   tsc->load_stack[tsc->file_i].rep.stdio.closeit = 1;
    tsc->nesting_stack[tsc->file_i] = 0;
    tsc->foldcase_stack[tsc->file_i] = tsc->foldcase;
    portof(tsc->loadport) = tsc->load_stack + tsc->file_i;
