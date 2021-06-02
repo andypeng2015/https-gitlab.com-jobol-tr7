@@ -647,8 +647,6 @@ static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last);
 static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last);
 static void gc(tr7_scheme_t tsc);
 
-static int basic_inchar(port * pt);
-
 static void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value);
 
 static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op);
@@ -2820,6 +2818,15 @@ static int file_interactive(tr7_scheme_t tsc)
        && (portof(tsc->inport)->kind & port_file);
 }
 
+static int basic_inchar(port * pt)
+{
+   if (pt->kind & port_file)
+      return fgetc(pt->rep.stdio.file);
+   if (*pt->rep.string.curr == 0 || pt->rep.string.curr == pt->rep.string.past_the_end)
+      return EOF;
+   return *pt->rep.string.curr++;
+}
+
 /* get new character from input file */
 static int inchar(tr7_scheme_t tsc)
 {
@@ -2833,15 +2840,6 @@ static int inchar(tr7_scheme_t tsc)
    if (c == EOF)
       pt->kind |= port_saw_EOF;
    return c;
-}
-
-static int basic_inchar(port * pt)
-{
-   if (pt->kind & port_file)
-      return fgetc(pt->rep.stdio.file);
-   if (*pt->rep.string.curr == 0 || pt->rep.string.curr == pt->rep.string.past_the_end)
-      return EOF;
-   return *pt->rep.string.curr++;
 }
 
 /* back character to input buffer */
