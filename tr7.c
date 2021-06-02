@@ -2830,14 +2830,8 @@ static int inchar(tr7_scheme_t tsc)
    if (pt->kind & port_saw_EOF)
       return EOF;
    c = basic_inchar(pt);
-   if (c == EOF && TR7EQ(tsc->inport, tsc->loadport)) {
-      /* Instead, set port_saw_EOF */
+   if (c == EOF)
       pt->kind |= port_saw_EOF;
-
-      /* file_pop(tsc); */
-      return EOF;
-      /* NOTREACHED */
-   }
    return c;
 }
 
@@ -2857,9 +2851,9 @@ static void backchar(tr7_scheme_t tsc, int c)
    if (c == EOF)
       return;
    pt = portof(tsc->inport);
-   if (pt->kind & port_file) {
+   pt->kind &= ~(unsigned)port_saw_EOF;
+   if (pt->kind & port_file)
       ungetc(c, pt->rep.stdio.file);
-   }
    else {
       if (pt->rep.string.curr != pt->rep.string.start) {
          --pt->rep.string.curr;
