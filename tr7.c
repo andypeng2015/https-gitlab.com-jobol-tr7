@@ -234,7 +234,6 @@ struct tr7_scheme {
    unsigned tracing: 1;
    unsigned foldcase: 1;             /* should fold the case or no */
    unsigned print_flag: 1;
-   unsigned interactive_repl: 1;     /* are we in an interactive REPL? */
 
    int recent_count;         /* count of recent pushed */
    tr7_t recents[NRECENTS];  /* the recents recorded */
@@ -7752,9 +7751,6 @@ static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       putstr(tsc, "\n");
       tsc->outport = x;
-      if (tsc->interactive_repl) {
-         return s_goto(tsc, OP_T0LVL);
-      }
       return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN EVAL!!!!*/
 
    default:
@@ -8990,7 +8986,6 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->oblist = TR7_NIL;
    tsc->c_nest = TR7_NIL;
    tsc->nesting = 0;
-   tsc->interactive_repl = 0;
 
    if (alloc_cellseg(tsc, NSEGMENT_INITIAL) != NSEGMENT_INITIAL) {
       tsc->no_memory = 1;
@@ -9156,7 +9151,6 @@ void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
    tsc->loadport = mk_port(tsc, tsc->load_stack);
    tsc->retcode = 0;
    if (fin == stdin) {
-      tsc->interactive_repl = 1;
    }
 
 #if SHOW_ERROR_LINE
@@ -9185,7 +9179,6 @@ void scheme_load_string(tr7_scheme_t tsc, const char *cmd)
    tsc->load_stack[0].rep.string.curr = (char *) cmd;
    tsc->loadport = mk_port(tsc, tsc->load_stack);
    tsc->retcode = 0;
-   tsc->interactive_repl = 0;
 
    tsc->inport = tsc->loadport;
    Eval_Cycle(tsc, OP_T0LVL);
@@ -9247,29 +9240,23 @@ void restore_from_C_call(tr7_scheme_t tsc)
 /* "func" and "args" are assumed to be already eval'ed. */
 tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args)
 {
-   int old_repl = tsc->interactive_repl;
-   tsc->interactive_repl = 0;
    save_from_C_call(tsc);
    tsc->envir = tsc->global_env;
    tsc->args = args;
    tsc->code = func;
    tsc->retcode = 0;
    Eval_Cycle(tsc, OP_APPLY);
-   tsc->interactive_repl = old_repl;
    restore_from_C_call(tsc);
    return tsc->value;
 }
 
 tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj)
 {
-   int old_repl = tsc->interactive_repl;
-   tsc->interactive_repl = 0;
    save_from_C_call(tsc);
    tsc->args = TR7_NIL;
    tsc->code = obj;
    tsc->retcode = 0;
    Eval_Cycle(tsc, OP_EVAL);
-   tsc->interactive_repl = old_repl;
    restore_from_C_call(tsc);
    return tsc->value;
 }
