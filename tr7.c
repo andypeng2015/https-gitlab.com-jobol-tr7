@@ -268,7 +268,6 @@ struct tr7_scheme {
 #define LOADF_FOLDCASE          16
 #define LOADF_NESTING           32
 #define LOADF_INTERACTIVE (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
-   int nesting;
 
    char strbuff[STRBUFFSIZE];
 
@@ -2795,14 +2794,12 @@ static void load_set(tr7_scheme_t tsc, tr7_t port, tr7_uint_t loadflags, tr7_t l
    tsc->loadenv = loadenv;
    tsc->loadport = port;
    tsc->loadpt = TR7_IS_PORT(port) ? portof(port) : NULL;
-   tsc->nesting = (int)(loadflags / LOADF_NESTING);
    tsc->loadflags = loadflags;
 }
 
 static int load_enter(tr7_scheme_t tsc, tr7_t port, tr7_uint_t loadflags)
 {
-   tr7_uint_t x = (tsc->nesting  * LOADF_NESTING) | tsc->loadflags;
-   tr7_t e = cons3(tsc, tsc->loadport, TR7_FROM_UINT(x), tsc->loadenv);
+   tr7_t e = cons3(tsc, tsc->loadport, TR7_FROM_UINT(tsc->loadflags), tsc->loadenv);
    load_set(tsc, port, loadflags % LOADF_NESTING, e);
    return 1;
 }
@@ -2828,16 +2825,6 @@ static int load_enter_for_file(tr7_scheme_t tsc, FILE * f, const char *fn, tr7_u
 {
    tr7_t p = port_for_file(tsc, f, fn, port_input);
    return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
-}
-
-static int load_enter_filename(tr7_scheme_t tsc, const char *fn, tr7_uint_t loadflags)
-{
-   return load_enter_for_file(tsc, NULL, fn, loadflags);
-}
-
-static int load_enter_file(tr7_scheme_t tsc, FILE * f, tr7_uint_t loadflags)
-{
-   return load_enter_for_file(tsc, f, NULL, loadflags);
 }
 
 static int load_enter_string(tr7_scheme_t tsc, char *start, char *past_the_end, tr7_uint_t loadflags)
@@ -7920,9 +7907,9 @@ static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x;
 
-   if (tsc->nesting != 0) {
-      int n = tsc->nesting;
-      tsc->nesting = 0;
+   if (tsc->loadflags >= LOADF_NESTING) {
+      int n = tsc->loadflags / LOADF_NESTING;
+      tsc->loadflags &= LOADF_NESTING - 1;
       tsc->retcode = -1;
       return Error_1(tsc, "unmatched parentheses:", mk_integer(tsc, n));
    }
@@ -8082,7 +8069,7 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'load' */
 static int op_load(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   if (!load_enter_filename(tsc, strvalue(TR7_CAR(tsc->args)), 0))
+   if (!load_enter_for_file(tsc, NULL, strvalue(TR7_CAR(tsc->args)), 0))
       return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       tsc->envir = TR7_CADR(tsc->args); /* TODO: else (interaction-environment) */
@@ -8099,7 +8086,7 @@ static int op_include(tr7_scheme_t tsc, enum scheme_opcodes op)
       s_save(tsc, op, x, TR7_NIL);
    if (tsc->loadflags & LOADF_SHOW_LOAD)
       fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", strvalue(y));
-   if (!load_enter_filename(tsc, strvalue(y), op == OP_INCLUDE_CI ? LOADF_FOLDCASE : 0))
+   if (!load_enter_for_file(tsc, NULL, strvalue(y), op == OP_INCLUDE_CI ? LOADF_FOLDCASE : 0))
       return Error_1(tsc, "unable to open", y);
    return s_goto(tsc, OP_T0LVL);
 }
@@ -8214,7 +8201,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
 
       /* Set up another iteration of REPL */
-      tsc->nesting = 0;
+      tsc->loadflags &= LOADF_NESTING - 1;
       tsc->save_inport = tsc->inport;
       tsc->inport = tsc->loadport;
       s_save(tsc, OP_T0LVL, TR7_NIL, TR7_NIL);
@@ -8616,7 +8603,7 @@ lparen:
             return s_return_single(tsc, TR7_NIL);
          if (tsc->tok == TOK_DOT)
             return Error_0(tsc, "syntax error: illegal dot expression");
-         tsc->nesting++;
+         tsc->loadflags += LOADF_NESTING;
          s_save(tsc, OP_RDLIST, TR7_NIL, TR7_NIL);
          return s_goto(tsc, OP_RDSEXPR);
 
@@ -8682,7 +8669,7 @@ lparen:
          if (tsc->tok == TOK_EOF)
             return s_return_single(tsc, TR7_EOF);
          if (tsc->tok == TOK_RPAREN) {
-            tsc->nesting--;
+            tsc->loadflags -= LOADF_NESTING;
             return s_return_single(tsc, reverse_in_place(TR7_NIL, tsc->args));
          }
          if (tsc->tok == TOK_DOT) {
@@ -8696,7 +8683,7 @@ lparen:
    case OP_RDDOT:
       if (token(tsc) != TOK_RPAREN)
          return Error_0(tsc, "syntax error: illegal dot expression");
-      tsc->nesting--;
+      tsc->loadflags -= LOADF_NESTING;
       return s_return_single(tsc, reverse_in_place(tsc->value, tsc->args));
 
    case OP_RDQUOTE:
@@ -9014,7 +9001,6 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->value = TR7_NIL;
    tsc->oblist = TR7_NIL;
    tsc->c_nest = TR7_NIL;
-   tsc->nesting = 0;
    tsc->loadflags = 0;
 
    if (alloc_cellseg(tsc, NSEGMENT_INITIAL) != NSEGMENT_INITIAL) {
@@ -9169,7 +9155,7 @@ void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
    tsc->retcode = 0;
    Eval_Cycle(tsc, OP_T0LVL);
    if (tsc->retcode == 0)
-      tsc->retcode = tsc->nesting != 0;
+      tsc->retcode = tsc->loadflags >= LOADF_NESTING;
 }
 
 void scheme_load_string(tr7_scheme_t tsc, const char *cmd)
@@ -9181,7 +9167,7 @@ void scheme_load_string(tr7_scheme_t tsc, const char *cmd)
    tsc->retcode = 0;
    Eval_Cycle(tsc, OP_T0LVL);
    if (tsc->retcode == 0)
-      tsc->retcode = tsc->nesting != 0;
+      tsc->retcode = tsc->loadflags >= LOADF_NESTING;
 }
 
 void scheme_define(tr7_scheme_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
