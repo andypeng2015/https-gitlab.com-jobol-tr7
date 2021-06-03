@@ -232,7 +232,6 @@ struct tr7_scheme {
    unsigned no_memory: 1;           /* Whether mem. alloc. has failed */
    unsigned no_recent: 1;           /* set to avoid recent recording */
    unsigned tracing: 1;
-   unsigned foldcase: 1;             /* should fold the case or no */
    unsigned print_flag: 1;
 
    int recent_count;         /* count of recent pushed */
@@ -2797,13 +2796,12 @@ static void load_set(tr7_scheme_t tsc, tr7_t port, tr7_uint_t loadflags, tr7_t l
    tsc->loadport = port;
    tsc->loadpt = TR7_IS_PORT(port) ? portof(port) : NULL;
    tsc->nesting = (int)(loadflags / LOADF_NESTING);
-   tsc->foldcase = (loadflags & LOADF_FOLDCASE) != 0;
    tsc->loadflags = loadflags;
 }
 
 static int load_enter(tr7_scheme_t tsc, tr7_t port, tr7_uint_t loadflags)
 {
-   tr7_uint_t x = (tsc->nesting  * LOADF_NESTING) | tsc->loadflags | (tsc->foldcase ? LOADF_FOLDCASE : 0);
+   tr7_uint_t x = (tsc->nesting  * LOADF_NESTING) | tsc->loadflags;
    tr7_t e = cons3(tsc, tsc->loadport, TR7_FROM_UINT(x), tsc->loadenv);
    load_set(tsc, port, loadflags % LOADF_NESTING, e);
    return 1;
@@ -3538,7 +3536,7 @@ static tr7_t mk_atom(tr7_scheme_t tsc, const char *q)
    int has_fp_exp = 0;
    char low[STRBUFFSIZE];
 
-   if (tsc->foldcase)
+   if (tsc->loadflags & LOADF_FOLDCASE)
       q = fold(low, q);
    else
       q = q;
@@ -3604,7 +3602,7 @@ static tr7_t mk_sharp_const(tr7_scheme_t tsc, const char *name)
    char tmp[STRBUFFSIZE];
    char low[STRBUFFSIZE];
 
-   if (tsc->foldcase)
+   if (tsc->loadflags & LOADF_FOLDCASE)
       name = fold(low, name);
 
    if (!strcmp(name, "t") || !strcmp(name, "true"))
@@ -3906,8 +3904,13 @@ static int skip_directive(tr7_scheme_t tsc)
    }
    if (rdirs == 1 && (isspace(c) || c == '\n' || c == EOF)) {
       for (i = 0 ; i < NDIRECTIVES && idirs[i] < 0 ; i++);
-      if (0 == directives[i][idirs[i]])
-         tsc->foldcase = i; /* simple choice at the moment: fold-case or not */
+      if (0 == directives[i][idirs[i]]) {
+         /* simple choice at the moment: fold-case or not */
+         if (i)
+            tsc->loadflags |= LOADF_FOLDCASE;
+         else
+            tsc->loadflags &= ~LOADF_FOLDCASE;
+      }
    }
 #undef NDIRECTIVES
 
@@ -8096,9 +8099,8 @@ static int op_include(tr7_scheme_t tsc, enum scheme_opcodes op)
       s_save(tsc, op, x, TR7_NIL);
    if (tsc->loadflags & LOADF_SHOW_LOAD)
       fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", strvalue(y));
-   if (!load_enter_filename(tsc, strvalue(y), 0))
+   if (!load_enter_filename(tsc, strvalue(y), op == OP_INCLUDE_CI ? LOADF_FOLDCASE : 0))
       return Error_1(tsc, "unable to open", y);
-   tsc->foldcase = op == OP_INCLUDE_CI;
    return s_goto(tsc, OP_T0LVL);
 }
 
@@ -9003,6 +9005,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->loadport = TR7_NIL;
    tsc->loadenv = TR7_NIL;
    tsc->loadpt = NULL;
+   tsc->loadflags = 0;
    tsc->global_env = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->envir = TR7_NIL;
@@ -9030,7 +9033,6 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    /* init c_nest */
    tsc->c_nest = TR7_NIL;
 
-   tsc->foldcase = 0;
    tsc->types = TR7_NIL;
    tsc->oblist = oblist_initial_value(tsc, config->main_dictionary_size);
    /* init global_env */
