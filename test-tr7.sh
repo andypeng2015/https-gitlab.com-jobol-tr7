@@ -3,7 +3,7 @@
 ./tr7 test-cases.scm >& test-cases.result
 diff test-cases.reference test-cases.result
 e=$?
-./tr7 < ref.scm >& ref.resu
+./tr7 ref.scm >& ref.resu
 diff ref.ref ref.resu
 f=$?
 if test "$e" -eq 0 -a "$f" -eq 0; then

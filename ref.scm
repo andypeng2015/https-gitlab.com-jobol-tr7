@@ -1,7 +1,9 @@
 #! ./tr7 -1
 ;
 ; vim: noai ts=3 sw=3 expandtab
-
+(tr7-show-eval #t)
+(tr7-show-result #t)
+(tr7-show-prompt #t)
 ;;;; section 2.1 and 2.2
 
 TOTO
@@ -1109,6 +1111,6 @@ radix
 
 (display "END\n")
 
-;(tracing 0)
-;(gc-verbose #t)
-;(gc)
+;(tr7-tracing 0)
+;(tr7-gc-verbose #t)
+;(tr7-gc)

@@ -1,7 +1,7 @@
 ;    Initialization file for tr7 0.01
-(gc-verbose #t)
-(gc-verbose #t)
-;(tracing 0)
+(tr7-gc-verbose #t)
+(tr7-gc-verbose #t)
+;(tr7-tracing 0)
 
 ;;=============================== new for tr7 ============================================
 ;;;; section 6.11
@@ -446,4 +446,4 @@
           *seed*))
 
 
-(gc-verbose #f)
+(tr7-gc-verbose #f)

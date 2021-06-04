@@ -1,7 +1,7 @@
 ;;; testing of tr7
-(gc-verbose #t)
-(gc)
-;(tracing 1)
+(tr7-gc-verbose #t)
+(tr7-gc)
+;(tr7-tracing 1)
 
 ;;; special characters
 (for-each
@@ -13,7 +13,7 @@
          (write v)
          (newline)
          (newline)
-         (gc)
+         (tr7-gc)
          (newline)
       )
    )

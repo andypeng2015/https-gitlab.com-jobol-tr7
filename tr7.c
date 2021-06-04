@@ -8176,6 +8176,65 @@ static int op_cond_expand(tr7_scheme_t tsc, enum scheme_opcodes op)
    
 }
 
+/* operation 'tr7-tracing' */
+static int op_tracing(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+#if USE_TRACING
+   tr7_t x = mk_integer(tsc, tsc->tracing);
+   tsc->tracing = 0 != ivalue(TR7_CAR(tsc->args));
+   return s_return_single(tsc, x);
+#else
+   return Error_unavailable_feature(tsc, "USE_TRACING");
+#endif
+}
+
+/* operation 'tr7-gc' */
+static int op_gc(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   gc(tsc);
+   return s_return_void(tsc);
+}
+
+/* operation 'tr7-gc-verbose' */
+static int op_gc_verbose(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   int was = tsc->gc_verbose;
+   if (TR7_IS_PAIR(tsc->args))
+      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
+   return s_retbool(tsc, was);
+}
+
+/* implement show */
+static int exe_show(tr7_scheme_t tsc, tr7_uint_t flag)
+{
+   int was = tsc->loadflags & flag;
+   if (TR7_IS_PAIR(tsc->args)) {
+      if (TR7_IS_FALSE(TR7_CAR(tsc->args)))
+         tsc->loadflags &= ~flag;
+      else
+         tsc->loadflags |= flag;
+   }
+   return s_retbool(tsc, was);
+}
+
+/* operation 'tr7-show-prompt */
+static int op_show_prompt(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return exe_show(tsc, LOADF_SHOW_PROMPT);
+}
+
+/* operation 'tr7-show-eval */
+static int op_show_eval(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return exe_show(tsc, LOADF_SHOW_EVAL);
+}
+
+/* operation 'tr7-show-result */
+static int op_show_result(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return exe_show(tsc, LOADF_SHOW_RESULT);
+}
+
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z, zz;
@@ -8196,7 +8255,6 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->envir = tsc->global_env;
          tsc->dump = TR7_NIL;
          tsc->dumpsave = TR7_NIL;
-         putstr(tsc, "\n");
          putstr(tsc, prompt);
       }
 
@@ -8212,8 +8270,10 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_T1LVL:              /* top level */
       tsc->code = tsc->value;
       tsc->inport = tsc->save_inport;
-      if (tsc->loadflags & LOADF_SHOW_EVAL)
+      if (tsc->loadflags & LOADF_SHOW_EVAL) {
          print_item(tsc, tsc->code);
+         putstr(tsc, "\n");
+      }
       return s_goto(tsc, OP_EVAL);
 
    case OP_READ_INTERNAL:      /* internal read */
@@ -8231,6 +8291,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
          tsc->print_flag = 1;
          print_item(tsc, tsc->value);
+         putstr(tsc, "\n");
       }
       return s_return(tsc);
 
@@ -8377,15 +8438,6 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       return Error_0(tsc, "illegal function");
 
-   case OP_TRACING:
-#if USE_TRACING
-      x = mk_integer(tsc, tsc->tracing);
-      tsc->tracing = 0 != ivalue(TR7_CAR(tsc->args));
-      return s_return_single(tsc, x);
-#else
-      return Error_unavailable_feature(tsc, "USE_TRACING");
-#endif
-
    case OP_DOMACRO:            /* do macro */
       tsc->code = tsc->value;
       return s_goto(tsc, OP_EVAL);
@@ -8497,19 +8549,16 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
                pf = -1;
             }
          }
-         if (pf < 0) {
+         if (pf < 0)
             return Error_1(tsc, "atom->string: bad base:", TR7_CADR(tsc->args));
-         }
-         else if (tr7_is_number(x) || TR7_IS_CHAR(x) || TR7_IS_STRING(x)
+         if (tr7_is_number(x) || TR7_IS_CHAR(x) || TR7_IS_STRING(x)
                   || TR7_IS_SYMBOL(x)) {
             char *p;
             int len;
             atom2str(tsc, x, (int) pf, &p, &len);
             return s_return_single(tsc, mk_counted_string(tsc, p, len));
          }
-         else {
-            return Error_1(tsc, "atom->string: not an atom:", x);
-         }
+         return Error_1(tsc, "atom->string: not an atom:", x);
       }
 
    case OP_ENVP:               /* environment? */
@@ -8525,27 +8574,13 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
    case OP_QUIT:               /* quit */
-      if (TR7_IS_PAIR(tsc->args)) {
+      if (TR7_IS_PAIR(tsc->args))
          tsc->retcode = ivalue(TR7_CAR(tsc->args));
-      }
       return Cycle_Exit;
 
-   case OP_GC:                 /* gc */
-      gc(tsc);
-      return s_return_true(tsc);
-
-   case OP_GCVERB:             /* gc-verbose */
-      {
-         int was = tsc->gc_verbose;
-
-         tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
-         return s_retbool(tsc, was);
-      }
-
    case OP_NEWSEGMENT:         /* new-segment */
-      if (!TR7_IS_PAIR(tsc->args) || !tr7_is_number(TR7_CAR(tsc->args))) {
+      if (!TR7_IS_PAIR(tsc->args) || !tr7_is_number(TR7_CAR(tsc->args)))
          return Error_0(tsc, "new-segment: argument must be a number");
-      }
       alloc_cellseg(tsc, (int) ivalue(TR7_CAR(tsc->args)));
       return s_return_true(tsc);
 
@@ -9269,9 +9304,9 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 #endif
 
 #if defined(__APPLE__) && !defined (OSX)
+static int MacTS_main(int argc, char **argv);
 int main()
 {
-   extern MacTS_main(int argc, char **argv);
    char **argv;
    int argc = ccommand(&argv);
    MacTS_main(argc, argv);
@@ -9834,6 +9869,14 @@ int main(int argc, char **argv)
 /*================= opexe feature ====================*/
    _OP_DEF(op_features, "features", 0, 0, 0, OP_FEATURES)
 
+/*================= opexe specific ====================*/
+   _OP_DEF(op_tracing, "tr7-tracing", 1, 1, TST_NATURAL, OP_TRACING)
+   _OP_DEF(op_gc, "tr7-gc", 0, 0, 0, OP_GC)
+   _OP_DEF(op_gc_verbose, "tr7-gc-verbose", 0, 1, TST_NONE, OP_GCVERB)
+   _OP_DEF(op_show_prompt, "tr7-show-prompt", 0, 1, TST_NONE, OP_SHOW_PROMPT)
+   _OP_DEF(op_show_eval, "tr7-show-eval", 0, 1, TST_NONE, OP_SHOW_EVAL)
+   _OP_DEF(op_show_result, "tr7-show-result", 0, 1, TST_NONE, OP_SHOW_RESULT)
+
 /*================= opexe 0 ====================*/
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T1LVL)
@@ -9844,7 +9887,6 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E1ARGS)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E2ARGS)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_APPLY)
-   _OP_DEF(opexe_0, "tracing", 1, 1, TST_NATURAL, OP_TRACING)
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_DOMACRO)
    _OP_DEF(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, OP_MKCLOSURE)
    _OP_DEF(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, OP_DEFP)
@@ -9860,8 +9902,6 @@ int main(int argc, char **argv)
 
 /*================= opexe 4 ====================*/
    _OP_DEF(opexe_4, "quit", 0, 1, TST_NUMBER, OP_QUIT)
-   _OP_DEF(opexe_4, "gc", 0, 0, 0, OP_GC)
-   _OP_DEF(opexe_4, "gc-verbose", 0, 1, TST_NONE, OP_GCVERB)
    _OP_DEF(opexe_4, "new-segment", 0, 1, TST_NUMBER, OP_NEWSEGMENT)
    _OP_DEF(opexe_4, "oblist", 0, 0, 0, OP_OBLIST)
    _OP_DEF(opexe_4, "current-environment", 0, 0, 0, OP_CURR_ENV)
