@@ -9274,7 +9274,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 
 #if STANDALONE
 
-#define banner "TinyR7 0.01"
+#define banner "TinyR7 0.01\n"
 
 #ifndef InitFile
 #define InitFile "init.scm"
