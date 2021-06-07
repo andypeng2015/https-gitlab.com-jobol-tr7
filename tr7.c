@@ -2228,12 +2228,10 @@ tr7_t mk_environment(tr7_scheme_t tsc, tr7_t lower)
    tr7_environment_t x;
    tr7_t upper;
 
-   if (TR7_IS_NIL(lower)) {
+   if (TR7_IS_NIL(lower))
       upper = mk_vector(tsc, SYMBOL_DICTIONARY_SIZE, TR7_NIL);
-   }
-   else {
+   else
       upper = TR7_NIL;          /* empty list */
-   }
 
    x = GET_CELLS(tsc, x, 0);
    x->head = TR7_HEAD_KIND_ENVIRONMENT;
@@ -3834,7 +3832,7 @@ static tr7_t read_sharp_const(tr7_scheme_t tsc)
 }
 
 /* skip white characters */
-static INLINE int skipspace(tr7_scheme_t tsc)
+static int skipspace(tr7_scheme_t tsc)
 {
    int c = 0, nlf = 0;
 
@@ -5242,7 +5240,21 @@ static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t code)
 #define BASENAME_SIZE  200
 #define LIBPATHVAR     "TR7LIB"
 
-/* translate libname to filename ex: (hi guy 1) -> hi/guy/1 */
+/* test if libname is valid */
+static int is_valid_libname(tr7_t libname)
+{
+   while (TR7_IS_PAIR(libname)) {
+      tr7_t k = TR7_CAR(libname);
+      if (TR7_IS_SYMBOL(k) || (TR7_IS_INT(k) && TR7_TO_INT(k) >= 0)) {
+         libname = TR7_CDR(libname);
+         if (TR7_IS_NIL(libname))
+            return 1;
+      }
+   }
+   return 0;
+}
+
+/* translate a valid libname to filename ex: (hi guy 1) -> hi/guy/1 */
 static int get_libname(tr7_t libname, char buffer[], int size)
 {
    char bufint[30];
@@ -5251,20 +5263,14 @@ static int get_libname(tr7_t libname, char buffer[], int size)
    int pos = 0;
 
    do {
-      /* should be a list */
-      if (!TR7_IS_PAIR(libname))
-         return -1; /* invalid libname */
-
       /* get the car, should be a symbol or a non negative integer */
       x = TR7_CAR(libname);
       if (TR7_IS_SYMBOL(x))
          ptr = TR7_VALUE_SYMBOL(x);
-      else if (TR7_IS_INT(x) && TR7_TO_INT(x) >= 0) {
+      else {
          sprintf(bufint, "%lld", (long long)TR7_TO_INT(x));
          ptr = bufint;
       }
-      else
-         return -1; /* invalid libname */
 
       /* append the value found */
       if (pos) {
@@ -5375,11 +5381,13 @@ static int import_library(tr7_scheme_t tsc, tr7_t libname, int checkonly)
    int sts;
    FILE *file;
 
-   /* TODO check loaded libraries here */
+   /* validate the name */
+   if (!is_valid_libname(libname))
+      return -1; /* invalid libname */
 
    sts = get_libname(libname, basename, (int)sizeof basename);
-   if (sts <= 0 || sts > BASENAME_SIZE)
-      return -1; /* invalid libanme */
+   if (sts > BASENAME_SIZE)
+      return -1; /* invalid libname: too long */
 
    file = open_search_file(tsc, basename, sts, filename, (int)sizeof filename, LIBPATHVAR);
    if (file == NULL)
@@ -6190,29 +6198,25 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_TYPCON:             /* record-type (constructor TYPE VALUES...) */
       x = tsc->args;
-      if (!TR7_IS_PAIR(x) || (y = TR7_CAR(x), z = TR7_CDR(x), typelength(y) != tr7_list_length(z))) {
+      if (!TR7_IS_PAIR(x) || (y = TR7_CAR(x), z = TR7_CDR(x), typelength(y) != tr7_list_length(z)))
          return Error_0(tsc, "error type constructor");
-      }
       x = mk_record(tsc, y, z);
       return s_return_single(tsc, x);
 
    case OP_TYPP:               /* record-type (predicate TYPE TARGET) */
       x = tsc->args;
-      if (!TR7_IS_PAIR(x) || (y = TR7_CDR(x), !TR7_IS_PAIR(y))) {
+      if (!TR7_IS_PAIR(x) || (y = TR7_CDR(x), !TR7_IS_PAIR(y)))
          return Error_0(tsc, "error type predicat");
-      }
       z = TR7_CAR(y);
       return s_retbool(tsc, TR7_IS_RECORD(z) && TR7EQ(TR7_CAR(x), recordtype(z)));
 
    case OP_TYPACC:             /* record-type (accessor TYPE INDEX TARGET) */
       x = tsc->args;
       if (!TR7_IS_PAIR(x) || (y = TR7_CDR(x), !TR7_IS_PAIR(y)) || (z = TR7_CDR(y), !TR7_IS_PAIR(z))
-          || (z = TR7_CAR(z), !TR7_IS_RECORD(z)) || (y = TR7_CAR(y), !TR7_IS_INT(y))) {
+          || (z = TR7_CAR(z), !TR7_IS_RECORD(z)) || (y = TR7_CAR(y), !TR7_IS_INT(y)))
          return Error_0(tsc, "error type accessor");
-      }
-      if (!TR7EQ(TR7_CAR(x), recordtype(z))) {
+      if (!TR7EQ(TR7_CAR(x), recordtype(z)))
          return Error_0(tsc, "bad type");
-      }
       return s_return_single(tsc, recorditem(z, TR7_TO_INT(y)));
 
    case OP_TYPMOD:             /* record-type (modifier TYPE INDEX TARGET VALUE) */
@@ -6220,12 +6224,10 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (!TR7_IS_PAIR(x)
           || (y = TR7_CDR(x), !TR7_IS_PAIR(y)) || (zz = TR7_CDR(y), !TR7_IS_PAIR(zz))
           || (z = TR7_CAR(zz), !TR7_IS_RECORD(z)) || (y = TR7_CAR(y), !TR7_IS_INT(y))
-          || (zz = TR7_CDR(zz), !TR7_IS_PAIR(zz))) {
+          || (zz = TR7_CDR(zz), !TR7_IS_PAIR(zz)))
          return Error_0(tsc, "error type modifier");
-      }
-      if (!TR7EQ(TR7_CAR(x), recordtype(z))) {
+      if (!TR7EQ(TR7_CAR(x), recordtype(z)))
          return Error_0(tsc, "bad type");
-      }
       zz = TR7_CAR(zz);
        recorditem(z, TR7_TO_INT(y)) = zz;
       return s_return_single(tsc, zz);
@@ -8068,8 +8070,7 @@ static int op_load(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    if (!load_enter_for_file(tsc, NULL, strvalue(TR7_CAR(tsc->args)), 0))
       return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
-   if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
-      tsc->envir = TR7_CADR(tsc->args); /* TODO: else (interaction-environment) */
+   tsc->envir = TR7_IS_PAIR(TR7_CDR(tsc->args)) ? TR7_CADR(tsc->args) : tsc->global_env;
    return s_goto(tsc, OP_T0LVL);
 }
 
@@ -8107,12 +8108,12 @@ static int eval_feature_requirement(tr7_scheme_t tsc, tr7_t featreq)
    /* otherwise, should be a list */
    if (!TR7_IS_PAIR(featreq))
       return -1;
- 
+
    /* get keyword and arg list */
    kw = TR7_CAR(featreq);
    args = TR7_CDR(featreq);
 
-   /* evaluation of (not fr) */
+   /* evaluation of (not feature-requirement) */
    if (kw == PS_NOT) {
       if (!TR7_IS_PAIR(args))
          return -1;
@@ -8120,7 +8121,7 @@ static int eval_feature_requirement(tr7_scheme_t tsc, tr7_t featreq)
       return sts < 0 ? sts : !sts;
    }
 
-   /* evaluation of (and fr...) */
+   /* evaluation of (and feature-requirement...) */
    if (kw == PS_AND) {
       sts = 1;
       while(sts == 1 && !TR7_IS_NIL(args)) {
@@ -8130,7 +8131,7 @@ static int eval_feature_requirement(tr7_scheme_t tsc, tr7_t featreq)
       return sts;
    }
 
-   /* evaluation of (or fr...) */
+   /* evaluation of (or feature-requirement...) */
    if (kw == PS_OR) {
       sts = 0;
       while(sts == 0 && !TR7_IS_NIL(args)) {
