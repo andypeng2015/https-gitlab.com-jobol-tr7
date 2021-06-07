@@ -8157,7 +8157,7 @@ static int op_cond_expand(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    for (x = tsc->code; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
       y = TR7_CAR(x);
-      if (!TR7_IS_PAIR(x))
+      if (!TR7_IS_PAIR(y))
          return Error_1(tsc, "invalid expand clause", y);
 
       z = TR7_CAR(y);
