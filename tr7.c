@@ -312,7 +312,15 @@ static const struct tr7_buffer predefined_symbols[] = {
 
 /* 17 */   PRDFSYM("error-hook"),
 /* 18 */   PRDFSYM("sharp-hook"),
-/* 19 */   PRDFSYM("compile-hook")
+/* 19 */   PRDFSYM("compile-hook"),
+
+/* 20 */   PRDFSYM("export"),
+/* 21 */   PRDFSYM("import"),
+/* 22 */   PRDFSYM("begin"),
+/* 23 */   PRDFSYM("include"),
+/* 24 */   PRDFSYM("include-ci"),
+/* 25 */   PRDFSYM("include-library-declarations"),
+/* 26 */   PRDFSYM("cond-expand"),
 };
 
 #define PS_LAMBDA        TR7_FROM_SYMBOL(&predefined_symbols[0])
@@ -340,6 +348,14 @@ static const struct tr7_buffer predefined_symbols[] = {
 #define PS_ERROR_HOOK    TR7_FROM_SYMBOL(&predefined_symbols[17])
 #define PS_SHARP_HOOK    TR7_FROM_SYMBOL(&predefined_symbols[18])
 #define PS_COMPILE_HOOK  TR7_FROM_SYMBOL(&predefined_symbols[19])
+
+#define PS_EXPORT        TR7_FROM_SYMBOL(&predefined_symbols[20])
+#define PS_IMPORT        TR7_FROM_SYMBOL(&predefined_symbols[21])
+#define PS_BEGIN         TR7_FROM_SYMBOL(&predefined_symbols[22])
+#define PS_INCLUDE       TR7_FROM_SYMBOL(&predefined_symbols[23])
+#define PS_INCLUDE_CI    TR7_FROM_SYMBOL(&predefined_symbols[24])
+#define PS_INCLUDE_LIDCL TR7_FROM_SYMBOL(&predefined_symbols[25])
+#define PS_COND_EXPAND   TR7_FROM_SYMBOL(&predefined_symbols[26])
 
 /*
 **************************************************************************
@@ -1670,6 +1686,19 @@ int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
    int i = 0;
    while (i < count && TR7_IS_PAIR(list)) {
       pairs[i++] = p = TR7_TO_PAIR(list);
+      list = p->cdr;
+   }
+   return i;
+}
+
+/*Get 'count' cars of the 'list' in 'cars' and return the found count */
+int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[])
+{
+   tr7_pair_t p;
+   int i = 0;
+   while (i < count && TR7_IS_PAIR(list)) {
+      p = TR7_TO_PAIR(list);
+      cars[i++] = p->car;
       list = p->cdr;
    }
    return i;
@@ -8428,6 +8457,129 @@ static int op_import(tr7_scheme_t tsc, enum scheme_opcodes op)
    return import_importset(tsc, set);
 }
 
+/* helper for define library exports */
+static int op_define_library_export(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t y, libdsc, argdcl, exports[3], value;
+   int sts;
+
+   libdsc = TR7_CAR(tsc->args);
+   argdcl = TR7_CDR(tsc->args);
+   for( ; TR7_IS_PAIR(argdcl) ; argdcl = TR7_CDR(argdcl)) {
+      y = TR7_CAR(argdcl);
+      if (TR7_IS_SYMBOL(y))
+         exports[1] = exports[2] = y;
+      else {
+         sts = tr7_get_list_cars(y, 3, exports);
+         if (sts != 3 || !TR7EQ(exports[0], PS_RENAME)
+            || !TR7_IS_SYMBOL(exports[1]) ||   !TR7_IS_SYMBOL(exports[2]))
+            return Error_1(tsc, "invalid export", y);
+      }
+      sts = environment_get(tsc->envir, exports[1], &value);
+      if (!sts)
+         return Error_1(tsc, "export not found", exports[1]);
+      environment_set(tsc, exports[2], value, TR7_CDR(libdsc), 1);
+   }
+   if (!TR7_IS_NIL(argdcl))
+      return Error_0(tsc, "invalid export");
+   return s_return_void(tsc);
+}
+
+/* helper for define library */
+static int op_define_library_inner(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t cont, decl, symbol, y, z, libdsc, aux, argdcl;
+   int sts;
+
+   aux = tsc->code;
+   libdsc = TR7_CAR(tsc->code);
+   cont = TR7_CDR(tsc->code);
+   while (TR7_IS_PAIR(cont)) {
+      decl = TR7_CAR(cont);
+      if (!TR7_IS_PAIR(decl))
+         return Error_0(tsc, "bad library declaration");
+
+      cont = TR7_CDR(cont);
+      TR7_CDR(aux) = cont;
+      symbol = TR7_CAR(decl);
+      argdcl = TR7_CDR(decl);
+      /* export */
+      if (TR7EQ(symbol, PS_EXPORT))
+         s_save(tsc, OP_DEFLIB_EXPORT, tr7_cons(tsc, libdsc, argdcl), TR7_NIL);
+      /* cond-expand */
+      else if (TR7EQ(symbol, PS_COND_EXPAND)) {
+         for( ; TR7_IS_PAIR(argdcl) ; argdcl = TR7_CDR(argdcl)) {
+            y = TR7_CAR(argdcl);
+            if (!TR7_IS_PAIR(y))
+               return Error_1(tsc, "invalid expand clause", y);
+
+            z = TR7_CAR(y);
+            sts = TR7EQ(z, PS_ELSE) ? 1 : eval_feature_requirement(tsc, z);
+            if (sts < 0)
+               return Error_1(tsc, "invalid feature requirement", z);
+            if (sts > 0) {
+               z = tr7_cons(tsc, libdsc, cont);
+               s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, z);
+               cont = TR7_CDR(y);
+               break;
+            }
+         }
+      }
+      /* import */
+      else if (TR7EQ(symbol, PS_IMPORT)) {
+         s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
+         tsc->code = argdcl;
+         return s_goto(tsc, OP_IMPORT);
+      }
+      /* begin */
+      else if (TR7EQ(symbol, PS_BEGIN)) {
+         s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
+         tsc->code = argdcl;
+         return s_goto(tsc, OP_BEGIN);
+      }
+      /* include */
+      else if (TR7EQ(symbol, PS_INCLUDE)) {
+         s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
+         tsc->code = argdcl;
+         return op_include(tsc, OP_INCLUDE);
+      }
+      /* include-ci */
+      else if (TR7EQ(symbol, PS_INCLUDE_CI)) {
+         s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
+         tsc->code = argdcl;
+         return op_include(tsc, OP_INCLUDE_CI);
+      }
+      /* include-library-declaration */
+      else if (TR7EQ(symbol, PS_INCLUDE_LIDCL))
+         return Error_0(tsc, "unimplemented include-library-declarations"); /* TODO */
+      else
+         return Error_0(tsc, "unknown library declaration");
+   }
+   if (!TR7_IS_NIL(cont))
+      return Error_0(tsc, "invalid library declaration");
+   return s_return_void(tsc);
+}
+
+/* implement 'define-library' */
+static int op_define_library(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, name, libdsc;
+
+   x = tsc->code;
+   if (!TR7_IS_PAIR(x))
+      return Error_0(tsc, "missing library name");
+   name = TR7_CAR(x);
+   if (!is_valid_libname(name))
+      return Error_0(tsc, "bad library name");
+   if (NULL != tr7_asse_pair(name, tsc->libraries))
+      return Error_0(tsc, "already defined library");
+   tsc->envir = mk_environment(tsc, tsc->global_env, 1);
+   libdsc = tr7_cons(tsc, name, mk_environment(tsc, TR7_NIL, 1));
+   tsc->libraries = tr7_cons(tsc, libdsc, tsc->libraries);
+   tsc->code = tr7_cons(tsc, libdsc, TR7_CDR(x));
+   return op_define_library_inner(tsc, OP_DEFLIB_INNER);
+}
+
 /* operation 'tr7-tracing' */
 static int op_tracing(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -9772,7 +9924,9 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPACC)
    _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPMOD)
 
-/*   _SY_DEF(opexe_program, "define-library", 0, 0, 0, OP_DEFLIB) */
+   _SY_DEF(op_define_library, "define-library", 0, 0, 0, OP_DEFLIB)
+   _OP_DEF(op_define_library_inner, 0, 0, 0, 0, OP_DEFLIB_INNER)
+   _OP_DEF(op_define_library_export, 0, 0, 0, 0, OP_DEFLIB_EXPORT)
 
 /*================= opexe equivalence ====================*/
    _OP_DEF(opexe_eq, "eq?", 2, 2, TST_ANY, OP_EQ)
