@@ -250,6 +250,7 @@ struct tr7_scheme {
    tr7_t c_nest;             /* stack for nested calls from C */
    tr7_t types;              /* the recorded types */
    tr7_t features;           /* available features */
+   tr7_t libraries;          /* available libraries */
 
 /* global pointers to special symbols */
    tr7_t inport;
@@ -3442,6 +3443,7 @@ static void gc(tr7_scheme_t tsc)
    mark(tsc, tsc->oblist);
    mark(tsc, tsc->global_env);
    mark(tsc, tsc->types);
+   mark(tsc, tsc->libraries);
 
    /* mark current registers */
    mark(tsc, tsc->args);
@@ -5374,6 +5376,10 @@ static int import_library(tr7_scheme_t tsc, tr7_t libname, int checkonly)
    if (!is_valid_libname(libname))
       return -1; /* invalid libname */
 
+   /* check if active */
+   if (NULL != tr7_asse_pair(libname, tsc->libraries))
+      return 1;
+
    sts = get_libname(libname, basename, (int)sizeof basename);
    if (sts > BASENAME_SIZE)
       return -1; /* invalid libname: too long */
@@ -5507,6 +5513,7 @@ static int Error_0(tr7_scheme_t tsc, const char *s)
 }
 
 #define Error_unavailable_feature(tsc, feat) Error_0(tsc, "unavailable feature (" feat "=0)")
+#define Error_not_yet_implemented(tsc) Error_0(tsc, "not yet implemented")
 
 /* ========== Evaluation Cycle: handling stack ========== */
 
@@ -8160,7 +8167,265 @@ static int op_cond_expand(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
    }
    return s_return(tsc);
+}
+
+/* push the environment of the library of name libname */
+static int op_import_loaded(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t libname = tsc->args;
+   tr7_pair_t pair = tr7_asse_pair(libname, tsc->libraries);
+   if (NULL == pair)
+      return Error_1(tsc, "import failed", libname);
+   return s_return_single(tsc, pair->cdr);
+}
+
+/* push the environment of the library of name libname */
+static int import_get(tr7_scheme_t tsc, tr7_t libname)
+{
+   char filename[PATH_MAX + 1];
+   char basename[BASENAME_SIZE + 1];
+   FILE *file;
+   tr7_pair_t pair;
+   int sts;
+
+   /* validate the name */
+   if (!is_valid_libname(libname))
+      return Error_1(tsc, "invalid import name", libname); /* invalid libname */
+
+   /* check if already here */
+   pair = tr7_asse_pair(libname, tsc->libraries);
+   if (NULL != pair)
+      return s_return_single(tsc, pair->cdr);
+
+   /* convert libname to basename */
+   sts = get_libname(libname, basename, (int)sizeof basename);
+   if (sts > BASENAME_SIZE)
+      return Error_1(tsc, "invalid import name", libname); /* invalid libname */
+
+   /* search the file for the basename */
+   file = open_search_file(tsc, basename, sts, filename, (int)sizeof filename, LIBPATHVAR);
+   if (file == NULL)
+      return Error_1(tsc, "import not found", libname); /* not found libname */
+
+   /* load the file */
+   sts = load_enter_for_file(tsc, file, filename, 0);
+   if (!sts)
+      return Error_1(tsc, "unable to import", libname);
+   s_save(tsc, OP_IMPORT_LOADED, libname, TR7_NIL);
+   tsc->envir = mk_environment(tsc, tsc->global_env, 1);
+   return s_goto(tsc, OP_T0LVL);
+}
+
+/* check import lists */
+static int check_import_args(tr7_scheme_t tsc, tr7_t envir, tr7_t list, int rename)
+{
+   tr7_t iter, sym, value;
+
+   for (iter = list ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      sym = TR7_CAR(iter);
+      if (rename) {
+         if (!TR7_IS_PAIR(sym) || !TR7_IS_PAIR(TR7_CDR(sym))
+          || !TR7_IS_NIL(TR7_CDDR(sym)) || !TR7_IS_SYMBOL(TR7_CADR(sym)))
+            return Error_1(tsc, "bad remname spec", sym);
+         sym = TR7_CAR(sym);
+      }
+      if (!TR7_IS_SYMBOL(sym))
+         return Error_1(tsc, "not a symbol", sym);
+      if (!environment_get(envir, sym, &value))
+         return Error_1(tsc, "symbol not found", sym);
+   }
+   if (!TR7_IS_NIL(iter))
+         return Error_1(tsc, "improper import", list);
+   return 0;
+}
+
+/* apply import-only */
+static int op_import_only(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t sym, value;
+   tr7_t env_out = mk_environment(tsc, TR7_NIL, 1);
+   tr7_t env_in = tsc->value;
+   tr7_t list = tsc->args;
+   int sts = check_import_args(tsc, env_in, list, 0);
+   if (sts)
+      return sts;
+   while(TR7_IS_PAIR(list)) {
+      sym = TR7_CAR(list);
+      list = TR7_CDR(list);
+      environment_get(env_in, sym, &value);
+      environment_set(tsc, sym, value, env_out, 1);
+   }
+   return s_return_single(tsc, env_out);
+}
+
+/* apply import-except */
+struct import_except_s {
+   tr7_scheme_t tsc;
+   tr7_t envir;
+   tr7_t list;
+};
+static int import_except_cb(void *closure, tr7_pair_t symval)
+{
+   struct import_except_s *s = (struct import_except_s*)closure;
+   if (tr7_memq_pair(symval->car, s->list) == NULL)
+      environment_set(s->tsc, symval->car, symval->cdr, s->envir, 1);
+   return 0;
+}
+static int op_import_except(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   struct import_except_s s;
+   int sts = check_import_args(tsc, tsc->value, tsc->args, 0);
+   if (sts)
+      return sts;
+
+   s.tsc = tsc;
+   s.envir = mk_environment(tsc, TR7_NIL, 1);
+   s.list = tsc->args;
+
+   environment_enumerate(tsc->value, import_except_cb, &s);
+   return s_return_single(tsc, s.envir);
+}
+
+/* apply import-prefix */
+struct import_prefix_s {
+   tr7_scheme_t tsc;
+   tr7_t envir;
+   unsigned offset;
+   char buffer[256];
+};
+static int import_prefix_cb(void *closure, tr7_pair_t symval)
+{
+   tr7_t sym;
+   struct import_prefix_s *s = (struct import_prefix_s*)closure;
+   const char *post = symname(symval->car);
+   if (strlen(post) + s->offset >= sizeof s->buffer)
+      return Error_1(s->tsc, "prefixed too long", symval->car);
+   strcpy(&s->buffer[s->offset], post);
+   sym = get_symbol(s->tsc, s->buffer, 1);
+   environment_set(s->tsc, sym, symval->cdr, s->envir, 1);
+   return 0;
+}
+static int op_import_prefix(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   struct import_prefix_s s;
+   const char *prestr;
+   tr7_t pre;
+   int sts;
+
+   pre = tsc->args;
+   if (!TR7_IS_PAIR(pre) || !TR7_IS_NIL(TR7_CDR(pre))
+    || !TR7_IS_SYMBOL(TR7_CAR(pre)))
+      return Error_1(tsc, "invalid prefix", pre);
+
+   pre = TR7_CAR(pre);
+   prestr = symname(pre);
    
+   s.tsc = tsc;
+   s.envir = mk_environment(tsc, TR7_NIL, 1);
+   s.offset = (unsigned)strlen(prestr);
+   if (s.offset >= sizeof s.buffer)
+      return Error_1(tsc, "prefix too long", pre);
+   strcpy(s.buffer, prestr);
+   sts = environment_enumerate(tsc->value, import_prefix_cb, &s);
+   return sts ? sts : s_return_single(tsc, s.envir);
+}
+
+/* apply import-rename */
+struct import_rename_s {
+   tr7_scheme_t tsc;
+   tr7_t envir;
+   tr7_t list;
+};
+static int import_rename_cb(void *closure, tr7_pair_t symval)
+{
+   struct import_rename_s *s = (struct import_rename_s*)closure;
+   tr7_pair_t ren = tr7_assq_pair(symval->car, s->list);
+   tr7_t name = (ren == NULL ? symval : TR7_TO_PAIR(ren->cdr))->car;
+   environment_set(s->tsc, name, symval->cdr, s->envir, 1);
+   return 0;
+}
+static int op_import_rename(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   struct import_rename_s s;
+   int sts = check_import_args(tsc, tsc->value, tsc->args, 1);
+   if (sts)
+      return sts;
+
+   s.tsc = tsc;
+   s.envir = mk_environment(tsc, TR7_NIL, 1);
+   s.list = tsc->args;
+
+   environment_enumerate(tsc->value, import_rename_cb, &s);
+   return s_return_single(tsc, s.envir);
+}
+
+/* apply import-rename */
+struct import_add_s {
+   tr7_scheme_t tsc;
+   tr7_t envir;
+};
+static int import_add_cb(void *closure, tr7_pair_t symval)
+{
+   struct import_rename_s *s = (struct import_rename_s*)closure;
+   environment_set(s->tsc, symval->car, symval->cdr, s->envir, 1);
+   return 0;
+}
+static int op_import_add(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   struct import_add_s s;
+
+   s.tsc = tsc;
+   s.envir = tsc->args;
+
+   environment_enumerate(tsc->value, import_add_cb, &s);
+   return s_return(tsc);
+}
+
+/* implement import of an import set */
+static int import_importset(tr7_scheme_t tsc, tr7_t set)
+{
+   tr7_t symbol, args, subset;
+   enum scheme_opcodes op;
+
+   if (TR7_IS_PAIR(set)) {
+      symbol = TR7_CAR(set);
+      if (TR7EQ(symbol, PS_ONLY))
+         op = OP_IMPORT_ONLY;
+      else if (TR7EQ(symbol, PS_EXCEPT))
+         op = OP_IMPORT_EXCEPT;
+      else if (TR7EQ(symbol, PS_PREFIX))
+         op = OP_IMPORT_PREFIX;
+      else if (TR7EQ(symbol, PS_RENAME))
+         op = OP_IMPORT_RENAME;
+      else
+         return import_get(tsc, set);
+      args = TR7_CDR(set);
+      if (TR7_IS_PAIR(args)) {
+         subset = TR7_CAR(args);
+         args = TR7_CDR(args);
+         s_save(tsc, op, args, TR7_NIL);
+         return import_importset(tsc, subset);
+      }
+   }
+   return Error_1(tsc, "invalid import set", set);
+}
+
+/* implement 'import' */
+static int op_import(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, set;
+
+   x = tsc->code;
+   if (!TR7_IS_PAIR(x))
+      return Error_0(tsc, TR7_IS_NIL(x) ? "empty import set" : "bad import set");
+
+   set = TR7_CAR(x);
+   x = TR7_CDR(x);
+   if (!TR7_IS_NIL(x))
+      s_save(tsc, OP_IMPORT, TR7_NIL, x);
+
+   s_save(tsc, OP_IMPORT_ADD, tsc->envir, TR7_NIL);
+   return import_importset(tsc, set);
 }
 
 /* operation 'tr7-tracing' */
@@ -9019,6 +9284,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->loadpt = NULL;
    tsc->loadflags = 0;
    tsc->global_env = TR7_NIL;
+   tsc->libraries = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->envir = TR7_NIL;
    tsc->code = TR7_NIL;
@@ -9067,6 +9333,7 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->oblist = TR7_NIL;
    tsc->global_env = TR7_NIL;
    tsc->types = TR7_NIL;
+   tsc->libraries = TR7_NIL;
    tsc->dump = TR7_NIL;
    tsc->dumpsave = TR7_NIL;
    tsc->envir = TR7_NIL;
@@ -9463,7 +9730,13 @@ int main(int argc, char **argv)
    _SY_DEF(opexe_macro, "letrec-syntax", 0, 0, 0, OP_LET0SYNREC)
 
 /*================= opexe program (5) ====================*/
-/*   _SY_DEF(opexe_program, "import", 0, 0, 0, OP_IMPORT) */
+   _SY_DEF(op_import, "import", 0, 0, 0, OP_IMPORT)
+   _OP_DEF(op_import_only, 0, 0, 0, 0, OP_IMPORT_ONLY)
+   _OP_DEF(op_import_except, 0, 0, 0, 0, OP_IMPORT_EXCEPT)
+   _OP_DEF(op_import_prefix, 0, 0, 0, 0, OP_IMPORT_PREFIX)
+   _OP_DEF(op_import_rename, 0, 0, 0, 0, OP_IMPORT_RENAME)
+   _OP_DEF(op_import_add, 0, 0, 0, 0, OP_IMPORT_ADD)
+   _OP_DEF(op_import_loaded, 0, 0, 0, 0, OP_IMPORT_LOADED)
 
    _SY_DEF(opexe_program, "define", 0, 0, 0, OP_DEF0)
    _OP_DEF(opexe_program, 0, 0, 0, 0, OP_DEF1)
