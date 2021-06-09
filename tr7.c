@@ -6797,7 +6797,7 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_MEMBER:             /* member */
       x = tsc->args;
-      v = TR7_IS_NIL(TR7_CDDR(x)) ? TR7_TO_OPER(OP_EQ) : TR7_CADDR(x);
+      v = TR7_IS_NIL(TR7_CDDR(x)) ? TR7_TO_OPER(OP_EQUAL) : TR7_CADDR(x);
       return s_return_single(tsc, tr7_member(tsc, TR7_CAR(x), TR7_CADR(x), v));
 
    case OP_ASSQ:               /* assq */
@@ -6810,7 +6810,7 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_ASSOC:              /* assoc */
       x = tsc->args;
-      v = TR7_IS_NIL(TR7_CDDR(x)) ? TR7_TO_OPER(OP_EQ) : TR7_CADDR(x);
+      v = TR7_IS_NIL(TR7_CDDR(x)) ? TR7_TO_OPER(OP_EQUAL) : TR7_CADDR(x);
       return s_return_single(tsc, tr7_assoc(tsc, TR7_CAR(x), TR7_CADR(x), v));
 
    case OP_LISTCOPY:               /* assq */
