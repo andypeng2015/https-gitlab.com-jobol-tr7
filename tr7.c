@@ -2151,7 +2151,7 @@ static tr7_t mk_vector(tr7_scheme_t tsc, int len, tr7_t init)
 
 static tr7_t oblist_initial_value(tr7_scheme_t tsc, int size)
 {
-   return mk_vector(tsc, size, TR7_NIL);  /* probably should be bigger */
+   return mk_vector(tsc, size, TR7_NIL);
 }
 
 static void oblist_add_one_predefined_symbol(tr7_scheme_t tsc, tr7_t symbol)
@@ -2217,27 +2217,67 @@ static tr7_t oblist_all_symbols(tr7_scheme_t tsc)
 /*
 **************************************************************************
 *
+* ========== Environment implementation  ==========
+*
+* In this implementation, each frame of the environment may be
+* a hash table: a vector of alists hashed by variable name.
+* In practice, we use a vector only for the initial frame;
+* subsequent frames are too small and transient for the lookup
+* speed to out-weigh the cost of making a new vector.
 */
 
-
-/* The interaction-environment has about 300 variables in it. */
-#define SYMBOL_DICTIONARY_SIZE 461
-
-tr7_t mk_environment(tr7_scheme_t tsc, tr7_t lower)
+tr7_t mk_environment(tr7_scheme_t tsc, tr7_t lower, int len)
 {
-   tr7_environment_t x;
-   tr7_t upper;
+   tr7_environment_t env = get_cells(tsc, 2 + (len > 0 ? len : 1), 0);
+   env->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_ENVIRONMENT);
+   env->lower = lower;
+   while (len)
+      env->items[--len] = TR7_NIL;
+   return push_recent_cell(tsc, env);
+}
 
-   if (TR7_IS_NIL(lower))
-      upper = mk_vector(tsc, SYMBOL_DICTIONARY_SIZE, TR7_NIL);
-   else
-      upper = TR7_NIL;          /* empty list */
+#define hashptr(p)  ((int)((((uintptr_t)(p))>>4) & 0x7ffffff))
 
-   x = GET_CELLS(tsc, x, 0);
-   x->head = TR7_HEAD_KIND_ENVIRONMENT;
-   x->upper = upper;
-   x->lower = lower;
-   return push_recent_cell(tsc, x);
+static int environment_get(tr7_t env, tr7_t symbol, tr7_t * value)
+{
+   tr7_t y;
+   int count, location;
+   tr7_environment_t e;
+
+   for ( ; !TR7_IS_NIL(env) ; env = e->lower) {
+      e = TR7_TO_ENVIRONMENT(env);
+      count = (int)TR7_HEAD_VALUE(e->head);
+      location = count == 1 ? 0 : hashptr(symbol) % count;
+      for (y = e->items[location]; !TR7_IS_NIL(y) ; y = TR7_CDR(y))
+         if (TR7EQ(TR7_CAAR(y), symbol)) {
+            *value = TR7_CDAR(y);
+            return 1;
+         }
+   }
+   return 0;
+}
+
+static int environment_set(tr7_scheme_t tsc, tr7_t symbol, tr7_t value, tr7_t env, int create)
+{
+   tr7_t h, y;
+   int count, location;
+   tr7_environment_t e;
+
+   for ( ; !TR7_IS_NIL(env) ; env = e->lower) {
+      e = TR7_TO_ENVIRONMENT(env);
+      count = (int)TR7_HEAD_VALUE(e->head);
+      location = count == 1 ? 0 : hashptr(symbol) % count;
+      for (y = h = e->items[location]; !TR7_IS_NIL(y) ; y = TR7_CDR(y))
+         if (TR7EQ(TR7_CAAR(y), symbol)) {
+            TR7_CDAR(y) = value;
+            return 1;
+         }
+      if (create) {
+         e->items[location] = tr7_cons(tsc, tr7_cons(tsc, symbol, value), h);
+         return 1;
+      }
+   }
+   return 0;
 }
 
 /*
@@ -3257,7 +3297,6 @@ mark_cell:
    case TR7_HEAD_KIND_CLOSURE:
    case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_PROMISE:
-   case TR7_HEAD_KIND_ENVIRONMENT:
    case TR7_HEAD_KIND_PARAMETER:
       extend = 2;
       goto mark_cell_items;
@@ -3269,6 +3308,10 @@ mark_cell:
    case TR7_HEAD_KIND_STACK:
    case TR7_HEAD_KIND_TRANSFORM:
       extend = 4;
+      goto mark_cell_items;
+
+   case TR7_HEAD_KIND_ENVIRONMENT:
+      extend = 1 + TR7_HEAD_VALUE(c->head);
       goto mark_cell_items;
 
    case TR7_HEAD_KIND_VECTOR:
@@ -4578,79 +4621,11 @@ int tr7_equal(tr7_t a, tr7_t b)
    return equal_unchecked(a, b, NULL);
 }
 
-/* ========== Environment implementation  ========== */
-
-/*
- * In this implementation, each frame of the environment may be
- * a hash table: a vector of alists hashed by variable name.
- * In practice, we use a vector only for the initial frame;
- * subsequent frames are too small and transient for the lookup
- * speed to out-weigh the cost of making a new vector.
- */
-
-static int environment_get(tr7_t env, tr7_t symbol, tr7_t * value)
-{
-   tr7_t y;
-   int location;
-
-   while (!TR7_IS_NIL(env)) {
-      y = TR7_TO_ENVIRONMENT(env)->upper;
-      if (TR7_IS_VECTOR(y)) {
-         location = hash_fn(symname(symbol)) % vectorlength(y);
-         y = vector_elem(y, location);
-      }
-      while (!TR7_IS_NIL(y)) {
-         if (TR7EQ(TR7_CAAR(y), symbol)) {
-            *value = TR7_CDAR(y);
-            return 1;
-         }
-         y = TR7_CDR(y);
-      }
-      env = TR7_TO_ENVIRONMENT(env)->lower;
-   }
-   return 0;
-}
-
-static int environment_set(tr7_scheme_t tsc, tr7_t symbol, tr7_t value, tr7_t env, int create)
-{
-   tr7_t h, y;
-   int location = 0;
-
-   while (!TR7_IS_NIL(env)) {
-      y = TR7_TO_ENVIRONMENT(env)->upper;
-      if (TR7_IS_VECTOR(y)) {
-         location = hash_fn(symname(symbol)) % vectorlength(y);
-         y = vector_elem(y, location);
-      }
-      h = y;
-      while (!TR7_IS_NIL(y)) {
-         if (TR7EQ(TR7_CAAR(y), symbol)) {
-            TR7_CDAR(y) = value;
-            return 1;
-         }
-         y = TR7_CDR(y);
-      }
-      if (create) {
-         h = tr7_cons(tsc, tr7_cons(tsc, symbol, value), h);
-         y = TR7_TO_ENVIRONMENT(env)->upper;
-         if (TR7_IS_VECTOR(y)) {
-            set_vector_elem(y, location, h);
-         }
-         else {
-            TR7_TO_ENVIRONMENT(env)->upper = h;
-         }
-         return 1;
-      }
-      env = TR7_TO_ENVIRONMENT(env)->lower;
-   }
-   return 0;
-}
-
 /* ========== Evaluation Cycle: handling bindings ========== */
 
 static void new_frame_in_env(tr7_scheme_t tsc)
 {
-   tsc->envir = mk_environment(tsc, tsc->envir);
+   tsc->envir = mk_environment(tsc, tsc->envir, 1);
 }
 
 static void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value)
@@ -5831,7 +5806,7 @@ case_found:
    case OP_LET0:               /* let */
    case OP_LET0REC:            /* letrec */
    case OP_LET0VAL:            /* let-values */
-      z = mk_environment(tsc, tsc->envir);
+      z = mk_environment(tsc, tsc->envir, 1);
       x = tsc->code;
       if (op == OP_LET0 && TR7_IS_PAIR(x) && TR7_IS_SYMBOL(TR7_CAR(x))) {
          /* named let, section 4.2.4 */
@@ -5909,7 +5884,7 @@ let_start:
          tsc->code = TR7_CDR(x);
          return s_goto(tsc, OP_BEGIN);
       }
-      z = mk_environment(tsc, tsc->envir);
+      z = mk_environment(tsc, tsc->envir, 1);
       y = TR7_CAR(x);
       s_push(tsc, OP_LET1AST, TR7_CDR(x), y, z);
       if (op == OP_LET0ASTREC) {
@@ -6110,7 +6085,7 @@ static int opexe_macro(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_LET0SYN:            /* let-syntax */
    case OP_LET0SYNREC:         /* letrec-syntax */
       x = tsc->code;
-      z = mk_environment(tsc, tsc->envir);
+      z = mk_environment(tsc, tsc->envir, 1);
       if (!is_binding_spec_ok(x, 0))
          return Error_1(tsc, "Bad syntax of binding:", tsc->code);
       y = TR7_CDR(x);
@@ -7736,7 +7711,7 @@ static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (TR7_IS_NIL(y))
          /* return Error_1(tsc, "unguarded raise:", tsc->value); */
          return s_return(tsc);
-      tsc->envir = mk_environment(tsc, guard_env(y));
+      tsc->envir = mk_environment(tsc, guard_env(y), 1);
       x = guard_code(y);
       new_slot_in_env(tsc, TR7_CAR(x), tsc->value);
       x = TR7_CDR(x);
@@ -8997,7 +8972,10 @@ static void init_features(tr7_scheme_t tsc)
 
 /* ========== Initialization of internals ========== */
 
-/* initialization of TinyScheme */
+/* initialization of TR7 */
+
+/* The interaction-environment has about 300 variables in it. */
+#define SYMBOL_DICTIONARY_SIZE 461
 
 void tr7_config_init_default(tr7_config_t *config)
 {
@@ -9055,7 +9033,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->types = TR7_NIL;
    tsc->oblist = oblist_initial_value(tsc, config->main_dictionary_size);
    /* init global_env */
-   tsc->global_env = mk_environment(tsc, TR7_NIL);
+   tsc->global_env = mk_environment(tsc, TR7_NIL, SYMBOL_DICTIONARY_SIZE);
    tsc->envir = tsc->global_env;
    oblist_add_predefined_symbols(tsc);
    init_features(tsc);

@@ -575,17 +575,17 @@ typedef intptr_t tr7_head_t;
 #define TR7_HEAD_KIND_CLOSURE        9
 #define TR7_HEAD_KIND_MACRO         10
 #define TR7_HEAD_KIND_PROMISE       11
-#define TR7_HEAD_KIND_ENVIRONMENT   12
-#define TR7_HEAD_KIND_PARAMETER     13
+#define TR7_HEAD_KIND_PARAMETER     12
 
    /* size 4 */
-#define TR7_HEAD_KIND_GUARD         14
+#define TR7_HEAD_KIND_GUARD         13
 
    /* size 5 */
-#define TR7_HEAD_KIND_STACK         15
-#define TR7_HEAD_KIND_TRANSFORM     16
+#define TR7_HEAD_KIND_STACK         14
+#define TR7_HEAD_KIND_TRANSFORM     15
 
    /* size ... */
+#define TR7_HEAD_KIND_ENVIRONMENT   16
 #define TR7_HEAD_KIND_RECORD        17
 #define TR7_HEAD_KIND_VECTOR        18
 #define TR7_HEAD_KIND_BIGINT        19  /* reserved */
@@ -708,20 +708,6 @@ struct tr7_continuation {
 /*
 **************************************************************************
 *
-* Definition of environments
-*/
-typedef struct tr7_environment *tr7_environment_t;
-
-struct tr7_environment {
-   tr7_head_t head;
-   tr7_t upper;             /* on top */
-   tr7_t lower;             /* below */
-};
-#define TR7_IS_ENVIRONMENT(t)    TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_ENVIRONMENT)
-#define TR7_TO_ENVIRONMENT(t)    ((tr7_environment_t)TR7_TO_CELL(t))
-/*
-**************************************************************************
-*
 * Definition of closures
 */
 typedef struct tr7_closure *tr7_closure_t;
@@ -825,6 +811,20 @@ struct tr7_guard {
 #define TR7_IS_GUARD(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_GUARD)
 #define TR7_TO_GUARD(t)       TR7_CELL_TO_GUARD(TR7_TO_CELL(t))
 #define TR7_FROM_GUARD(g)     TR7_FROM_CELL(g)
+/*
+**************************************************************************
+*
+* Definition of environments
+*/
+typedef struct tr7_environment *tr7_environment_t;
+
+struct tr7_environment {
+   tr7_head_t head;         /* count */
+   tr7_t lower;             /* lower environment */
+   tr7_t items[];           /* content */
+};
+#define TR7_IS_ENVIRONMENT(t)    TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_ENVIRONMENT)
+#define TR7_TO_ENVIRONMENT(t)    ((tr7_environment_t)TR7_TO_CELL(t))
 /*
 **************************************************************************
 *
