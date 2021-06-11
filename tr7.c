@@ -8487,6 +8487,26 @@ static int op_show_result(tr7_scheme_t tsc, enum scheme_opcodes op)
    return exe_show(tsc, LOADF_SHOW_RESULT);
 }
 
+/* apply tr7-environment->list */
+struct env2list_s {
+   tr7_scheme_t tsc;
+   tr7_t list;
+};
+static int env2list_cb(void *closure, tr7_pair_t symval)
+{
+   struct env2list_s *s = (struct env2list_s*)closure;
+   s->list = tr7_cons(s->tsc, symval->car, s->list);
+   return 0;
+}
+static int op_environment_list(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   struct env2list_s s;
+   s.tsc = tsc;
+   s.list = TR7_NIL;
+   environment_enumerate(TR7_IS_NIL(tsc->args) ? tsc->envir : TR7_CAR(tsc->args), env2list_cb, &s);
+   return s_return_single(tsc, s.list);
+}
+
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z, zz;
@@ -10139,6 +10159,7 @@ int main(int argc, char **argv)
    _OP_DEF(op_show_prompt, "tr7-show-prompt", 0, 1, TST_NONE, OP_SHOW_PROMPT)
    _OP_DEF(op_show_eval, "tr7-show-eval", 0, 1, TST_NONE, OP_SHOW_EVAL)
    _OP_DEF(op_show_result, "tr7-show-result", 0, 1, TST_NONE, OP_SHOW_RESULT)
+   _OP_DEF(op_environment_list, "tr7-environment->list", 0, 1, TST_ENVIRONMENT, OP_ENVIRONMENT_LIST)
 
 /*================= opexe 0 ====================*/
    _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
