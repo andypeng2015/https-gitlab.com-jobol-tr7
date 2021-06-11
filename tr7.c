@@ -647,8 +647,6 @@ static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last);
 static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last);
 static void gc(tr7_scheme_t tsc);
 
-static void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value);
-
 static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op);
 
 /* true or false value macro */
@@ -2278,6 +2276,32 @@ static int environment_set(tr7_scheme_t tsc, tr7_t symbol, tr7_t value, tr7_t en
       }
    }
    return 0;
+}
+
+static int environment_enumerate(tr7_t env, int fun(void*, tr7_pair_t), void *closure) 
+{
+   tr7_t y;
+   int count, idx, sts;
+   tr7_environment_t e;
+
+   for (sts = 0 ; !sts && !TR7_IS_NIL(env) ; env = e->lower) {
+      e = TR7_TO_ENVIRONMENT(env);
+      count = (int)TR7_HEAD_VALUE(e->head);
+      for (idx = 0 ; !sts && idx < count ; idx++)
+         for (y = e->items[idx]; !sts && !TR7_IS_NIL(y) ; y = TR7_CDR(y))
+            sts = fun(closure, TR7_TO_PAIR(TR7_CAR(y)));
+   }
+   return sts;
+}
+
+static void new_frame_in_env(tr7_scheme_t tsc)
+{
+   tsc->envir = mk_environment(tsc, tsc->envir, 1);
+}
+
+static void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value)
+{
+   environment_set(tsc, variable, value, tsc->envir, 1);
 }
 
 /*
@@ -4623,16 +4647,6 @@ int tr7_equal(tr7_t a, tr7_t b)
 
 /* ========== Evaluation Cycle: handling bindings ========== */
 
-static void new_frame_in_env(tr7_scheme_t tsc)
-{
-   tsc->envir = mk_environment(tsc, tsc->envir, 1);
-}
-
-static void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value)
-{
-   environment_set(tsc, variable, value, tsc->envir, 1);
-}
-
 static int is_formals_spec_ok(tr7_t formals)
 {
    while (TR7_IS_PAIR(formals)) {
@@ -5374,7 +5388,7 @@ static int import_library(tr7_scheme_t tsc, tr7_t libname, int checkonly)
    return sts;
 }
 
-/* ========== Evaluation Cycle: handlign exceptions ========== */
+/* ========== Evaluation Cycle: handling exceptions ========== */
 
 #define guard_code(g) (TR7_TO_GUARD(g)->code)
 #define guard_env(g)  (TR7_TO_GUARD(g)->env)
