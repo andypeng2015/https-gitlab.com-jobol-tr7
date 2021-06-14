@@ -1,12 +1,20 @@
 TODO LIST (higher on top)
 =========================
 
+- treat correctly the colon ; in hexa decimal characters or strings
+- make cond-expand asynchronous
+- repair import/export of variables (broken: a copy is exported not the value)
+- implement 'include-library-declarations'
+- improve predefined symbols integration
+- implement dynamic-wind
+- provide import (scheme ...)
+
 - rework standalone
 - make ouput of (write conform for chars)
 - finalize numbers
 - simplify includes
-- implement dynamic-wind
 - allow to switch to wchar on default option
 - merge bytevector and string when char==byte
 - redo pair, symbol and string immutable
 - publish
+- documentation
