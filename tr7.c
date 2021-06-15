@@ -95,6 +95,7 @@
 #include <limits.h>
 #include <float.h>
 #include <ctype.h>
+#include <time.h>
 
 #if USE_STRCASECMP
 # include <strings.h>
@@ -8011,6 +8012,32 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+/*================= time  library ====================*/
+
+/* implement 'current-second' */
+static int op_current_second(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   time_t t = time(NULL);
+   double d = (double)t;
+   return s_return_single(tsc, mk_double(tsc, d));
+}
+
+/* implement 'current-jiffy' */
+static int op_current_jiffy(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   static time_t base = 0;
+   time_t t = time(NULL);
+   if (base == 0)
+      base = t;
+   return s_return_single(tsc, mk_integer(tsc, (int)(t - base)));
+}
+
+/* implement 'jiffies-per-second' */
+static int op_jiffies_per_second(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, mk_integer(tsc, 1));
+}
+
 /* implement 'load' */
 static int op_load(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -8019,6 +8046,8 @@ static int op_load(tr7_scheme_t tsc, enum scheme_opcodes op)
    tsc->envir = TR7_IS_PAIR(TR7_CDR(tsc->args)) ? TR7_CADR(tsc->args) : tsc->global_env;
    return s_goto(tsc, OP_T0LVL);
 }
+
+/*================= load  library ====================*/
 
 /* implement 'include' and 'include-ci' */
 static int op_include(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10220,9 +10249,9 @@ int main(int argc, char **argv)
    _OP_DEF(opexe_process_context, "get-environment-variables", 0, 0, 0, OP_GETENVVARS)
 
 /*================= opexe time ====================*/
-//   _OP_DEF(opexe_time, "current-second", 0, 0, 0, OP_CURRENT_SECOND)
-//   _OP_DEF(opexe_time, "current-jiffy", 0, 0, 0, OP_CURRENT_JIFFY)
-//   _OP_DEF(opexe_time, "jiffies-per-second", 0, 0, 0, OP_JIFFIES_PER_SECOND)
+   _OP_DEF(op_current_second, "current-second", 0, 0, 0, OP_CURRENT_SECOND)
+   _OP_DEF(op_current_jiffy, "current-jiffy", 0, 0, 0, OP_CURRENT_JIFFY)
+   _OP_DEF(op_jiffies_per_second, "jiffies-per-second", 0, 0, 0, OP_JIFFIES_PER_SECOND)
 
 /*================= opexe feature ====================*/
    _OP_DEF(op_features, "features", 0, 0, 0, OP_FEATURES)
