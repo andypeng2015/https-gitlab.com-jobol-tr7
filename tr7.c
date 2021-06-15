@@ -5522,6 +5522,16 @@ static int s_return_single(tr7_scheme_t tsc, tr7_t a)
    return s_return_something(tsc, a, 0);
 }
 
+static int s_return_integer(tr7_scheme_t tsc, tr7_int_t i)
+{
+   return s_return_single(tsc, mk_integer(tsc, i));
+}
+
+static int s_return_double(tr7_scheme_t tsc, double d)
+{
+   return s_return_single(tsc, mk_double(tsc, d));
+}
+
 static int s_return_void(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, TR7_VOID);
@@ -6462,45 +6472,45 @@ minmax:
 
    case OP_EXP:
       x = TR7_CAR(tsc->args);
-      return s_return_single(tsc, mk_double(tsc, exp(rvalue(x))));
+      return s_return_double(tsc, exp(rvalue(x)));
 
    case OP_LOG:
       x = TR7_CAR(tsc->args);
-      return s_return_single(tsc, mk_double(tsc, log(rvalue(x))));
+      return s_return_double(tsc, log(rvalue(x)));
 
    case OP_SIN:
       x = TR7_CAR(tsc->args);
-      return s_return_single(tsc, mk_double(tsc, sin(rvalue(x))));
+      return s_return_double(tsc, sin(rvalue(x)));
 
    case OP_COS:
       x = TR7_CAR(tsc->args);
-      return s_return_single(tsc, mk_double(tsc, cos(rvalue(x))));
+      return s_return_double(tsc, cos(rvalue(x)));
 
    case OP_TAN:
       x = TR7_CAR(tsc->args);
-      return s_return_single(tsc, mk_double(tsc, tan(rvalue(x))));
+      return s_return_double(tsc, tan(rvalue(x)));
 
    case OP_ASIN:
       x = TR7_CAR(tsc->args);
-      return s_return_single(tsc, mk_double(tsc, asin(rvalue(x))));
+      return s_return_double(tsc, asin(rvalue(x)));
 
    case OP_ACOS:
       x = TR7_CAR(tsc->args);
-      return s_return_single(tsc, mk_double(tsc, acos(rvalue(x))));
+      return s_return_double(tsc, acos(rvalue(x)));
 
    case OP_ATAN:
       x = TR7_CAR(tsc->args);
       if (TR7_IS_NIL(TR7_CDR(tsc->args))) {
-         return s_return_single(tsc, mk_double(tsc, atan(rvalue(x))));
+         return s_return_double(tsc, atan(rvalue(x)));
       }
       else {
          tr7_t y = TR7_CADR(tsc->args);
-         return s_return_single(tsc, mk_double(tsc, atan2(rvalue(x), rvalue(y))));
+         return s_return_double(tsc, atan2(rvalue(x), rvalue(y)));
       }
 
    case OP_SQRT:
       x = TR7_CAR(tsc->args);
-      return s_return_single(tsc, mk_double(tsc, sqrt(rvalue(x))));
+      return s_return_double(tsc, sqrt(rvalue(x)));
 
    case OP_EXPT:{
          double result;
@@ -6524,39 +6534,33 @@ minmax:
             if (result != (double) result_as_int)
                real_result = 1;
          }
-         if (real_result) {
-            return s_return_single(tsc, mk_double(tsc, result));
-         }
-         else {
-            return s_return_single(tsc, mk_integer(tsc, result));
-         }
+         if (real_result)
+            return s_return_double(tsc, result);
+         return s_return_integer(tsc, result);
       }
 
    case OP_FLOOR:
       x = TR7_CAR(tsc->args);
-      return s_return_single(tsc, mk_double(tsc, floor(rvalue(x))));
+      return s_return_double(tsc, floor(rvalue(x)));
 
    case OP_CEILING:
       x = TR7_CAR(tsc->args);
-      return s_return_single(tsc, mk_double(tsc, ceil(rvalue(x))));
+      return s_return_double(tsc, ceil(rvalue(x)));
 
    case OP_TRUNCATE:{
          double rvalue_of_x;
          x = TR7_CAR(tsc->args);
          rvalue_of_x = rvalue(x);
-         if (rvalue_of_x > 0) {
-            return s_return_single(tsc, mk_double(tsc, floor(rvalue_of_x)));
-         }
-         else {
-            return s_return_single(tsc, mk_double(tsc, ceil(rvalue_of_x)));
-         }
+         if (rvalue_of_x > 0)
+            return s_return_double(tsc, floor(rvalue_of_x));
+         return s_return_double(tsc, ceil(rvalue_of_x));
       }
 
    case OP_ROUND:
       x = TR7_CAR(tsc->args);
       if (TR7_IS_INT(x))
          return s_return_single(tsc, x);
-      return s_return_single(tsc, mk_double(tsc, rint(rvalue(x))));
+      return s_return_double(tsc, rint(rvalue(x)));
 #else
    case OP_INEX2EX:
    case OP_EX2INEX:
@@ -6683,7 +6687,7 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
       n = (tr7_int_t)tr7_list_length(TR7_CAR(tsc->args));
       if (n < 0)
          return Error_1(tsc, "length: not a list:", TR7_CAR(tsc->args));
-      return s_return_single(tsc, mk_integer(tsc, n));
+      return s_return_integer(tsc, n);
 
    case OP_APPEND:             /* append */
       v = TR7_NIL;
@@ -6888,7 +6892,7 @@ cmploop:
 
    case OP_CHAR2INT:           /* char->integer */
       c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-      return s_return_single(tsc, mk_integer(tsc, c));
+      return s_return_integer(tsc, c);
 
    case OP_INT2CHAR:           /* integer->char */
       c = ivalue(TR7_CAR(tsc->args));
@@ -6943,7 +6947,7 @@ cmpci:
       c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
       if (!Cisdigit(c))
          return s_return_false(tsc);
-      return s_return_single(tsc, mk_integer(tsc, c - '0'));
+      return s_return_integer(tsc, (int)(c - '0'));
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -6977,7 +6981,7 @@ static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
          goto lis2str;
 
    case OP_STRLEN:             /* string-length */
-      return s_return_single(tsc, mk_integer(tsc, strlength(TR7_CAR(tsc->args))));
+      return s_return_integer(tsc, strlength(TR7_CAR(tsc->args)));
 
    case OP_STRREF:             /* string-ref */
          str = strvalue(TR7_CAR(tsc->args));
@@ -7254,7 +7258,7 @@ lsttovec:
       return s_return_single(tsc, vec);
 
    case OP_VECLEN:             /* vector-length */
-      return s_return_single(tsc, mk_integer(tsc, vectorlength(TR7_CAR(tsc->args))));
+      return s_return_integer(tsc, vectorlength(TR7_CAR(tsc->args)));
 
    case OP_VECREF:             /* vector-ref */
       x = tsc->args;
@@ -8017,9 +8021,7 @@ static int opexe_process_context(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'current-second' */
 static int op_current_second(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   time_t t = time(NULL);
-   double d = (double)t;
-   return s_return_single(tsc, mk_double(tsc, d));
+   return s_return_double(tsc, (double)time(NULL));
 }
 
 /* implement 'current-jiffy' */
@@ -8029,13 +8031,13 @@ static int op_current_jiffy(tr7_scheme_t tsc, enum scheme_opcodes op)
    time_t t = time(NULL);
    if (base == 0)
       base = t;
-   return s_return_single(tsc, mk_integer(tsc, (int)(t - base)));
+   return s_return_integer(tsc, (int)(t - base));
 }
 
 /* implement 'jiffies-per-second' */
 static int op_jiffies_per_second(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return s_return_single(tsc, mk_integer(tsc, 1));
+   return s_return_integer(tsc, 1);
 }
 
 /* implement 'load' */
@@ -8898,12 +8900,9 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
             else {
                char *ep;
                long long iv = strtoll(s, &ep, (int) pf);
-               if (*ep == 0) {
-                  return s_return_single(tsc, mk_integer(tsc, (tr7_int_t)iv));
-               }
-               else {
-                  return s_return_false(tsc);
-               }
+               if (*ep == 0)
+                  return s_return_integer(tsc, (tr7_int_t)iv);
+               return s_return_false(tsc);
             }
          }
       }
