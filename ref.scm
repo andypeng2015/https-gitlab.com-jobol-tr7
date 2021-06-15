@@ -11,8 +11,6 @@ TOTO
 (define |two words| "due parole")
 |two words|
 |two\x20;words|
-|two\x20words|
-|two\040words|
 
 #|
   The FACT procedure computes the factorial

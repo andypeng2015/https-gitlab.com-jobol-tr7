@@ -8,10 +8,6 @@ tr7> (define two words "due parole")
 two words
 tr7> two words
 "due parole"
-tr7> two ;words
-Error: (ref.scm : 13) eval: unbound variable: two ;words
-tr7> two words
-"due parole"
 tr7> two words
 "due parole"
 tr7> (define fact (lambda (n) (if (= n 0) 1 (* n (fact (- n 1))))))
@@ -19,13 +15,13 @@ fact
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (ref.scm : 28) eval: unbound variable: FACT
+Error: (ref.scm : 26) eval: unbound variable: FACT
 tr7> (fact 5)
 120
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (ref.scm : 33) eval: unbound variable: FACT
+Error: (ref.scm : 31) eval: unbound variable: FACT
 tr7> (fact 5)
 120
 tr7> (define x 28)
@@ -646,13 +642,13 @@ tr7> (car '((a) b c d))
 tr7> (car '(1 . 2))
 1
 tr7> (car '())
-Error: (ref.scm : 676) car: argument 1 must be: pair
+Error: (ref.scm : 674) car: argument 1 must be: pair
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
-Error: (ref.scm : 680) cdr: argument 1 must be: pair
+Error: (ref.scm : 678) cdr: argument 1 must be: pair
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -804,7 +800,7 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (ref.scm : 789) improper list-copy argument
+Error: (ref.scm : 787) improper list-copy argument
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1194,7 +1190,7 @@ condition: an-error
 exception
 tr7> (with-exception-handler (lambda (x) (display "something went wrong\n")) (lambda () (+ 1 (raise 'an-error))))
 something went wrong
-Error: (ref.scm : 1084) +: argument 2 must be: number
+Error: (ref.scm : 1082) +: argument 2 must be: number
 tr7> (with-exception-handler (lambda (con) (cond ((string? con) (display con)) (else (display a warning has been issued
 ))) 42) (lambda () (+ (raise-continuable should be a number
 ) 23)))

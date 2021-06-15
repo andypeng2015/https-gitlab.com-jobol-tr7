@@ -3737,10 +3737,9 @@ static tr7_t mk_sharp_const(tr7_scheme_t tsc, const char *name)
 /* read string string like expression (")xxx...xxx" or (|)xxx...xxx| */
 static int read_str_like_exp(tr7_scheme_t tsc, char term)
 {
+   int c, code = 0;
    char *p = tsc->strbuff;
-   int c;
-   int c1 = 0;
-   enum { st_ok, st_bsl, st_x1, st_x2, st_oct1, st_oct2 } state = st_ok;
+   enum { st_ok, st_bsl, st_hex } state = st_ok;
 
    for (;;) {
       c = inchar(tsc);
@@ -3764,21 +3763,10 @@ static int read_str_like_exp(tr7_scheme_t tsc, char term)
          break;
       case st_bsl:
          switch (c) {
-         case '0':
-         case '1':
-         case '2':
-         case '3':
-         case '4':
-         case '5':
-         case '6':
-         case '7':
-            state = st_oct1;
-            c1 = c - '0';
-            break;
          case 'x':
          case 'X':
-            state = st_x1;
-            c1 = 0;
+            state = st_hex;
+            code = 0;
             break;
          case 'n':
             *p++ = '\n';
@@ -3792,60 +3780,26 @@ static int read_str_like_exp(tr7_scheme_t tsc, char term)
             *p++ = '\r';
             state = st_ok;
             break;
-         case '"':
-            *p++ = '"';
-            state = st_ok;
-            break;
          default:
             *p++ = c;
             state = st_ok;
             break;
          }
          break;
-      case st_x1:
-      case st_x2:
-         c = toupper(c);
-         if (c >= '0' && c <= 'F') {
-            if (c <= '9') {
-               c1 = (c1 << 4) + c - '0';
-            }
-            else {
-               c1 = (c1 << 4) + c - 'A' + 10;
-            }
-            if (state == st_x1) {
-               state = st_x2;
-            }
-            else {
-               *p++ = c1;
-               state = st_ok;
-            }
-         }
-         else {
+      case st_hex:
+         if (c <= '9' && c >= '0')
+            code = (code << 4) + c - '0';
+         else if (c <= 'F' && c >= 'A')
+            code = (code << 4) + c - 'A' + 10;
+         else if (c <= 'f' && c >= 'a')
+            code = (code << 4) + c - 'a' + 10;
+         else if (c != ';')
             return -1;
-         }
-         break;
-      case st_oct1:
-      case st_oct2:
-         if (c < '0' || c > '7') {
-            *p++ = c1;
-            backchar(tsc, c);
+         else {
+            *p++ = (char)code; /* TODO: check */
             state = st_ok;
          }
-         else {
-            if (state == st_oct2 && c1 >= 32)
-               return -1;
-
-            c1 = (c1 << 3) + (c - '0');
-
-            if (state == st_oct1)
-               state = st_oct2;
-            else {
-               *p++ = c1;
-               state = st_ok;
-            }
-         }
          break;
-
       }
    }
 }
