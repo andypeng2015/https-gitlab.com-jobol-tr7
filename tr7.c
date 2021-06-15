@@ -1465,38 +1465,6 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 *
 */
 
-typedef struct num_ {
-   char is_fixnum;
-   union {
-      tr7_int_t ivalue;
-      double rvalue;
-   } value;
-} num;
-
-num nvalue(tr7_t t)
-{
-   num n;
-   switch (TR7_KIND(t)) {
-   case TR7_KIND_EINT:
-   case TR7_KIND_OINT:
-      n.is_fixnum = 1;
-      n.value.ivalue = TR7_TO_INT(t);
-      break;
-   case TR7_KIND_DOUBLE:
-      n.is_fixnum = 0;
-      n.value.rvalue = *TR7_TO_DOUBLE(t);
-      break;
-   default:
-      break;
-   }
-   return n;
-}
-
-/*
-**************************************************************************
-*
-*/
-
 /* get cons cells */
 tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t items[], tr7_t last)
 {
@@ -6287,7 +6255,6 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, a, b;
    tr7_num_t n, nn;
-   num v;
 #if USE_MATH
    double dd;
 #endif
@@ -6523,8 +6490,8 @@ minmax:
    case OP_INEX2EX:            /* exact */
       x = TR7_CAR(tsc->args);
       if (TR7_IS_DOUBLE(x)) {
-         v.value.rvalue = *TR7_TO_DOUBLE(x);
-         if (modf(v.value.rvalue, &dd) != 0.0)
+         dd = *TR7_TO_DOUBLE(x);
+         if (modf(dd, &dd) != 0.0)
             return Error_1(tsc, "exact: not integral:", x);
          if (dd > TR7_INT_MAX || dd < TR7_INT_MIN)
             return Error_1(tsc, "exact: out of range:", x);
