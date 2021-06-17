@@ -361,6 +361,112 @@ static const struct tr7_buffer predefined_symbols[] = {
 /*
 **************************************************************************
 *
+* File search
+*/
+
+#define DIR_SEP_CHAR   '/'
+#define PATH_SEP_CHAR  ':'
+#define LIB_SEP_CHAR   DIR_SEP_CHAR
+#define BASENAME_SIZE  200
+
+/* locate a file based on a dirname of dirlength,
+ * a basename of baselength and set of possible suffixes
+ * return the opened file for read or NULL
+ * on success, path holds the filename */
+static int search_access_file_in(
+   const char *dirname, int dirlength,
+   const char *basename, int baselength,
+   char path[], int pathsize,
+   const char **suffixes, int nrsuffixes)
+{
+   int len, idx, slen;
+
+   /* prepare prefix */
+   len = dirlength + baselength + 1;
+   if (len >= pathsize)
+      return 0;
+
+   memcpy(path, dirname, dirlength);
+   path[dirlength] = DIR_SEP_CHAR;
+   memcpy(&path[dirlength + 1], basename, baselength);
+   path[len] = 0;
+
+   /* try with suffixes */
+   for (idx = 0 ;; idx++) {
+#if 1
+      printf("locate_file_in %s\n", path);
+#endif
+      if (access(path, R_OK) == 0)
+         return 1;
+
+      /* search next possible suffix */
+      for ( ;; idx++) {
+         if (idx >= nrsuffixes)
+            return 0;
+         slen = 1 + strlen(suffixes[idx]);
+         if (len + slen <= pathsize) {
+            memcpy(&path[len], suffixes[idx], slen);
+            break;
+         }
+      }
+   }
+}
+
+/* locate a file based basename of baselength, current context and envar
+ * return the opened file for read or NULL
+ * on success, path holds the filename */
+static int search_access_file(
+   tr7_scheme_t tsc,
+   const char *basename, int baselength,
+   char path[], int pathsize,
+   const char **suffixes, int nrsuffixes,
+   const char *envar)
+{
+   int len, found;
+   const char *envpath;
+
+   /* TODO HERE: check relative to current context */
+   found = 0;
+
+   /* try the current directory */
+   if (!found)
+      found = search_access_file_in(".", 1, basename, baselength, path, pathsize, suffixes, nrsuffixes);
+
+   if (!found && envar && (envpath = getenv(envar))) {
+      /* search in environment path */
+      while(!found && *envpath) {
+         while (*envpath == PATH_SEP_CHAR)
+            envpath++;
+         if (*envpath) {
+            /* get next prefix directory */
+            for(len = 1 ; envpath[len] && envpath[len] != PATH_SEP_CHAR ; len++);
+            found = search_access_file_in(envpath, len, basename, baselength, path, pathsize, suffixes, nrsuffixes);
+            envpath = &envpath[len];
+         }
+      }
+   }
+   return found;
+}
+
+static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
+#define LIBPATHVAR     "TR7LIBPATH"
+
+/* locate a file based basename of baselength, current context and envar
+ * return the opened file for read or NULL
+ * on success, path holds the filename */
+static FILE *open_search_scheme_file(
+   tr7_scheme_t tsc,
+   const char *basename, int baselength,
+   char path[], int pathsize)
+{
+   int found = search_access_file(tsc, basename, baselength, path, pathsize,
+            suffixes_scheme, (int)(sizeof suffixes_scheme / sizeof *suffixes_scheme),
+            LIBPATHVAR);
+   return found ? fopen(path, "r") : NULL;
+}
+/*
+**************************************************************************
+*
 * Handle shared library for load-extension
 */
 #if USE_DL
@@ -369,7 +475,7 @@ static const struct tr7_buffer predefined_symbols[] = {
 
 #include <windows.h>
 
-static const char dl_extension[] = ".dll";
+#define EXTSTDEXT ".dll"
 
 static void display_w32_error_msg(const char *additional_message)
 {
@@ -405,7 +511,7 @@ static void dl_detach(HMODULE mo)
 
 #include <dlfcn.h>
 
-static const char dl_extension[] = ".so";
+#define EXTSTDEXT ".so"
 
 typedef void *HMODULE;
 typedef void (*FARPROC)();
@@ -436,29 +542,30 @@ static void dl_detach(HMODULE mo)
 }
 #endif
 
-static const char dl_init_function_name[] = "init_tr7";
+static const char *suffixes_extension[] = { EXTSTDEXT };
 
-static void make_filename(const char *name, char *filename)
-{
-   strcpy(filename, name);
-   strcat(filename, dl_extension);
-}
+static const char dl_init_function_name[] = "init_tr7";
 
 static int dl_load_ext(tr7_scheme_t tsc, const char *name)
 {
    char filename[PATH_MAX + 1];
    HMODULE handle;
    void (*module_init)(tr7_scheme_t tsc);
+   int found;
 
-   make_filename(name, filename);
-   handle = dl_attach(filename);
-   if (handle != 0) {
-      module_init = (void (*)(tr7_scheme_t )) dl_proc(handle, dl_init_function_name);
-      if (module_init == 0)
-         dl_detach(handle);
-      else {
-         (*module_init) (tsc);
-         return 1;
+   found = search_access_file(tsc, name, strlen(name), filename, sizeof filename,
+               suffixes_extension, (int)(sizeof suffixes_extension / sizeof *suffixes_extension),
+               "TR7EXTPATH");
+   if (found) {
+      handle = dl_attach(filename);
+      if (handle != 0) {
+         module_init = (void (*)(tr7_scheme_t )) dl_proc(handle, dl_init_function_name);
+         if (module_init == 0)
+            dl_detach(handle);
+         else {
+            (*module_init) (tsc);
+            return 1;
+         }
       }
    }
    return 0;
@@ -5177,12 +5284,6 @@ static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t code)
 
 /* ========== Management of libraries ======================== */
 
-#define DIR_SEP_CHAR   '/'
-#define PATH_SEP_CHAR  ':'
-#define LIB_SEP_CHAR   DIR_SEP_CHAR
-#define BASENAME_SIZE  200
-#define LIBPATHVAR     "TR7LIB"
-
 /* test if libname is valid */
 static int is_valid_libname(tr7_t libname)
 {
@@ -5234,88 +5335,6 @@ static int get_libname(tr7_t libname, char buffer[], int size)
    return pos;
 }
 
-static struct {
-   const char *suffix;
-   int length;
-}
-   suffixes[] = {
-#define LOCEXT(x) { x, (int)(sizeof(x)) }
-      LOCEXT(""),
-      LOCEXT(".scm"),
-      LOCEXT("/init.scm"),
-#undef LOCEXT
-};
-
-/* locate a file based on a dirname of dirlength and a basename of baselength
- * return the opened file for read or NULL
- * on success, path holds the filename */
-static FILE *open_search_file_in(
-   const char *dirname, int dirlength,
-   const char *basename, int baselength,
-   char path[], int pathsize)
-{
-   int len, idx;
-   FILE *f;
-
-   /* prepare prefix */
-   len = dirlength + baselength + 1;
-   if (len >= pathsize)
-      return NULL;
-   memcpy(path, dirname, dirlength);
-   path[dirlength] = DIR_SEP_CHAR;
-   memcpy(&path[dirlength + 1], basename, baselength);
-   path[len] = 0;
-
-   /* try suffixes */
-   for (idx = 0 ; idx < (int)(sizeof suffixes / sizeof *suffixes) ; idx++) {
-      if (len + suffixes[idx].length <= pathsize) {
-         memcpy(&path[len], suffixes[idx].suffix, suffixes[idx].length);
-#if 0
-         printf("locate_file_in %s\n", path);
-#endif
-         f = fopen(path, "r");
-         if (f != NULL)
-            return f;
-      }
-   }
-   return 0;
-}
-
-/* locate a file based basename of baselength, current context and envar
- * return the opened file for read or NULL
- * on success, path holds the filename */
-static FILE *open_search_file(
-   tr7_scheme_t tsc,
-   const char *basename, int baselength,
-   char path[], int pathsize,
-   const char *envar)
-{
-   int len;
-   FILE *f;
-   const char *envpath;
-
-   /* TODO HERE: check relative to current context */
-   f = NULL;
-
-   /* try the current directory */
-   if (f == NULL)
-      f = open_search_file_in(".", 1, basename, baselength, path, pathsize);
-
-   if (f == NULL && envar && (envpath = getenv(envar))) {
-      /* search in environment path */
-      while(f == NULL && *envpath) {
-         while (*envpath == PATH_SEP_CHAR) envpath++;
-         if (*envpath) {
-            /* get next prefix directory */
-            for(len = 1 ; envpath[len] && envpath[len] != PATH_SEP_CHAR ; len++);
-            f = open_search_file_in(envpath, len, basename, baselength, path, pathsize);
-            envpath = &envpath[len];
-         }
-      }
-   }
-   return f;
-}
-
 /* check import in the current environment the library of libname */
 static int import_library(tr7_scheme_t tsc, tr7_t libname, int checkonly)
 {
@@ -5336,7 +5355,7 @@ static int import_library(tr7_scheme_t tsc, tr7_t libname, int checkonly)
    if (sts > BASENAME_SIZE)
       return -1; /* invalid libname: too long */
 
-   file = open_search_file(tsc, basename, sts, filename, (int)sizeof filename, LIBPATHVAR);
+   file = open_search_scheme_file(tsc, basename, sts, filename, (int)sizeof filename);
    if (file == NULL)
       return 0;
 
@@ -8184,7 +8203,7 @@ static int import_get(tr7_scheme_t tsc, tr7_t libname)
       return Error_1(tsc, "invalid import name", libname); /* invalid libname */
 
    /* search the file for the basename */
-   file = open_search_file(tsc, basename, sts, filename, (int)sizeof filename, LIBPATHVAR);
+   file = open_search_scheme_file(tsc, basename, sts, filename, (int)sizeof filename);
    if (file == NULL)
       return Error_1(tsc, "import not found", libname); /* not found libname */
 
