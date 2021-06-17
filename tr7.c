@@ -142,6 +142,15 @@
 /* block size for output to string */
 #define OUTSTR_BLOCK_SIZE 256
 
+/* possible extensions when search a scheme file */
+static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
+
+/* environment variable names for PATH like search of files */
+#define PATHVAR        "TR7PATH"       /* for load (and fallback) */
+#define LIBPATHVAR     "TR7LIBPATH"    /* for import */
+#define INCPATHVAR     "TR7INCPATH"    /* for include */
+#define EXTPATHVAR     "TR7EXTPATH"    /* for load extension */
+
 /*
 **************************************************************************
 *
@@ -227,11 +236,11 @@ struct tr7_scheme {
 
    int segment_count;
    struct memseg *segments[ITEM_NSEGMENT];
-   size_t free_cells;          /* # of free items */
+   size_t free_cells;        /* # of free items */
 
-   unsigned gc_verbose: 1;          /* if gc_verbose is not zero, print gc status */
-   unsigned no_memory: 1;           /* Whether mem. alloc. has failed */
-   unsigned no_recent: 1;           /* set to avoid recent recording */
+   unsigned gc_verbose: 1;   /* if gc_verbose is not zero, print gc status */
+   unsigned no_memory: 1;    /* Whether mem. alloc. has failed */
+   unsigned no_recent: 1;    /* set to avoid recent recording */
    unsigned tracing: 1;
    unsigned print_flag: 1;
 
@@ -393,7 +402,7 @@ static int search_access_file_in(
 
    /* try with suffixes */
    for (idx = 0 ;; idx++) {
-#if 1
+#if 0
       printf("locate_file_in %s\n", path);
 #endif
       if (access(path, R_OK) == 0)
@@ -432,38 +441,27 @@ static int search_access_file(
    if (!found)
       found = search_access_file_in(".", 1, basename, baselength, path, pathsize, suffixes, nrsuffixes);
 
-   if (!found && envar && (envpath = getenv(envar))) {
-      /* search in environment path */
-      while(!found && *envpath) {
-         while (*envpath == PATH_SEP_CHAR)
-            envpath++;
-         if (*envpath) {
-            /* get next prefix directory */
-            for(len = 1 ; envpath[len] && envpath[len] != PATH_SEP_CHAR ; len++);
-            found = search_access_file_in(envpath, len, basename, baselength, path, pathsize, suffixes, nrsuffixes);
-            envpath = &envpath[len];
+   if (!found) {
+      /* get search path from environment variable with fallback */
+      envpath = envar != NULL ? getenv(envar) : NULL;
+      envpath = envpath != NULL ? envpath : getenv(PATHVAR);
+      /* search in environment path if found */
+      if (envpath != NULL) {
+         while(!found && *envpath) {
+            while (*envpath == PATH_SEP_CHAR)
+               envpath++;
+            if (*envpath) {
+               /* get next prefix directory */
+               for(len = 1 ; envpath[len] && envpath[len] != PATH_SEP_CHAR ; len++);
+               found = search_access_file_in(envpath, len, basename, baselength, path, pathsize, suffixes, nrsuffixes);
+               envpath = &envpath[len];
+            }
          }
       }
    }
    return found;
 }
 
-static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
-#define LIBPATHVAR     "TR7LIBPATH"
-
-/* locate a file based basename of baselength, current context and envar
- * return the opened file for read or NULL
- * on success, path holds the filename */
-static FILE *open_search_scheme_file(
-   tr7_scheme_t tsc,
-   const char *basename, int baselength,
-   char path[], int pathsize)
-{
-   int found = search_access_file(tsc, basename, baselength, path, pathsize,
-            suffixes_scheme, (int)(sizeof suffixes_scheme / sizeof *suffixes_scheme),
-            LIBPATHVAR);
-   return found ? fopen(path, "r") : NULL;
-}
 /*
 **************************************************************************
 *
@@ -555,7 +553,7 @@ static int dl_load_ext(tr7_scheme_t tsc, const char *name)
 
    found = search_access_file(tsc, name, strlen(name), filename, sizeof filename,
                suffixes_extension, (int)(sizeof suffixes_extension / sizeof *suffixes_extension),
-               "TR7EXTPATH");
+               EXTPATHVAR);
    if (found) {
       handle = dl_attach(filename);
       if (handle != 0) {
@@ -2996,6 +2994,49 @@ static int load_enter_string(tr7_scheme_t tsc, char *start, char *past_the_end, 
 {
    tr7_t p = port_from_string(tsc, start, past_the_end, port_input);
    return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
+}
+
+/* locate a file based basename of baselength, current context and envar
+ * return the opened file for read or NULL
+ * on success, path holds the filename */
+static FILE *open_search_scheme_file(
+   tr7_scheme_t tsc,
+   const char *basename, int baselength,
+   char path[], int pathsize)
+{
+   int found = search_access_file(tsc, basename, baselength, path, pathsize,
+            suffixes_scheme, (int)(sizeof suffixes_scheme / sizeof *suffixes_scheme),
+            LIBPATHVAR);
+   return found ? fopen(path, "r") : NULL;
+}
+
+static int load_enter_search(
+   tr7_scheme_t tsc,
+   const char *basename, int baselength,
+   const char *envar, tr7_uint_t loadflags)
+{
+   char path[PATH_MAX + 1];
+   int found = search_access_file(tsc,
+            basename, baselength ? baselength : (int)strlen(basename),
+            path, sizeof path,
+            suffixes_scheme, (int)(sizeof suffixes_scheme / sizeof *suffixes_scheme),
+            envar);
+   return found ? load_enter_for_file(tsc, NULL, path, loadflags) : 0;
+}
+
+static int load_enter_search_import(tr7_scheme_t tsc, const char *basename, int baselength)
+{
+   return load_enter_search(tsc, basename, baselength, LIBPATHVAR, 0);
+}
+
+static int load_enter_search_load(tr7_scheme_t tsc, FILE * f, const char *fn, tr7_uint_t loadflags)
+{
+   return f == NULL ? load_enter_search(tsc, fn, 0, PATHVAR, loadflags) : load_enter_for_file(tsc, f, fn, loadflags);
+}
+
+static int load_enter_search_include(tr7_scheme_t tsc, const char *basename, tr7_uint_t loadflags)
+{
+   return load_enter_search(tsc, basename, 0, INCPATHVAR, loadflags);
 }
 
 static int basic_inchar(port * pt)
@@ -8062,9 +8103,13 @@ static int op_jiffies_per_second(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'load' */
 static int op_load(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   if (!load_enter_for_file(tsc, NULL, strvalue(TR7_CAR(tsc->args)), 0))
-      return Error_1(tsc, "unable to open", TR7_CAR(tsc->args));
-   tsc->envir = TR7_IS_PAIR(TR7_CDR(tsc->args)) ? TR7_CADR(tsc->args) : tsc->global_env;
+   tr7_t x = tsc->args;
+   tr7_t y = TR7_CAR(x);
+   const char *base = strvalue(y);
+   if (!load_enter_search_load(tsc, NULL, base, 0))
+      return Error_1(tsc, "unable to open", y);
+   x = TR7_CDR(x);
+   tsc->envir = TR7_IS_PAIR(x) ? TR7_CAR(x) : tsc->global_env;
    return s_goto(tsc, OP_T0LVL);
 }
 
@@ -8075,13 +8120,14 @@ static int op_include(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
+   const char *base = strvalue(y);
+   if (tsc->loadflags & LOADF_SHOW_LOAD)
+      fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", base);
+   if (!load_enter_search_include(tsc, base, op == OP_INCLUDE_CI ? LOADF_FOLDCASE : 0))
+      return Error_1(tsc, "unable to open", y);
    x = TR7_CDR(x);
    if (!TR7_IS_NIL(x))
       s_save(tsc, op, x, TR7_NIL);
-   if (tsc->loadflags & LOADF_SHOW_LOAD)
-      fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", strvalue(y));
-   if (!load_enter_for_file(tsc, NULL, strvalue(y), op == OP_INCLUDE_CI ? LOADF_FOLDCASE : 0))
-      return Error_1(tsc, "unable to open", y);
    return s_goto(tsc, OP_T0LVL);
 }
 
@@ -8182,9 +8228,7 @@ static int op_import_loaded(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* push the environment of the library of name libname */
 static int import_get(tr7_scheme_t tsc, tr7_t libname)
 {
-   char filename[PATH_MAX + 1];
    char basename[BASENAME_SIZE + 1];
-   FILE *file;
    tr7_pair_t pair;
    int sts;
 
@@ -8202,14 +8246,8 @@ static int import_get(tr7_scheme_t tsc, tr7_t libname)
    if (sts > BASENAME_SIZE)
       return Error_1(tsc, "invalid import name", libname); /* invalid libname */
 
-   /* search the file for the basename */
-   file = open_search_scheme_file(tsc, basename, sts, filename, (int)sizeof filename);
-   if (file == NULL)
-      return Error_1(tsc, "import not found", libname); /* not found libname */
-
    /* load the file */
-   sts = load_enter_for_file(tsc, file, filename, 0);
-   if (!sts)
+   if (!load_enter_search_import(tsc, basename, sts))
       return Error_1(tsc, "unable to import", libname);
    s_save(tsc, OP_IMPORT_LOADED, libname, TR7_NIL);
    tsc->envir = mk_environment(tsc, tsc->global_env, 1);
@@ -9580,7 +9618,7 @@ void scheme_load_file(tr7_scheme_t tsc, FILE * fin)
 
 void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
 {
-   load_enter_for_file(tsc, fin, filename, fin == stdin ? LOADF_INTERACTIVE : 0);
+   load_enter_search_load(tsc, fin, filename, fin == stdin ? LOADF_INTERACTIVE : 0);
 
    tsc->dump = TR7_NIL;
    tsc->envir = tsc->global_env;
