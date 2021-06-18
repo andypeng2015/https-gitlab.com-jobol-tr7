@@ -6,7 +6,7 @@
 *
 * Far successor of tinyscheme itself successor of minischeme
 */
-#ifndef _XX_DEF
+#ifndef ___OPER_
 
 #ifndef STANDALONE              /* If used as standalone interpreter */
 #define STANDALONE 1
@@ -163,15 +163,15 @@ static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
 *
 * Definition of opcodes
 */
-#define _XX_DEF(FUNC,NAME,MINARG,MAXARG,TYPARG,OPCODE,ISSYNTAX)  OPCODE,
+#define _SYMBOL_(NAME,CODE)
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  OP_##CODE,
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  OP_##CODE,
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  OP_##CODE,
 
 enum scheme_opcodes {
 #include __FILE__
    OP_MAXDEFINED
 };
-
-static const char *opername(tr7_t x);
-static const char *syntaxname(tr7_t x);
 
 /*
 **************************************************************************
@@ -295,6 +295,25 @@ struct tr7_scheme {
 /*
 **************************************************************************
 *
+* Definition of symbol codes
+*/
+#define _SYMBOL_(NAME,CODE)                   SYC_##CODE,
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  SYC_##CODE,
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  SYC_##CODE,
+#if SHOW_OPCODES
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  SYC_##CODE,
+#else
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#endif
+
+enum symbol_code {
+#include __FILE__
+   SYC_MAXDEFINED
+};
+
+/*
+**************************************************************************
+*
 * predefined symbols
 */
 
@@ -304,75 +323,22 @@ struct tr7_scheme {
 
 #define PRDFSYM(symbol)  STRINGBUF(TR7_HEAD_KIND_SYMBOL, symbol)
 
+#define _SYMBOL_(NAME,CODE)                   PRDFSYM(NAME),
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
+#if SHOW_OPCODES
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM("OP_"#CODE),
+#else
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#endif
+
 static const struct tr7_buffer predefined_symbols[] = {
-/*  0 */   PRDFSYM("lambda"),
-/*  1 */   PRDFSYM("quote"),
-/*  2 */   PRDFSYM("quasiquote"),
-/*  3 */   PRDFSYM("unquote"),
-/*  4 */   PRDFSYM("unquote-splicing"),
-
-/*  5 */   PRDFSYM("else"),
-/*  6 */   PRDFSYM("=>"),
-
-/*  7 */   PRDFSYM("..."),
-/*  8 */   PRDFSYM("_"),
-
-/*  9 */   PRDFSYM("only"),
-/* 10 */   PRDFSYM("except"),
-/* 11 */   PRDFSYM("prefix"),
-/* 12 */   PRDFSYM("rename"),
-
-/* 13 */   PRDFSYM("library"),
-/* 14 */   PRDFSYM("and"),
-/* 15 */   PRDFSYM("or"),
-/* 16 */   PRDFSYM("not"),
-
-/* 17 */   PRDFSYM("error-hook"),
-/* 18 */   PRDFSYM("sharp-hook"),
-/* 19 */   PRDFSYM("compile-hook"),
-
-/* 20 */   PRDFSYM("export"),
-/* 21 */   PRDFSYM("import"),
-/* 22 */   PRDFSYM("begin"),
-/* 23 */   PRDFSYM("include"),
-/* 24 */   PRDFSYM("include-ci"),
-/* 25 */   PRDFSYM("include-library-declarations"),
-/* 26 */   PRDFSYM("cond-expand"),
+#include __FILE__
 };
 
-#define PS_LAMBDA        TR7_FROM_SYMBOL(&predefined_symbols[0])
-#define PS_QUOTE         TR7_FROM_SYMBOL(&predefined_symbols[1])
-#define PS_QQUOTE        TR7_FROM_SYMBOL(&predefined_symbols[2])
-#define PS_UNQUOTE       TR7_FROM_SYMBOL(&predefined_symbols[3])
-#define PS_UNQUOTESP     TR7_FROM_SYMBOL(&predefined_symbols[4])
-
-#define PS_ELSE          TR7_FROM_SYMBOL(&predefined_symbols[5])
-#define PS_FEED_TO       TR7_FROM_SYMBOL(&predefined_symbols[6])
-
-#define PS_ELLIPSIS      TR7_FROM_SYMBOL(&predefined_symbols[7])
-#define PS_UNDERSCORE    TR7_FROM_SYMBOL(&predefined_symbols[8])
-
-#define PS_ONLY          TR7_FROM_SYMBOL(&predefined_symbols[9])
-#define PS_EXCEPT        TR7_FROM_SYMBOL(&predefined_symbols[10])
-#define PS_PREFIX        TR7_FROM_SYMBOL(&predefined_symbols[11])
-#define PS_RENAME        TR7_FROM_SYMBOL(&predefined_symbols[12])
-
-#define PS_LIBRARY       TR7_FROM_SYMBOL(&predefined_symbols[13])
-#define PS_AND           TR7_FROM_SYMBOL(&predefined_symbols[14])
-#define PS_OR            TR7_FROM_SYMBOL(&predefined_symbols[15])
-#define PS_NOT           TR7_FROM_SYMBOL(&predefined_symbols[16])
-
-#define PS_ERROR_HOOK    TR7_FROM_SYMBOL(&predefined_symbols[17])
-#define PS_SHARP_HOOK    TR7_FROM_SYMBOL(&predefined_symbols[18])
-#define PS_COMPILE_HOOK  TR7_FROM_SYMBOL(&predefined_symbols[19])
-
-#define PS_EXPORT        TR7_FROM_SYMBOL(&predefined_symbols[20])
-#define PS_IMPORT        TR7_FROM_SYMBOL(&predefined_symbols[21])
-#define PS_BEGIN         TR7_FROM_SYMBOL(&predefined_symbols[22])
-#define PS_INCLUDE       TR7_FROM_SYMBOL(&predefined_symbols[23])
-#define PS_INCLUDE_CI    TR7_FROM_SYMBOL(&predefined_symbols[24])
-#define PS_INCLUDE_LIDCL TR7_FROM_SYMBOL(&predefined_symbols[25])
-#define PS_COND_EXPAND   TR7_FROM_SYMBOL(&predefined_symbols[26])
+#define SYMBOL_IDX(CODE)  SYC_##CODE
+#define SYMBOL_AT(IDX)    TR7_FROM_SYMBOL(&predefined_symbols[IDX])
+#define SYMBOL(CODE)      SYMBOL_AT(SYMBOL_IDX(CODE))
 
 /*
 **************************************************************************
@@ -778,6 +744,10 @@ static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last);
 static void gc(tr7_scheme_t tsc);
 
 static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op);
+
+static const char *opername(tr7_t x);
+static const char *syntaxname(tr7_t x);
+
 
 /* true or false value macro */
 /* () is #t in R5RS */
@@ -4490,22 +4460,22 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
             putchars(tsc, satom, latom);
             break;
          }
-         else if (TR7EQ(TR7_CAR(item), PS_QUOTE)
+         else if (TR7EQ(TR7_CAR(item), SYMBOL(QUOTE))
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, "'");
             item = TR7_CADR(item);
          }
-         else if (TR7EQ(TR7_CAR(item), PS_QQUOTE)
+         else if (TR7EQ(TR7_CAR(item), SYMBOL(QUASIQUOTE))
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, "`");
             item = TR7_CADR(item);
          }
-         else if (TR7EQ(TR7_CAR(item), PS_UNQUOTE)
+         else if (TR7EQ(TR7_CAR(item), SYMBOL(UNQUOTE))
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, ",");
             item = TR7_CADR(item);
          }
-         else if (TR7EQ(TR7_CAR(item), PS_UNQUOTESP)
+         else if (TR7EQ(TR7_CAR(item), SYMBOL(UNQUOTE_SPLICING))
                   && ok_abbrev(TR7_CDR(item))) {
             putstr(tsc, ",@");
             item = TR7_CADR(item);
@@ -4868,7 +4838,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    ellipsis = TR7_CAR(rules);
    if (!TR7_IS_SYMBOL(ellipsis)) {
       literals = ellipsis;
-      ellipsis = PS_ELLIPSIS;
+      ellipsis = SYMBOL(ELLIPSIS);
    }
    else {
       rules = TR7_CDR(rules);
@@ -5269,7 +5239,7 @@ static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t code)
    t = TR7_TO_TRANSFORM(transform);
    trf.tsc = tsc;
    trf.ellipsis = t->ellipsis;
-   trf.underscore = PS_UNDERSCORE;
+   trf.underscore = SYMBOL(UNDERSCORE);
    trf.literals = t->literals;
    trf.envir = t->env;
    rules = t->rules;
@@ -5506,10 +5476,10 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
    t = mk_string(tsc, str);
 
 #if USE_ERROR_HOOK
-   if (environment_get(tsc->envir, PS_ERROR_HOOK, &x)) {
+   if (environment_get(tsc->envir, SYMBOL(ERROR_HOOK), &x)) {
       y = TR7_NIL;
       if (!TR7_IS_NIL(a)) {
-         y = tr7_cons(tsc, list2(tsc, PS_QUOTE, a), y);
+         y = tr7_cons(tsc, list2(tsc, SYMBOL(QUOTE), a), y);
       }
       tsc->code = cons3(tsc, x, t, y);
       tsc->op = (int) OP_EVAL;
@@ -5669,7 +5639,7 @@ static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_LAMBDA:             /* lambda */
       /* If the hook is defined, apply it to tsc->code, otherwise
          set tsc->value fall thru */
-      if (environment_get(tsc->envir, PS_COMPILE_HOOK, &x)) {
+      if (environment_get(tsc->envir, SYMBOL(COMPILE_HOOK), &x)) {
          s_save(tsc, OP_LAMBDA1, tsc->args, tsc->code);
          tsc->args = tr7_cons(tsc, tsc->code, TR7_NIL);
          tsc->code = x;
@@ -5738,10 +5708,10 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
          x = tsc->code = TR7_CDAR(tsc->code);
          if (TR7_IS_NIL(x))
             return s_return(tsc);
-         if (TR7EQ(TR7_CAR(x), PS_FEED_TO)) {
+         if (TR7EQ(TR7_CAR(x), SYMBOL(FEED_TO))) {
             if (!TR7_IS_PAIR(TR7_CDR(x)))
                return Error_0(tsc, "syntax error in cond");
-            y = list2(tsc, PS_QUOTE, tsc->value);
+            y = list2(tsc, SYMBOL(QUOTE), tsc->value);
             tsc->code = list2(tsc, TR7_CADR(x), y);
             return s_goto(tsc, OP_EVAL);
          }
@@ -5766,7 +5736,7 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (!TR7_IS_PAIR(y))
             return Error_0(tsc, "case clause is not a list");
          z = TR7_CAR(y);
-         if (TR7EQ(z, PS_ELSE))
+         if (TR7EQ(z, SYMBOL(ELSE)))
             goto case_found;
          if (!TR7_IS_PAIR(z))
             return Error_0(tsc, "case clause is not valid");
@@ -5780,18 +5750,18 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 case_found:
       x = TR7_CDR(y);
-      if (!TR7_IS_PAIR(x) || !TR7EQ(TR7_CAR(x), PS_FEED_TO)) {
+      if (!TR7_IS_PAIR(x) || !TR7EQ(TR7_CAR(x), SYMBOL(FEED_TO))) {
          tsc->code = x;
          return s_goto(tsc, OP_BEGIN);
       }
       x = TR7_CDR(x);
       if (!TR7_IS_PAIR(x))
          return Error_0(tsc, "syntax error in case");
-      y = list2(tsc, PS_QUOTE, tsc->value);
+      y = list2(tsc, SYMBOL(QUOTE), tsc->value);
       tsc->code = list2(tsc, TR7_CAR(x), y);
       return s_goto(tsc, OP_EVAL);
 
-   case OP_AND0:               /* and */
+   case OP_AND:                /* and */
       if (TR7_IS_NIL(tsc->code))
          return s_return_true(tsc);
       s_save(tsc, OP_AND1, TR7_NIL, TR7_CDR(tsc->code));
@@ -5807,7 +5777,7 @@ case_found:
       tsc->code = TR7_CAR(tsc->code);
       return s_goto(tsc, OP_EVAL);
 
-   case OP_OR0:                /* or */
+   case OP_OR:                 /* or */
       if (TR7_IS_NIL(tsc->code))
          return s_return_false(tsc);
       s_save(tsc, OP_OR1, TR7_NIL, TR7_CDR(tsc->code));
@@ -6180,7 +6150,7 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
          z = TR7_CDR(y);
          if (!is_formals_spec_ok(z))
             return Error_0(tsc, "invalid def");
-         tsc->code = cons3(tsc, PS_LAMBDA, z, x);
+         tsc->code = cons3(tsc, SYMBOL(LAMBDA), z, x);
          y = TR7_CAR(y);
       }
       if (!TR7_IS_SYMBOL(y))
@@ -8163,7 +8133,7 @@ static int eval_feature_requirement(tr7_scheme_t tsc, tr7_t featreq)
    args = TR7_CDR(featreq);
 
    /* evaluation of (not feature-requirement) */
-   if (kw == PS_NOT) {
+   if (kw == SYMBOL(NOT)) {
       if (!TR7_IS_PAIR(args))
          return -1;
       sts = eval_feature_requirement(tsc, TR7_CAR(args));
@@ -8171,7 +8141,7 @@ static int eval_feature_requirement(tr7_scheme_t tsc, tr7_t featreq)
    }
 
    /* evaluation of (and feature-requirement...) */
-   if (kw == PS_AND) {
+   if (kw == SYMBOL(AND)) {
       sts = 1;
       while(sts == 1 && !TR7_IS_NIL(args)) {
          sts = eval_feature_requirement(tsc, TR7_CAR(args));
@@ -8181,7 +8151,7 @@ static int eval_feature_requirement(tr7_scheme_t tsc, tr7_t featreq)
    }
 
    /* evaluation of (or feature-requirement...) */
-   if (kw == PS_OR) {
+   if (kw == SYMBOL(OR)) {
       sts = 0;
       while(sts == 0 && !TR7_IS_NIL(args)) {
          sts = eval_feature_requirement(tsc, TR7_CAR(args));
@@ -8191,7 +8161,7 @@ static int eval_feature_requirement(tr7_scheme_t tsc, tr7_t featreq)
    }
 
    /* evaluation of (library ln) */
-   if (kw == PS_LIBRARY) {
+   if (kw == SYMBOL(LIBRARY)) {
       if (TR7_IS_PAIR(args))
          return import_library(tsc, TR7_CAR(args), 1);
    }
@@ -8211,7 +8181,7 @@ static int op_cond_expand(tr7_scheme_t tsc, enum scheme_opcodes op)
          return Error_1(tsc, "invalid expand clause", y);
 
       z = TR7_CAR(y);
-      sts = z == PS_ELSE ? 1 : eval_feature_requirement(tsc, z);
+      sts = z == SYMBOL(ELSE) ? 1 : eval_feature_requirement(tsc, z);
       if (sts < 0)
          return Error_1(tsc, "invalid feature requirement", z);
       if (sts > 0) {
@@ -8434,13 +8404,13 @@ static int import_importset(tr7_scheme_t tsc, tr7_t set)
 
    if (TR7_IS_PAIR(set)) {
       symbol = TR7_CAR(set);
-      if (TR7EQ(symbol, PS_ONLY))
+      if (TR7EQ(symbol, SYMBOL(ONLY)))
          op = OP_IMPORT_ONLY;
-      else if (TR7EQ(symbol, PS_EXCEPT))
+      else if (TR7EQ(symbol, SYMBOL(EXCEPT)))
          op = OP_IMPORT_EXCEPT;
-      else if (TR7EQ(symbol, PS_PREFIX))
+      else if (TR7EQ(symbol, SYMBOL(PREFIX)))
          op = OP_IMPORT_PREFIX;
-      else if (TR7EQ(symbol, PS_RENAME))
+      else if (TR7EQ(symbol, SYMBOL(RENAME)))
          op = OP_IMPORT_RENAME;
       else
          return import_get(tsc, set);
@@ -8487,7 +8457,7 @@ static int op_define_library_export(tr7_scheme_t tsc, enum scheme_opcodes op)
          exports[1] = exports[2] = y;
       else {
          sts = tr7_get_list_cars(y, 3, exports);
-         if (sts != 3 || !TR7EQ(exports[0], PS_RENAME)
+         if (sts != 3 || !TR7EQ(exports[0], SYMBOL(RENAME))
             || !TR7_IS_SYMBOL(exports[1]) ||   !TR7_IS_SYMBOL(exports[2]))
             return Error_1(tsc, "invalid export", y);
       }
@@ -8520,17 +8490,17 @@ static int op_define_library_inner(tr7_scheme_t tsc, enum scheme_opcodes op)
       symbol = TR7_CAR(decl);
       argdcl = TR7_CDR(decl);
       /* export */
-      if (TR7EQ(symbol, PS_EXPORT))
+      if (TR7EQ(symbol, SYMBOL(EXPORT)))
          s_save(tsc, OP_DEFLIB_EXPORT, tr7_cons(tsc, libdsc, argdcl), TR7_NIL);
       /* cond-expand */
-      else if (TR7EQ(symbol, PS_COND_EXPAND)) {
+      else if (TR7EQ(symbol, SYMBOL(COND_EXPAND))) {
          for( ; TR7_IS_PAIR(argdcl) ; argdcl = TR7_CDR(argdcl)) {
             y = TR7_CAR(argdcl);
             if (!TR7_IS_PAIR(y))
                return Error_1(tsc, "invalid expand clause", y);
 
             z = TR7_CAR(y);
-            sts = TR7EQ(z, PS_ELSE) ? 1 : eval_feature_requirement(tsc, z);
+            sts = TR7EQ(z, SYMBOL(ELSE)) ? 1 : eval_feature_requirement(tsc, z);
             if (sts < 0)
                return Error_1(tsc, "invalid feature requirement", z);
             if (sts > 0) {
@@ -8542,31 +8512,31 @@ static int op_define_library_inner(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
       }
       /* import */
-      else if (TR7EQ(symbol, PS_IMPORT)) {
+      else if (TR7EQ(symbol, SYMBOL(IMPORT))) {
          s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
          tsc->code = argdcl;
          return s_goto(tsc, OP_IMPORT);
       }
       /* begin */
-      else if (TR7EQ(symbol, PS_BEGIN)) {
+      else if (TR7EQ(symbol, SYMBOL(BEGIN))) {
          s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
          tsc->code = argdcl;
          return s_goto(tsc, OP_BEGIN);
       }
       /* include */
-      else if (TR7EQ(symbol, PS_INCLUDE)) {
+      else if (TR7EQ(symbol, SYMBOL(INCLUDE))) {
          s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
          tsc->code = argdcl;
          return op_include(tsc, OP_INCLUDE);
       }
       /* include-ci */
-      else if (TR7EQ(symbol, PS_INCLUDE_CI)) {
+      else if (TR7EQ(symbol, SYMBOL(INCLUDE_CI))) {
          s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
          tsc->code = argdcl;
          return op_include(tsc, OP_INCLUDE_CI);
       }
       /* include-library-declaration */
-      else if (TR7EQ(symbol, PS_INCLUDE_LIDCL))
+      else if (TR7EQ(symbol, SYMBOL(INCLUDE_LIDCL)))
          return Error_0(tsc, "unimplemented include-library-declarations"); /* TODO */
       else
          return Error_0(tsc, "unknown library declaration");
@@ -8884,7 +8854,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_MKCLOSURE:          /* make-closure */
       x = TR7_CAR(tsc->args);
-      if (TR7EQ(TR7_CAR(x), PS_LAMBDA))
+      if (TR7EQ(TR7_CAR(x), SYMBOL(LAMBDA)))
          x = TR7_CDR(x);
       if (TR7_IS_NIL(TR7_CDR(tsc->args)))
          y = tsc->envir;
@@ -8913,7 +8883,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (!TR7_IS_PAIR(x))
          tsc->code = TR7_CADR(tsc->code);
       else {
-         tsc->code = cons3(tsc, PS_LAMBDA, TR7_CDR(x), TR7_CDR(tsc->code));
+         tsc->code = cons3(tsc, SYMBOL(LAMBDA), TR7_CDR(x), TR7_CDR(tsc->code));
          x = TR7_CAR(x);
       }
       if (!TR7_IS_SYMBOL(x))
@@ -9119,7 +9089,7 @@ lparen:
          return s_return_single(tsc, x);
 
       case TOK_SHARP:
-         if (!environment_get(tsc->envir, PS_SHARP_HOOK, &x))
+         if (!environment_get(tsc->envir, SYMBOL(SHARP_HOOK), &x))
             return Error_0(tsc, "undefined sharp expression");
          tsc->code = tr7_cons(tsc, x, TR7_NIL);
          return s_goto(tsc, OP_EVAL);
@@ -9159,19 +9129,19 @@ lparen:
       return s_return_single(tsc, reverse_in_place(tsc->value, tsc->args));
 
    case OP_RDQUOTE:
-      return s_return_single(tsc, list2(tsc, PS_QUOTE, tsc->value));
+      return s_return_single(tsc, list2(tsc, SYMBOL(QUOTE), tsc->value));
 
    case OP_RDQQUOTE:
-      return s_return_single(tsc, list2(tsc, PS_QQUOTE, tsc->value));
+      return s_return_single(tsc, list2(tsc, SYMBOL(QUASIQUOTE), tsc->value));
 
    case OP_RDQQUOTEVEC:
-      return s_return_single(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "vector", 0), list2(tsc, PS_QQUOTE, tsc->value)));
+      return s_return_single(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "vector", 0), list2(tsc, SYMBOL(QUASIQUOTE), tsc->value)));
 
    case OP_RDUNQUOTE:
-      return s_return_single(tsc, list2(tsc, PS_UNQUOTE, tsc->value));
+      return s_return_single(tsc, list2(tsc, SYMBOL(UNQUOTE), tsc->value));
 
    case OP_RDUQTSP:
-      return s_return_single(tsc, list2(tsc, PS_UNQUOTESP, tsc->value));
+      return s_return_single(tsc, list2(tsc, SYMBOL(UNQUOTE_SPLICING), tsc->value));
 
    case OP_RDVEC:
       tsc->args = tsc->value;
@@ -9182,7 +9152,7 @@ lparen:
       return s_goto(tsc, OP_BYTEVECTOR);
 
    case OP_RDQQUOTEVEC_U8:
-      return s_return_single(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "bytevector", 0), list2(tsc, PS_QQUOTE, tsc->value)));
+      return s_return_single(tsc, list3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "bytevector", 0), list2(tsc, SYMBOL(QUASIQUOTE), tsc->value)));
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -9199,7 +9169,7 @@ static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
       x = TR7_CAR(tsc->args);
       if (TR7_IS_CLOSURE(x) || TR7_IS_MACRO(x))
-         return s_return_single(tsc, tr7_cons(tsc, PS_LAMBDA, TR7_TO_CLOSURE(x)->code));
+         return s_return_single(tsc, tr7_cons(tsc, SYMBOL(LAMBDA), TR7_TO_CLOSURE(x)->code));
       return s_return_false(tsc);
    case OP_CLOSUREP:           /* closure? */
       return s_retbool(tsc, TR7_IS_CLOSURE(TR7_CAR(tsc->args)));
@@ -9278,20 +9248,30 @@ typedef struct {
    unsigned named:1;
    unsigned syntax:1;
    unsigned min_arity:5;
-   unsigned max_arity:23;
+   unsigned max_arity:13;
+   unsigned hassymbol:1;
+   unsigned symbolidx:9;
    char *arg_tests_encoding;
-   char *name;
 } op_code_info;
 
-#define INF_ARG 0x7fffff
+#define INF_ARG 0x1fff
+
+#define _SYMBOL_(NAME,CODE)
+
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  \
+   {FUNC,0,1,1,MIN,MAX,1,SYC_##CODE,TYP},
+
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  \
+   {FUNC,1,1,0,MIN,MAX,1,SYC_##CODE,TYP},
 
 #if SHOW_OPCODES
-# define  OPNAME(x) #x
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  \
+   {FUNC,0,0,0,MIN,MAX,1,SYC_##CODE,TYP},
 #else
-# define  OPNAME(x) 0
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  \
+   {FUNC,0,0,0,MIN,MAX,0,0,TYP},
 #endif
-#define _XX_DEF(FUNC,NAME,MINARG,MAXARG,TYPARG,OPCODE,ISSYNTAX)  \
-   {FUNC,(!!NAME && !ISSYNTAX),!!NAME,ISSYNTAX,MINARG,MAXARG,TYPARG,(NAME?NAME:OPNAME(OPCODE))},
+
 
 static op_code_info dispatch_table[] = {
 #include __FILE__
@@ -9302,8 +9282,8 @@ static op_code_info dispatch_table[] = {
 
 static const char *opname(int index)
 {
-   const char *name = dispatch_table[index].name;
-   return name ? name : "ILLEGAL!";
+   op_code_info *ifo = &dispatch_table[index];
+   return ifo->hassymbol ? predefined_symbols[ifo->symbolidx].value : "ILLEGAL!";
 }
 
 static const char *opername(tr7_t x)
@@ -9316,10 +9296,10 @@ static const char *syntaxname(tr7_t x)
    return opname((int)TR7_TO_SYNTAX(x));
 }
 
-static void add_oper(tr7_scheme_t tsc, const char *name, int opnum, int issyntax)
+static void add_oper(tr7_scheme_t tsc, int symbolidx, int opnum, int issyntax)
 {
    tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
-   tr7_t sb = get_symbol(tsc, name, 0);
+   tr7_t sb = SYMBOL_AT(symbolidx);
    new_slot_in_env(tsc, sb, op);
 }
 
@@ -9331,8 +9311,8 @@ static void init_opers(tr7_scheme_t tsc)
 
    for (i = 0 ; cur != end ; i++, cur++)
       if (cur->named)
-         add_oper(tsc, cur->name, i, cur->syntax);
-   add_oper(tsc, "call/cc", OP_CALL_WITH_CURCONT, 0);
+         add_oper(tsc, cur->symbolidx, i, cur->syntax);
+   add_oper(tsc, SYMBOL_IDX(CALL_CC), OP_CALL_WITH_CURCONT, 0);
 }
 
 /*****************************************************************************/
@@ -9355,7 +9335,7 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
       op_code_info *pcd = dispatch_table + tsc->op;
 #if USE_TRACING
       if (tsc->tracing) {
-         snprintf(msg, STRBUFFSIZE, "\n[OP %d%s%s]", tsc->op, pcd->name ? " " : "", pcd->name ? : "");
+         snprintf(msg, STRBUFFSIZE, "\n[OP %d%s%s]", tsc->op, pcd->hassymbol ? " " : "", pcd->hassymbol ? opname(tsc->op) : "");
          putstr(tsc, msg);
       }
 #endif
@@ -9365,11 +9345,11 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
          n = tr7_list_length(arglist);
          /* Check number of arguments */
          if (n < pcd->min_arity) {
-            snprintf(msg, STRBUFFSIZE, "%s: needs%s %d argument(s)", pcd->name, pcd->min_arity == pcd->max_arity ? "" : " at least", pcd->min_arity);
+            snprintf(msg, STRBUFFSIZE, "%s: needs%s %d argument(s)", opname(tsc->op), pcd->min_arity == pcd->max_arity ? "" : " at least", pcd->min_arity);
             ok = 0;
          }
          else if (n > pcd->max_arity) {
-            snprintf(msg, STRBUFFSIZE, "%s: needs%s %d argument(s)", pcd->name, pcd->min_arity == pcd->max_arity ? "" : " at most", pcd->max_arity);
+            snprintf(msg, STRBUFFSIZE, "%s: needs%s %d argument(s)", opname(tsc->op), pcd->min_arity == pcd->max_arity ? "" : " at most", pcd->max_arity);
             ok = 0;
          }
          else {
@@ -9382,7 +9362,7 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
                do {
                   arg = TR7_CAR(arglist);
                   if (!tests_array[j].fct(arg)) {
-                     snprintf(msg, STRBUFFSIZE, "%s: argument %d must be: %s", pcd->name, i + 1, tests_array[j].kind);
+                     snprintf(msg, STRBUFFSIZE, "%s: argument %d must be: %s", opname(tsc->op), i + 1, tests_array[j].kind);
                      ok = 0;
                      break;
                   }
@@ -9505,7 +9485,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    init_opers(tsc);
 
    /* init else */
-   new_slot_in_env(tsc, PS_ELSE, TR7_TRUE);    /* should really else be #t ? yes evals to true */
+   new_slot_in_env(tsc, SYMBOL(ELSE), TR7_TRUE);    /* should really else be #t ? yes evals to true */
 
    tsc->no_recent = 0;           /* init done, record recents */
    return !tsc->no_memory;
@@ -9806,555 +9786,572 @@ int main(int argc, char **argv)
 }
 
 #endif
-#else /* _XX_DEF */
+#else /* ___OPER_ */
 /*
 **************************************************************************
 *
 * Definition of operations
 */
-#define _OP_DEF(A,B,C,D,E,OP) _XX_DEF(A,B,C,D,E,OP,0)
-#define _SY_DEF(A,B,C,D,E,OP) _XX_DEF(A,B,C,D,E,OP,1)
+   _SYMBOL_("call/cc", CALL_CC)
+   _SYMBOL_("quasiquote", QUASIQUOTE) /*check*/
+   _SYMBOL_("unquote", UNQUOTE)
+   _SYMBOL_("unquote-splicing", UNQUOTE_SPLICING)
+   _SYMBOL_("else", ELSE)
+   _SYMBOL_("=>", FEED_TO)
+   _SYMBOL_("...", ELLIPSIS)
+   _SYMBOL_("_", UNDERSCORE)
+   _SYMBOL_("only", ONLY)
+   _SYMBOL_("except", EXCEPT)
+   _SYMBOL_("prefix", PREFIX)
+   _SYMBOL_("rename", RENAME)
+   _SYMBOL_("library", LIBRARY)
+   _SYMBOL_("export", EXPORT)
+   _SYMBOL_("include-library-declarations", INCLUDE_LIDCL)
+   _SYMBOL_("compile-hook", COMPILE_HOOK)
+   _SYMBOL_("sharp-hook", SHARP_HOOK)
+   _SYMBOL_("error-hook", ERROR_HOOK)
 
 /*================= opexe primitive (4.1) ====================*/
-   _SY_DEF(opexe_primitive, "quote", 0, 0, 0, OP_QUOTE)
-   _SY_DEF(opexe_primitive, "lambda", 0, 0, 0, OP_LAMBDA)
-   _OP_DEF(opexe_primitive, 0, 0, 0, 0, OP_LAMBDA1)
-   _SY_DEF(opexe_primitive, "if", 0, 0, 0, OP_IF0)
-   _OP_DEF(opexe_primitive, 0, 0, 0, 0, OP_IF1)
-   _SY_DEF(opexe_primitive, "set!", 0, 0, 0, OP_SET0)
-   _OP_DEF(opexe_primitive, 0, 0, 0, 0, OP_SET1)
-   _OP_DEF(op_include, "include", 1, INF_ARG, TST_STRING, OP_INCLUDE)
-   _OP_DEF(op_include, "include-ci", 1, INF_ARG, TST_STRING, OP_INCLUDE_CI)
+   _SYNTAX_(opexe_primitive, "quote", 0, 0, 0, QUOTE)
+   _SYNTAX_(opexe_primitive, "lambda", 0, 0, 0, LAMBDA)
+   ___OPER_(opexe_primitive, 0, 0, 0, 0, LAMBDA1)
+   _SYNTAX_(opexe_primitive, "if", 0, 0, 0, IF0)
+   ___OPER_(opexe_primitive, 0, 0, 0, 0, IF1)
+   _SYNTAX_(opexe_primitive, "set!", 0, 0, 0, SET0)
+   ___OPER_(opexe_primitive, 0, 0, 0, 0, SET1)
+   _PROC___(op_include, "include", 1, INF_ARG, TST_STRING, INCLUDE)
+   _PROC___(op_include, "include-ci", 1, INF_ARG, TST_STRING, INCLUDE_CI)
 
 /*================= opexe derived (4.2) ====================*/
 
-   _SY_DEF(opexe_derived, "cond", 0, 0, 0, OP_COND0)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_COND1)
-   _SY_DEF(opexe_derived, "case", 0, 0, 0, OP_CASE0)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_CASE1)
+   _SYNTAX_(opexe_derived, "cond", 0, 0, 0, COND0)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, COND1)
+   _SYNTAX_(opexe_derived, "case", 0, 0, 0, CASE0)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, CASE1)
 
-   _SY_DEF(opexe_derived, "and", 0, 0, 0, OP_AND0)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_AND1)
-   _SY_DEF(opexe_derived, "or", 0, 0, 0, OP_OR0)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_OR1)
+   _SYNTAX_(opexe_derived, "and", 0, 0, 0, AND)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, AND1)
+   _SYNTAX_(opexe_derived, "or", 0, 0, 0, OR)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, OR1)
 
-   _SY_DEF(opexe_derived, "when", 0, 0, 0, OP_WHEN0)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_WHEN1)
-   _SY_DEF(opexe_derived, "unless", 0, 0, 0, OP_UNLESS0)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_UNLESS1)
+   _SYNTAX_(opexe_derived, "when", 0, 0, 0, WHEN0)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, WHEN1)
+   _SYNTAX_(opexe_derived, "unless", 0, 0, 0, UNLESS0)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, UNLESS1)
 
-   _SY_DEF(op_cond_expand, "cond-expand", 0, 0, 0, OP_COND_EXPAND)
+   _SYNTAX_(op_cond_expand, "cond-expand", 0, 0, 0, COND_EXPAND)
 
-   _SY_DEF(opexe_derived, "let", 0, 0, 0, OP_LET0)
-   _SY_DEF(opexe_derived, "letrec", 0, 0, 0, OP_LET0REC)
-   _SY_DEF(opexe_derived, "let-values", 0, 0, 0, OP_LET0VAL)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_LET1)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_LET2)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_LET3)
+   _SYNTAX_(opexe_derived, "let", 0, 0, 0, LET0)
+   _SYNTAX_(opexe_derived, "letrec", 0, 0, 0, LET0REC)
+   _SYNTAX_(opexe_derived, "let-values", 0, 0, 0, LET0VAL)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, LET1)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, LET2)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, LET3)
 
-   _SY_DEF(opexe_derived, "let*", 0, 0, 0, OP_LET0AST)
-   _SY_DEF(opexe_derived, "letrec*", 0, 0, 0, OP_LET0ASTREC)
-   _SY_DEF(opexe_derived, "let*-values", 0, 0, 0, OP_LET0ASTVAL)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_LET1AST)
+   _SYNTAX_(opexe_derived, "let*", 0, 0, 0, LET0AST)
+   _SYNTAX_(opexe_derived, "letrec*", 0, 0, 0, LET0ASTREC)
+   _SYNTAX_(opexe_derived, "let*-values", 0, 0, 0, LET0ASTVAL)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, LET1AST)
 
-   _SY_DEF(opexe_derived, "begin", 0, 0, 0, OP_BEGIN)
-/*   _SY_DEF(opexe_derived, "do", 0, 0, 0, OP_DO) */
+   _SYNTAX_(opexe_derived, "begin", 0, 0, 0, BEGIN)
+/*   _SYNTAX_(opexe_derived, "do", 0, 0, 0, DO) */
 
-   _OP_DEF(opexe_derived, "make-parameter", 1, 2, TST_ANY, OP_MKPARAM)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_MKPARAMCVT)
-   _SY_DEF(opexe_derived, "parameterize", 1, INF_ARG, TST_LIST TST_ANY, OP_PARAM0)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_PARAM1)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_PARAM2)
-   _OP_DEF(opexe_derived, 0, 0, 0, 0, OP_PARAMCVT)
+   _PROC___(opexe_derived, "make-parameter", 1, 2, TST_ANY, MKPARAM)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, MKPARAMCVT)
+   _SYNTAX_(opexe_derived, "parameterize", 1, INF_ARG, TST_LIST TST_ANY, PARAM0)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, PARAM1)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, PARAM2)
+   ___OPER_(opexe_derived, 0, 0, 0, 0, PARAMCVT)
 
-   _SY_DEF(opexe_derived, "guard", 0, 0, 0, OP_GUARD)
+   _SYNTAX_(opexe_derived, "guard", 0, 0, 0, GUARD)
 
-/*   _SY_DEF(opexe_derived, "quasiquote", 0, 0, 0, OP_QUASIQUOTE) */
-/*   _SY_DEF(opexe_derived, "case-lambda", 0, 0, 0, OP_CASE_LAMBDA) */
+/*   _SYNTAX_(opexe_derived, "quasiquote", 0, 0, 0, QUASIQUOTE) */
+/*   _SYNTAX_(opexe_derived, "case-lambda", 0, 0, 0, CASE_LAMBDA) */
 
 /*================= opexe lazy ====================*/
-   _SY_DEF(opexe_lazy, "delay", 0, 0, 0, OP_DELAY)
-   _OP_DEF(opexe_lazy, "promise?", 1, 1, TST_ANY, OP_PROMISEP)
-   _OP_DEF(opexe_lazy, "force", 1, 1, TST_ANY, OP_FORCE)
-   _SY_DEF(opexe_lazy, "delay-force", 1, 1, TST_ANY, OP_DELAYFORCE)
-   _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_SAVE_FORCED)
-   _OP_DEF(opexe_lazy, 0, 0, 0, 0, OP_FORCE_DELAYED)
-   _OP_DEF(opexe_lazy, "make-promise", 1, 1, TST_ANY, OP_MKPROMISE)
+   _SYNTAX_(opexe_lazy, "delay", 0, 0, 0, DELAY)
+   _PROC___(opexe_lazy, "promise?", 1, 1, TST_ANY, PROMISEP)
+   _PROC___(opexe_lazy, "force", 1, 1, TST_ANY, FORCE)
+   _SYNTAX_(opexe_lazy, "delay-force", 1, 1, TST_ANY, DELAYFORCE)
+   ___OPER_(opexe_lazy, 0, 0, 0, 0, SAVE_FORCED)
+   ___OPER_(opexe_lazy, 0, 0, 0, 0, FORCE_DELAYED)
+   _PROC___(opexe_lazy, "make-promise", 1, 1, TST_ANY, MKPROMISE)
 
 /*================= opexe macro (4.3) ====================*/
-   _SY_DEF(opexe_macro, "let-syntax", 0, 0, 0, OP_LET0SYN)
-   _SY_DEF(opexe_macro, "letrec-syntax", 0, 0, 0, OP_LET0SYNREC)
+   _SYNTAX_(opexe_macro, "let-syntax", 0, 0, 0, LET0SYN)
+   _SYNTAX_(opexe_macro, "letrec-syntax", 0, 0, 0, LET0SYNREC)
 
 /*================= opexe program (5) ====================*/
-   _SY_DEF(op_import, "import", 0, 0, 0, OP_IMPORT)
-   _OP_DEF(op_import_only, 0, 0, 0, 0, OP_IMPORT_ONLY)
-   _OP_DEF(op_import_except, 0, 0, 0, 0, OP_IMPORT_EXCEPT)
-   _OP_DEF(op_import_prefix, 0, 0, 0, 0, OP_IMPORT_PREFIX)
-   _OP_DEF(op_import_rename, 0, 0, 0, 0, OP_IMPORT_RENAME)
-   _OP_DEF(op_import_add, 0, 0, 0, 0, OP_IMPORT_ADD)
-   _OP_DEF(op_import_loaded, 0, 0, 0, 0, OP_IMPORT_LOADED)
+   _SYNTAX_(op_import, "import", 0, 0, 0, IMPORT)
+   ___OPER_(op_import_only, 0, 0, 0, 0, IMPORT_ONLY)
+   ___OPER_(op_import_except, 0, 0, 0, 0, IMPORT_EXCEPT)
+   ___OPER_(op_import_prefix, 0, 0, 0, 0, IMPORT_PREFIX)
+   ___OPER_(op_import_rename, 0, 0, 0, 0, IMPORT_RENAME)
+   ___OPER_(op_import_add, 0, 0, 0, 0, IMPORT_ADD)
+   ___OPER_(op_import_loaded, 0, 0, 0, 0, IMPORT_LOADED)
 
-   _SY_DEF(opexe_program, "define", 0, 0, 0, OP_DEF0)
-   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_DEF1)
+   _SYNTAX_(opexe_program, "define", 0, 0, 0, DEF0)
+   ___OPER_(opexe_program, 0, 0, 0, 0, DEF1)
 
-   _SY_DEF(opexe_program, "define-values", 0, 0, 0, OP_DEFVAL0)
-   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_DEFVAL1)
+   _SYNTAX_(opexe_program, "define-values", 0, 0, 0, DEFVAL0)
+   ___OPER_(opexe_program, 0, 0, 0, 0, DEFVAL1)
 
-   _SY_DEF(opexe_program, "define-syntax", 0, 0, 0, OP_DEF0SYN)
+   _SYNTAX_(opexe_program, "define-syntax", 0, 0, 0, DEF0SYN)
 
-   _SY_DEF(opexe_program, "define-record-type", 0, 0, 0, OP_TYPDEF)
-   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPCON)
-   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPP)
-   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPACC)
-   _OP_DEF(opexe_program, 0, 0, 0, 0, OP_TYPMOD)
+   _SYNTAX_(opexe_program, "define-record-type", 0, 0, 0, TYPDEF)
+   ___OPER_(opexe_program, 0, 0, 0, 0, TYPCON)
+   ___OPER_(opexe_program, 0, 0, 0, 0, TYPP)
+   ___OPER_(opexe_program, 0, 0, 0, 0, TYPACC)
+   ___OPER_(opexe_program, 0, 0, 0, 0, TYPMOD)
 
-   _SY_DEF(op_define_library, "define-library", 0, 0, 0, OP_DEFLIB)
-   _OP_DEF(op_define_library_inner, 0, 0, 0, 0, OP_DEFLIB_INNER)
-   _OP_DEF(op_define_library_export, 0, 0, 0, 0, OP_DEFLIB_EXPORT)
+   _SYNTAX_(op_define_library, "define-library", 0, 0, 0, DEFLIB)
+   ___OPER_(op_define_library_inner, 0, 0, 0, 0, DEFLIB_INNER)
+   ___OPER_(op_define_library_export, 0, 0, 0, 0, DEFLIB_EXPORT)
 
 /*================= opexe equivalence ====================*/
-   _OP_DEF(opexe_eq, "eq?", 2, 2, TST_ANY, OP_EQ)
-   _OP_DEF(opexe_eq, "eqv?", 2, 2, TST_ANY, OP_EQV)
-   _OP_DEF(opexe_eq, "equal?", 2, 2, TST_ANY, OP_EQUAL)
+   _PROC___(opexe_eq, "eq?", 2, 2, TST_ANY, EQ)
+   _PROC___(opexe_eq, "eqv?", 2, 2, TST_ANY, EQV)
+   _PROC___(opexe_eq, "equal?", 2, 2, TST_ANY, EQUAL)
 
 /*================= opexe number ====================*/
-   _OP_DEF(opexe_number, "number?", 1, 1, TST_ANY, OP_NUMBERP)
-   _OP_DEF(opexe_number, "complex?", 1, 1, TST_ANY, OP_COMPLEXP)
-   _OP_DEF(opexe_number, "real?", 1, 1, TST_ANY, OP_REALP)
-   _OP_DEF(opexe_number, "rational?", 1, 1, TST_ANY, OP_RATIONALP)
-   _OP_DEF(opexe_number, "integer?", 1, 1, TST_ANY, OP_INTEGERP)
+   _PROC___(opexe_number, "number?", 1, 1, TST_ANY, NUMBERP)
+   _PROC___(opexe_number, "complex?", 1, 1, TST_ANY, COMPLEXP)
+   _PROC___(opexe_number, "real?", 1, 1, TST_ANY, REALP)
+   _PROC___(opexe_number, "rational?", 1, 1, TST_ANY, RATIONALP)
+   _PROC___(opexe_number, "integer?", 1, 1, TST_ANY, INTEGERP)
 
-   _OP_DEF(opexe_number, "exact?", 1, 1, TST_NUMBER, OP_EXACTP)
-   _OP_DEF(opexe_number, "inexact?", 1, 1, TST_NUMBER, OP_INEXACTP)
-   _OP_DEF(opexe_number, "exact-integer?", 1, 1, TST_NUMBER, OP_EXACTINTP)
+   _PROC___(opexe_number, "exact?", 1, 1, TST_NUMBER, EXACTP)
+   _PROC___(opexe_number, "inexact?", 1, 1, TST_NUMBER, INEXACTP)
+   _PROC___(opexe_number, "exact-integer?", 1, 1, TST_NUMBER, EXACTINTP)
 
-   _OP_DEF(opexe_number, "finite?", 1, 1, TST_NUMBER, OP_FINITEP)
-   _OP_DEF(opexe_number, "infinite?", 1, 1, TST_NUMBER, OP_INFINITEP)
-   _OP_DEF(opexe_number, "nan?", 1, 1, TST_NUMBER, OP_NANP)
+   _PROC___(opexe_number, "finite?", 1, 1, TST_NUMBER, FINITEP)
+   _PROC___(opexe_number, "infinite?", 1, 1, TST_NUMBER, INFINITEP)
+   _PROC___(opexe_number, "nan?", 1, 1, TST_NUMBER, NANP)
 
-   _OP_DEF(opexe_number, "zero?", 1, 1, TST_NUMBER, OP_ZEROP)
-   _OP_DEF(opexe_number, "positive?", 1, 1, TST_NUMBER, OP_POSITIVEP)
-   _OP_DEF(opexe_number, "negative?", 1, 1, TST_NUMBER, OP_NEGATIVEP)
-   _OP_DEF(opexe_number, "odd?", 1, 1, TST_INTEGER, OP_ODDP)
-   _OP_DEF(opexe_number, "even?", 1, 1, TST_INTEGER, OP_EVENP)
+   _PROC___(opexe_number, "zero?", 1, 1, TST_NUMBER, ZEROP)
+   _PROC___(opexe_number, "positive?", 1, 1, TST_NUMBER, POSITIVEP)
+   _PROC___(opexe_number, "negative?", 1, 1, TST_NUMBER, NEGATIVEP)
+   _PROC___(opexe_number, "odd?", 1, 1, TST_INTEGER, ODDP)
+   _PROC___(opexe_number, "even?", 1, 1, TST_INTEGER, EVENP)
 
-   _OP_DEF(opexe_number, "=", 2, INF_ARG, TST_NUMBER, OP_NUMEQ)
-   _OP_DEF(opexe_number, "<", 2, INF_ARG, TST_NUMBER, OP_LESS)
-   _OP_DEF(opexe_number, ">", 2, INF_ARG, TST_NUMBER, OP_GRE)
-   _OP_DEF(opexe_number, "<=", 2, INF_ARG, TST_NUMBER, OP_LEQ)
-   _OP_DEF(opexe_number, ">=", 2, INF_ARG, TST_NUMBER, OP_GEQ)
+   _PROC___(opexe_number, "=", 2, INF_ARG, TST_NUMBER, NUMEQ)
+   _PROC___(opexe_number, "<", 2, INF_ARG, TST_NUMBER, LESS)
+   _PROC___(opexe_number, ">", 2, INF_ARG, TST_NUMBER, GRE)
+   _PROC___(opexe_number, "<=", 2, INF_ARG, TST_NUMBER, LEQ)
+   _PROC___(opexe_number, ">=", 2, INF_ARG, TST_NUMBER, GEQ)
 
-   _OP_DEF(opexe_number, "max", 1, INF_ARG, TST_NUMBER, OP_MAX)
-   _OP_DEF(opexe_number, "min", 1, INF_ARG, TST_NUMBER, OP_MIN)
+   _PROC___(opexe_number, "max", 1, INF_ARG, TST_NUMBER, MAX)
+   _PROC___(opexe_number, "min", 1, INF_ARG, TST_NUMBER, MIN)
 
-   _OP_DEF(opexe_number, "+", 0, INF_ARG, TST_NUMBER, OP_ADD)
-   _OP_DEF(opexe_number, "*", 0, INF_ARG, TST_NUMBER, OP_MUL)
-   _OP_DEF(opexe_number, "-", 1, INF_ARG, TST_NUMBER, OP_SUB)
-   _OP_DEF(opexe_number, "/", 1, INF_ARG, TST_NUMBER, OP_DIV)
+   _PROC___(opexe_number, "+", 0, INF_ARG, TST_NUMBER, ADD)
+   _PROC___(opexe_number, "*", 0, INF_ARG, TST_NUMBER, MUL)
+   _PROC___(opexe_number, "-", 1, INF_ARG, TST_NUMBER, SUB)
+   _PROC___(opexe_number, "/", 1, INF_ARG, TST_NUMBER, DIV)
 
-   _OP_DEF(opexe_number, "abs", 1, 1, TST_NUMBER, OP_ABS)
+   _PROC___(opexe_number, "abs", 1, 1, TST_NUMBER, ABS)
 
-   _OP_DEF(opexe_number, "floor/", 2, 2, TST_INTEGER, OP_FLOOR_DIV)
-   _OP_DEF(opexe_number, "floor-quotient", 2, 2, TST_INTEGER, OP_FLOOR_QUO)
-   _OP_DEF(opexe_number, "floor-remainder", 2, 2, TST_INTEGER, OP_FLOOR_REM)
-   _OP_DEF(opexe_number, "modulo", 2, 2, TST_INTEGER, OP_MOD)
-   _OP_DEF(opexe_number, "truncate/", 2, 2, TST_INTEGER, OP_TRUNC_DIV)
-   _OP_DEF(opexe_number, "truncate-quotient", 2, 2, TST_INTEGER, OP_TRUNC_QUO)
-   _OP_DEF(opexe_number, "quotient", 2, 2, TST_INTEGER, OP_INTDIV)
-   _OP_DEF(opexe_number, "truncate-remainder", 2, 2, TST_INTEGER, OP_TRUNC_REM)
-   _OP_DEF(opexe_number, "remainder", 2, 2, TST_INTEGER, OP_REM)
+   _PROC___(opexe_number, "floor/", 2, 2, TST_INTEGER, FLOOR_DIV)
+   _PROC___(opexe_number, "floor-quotient", 2, 2, TST_INTEGER, FLOOR_QUO)
+   _PROC___(opexe_number, "floor-remainder", 2, 2, TST_INTEGER, FLOOR_REM)
+   _PROC___(opexe_number, "modulo", 2, 2, TST_INTEGER, MOD)
+   _PROC___(opexe_number, "truncate/", 2, 2, TST_INTEGER, TRUNC_DIV)
+   _PROC___(opexe_number, "truncate-quotient", 2, 2, TST_INTEGER, TRUNC_QUO)
+   _PROC___(opexe_number, "quotient", 2, 2, TST_INTEGER, INTDIV)
+   _PROC___(opexe_number, "truncate-remainder", 2, 2, TST_INTEGER, TRUNC_REM)
+   _PROC___(opexe_number, "remainder", 2, 2, TST_INTEGER, REM)
 
-   _OP_DEF(opexe_number, "gcd", 0, INF_ARG, TST_INTEGER, OP_GCD)
-   _OP_DEF(opexe_number, "lcm", 0, INF_ARG, TST_INTEGER, OP_LCM)
+   _PROC___(opexe_number, "gcd", 0, INF_ARG, TST_INTEGER, GCD)
+   _PROC___(opexe_number, "lcm", 0, INF_ARG, TST_INTEGER, LCM)
 
-/*   _OP_DEF(opexe_number, "numerator", 1, 1, TST_NUMBER, OP_NUMERATOR) */
-/*   _OP_DEF(opexe_number, "denominator", 1, 1, TST_NUMBER, OP_DENOMINATOR) */
+/*   _PROC___(opexe_number, "numerator", 1, 1, TST_NUMBER, NUMERATOR) */
+/*   _PROC___(opexe_number, "denominator", 1, 1, TST_NUMBER, DENOMINATOR) */
 
-   _OP_DEF(opexe_number, "floor", 1, 1, TST_NUMBER, OP_FLOOR)
-   _OP_DEF(opexe_number, "truncate", 1, 1, TST_NUMBER, OP_TRUNCATE)
-   _OP_DEF(opexe_number, "ceiling", 1, 1, TST_NUMBER, OP_CEILING)
-   _OP_DEF(opexe_number, "round", 1, 1, TST_NUMBER, OP_ROUND)
+   _PROC___(opexe_number, "floor", 1, 1, TST_NUMBER, FLOOR)
+   _PROC___(opexe_number, "truncate", 1, 1, TST_NUMBER, TRUNCATE)
+   _PROC___(opexe_number, "ceiling", 1, 1, TST_NUMBER, CEILING)
+   _PROC___(opexe_number, "round", 1, 1, TST_NUMBER, ROUND)
 
-/*   _OP_DEF(opexe_number, "rationalize", 2, 2, TST_NUMBER, OP_RATIONALIZE) */
+/*   _PROC___(opexe_number, "rationalize", 2, 2, TST_NUMBER, RATIONALIZE) */
 
-   _OP_DEF(opexe_number, "square", 1, 1, TST_NUMBER, OP_SQUARE)
+   _PROC___(opexe_number, "square", 1, 1, TST_NUMBER, SQUARE)
 
-   _OP_DEF(opexe_number, "exact-integer-sqrt", 1, 1, TST_NUMBER, OP_EXACT_SQRT)
+   _PROC___(opexe_number, "exact-integer-sqrt", 1, 1, TST_NUMBER, EXACT_SQRT)
 
-   _OP_DEF(opexe_number, "expt", 2, 2, TST_NUMBER, OP_EXPT)
+   _PROC___(opexe_number, "expt", 2, 2, TST_NUMBER, EXPT)
 
-   _OP_DEF(opexe_number, "exact", 1, 1, TST_NUMBER, OP_INEX2EX)
-   _OP_DEF(opexe_number, "inexact", 1, 1, TST_NUMBER, OP_EX2INEX)
+   _PROC___(opexe_number, "exact", 1, 1, TST_NUMBER, INEX2EX)
+   _PROC___(opexe_number, "inexact", 1, 1, TST_NUMBER, EX2INEX)
 
-/*   _OP_DEF(opexe_number, "number->string", 1, 2, TST_NUMBER TST_INTEGER, OP_NUM2STR) */
-/*   _OP_DEF(opexe_number, "string->number", 1, 2, TST_STRING TST_INTEGER, OP_STR2NUM) */
+/*   _PROC___(opexe_number, "number->string", 1, 2, TST_NUMBER TST_INTEGER, NUM2STR) */
+/*   _PROC___(opexe_number, "string->number", 1, 2, TST_STRING TST_INTEGER, STR2NUM) */
 
    /* inexact library */
-   _OP_DEF(opexe_number, "exp", 1, 1, TST_NUMBER, OP_EXP)
-   _OP_DEF(opexe_number, "log", 1, 1, TST_NUMBER, OP_LOG) /* 1, 2!! */
-   _OP_DEF(opexe_number, "sin", 1, 1, TST_NUMBER, OP_SIN)
-   _OP_DEF(opexe_number, "cos", 1, 1, TST_NUMBER, OP_COS)
-   _OP_DEF(opexe_number, "tan", 1, 1, TST_NUMBER, OP_TAN)
-   _OP_DEF(opexe_number, "asin", 1, 1, TST_NUMBER, OP_ASIN)
-   _OP_DEF(opexe_number, "acos", 1, 1, TST_NUMBER, OP_ACOS)
-   _OP_DEF(opexe_number, "atan", 1, 2, TST_NUMBER, OP_ATAN)
+   _PROC___(opexe_number, "exp", 1, 1, TST_NUMBER, EXP)
+   _PROC___(opexe_number, "log", 1, 1, TST_NUMBER, LOG) /* 1, 2!! */
+   _PROC___(opexe_number, "sin", 1, 1, TST_NUMBER, SIN)
+   _PROC___(opexe_number, "cos", 1, 1, TST_NUMBER, COS)
+   _PROC___(opexe_number, "tan", 1, 1, TST_NUMBER, TAN)
+   _PROC___(opexe_number, "asin", 1, 1, TST_NUMBER, ASIN)
+   _PROC___(opexe_number, "acos", 1, 1, TST_NUMBER, ACOS)
+   _PROC___(opexe_number, "atan", 1, 2, TST_NUMBER, ATAN)
 
-   _OP_DEF(opexe_number, "sqrt", 1, 1, TST_NUMBER, OP_SQRT)
+   _PROC___(opexe_number, "sqrt", 1, 1, TST_NUMBER, SQRT)
 
    /* complex library */
-/*   _OP_DEF(opexe_number, "make-rectangular", 2, 2, TST_NUMBER, OP_CPLX_MKREC) */
-/*   _OP_DEF(opexe_number, "make-polar", 2, 2, TST_NUMBER, OP_CPLX_MKPOL) */
-/*   _OP_DEF(opexe_number, "real-part", 1, 1, TST_NUMBER, OP_CPLX_REAL) */
-/*   _OP_DEF(opexe_number, "imag-part", 1, 1, TST_NUMBER, OP_CPLX_IMAG) */
-/*   _OP_DEF(opexe_number, "magnitude", 1, 1, TST_NUMBER, OP_CPLX_MAGN) */
-/*   _OP_DEF(opexe_number, "angle", 1, 1, TST_NUMBER, OP_CPLX_ANGLE) */
+/*   _PROC___(opexe_number, "make-rectangular", 2, 2, TST_NUMBER, CPLX_MKREC) */
+/*   _PROC___(opexe_number, "make-polar", 2, 2, TST_NUMBER, CPLX_MKPOL) */
+/*   _PROC___(opexe_number, "real-part", 1, 1, TST_NUMBER, CPLX_REAL) */
+/*   _PROC___(opexe_number, "imag-part", 1, 1, TST_NUMBER, CPLX_IMAG) */
+/*   _PROC___(opexe_number, "magnitude", 1, 1, TST_NUMBER, CPLX_MAGN) */
+/*   _PROC___(opexe_number, "angle", 1, 1, TST_NUMBER, CPLX_ANGLE) */
 
 /*================= opexe boolean ====================*/
-   _OP_DEF(opexe_boolean, "boolean?", 1, 1, TST_NONE, OP_BOOLP)
-   _OP_DEF(opexe_boolean, "not", 1, 1, TST_NONE, OP_NOT)
-   _OP_DEF(opexe_boolean, "boolean=?", 1, INF_ARG, TST_NONE, OP_BOOLEQP)
+   _PROC___(opexe_boolean, "boolean?", 1, 1, TST_NONE, BOOLP)
+   _PROC___(opexe_boolean, "not", 1, 1, TST_NONE, NOT)
+   _PROC___(opexe_boolean, "boolean=?", 1, INF_ARG, TST_NONE, BOOLEQP)
 
 /*================= opexe pair and list ====================*/
-   _OP_DEF(opexe_pair_list, "pair?", 1, 1, TST_ANY, OP_PAIRP)
-   _OP_DEF(opexe_pair_list, "cons", 2, 2, TST_NONE, OP_CONS)
-   _OP_DEF(opexe_pair_list, "car", 1, 1, TST_PAIR, OP_CAR)
-   _OP_DEF(opexe_pair_list, "cdr", 1, 1, TST_PAIR, OP_CDR)
-   _OP_DEF(opexe_pair_list, "set-car!", 2, 2, TST_PAIR TST_ANY, OP_SETCAR)
-   _OP_DEF(opexe_pair_list, "set-cdr!", 2, 2, TST_PAIR TST_ANY, OP_SETCDR)
-   _OP_DEF(opexe_pair_list, "caar", 1, 1, TST_PAIR, OP_CAAR)
-   _OP_DEF(opexe_pair_list, "cadr", 1, 1, TST_PAIR, OP_CADR)
-   _OP_DEF(opexe_pair_list, "cdar", 1, 1, TST_PAIR, OP_CDAR)
-   _OP_DEF(opexe_pair_list, "cddr", 1, 1, TST_PAIR, OP_CDDR)
-   _OP_DEF(opexe_pair_list, "null?", 1, 1, TST_NONE, OP_NULLP)
-   _OP_DEF(opexe_pair_list, "list?", 1, 1, TST_ANY, OP_LISTP)
-   _OP_DEF(opexe_pair_list, "make-list", 1, 2, TST_NATURAL TST_ANY, OP_MKLIST)
-   _OP_DEF(opexe_pair_list, "list", 0, INF_ARG, TST_ANY, OP_LIST)
-   _OP_DEF(opexe_pair_list, "length", 1, 1, TST_LIST, OP_LIST_LENGTH)
-   _OP_DEF(opexe_pair_list, "append", 0, INF_ARG, TST_NONE, OP_APPEND)
-   _OP_DEF(opexe_pair_list, "reverse", 1, 1, TST_LIST, OP_REVERSE)
-   _OP_DEF(opexe_pair_list, "list-tail", 2, 2, TST_LIST TST_NATURAL, OP_LISTTAIL)
-   _OP_DEF(opexe_pair_list, "list-ref", 2, 2, TST_LIST TST_NATURAL, OP_LISTREF)
-   _OP_DEF(opexe_pair_list, "list-set!", 3, 3, TST_LIST TST_NATURAL TST_ANY, OP_LISTSET)
-   _OP_DEF(opexe_pair_list, "memq", 2, 2, TST_ANY TST_LIST, OP_MEMQ)
-   _OP_DEF(opexe_pair_list, "memv", 2, 2, TST_ANY TST_LIST, OP_MEMV)
-   _OP_DEF(opexe_pair_list, "member", 2, 3, TST_ANY TST_LIST TST_PROC, OP_MEMBER)
-   _OP_DEF(opexe_pair_list, "assq", 2, 2, TST_ANY TST_LIST, OP_ASSQ)
-   _OP_DEF(opexe_pair_list, "assv", 2, 2, TST_ANY TST_LIST, OP_ASSV)
-   _OP_DEF(opexe_pair_list, "assoc", 2, 3, TST_ANY TST_LIST TST_PROC, OP_ASSOC)
-   _OP_DEF(opexe_pair_list, "list-copy", 1, 1, TST_ANY, OP_LISTCOPY)
+   _PROC___(opexe_pair_list, "pair?", 1, 1, TST_ANY, PAIRP)
+   _PROC___(opexe_pair_list, "cons", 2, 2, TST_NONE, CONS)
+   _PROC___(opexe_pair_list, "car", 1, 1, TST_PAIR, CAR)
+   _PROC___(opexe_pair_list, "cdr", 1, 1, TST_PAIR, CDR)
+   _PROC___(opexe_pair_list, "set-car!", 2, 2, TST_PAIR TST_ANY, SETCAR)
+   _PROC___(opexe_pair_list, "set-cdr!", 2, 2, TST_PAIR TST_ANY, SETCDR)
+   _PROC___(opexe_pair_list, "caar", 1, 1, TST_PAIR, CAAR)
+   _PROC___(opexe_pair_list, "cadr", 1, 1, TST_PAIR, CADR)
+   _PROC___(opexe_pair_list, "cdar", 1, 1, TST_PAIR, CDAR)
+   _PROC___(opexe_pair_list, "cddr", 1, 1, TST_PAIR, CDDR)
+   _PROC___(opexe_pair_list, "null?", 1, 1, TST_NONE, NULLP)
+   _PROC___(opexe_pair_list, "list?", 1, 1, TST_ANY, LISTP)
+   _PROC___(opexe_pair_list, "make-list", 1, 2, TST_NATURAL TST_ANY, MKLIST)
+   _PROC___(opexe_pair_list, "list", 0, INF_ARG, TST_ANY, LIST)
+   _PROC___(opexe_pair_list, "length", 1, 1, TST_LIST, LIST_LENGTH)
+   _PROC___(opexe_pair_list, "append", 0, INF_ARG, TST_NONE, APPEND)
+   _PROC___(opexe_pair_list, "reverse", 1, 1, TST_LIST, REVERSE)
+   _PROC___(opexe_pair_list, "list-tail", 2, 2, TST_LIST TST_NATURAL, LISTTAIL)
+   _PROC___(opexe_pair_list, "list-ref", 2, 2, TST_LIST TST_NATURAL, LISTREF)
+   _PROC___(opexe_pair_list, "list-set!", 3, 3, TST_LIST TST_NATURAL TST_ANY, LISTSET)
+   _PROC___(opexe_pair_list, "memq", 2, 2, TST_ANY TST_LIST, MEMQ)
+   _PROC___(opexe_pair_list, "memv", 2, 2, TST_ANY TST_LIST, MEMV)
+   _PROC___(opexe_pair_list, "member", 2, 3, TST_ANY TST_LIST TST_PROC, MEMBER)
+   _PROC___(opexe_pair_list, "assq", 2, 2, TST_ANY TST_LIST, ASSQ)
+   _PROC___(opexe_pair_list, "assv", 2, 2, TST_ANY TST_LIST, ASSV)
+   _PROC___(opexe_pair_list, "assoc", 2, 3, TST_ANY TST_LIST TST_PROC, ASSOC)
+   _PROC___(opexe_pair_list, "list-copy", 1, 1, TST_ANY, LISTCOPY)
 
    /* cxr library */
-   _OP_DEF(opexe_cxr, "caaar", 1, 1, TST_PAIR, OP_CAAAR)
-   _OP_DEF(opexe_cxr, "caadr", 1, 1, TST_PAIR, OP_CAADR)
-   _OP_DEF(opexe_cxr, "cadar", 1, 1, TST_PAIR, OP_CADAR)
-   _OP_DEF(opexe_cxr, "caddr", 1, 1, TST_PAIR, OP_CADDR)
-   _OP_DEF(opexe_cxr, "cdaar", 1, 1, TST_PAIR, OP_CDAAR)
-   _OP_DEF(opexe_cxr, "cdadr", 1, 1, TST_PAIR, OP_CDADR)
-   _OP_DEF(opexe_cxr, "cddar", 1, 1, TST_PAIR, OP_CDDAR)
-   _OP_DEF(opexe_cxr, "cdddr", 1, 1, TST_PAIR, OP_CDDDR)
-   _OP_DEF(opexe_cxr, "caaaar", 1, 1, TST_PAIR, OP_CAAAAR)
-   _OP_DEF(opexe_cxr, "caaadr", 1, 1, TST_PAIR, OP_CAAADR)
-   _OP_DEF(opexe_cxr, "caadar", 1, 1, TST_PAIR, OP_CAADAR)
-   _OP_DEF(opexe_cxr, "caaddr", 1, 1, TST_PAIR, OP_CAADDR)
-   _OP_DEF(opexe_cxr, "cadaar", 1, 1, TST_PAIR, OP_CADAAR)
-   _OP_DEF(opexe_cxr, "cadadr", 1, 1, TST_PAIR, OP_CADADR)
-   _OP_DEF(opexe_cxr, "caddar", 1, 1, TST_PAIR, OP_CADDAR)
-   _OP_DEF(opexe_cxr, "cadddr", 1, 1, TST_PAIR, OP_CADDDR)
-   _OP_DEF(opexe_cxr, "cdaaar", 1, 1, TST_PAIR, OP_CDAAAR)
-   _OP_DEF(opexe_cxr, "cdaadr", 1, 1, TST_PAIR, OP_CDAADR)
-   _OP_DEF(opexe_cxr, "cdadar", 1, 1, TST_PAIR, OP_CDADAR)
-   _OP_DEF(opexe_cxr, "cdaddr", 1, 1, TST_PAIR, OP_CDADDR)
-   _OP_DEF(opexe_cxr, "cddaar", 1, 1, TST_PAIR, OP_CDDAAR)
-   _OP_DEF(opexe_cxr, "cddadr", 1, 1, TST_PAIR, OP_CDDADR)
-   _OP_DEF(opexe_cxr, "cdddar", 1, 1, TST_PAIR, OP_CDDDAR)
-   _OP_DEF(opexe_cxr, "cddddr", 1, 1, TST_PAIR, OP_CDDDDR)
+   _PROC___(opexe_cxr, "caaar", 1, 1, TST_PAIR, CAAAR)
+   _PROC___(opexe_cxr, "caadr", 1, 1, TST_PAIR, CAADR)
+   _PROC___(opexe_cxr, "cadar", 1, 1, TST_PAIR, CADAR)
+   _PROC___(opexe_cxr, "caddr", 1, 1, TST_PAIR, CADDR)
+   _PROC___(opexe_cxr, "cdaar", 1, 1, TST_PAIR, CDAAR)
+   _PROC___(opexe_cxr, "cdadr", 1, 1, TST_PAIR, CDADR)
+   _PROC___(opexe_cxr, "cddar", 1, 1, TST_PAIR, CDDAR)
+   _PROC___(opexe_cxr, "cdddr", 1, 1, TST_PAIR, CDDDR)
+   _PROC___(opexe_cxr, "caaaar", 1, 1, TST_PAIR, CAAAAR)
+   _PROC___(opexe_cxr, "caaadr", 1, 1, TST_PAIR, CAAADR)
+   _PROC___(opexe_cxr, "caadar", 1, 1, TST_PAIR, CAADAR)
+   _PROC___(opexe_cxr, "caaddr", 1, 1, TST_PAIR, CAADDR)
+   _PROC___(opexe_cxr, "cadaar", 1, 1, TST_PAIR, CADAAR)
+   _PROC___(opexe_cxr, "cadadr", 1, 1, TST_PAIR, CADADR)
+   _PROC___(opexe_cxr, "caddar", 1, 1, TST_PAIR, CADDAR)
+   _PROC___(opexe_cxr, "cadddr", 1, 1, TST_PAIR, CADDDR)
+   _PROC___(opexe_cxr, "cdaaar", 1, 1, TST_PAIR, CDAAAR)
+   _PROC___(opexe_cxr, "cdaadr", 1, 1, TST_PAIR, CDAADR)
+   _PROC___(opexe_cxr, "cdadar", 1, 1, TST_PAIR, CDADAR)
+   _PROC___(opexe_cxr, "cdaddr", 1, 1, TST_PAIR, CDADDR)
+   _PROC___(opexe_cxr, "cddaar", 1, 1, TST_PAIR, CDDAAR)
+   _PROC___(opexe_cxr, "cddadr", 1, 1, TST_PAIR, CDDADR)
+   _PROC___(opexe_cxr, "cdddar", 1, 1, TST_PAIR, CDDDAR)
+   _PROC___(opexe_cxr, "cddddr", 1, 1, TST_PAIR, CDDDDR)
 
 /*================= opexe symbol ====================*/
-   _OP_DEF(opexe_symbol, "symbol?", 1, 1, TST_ANY, OP_SYMBOLP)
-   _OP_DEF(opexe_symbol, "symbol=?", 1, INF_ARG, TST_ANY, OP_SYMBOLEQP)
-   _OP_DEF(opexe_symbol, "symbol->string", 1, 1, TST_SYMBOL, OP_SYM2STR)
-   _OP_DEF(opexe_symbol, "string->symbol", 1, 1, TST_STRING, OP_STR2SYM)
+   _PROC___(opexe_symbol, "symbol?", 1, 1, TST_ANY, SYMBOLP)
+   _PROC___(opexe_symbol, "symbol=?", 1, INF_ARG, TST_ANY, SYMBOLEQP)
+   _PROC___(opexe_symbol, "symbol->string", 1, 1, TST_SYMBOL, SYM2STR)
+   _PROC___(opexe_symbol, "string->symbol", 1, 1, TST_STRING, STR2SYM)
 
 /*================= opexe char ====================*/
-   _OP_DEF(opexe_char, "char?", 1, 1, TST_ANY, OP_CHARP)
-   _OP_DEF(opexe_char, "char=?", 2, INF_ARG, TST_CHAR, OP_CHAREQP)
-   _OP_DEF(opexe_char, "char<?", 2, INF_ARG, TST_CHAR, OP_CHARLTP)
-   _OP_DEF(opexe_char, "char>?", 2, INF_ARG, TST_CHAR, OP_CHARGTP)
-   _OP_DEF(opexe_char, "char<=?", 2, INF_ARG, TST_CHAR, OP_CHARLEP)
-   _OP_DEF(opexe_char, "char>=?", 2, INF_ARG, TST_CHAR, OP_CHARGEP)
-   _OP_DEF(opexe_char, "char->integer", 1, 1, TST_CHAR, OP_CHAR2INT)
-   _OP_DEF(opexe_char, "integer->char", 1, 1, TST_NATURAL, OP_INT2CHAR)
+   _PROC___(opexe_char, "char?", 1, 1, TST_ANY, CHARP)
+   _PROC___(opexe_char, "char=?", 2, INF_ARG, TST_CHAR, CHAREQP)
+   _PROC___(opexe_char, "char<?", 2, INF_ARG, TST_CHAR, CHARLTP)
+   _PROC___(opexe_char, "char>?", 2, INF_ARG, TST_CHAR, CHARGTP)
+   _PROC___(opexe_char, "char<=?", 2, INF_ARG, TST_CHAR, CHARLEP)
+   _PROC___(opexe_char, "char>=?", 2, INF_ARG, TST_CHAR, CHARGEP)
+   _PROC___(opexe_char, "char->integer", 1, 1, TST_CHAR, CHAR2INT)
+   _PROC___(opexe_char, "integer->char", 1, 1, TST_NATURAL, INT2CHAR)
 
    /* char library */
-   _OP_DEF(opexe_char, "char-ci=?", 2, INF_ARG, TST_CHAR, OP_CHARCIEQP)
-   _OP_DEF(opexe_char, "char-ci<?", 2, INF_ARG, TST_CHAR, OP_CHARCILTP)
-   _OP_DEF(opexe_char, "char-ci>?", 2, INF_ARG, TST_CHAR, OP_CHARCIGTP)
-   _OP_DEF(opexe_char, "char-ci<=?", 2, INF_ARG, TST_CHAR, OP_CHARCILEP)
-   _OP_DEF(opexe_char, "char-ci>=?", 2, INF_ARG, TST_CHAR, OP_CHARCIGEP)
-   _OP_DEF(opexe_char, "char-alphabetic?", 1, 1, TST_CHAR, OP_CHARALPHAP)
-   _OP_DEF(opexe_char, "char-numeric?", 1, 1, TST_CHAR, OP_CHARNUMP)
-   _OP_DEF(opexe_char, "char-whitespace?", 1, 1, TST_CHAR, OP_CHARWHITEP)
-   _OP_DEF(opexe_char, "char-upper-case?", 1, 1, TST_CHAR, OP_CHARUPPERP)
-   _OP_DEF(opexe_char, "char-lower-case?", 1, 1, TST_CHAR, OP_CHARLOWERP)
-   _OP_DEF(opexe_char, "digit-value", 1, 1, TST_CHAR, OP_DIGVAL)
-   _OP_DEF(opexe_char, "char-upcase", 1, 1, TST_CHAR, OP_CHARUP)
-   _OP_DEF(opexe_char, "char-downcase", 1, 1, TST_CHAR, OP_CHARDOWN)
-   _OP_DEF(opexe_char, "char-foldcase", 1, 1, TST_CHAR, OP_CHARFOLD)
+   _PROC___(opexe_char, "char-ci=?", 2, INF_ARG, TST_CHAR, CHARCIEQP)
+   _PROC___(opexe_char, "char-ci<?", 2, INF_ARG, TST_CHAR, CHARCILTP)
+   _PROC___(opexe_char, "char-ci>?", 2, INF_ARG, TST_CHAR, CHARCIGTP)
+   _PROC___(opexe_char, "char-ci<=?", 2, INF_ARG, TST_CHAR, CHARCILEP)
+   _PROC___(opexe_char, "char-ci>=?", 2, INF_ARG, TST_CHAR, CHARCIGEP)
+   _PROC___(opexe_char, "char-alphabetic?", 1, 1, TST_CHAR, CHARALPHAP)
+   _PROC___(opexe_char, "char-numeric?", 1, 1, TST_CHAR, CHARNUMP)
+   _PROC___(opexe_char, "char-whitespace?", 1, 1, TST_CHAR, CHARWHITEP)
+   _PROC___(opexe_char, "char-upper-case?", 1, 1, TST_CHAR, CHARUPPERP)
+   _PROC___(opexe_char, "char-lower-case?", 1, 1, TST_CHAR, CHARLOWERP)
+   _PROC___(opexe_char, "digit-value", 1, 1, TST_CHAR, DIGVAL)
+   _PROC___(opexe_char, "char-upcase", 1, 1, TST_CHAR, CHARUP)
+   _PROC___(opexe_char, "char-downcase", 1, 1, TST_CHAR, CHARDOWN)
+   _PROC___(opexe_char, "char-foldcase", 1, 1, TST_CHAR, CHARFOLD)
 
 /*================= opexe string ====================*/
-   _OP_DEF(opexe_string, "string?", 1, 1, TST_ANY, OP_STRINGP)
-   _OP_DEF(opexe_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, OP_MKSTRING)
-   _OP_DEF(opexe_string, "string", 0, INF_ARG, TST_CHAR, OP_STRING)
-   _OP_DEF(opexe_string, "string-length", 1, 1, TST_STRING, OP_STRLEN)
-   _OP_DEF(opexe_string, "string-ref", 2, 2, TST_STRING TST_NATURAL, OP_STRREF)
-   _OP_DEF(opexe_string, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, OP_STRSET)
-   _OP_DEF(opexe_string, "string=?", 2, INF_ARG, TST_STRING, OP_STRING_EQP)
-   _OP_DEF(opexe_string, "string<?", 2, INF_ARG, TST_STRING, OP_STRING_LTP)
-   _OP_DEF(opexe_string, "string>?", 2, INF_ARG, TST_STRING, OP_STRING_GTP)
-   _OP_DEF(opexe_string, "string<=?", 2, INF_ARG, TST_STRING, OP_STRING_LEP)
-   _OP_DEF(opexe_string, "string>=?", 2, INF_ARG, TST_STRING, OP_STRING_GEP)
-   _OP_DEF(opexe_string, "string-append", 0, INF_ARG, TST_STRING, OP_STRAPPEND)
-   _OP_DEF(opexe_string, "string->list", 1, 3, TST_STRING TST_NATURAL TST_NATURAL, OP_STR2LST)
-   _OP_DEF(opexe_string, "list->string", 1, 1, TST_LIST, OP_LST2STR)
-   _OP_DEF(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, OP_SUBSTR)
-   _OP_DEF(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, OP_STRCPY)
-   _OP_DEF(opexe_string, "string-copy!", 3, 5, TST_STRING TST_NATURAL TST_STRING TST_NATURAL, OP_STRCPYSET)
-   _OP_DEF(opexe_string, "string-fill!", 2, 4, TST_STRING TST_CHAR TST_NATURAL, OP_STRFILL)
+   _PROC___(opexe_string, "string?", 1, 1, TST_ANY, STRINGP)
+   _PROC___(opexe_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, MKSTRING)
+   _PROC___(opexe_string, "string", 0, INF_ARG, TST_CHAR, STRING)
+   _PROC___(opexe_string, "string-length", 1, 1, TST_STRING, STRLEN)
+   _PROC___(opexe_string, "string-ref", 2, 2, TST_STRING TST_NATURAL, STRREF)
+   _PROC___(opexe_string, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, STRSET)
+   _PROC___(opexe_string, "string=?", 2, INF_ARG, TST_STRING, STRING_EQP)
+   _PROC___(opexe_string, "string<?", 2, INF_ARG, TST_STRING, STRING_LTP)
+   _PROC___(opexe_string, "string>?", 2, INF_ARG, TST_STRING, STRING_GTP)
+   _PROC___(opexe_string, "string<=?", 2, INF_ARG, TST_STRING, STRING_LEP)
+   _PROC___(opexe_string, "string>=?", 2, INF_ARG, TST_STRING, STRING_GEP)
+   _PROC___(opexe_string, "string-append", 0, INF_ARG, TST_STRING, STRAPPEND)
+   _PROC___(opexe_string, "string->list", 1, 3, TST_STRING TST_NATURAL TST_NATURAL, STR2LST)
+   _PROC___(opexe_string, "list->string", 1, 1, TST_LIST, LST2STR)
+   _PROC___(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, SUBSTR)
+   _PROC___(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, STRCPY)
+   _PROC___(opexe_string, "string-copy!", 3, 5, TST_STRING TST_NATURAL TST_STRING TST_NATURAL, STRCPYSET)
+   _PROC___(opexe_string, "string-fill!", 2, 4, TST_STRING TST_CHAR TST_NATURAL, STRFILL)
 
    /* char library */
-   _OP_DEF(opexe_string, "string-ci=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_EQP)
-   _OP_DEF(opexe_string, "string-ci<?", 2, INF_ARG, TST_STRING, OP_STRINGCI_LTP)
-   _OP_DEF(opexe_string, "string-ci>?", 2, INF_ARG, TST_STRING, OP_STRINGCI_GTP)
-   _OP_DEF(opexe_string, "string-ci<=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_LEP)
-   _OP_DEF(opexe_string, "string-ci>=?", 2, INF_ARG, TST_STRING, OP_STRINGCI_GEP)
-   _OP_DEF(opexe_string, "string-upcase", 1, 1, TST_STRING, OP_STRUP)
-   _OP_DEF(opexe_string, "string-downcase", 1, 1, TST_STRING, OP_STRDOWN)
-   _OP_DEF(opexe_string, "string-foldcase", 1, 1, TST_STRING, OP_STRFOLD)
+   _PROC___(opexe_string, "string-ci=?", 2, INF_ARG, TST_STRING, STRINGCI_EQP)
+   _PROC___(opexe_string, "string-ci<?", 2, INF_ARG, TST_STRING, STRINGCI_LTP)
+   _PROC___(opexe_string, "string-ci>?", 2, INF_ARG, TST_STRING, STRINGCI_GTP)
+   _PROC___(opexe_string, "string-ci<=?", 2, INF_ARG, TST_STRING, STRINGCI_LEP)
+   _PROC___(opexe_string, "string-ci>=?", 2, INF_ARG, TST_STRING, STRINGCI_GEP)
+   _PROC___(opexe_string, "string-upcase", 1, 1, TST_STRING, STRUP)
+   _PROC___(opexe_string, "string-downcase", 1, 1, TST_STRING, STRDOWN)
+   _PROC___(opexe_string, "string-foldcase", 1, 1, TST_STRING, STRFOLD)
 
 /*================= opexe vector ====================*/
-   _OP_DEF(opexe_vector, "vector?", 1, 1, TST_ANY, OP_VECTORP)
-   _OP_DEF(opexe_vector, "make-vector", 1, 2, TST_NATURAL TST_ANY, OP_MKVECTOR)
-   _OP_DEF(opexe_vector, "vector", 0, INF_ARG, TST_NONE, OP_VECTOR)
-   _OP_DEF(opexe_vector, "vector-length", 1, 1, TST_VECTOR, OP_VECLEN)
-   _OP_DEF(opexe_vector, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, OP_VECREF)
-   _OP_DEF(opexe_vector, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, OP_VECSET)
-   _OP_DEF(opexe_vector, "vector->list", 1, 3, TST_VECTOR TST_NATURAL, OP_VEC2LST)
-   _OP_DEF(opexe_vector, "list->vector", 1, 1, TST_LIST, OP_LST2VEC)
-   _OP_DEF(opexe_vector, "vector->string", 1, 3, TST_VECTOR TST_NATURAL, OP_VEC2STR)
-   _OP_DEF(opexe_vector, "string->vector", 1, 3, TST_STRING TST_NATURAL, OP_STR2VEC)
-   _OP_DEF(opexe_vector, "vector-copy", 1, 3, TST_VECTOR TST_NATURAL, OP_VECCPY)
-   _OP_DEF(opexe_vector, "vector-copy!", 3, 5, TST_VECTOR TST_NATURAL TST_VECTOR TST_NATURAL, OP_VECCPYSET)
-   _OP_DEF(opexe_vector, "vector-append", 1, INF_ARG, TST_VECTOR, OP_VECAPPEND)
-   _OP_DEF(opexe_vector, "vector-fill!", 2, 4, TST_VECTOR TST_ANY TST_NATURAL, OP_VECFILL)
+   _PROC___(opexe_vector, "vector?", 1, 1, TST_ANY, VECTORP)
+   _PROC___(opexe_vector, "make-vector", 1, 2, TST_NATURAL TST_ANY, MKVECTOR)
+   _PROC___(opexe_vector, "vector", 0, INF_ARG, TST_NONE, VECTOR)
+   _PROC___(opexe_vector, "vector-length", 1, 1, TST_VECTOR, VECLEN)
+   _PROC___(opexe_vector, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, VECREF)
+   _PROC___(opexe_vector, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, VECSET)
+   _PROC___(opexe_vector, "vector->list", 1, 3, TST_VECTOR TST_NATURAL, VEC2LST)
+   _PROC___(opexe_vector, "list->vector", 1, 1, TST_LIST, LST2VEC)
+   _PROC___(opexe_vector, "vector->string", 1, 3, TST_VECTOR TST_NATURAL, VEC2STR)
+   _PROC___(opexe_vector, "string->vector", 1, 3, TST_STRING TST_NATURAL, STR2VEC)
+   _PROC___(opexe_vector, "vector-copy", 1, 3, TST_VECTOR TST_NATURAL, VECCPY)
+   _PROC___(opexe_vector, "vector-copy!", 3, 5, TST_VECTOR TST_NATURAL TST_VECTOR TST_NATURAL, VECCPYSET)
+   _PROC___(opexe_vector, "vector-append", 1, INF_ARG, TST_VECTOR, VECAPPEND)
+   _PROC___(opexe_vector, "vector-fill!", 2, 4, TST_VECTOR TST_ANY TST_NATURAL, VECFILL)
 
 /*================= opexe bytevector ====================*/
-   _OP_DEF(opexe_bytevector, "bytevector?", 1, 1, TST_ANY, OP_BYTEVECP)
-   _OP_DEF(opexe_bytevector, "bytevector", 0, INF_ARG, TST_NONE, OP_BYTEVECTOR)
-   _OP_DEF(opexe_bytevector, "make-bytevector", 1, 2, TST_NATURAL, OP_MKBYTEVEC)
-   _OP_DEF(opexe_bytevector, "bytevector-length", 1, 1, TST_BYTEVEC, OP_BYTEVECLEN)
-   _OP_DEF(opexe_bytevector, "bytevector-u8-ref", 2, 2, TST_BYTEVEC TST_NATURAL, OP_BYTEVECREF)
-   _OP_DEF(opexe_bytevector, "bytevector-u8-set!", 3, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECSET)
-   _OP_DEF(opexe_bytevector, "bytevector-copy", 1, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECCOPY)
-   _OP_DEF(opexe_bytevector, "bytevector-copy!", 3, 5, TST_BYTEVEC TST_NATURAL TST_BYTEVEC TST_NATURAL, OP_BYTEVECCOPYSET)
-   _OP_DEF(opexe_bytevector, "bytevector-append", 1, INF_ARG, TST_BYTEVEC, OP_BYTEVECAPPEND)
-/*   _OP_DEF(opexe_bytevector, "bytevector-fill!", 2, 4, TST_BYTEVEC TST_ANY TST_NATURAL, OP_BYTEVECFILL) // NOT IN R7RS */
-   _OP_DEF(opexe_bytevector, "utf8->string", 1, 3, TST_BYTEVEC TST_NATURAL, OP_BYTEVECSTRING)
-   _OP_DEF(opexe_bytevector, "string->utf8", 1, 3, TST_STRING TST_NATURAL, OP_STRINGBYTEVEC)
+   _PROC___(opexe_bytevector, "bytevector?", 1, 1, TST_ANY, BYTEVECP)
+   _PROC___(opexe_bytevector, "bytevector", 0, INF_ARG, TST_NONE, BYTEVECTOR)
+   _PROC___(opexe_bytevector, "make-bytevector", 1, 2, TST_NATURAL, MKBYTEVEC)
+   _PROC___(opexe_bytevector, "bytevector-length", 1, 1, TST_BYTEVEC, BYTEVECLEN)
+   _PROC___(opexe_bytevector, "bytevector-u8-ref", 2, 2, TST_BYTEVEC TST_NATURAL, BYTEVECREF)
+   _PROC___(opexe_bytevector, "bytevector-u8-set!", 3, 3, TST_BYTEVEC TST_NATURAL, BYTEVECSET)
+   _PROC___(opexe_bytevector, "bytevector-copy", 1, 3, TST_BYTEVEC TST_NATURAL, BYTEVECCOPY)
+   _PROC___(opexe_bytevector, "bytevector-copy!", 3, 5, TST_BYTEVEC TST_NATURAL TST_BYTEVEC TST_NATURAL, BYTEVECCOPYSET)
+   _PROC___(opexe_bytevector, "bytevector-append", 1, INF_ARG, TST_BYTEVEC, BYTEVECAPPEND)
+/*   _PROC___(opexe_bytevector, "bytevector-fill!", 2, 4, TST_BYTEVEC TST_ANY TST_NATURAL, BYTEVECFILL) // NOT IN R7RS */
+   _PROC___(opexe_bytevector, "utf8->string", 1, 3, TST_BYTEVEC TST_NATURAL, BYTEVECSTRING)
+   _PROC___(opexe_bytevector, "string->utf8", 1, 3, TST_STRING TST_NATURAL, STRINGBYTEVEC)
 
 /*================= opexe control ====================*/
-   _OP_DEF(opexe_control, "procedure?", 1, 1, TST_ANY, OP_PROCP)
-   _OP_DEF(opexe_control, "apply", 1, INF_ARG, TST_NONE, OP_PAPPLY)
-/*   _OP_DEF(opexe_control, "map", 1, INF_ARG, TST_LIST, OP_MAP) */
-/*   _OP_DEF(opexe_control, "string-map", 1, INF_ARG, TST_STRING, OP_STRMAP) */
-/*   _OP_DEF(opexe_control, "vector-map", 1, INF_ARG, TST_VECTOR, OP_VECMAP) */
-/*   _OP_DEF(opexe_control, "for-each", 1, INF_ARG, TST_LIST, OP_FOREACH) */
-/*   _OP_DEF(opexe_control, "string-for-each", 1, INF_ARG, TST_STRING, OP_STRFOREACH) */
-/*   _OP_DEF(opexe_control, "vector-for-each", 1, INF_ARG, TST_VECTOR, OP_VECFOREACH) */
-   _OP_DEF(opexe_control, "call-with-current-continuation", 1, 1, TST_NONE, OP_CALL_WITH_CURCONT)
-   _OP_DEF(opexe_control, "values", 0, INF_ARG, TST_ANY, OP_VALUES)
-   _OP_DEF(opexe_control, "call-with-values", 2, 2, TST_ANY, OP_CALLVALS0)
-   _OP_DEF(opexe_control, 0, 0, 0, 0, OP_CALLVALS1)
-/*   _OP_DEF(opexe_control, "dynamic-wind", 3, 3, TST_VECTOR, OP_DYNWIND) */
+   _PROC___(opexe_control, "procedure?", 1, 1, TST_ANY, PROCP)
+   _PROC___(opexe_control, "apply", 1, INF_ARG, TST_NONE, PAPPLY)
+/*   _PROC___(opexe_control, "map", 1, INF_ARG, TST_LIST, MAP) */
+/*   _PROC___(opexe_control, "string-map", 1, INF_ARG, TST_STRING, STRMAP) */
+/*   _PROC___(opexe_control, "vector-map", 1, INF_ARG, TST_VECTOR, VECMAP) */
+/*   _PROC___(opexe_control, "for-each", 1, INF_ARG, TST_LIST, FOREACH) */
+/*   _PROC___(opexe_control, "string-for-each", 1, INF_ARG, TST_STRING, STRFOREACH) */
+/*   _PROC___(opexe_control, "vector-for-each", 1, INF_ARG, TST_VECTOR, VECFOREACH) */
+   _PROC___(opexe_control, "call-with-current-continuation", 1, 1, TST_NONE, CALL_WITH_CURCONT)
+   _PROC___(opexe_control, "values", 0, INF_ARG, TST_ANY, VALUES)
+   _PROC___(opexe_control, "call-with-values", 2, 2, TST_ANY, CALLVALS0)
+   ___OPER_(opexe_control, 0, 0, 0, 0, CALLVALS1)
+/*   _PROC___(opexe_control, "dynamic-wind", 3, 3, TST_VECTOR, DYNWIND) */
 
 /*================= opexe exception ====================*/
-/*   _OP_DEF(opexe_exception, "with-exception-handler", 2, 2, TST_NONE, OP_WITH_EXC_HNDL) */
-   _OP_DEF(opexe_exception, "raise", 1, 1, TST_NONE, OP_RAISE)
-   _OP_DEF(opexe_exception, "raise-continuable", 1, 1, TST_NONE, OP_RAISECON)
-   _OP_DEF(opexe_exception, 0, 0, 0, 0, OP_RERAISE)
-   _OP_DEF(opexe_exception, "error", 1, INF_ARG, TST_STRING TST_ANY, OP_ERROR)
-/*   _OP_DEF(opexe_exception, "error-object?", 1, 1, TST_NONE, OP_ERROROBJP) */
-/*   _OP_DEF(opexe_exception, "error-object-message", 1, 1, TST_ERROBJ, OP_ERRMSG) */
-/*   _OP_DEF(opexe_exception, "error-object-irritants", 1, 1, TST_ERROBJ, OP_ERRIRRIT) */
-/*   _OP_DEF(opexe_exception, "read-error?", 1, 1, TST_NONE, OP_READERRP) */
-/*   _OP_DEF(opexe_exception, "file-error?", 1, 1, TST_NONE, OP_FILEERRP) */
+/*   _PROC___(opexe_exception, "with-exception-handler", 2, 2, TST_NONE, WITH_EXC_HNDL) */
+   _PROC___(opexe_exception, "raise", 1, 1, TST_NONE, RAISE)
+   _PROC___(opexe_exception, "raise-continuable", 1, 1, TST_NONE, RAISECON)
+   ___OPER_(opexe_exception, 0, 0, 0, 0, RERAISE)
+   _PROC___(opexe_exception, "error", 1, INF_ARG, TST_STRING TST_ANY, ERROR)
+/*   _PROC___(opexe_exception, "error-object?", 1, 1, TST_NONE, ERROROBJP) */
+/*   _PROC___(opexe_exception, "error-object-message", 1, 1, TST_ERROBJ, ERRMSG) */
+/*   _PROC___(opexe_exception, "error-object-irritants", 1, 1, TST_ERROBJ, ERRIRRIT) */
+/*   _PROC___(opexe_exception, "read-error?", 1, 1, TST_NONE, READERRP) */
+/*   _PROC___(opexe_exception, "file-error?", 1, 1, TST_NONE, FILEERRP) */
 
 /*================= opexe eval ====================*/
-/*   _OP_DEF(opexe_eval, "environment", 0, INF_ARG, TST_NONE, OP_ENV) */
-   _OP_DEF(opexe_eval, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, OP_PEVAL)
-/*   _OP_DEF(opexe_eval, "scheme-report-environment", 1, 1, TST_NATURAL, OP_SCH_ENV) */
-/*   _OP_DEF(opexe_eval, "null-environment", 1, 1, TST_NATURAL, OP_NUL_ENV) */
-   _OP_DEF(opexe_eval, "interaction-environment", 0, 0, 0, OP_INT_ENV)
+/*   _PROC___(opexe_eval, "environment", 0, INF_ARG, TST_NONE, ENV) */
+   _PROC___(opexe_eval, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, PEVAL)
+/*   _PROC___(opexe_eval, "scheme-report-environment", 1, 1, TST_NATURAL, SCH_ENV) */
+/*   _PROC___(opexe_eval, "null-environment", 1, 1, TST_NATURAL, NUL_ENV) */
+   _PROC___(opexe_eval, "interaction-environment", 0, 0, 0, INT_ENV)
 
 /*================= opexe port ====================*/
-   _OP_DEF(opexe_port, "call-with-port", 2, 2, TST_PORT TST_PROC, OP_CALLWPORT)
+   _PROC___(opexe_port, "call-with-port", 2, 2, TST_PORT TST_PROC, CALLWPORT)
 
-   _OP_DEF(opexe_port, "input-port?", 1, 1, TST_ANY, OP_INPORTP)
-   _OP_DEF(opexe_port, "output-port?", 1, 1, TST_ANY, OP_OUTPORTP)
-/*   _OP_DEF(opexe_port, "textual-port?", 1, 1, TST_ANY, OP_TXTPORTP) */
-/*   _OP_DEF(opexe_port, "binary-port?", 1, 1, TST_ANY, OP_BINPORTP) */
-   _OP_DEF(opexe_port, "port?", 1, 1, TST_ANY, OP_PORTP)
+   _PROC___(opexe_port, "input-port?", 1, 1, TST_ANY, INPORTP)
+   _PROC___(opexe_port, "output-port?", 1, 1, TST_ANY, OUTPORTP)
+/*   _PROC___(opexe_port, "textual-port?", 1, 1, TST_ANY, TXTPORTP) */
+/*   _PROC___(opexe_port, "binary-port?", 1, 1, TST_ANY, BINPORTP) */
+   _PROC___(opexe_port, "port?", 1, 1, TST_ANY, PORTP)
 
-/*   _OP_DEF(opexe_port, "input-port-open?", 1, 1, TST_PORT, OP_INPORTOPENP) */
-/*   _OP_DEF(opexe_port, "output-port-open?", 1, 1, TST_PORT, OP_OUTPORTOPENP) */
+/*   _PROC___(opexe_port, "input-port-open?", 1, 1, TST_PORT, INPORTOPENP) */
+/*   _PROC___(opexe_port, "output-port-open?", 1, 1, TST_PORT, OUTPORTOPENP) */
 
-   _OP_DEF(opexe_port, "current-input-port", 0, 0, 0, OP_CURR_INPORT)
-   _OP_DEF(opexe_port, "current-output-port", 0, 0, 0, OP_CURR_OUTPORT)
-/*   _OP_DEF(opexe_port, "current-error-port", 0, 0, 0, OP_CURR_ERRPORT) */
+   _PROC___(opexe_port, "current-input-port", 0, 0, 0, CURR_INPORT)
+   _PROC___(opexe_port, "current-output-port", 0, 0, 0, CURR_OUTPORT)
+/*   _PROC___(opexe_port, "current-error-port", 0, 0, 0, CURR_ERRPORT) */
 
-   _OP_DEF(opexe_port, "close-port", 1, 1, TST_PORT, OP_CLOSE_PORT)
-   _OP_DEF(opexe_port, "close-input-port", 1, 1, TST_INPORT, OP_CLOSE_INPORT)
-   _OP_DEF(opexe_port, "close-output-port", 1, 1, TST_OUTPORT, OP_CLOSE_OUTPORT)
+   _PROC___(opexe_port, "close-port", 1, 1, TST_PORT, CLOSE_PORT)
+   _PROC___(opexe_port, "close-input-port", 1, 1, TST_INPORT, CLOSE_INPORT)
+   _PROC___(opexe_port, "close-output-port", 1, 1, TST_OUTPORT, CLOSE_OUTPORT)
 
-   _OP_DEF(opexe_port, "open-input-string", 1, 1, TST_STRING, OP_OPEN_INSTRING)
-   _OP_DEF(opexe_port, "open-input-output-string", 1, 1, TST_STRING, OP_OPEN_INOUTSTRING) /*CHECK */
-   _OP_DEF(opexe_port, "open-output-string", 0, 1, TST_STRING, OP_OPEN_OUTSTRING)
-   _OP_DEF(opexe_port, "get-output-string", 1, 1, TST_OUTPORT, OP_GET_OUTSTRING)
+   _PROC___(opexe_port, "open-input-string", 1, 1, TST_STRING, OPEN_INSTRING)
+   _PROC___(opexe_port, "open-input-output-string", 1, 1, TST_STRING, OPEN_INOUTSTRING) /*CHECK */
+   _PROC___(opexe_port, "open-output-string", 0, 1, TST_STRING, OPEN_OUTSTRING)
+   _PROC___(opexe_port, "get-output-string", 1, 1, TST_OUTPORT, GET_OUTSTRING)
 
-/*   _OP_DEF(opexe_port, "open-input-bytevector", 1, 1, TST_STRING, OP_OPEN_INBYTEVEC) */
-/*   _OP_DEF(opexe_port, "open-output-bytevector", 0, 1, TST_STRING, OP_OPEN_OUTBYTEVEC) */
-/*   _OP_DEF(opexe_port, "get-output-bytevector", 1, 1, TST_OUTPORT, OP_GET_OUTBYTEVEC) */
+/*   _PROC___(opexe_port, "open-input-bytevector", 1, 1, TST_STRING, OPEN_INBYTEVEC) */
+/*   _PROC___(opexe_port, "open-output-bytevector", 0, 1, TST_STRING, OPEN_OUTBYTEVEC) */
+/*   _PROC___(opexe_port, "get-output-bytevector", 1, 1, TST_OUTPORT, GET_OUTBYTEVEC) */
 
    /* file library */
-/*   _OP_DEF(opexe_port, "call-with-input-file", 2, 2, TST_STRING TST_PROC, OP_CALLWINFILE) */
-/*   _OP_DEF(opexe_port, "call-with-output-file", 2, 2, TST_STRING TST_PROC, OP_CALLWOUTFILE) */
+/*   _PROC___(opexe_port, "call-with-input-file", 2, 2, TST_STRING TST_PROC, CALLWINFILE) */
+/*   _PROC___(opexe_port, "call-with-output-file", 2, 2, TST_STRING TST_PROC, CALLWOUTFILE) */
 
-/*   _OP_DEF(opexe_port, "with-input-from-file", 2, 2, TST_STRING TST_PROC, OP_WITHINFILE) */
-/*   _OP_DEF(opexe_port, "with-output-to-file", 2, 2, TST_STRING TST_PROC, OP_WITHOUTFILE) */
+/*   _PROC___(opexe_port, "with-input-from-file", 2, 2, TST_STRING TST_PROC, WITHINFILE) */
+/*   _PROC___(opexe_port, "with-output-to-file", 2, 2, TST_STRING TST_PROC, WITHOUTFILE) */
 
-   _OP_DEF(opexe_port, "open-input-file", 1, 1, TST_STRING, OP_OPEN_INFILE)
-/*   _OP_DEF(opexe_port, "open-binary-input-file", 1, 1, TST_STRING, OP_OPEN_BININFILE) */
-   _OP_DEF(opexe_port, "open-output-file", 1, 1, TST_STRING, OP_OPEN_OUTFILE)
-/*   _OP_DEF(opexe_port, "open-binary-output-file", 1, 1, TST_STRING, OP_OPEN_BINOUTFILE) */
-   _OP_DEF(opexe_port, "open-input-output-file", 1, 1, TST_STRING, OP_OPEN_INOUTFILE) /* CHECK */
+   _PROC___(opexe_port, "open-input-file", 1, 1, TST_STRING, OPEN_INFILE)
+/*   _PROC___(opexe_port, "open-binary-input-file", 1, 1, TST_STRING, OPEN_BININFILE) */
+   _PROC___(opexe_port, "open-output-file", 1, 1, TST_STRING, OPEN_OUTFILE)
+/*   _PROC___(opexe_port, "open-binary-output-file", 1, 1, TST_STRING, OPEN_BINOUTFILE) */
+   _PROC___(opexe_port, "open-input-output-file", 1, 1, TST_STRING, OPEN_INOUTFILE) /* CHECK */
 
 /*================= opexe input ====================*/
-   _OP_DEF(opexe_input, "read-char", 0, 1, TST_INPORT, OP_READ_CHAR)
-   _OP_DEF(opexe_input, "peek-char", 0, 1, TST_INPORT, OP_PEEK_CHAR)
-/*   _OP_DEF(opexe_input, "read-line", 0, 1, TST_INPORT, OP_READ_LINE) */
-   _OP_DEF(opexe_input, "eof-object?", 1, 1, TST_NONE, OP_EOFOBJP)
-   _OP_DEF(opexe_input, "eof-object", 0, 0, 0, OP_EOFOBJ)
-   _OP_DEF(opexe_input, "char-ready?", 0, 1, TST_INPORT, OP_CHAR_READY)
-/*   _OP_DEF(opexe_input, "read-string", 1, 2, TST_NATURAL TST_INPORT, OP_READ_STRING) */
-/*   _OP_DEF(opexe_input, "read-u8", 0, 1, TST_INPORT, OP_READ_BYTE) */
-/*   _OP_DEF(opexe_input, "peek-u8", 0, 1, TST_INPORT, OP_PEEK_BYTE) */
-/*   _OP_DEF(opexe_input, "u8-ready?", 0, 1, TST_INPORT, OP_BYTE_READY) */
-/*   _OP_DEF(opexe_input, "read-bytevector", 1, 2, TST_NATURAL TST_INPORT, OP_READ_BYTEVEC) */
-/*   _OP_DEF(opexe_input, "read-bytevector!", 1, 4, TST_BYTEVEC TST_INPORT TST_NATURAL, OP_READ_BYTEVEC_SET) */
+   _PROC___(opexe_input, "read-char", 0, 1, TST_INPORT, READ_CHAR)
+   _PROC___(opexe_input, "peek-char", 0, 1, TST_INPORT, PEEK_CHAR)
+/*   _PROC___(opexe_input, "read-line", 0, 1, TST_INPORT, READ_LINE) */
+   _PROC___(opexe_input, "eof-object?", 1, 1, TST_NONE, EOFOBJP)
+   _PROC___(opexe_input, "eof-object", 0, 0, 0, EOFOBJ)
+   _PROC___(opexe_input, "char-ready?", 0, 1, TST_INPORT, CHAR_READY)
+/*   _PROC___(opexe_input, "read-string", 1, 2, TST_NATURAL TST_INPORT, READ_STRING) */
+/*   _PROC___(opexe_input, "read-u8", 0, 1, TST_INPORT, READ_BYTE) */
+/*   _PROC___(opexe_input, "peek-u8", 0, 1, TST_INPORT, PEEK_BYTE) */
+/*   _PROC___(opexe_input, "u8-ready?", 0, 1, TST_INPORT, BYTE_READY) */
+/*   _PROC___(opexe_input, "read-bytevector", 1, 2, TST_NATURAL TST_INPORT, READ_BYTEVEC) */
+/*   _PROC___(opexe_input, "read-bytevector!", 1, 4, TST_BYTEVEC TST_INPORT TST_NATURAL, READ_BYTEVEC_SET) */
 
    /* read library */
-   _OP_DEF(opexe_input, "read", 0, 1, TST_INPORT, OP_READ)
+   _PROC___(opexe_input, "read", 0, 1, TST_INPORT, READ)
 
 /*================= opexe output ====================*/
-   _OP_DEF(opexe_output, "write-char", 1, 2, TST_CHAR TST_OUTPORT, OP_WRITE_CHAR)
-   _OP_DEF(opexe_output, "newline", 0, 1, TST_OUTPORT, OP_NEWLINE)
-/*   _OP_DEF(opexe_output, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, OP_WRITE_STRING) */
-/*   _OP_DEF(opexe_output, "write-u8", 1, 2, TST_NATURAL TST_OUTPORT, OP_WRITE_U8) */
-/*   _OP_DEF(opexe_output, "write-bytevector", 1, 4, TST_BYTEVEC TST_OUTPORT TST_NATURAL, OP_WRITE_BYTEVEC) */
-/*   _OP_DEF(opexe_output, "flush-output-port", 0, 1, TST_OUTPORT, OP_FLUSH_OUTPORT) */
+   _PROC___(opexe_output, "write-char", 1, 2, TST_CHAR TST_OUTPORT, WRITE_CHAR)
+   _PROC___(opexe_output, "newline", 0, 1, TST_OUTPORT, NEWLINE)
+/*   _PROC___(opexe_output, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, WRITE_STRING) */
+/*   _PROC___(opexe_output, "write-u8", 1, 2, TST_NATURAL TST_OUTPORT, WRITE_U8) */
+/*   _PROC___(opexe_output, "write-bytevector", 1, 4, TST_BYTEVEC TST_OUTPORT TST_NATURAL, WRITE_BYTEVEC) */
+/*   _PROC___(opexe_output, "flush-output-port", 0, 1, TST_OUTPORT, FLUSH_OUTPORT) */
 
    /* write library */
-   _OP_DEF(opexe_output, "write", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE)
-/*   _OP_DEF(opexe_output, "write-shared", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE_SHARED) */
-/*   _OP_DEF(opexe_output, "write-simple", 1, 2, TST_ANY TST_OUTPORT, OP_WRITE_SIMPLE) */
-   _OP_DEF(opexe_output, "display", 1, 2, TST_ANY TST_OUTPORT, OP_DISPLAY)
+   _PROC___(opexe_output, "write", 1, 2, TST_ANY TST_OUTPORT, WRITE)
+/*   _PROC___(opexe_output, "write-shared", 1, 2, TST_ANY TST_OUTPORT, WRITE_SHARED) */
+/*   _PROC___(opexe_output, "write-simple", 1, 2, TST_ANY TST_OUTPORT, WRITE_SIMPLE) */
+   _PROC___(opexe_output, "display", 1, 2, TST_ANY TST_OUTPORT, DISPLAY)
 
 /*================= opexe load ====================*/
-   _OP_DEF(op_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, OP_LOAD)
+   _PROC___(op_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, LOAD)
 
 /*================= opexe file ====================*/
-//   _OP_DEF(opexe_file, "file-exists?", 1, 1, TST_STRING, OP_FILE_EXISTS_P)
-//   _OP_DEF(opexe_file, "delete-file", 1, 1, TST_STRING, OP_DELETE_FILE)
+//   _PROC___(opexe_file, "file-exists?", 1, 1, TST_STRING, FILE_EXISTS_P)
+//   _PROC___(opexe_file, "delete-file", 1, 1, TST_STRING, DELETE_FILE)
 
 /*================= opexe process-context ====================*/
-   _OP_DEF(opexe_process_context, "command-line", 0, 0, 0, OP_CMDLINE)
-   _OP_DEF(opexe_process_context, "exit", 0, 1, TST_NONE, OP_EXIT)
-   _OP_DEF(opexe_process_context, "emergency-exit", 0, 1, TST_NONE, OP_EMERGEXIT)
-   _OP_DEF(opexe_process_context, "get-environment-variable", 1, 1, TST_STRING, OP_GETENVVAR)
-   _OP_DEF(opexe_process_context, "get-environment-variables", 0, 0, 0, OP_GETENVVARS)
+   _PROC___(opexe_process_context, "command-line", 0, 0, 0, CMDLINE)
+   _PROC___(opexe_process_context, "exit", 0, 1, TST_NONE, EXIT)
+   _PROC___(opexe_process_context, "emergency-exit", 0, 1, TST_NONE, EMERGEXIT)
+   _PROC___(opexe_process_context, "get-environment-variable", 1, 1, TST_STRING, GETENVVAR)
+   _PROC___(opexe_process_context, "get-environment-variables", 0, 0, 0, GETENVVARS)
 
 /*================= opexe time ====================*/
-   _OP_DEF(op_current_second, "current-second", 0, 0, 0, OP_CURRENT_SECOND)
-   _OP_DEF(op_current_jiffy, "current-jiffy", 0, 0, 0, OP_CURRENT_JIFFY)
-   _OP_DEF(op_jiffies_per_second, "jiffies-per-second", 0, 0, 0, OP_JIFFIES_PER_SECOND)
+   _PROC___(op_current_second, "current-second", 0, 0, 0, CURRENT_SECOND)
+   _PROC___(op_current_jiffy, "current-jiffy", 0, 0, 0, CURRENT_JIFFY)
+   _PROC___(op_jiffies_per_second, "jiffies-per-second", 0, 0, 0, JIFFIES_PER_SECOND)
 
 /*================= opexe feature ====================*/
-   _OP_DEF(op_features, "features", 0, 0, 0, OP_FEATURES)
+   _PROC___(op_features, "features", 0, 0, 0, FEATURES)
 
 /*================= opexe specific ====================*/
-   _OP_DEF(op_tracing, "tr7-tracing", 1, 1, TST_NATURAL, OP_TRACING)
-   _OP_DEF(op_gc, "tr7-gc", 0, 0, 0, OP_GC)
-   _OP_DEF(op_gc_verbose, "tr7-gc-verbose", 0, 1, TST_NONE, OP_GCVERB)
-   _OP_DEF(op_show_prompt, "tr7-show-prompt", 0, 1, TST_NONE, OP_SHOW_PROMPT)
-   _OP_DEF(op_show_eval, "tr7-show-eval", 0, 1, TST_NONE, OP_SHOW_EVAL)
-   _OP_DEF(op_show_result, "tr7-show-result", 0, 1, TST_NONE, OP_SHOW_RESULT)
-   _OP_DEF(op_environment_list, "tr7-environment->list", 0, 1, TST_ENVIRONMENT, OP_ENVIRONMENT_LIST)
+   _PROC___(op_tracing, "tr7-tracing", 1, 1, TST_NATURAL, TRACING)
+   _PROC___(op_gc, "tr7-gc", 0, 0, 0, GC)
+   _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, TST_NONE, GCVERB)
+   _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, TST_NONE, SHOW_PROMPT)
+   _PROC___(op_show_eval, "tr7-show-eval", 0, 1, TST_NONE, SHOW_EVAL)
+   _PROC___(op_show_result, "tr7-show-result", 0, 1, TST_NONE, SHOW_RESULT)
+   _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TST_ENVIRONMENT, ENVIRONMENT_LIST)
 
 /*================= opexe 0 ====================*/
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T0LVL)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_T1LVL)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_READ_INTERNAL)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_VALUEPRINT)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_EVAL)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E0ARGS)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E1ARGS)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_E2ARGS)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_APPLY)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_DOMACRO)
-   _OP_DEF(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, OP_MKCLOSURE)
-   _OP_DEF(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, OP_DEFP)
-   _SY_DEF(opexe_0, "cons-stream", 0, 0, 0, OP_C0STREAM)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_C1STREAM)
-   _SY_DEF(opexe_0, "macro", 0, 0, 0, OP_MACRO0)
-   _OP_DEF(opexe_0, 0, 0, 0, 0, OP_MACRO1)
+   ___OPER_(opexe_0, 0, 0, 0, 0, T0LVL)
+   ___OPER_(opexe_0, 0, 0, 0, 0, T1LVL)
+   ___OPER_(opexe_0, 0, 0, 0, 0, READ_INTERNAL)
+   ___OPER_(opexe_0, 0, 0, 0, 0, VALUEPRINT)
+   ___OPER_(opexe_0, 0, 0, 0, 0, EVAL)
+   ___OPER_(opexe_0, 0, 0, 0, 0, E0ARGS)
+   ___OPER_(opexe_0, 0, 0, 0, 0, E1ARGS)
+   ___OPER_(opexe_0, 0, 0, 0, 0, E2ARGS)
+   ___OPER_(opexe_0, 0, 0, 0, 0, APPLY)
+   ___OPER_(opexe_0, 0, 0, 0, 0, DOMACRO)
+   _PROC___(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, MKCLOSURE)
+   _PROC___(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, DEFP)
+   _SYNTAX_(opexe_0, "cons-stream", 0, 0, 0, C0STREAM)
+   ___OPER_(opexe_0, 0, 0, 0, 0, C1STREAM)
+   _SYNTAX_(opexe_0, "macro", 0, 0, 0, MACRO0)
+   ___OPER_(opexe_0, 0, 0, 0, 0, MACRO1)
 
 /*================= opexe 2 ====================*/
-   _OP_DEF(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, OP_ATOM2STR)
-   _OP_DEF(opexe_2, "string->atom", 1, 2, TST_STRING TST_NATURAL, OP_STR2ATOM)
-   _OP_DEF(opexe_2, "environment?", 1, 1, TST_ANY, OP_ENVP)
+   _PROC___(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, ATOM2STR)
+   _PROC___(opexe_2, "string->atom", 1, 2, TST_STRING TST_NATURAL, STR2ATOM)
+   _PROC___(opexe_2, "environment?", 1, 1, TST_ANY, ENVP)
 
 /*================= opexe 4 ====================*/
-   _OP_DEF(opexe_4, "quit", 0, 1, TST_NUMBER, OP_QUIT)
-   _OP_DEF(opexe_4, "new-segment", 0, 1, TST_NUMBER, OP_NEWSEGMENT)
-   _OP_DEF(opexe_4, "oblist", 0, 0, 0, OP_OBLIST)
-   _OP_DEF(opexe_4, "current-environment", 0, 0, 0, OP_CURR_ENV)
-   _OP_DEF(opexe_4, "load-extension", 1, 1, TST_STRING, OP_LOADEXT)
+   _PROC___(opexe_4, "quit", 0, 1, TST_NUMBER, QUIT)
+   _PROC___(opexe_4, "new-segment", 0, 1, TST_NUMBER, NEWSEGMENT)
+   _PROC___(opexe_4, "oblist", 0, 0, 0, OBLIST)
+   _PROC___(opexe_4, "current-environment", 0, 0, 0, CURR_ENV)
+   _PROC___(opexe_4, "load-extension", 1, 1, TST_STRING, LOADEXT)
 
 /*================= opexe 5 ====================*/
-   _OP_DEF(opexe_5, "set-input-port", 1, 1, TST_INPORT, OP_SET_INPORT)
-   _OP_DEF(opexe_5, "set-output-port", 1, 1, TST_OUTPORT, OP_SET_OUTPORT)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDSEXPR)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDLIST)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDDOT)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDQUOTE)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDQQUOTE)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDQQUOTEVEC)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDUNQUOTE)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDUQTSP)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDVEC)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDVEC_U8)
-   _OP_DEF(opexe_5, 0, 0, 0, 0, OP_RDQQUOTEVEC_U8)
+   _PROC___(opexe_5, "set-input-port", 1, 1, TST_INPORT, SET_INPORT)
+   _PROC___(opexe_5, "set-output-port", 1, 1, TST_OUTPORT, SET_OUTPORT)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDSEXPR)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDLIST)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDDOT)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDQUOTE)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDQQUOTE)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDQQUOTEVEC)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDUNQUOTE)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDUQTSP)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDVEC)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDVEC_U8)
+   ___OPER_(opexe_5, 0, 0, 0, 0, RDQQUOTEVEC_U8)
 
 /*================= opexe 6 ====================*/
-   _OP_DEF(opexe_6, "get-closure-code", 1, 1, TST_NONE, OP_GET_CLOSURE)
-   _OP_DEF(opexe_6, "closure?", 1, 1, TST_NONE, OP_CLOSUREP)
-   _OP_DEF(opexe_6, "macro?", 1, 1, TST_NONE, OP_MACROP)
+   _PROC___(opexe_6, "get-closure-code", 1, 1, TST_NONE, GET_CLOSURE)
+   _PROC___(opexe_6, "closure?", 1, 1, TST_NONE, CLOSUREP)
+   _PROC___(opexe_6, "macro?", 1, 1, TST_NONE, MACROP)
 /*
 **************************************************************************
 */
-#undef _OP_DEF
-#undef _SY_DEF
-#undef _XX_DEF
-#endif /* _XX_DEF */
+#undef ___OPER_
+#undef _PROC___
+#undef _SYNTAX_
+#undef _SYMBOL_
+#endif /* ___OPER_ */
 /*
 Local variables:
 c-file-style: "k&r"
