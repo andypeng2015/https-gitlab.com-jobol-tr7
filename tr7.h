@@ -455,9 +455,8 @@ TR7_EXPORT void tr7_set_output_port_string(tr7_scheme_t tsc, char *start, char *
 TR7_EXPORT void tr7_set_error_port_file(tr7_scheme_t tsc, FILE * ferr);
 TR7_EXPORT void tr7_set_error_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
 
-TR7_EXPORT void scheme_load_file(tr7_scheme_t tsc, FILE * fin);
-TR7_EXPORT void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename);
-TR7_EXPORT void scheme_load_string(tr7_scheme_t tsc, const char *cmd);
+TR7_EXPORT int tr7_load_file(tr7_scheme_t tsc, FILE * fin, const char *filename);
+TR7_EXPORT void tr7_load_string(tr7_scheme_t tsc, const char *cmd);
 TR7_EXPORT tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname);
 TR7_EXPORT tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args);
 TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);

@@ -151,6 +151,13 @@ static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
 #define INCPATHVAR     "TR7INCPATH"    /* for include */
 #define EXTPATHVAR     "TR7EXTPATH"    /* for load extension */
 
+#define INITVAR        "TR7INIT"
+#ifndef INITFILE
+#define INITFILE       "tr7-init.scm"
+#endif
+
+#define BANNER         "Tiny R7RS interpreter TR7 0.01\n"
+
 /*
 **************************************************************************
 *
@@ -9611,14 +9618,11 @@ void tr7_set_error_port_string(tr7_scheme_t tsc, char *start, char *past_the_end
    tsc->errport = port_from_string(tsc, start, past_the_end, port_output);
 }
 
-void scheme_load_file(tr7_scheme_t tsc, FILE * fin)
+int tr7_load_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
 {
-   scheme_load_named_file(tsc, fin, 0);
-}
-
-void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
-{
-   load_enter_search_load(tsc, fin, filename, fin == stdin ? LOADF_INTERACTIVE : 0);
+   if (!load_enter_search_load(tsc, fin, filename,
+                           fin == stdin ? LOADF_INTERACTIVE : 0))
+      return 0; /* not found */
 
    tsc->dump = TR7_NIL;
    tsc->envir = tsc->global_env;
@@ -9626,9 +9630,10 @@ void scheme_load_named_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
    Eval_Cycle(tsc, OP_T0LVL);
    if (tsc->retcode == 0)
       tsc->retcode = tsc->loadflags >= LOADF_NESTING;
+   return 1;
 }
 
-void scheme_load_string(tr7_scheme_t tsc, const char *cmd)
+void tr7_load_string(tr7_scheme_t tsc, const char *cmd)
 {
    load_enter_string(tsc, (char*)cmd, NULL, 0);
 
@@ -9732,12 +9737,6 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 
 #if STANDALONE
 
-#define banner "TinyR7 0.01\n"
-
-#ifndef InitFile
-#define InitFile "init.scm"
-#endif
-
 #if defined(__APPLE__) && !defined (OSX)
 static int MacTS_main(int argc, char **argv);
 int main()
@@ -9755,72 +9754,51 @@ int main(int argc, char **argv)
 {
 #endif
    struct tr7_scheme tsc;
-   FILE *fin = 0;
-   char *file_name = InitFile;
    int retcode;
    int isfile = 1;
 
-   tr7_set_argv(argv);
-   if (argc == 1) {
-      printf(banner);
-   }
    if (argc == 2 && strcmp(argv[1], "-?") == 0) {
-      printf("Usage: tr7 -?\n");
-      printf("or:    tr7 [<file1> <file2> ...]\n");
+      printf("Usage: %s -?\n", argv[0]);
+      printf("or:    %s [<file1> <file2> ...]\n", argv[0]);
       printf("followed by\n");
       printf("          -1 <file> [<arg1> <arg2> ...]\n");
       printf("          -c <Scheme commands> [<arg1> <arg2> ...]\n");
-      printf("assuming that the executable is named tr7.\n");
       printf("Use - as filename for stdin.\n");
       return 0;
    }
+   setlinebuf(stdout);
+   setlinebuf(stderr);
    if (!scheme_init(&tsc, NULL)) {
       fprintf(stderr, "Could not initialize!\n");
       return 2;
    }
-   setlinebuf(stdout);
-   setlinebuf(stderr);
    tr7_set_standard_ports(&tsc);
-   if (access(file_name, 0) != 0) {
-      char *p = getenv("TR7INIT");
-      if (p != 0) {
-         file_name = p;
+   tr7_set_argv(argv);
+   tr7_load_file(&tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
+   if (argc == 1) {
+      printf(BANNER);
+      tr7_load_file(&tsc, stdin, "<stdin>");
+   }
+   for (argv++ ; *argv != NULL ; argv++) {
+      if (strcmp(*argv, "-") == 0)
+         tr7_load_file(&tsc, stdin, "<stdin>");
+      else if (strcmp(*argv, "-1") != 0 && strcmp(*argv, "-c") != 0)
+         tr7_load_file(&tsc, NULL, *argv);
+      else {
+         isfile = (*argv++)[1] == '1';
+         if (*argv == NULL) {
+            fprintf(stderr, "no argument for %s!\n", *--argv);
+            return 3;
+         }
+         tr7_set_argv(argv);
+         if (isfile)
+            tr7_load_file(&tsc, NULL, *argv);
+         else
+            tr7_load_string(&tsc, *argv);
+         while (argv[1])
+            argv++;
       }
    }
-   do {
-      argv++;
-      if (strcmp(file_name, "-") == 0)
-         fin = stdin;
-      else if (strcmp(file_name, "-1") != 0 && strcmp(file_name, "-c") != 0)
-         fin = fopen(file_name, "r");
-      else {
-         isfile = file_name[1] == '1';
-         tr7_set_argv(argv);
-         file_name = *argv;
-         while (*++argv);
-         if (strcmp(file_name, "-") == 0)
-            fin = stdin;
-         else if (isfile)
-            fin = fopen(file_name, "r");
-      }
-      if (isfile && fin == 0)
-         fprintf(stderr, "Could not open file %s\n", file_name);
-      else {
-         if (isfile)
-            scheme_load_named_file(&tsc, fin, file_name);
-         else
-            scheme_load_string(&tsc, file_name);
-         if (!isfile || fin != stdin) {
-            if (tsc.retcode != 0)
-               fprintf(stderr, "Errors encountered reading %s\n", file_name);
-            if (isfile)
-               fclose(fin);
-         }
-      }
-      file_name = *argv;
-   } while (file_name != 0);
-   if (argc == 1)
-      scheme_load_named_file(&tsc, stdin, 0);
    retcode = tsc.retcode;
    scheme_deinit(&tsc);
 
