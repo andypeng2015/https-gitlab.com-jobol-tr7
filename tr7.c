@@ -2979,20 +2979,6 @@ static int load_enter_string(tr7_scheme_t tsc, char *start, char *past_the_end, 
    return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
 }
 
-/* locate a file based basename of baselength, current context and envar
- * return the opened file for read or NULL
- * on success, path holds the filename */
-static FILE *open_search_scheme_file(
-   tr7_scheme_t tsc,
-   const char *basename, int baselength,
-   char path[], int pathsize)
-{
-   int found = search_access_file(tsc, basename, baselength, path, pathsize,
-            suffixes_scheme, (int)(sizeof suffixes_scheme / sizeof *suffixes_scheme),
-            LIBPATHVAR);
-   return found ? fopen(path, "r") : NULL;
-}
-
 static int load_enter_search(
    tr7_scheme_t tsc,
    const char *basename, int baselength,
@@ -5357,36 +5343,6 @@ static int get_libname(tr7_t libname, char buffer[], int size)
 
    /* return the length excluding 0 */
    return pos;
-}
-
-/* check import in the current environment the library of libname */
-static int import_library(tr7_scheme_t tsc, tr7_t libname, int checkonly)
-{
-   char filename[PATH_MAX + 1];
-   char basename[BASENAME_SIZE + 1];
-   int sts;
-   FILE *file;
-
-   /* validate the name */
-   if (!is_valid_libname(libname))
-      return -1; /* invalid libname */
-
-   /* check if active */
-   if (NULL != tr7_asse_pair(libname, tsc->libraries))
-      return 1;
-
-   sts = get_libname(libname, basename, (int)sizeof basename);
-   if (sts > BASENAME_SIZE)
-      return -1; /* invalid libname: too long */
-
-   file = open_search_scheme_file(tsc, basename, sts, filename, (int)sizeof filename);
-   if (file == NULL)
-      return 0;
-
-   /* TODO: process load-library */
-   sts = checkonly != 0;
-   fclose(file);
-   return sts;
 }
 
 /* ========== Evaluation Cycle: handling exceptions ========== */
@@ -8114,92 +8070,14 @@ static int op_include(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_goto(tsc, OP_T0LVL);
 }
 
-/* implement 'features' */
-static int op_features(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* push a boolean status of importing the library */
+static int op_import_check(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return s_return_single(tsc, tsc->features);
-}
-
-/* implement evaluation of feature requirement for 'cond-expand' */
-static int eval_feature_requirement(tr7_scheme_t tsc, tr7_t featreq)
-{
-   tr7_t kw, args;
-   int sts;
-
-   /* if symbol, check in features list */
-   if (TR7_IS_SYMBOL(featreq))
-      return tr7_memq_pair(featreq, tsc->features) != 0;
-
-   /* otherwise, should be a list */
-   if (!TR7_IS_PAIR(featreq))
-      return -1;
-
-   /* get keyword and arg list */
-   kw = TR7_CAR(featreq);
-   args = TR7_CDR(featreq);
-
-   /* evaluation of (not feature-requirement) */
-   if (kw == SYMBOL(NOT)) {
-      if (!TR7_IS_PAIR(args))
-         return -1;
-      sts = eval_feature_requirement(tsc, TR7_CAR(args));
-      return sts < 0 ? sts : !sts;
-   }
-
-   /* evaluation of (and feature-requirement...) */
-   if (kw == SYMBOL(AND)) {
-      sts = 1;
-      while(sts == 1 && !TR7_IS_NIL(args)) {
-         sts = eval_feature_requirement(tsc, TR7_CAR(args));
-         args = TR7_CDR(args);
-      }
-      return sts;
-   }
-
-   /* evaluation of (or feature-requirement...) */
-   if (kw == SYMBOL(OR)) {
-      sts = 0;
-      while(sts == 0 && !TR7_IS_NIL(args)) {
-         sts = eval_feature_requirement(tsc, TR7_CAR(args));
-         args = TR7_CDR(args);
-      }
-      return sts;
-   }
-
-   /* evaluation of (library ln) */
-   if (kw == SYMBOL(LIBRARY)) {
-      if (TR7_IS_PAIR(args))
-         return import_library(tsc, TR7_CAR(args), 1);
-   }
-
-   return -1;
-}
-
-/* implement 'cond-expand' */
-static int op_cond_expand(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   tr7_t x, y, z;
-   int sts;
-
-   for (x = tsc->code; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-      y = TR7_CAR(x);
-      if (!TR7_IS_PAIR(y))
-         return Error_1(tsc, "invalid expand clause", y);
-
-      z = TR7_CAR(y);
-      sts = z == SYMBOL(ELSE) ? 1 : eval_feature_requirement(tsc, z);
-      if (sts < 0)
-         return Error_1(tsc, "invalid feature requirement", z);
-      if (sts > 0) {
-         tsc->code = TR7_CDR(y);
-         return s_goto(tsc, OP_BEGIN);
-      }
-   }
-   return s_return(tsc);
+   return s_retbool(tsc, tr7_asse_pair(tsc->args, tsc->libraries) != 0);
 }
 
 /* push the environment of the library of name libname */
-static int op_import_loaded(tr7_scheme_t tsc, enum scheme_opcodes op)
+static int op_import_get(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t libname = tsc->args;
    tr7_pair_t pair = tr7_asse_pair(libname, tsc->libraries);
@@ -8209,7 +8087,7 @@ static int op_import_loaded(tr7_scheme_t tsc, enum scheme_opcodes op)
 }
 
 /* push the environment of the library of name libname */
-static int import_get(tr7_scheme_t tsc, tr7_t libname)
+static int import_get_or_check(tr7_scheme_t tsc, tr7_t libname, enum scheme_opcodes op)
 {
    char basename[BASENAME_SIZE + 1];
    tr7_pair_t pair;
@@ -8232,7 +8110,7 @@ static int import_get(tr7_scheme_t tsc, tr7_t libname)
    /* load the file */
    if (!load_enter_search_import(tsc, basename, sts))
       return Error_1(tsc, "unable to import", libname);
-   s_save(tsc, OP_IMPORT_LOADED, libname, TR7_NIL);
+   s_save(tsc, op, libname, TR7_NIL);
    tsc->envir = mk_environment(tsc, tsc->global_env, 1);
    return s_goto(tsc, OP_T0LVL);
 }
@@ -8380,7 +8258,7 @@ static int op_import_rename(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_single(tsc, s.envir);
 }
 
-/* apply import-rename */
+/* apply import */
 struct import_add_s {
    tr7_scheme_t tsc;
    tr7_t envir;
@@ -8419,7 +8297,7 @@ static int import_importset(tr7_scheme_t tsc, tr7_t set)
       else if (TR7EQ(symbol, SYMBOL(RENAME)))
          op = OP_IMPORT_RENAME;
       else
-         return import_get(tsc, set);
+         return import_get_or_check(tsc, set, OP_IMPORT_GET);
       args = TR7_CDR(set);
       if (TR7_IS_PAIR(args)) {
          subset = TR7_CAR(args);
@@ -8447,6 +8325,136 @@ static int op_import(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    s_save(tsc, OP_IMPORT_ADD, tsc->envir, TR7_NIL);
    return import_importset(tsc, set);
+}
+
+/* implement 'features' */
+static int op_features(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, tsc->features);
+}
+
+static int invalid_cond_expand_cond(tr7_scheme_t tsc, tr7_t cond)
+{
+   return Error_1(tsc, "invalid cond-expand condition", cond);
+}
+
+static int eval_cond_expand_cond(tr7_scheme_t tsc, tr7_t cond);
+static int eval_cond_expand_args(tr7_scheme_t tsc, tr7_t args, enum scheme_opcodes op)
+{
+   tr7_t y = TR7_CDR(args);
+   if (TR7_IS_PAIR(y))
+      s_save(tsc, op, y, TR7_NIL);
+   return eval_cond_expand_cond(tsc, TR7_CAR(args));
+}
+
+/* implement evaluation of 'cond-expand' condition */
+static int eval_cond_expand_cond(tr7_scheme_t tsc, tr7_t cond)
+{
+   tr7_t kw, args;
+
+   /* if symbol, check in features list */
+   if (TR7_IS_SYMBOL(cond))
+      return s_retbool(tsc, tr7_memq_pair(cond, tsc->features) != 0);
+
+   /* otherwise, should be a list */
+   if (!TR7_IS_PAIR(cond))
+      return invalid_cond_expand_cond(tsc, cond);
+
+   /* get keyword and arg list */
+   kw = TR7_CAR(cond);
+   args = TR7_CDR(cond);
+
+   /* evaluation of (not feature-requirement) */
+   if (kw == SYMBOL(NOT)) {
+      if (!TR7_IS_PAIR(args))
+         return invalid_cond_expand_cond(tsc, cond);
+      s_save(tsc, OP_COND_EXPAND_NOT, TR7_NIL, TR7_NIL);
+      return eval_cond_expand_cond(tsc, TR7_CAR(args));
+   }
+
+   /* evaluation of (and feature-requirement...) */
+   if (kw == SYMBOL(AND)) {
+      tsc->value = TR7_TRUE;
+      if (!TR7_IS_PAIR(args))
+         return s_return(tsc);
+      return eval_cond_expand_args(tsc, args, OP_COND_EXPAND_AND);
+   }
+
+   /* evaluation of (or feature-requirement...) */
+   if (kw == SYMBOL(OR)) {
+      tsc->value = TR7_FALSE;
+      if (!TR7_IS_PAIR(args))
+         return s_return(tsc);
+      return eval_cond_expand_args(tsc, args, OP_COND_EXPAND_OR);
+   }
+
+   /* evaluation of (library ln) */
+   if (kw == SYMBOL(LIBRARY)) {
+      if (TR7_IS_PAIR(args))
+         return import_get_or_check(tsc, TR7_CAR(args), OP_IMPORT_CHECK);
+   }
+
+   return invalid_cond_expand_cond(tsc, cond);
+}
+
+static int op_cond_expand_not(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, !!TR7_IS_FALSE(tsc->value));
+}
+
+static int op_cond_expand_and(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   if (TR7_IS_FALSE(tsc->value))
+      return s_return(tsc);
+   return eval_cond_expand_args(tsc, tsc->args, OP_COND_EXPAND_AND);
+}
+
+static int op_cond_expand_or(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   if (!TR7_IS_FALSE(tsc->value))
+      return s_return(tsc);
+   return eval_cond_expand_args(tsc, tsc->args, OP_COND_EXPAND_OR);
+}
+
+/* implement evaluation of 'cond-expand' condition */
+static int eval_cond_expand_cond_or_else(tr7_scheme_t tsc, tr7_t cond)
+{
+   /* is else ? */
+   if (TR7EQ(cond, SYMBOL(ELSE)))
+      return s_return_true(tsc);
+   return eval_cond_expand_cond(tsc, cond);
+}
+
+/* implement 'cond-expand' */
+static int cond_expand_do(tr7_scheme_t tsc, tr7_t next, enum scheme_opcodes op)
+{
+   tr7_t y;
+
+   if (!TR7_IS_PAIR(next))
+      return s_return(tsc);
+
+   y = TR7_CAR(next);
+   if (!TR7_IS_PAIR(y))
+      return Error_1(tsc, "invalid cond-expand clause", y);
+
+   s_save(tsc, op, next, TR7_NIL);
+   return eval_cond_expand_cond_or_else(tsc, TR7_CAR(y));
+}
+
+/* implement 'cond-expand' */
+static int op_cond_expand(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return cond_expand_do(tsc, tsc->code, OP_COND_EXPAND_THEN);
+}
+
+/* implement 'cond-expand' after evaluation of cond */
+static int op_cond_expand_then(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = tsc->args;
+   if (TR7_IS_FALSE(tsc->value))
+      return cond_expand_do(tsc, TR7_CDR(x), OP_COND_EXPAND_THEN);
+   tsc->code = TR7_CDAR(x);
+   return s_goto(tsc, OP_BEGIN);
 }
 
 /* helper for define library exports */
@@ -8477,11 +8485,20 @@ static int op_define_library_export(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_void(tsc);
 }
 
+/* implement 'cond-expand' after evaluation of cond */
+static int op_define_library_cond(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = tsc->args;
+   if (TR7_IS_FALSE(tsc->value))
+      return cond_expand_do(tsc, TR7_CDR(x), OP_DEFLIB_COND);
+   tsc->code = TR7_CDAR(x);
+   return s_goto(tsc, OP_DEFLIB_INNER);
+}
+
 /* helper for define library */
 static int op_define_library_inner(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t cont, decl, symbol, y, z, libdsc, aux, argdcl;
-   int sts;
+   tr7_t cont, decl, symbol, libdsc, aux, argdcl;
 
    aux = tsc->code;
    libdsc = TR7_CAR(tsc->code);
@@ -8500,22 +8517,8 @@ static int op_define_library_inner(tr7_scheme_t tsc, enum scheme_opcodes op)
          s_save(tsc, OP_DEFLIB_EXPORT, tr7_cons(tsc, libdsc, argdcl), TR7_NIL);
       /* cond-expand */
       else if (TR7EQ(symbol, SYMBOL(COND_EXPAND))) {
-         for( ; TR7_IS_PAIR(argdcl) ; argdcl = TR7_CDR(argdcl)) {
-            y = TR7_CAR(argdcl);
-            if (!TR7_IS_PAIR(y))
-               return Error_1(tsc, "invalid expand clause", y);
-
-            z = TR7_CAR(y);
-            sts = TR7EQ(z, SYMBOL(ELSE)) ? 1 : eval_feature_requirement(tsc, z);
-            if (sts < 0)
-               return Error_1(tsc, "invalid feature requirement", z);
-            if (sts > 0) {
-               z = tr7_cons(tsc, libdsc, cont);
-               s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, z);
-               cont = TR7_CDR(y);
-               break;
-            }
-         }
+         s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
+         return cond_expand_do(tsc, argdcl, OP_DEFLIB_COND);
       }
       /* import */
       else if (TR7EQ(symbol, SYMBOL(IMPORT))) {
@@ -9846,6 +9849,10 @@ int main(int argc, char **argv)
    ___OPER_(opexe_derived, 0, 0, 0, 0, UNLESS1)
 
    _SYNTAX_(op_cond_expand, "cond-expand", 0, 0, 0, COND_EXPAND)
+   ___OPER_(op_cond_expand_then, 0, 0, 0, 0, COND_EXPAND_THEN)
+   ___OPER_(op_cond_expand_and, 0, 0, 0, 0, COND_EXPAND_AND)
+   ___OPER_(op_cond_expand_or, 0, 0, 0, 0, COND_EXPAND_OR)
+   ___OPER_(op_cond_expand_not, 0, 0, 0, 0, COND_EXPAND_NOT)
 
    _SYNTAX_(opexe_derived, "let", 0, 0, 0, LET0)
    _SYNTAX_(opexe_derived, "letrec", 0, 0, 0, LET0REC)
@@ -9894,7 +9901,8 @@ int main(int argc, char **argv)
    ___OPER_(op_import_prefix, 0, 0, 0, 0, IMPORT_PREFIX)
    ___OPER_(op_import_rename, 0, 0, 0, 0, IMPORT_RENAME)
    ___OPER_(op_import_add, 0, 0, 0, 0, IMPORT_ADD)
-   ___OPER_(op_import_loaded, 0, 0, 0, 0, IMPORT_LOADED)
+   ___OPER_(op_import_check, 0, 0, 0, 0, IMPORT_CHECK)
+   ___OPER_(op_import_get, 0, 0, 0, 0, IMPORT_GET)
 
    _SYNTAX_(opexe_program, "define", 0, 0, 0, DEF0)
    ___OPER_(opexe_program, 0, 0, 0, 0, DEF1)
@@ -9913,6 +9921,7 @@ int main(int argc, char **argv)
    _SYNTAX_(op_define_library, "define-library", 0, 0, 0, DEFLIB)
    ___OPER_(op_define_library_inner, 0, 0, 0, 0, DEFLIB_INNER)
    ___OPER_(op_define_library_export, 0, 0, 0, 0, DEFLIB_EXPORT)
+   ___OPER_(op_define_library_cond, 0, 0, 0, 0, DEFLIB_COND)
 
 /*================= opexe equivalence ====================*/
    _PROC___(opexe_eq, "eq?", 2, 2, TST_ANY, EQ)
