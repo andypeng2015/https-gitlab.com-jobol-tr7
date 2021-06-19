@@ -364,13 +364,22 @@ static int search_access_file_in(
    int len, idx, slen;
 
    /* prepare prefix */
-   len = dirlength + baselength + 1;
-   if (len >= pathsize)
-      return 0;
+   if (dirname == NULL) {
+      len = baselength;
+      if (len >= pathsize)
+         return 0;
 
-   memcpy(path, dirname, dirlength);
-   path[dirlength] = DIR_SEP_CHAR;
-   memcpy(&path[dirlength + 1], basename, baselength);
+      memcpy(path, basename, baselength);
+   }
+   else {
+      len = dirlength + baselength + 1;
+      if (len >= pathsize)
+         return 0;
+
+      memcpy(path, dirname, dirlength);
+      path[dirlength] = DIR_SEP_CHAR;
+      memcpy(&path[dirlength + 1], basename, baselength);
+   }
    path[len] = 0;
 
    /* try with suffixes */
@@ -407,12 +416,9 @@ static int search_access_file(
    int len, found;
    const char *envpath;
 
-   /* TODO HERE: check relative to current context */
-   found = 0;
+   found = search_access_file_in(NULL, 0, basename, baselength, path, pathsize, suffixes, nrsuffixes);
 
-   /* try the current directory */
-   if (!found)
-      found = search_access_file_in(".", 1, basename, baselength, path, pathsize, suffixes, nrsuffixes);
+   /* TODO HERE: check relative to current context */
 
    if (!found) {
       /* get search path from environment variable with fallback */
