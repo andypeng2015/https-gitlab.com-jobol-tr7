@@ -10359,6 +10359,11 @@ int main(int argc, char **argv)
    _PROC___(opexe_6, "get-closure-code", 1, 1, TST_NONE, GET_CLOSURE)
    _PROC___(opexe_6, "closure?", 1, 1, TST_NONE, CLOSUREP)
    _PROC___(opexe_6, "macro?", 1, 1, TST_NONE, MACROP)
+
+/*================= tuning ====================*/
+#ifdef TR7_OPCODES_EXT
+#include TR7_OPCODES_EXT
+#endif
 /*
 **************************************************************************
 */
