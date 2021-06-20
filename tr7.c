@@ -1841,47 +1841,6 @@ tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list)
    return NULL;
 }
 
-/* Like scheme's assoc for equal but returns a pair pointer or NULL */
-tr7_pair_t tr7_assoc_pair(tr7_scheme_t tsc, tr7_t x, tr7_t list, tr7_t cmpfun)
-{
-   int i;
-   tr7_pair_t plist, pitem, slow;
-   tr7_t dump;
-
-   if (TR7EQ(cmpfun, TR7_TO_OPER(OP_EQUAL)))
-      return tr7_asse_pair(x, list);
-   if (TR7EQ(cmpfun, TR7_TO_OPER(OP_EQV)))
-      return tr7_assv_pair(x, list);
-   if (TR7EQ(cmpfun, TR7_TO_OPER(OP_EQ)))
-      return tr7_assq_pair(x, list);
-
-   i = 0;
-   dump = tsc->dump;
-   tsc->dump = TR7_NIL;
-   slow = plist = TR7_AS_PAIR(list);
-   while (plist != NULL) {
-      pitem = TR7_AS_PAIR(plist->car);
-      if (pitem != NULL) {
-         tsc->args = list2(tsc, x, pitem->car);
-         tsc->code = cmpfun;
-         Eval_Cycle(tsc, OP_APPLY); /* TODO manage call/cc */
-         if (is_as_true(tsc->value)) {
-            tsc->dump = dump;
-            return pitem;
-         }
-      }
-      plist = TR7_AS_PAIR(plist->cdr);
-      i ^= 1;
-      if (i == 0) {
-         slow = TR7_TO_PAIR(slow->cdr);
-         if (slow == plist)
-            break;
-      }
-   }
-   tsc->dump = dump;
-   return NULL;
-}
-
 /* Like scheme's memq but returns a pair pointer or NULL */
 tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list)
 {
@@ -2001,13 +1960,6 @@ tr7_t tr7_assv(tr7_t x, tr7_t list)
 tr7_t tr7_asse(tr7_t x, tr7_t list)
 {
    tr7_pair_t pair = tr7_asse_pair(x, list);
-   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
-}
-
-/* Like scheme's assoc */
-tr7_t tr7_assoc(tr7_scheme_t tsc, tr7_t x, tr7_t list, tr7_t cmpfun)
-{
-   tr7_pair_t pair = tr7_assoc_pair(tsc, x, list, cmpfun);
    return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
 }
 
@@ -6750,19 +6702,6 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
       v = TR7_IS_NIL(TR7_CDDR(x)) ? TR7_TO_OPER(OP_EQUAL) : TR7_CADDR(x);
       return s_return_single(tsc, tr7_member(tsc, TR7_CAR(x), TR7_CADR(x), v));
 
-   case OP_ASSQ:               /* assq */
-      x = tsc->args;
-      return s_return_single(tsc, tr7_assq(TR7_CAR(x), TR7_CADR(x)));
-
-   case OP_ASSV:               /* assv */
-      x = tsc->args;
-      return s_return_single(tsc, tr7_assv(TR7_CAR(x), TR7_CADR(x)));
-
-   case OP_ASSOC:              /* assoc */
-      x = tsc->args;
-      v = TR7_IS_NIL(TR7_CDDR(x)) ? TR7_TO_OPER(OP_EQUAL) : TR7_CADDR(x);
-      return s_return_single(tsc, tr7_assoc(tsc, TR7_CAR(x), TR7_CADR(x), v));
-
    case OP_LISTCOPY:               /* assq */
       x = TR7_CAR(tsc->args);
       if (!TR7_IS_PAIR(x))
@@ -6775,6 +6714,84 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
    }
+}
+
+/* implement 'assq' */
+static int op_assq(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = tsc->args;
+   return s_return_single(tsc, tr7_assq(TR7_CAR(x), TR7_CADR(x)));
+}
+
+/* implement 'assv' */
+static int op_assv(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = tsc->args;
+   return s_return_single(tsc, tr7_assv(TR7_CAR(x), TR7_CADR(x)));
+}
+
+static int assoc_test(tr7_scheme_t tsc)
+{
+   tr7_pair_t pairs[6];
+   tr7_t list, head, slow;
+   tr7_int_t idx;
+
+   tr7_get_list_pairs(tsc->args, 6, pairs);
+   list = pairs[0]->car;
+   idx = TR7_TO_INT(pairs[1]->car);
+   slow = pairs[2]->car;
+   for ( ; TR7_IS_PAIR(list) ; list = TR7_CDR(list)) {
+      if (idx++ & 1) {
+         slow = TR7_CDR(slow);
+         if (idx > 2 && TR7EQ(slow, list))
+            return s_return_false(tsc);
+      }
+      head = TR7_CAR(list);
+      if (TR7_IS_PAIR(head)) {
+         pairs[0]->car = list;
+         pairs[1]->car = TR7_FROM_INT(idx);
+         pairs[2]->car = slow;
+         pairs[5]->car = TR7_CAR(head);
+         s_save(tsc, OP_ASSOC_THEN, tsc->args, TR7_NIL);
+         tsc->code = pairs[3]->car;
+         tsc->args = pairs[3]->cdr;
+         return s_goto(tsc, OP_APPLY);
+      }
+   }
+   return s_return_false(tsc);
+}
+
+/* implement 'assoc' */
+static int op_assoc(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t item, list, cmp, res, x = tsc->args;
+   item = TR7_CAR(x);
+   x = TR7_CDR(x);
+   list = TR7_CAR(x);
+   x = TR7_CDR(x);
+   cmp = TR7_IS_NIL(x) ? TR7_TO_OPER(OP_EQUAL) : TR7_CAR(x);
+   if (TR7EQ(cmp, TR7_TO_OPER(OP_EQUAL)))
+      res = tr7_asse(item, list);
+   else if (TR7EQ(cmp, TR7_TO_OPER(OP_EQV)))
+      res = tr7_assv(item, list);
+   else if (TR7EQ(cmp, TR7_TO_OPER(OP_EQ)))
+      res = tr7_assq(item, list);
+   else {
+         tsc->args = list6(tsc, list, TR7_FROM_INT(0), list, cmp, item, TR7_NIL);
+         return assoc_test(tsc);
+   }
+   return s_return_single(tsc, res);
+}
+
+/* helper to implement 'assoc' */
+static int op_assoc_then(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t args = tsc->args;
+   tr7_t list = TR7_CAR(args);
+   if (is_as_true(tsc->value))
+      return s_return_single(tsc, TR7_CAR(list));
+   TR7_CAR(args) = TR7_CDR(list);
+   return assoc_test(tsc);
 }
 
 static int opexe_cxr(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10049,9 +10066,10 @@ int main(int argc, char **argv)
    _PROC___(opexe_pair_list, "memq", 2, 2, TST_ANY TST_LIST, MEMQ)
    _PROC___(opexe_pair_list, "memv", 2, 2, TST_ANY TST_LIST, MEMV)
    _PROC___(opexe_pair_list, "member", 2, 3, TST_ANY TST_LIST TST_PROC, MEMBER)
-   _PROC___(opexe_pair_list, "assq", 2, 2, TST_ANY TST_LIST, ASSQ)
-   _PROC___(opexe_pair_list, "assv", 2, 2, TST_ANY TST_LIST, ASSV)
-   _PROC___(opexe_pair_list, "assoc", 2, 3, TST_ANY TST_LIST TST_PROC, ASSOC)
+   _PROC___(op_assq, "assq", 2, 2, TST_ANY TST_LIST, ASSQ)
+   _PROC___(op_assv, "assv", 2, 2, TST_ANY TST_LIST, ASSV)
+   _PROC___(op_assoc, "assoc", 2, 3, TST_ANY TST_LIST TST_PROC, ASSOC)
+   ___OPER_(op_assoc_then, 0, 0, 0, 0, ASSOC_THEN)
    _PROC___(opexe_pair_list, "list-copy", 1, 1, TST_ANY, LISTCOPY)
 
    /* cxr library */
