@@ -991,6 +991,7 @@ void tr7_num_set(tr7_num_t *n, tr7_t t)
       tr7_num_set_double(n, *TR7_TO_DOUBLE(t));
       break;
    default:
+      tr7_num_set_double(n, NAN);
       break;
    }
 }
