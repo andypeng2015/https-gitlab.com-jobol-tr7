@@ -162,7 +162,7 @@ gc...done: 279 items were recovered (2232).
 (member "B" '("a" "b" "c") string-ci=?)
  => ("b" "c")
 
-gc...done: 280 items were recovered (2240).
+gc...done: 284 items were recovered (2272).
 
 (memq 101 '(100 101 102))
  => (101 102)
