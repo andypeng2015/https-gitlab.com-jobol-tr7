@@ -13,7 +13,7 @@
    (make-error-object message irritants)
    error-object?
    (message error-object-message)
-   (irritants error-object-irritants)) 
+   (irritants error-object-irritants))
 
 ; new error definition TODO
 (define (new-error message . irritants)
@@ -82,16 +82,6 @@
           (cdr lists)
           (append cars (list car1))
           (append cdrs (list cdr1))))))
-
-(define (map proc . lists)
-  (if (null? lists)
-      (apply proc)
-      (if (null? (car lists))
-        '()
-        (let* ((unz (apply unzip1-with-cdr lists))
-               (cars (car unz))
-               (cdrs (cdr unz)))
-          (cons (apply proc cars) (apply map (cons proc cdrs)))))))
 
 (define (for-each proc . lists)
   (if (null? lists)

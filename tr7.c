@@ -1690,6 +1690,7 @@ int tr7_list_length(tr7_t a)
    }
 }
 
+/* copy a that MUST be a pair. result in head+tail and return 1 if ok or 0 if improper list */
 static int list_copy(tr7_scheme_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
 {
    int i = 0;
@@ -2273,7 +2274,7 @@ static int environment_set(tr7_scheme_t tsc, tr7_t symbol, tr7_t value, tr7_t en
    return 0;
 }
 
-static int environment_enumerate(tr7_t env, int fun(void*, tr7_pair_t), void *closure) 
+static int environment_enumerate(tr7_t env, int fun(void*, tr7_pair_t), void *closure)
 {
    tr7_t y;
    int count, idx, sts;
@@ -6645,7 +6646,7 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
       TR7_CAR(v) = TR7_CADR(x);
       return s_return_void(tsc);
 
-   case OP_LISTCOPY:               /* assq */
+   case OP_LISTCOPY:           /* list-copy */
       x = TR7_CAR(tsc->args);
       if (!TR7_IS_PAIR(x))
          return s_return_single(tsc, x);
@@ -7700,6 +7701,45 @@ static int opexe_control(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int map_aux(tr7_scheme_t tsc, tr7_t args)
+{
+   tr7_t list = TR7_NIL;
+   tr7_t it = TR7_CDR(args);
+   for ( ; !TR7_IS_NIL(TR7_CDR(it)) ; it = TR7_CDR(it)) {
+      tr7_t x = TR7_CAR(it);
+      if (!TR7_IS_PAIR(x))
+         return s_return_single(tsc, reverse_in_place(TR7_NIL, TR7_CAR(args)));
+      TR7_CAR(it) = TR7_CDR(x);
+      list = tr7_cons(tsc, TR7_CAR(x), list);
+   }
+   s_save(tsc, OP_MAP_THEN, args, TR7_NIL);
+   tsc->code = TR7_CAR(it);
+   tsc->args = list;
+   return s_goto(tsc, OP_APPLY);
+}
+
+static int op_map(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t args = tsc->args, ml = TR7_NIL;
+   if (TR7_IS_NIL(TR7_CDR(args))) {
+      tsc->code = TR7_CAR(args);
+      tsc->args = TR7_NIL;
+      return s_goto(tsc, OP_APPLY);
+   }
+   do {
+      ml = tr7_cons(tsc, TR7_CAR(args), ml);
+      args = TR7_CDR(args);
+   } while(TR7_IS_PAIR(args));
+   return map_aux(tsc, tr7_cons(tsc, TR7_NIL, ml));
+}
+
+static int op_map_then(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t args = tsc->args;
+   TR7_CAR(args) = tr7_cons(tsc, tsc->value, TR7_CAR(args));
+   return map_aux(tsc, args);
+}
+
 static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z;
@@ -8250,7 +8290,7 @@ static int op_import_prefix(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    pre = TR7_CAR(pre);
    prestr = symname(pre);
-   
+
    s.tsc = tsc;
    s.envir = mk_environment(tsc, TR7_NIL, 1);
    s.offset = (unsigned)strlen(prestr);
@@ -10209,7 +10249,8 @@ int main(int argc, char **argv)
 /*================= opexe control ====================*/
    _PROC___(opexe_control, "procedure?", 1, 1, TST_ANY, PROCP)
    _PROC___(opexe_control, "apply", 1, INF_ARG, TST_NONE, PAPPLY)
-/*   _PROC___(opexe_control, "map", 1, INF_ARG, TST_LIST, MAP) */
+   _PROC___(op_map, "map", 1, INF_ARG, TST_PROC TST_LIST, MAP)
+   ___OPER_(op_map_then, 0, 0, 0, 0, MAP_THEN)
 /*   _PROC___(opexe_control, "string-map", 1, INF_ARG, TST_STRING, STRMAP) */
 /*   _PROC___(opexe_control, "vector-map", 1, INF_ARG, TST_VECTOR, VECMAP) */
 /*   _PROC___(opexe_control, "for-each", 1, INF_ARG, TST_LIST, FOREACH) */

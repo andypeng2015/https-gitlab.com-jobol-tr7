@@ -1051,6 +1051,15 @@ radix
 
 ;;;; section 6.10
 
+(map cadr '((a b) (d e) (g h)))
+(map (lambda (n) (expt n n)) '(1 2 3 4 5))
+(map + '(1 2 3) '(4 5 6 7))
+(let ((count 0))
+   (map (lambda (ignored)
+      (set! count (+ count 1))
+      count)
+   '(a b)))
+
 (call/cc
    (lambda (exit)
       (for-each

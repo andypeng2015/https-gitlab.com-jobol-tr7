@@ -1177,6 +1177,14 @@ tr7> (let ((a (bytevector 1 2 3 4 5)) (b (bytevector 10 20 30 40 50))) (bytevect
 #u8(10 1 2 40 50)
 tr7> (bytevector-append #u8(0 1 2) #u8(3 4 5) #u8(6 7 8 9 10))
 #u8(0 1 2 3 4 5 6 7 8 9 10)
+tr7> (map cadr '((a b) (d e) (g h)))
+(b e h)
+tr7> (map (lambda (n) (expt n n)) '(1 2 3 4 5))
+(1 4 27 256 3125)
+tr7> (map + '(1 2 3) '(4 5 6 7))
+(5 7 9)
+tr7> (let ((count 0)) (map (lambda (ignored) (set! count (+ count 1)) count) '(a b)))
+(1 2)
 tr7> (call/cc (lambda (exit) (for-each (lambda (x) (if (negative? x) (exit x))) '(54 0 37 -3 245 19)) #t))
 -3
 tr7> (call-with-values (lambda () (values 4 5)) (lambda (a b) a))
@@ -1190,7 +1198,7 @@ condition: an-error
 exception
 tr7> (with-exception-handler (lambda (x) (display "something went wrong\n")) (lambda () (+ 1 (raise 'an-error))))
 something went wrong
-Error: (ref.scm : 1082) +: argument 2 must be: number
+Error: (ref.scm : 1091) +: argument 2 must be: number
 tr7> (with-exception-handler (lambda (con) (cond ((string? con) (display con)) (else (display a warning has been issued
 ))) 42) (lambda () (+ (raise-continuable should be a number
 ) 23)))
