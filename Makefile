@@ -4,7 +4,7 @@
 CC = gcc -fpic
 #CC = tcc -fPIC
 #DEBUG=-Os -fno-asynchronous-unwind-tables -ffunction-sections -Wl,--gc-sections -Wall -Wextra -Wno-switch -Wno-unused-parameter -g -pg --profile # -Wno-unused-function
-DEBUG=-Os -fomit-frame-pointer -fno-asynchronous-unwind-tables -ffunction-sections -Wl,--gc-sections -Wall -Wextra -Wno-switch -Wno-unused-parameter -g # -Wno-unused-function
+DEBUG=-fomit-frame-pointer -fno-asynchronous-unwind-tables -ffunction-sections -Wl,--gc-sections -Wall -Wextra -Wno-switch -Wno-unused-parameter -g  -Os -Wno-unused-function
 Osuf=o
 SOsuf=so
 LIBsuf=a

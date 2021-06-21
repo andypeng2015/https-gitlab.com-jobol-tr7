@@ -7740,6 +7740,39 @@ static int op_map_then(tr7_scheme_t tsc, enum scheme_opcodes op)
    return map_aux(tsc, args);
 }
 
+static int op_foreach_then(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t it = tsc->args;
+   tr7_t list = TR7_NIL;
+   for ( ; !TR7_IS_NIL(TR7_CDR(it)) ; it = TR7_CDR(it)) {
+      tr7_t x = TR7_CAR(it);
+      if (!TR7_IS_PAIR(x))
+         return s_return(tsc);
+      TR7_CAR(it) = TR7_CDR(x);
+      list = tr7_cons(tsc, TR7_CAR(x), list);
+   }
+   s_save(tsc, OP_FOREACH_THEN, tsc->args, TR7_NIL);
+   tsc->code = TR7_CAR(it);
+   tsc->args = list;
+   return s_goto(tsc, OP_APPLY);
+}
+
+static int op_foreach(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t args = tsc->args, ml = TR7_NIL;
+   if (TR7_IS_NIL(TR7_CDR(args))) {
+      tsc->code = TR7_CAR(args);
+      tsc->args = TR7_NIL;
+      return s_goto(tsc, OP_APPLY);
+   }
+   do {
+      ml = tr7_cons(tsc, TR7_CAR(args), ml);
+      args = TR7_CDR(args);
+   } while(TR7_IS_PAIR(args));
+   tsc->args = ml;
+   return op_foreach_then(tsc, 0);
+}
+
 static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z;
@@ -10253,7 +10286,8 @@ int main(int argc, char **argv)
    ___OPER_(op_map_then, 0, 0, 0, 0, MAP_THEN)
 /*   _PROC___(opexe_control, "string-map", 1, INF_ARG, TST_STRING, STRMAP) */
 /*   _PROC___(opexe_control, "vector-map", 1, INF_ARG, TST_VECTOR, VECMAP) */
-/*   _PROC___(opexe_control, "for-each", 1, INF_ARG, TST_LIST, FOREACH) */
+   _PROC___(op_foreach, "for-each", 1, INF_ARG, TST_PROC TST_LIST, FOREACH)
+   ___OPER_(op_foreach_then, 0, 0, 0, 0, FOREACH_THEN)
 /*   _PROC___(opexe_control, "string-for-each", 1, INF_ARG, TST_STRING, STRFOREACH) */
 /*   _PROC___(opexe_control, "vector-for-each", 1, INF_ARG, TST_VECTOR, VECFOREACH) */
    _PROC___(opexe_control, "call-with-current-continuation", 1, 1, TST_NONE, CALL_WITH_CURCONT)
