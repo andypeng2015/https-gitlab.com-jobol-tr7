@@ -7701,27 +7701,29 @@ static int opexe_control(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
-static int map_aux(tr7_scheme_t tsc, tr7_t args)
+/* implementation of 'map' */
+static int map_aux(tr7_scheme_t tsc, tr7_t it)
 {
    tr7_t list = TR7_NIL;
-   tr7_t it = TR7_CDR(args);
-   for ( ; !TR7_IS_NIL(TR7_CDR(it)) ; it = TR7_CDR(it)) {
+   for ( ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       tr7_t x = TR7_CAR(it);
       if (!TR7_IS_PAIR(x))
-         return s_return_single(tsc, reverse_in_place(TR7_NIL, TR7_CAR(args)));
+         return s_return_single(tsc, reverse_in_place(TR7_NIL, TR7_CAR(tsc->args)));
       TR7_CAR(it) = TR7_CDR(x);
       list = tr7_cons(tsc, TR7_CAR(x), list);
    }
-   s_save(tsc, OP_MAP_THEN, args, TR7_NIL);
-   tsc->code = TR7_CAR(it);
+   s_save(tsc, OP_MAP_THEN, tsc->args, TR7_NIL);
+   tsc->code = it;
    tsc->args = list;
    return s_goto(tsc, OP_APPLY);
 }
 
 static int op_map(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t args = tsc->args, ml = TR7_NIL;
-   if (TR7_IS_NIL(TR7_CDR(args))) {
+   tr7_t args = tsc->args;
+   tr7_t ml = TR7_CAR(args);
+   args = TR7_CDR(args);
+   if (TR7_IS_NIL(args)) {
       tsc->code = TR7_CAR(args);
       tsc->args = TR7_NIL;
       return s_goto(tsc, OP_APPLY);
@@ -7730,21 +7732,23 @@ static int op_map(tr7_scheme_t tsc, enum scheme_opcodes op)
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
    } while(TR7_IS_PAIR(args));
-   return map_aux(tsc, tr7_cons(tsc, TR7_NIL, ml));
+   tsc->args = tr7_cons(tsc, TR7_NIL, ml);
+   return map_aux(tsc, ml);
 }
 
 static int op_map_then(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t args = tsc->args;
    TR7_CAR(args) = tr7_cons(tsc, tsc->value, TR7_CAR(args));
-   return map_aux(tsc, args);
+   return map_aux(tsc, TR7_CDR(args));
 }
 
+/* implementation of 'for-each' */
 static int op_foreach_then(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t it = tsc->args;
    tr7_t list = TR7_NIL;
-   for ( ; !TR7_IS_NIL(TR7_CDR(it)) ; it = TR7_CDR(it)) {
+   for ( ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       tr7_t x = TR7_CAR(it);
       if (!TR7_IS_PAIR(x))
          return s_return(tsc);
@@ -7752,15 +7756,17 @@ static int op_foreach_then(tr7_scheme_t tsc, enum scheme_opcodes op)
       list = tr7_cons(tsc, TR7_CAR(x), list);
    }
    s_save(tsc, OP_FOREACH_THEN, tsc->args, TR7_NIL);
-   tsc->code = TR7_CAR(it);
+   tsc->code = it;
    tsc->args = list;
    return s_goto(tsc, OP_APPLY);
 }
 
 static int op_foreach(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t args = tsc->args, ml = TR7_NIL;
-   if (TR7_IS_NIL(TR7_CDR(args))) {
+   tr7_t args = tsc->args;
+   tr7_t ml = TR7_CAR(args);
+   args = TR7_CDR(args);
+   if (TR7_IS_NIL(args)) {
       tsc->code = TR7_CAR(args);
       tsc->args = TR7_NIL;
       return s_goto(tsc, OP_APPLY);
