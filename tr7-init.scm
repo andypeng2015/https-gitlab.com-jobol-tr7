@@ -46,8 +46,6 @@
          (apply (lambda ,(cdadr dform) ,@(cddr dform)) (cdr ,form))))))
 
 ; Utilities for math.
-(define (<> n1 n2) (not (= n1 n2)))
-
 (define (string->anyatom str pred)
      (let* ((a (string->atom str)))
        (if (pred a) a
@@ -64,20 +62,6 @@
 
 (define (number->string n . base)
     (atom->string n (if (null? base) 10 (car base))))
-
-(define (foldr f x lst)
-     (if (null? lst)
-          x
-          (foldr f (f x (car lst)) (cdr lst))))
-
-(define (last-pair x)
-    (if (pair? (cdr x))
-        (last-pair (cdr x))
-        x))
-
-(define (head stream) (car stream))
-
-(define (tail stream) (force (cdr stream)))
 
 ;; The following quasiquote macro is due to Eric S. Tiedemann.
 ;;   Copyright 1988 by Eric S. Tiedemann; all rights reserved.
@@ -319,21 +303,6 @@
 
 (define *error-hook* throw)
 
-
-;;;;; Definition of MAKE-ENVIRONMENT, to be used with two-argument EVAL
-
-(macro (make-environment form)
-     `(apply (lambda ()
-               ,@(cdr form)
-               (current-environment))))
-
-(define-macro (eval-polymorphic x . envl)
-  (display envl)
-  (let* ((env (if (null? envl) (current-environment) (eval (car envl))))
-         (xval (eval x env)))
-    (if (closure? xval)
-      (make-closure (get-closure-code xval) env)
-      xval)))
 
 ; Redefine this if you install another package infrastructure
 ; Also redefine 'package'
