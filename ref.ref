@@ -1185,6 +1185,12 @@ tr7> (map + '(1 2 3) '(4 5 6 7))
 (5 7 9)
 tr7> (let ((count 0)) (map (lambda (ignored) (set! count (+ count 1)) count) '(a b)))
 (1 2)
+tr7> (string-map char-foldcase "AbdEgH")
+"abdegh"
+tr7> (string-map (lambda (c) (integer->char (+ 1 (char->integer c)))) "HAL")
+"IBM"
+tr7> (string-map (lambda (c k) ((if (eqv? k #\u) char-upcase char-downcase) c)) "studlycaps xxx" "ululululul")
+"StUdLyCaPs"
 tr7> (let ((v (make-vector 5))) (for-each (lambda (i) (vector-set! v i (* i i))) '(0 1 2 3 4)) v)
 #(0 1 4 9 16)
 tr7> (call/cc (lambda (exit) (for-each (lambda (x) (if (negative? x) (exit x))) '(54 0 37 -3 245 19)) #t))
@@ -1200,7 +1206,7 @@ condition: an-error
 exception
 tr7> (with-exception-handler (lambda (x) (display "something went wrong\n")) (lambda () (+ 1 (raise 'an-error))))
 something went wrong
-Error: (ref.scm : 1097) +: argument 2 must be: number
+Error: (ref.scm : 1108) +: argument 2 must be: number
 tr7> (with-exception-handler (lambda (con) (cond ((string? con) (display con)) (else (display a warning has been issued
 ))) 42) (lambda () (+ (raise-continuable should be a number
 ) 23)))

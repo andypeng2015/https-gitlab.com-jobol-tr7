@@ -1060,6 +1060,17 @@ radix
       count)
    '(a b)))
 
+(string-map char-foldcase "AbdEgH")
+(string-map
+   (lambda (c)
+      (integer->char (+ 1 (char->integer c))))
+   "HAL")
+(string-map
+   (lambda (c k)
+      ((if (eqv? k #\u) char-upcase char-downcase) c))
+   "studlycaps xxx"
+   "ululululul")
+
 (let ((v (make-vector 5)))
    (for-each (lambda (i)
          (vector-set! v i (* i i)))
