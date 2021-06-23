@@ -8,6 +8,8 @@
 */
 #ifndef ___OPER_
 
+#define _XOPEN_SOURCE 500
+
 #ifndef STANDALONE              /* If used as standalone interpreter */
 #define STANDALONE 1
 #endif
@@ -74,7 +76,6 @@
 # define INLINE
 #endif
 
-#define _TR7_SOURCE
 #include "tr7.h"
 
 #ifndef WIN32
@@ -102,6 +103,15 @@
 # ifndef __APPLE__
 #  define stricmp strcasecmp
 # endif
+#endif
+
+/*
+**************************************************************************
+*
+*/
+
+#ifndef PATH_MAX
+#define PATH_MAX 1024
 #endif
 
 /*
@@ -647,6 +657,11 @@ static unsigned int hash_fn(const char *key)
 *
 * Characters
 */
+#ifdef EMULATE_ISASCII
+#undef isascii
+#define isascii(c) 1
+#endif
+
 /* is c alphabetic and ASCII? */
 static INLINE int Cisalpha(int c)
 {
@@ -869,11 +884,7 @@ double rvalue(tr7_t t)
 *
 */
 
-#if USE_MATH \
- && !_ISOC99_SOURCE \
- && _POSIX_C_SOURCE < 200112L \
- && _XOPEN_SOURCE < 500 \
- && !_DEFAULT_SOURCE
+#ifdef EMULATE_RINT
 /* Round to nearest. Round to even if midway */
 static double rint(double x)
 {
@@ -8019,7 +8030,7 @@ static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
    case OP_GET_OUTSTRING:      /* get-output-string */  {
          port *p;
-         off_t size;
+         size_t size;
          char *str;
          tr7_t s;
 
@@ -9968,8 +9979,8 @@ int main(int argc, char **argv)
       printf("Use - as filename for stdin.\n");
       return 0;
    }
-   setlinebuf(stdout);
-   setlinebuf(stderr);
+   setvbuf(stdout, NULL, _IOLBF, 0);
+   setvbuf(stderr, NULL, _IOLBF, 0);
    if (!scheme_init(&tsc, NULL)) {
       fprintf(stderr, "Could not initialize!\n");
       return 2;

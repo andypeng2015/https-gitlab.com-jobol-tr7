@@ -3,8 +3,10 @@
 
 CC = gcc -fpic
 #CC = tcc -fPIC
-#DEBUG=-Os -fno-asynchronous-unwind-tables -ffunction-sections -Wl,--gc-sections -Wall -Wextra -Wno-switch -Wno-unused-parameter -g -pg --profile # -Wno-unused-function
-DEBUG=-fomit-frame-pointer -fno-asynchronous-unwind-tables -ffunction-sections -Wl,--gc-sections -Wall -Wextra -Wno-switch -Wno-unused-parameter -g  -Os -Wno-unused-function
+PFLAGS = -std=c99 -flto -fno-asynchronous-unwind-tables -ffunction-sections -Wl,--gc-sections
+WFLAGS = -Wall -Wextra -Wno-switch -Wno-unused-parameter
+#DEBUG = $(PFLAGS) $(WFLAGS) -g -pg --profile
+DEBUG = $(PFLAGS) $(WFLAGS) -fomit-frame-pointer -g # -Wno-unused-function
 Osuf=o
 SOsuf=so
 LIBsuf=a
