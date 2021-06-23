@@ -1077,6 +1077,13 @@ radix
       '(0 1 2 3 4))
    v)
 
+(let ((v '()))
+   (string-for-each
+      (lambda (c) (set! v (cons (char->integer c) v)))
+      "abcde")
+   v)
+
+
 (call/cc
    (lambda (exit)
       (for-each
