@@ -7892,6 +7892,51 @@ static int op_strforeach_then(tr7_scheme_t tsc, enum scheme_opcodes op)
    return strforeach_aux(tsc, idx, TR7_CDR(args));
 }
 
+/* implementation of 'vector-foreach' */
+static int vecforeach_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
+{
+   tr7_t vec, list = TR7_NIL;
+
+   for ( ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      vec = TR7_CAR(it);
+      if (idx >= (tr7_int_t)vectorlength(vec))
+         return s_return(tsc);
+      list = tr7_cons(tsc, vector_elem(vec, idx), list);
+   }
+   s_save(tsc, OP_VECFOREACH_THEN, tsc->args, TR7_NIL);
+   tsc->code = it;
+   tsc->args = list;
+   return s_goto(tsc, OP_APPLY);
+}
+
+static int op_vecforeach(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t args = tsc->args;
+   tr7_t ml = TR7_CAR(args);
+   args = TR7_CDR(args);
+   if (TR7_IS_NIL(args)) {
+      tsc->code = TR7_CAR(args);
+      tsc->args = TR7_NIL;
+      return s_goto(tsc, OP_APPLY);
+   }
+   do {
+      ml = tr7_cons(tsc, TR7_CAR(args), ml);
+      args = TR7_CDR(args);
+   } while(TR7_IS_PAIR(args));
+   tsc->args = tr7_cons(tsc, TR7_FROM_INT(0), ml);
+   return vecforeach_aux(tsc, 0, ml);
+}
+
+static int op_vecforeach_then(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_int_t idx;
+   tr7_t args = tsc->args;
+   idx = TR7_TO_INT(TR7_CAR(args)) + 1;
+   TR7_CAR(args) = TR7_FROM_INT(idx);
+   return vecforeach_aux(tsc, idx, TR7_CDR(args));
+}
+
+/* exceptions */
 static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z;
@@ -10410,7 +10455,8 @@ int main(int argc, char **argv)
    ___OPER_(op_foreach_then, 0, 0, 0, 0, FOREACH_THEN)
    _PROC___(op_strforeach, "string-for-each", 1, INF_ARG, TST_PROC TST_STRING, STRFOREACH)
    ___OPER_(op_strforeach_then, 0, 0, 0, 0, STRFOREACH_THEN)
-/*   _PROC___(opexe_control, "vector-for-each", 1, INF_ARG, TST_VECTOR, VECFOREACH) */
+   _PROC___(op_vecforeach, "vector-for-each", 1, INF_ARG, TST_PROC TST_VECTOR, VECFOREACH)
+   ___OPER_(op_vecforeach_then, 0, 0, 0, 0, VECFOREACH_THEN)
    _PROC___(opexe_control, "call-with-current-continuation", 1, 1, TST_NONE, CALL_WITH_CURCONT)
    _PROC___(opexe_control, "values", 0, INF_ARG, TST_ANY, VALUES)
    _PROC___(opexe_control, "call-with-values", 2, 2, TST_ANY, CALLVALS0)

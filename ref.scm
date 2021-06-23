@@ -1083,6 +1083,12 @@ radix
       "abcde")
    v)
 
+(let ((v (make-list 5)))
+   (vector-for-each
+      (lambda (i) (list-set! v i (* i i)))
+      '#(0 1 2 3 4))
+   v)
+
 
 (call/cc
    (lambda (exit)
