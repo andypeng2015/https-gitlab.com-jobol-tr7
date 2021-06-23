@@ -7812,6 +7812,62 @@ static int op_strmap_then(tr7_scheme_t tsc, enum scheme_opcodes op)
    return strmap_aux(tsc, idx, TR7_CDR(args));
 }
 
+/* implementation of 'vector-map' */
+static int vecmap_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
+{
+   tr7_t vec, list = TR7_NIL;
+
+   if (idx >= TR7_TO_INT(TR7_CAR(it)))
+      return s_return_single(tsc, TR7_CAR(tsc->args));
+
+   for (it = TR7_CDR(it) ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      vec = TR7_CAR(it);
+      list = tr7_cons(tsc, vector_elem(vec, idx), list);
+   }
+   s_save(tsc, OP_VECMAP_THEN, tsc->args, TR7_NIL);
+   tsc->code = it;
+   tsc->args = list;
+   return s_goto(tsc, OP_APPLY);
+}
+
+static int op_vecmap(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_int_t minlen, len;
+   tr7_t x, vec, args = tsc->args;
+   tr7_t ml = TR7_CAR(args);
+   args = TR7_CDR(args);
+   if (TR7_IS_NIL(args)) {
+      tsc->code = TR7_CAR(args);
+      tsc->args = TR7_NIL;
+      return s_goto(tsc, OP_APPLY);
+   }
+   minlen = -1;
+   do {
+      x = TR7_CAR(args);
+      args = TR7_CDR(args);
+      ml = tr7_cons(tsc, x, ml);
+      len = vectorlength(x);
+      if (minlen < 0 || len < minlen)
+         minlen = len;
+   } while(TR7_IS_PAIR(args));
+   ml = tr7_cons(tsc, TR7_FROM_INT(minlen), ml);
+   vec = mk_vector(tsc, minlen, TR7_VOID);
+   tsc->args = cons3(tsc, vec, TR7_FROM_INT(0), ml);
+   return vecmap_aux(tsc, 0, ml);
+}
+
+static int op_vecmap_then(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_int_t idx;
+   tr7_t args = tsc->args;
+   tr7_t vec = TR7_CAR(args);
+   args = TR7_CDR(args);
+   idx = TR7_TO_INT(TR7_CAR(args));
+   set_vector_elem(vec, idx++, tsc->value);
+   TR7_CAR(args) = TR7_FROM_INT(idx);
+   return vecmap_aux(tsc, idx, TR7_CDR(args));
+}
+
 /* implementation of 'for-each' */
 static int op_foreach_then(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -10450,7 +10506,8 @@ int main(int argc, char **argv)
    ___OPER_(op_map_then, 0, 0, 0, 0, MAP_THEN)
    _PROC___(op_strmap, "string-map", 1, INF_ARG, TST_PROC TST_STRING, STRMAP)
    ___OPER_(op_strmap_then, 0, 0, 0, 0, STRMAP_THEN)
-/*   _PROC___(opexe_control, "vector-map", 1, INF_ARG, TST_VECTOR, VECMAP) */
+   _PROC___(op_vecmap, "vector-map", 1, INF_ARG, TST_PROC TST_VECTOR, VECMAP)
+   ___OPER_(op_vecmap_then, 0, 0, 0, 0, VECMAP_THEN)
    _PROC___(op_foreach, "for-each", 1, INF_ARG, TST_PROC TST_LIST, FOREACH)
    ___OPER_(op_foreach_then, 0, 0, 0, 0, FOREACH_THEN)
    _PROC___(op_strforeach, "string-for-each", 1, INF_ARG, TST_PROC TST_STRING, STRFOREACH)

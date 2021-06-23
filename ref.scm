@@ -1071,6 +1071,14 @@ radix
    "studlycaps xxx"
    "ululululul")
 
+(vector-map cadr '#((a b) (d e) (g h)))
+(vector-map (lambda (n) (expt n n)) '#(1 2 3 4 5))
+(vector-map + '#(1 2 3) '#(4 5 6 7))
+(let ((count 0))
+   (vector-map
+      (lambda (ignored) (set! count (+ count 1)) count)
+      '#(a b)))
+
 (let ((v (make-vector 5)))
    (for-each (lambda (i)
          (vector-set! v i (* i i)))
