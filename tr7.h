@@ -702,8 +702,10 @@ struct tr7_continuation {
    tr7_head_t head;
    tr7_t dump;
 };
-#define TR7_IS_CONTINUATION(t)    TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_CONTINUATION)
-#define TR7_TO_CONTINUATION(t)    ((tr7_continuation_t)TR7_TO_CELL(t))
+#define TR7_CELL_IS_CONTINUATION(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_CONTINUATION)
+#define TR7_CELL_TO_CONTINUATION(c)  ((tr7_continuation_t)(c))
+#define TR7_IS_CONTINUATION(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_CONTINUATION)
+#define TR7_TO_CONTINUATION(t)       ((tr7_continuation_t)TR7_TO_CELL(t))
 /*
 **************************************************************************
 *
@@ -782,9 +784,9 @@ typedef struct tr7_stack *tr7_stack_t;
 struct tr7_stack {
    tr7_head_t head;         /* has op */
    tr7_t dump;
-   tr7_t args;
-   tr7_t code;
    tr7_t env;
+   tr7_t code;
+   tr7_t args;
 };
 #define TR7_CELL_IS_STACK(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_STACK)
 #define TR7_CELL_TO_STACK(c)  ((tr7_stack_t)(c))
@@ -801,8 +803,8 @@ typedef struct tr7_guard *tr7_guard_t;
 struct tr7_guard {
    tr7_head_t head;
    tr7_t dump;
-   tr7_t code;              /* caution! NIL for reguard */
    tr7_t env;               /* caution! used for reguard as dump */
+   tr7_t code;              /* caution! NIL for reguard */
 };
 
 #define TR7_CELL_IS_GUARD(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_GUARD)

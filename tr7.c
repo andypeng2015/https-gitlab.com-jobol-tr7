@@ -5318,20 +5318,20 @@ static int s_return(tr7_scheme_t tsc)
    while(!TR7_IS_NIL(d)) {
       x = TR7_TO_CELL(d);
       switch(TR7_CELL_KIND(x)) {
-      case TR7_HEAD_KIND_GUARD:
-         /* skip guards */
-         d = TR7_CELL_TO_GUARD(x)->dump;
-         break;
-
-      default:
+      case TR7_HEAD_KIND_STACK:
          s = TR7_CELL_TO_STACK(x);
          tsc->op = TR7_HEAD_VALUE(s->head);
          tsc->args = s->args;
          tsc->envir = s->env;
          tsc->code = s->code;
          tsc->dump = s->dump;
-
          return Cycle_Return;         /* should not stop */
+
+      default:
+         /* skip guards */
+         d = TR7_CELL_TO_CONTINUATION(x)->dump;
+         break;
+
       }
    }
    return Cycle_Exit;
