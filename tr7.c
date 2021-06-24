@@ -7675,6 +7675,51 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+/* implement 'procedure?' */
+static int op_procedure_p(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_proc(TR7_CAR(tsc->args)));
+}
+
+/* implement 'apply' */
+static int op_apply(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tsc->code = TR7_CAR(tsc->args);
+   tsc->args = list_star(tsc, TR7_CDR(tsc->args));
+   return s_goto(tsc, OP_APPLY);
+}
+
+/* implement 'call-with-current-continuation' */
+static int op_callcc(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tsc->code = TR7_CAR(tsc->args);
+   tsc->args = tr7_cons(tsc, mk_continuation(tsc, tsc->dump), TR7_NIL);
+   return s_goto(tsc, OP_APPLY);
+}
+
+/* implement 'values' */
+static int op_values(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_values(tsc, tsc->args);
+}
+
+/* implement 'call-with-values' (main) */
+static int op_callvals(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   s_save(tsc, OP_CALLVALS_THEN, TR7_CADR(tsc->args), TR7_NIL);
+   tsc->code = TR7_CAR(tsc->args);
+   tsc->args = TR7_NIL;
+   return s_goto(tsc, OP_APPLY);
+}
+
+/* implement 'call-with-values' (then) */
+static int op_callvals_then(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tsc->code = tsc->args;
+   tsc->args = tsc->isvalues ? tsc->value : list1(tsc, tsc->value);
+   return s_goto(tsc, OP_APPLY);
+}
+#if 0
 static int opexe_control(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
@@ -7696,13 +7741,13 @@ static int opexe_control(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_values(tsc, tsc->args);
 
    case OP_CALLVALS0:  /* call-with-values */
-      s_save(tsc, OP_CALLVALS1, TR7_CDR(tsc->args), TR7_NIL);
+      s_save(tsc, OP_CALLVALS1, TR7_CADR(tsc->args), TR7_NIL);
       tsc->code = TR7_CAR(tsc->args);
       tsc->args = TR7_NIL;
       return s_goto(tsc, OP_APPLY);
 
    case OP_CALLVALS1:
-      tsc->code = TR7_CAR(tsc->args);
+      tsc->code = tsc->args;
       tsc->args = tsc->isvalues ? tsc->value : list1(tsc, tsc->value);
       return s_goto(tsc, OP_APPLY);
 
@@ -7711,7 +7756,7 @@ static int opexe_control(tr7_scheme_t tsc, enum scheme_opcodes op)
       return Error_0(tsc, tsc->strbuff);
    }
 }
-
+#endif
 /* implementation of 'map' */
 static int map_aux(tr7_scheme_t tsc, tr7_t it)
 {
@@ -9646,7 +9691,7 @@ static void init_opers(tr7_scheme_t tsc)
    for (i = 0 ; cur != end ; i++, cur++)
       if (cur->named)
          add_oper(tsc, cur->symbolidx, i, cur->syntax);
-   add_oper(tsc, SYMBOL_IDX(CALL_CC), OP_CALL_WITH_CURCONT, 0);
+   add_oper(tsc, SYMBOL_IDX(CALL_CC), OP_CALLCC, 0);
 }
 
 /*****************************************************************************/
@@ -10500,8 +10545,8 @@ int main(int argc, char **argv)
    _PROC___(opexe_bytevector, "string->utf8", 1, 3, TST_STRING TST_NATURAL, STRINGBYTEVEC)
 
 /*================= opexe control ====================*/
-   _PROC___(opexe_control, "procedure?", 1, 1, TST_ANY, PROCP)
-   _PROC___(opexe_control, "apply", 1, INF_ARG, TST_NONE, PAPPLY)
+   _PROC___(op_procedure_p, "procedure?", 1, 1, TST_ANY, PROCP)
+   _PROC___(op_apply, "apply", 1, INF_ARG, TST_NONE, APPLY)
    _PROC___(op_map, "map", 1, INF_ARG, TST_PROC TST_LIST, MAP)
    ___OPER_(op_map_then, 0, 0, 0, 0, MAP_THEN)
    _PROC___(op_strmap, "string-map", 1, INF_ARG, TST_PROC TST_STRING, STRMAP)
@@ -10514,10 +10559,10 @@ int main(int argc, char **argv)
    ___OPER_(op_strforeach_then, 0, 0, 0, 0, STRFOREACH_THEN)
    _PROC___(op_vecforeach, "vector-for-each", 1, INF_ARG, TST_PROC TST_VECTOR, VECFOREACH)
    ___OPER_(op_vecforeach_then, 0, 0, 0, 0, VECFOREACH_THEN)
-   _PROC___(opexe_control, "call-with-current-continuation", 1, 1, TST_NONE, CALL_WITH_CURCONT)
-   _PROC___(opexe_control, "values", 0, INF_ARG, TST_ANY, VALUES)
-   _PROC___(opexe_control, "call-with-values", 2, 2, TST_ANY, CALLVALS0)
-   ___OPER_(opexe_control, 0, 0, 0, 0, CALLVALS1)
+   _PROC___(op_callcc, "call-with-current-continuation", 1, 1, TST_NONE, CALLCC)
+   _PROC___(op_values, "values", 0, INF_ARG, TST_ANY, VALUES)
+   _PROC___(op_callvals, "call-with-values", 2, 2, TST_ANY, CALLVALS)
+   ___OPER_(op_callvals_then, 0, 0, 0, 0, CALLVALS_THEN)
 /*   _PROC___(opexe_control, "dynamic-wind", 3, 3, TST_VECTOR, DYNWIND) */
 
 /*================= opexe exception ====================*/
