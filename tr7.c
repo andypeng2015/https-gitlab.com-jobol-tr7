@@ -290,7 +290,7 @@ struct tr7_scheme {
    tr7_t loadenv;
    tr7_uint_t loadflags;
 #define LOADF_SHOW_PROMPT        1
-#define LOADF_SHOW_EVAL          2
+#define LOADF_SHOW_RECKON        2
 #define LOADF_SHOW_RESULT        4
 #define LOADF_SHOW_LOAD          8
 #define LOADF_FOLDCASE          16
@@ -5364,7 +5364,7 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
          y = tr7_cons(tsc, list2(tsc, SYMBOL(QUOTE), a), y);
       }
       tsc->code = cons3(tsc, x, t, y);
-      tsc->op = (int) OP_EVAL;
+      tsc->op = (int) OP_RECKON;
       return Cycle_Error;
    }
 #endif
@@ -5399,6 +5399,12 @@ static int s_exec(tr7_scheme_t tsc, tr7_t code, tr7_t args)
    tsc->code = code;
    tsc->args = args;
    return s_goto(tsc, OP_EXEC);
+}
+
+static int s_reckon(tr7_scheme_t tsc, tr7_t code)
+{
+   tsc->code = code;
+   return s_goto(tsc, OP_RECKON);
 }
 
 /* exit the current frame */
@@ -5545,26 +5551,22 @@ static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (TR7_IS_NIL(x))
          return Error_0(tsc, "if: without <consequent>");
       s_save(tsc, OP_IF1, TR7_NIL, x);
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_IF1:                /* if */
-      if (is_as_true(tsc->value))
-         tsc->code = TR7_CAR(tsc->code);
-      else {
-         x = TR7_CDR(tsc->code);
+      x = tsc->code;
+      if (!is_as_true(tsc->value)) {
+         x = TR7_CDR(x);
          if (TR7_IS_NIL(x))
-            return s_return_false(tsc);
-         tsc->code = TR7_CADR(tsc->code);
+            return s_return(tsc);
       }
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(x));
 
    case OP_SET0:               /* set! */
       if (is_immutable(TR7_CAR(tsc->code)))
          return Error_1(tsc, "set!: unable to alter immutable variable", TR7_CAR(tsc->code));
       s_save(tsc, OP_SET1, TR7_NIL, TR7_CAR(tsc->code));
-      tsc->code = TR7_CADR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CADR(tsc->code));
 
    case OP_SET1:               /* set! */
       if (!environment_set(tsc, tsc->code, tsc->value, tsc->envir, 0))
@@ -5587,8 +5589,7 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (!TR7_IS_PAIR(tsc->code))
          return Error_0(tsc, "syntax error in cond");
       s_save(tsc, OP_COND1, TR7_NIL, tsc->code);
-      tsc->code = TR7_CAAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAAR(tsc->code));
 
    case OP_COND1:              /* cond */
       if (is_as_true(tsc->value)) {
@@ -5599,8 +5600,7 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
             if (!TR7_IS_PAIR(TR7_CDR(x)))
                return Error_0(tsc, "syntax error in cond");
             y = list2(tsc, SYMBOL(QUOTE), tsc->value);
-            tsc->code = list2(tsc, TR7_CADR(x), y);
-            return s_goto(tsc, OP_EVAL);
+            return s_reckon(tsc, list2(tsc, TR7_CADR(x), y));
          }
          return s_goto(tsc, OP_BEGIN);
       }
@@ -5608,13 +5608,11 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (TR7_IS_NIL(x))
          return s_return_single(tsc, tsc->args);
       s_save(tsc, OP_COND1, tsc->args, x);
-      tsc->code = TR7_CAAR(x);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAAR(x));
 
    case OP_CASE0:              /* case */
       s_save(tsc, OP_CASE1, TR7_NIL, TR7_CDR(tsc->code));
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_CASE1:              /* case */
       for (x = tsc->code ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
@@ -5645,15 +5643,13 @@ case_found:
       if (!TR7_IS_PAIR(x))
          return Error_0(tsc, "syntax error in case");
       y = list2(tsc, SYMBOL(QUOTE), tsc->value);
-      tsc->code = list2(tsc, TR7_CAR(x), y);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, list2(tsc, TR7_CAR(x), y));
 
    case OP_AND:                /* and */
       if (TR7_IS_NIL(tsc->code))
          return s_return_true(tsc);
       s_save(tsc, OP_AND1, TR7_NIL, TR7_CDR(tsc->code));
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_AND1:               /* and */
       if (is_as_false(tsc->value))
@@ -5661,15 +5657,13 @@ case_found:
       if (TR7_IS_NIL(tsc->code))
          return s_return(tsc);
       s_save(tsc, OP_AND1, TR7_NIL, TR7_CDR(tsc->code));
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_OR:                 /* or */
       if (TR7_IS_NIL(tsc->code))
          return s_return_false(tsc);
       s_save(tsc, OP_OR1, TR7_NIL, TR7_CDR(tsc->code));
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_OR1:                /* or */
       if (is_as_true(tsc->value))
@@ -5677,8 +5671,7 @@ case_found:
       if (TR7_IS_NIL(tsc->code))
          return s_return(tsc);
       s_save(tsc, OP_OR1, TR7_NIL, TR7_CDR(tsc->code));
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_WHEN0:              /* when */
       if (!TR7_IS_PAIR(tsc->code))
@@ -5687,8 +5680,7 @@ case_found:
       if (TR7_IS_NIL(x))
          return Error_0(tsc, "when: without <consequent>");
       s_save(tsc, OP_WHEN1, TR7_NIL, x);
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_WHEN1:              /* when */
       if (is_as_true(tsc->value))
@@ -5702,8 +5694,7 @@ case_found:
       if (TR7_IS_NIL(x))
          return Error_0(tsc, "unless: without <consequent>");
       s_save(tsc, OP_UNLESS1, TR7_NIL, x);
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_UNLESS1:            /* unless */
       if (!is_as_true(tsc->value))
@@ -5740,9 +5731,8 @@ let_start:
       x = tsc->code;
       if (TR7_IS_PAIR(x)) {         /* continue */
          s_save(tsc, OP_LET1, tsc->args, TR7_CDR(x));
-         tsc->code = TR7_CADAR(x);
          tsc->args = TR7_NIL;
-         return s_goto(tsc, OP_EVAL);
+         return s_reckon(tsc, TR7_CADAR(x));
       }
       /* return the lst of computed values */
       y = reverse_in_place(TR7_NIL, tsc->args);
@@ -5798,17 +5788,15 @@ let_start:
          tsc->envir = z;
          predeclare_binding_rec(tsc, y, z);
       }
-      tsc->code = TR7_CADAR(y);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CADAR(y));
 
    case OP_LET1AST:            /* let* (calculate parameters) */
       bind_letitem(tsc, TR7_CAR(tsc->code), tsc->value);
       tsc->code = TR7_CDR(tsc->code);
       if (TR7_IS_PAIR(tsc->code)) {  /* continue */
          s_save(tsc, OP_LET1AST, tsc->args, tsc->code);
-         tsc->code = TR7_CADAR(tsc->code);
          tsc->args = TR7_NIL;
-         return s_goto(tsc, OP_EVAL);
+         return s_reckon(tsc, TR7_CADAR(tsc->code));
       }
       tsc->code = tsc->args;
       tsc->args = TR7_NIL;
@@ -5819,8 +5807,7 @@ let_start:
          return s_return(tsc);
       if (!TR7_IS_NIL(TR7_CDR(tsc->code)))
          s_save(tsc, OP_BEGIN, TR7_NIL, TR7_CDR(tsc->code));
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_MKPARAM: /* make-parameter */
       x = tsc->args;
@@ -5861,7 +5848,7 @@ next_parameterize:
       if (!TR7_IS_PAIR(y))
          return Error_0(tsc, "parametrerize expect list");
 
-      tsc->code = TR7_CAR(y);
+      z = TR7_CAR(y);
       y = TR7_CDR(y);
       if (!TR7_IS_PAIR(y))
          return Error_0(tsc, "parametrerize expect value");
@@ -5869,7 +5856,7 @@ next_parameterize:
          return Error_0(tsc, "parametrerize extra argument");
 
       s_save(tsc, OP_PARAM1, tsc->args, zz);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, z);
 
    case OP_PARAM1:
       x = tsc->value;
@@ -5910,8 +5897,7 @@ next_parameterize:
          || !TR7_IS_PAIR(TR7_CDAR(x)))
          return Error_1(tsc, "invalid guard:", x);
       s_guard(tsc, TR7_CAR(x));
-      tsc->code = TR7_CADR(x);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CADR(x));
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -6030,18 +6016,18 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (!TR7_IS_PAIR(x))
          return Error_0(tsc, "no val");
       if (!TR7_IS_PAIR(y))
-         tsc->code = TR7_CAR(x);
+         zz = TR7_CAR(x);
       else {
          z = TR7_CDR(y);
          if (!is_formals_spec_ok(z))
             return Error_0(tsc, "invalid def");
-         tsc->code = cons3(tsc, SYMBOL(LAMBDA), z, x);
+         zz = cons3(tsc, SYMBOL(LAMBDA), z, x);
          y = TR7_CAR(y);
       }
       if (!TR7_IS_SYMBOL(y))
          return Error_0(tsc, "variable is not a symbol");
       s_save(tsc, OP_DEF1, TR7_NIL, y);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, zz);
 
    case OP_DEF1:               /* define */
       new_slot_in_env(tsc, tsc->code, tsc->value);
@@ -6057,9 +6043,8 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
          return Error_0(tsc, "invalid def");
       if (!TR7_IS_PAIR(x))
          return Error_0(tsc, "no val");
-      tsc->code = TR7_CAR(x);
       s_save(tsc, OP_DEFVAL1, y, TR7_NIL);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(x));
 
    case OP_DEFVAL1:            /* define-values */
       bind_list(tsc, tsc->args, tsc->value);
@@ -7988,8 +7973,7 @@ static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (op != OP_RAISECON)
          s_save(tsc, OP_RERAISE, TR7_NIL, TR7_NIL);
       s_save(tsc, OP_COND1, tsc->value, x);
-      tsc->code = TR7_CAAR(x);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAAR(x));
 
    case OP_ERROR:              /* error */
       /* TODO: implement raise error-object */
@@ -8011,7 +7995,7 @@ static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       putstr(tsc, "\n");
       tsc->outport = x;
-      return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN EVAL!!!!*/
+      return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN RECKON!!!!*/
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -8023,11 +8007,10 @@ static int opexe_eval(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
 
-   case OP_PEVAL:              /* eval */
+   case OP_EVAL:              /* eval */
       if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
          tsc->envir = TR7_CADR(tsc->args);
-      tsc->code = TR7_CAR(tsc->args);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->args));
 
    case OP_INT_ENV:            /* interaction-environment */
       return s_return_single(tsc, tsc->global_env);
@@ -8917,10 +8900,10 @@ static int op_show_prompt(tr7_scheme_t tsc, enum scheme_opcodes op)
    return exe_show(tsc, LOADF_SHOW_PROMPT);
 }
 
-/* operation 'tr7-show-eval */
-static int op_show_eval(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* operation 'tr7-show-reckon */
+static int op_show_reckon(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return exe_show(tsc, LOADF_SHOW_EVAL);
+   return exe_show(tsc, LOADF_SHOW_RECKON);
 }
 
 /* operation 'tr7-show-result */
@@ -8982,13 +8965,13 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_goto(tsc, OP_READ_INTERNAL);
 
    case OP_T1LVL:              /* top level */
-      tsc->code = tsc->value;
+      x = tsc->value;
       tsc->inport = tsc->save_inport;
-      if (tsc->loadflags & LOADF_SHOW_EVAL) {
-         print_item(tsc, tsc->code);
+      if (tsc->loadflags & LOADF_SHOW_RECKON) {
+         print_item(tsc, x);
          putstr(tsc, "\n");
       }
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, x);
 
    case OP_READ_INTERNAL:      /* internal read */
       tsc->tok = token(tsc);
@@ -9009,7 +8992,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       return s_return(tsc);
 
-   case OP_EVAL:               /* main part of evaluation */
+   case OP_RECKON:               /* main part of evaluation */
 #if USE_TRACING
       if (tsc->tracing) {
          putstr(tsc, "\nEval: ");
@@ -9031,8 +9014,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = TR7_CAR(x);
       if (!(TR7_IS_SYMBOL(x) && environment_get(tsc->envir, x, &y))) {
          s_save(tsc, OP_E0ARGS, TR7_NIL, tsc->code);
-         tsc->code = x;
-         return s_goto(tsc, OP_EVAL);
+         return s_reckon(tsc, x);
       }
       tsc->value = y;
       tsc->args = TR7_NIL;
@@ -9049,8 +9031,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          y = eval_transform(tsc, x, tsc->code);
          if (TR7_IS_NIL(y))
             return Error_1(tsc, "unmatched syntax:", tsc->code);
-         tsc->code = y;
-         return s_goto(tsc, OP_EVAL);
+         return s_reckon(tsc, y);
       }
       if (TR7_IS_MACRO(x)) {        /* macro expansion */
          s_save(tsc, OP_DOMACRO, TR7_NIL, TR7_NIL);
@@ -9064,14 +9045,13 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->args = tr7_cons(tsc, tsc->value, tsc->args);
       if (TR7_IS_PAIR(tsc->code)) {  /* continue */
          s_save(tsc, OP_E1ARGS, tsc->args, TR7_CDR(tsc->code));
-         tsc->code = TR7_CAR(tsc->code);
          tsc->args = TR7_NIL;
-         return s_goto(tsc, OP_EVAL);
+         return s_reckon(tsc, TR7_CAR(tsc->code));
       }
       else if (!TR7_IS_NIL(tsc->code)) {
          s_save(tsc, OP_E2ARGS, tsc->args, TR7_CDR(tsc->code));
          tsc->args = TR7_NIL;
-         return s_goto(tsc, OP_EVAL);
+         return s_goto(tsc, OP_RECKON);
       }
       tsc->value = TR7_NIL;
       /* fallthrough */
@@ -9150,8 +9130,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       return Error_0(tsc, "illegal function");
 
    case OP_DOMACRO:            /* do macro */
-      tsc->code = tsc->value;
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, tsc->value);
 
    case OP_MKCLOSURE:          /* make-closure */
       x = TR7_CAR(tsc->args);
@@ -9172,8 +9151,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_C0STREAM:           /* cons-stream */
       s_save(tsc, OP_C1STREAM, TR7_NIL, TR7_CDR(tsc->code));
-      tsc->code = TR7_CAR(tsc->code);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_C1STREAM:           /* cons-stream */
       x = mk_promise(tsc, 0, tsc->code, tsc->envir);
@@ -9182,15 +9160,15 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_MACRO0:             /* macro */
       x = TR7_CAR(tsc->code);
       if (!TR7_IS_PAIR(x))
-         tsc->code = TR7_CADR(tsc->code);
+         y = TR7_CADR(tsc->code);
       else {
-         tsc->code = cons3(tsc, SYMBOL(LAMBDA), TR7_CDR(x), TR7_CDR(tsc->code));
+         y = cons3(tsc, SYMBOL(LAMBDA), TR7_CDR(x), TR7_CDR(tsc->code));
          x = TR7_CAR(x);
       }
       if (!TR7_IS_SYMBOL(x))
          return Error_0(tsc, "variable is not a symbol");
       s_save(tsc, OP_MACRO1, TR7_NIL, x);
-      return s_goto(tsc, OP_EVAL);
+      return s_reckon(tsc, y);
 
    case OP_MACRO1:             /* macro */
       x = mk_macro(tsc, tsc->value);
@@ -9392,8 +9370,7 @@ lparen:
       case TOK_SHARP:
          if (!environment_get(tsc->envir, SYMBOL(SHARP_HOOK), &x))
             return Error_0(tsc, "undefined sharp expression");
-         tsc->code = tr7_cons(tsc, x, TR7_NIL);
-         return s_goto(tsc, OP_EVAL);
+         return s_reckon(tsc, tr7_cons(tsc, x, TR7_NIL));
 
       case TOK_SHARP_CONST:
          x = read_sharp_const(tsc);
@@ -10000,7 +9977,7 @@ tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj)
    tsc->args = TR7_NIL;
    tsc->code = obj;
    tsc->retcode = 0;
-   Eval_Cycle(tsc, OP_EVAL);
+   Eval_Cycle(tsc, OP_RECKON);
    tsc->loadflags = old_loadflags;
    restore_from_C_call(tsc);
    return tsc->value;
@@ -10501,7 +10478,7 @@ int main(int argc, char **argv)
 
 /*================= opexe eval ====================*/
 /*   _PROC___(opexe_eval, "environment", 0, INF_ARG, TST_NONE, ENV) */
-   _PROC___(opexe_eval, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, PEVAL)
+   _PROC___(opexe_eval, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, EVAL)
 /*   _PROC___(opexe_eval, "scheme-report-environment", 1, 1, TST_NATURAL, SCH_ENV) */
 /*   _PROC___(opexe_eval, "null-environment", 1, 1, TST_NATURAL, NUL_ENV) */
    _PROC___(opexe_eval, "interaction-environment", 0, 0, 0, INT_ENV)
@@ -10606,7 +10583,7 @@ int main(int argc, char **argv)
    _PROC___(op_gc, "tr7-gc", 0, 0, 0, GC)
    _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, TST_NONE, GCVERB)
    _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, TST_NONE, SHOW_PROMPT)
-   _PROC___(op_show_eval, "tr7-show-eval", 0, 1, TST_NONE, SHOW_EVAL)
+   _PROC___(op_show_reckon, "tr7-show-reckon", 0, 1, TST_NONE, SHOW_RECKON)
    _PROC___(op_show_result, "tr7-show-result", 0, 1, TST_NONE, SHOW_RESULT)
    _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TST_ENVIRONMENT, ENVIRONMENT_LIST)
 
@@ -10615,7 +10592,7 @@ int main(int argc, char **argv)
    ___OPER_(opexe_0, 0, 0, 0, 0, T1LVL)
    ___OPER_(opexe_0, 0, 0, 0, 0, READ_INTERNAL)
    ___OPER_(opexe_0, 0, 0, 0, 0, VALUEPRINT)
-   ___OPER_(opexe_0, 0, 0, 0, 0, EVAL)
+   ___OPER_(opexe_0, 0, 0, 0, 0, RECKON)
    ___OPER_(opexe_0, 0, 0, 0, 0, E0ARGS)
    ___OPER_(opexe_0, 0, 0, 0, 0, E1ARGS)
    ___OPER_(opexe_0, 0, 0, 0, 0, E2ARGS)
