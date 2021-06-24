@@ -10108,9 +10108,9 @@ int main(int argc, char **argv)
    _SYMBOL_("library", LIBRARY)
    _SYMBOL_("export", EXPORT)
    _SYMBOL_("include-library-declarations", INCLUDE_LIDCL)
-   _SYMBOL_("compile-hook", COMPILE_HOOK)
-   _SYMBOL_("sharp-hook", SHARP_HOOK)
-   _SYMBOL_("error-hook", ERROR_HOOK)
+   _SYMBOL_("*compile-hook*", COMPILE_HOOK)
+   _SYMBOL_("*sharp-hook*", SHARP_HOOK)
+   _SYMBOL_("*error-hook*", ERROR_HOOK)
 
 /*================= opexe primitive (4.1) ====================*/
    _SYNTAX_(opexe_primitive, "quote", 0, 0, 0, QUOTE)
