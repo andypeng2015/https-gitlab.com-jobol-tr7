@@ -5394,6 +5394,13 @@ static int s_goto(tr7_scheme_t tsc, int op)
    return Cycle_Goto;
 }
 
+static int s_exec(tr7_scheme_t tsc, tr7_t code, tr7_t args)
+{
+   tsc->code = code;
+   tsc->args = args;
+   return s_goto(tsc, OP_EXEC);
+}
+
 /* exit the current frame */
 static int s_return(tr7_scheme_t tsc)
 {
@@ -5523,9 +5530,7 @@ static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
          set tsc->value fall thru */
       if (environment_get(tsc->envir, SYMBOL(COMPILE_HOOK), &x)) {
          s_save(tsc, OP_LAMBDA1, tsc->args, tsc->code);
-         tsc->args = tr7_cons(tsc, tsc->code, TR7_NIL);
-         tsc->code = x;
-         return s_goto(tsc, OP_APPLY);
+         return s_exec(tsc, x, tr7_cons(tsc, tsc->code, TR7_NIL));
       }
       tsc->value = tsc->code;
       /* fall through */
@@ -5832,9 +5837,7 @@ let_start:
          return Error_0(tsc, "make-parameter invalid converter");
       x = mk_parameter(tsc, TR7_NIL, zz);
       s_save(tsc, OP_MKPARAMCVT, x, TR7_NIL);
-      tsc->code = zz;
-      tsc->args = tr7_cons(tsc, z, TR7_NIL);
-      return s_goto(tsc,OP_APPLY);
+      return s_exec(tsc, zz, tr7_cons(tsc, z, TR7_NIL));
 
    case OP_MKPARAMCVT:
       TR7_TO_PARAMETER(tsc->args)->value = tsc->value;
@@ -6705,9 +6708,7 @@ static int member_test(tr7_scheme_t tsc)
    pairs[1]->car = TR7_FROM_INT(idx);
    pairs[5]->car = TR7_CAR(list);
    s_save(tsc, OP_MEMBER_THEN, tsc->args, TR7_NIL);
-   tsc->code = pairs[3]->car;
-   tsc->args = pairs[3]->cdr;
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, pairs[3]->car, pairs[3]->cdr);
 }
 
 /* implement 'member' */
@@ -6780,9 +6781,7 @@ static int assoc_test(tr7_scheme_t tsc)
          pairs[2]->car = slow;
          pairs[5]->car = TR7_CAR(head);
          s_save(tsc, OP_ASSOC_THEN, tsc->args, TR7_NIL);
-         tsc->code = pairs[3]->car;
-         tsc->args = pairs[3]->cdr;
-         return s_goto(tsc, OP_APPLY);
+         return s_exec(tsc, pairs[3]->car, pairs[3]->cdr);
       }
    }
    return s_return_false(tsc);
@@ -7684,17 +7683,13 @@ static int op_procedure_p(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'apply' */
 static int op_apply(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tsc->code = TR7_CAR(tsc->args);
-   tsc->args = list_star(tsc, TR7_CDR(tsc->args));
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, TR7_CAR(tsc->args), list_star(tsc, TR7_CDR(tsc->args)));
 }
 
 /* implement 'call-with-current-continuation' */
 static int op_callcc(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tsc->code = TR7_CAR(tsc->args);
-   tsc->args = tr7_cons(tsc, mk_continuation(tsc, tsc->dump), TR7_NIL);
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, TR7_CAR(tsc->args), tr7_cons(tsc, mk_continuation(tsc, tsc->dump), TR7_NIL));
 }
 
 /* implement 'values' */
@@ -7707,56 +7702,15 @@ static int op_values(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int op_callvals(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    s_save(tsc, OP_CALLVALS_THEN, TR7_CADR(tsc->args), TR7_NIL);
-   tsc->code = TR7_CAR(tsc->args);
-   tsc->args = TR7_NIL;
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, TR7_CAR(tsc->args), TR7_NIL);
 }
 
 /* implement 'call-with-values' (then) */
 static int op_callvals_then(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tsc->code = tsc->args;
-   tsc->args = tsc->isvalues ? tsc->value : list1(tsc, tsc->value);
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, tsc->args, tsc->isvalues ? tsc->value : list1(tsc, tsc->value));
 }
-#if 0
-static int opexe_control(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   switch (op) {
 
-   case OP_PROCP:              /* procedure? */
-      return s_retbool(tsc, tr7_is_proc(TR7_CAR(tsc->args)));
-
-   case OP_PAPPLY:             /* apply */
-      tsc->code = TR7_CAR(tsc->args);
-      tsc->args = list_star(tsc, TR7_CDR(tsc->args));
-      return s_goto(tsc, OP_APPLY);
-
-   case OP_CALL_WITH_CURCONT: /* call-with-current-continuation */
-      tsc->code = TR7_CAR(tsc->args);
-      tsc->args = tr7_cons(tsc, mk_continuation(tsc, tsc->dump), TR7_NIL);
-      return s_goto(tsc, OP_APPLY);
-
-   case OP_VALUES:     /* values */
-      return s_return_values(tsc, tsc->args);
-
-   case OP_CALLVALS0:  /* call-with-values */
-      s_save(tsc, OP_CALLVALS1, TR7_CADR(tsc->args), TR7_NIL);
-      tsc->code = TR7_CAR(tsc->args);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_APPLY);
-
-   case OP_CALLVALS1:
-      tsc->code = tsc->args;
-      tsc->args = tsc->isvalues ? tsc->value : list1(tsc, tsc->value);
-      return s_goto(tsc, OP_APPLY);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-#endif
 /* implementation of 'map' */
 static int map_aux(tr7_scheme_t tsc, tr7_t it)
 {
@@ -7769,9 +7723,7 @@ static int map_aux(tr7_scheme_t tsc, tr7_t it)
       list = tr7_cons(tsc, TR7_CAR(x), list);
    }
    s_save(tsc, OP_MAP_THEN, tsc->args, TR7_NIL);
-   tsc->code = it;
-   tsc->args = list;
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, it, list);
 }
 
 static int op_map(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -7779,11 +7731,8 @@ static int op_map(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
-   if (TR7_IS_NIL(args)) {
-      tsc->code = TR7_CAR(args);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_APPLY);
-   }
+   if (TR7_IS_NIL(args))
+      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
@@ -7812,9 +7761,7 @@ static int strmap_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
       list = tr7_cons(tsc, TR7_FROM_CHAR(strvalue(str)[idx]), list);
    }
    s_save(tsc, OP_STRMAP_THEN, tsc->args, TR7_NIL);
-   tsc->code = it;
-   tsc->args = list;
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, it, list);
 }
 
 static int op_strmap(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -7823,11 +7770,8 @@ static int op_strmap(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x, str, ml, args = tsc->args;
    ml = TR7_CAR(args);
    args = TR7_CDR(args);
-   if (TR7_IS_NIL(args)) {
-      tsc->code = TR7_CAR(args);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_APPLY);
-   }
+   if (TR7_IS_NIL(args))
+      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
    minlen = -1;
    do {
       x = TR7_CAR(args);
@@ -7870,9 +7814,7 @@ static int vecmap_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
       list = tr7_cons(tsc, vector_elem(vec, idx), list);
    }
    s_save(tsc, OP_VECMAP_THEN, tsc->args, TR7_NIL);
-   tsc->code = it;
-   tsc->args = list;
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, it, list);
 }
 
 static int op_vecmap(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -7881,11 +7823,8 @@ static int op_vecmap(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x, vec, args = tsc->args;
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
-   if (TR7_IS_NIL(args)) {
-      tsc->code = TR7_CAR(args);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_APPLY);
-   }
+   if (TR7_IS_NIL(args))
+      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
    minlen = -1;
    do {
       x = TR7_CAR(args);
@@ -7926,9 +7865,7 @@ static int op_foreach_then(tr7_scheme_t tsc, enum scheme_opcodes op)
       list = tr7_cons(tsc, TR7_CAR(x), list);
    }
    s_save(tsc, OP_FOREACH_THEN, tsc->args, TR7_NIL);
-   tsc->code = it;
-   tsc->args = list;
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, it, list);
 }
 
 static int op_foreach(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -7936,11 +7873,8 @@ static int op_foreach(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
-   if (TR7_IS_NIL(args)) {
-      tsc->code = TR7_CAR(args);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_APPLY);
-   }
+   if (TR7_IS_NIL(args))
+      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
@@ -7961,9 +7895,7 @@ static int strforeach_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
       list = tr7_cons(tsc, TR7_FROM_CHAR(strvalue(str)[idx]), list);
    }
    s_save(tsc, OP_STRFOREACH_THEN, tsc->args, TR7_NIL);
-   tsc->code = it;
-   tsc->args = list;
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, it, list);
 }
 
 static int op_strforeach(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -7971,11 +7903,8 @@ static int op_strforeach(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
-   if (TR7_IS_NIL(args)) {
-      tsc->code = TR7_CAR(args);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_APPLY);
-   }
+   if (TR7_IS_NIL(args))
+      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
@@ -8005,9 +7934,7 @@ static int vecforeach_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
       list = tr7_cons(tsc, vector_elem(vec, idx), list);
    }
    s_save(tsc, OP_VECFOREACH_THEN, tsc->args, TR7_NIL);
-   tsc->code = it;
-   tsc->args = list;
-   return s_goto(tsc, OP_APPLY);
+   return s_exec(tsc, it, list);
 }
 
 static int op_vecforeach(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -8015,11 +7942,8 @@ static int op_vecforeach(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
-   if (TR7_IS_NIL(args)) {
-      tsc->code = TR7_CAR(args);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_APPLY);
-   }
+   if (TR7_IS_NIL(args))
+      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
@@ -8116,13 +8040,14 @@ static int opexe_eval(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
+   tr7_t x;
+
    switch (op) {
 
    case OP_CALLWPORT:          /* call-with-port */
-      tsc->code = TR7_CADR(tsc->args);
-      TR7_CDR(tsc->args) = TR7_NIL;
-      s_save(tsc, OP_CLOSE_PORT, tsc->args, TR7_NIL);
-      return s_goto(tsc, OP_APPLY);
+      x = tr7_cons(tsc, TR7_CAR(tsc->args), TR7_NIL);
+      s_save(tsc, OP_CLOSE_PORT, x, TR7_NIL);
+      return s_exec(tsc, TR7_CADR(tsc->args), x);
 
    case OP_INPORTP:            /* input-port? */
       return s_retbool(tsc, tr7_is_inport(TR7_CAR(tsc->args)));
@@ -9129,9 +9054,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       if (TR7_IS_MACRO(x)) {        /* macro expansion */
          s_save(tsc, OP_DOMACRO, TR7_NIL, TR7_NIL);
-         tsc->args = tr7_cons(tsc, tsc->code, TR7_NIL);
-         tsc->code = x;
-         return s_goto(tsc, OP_APPLY);
+         return s_exec(tsc, x, tr7_cons(tsc, tsc->code, TR7_NIL));
       }
       tsc->code = TR7_CDR(tsc->code);
       /* fallthrough */
@@ -9160,7 +9083,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->args = TR7_CDR(x);
       /* fallthrough */
 
-   case OP_APPLY:              /* apply 'code' to 'args' */
+   case OP_EXEC:              /* exec 'code' with 'args' */
 #if USE_TRACING
       if (tsc->tracing) {
          tsc->print_flag = 1;
@@ -9222,8 +9145,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
             return s_return_single(tsc, TR7_CAR(x));
          }
          s_save(tsc, OP_PARAMCVT, tsc->code, TR7_NIL);
-         tsc->code = zz;
-         return s_goto(tsc,OP_APPLY);
+         return s_exec(tsc, zz, tsc->args);
       }
       return Error_0(tsc, "illegal function");
 
@@ -10064,7 +9986,7 @@ tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args)
    tsc->args = args;
    tsc->code = func;
    tsc->retcode = 0;
-   Eval_Cycle(tsc, OP_APPLY);
+   Eval_Cycle(tsc, OP_EXEC);
    tsc->loadflags = old_loadflags;
    restore_from_C_call(tsc);
    return tsc->value;
@@ -10697,7 +10619,7 @@ int main(int argc, char **argv)
    ___OPER_(opexe_0, 0, 0, 0, 0, E0ARGS)
    ___OPER_(opexe_0, 0, 0, 0, 0, E1ARGS)
    ___OPER_(opexe_0, 0, 0, 0, 0, E2ARGS)
-   ___OPER_(opexe_0, 0, 0, 0, 0, APPLY)
+   ___OPER_(opexe_0, 0, 0, 0, 0, EXEC)
    ___OPER_(opexe_0, 0, 0, 0, 0, DOMACRO)
    _PROC___(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, MKCLOSURE)
    _PROC___(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, DEFP)
