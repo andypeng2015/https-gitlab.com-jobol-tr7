@@ -248,7 +248,6 @@ struct tr7_scheme {
    tr7_t value;              /* returned value(s) */
 
 /* hot items */
-   tr7_t dumpsave;           /* save of stack register */
    tr7_t oblist;             /* tr7_t to symbol table */
 
    int segment_count;
@@ -3484,7 +3483,6 @@ static void gc(tr7_scheme_t tsc)
    mark(tsc, tsc->args);
    mark(tsc, tsc->envir);
    mark(tsc, tsc->code);
-   tsc->dumpsave = TR7_NIL;
    mark(tsc, tsc->dump);
    mark(tsc, tsc->value);
    mark(tsc, tsc->features);
@@ -5431,10 +5429,6 @@ static int s_return(tr7_scheme_t tsc)
          tsc->code = s->code;
          tsc->dump = s->dump;
 
-         /* save the stack for fast reuse */
-         s->dump = tsc->dumpsave;
-         tsc->dumpsave = d;
-
          return Cycle_Return;         /* should not stop */
       }
    }
@@ -5489,30 +5483,28 @@ static int s_return_values(tr7_scheme_t tsc, tr7_t a)
    return s_return_something(tsc, a, 1);
 }
 
-static void s_push(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env)
+static tr7_t mk_stack(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env, tr7_t dump)
 {
    tr7_stack_t s;
    tr7_t d;
 
-   d = tsc->dumpsave;
-   if (!TR7_IS_NIL(d)) {
-      s = TR7_TO_STACK(d);
-      tsc->dumpsave = s->dump;
+   s = GET_CELLS(tsc, s, 0);
+   if (s == NULL) {
+      fprintf(stderr, "stack overflow!\n");
+      exit(1); /* TODO: quiece gently */
    }
-   else {
-      s = GET_CELLS(tsc, s, 0);
-      if (s == NULL) {
-         fprintf(stderr, "stack overflow!\n");
-         exit(1); /* TODO: quiece gently */
-      }
-      d = TR7_FROM_STACK(s);
-   }
+   d = TR7_FROM_STACK(s);
    s->head = TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK);
-   s->dump = tsc->dump;
+   s->dump = dump;
    s->args = args;
    s->code = code;
    s->env = env;
-   tsc->dump = d;
+   return d;
+}
+
+static void s_push(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env)
+{
+   tsc->dump = mk_stack(tsc, op, args, code, env, tsc->dump);
 }
 
 static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t code)
@@ -8951,7 +8943,6 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (tsc->loadflags & LOADF_SHOW_PROMPT) {
          tsc->envir = tsc->global_env;
          tsc->dump = TR7_NIL;
-         tsc->dumpsave = TR7_NIL;
          putstr(tsc, prompt);
       }
 
@@ -9746,7 +9737,6 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->recent_count = 0;
    tsc->gc_verbose = 0;
    tsc->dump = TR7_NIL;
-   tsc->dumpsave = TR7_NIL;
    tsc->code = TR7_NIL;
    tsc->tracing = 0;
 
@@ -9778,7 +9768,6 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->types = TR7_NIL;
    tsc->libraries = TR7_NIL;
    tsc->dump = TR7_NIL;
-   tsc->dumpsave = TR7_NIL;
    tsc->envir = TR7_NIL;
    tsc->code = TR7_NIL;
    tsc->args = TR7_NIL;
