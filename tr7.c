@@ -1773,6 +1773,20 @@ int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[])
    return i;
 }
 
+/*Get 'count' cars of the 'list' in 'cars_cdr', put cdr after return the found count of cars */
+int tr7_get_list_cars_cdr(tr7_t list, int count, tr7_t cars_cdr[])
+{
+   tr7_pair_t p;
+   int i = 0;
+   while (i < count && TR7_IS_PAIR(list)) {
+      p = TR7_TO_PAIR(list);
+      cars_cdr[i++] = p->car;
+      list = p->cdr;
+   }
+   cars_cdr[i] = list;
+   return i;
+}
+
 /* reverse list --- in-place */
 static tr7_t reverse_in_place(tr7_t tail, tr7_t list)
 {
