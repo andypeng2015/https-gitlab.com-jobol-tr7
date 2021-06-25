@@ -5277,66 +5277,7 @@ static int get_libname(tr7_t libname, char buffer[], int size)
    return pos;
 }
 
-/* ========== Evaluation Cycle: handling exceptions ========== */
-
-#define guard_code(g) (TR7_TO_GUARD(g)->code)
-#define guard_env(g)  (TR7_TO_GUARD(g)->env)
-
-static tr7_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
-{
-   tr7_cell_t x;
-
-   /* skip stack until guard */
-   while (!TR7_IS_NIL(dump)) {
-
-      x = TR7_TO_CELL(dump);
-      if (TR7_CELL_IS_STACK(x)) {
-         dump = TR7_CELL_TO_STACK(x)->dump;
-      }
-      else if (TR7_IS_NIL(TR7_CELL_TO_GUARD(x)->code)) {
-         /* re-guard */
-         dump = TR7_CELL_TO_GUARD(x)->env;
-      }
-      else {
-         return dump;
-      }
-   }
-   return TR7_NIL;
-}
-
-static void s_guard(tr7_scheme_t tsc, tr7_t code)
-{
-   tr7_guard_t g = GET_CELLS(tsc, g, 0);
-   g->head = TR7_HEAD_KIND_GUARD;
-   g->dump = tsc->dump;
-   g->code = code;
-   g->env = tsc->envir;
-   tsc->dump = TR7_FROM_GUARD(g);
-}
-
-static void s_reguard(tr7_scheme_t tsc, tr7_t guard)
-{
-   tr7_t re;
-   tr7_guard_t y, g = GET_CELLS(tsc, g, 0);
-
-   g->head = TR7_HEAD_KIND_GUARD;
-
-   /* what was the guard of previous */
-   y = TR7_TO_GUARD(guard);
-   re = s_get_guard(tsc, y->dump);
-
-   g->dump = tsc->dump;
-   g->code = TR7_NIL;
-   if (TR7_IS_NIL(re)) {
-      g->env = TR7_NIL;
-   }
-   else {
-      g->env = TR7_TO_GUARD(re)->dump;
-   }
-   tsc->dump = TR7_FROM_GUARD(g);
-}
-
-/* ========== Evaluation Cycle: handling errors ========== */
+/* ========== Evaluation Cycle ========== */
 
 enum {
    Cycle_Goto,
@@ -5344,59 +5285,6 @@ enum {
    Cycle_Error,
    Cycle_Exit
 };
-
-static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
-{
-   const char *str = s;
-   tr7_t x, t;
-#if USE_ERROR_HOOK
-   tr7_t y;
-#endif
-
-#if SHOW_ERROR_LINE
-   char sbuf[STRBUFFSIZE];
-
-   /* make sure error is not in REPL */
-   if (tsc->loadpt != NULL) {
-      int ln = tsc->loadpt->curr_line;
-      const char *fname = tsc->loadpt->kind & port_file ? tsc->loadpt->rep.stdio.filename : NULL;
-
-      if (fname) {
-         snprintf(sbuf, STRBUFFSIZE, "(%s : %i) %s", fname, ln, s);
-         str = (const char *) sbuf;
-      }
-   }
-#endif
-   t = mk_string(tsc, str);
-
-#if USE_ERROR_HOOK
-   if (environment_get(tsc->envir, SYMBOL(ERROR_HOOK), &x)) {
-      y = TR7_NIL;
-      if (!TR7_IS_NIL(a)) {
-         y = tr7_cons(tsc, list2(tsc, SYMBOL(QUOTE), a), y);
-      }
-      tsc->code = cons3(tsc, x, t, y);
-      tsc->op = (int) OP_RECKON;
-      return Cycle_Error;
-   }
-#endif
-
-   x = TR7_NIL;
-   if (!TR7_IS_NIL(a)) {
-      x = tr7_cons(tsc, a, x);
-   }
-   tsc->args = tr7_cons(tsc, t, x);
-   tsc->op = (int) OP_ERROR;
-   return Cycle_Error;
-}
-
-static int Error_0(tr7_scheme_t tsc, const char *s)
-{
-   return Error_1(tsc, s, TR7_NIL);
-}
-
-#define Error_unavailable_feature(tsc, feat) Error_0(tsc, "unavailable feature (" feat "=0)")
-#define Error_not_yet_implemented(tsc) Error_0(tsc, "not yet implemented")
 
 /* ========== Evaluation Cycle: handling stack ========== */
 
@@ -5499,21 +5387,17 @@ static int s_return_values(tr7_scheme_t tsc, tr7_t a)
 
 static tr7_t mk_stack(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env, tr7_t dump)
 {
-   tr7_stack_t s;
-   tr7_t d;
-
-   s = GET_CELLS(tsc, s, 0);
+   tr7_stack_t s = GET_CELLS(tsc, s, 0);
    if (s == NULL) {
       fprintf(stderr, "stack overflow!\n");
       exit(1); /* TODO: quiece gently */
    }
-   d = TR7_FROM_STACK(s);
    s->head = TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK);
    s->dump = dump;
    s->args = args;
    s->code = code;
    s->env = env;
-   return d;
+   return TR7_FROM_STACK(s);
 }
 
 static void s_push(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t code, tr7_t env)
@@ -5525,6 +5409,120 @@ static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t c
 {
    s_push(tsc,op,args,code,tsc->envir);
 }
+
+/* ========== Evaluation Cycle: handling exceptions ========== */
+
+#define guard_code(g) (TR7_TO_GUARD(g)->code)
+#define guard_env(g)  (TR7_TO_GUARD(g)->env)
+
+static tr7_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
+{
+   tr7_cell_t x;
+
+   /* skip stack until guard */
+   while (!TR7_IS_NIL(dump)) {
+
+      x = TR7_TO_CELL(dump);
+      if (TR7_CELL_IS_STACK(x)) {
+         dump = TR7_CELL_TO_STACK(x)->dump;
+      }
+      else if (TR7_IS_NIL(TR7_CELL_TO_GUARD(x)->code)) {
+         /* re-guard */
+         dump = TR7_CELL_TO_GUARD(x)->env;
+      }
+      else {
+         return dump;
+      }
+   }
+   return TR7_NIL;
+}
+
+static void s_guard(tr7_scheme_t tsc, tr7_t code)
+{
+   tr7_guard_t g = GET_CELLS(tsc, g, 0);
+   g->head = TR7_HEAD_KIND_GUARD;
+   g->dump = tsc->dump;
+   g->code = code;
+   g->env = tsc->envir;
+   tsc->dump = TR7_FROM_GUARD(g);
+}
+
+static void s_reguard(tr7_scheme_t tsc, tr7_t guard)
+{
+   tr7_t re;
+   tr7_guard_t y, g = GET_CELLS(tsc, g, 0);
+
+   g->head = TR7_HEAD_KIND_GUARD;
+
+   /* what was the guard of previous */
+   y = TR7_TO_GUARD(guard);
+   re = s_get_guard(tsc, y->dump);
+
+   g->dump = tsc->dump;
+   g->code = TR7_NIL;
+   if (TR7_IS_NIL(re)) {
+      g->env = TR7_NIL;
+   }
+   else {
+      g->env = TR7_TO_GUARD(re)->dump;
+   }
+   tsc->dump = TR7_FROM_GUARD(g);
+}
+
+/* ========== Evaluation Cycle: handling errors ========== */
+
+static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
+{
+   const char *str = s;
+   tr7_t x, t;
+#if USE_ERROR_HOOK
+   tr7_t y;
+#endif
+
+#if SHOW_ERROR_LINE
+   char sbuf[STRBUFFSIZE];
+
+   /* make sure error is not in REPL */
+   if (tsc->loadpt != NULL) {
+      int ln = tsc->loadpt->curr_line;
+      const char *fname = tsc->loadpt->kind & port_file ? tsc->loadpt->rep.stdio.filename : NULL;
+
+      if (fname) {
+         snprintf(sbuf, STRBUFFSIZE, "(%s : %i) %s", fname, ln, s);
+         str = (const char *) sbuf;
+      }
+   }
+#endif
+   t = mk_string(tsc, str);
+
+#if USE_ERROR_HOOK
+   if (environment_get(tsc->envir, SYMBOL(ERROR_HOOK), &x)) {
+      y = TR7_NIL;
+      if (!TR7_IS_NIL(a)) {
+         y = tr7_cons(tsc, list2(tsc, SYMBOL(QUOTE), a), y);
+      }
+      tsc->code = cons3(tsc, x, t, y);
+      tsc->op = (int) OP_RECKON;
+      return Cycle_Error;
+   }
+#endif
+
+   x = TR7_NIL;
+   if (!TR7_IS_NIL(a)) {
+      x = tr7_cons(tsc, a, x);
+   }
+   tsc->args = tr7_cons(tsc, t, x);
+   tsc->op = (int) OP_ERROR;
+   return Cycle_Error;
+}
+
+static int Error_0(tr7_scheme_t tsc, const char *s)
+{
+   return Error_1(tsc, s, TR7_NIL);
+}
+
+#define Error_unavailable_feature(tsc, feat) Error_0(tsc, "unavailable feature (" feat "=0)")
+#define Error_not_yet_implemented(tsc) Error_0(tsc, "not yet implemented")
 
 /* ========== Evaluation Cycle ========== */
 
