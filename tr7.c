@@ -5307,6 +5307,12 @@ static int s_reckon(tr7_scheme_t tsc, tr7_t code)
    return s_goto(tsc, OP_RECKON);
 }
 
+static int s_begin(tr7_scheme_t tsc, tr7_t code)
+{
+   tsc->code = code;
+   return s_goto(tsc, OP_BEGIN);
+}
+
 /* exit the current frame */
 static int s_return(tr7_scheme_t tsc)
 {
@@ -5600,13 +5606,12 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
          x = tsc->code = TR7_CDAR(tsc->code);
          if (TR7_IS_NIL(x))
             return s_return(tsc);
-         if (TR7EQ(TR7_CAR(x), SYMBOL(FEED_TO))) {
-            if (!TR7_IS_PAIR(TR7_CDR(x)))
-               return Error_0(tsc, "syntax error in cond");
-            y = list2(tsc, SYMBOL(QUOTE), tsc->value);
-            return s_reckon(tsc, list2(tsc, TR7_CADR(x), y));
-         }
-         return s_goto(tsc, OP_BEGIN);
+         if (!TR7EQ(TR7_CAR(x), SYMBOL(FEED_TO)))
+            return s_begin(tsc, x);
+         if (!TR7_IS_PAIR(TR7_CDR(x)))
+            return Error_0(tsc, "syntax error in cond");
+         y = list2(tsc, SYMBOL(QUOTE), tsc->value);
+         return s_reckon(tsc, list2(tsc, TR7_CADR(x), y));
       }
       x = tsc->code = TR7_CDR(tsc->code);
       if (TR7_IS_NIL(x))
@@ -5639,10 +5644,8 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 case_found:
       x = TR7_CDR(y);
-      if (!TR7_IS_PAIR(x) || !TR7EQ(TR7_CAR(x), SYMBOL(FEED_TO))) {
-         tsc->code = x;
-         return s_goto(tsc, OP_BEGIN);
-      }
+      if (!TR7_IS_PAIR(x) || !TR7EQ(TR7_CAR(x), SYMBOL(FEED_TO)))
+         return s_begin(tsc, x);
       x = TR7_CDR(x);
       if (!TR7_IS_PAIR(x))
          return Error_0(tsc, "syntax error in case");
@@ -5688,7 +5691,7 @@ case_found:
 
    case OP_WHEN1:              /* when */
       if (is_as_true(tsc->value))
-         return s_goto(tsc, OP_BEGIN);
+         return s_begin(tsc, tsc->code);
       return s_return(tsc);
 
    case OP_UNLESS0:            /* unless */
@@ -5702,7 +5705,7 @@ case_found:
 
    case OP_UNLESS1:            /* unless */
       if (!is_as_true(tsc->value))
-         return s_goto(tsc, OP_BEGIN);
+         return s_begin(tsc, tsc->code);
       return s_return(tsc);
 
    case OP_LET0:               /* let */
@@ -5751,9 +5754,7 @@ let_start:
          x = TR7_CDR(x);
          y = TR7_CDR(y);
       }
-      tsc->code = TR7_CDR(tsc->code);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_BEGIN);
+      return s_begin(tsc, TR7_CDR(tsc->code));
 
    case OP_LET3:
       /* named let, section 4.2.4 */
@@ -5770,9 +5771,7 @@ let_start:
       z = reverse_in_place(TR7_NIL, z);
       x = mk_closure(tsc, tr7_cons(tsc, z, y), tsc->envir);
       new_slot_in_env(tsc, TR7_CAR(tsc->code), x);
-      tsc->code = y;
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_BEGIN);
+      return s_begin(tsc, y);
 
    case OP_LET0AST:            /* let* */
    case OP_LET0ASTREC:         /* letrec* */
@@ -5782,8 +5781,7 @@ let_start:
          return Error_1(tsc, "Bad syntax of binding:", tsc->code);
       if (TR7_IS_NIL(TR7_CAR(x))) {
          new_frame_in_env(tsc);
-         tsc->code = TR7_CDR(x);
-         return s_goto(tsc, OP_BEGIN);
+         return s_begin(tsc, TR7_CDR(x));
       }
       z = mk_environment(tsc, tsc->envir, 1);
       y = TR7_CAR(x);
@@ -5802,9 +5800,7 @@ let_start:
          tsc->args = TR7_NIL;
          return s_reckon(tsc, TR7_CADAR(tsc->code));
       }
-      tsc->code = tsc->args;
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_BEGIN);
+      return s_begin(tsc, tsc->args);
 
    case OP_BEGIN:              /* begin */
       if (!TR7_IS_PAIR(tsc->code))
@@ -5882,8 +5878,7 @@ next_parameterize:
          goto next_parameterize;
 
       s_save(tsc, OP_PARAM2, TR7_CAR(tsc->args), TR7_NIL);
-      tsc->code = zz;
-      return s_goto(tsc, OP_BEGIN);
+      return s_begin(tsc, zz);
 
    case OP_PARAM2:
       x = tsc->args;
@@ -5937,10 +5932,8 @@ force_now:
       else
          s_save(tsc, OP_SAVE_FORCED, TR7_NIL, x);
       tsc->envir = promise_env(x);
-      tsc->code = promise_code(x);
       new_frame_in_env(tsc);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_BEGIN);
+      return s_begin(tsc, promise_code(x));
 
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
       tr7_promise_set_value(tsc->code, tsc->value);
@@ -5995,9 +5988,7 @@ static int opexe_macro(tr7_scheme_t tsc, enum scheme_opcodes op)
          x = TR7_CDR(x);
       }
       tsc->envir = z;
-      tsc->code = y;
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_BEGIN);
+      return s_begin(tsc, y);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -8735,8 +8726,7 @@ static int op_cond_expand_then(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
       return cond_expand_do(tsc, TR7_CDR(x), OP_COND_EXPAND_THEN);
-   tsc->code = TR7_CDAR(x);
-   return s_goto(tsc, OP_BEGIN);
+   return s_begin(tsc, TR7_CDAR(x));
 }
 
 /* helper for define library exports */
@@ -8811,8 +8801,7 @@ static int op_define_library_inner(tr7_scheme_t tsc, enum scheme_opcodes op)
       /* begin */
       else if (TR7EQ(symbol, SYMBOL(BEGIN))) {
          s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
-         tsc->code = argdcl;
-         return s_goto(tsc, OP_BEGIN);
+         return s_begin(tsc, argdcl);
       }
       /* include */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE))) {
@@ -8977,9 +8966,7 @@ static int op_exec(tr7_scheme_t tsc, enum scheme_opcodes op)
       case BIND_LIST_BAD:
          return Error_1(tsc, "bad parameter list: ", x);
       }
-      tsc->code = TR7_CDR(z);
-      tsc->args = TR7_NIL;
-      return s_goto(tsc, OP_BEGIN);
+      return s_begin(tsc, TR7_CDR(z));
    }
 
    /* CONTINUATION ? */
