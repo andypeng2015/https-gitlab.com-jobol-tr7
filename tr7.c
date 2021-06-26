@@ -5307,12 +5307,6 @@ static int s_reckon(tr7_scheme_t tsc, tr7_t code)
    return s_goto(tsc, OP_RECKON);
 }
 
-static int s_begin(tr7_scheme_t tsc, tr7_t code)
-{
-   tsc->code = code;
-   return s_goto(tsc, OP_BEGIN);
-}
-
 /* exit the current frame */
 static int s_return(tr7_scheme_t tsc)
 {
@@ -5414,6 +5408,24 @@ static void s_push(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t c
 static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t code)
 {
    s_push(tsc,op,args,code,tsc->envir);
+}
+
+static int do_begin(tr7_scheme_t tsc, tr7_t code);
+static int s_begin(tr7_scheme_t tsc, tr7_t code)
+{
+   if (!TR7_IS_PAIR(code))
+      return s_return(tsc);
+   return do_begin(tsc, code);
+}
+
+/* ========== Evaluation Cycle: basics ========== */
+
+static int do_begin(tr7_scheme_t tsc, tr7_t code)
+{
+   tr7_t next = TR7_CDR(code);
+   if (!TR7_IS_NIL(next))
+      s_save(tsc, OP_BEGIN, TR7_NIL, next);
+   return s_reckon(tsc, TR7_CAR(code));
 }
 
 /* ========== Evaluation Cycle: handling exceptions ========== */
@@ -5587,6 +5599,11 @@ static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
    }
+}
+
+static int op_begin(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_begin(tsc, tsc->code);
 }
 
 static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -5801,13 +5818,6 @@ let_start:
          return s_reckon(tsc, TR7_CADAR(tsc->code));
       }
       return s_begin(tsc, tsc->args);
-
-   case OP_BEGIN:              /* begin */
-      if (!TR7_IS_PAIR(tsc->code))
-         return s_return(tsc);
-      if (!TR7_IS_NIL(TR7_CDR(tsc->code)))
-         s_save(tsc, OP_BEGIN, TR7_NIL, TR7_CDR(tsc->code));
-      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_MKPARAM: /* make-parameter */
       x = tsc->args;
@@ -10125,7 +10135,7 @@ int main(int argc, char **argv)
    _SYNTAX_(opexe_derived, "let*-values", 0, 0, 0, LET0ASTVAL)
    ___OPER_(opexe_derived, 0, 0, 0, 0, LET1AST)
 
-   _SYNTAX_(opexe_derived, "begin", 0, 0, 0, BEGIN)
+   _SYNTAX_(op_begin, "begin", 0, 0, 0, BEGIN)
 /*   _SYNTAX_(opexe_derived, "do", 0, 0, 0, DO) */
 
    _PROC___(opexe_derived, "make-parameter", 1, 2, TST_ANY, MKPARAM)
