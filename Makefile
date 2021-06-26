@@ -77,9 +77,11 @@ clean:
 	$(RM) tr7.ilk tr7.map tr7.pdb tr7.lib tr7.exp
 	$(RM) *~
 
-TAGS_SRCS = tr7.h tr7.c tr7-private.h
+TAGS_SRCS = tr7.h tr7.c
 
 tags: TAGS
+	ctags -R .
+
 TAGS: $(TAGS_SRCS)
 	etags $(TAGS_SRCS)
 
