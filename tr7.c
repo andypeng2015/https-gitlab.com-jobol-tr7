@@ -8936,9 +8936,79 @@ static int op_environment_list(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_single(tsc, s.list);
 }
 
+/* implement OP_EXEC */
+static int op_exec(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, z, zz;
+#if USE_TRACING
+   if (tsc->tracing) {
+      tsc->print_flag = 1;
+      putstr(tsc, "\nApply to: ");
+      print_item(tsc, tsc->args);
+   }
+#endif
+   /* PROCEDURE ? */
+   if (TR7_IS_OPER(tsc->code))
+      return s_goto(tsc, TR7_TO_OPER(tsc->code));
+
+   /* FOREIGN FUNCTION ? */
+   if (TR7_IS_FF(tsc->code)) {
+      /* Keep nested calls from GC'ing the arglist */
+      push_recent_alloc(tsc, tsc->args);
+      x = TR7_TO_FF(tsc->code)->ff(tsc, tsc->args);
+      return s_return_single(tsc, x);
+   }
+
+   /* CLOSURE or MACRO? */
+   if (TR7_IS_CLOSURE(tsc->code) || TR7_IS_MACRO(tsc->code)) {
+      /* make environment */
+      tsc->envir = TR7_TO_CLOSURE(tsc->code)->env;
+      new_frame_in_env(tsc);
+      z = TR7_TO_CLOSURE(tsc->code)->code;
+      x = TR7_CAR(z);
+      switch (bind_list(tsc, x, tsc->args)) {
+      case BIND_LIST_OK:
+         break;
+      case BIND_LIST_MORE:
+         /* return Error_0(tsc,"too many arguments"); */
+         break;
+      case BIND_LIST_MISS:
+         return Error_0(tsc, "not enough arguments");
+      case BIND_LIST_BAD:
+         return Error_1(tsc, "bad parameter list: ", x);
+      }
+      tsc->code = TR7_CDR(z);
+      tsc->args = TR7_NIL;
+      return s_goto(tsc, OP_BEGIN);
+   }
+
+   /* CONTINUATION ? */
+   if (TR7_IS_CONTINUATION(tsc->code)) {
+      tsc->dump = TR7_TO_CONTINUATION(tsc->code)->dump;
+      return s_return_single(tsc, !TR7_IS_NIL(tsc->args) ? TR7_CAR(tsc->args) : TR7_NIL);
+   }
+
+   /* PARAMETER ? */
+   if (TR7_IS_PARAMETER(tsc->code)) {
+      x = tsc->args;
+      if (TR7_IS_NIL(x))
+         return s_return_single(tsc, TR7_TO_PARAMETER(tsc->code)->value);
+      if (!TR7_IS_PAIR(x) || !TR7_IS_NIL(TR7_CDR(x)))
+         return Error_0(tsc, "wrong parameter argument");
+      zz = TR7_TO_PARAMETER(tsc->code)->converter;
+      if (TR7_IS_NIL(zz)) {
+         TR7_TO_PARAMETER(tsc->code)->value = TR7_CAR(x);
+         return s_return_single(tsc, TR7_CAR(x));
+      }
+      s_save(tsc, OP_PARAMCVT, tsc->code, TR7_NIL);
+      return s_exec(tsc, zz, tsc->args);
+   }
+   return Error_0(tsc, "illegal function");
+}
+
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y, z, zz;
+   tr7_t x, y;
 
    switch (op) {
    case OP_T0LVL:              /* top level */
@@ -9062,75 +9132,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    case OP_E2ARGS:             /* eval arguments, end */
       x = reverse_in_place(tsc->value, tsc->args);
-      tsc->code = TR7_CAR(x);
-      tsc->args = TR7_CDR(x);
-      /* fallthrough */
-
-   case OP_EXEC:              /* exec 'code' with 'args' */
-#if USE_TRACING
-      if (tsc->tracing) {
-         tsc->print_flag = 1;
-         putstr(tsc, "\nApply to: ");
-         print_item(tsc, tsc->args);
-      }
-#endif
-      /* PROCEDURE ? */
-      if (TR7_IS_OPER(tsc->code))
-         return s_goto(tsc, TR7_TO_OPER(tsc->code));
-
-      /* FOREIGN FUNCTION ? */
-      if (TR7_IS_FF(tsc->code)) {
-         /* Keep nested calls from GC'ing the arglist */
-         push_recent_alloc(tsc, tsc->args);
-         x = TR7_TO_FF(tsc->code)->ff(tsc, tsc->args);
-         return s_return_single(tsc, x);
-      }
-
-      /* CLOSURE or MACRO? */
-      if (TR7_IS_CLOSURE(tsc->code) || TR7_IS_MACRO(tsc->code)) {
-         /* make environment */
-         tsc->envir = TR7_TO_CLOSURE(tsc->code)->env;
-         new_frame_in_env(tsc);
-         z = TR7_TO_CLOSURE(tsc->code)->code;
-         x = TR7_CAR(z);
-         switch (bind_list(tsc, x, tsc->args)) {
-         case BIND_LIST_OK:
-            break;
-         case BIND_LIST_MORE:
-            /* return Error_0(tsc,"too many arguments"); */
-            break;
-         case BIND_LIST_MISS:
-            return Error_0(tsc, "not enough arguments");
-         case BIND_LIST_BAD:
-            return Error_1(tsc, "bad parameter list: ", x);
-         }
-         tsc->code = TR7_CDR(z);
-         tsc->args = TR7_NIL;
-         return s_goto(tsc, OP_BEGIN);
-      }
-
-      /* CONTINUATION ? */
-      if (TR7_IS_CONTINUATION(tsc->code)) {
-         tsc->dump = TR7_TO_CONTINUATION(tsc->code)->dump;
-         return s_return_single(tsc, !TR7_IS_NIL(tsc->args) ? TR7_CAR(tsc->args) : TR7_NIL);
-      }
-
-      /* PARAMETER ? */
-      if (TR7_IS_PARAMETER(tsc->code)) {
-         x = tsc->args;
-         if (TR7_IS_NIL(x))
-            return s_return_single(tsc, TR7_TO_PARAMETER(tsc->code)->value);
-         if (!TR7_IS_PAIR(x) || !TR7_IS_NIL(TR7_CDR(x)))
-            return Error_0(tsc, "wrong parameter argument");
-         zz = TR7_TO_PARAMETER(tsc->code)->converter;
-         if (TR7_IS_NIL(zz)) {
-            TR7_TO_PARAMETER(tsc->code)->value = TR7_CAR(x);
-            return s_return_single(tsc, TR7_CAR(x));
-         }
-         s_save(tsc, OP_PARAMCVT, tsc->code, TR7_NIL);
-         return s_exec(tsc, zz, tsc->args);
-      }
-      return Error_0(tsc, "illegal function");
+      return s_exec(tsc, TR7_CAR(x), TR7_CDR(x));
 
    case OP_DOMACRO:            /* do macro */
       return s_reckon(tsc, tsc->value);
@@ -10597,7 +10599,7 @@ int main(int argc, char **argv)
    ___OPER_(opexe_0, 0, 0, 0, 0, E0ARGS)
    ___OPER_(opexe_0, 0, 0, 0, 0, E1ARGS)
    ___OPER_(opexe_0, 0, 0, 0, 0, E2ARGS)
-   ___OPER_(opexe_0, 0, 0, 0, 0, EXEC)
+   ___OPER_(op_exec, 0, 0, 0, 0, EXEC)
    ___OPER_(opexe_0, 0, 0, 0, 0, DOMACRO)
    _PROC___(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, MKCLOSURE)
    _PROC___(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, DEFP)

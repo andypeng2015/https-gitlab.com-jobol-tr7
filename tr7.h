@@ -709,7 +709,7 @@ struct tr7_continuation {
 /*
 **************************************************************************
 *
-* Definition of closures
+* Definition of closures and macro
 */
 typedef struct tr7_closure *tr7_closure_t;
 
