@@ -1,8 +1,8 @@
-gc...done: 12874 items were recovered (102992), 38691 free now (309528/360000).
+gc...done: 12872 items were recovered (102976), 38689 free now (309512/360000).
 #\alarm
  => #\alarm
 
-gc...done: 1011 items were recovered (8088), 38281 free now (306248/360000).
+gc...done: 1013 items were recovered (8104), 38281 free now (306248/360000).
 
 #\backspace
  => #\backspace
