@@ -3590,7 +3590,7 @@ static void gc(tr7_scheme_t tsc)
    }
 
    if (tsc->gc_verbose) {
-#if 1
+#if 0
       char msg[80];
       snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld).\n", (tsc->free_cells - prev), (long) ((sizeof(union tr7_cell)) * (tsc->free_cells - prev))
           );
