@@ -5286,6 +5286,9 @@ enum {
    Cycle_Exit
 };
 
+static int do_exec2(tr7_scheme_t tsc, tr7_t code, tr7_t args);
+static int do_begin(tr7_scheme_t tsc, tr7_t code);
+
 /* ========== Evaluation Cycle: handling stack ========== */
 
 static int s_goto(tr7_scheme_t tsc, int op)
@@ -5296,9 +5299,7 @@ static int s_goto(tr7_scheme_t tsc, int op)
 
 static int s_exec(tr7_scheme_t tsc, tr7_t code, tr7_t args)
 {
-   tsc->code = code;
-   tsc->args = args;
-   return s_goto(tsc, OP_EXEC);
+   return do_exec2(tsc, code, args);
 }
 
 static int s_reckon(tr7_scheme_t tsc, tr7_t code)
@@ -5410,22 +5411,11 @@ static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t c
    s_push(tsc,op,args,code,tsc->envir);
 }
 
-static int do_begin(tr7_scheme_t tsc, tr7_t code);
 static int s_begin(tr7_scheme_t tsc, tr7_t code)
 {
    if (!TR7_IS_PAIR(code))
       return s_return(tsc);
    return do_begin(tsc, code);
-}
-
-/* ========== Evaluation Cycle: basics ========== */
-
-static int do_begin(tr7_scheme_t tsc, tr7_t code)
-{
-   tr7_t next = TR7_CDR(code);
-   if (!TR7_IS_NIL(next))
-      s_save(tsc, OP_BEGIN, TR7_NIL, next);
-   return s_reckon(tsc, TR7_CAR(code));
 }
 
 /* ========== Evaluation Cycle: handling exceptions ========== */
@@ -5541,6 +5531,86 @@ static int Error_0(tr7_scheme_t tsc, const char *s)
 
 #define Error_unavailable_feature(tsc, feat) Error_0(tsc, "unavailable feature (" feat "=0)")
 #define Error_not_yet_implemented(tsc) Error_0(tsc, "not yet implemented")
+
+/* ========== Evaluation Cycle: basics ========== */
+
+static int do_begin(tr7_scheme_t tsc, tr7_t code)
+{
+   tr7_t next = TR7_CDR(code);
+   if (!TR7_IS_NIL(next))
+      s_save(tsc, OP_BEGIN, TR7_NIL, next);
+   return s_reckon(tsc, TR7_CAR(code));
+}
+
+/* realize exec of (code . args) */
+static int do_exec2(tr7_scheme_t tsc, tr7_t code, tr7_t args)
+{
+   tr7_t x, z, zz;
+#if USE_TRACING
+   if (tsc->tracing) {
+      tsc->print_flag = 1;
+      putstr(tsc, "\nApply to: ");
+      print_item(tsc, args);
+   }
+#endif
+   /* PROCEDURE ? */
+   if (TR7_IS_OPER(code)) {
+      tsc->args = args;
+      return s_goto(tsc, TR7_TO_OPER(code));
+   }
+
+   /* FOREIGN FUNCTION ? */
+   if (TR7_IS_FF(code)) {
+      /* Keep nested calls from GC'ing the arglist */
+      push_recent_alloc(tsc, args);
+      x = TR7_TO_FF(code)->ff(tsc, args);
+      return s_return_single(tsc, x);
+   }
+
+   /* CLOSURE or MACRO? */
+   if (TR7_IS_CLOSURE(code) || TR7_IS_MACRO(code)) {
+      /* make environment */
+      tsc->envir = TR7_TO_CLOSURE(code)->env;
+      new_frame_in_env(tsc);
+      z = TR7_TO_CLOSURE(code)->code;
+      x = TR7_CAR(z);
+      switch (bind_list(tsc, x, args)) {
+      case BIND_LIST_OK:
+         break;
+      case BIND_LIST_MORE:
+         /* return Error_0(tsc,"too many arguments"); */
+         break;
+      case BIND_LIST_MISS:
+         return Error_0(tsc, "not enough arguments");
+      case BIND_LIST_BAD:
+         return Error_1(tsc, "bad parameter list: ", x);
+      }
+      return s_begin(tsc, TR7_CDR(z));
+   }
+
+   /* CONTINUATION ? */
+   if (TR7_IS_CONTINUATION(code)) {
+      tsc->dump = TR7_TO_CONTINUATION(code)->dump;
+      return s_return_single(tsc, !TR7_IS_NIL(args) ? TR7_CAR(args) : TR7_NIL);
+   }
+
+   /* PARAMETER ? */
+   if (TR7_IS_PARAMETER(code)) {
+      x = args;
+      if (TR7_IS_NIL(x))
+         return s_return_single(tsc, TR7_TO_PARAMETER(code)->value);
+      if (!TR7_IS_PAIR(x) || !TR7_IS_NIL(TR7_CDR(x)))
+         return Error_0(tsc, "wrong parameter argument");
+      zz = TR7_TO_PARAMETER(code)->converter;
+      if (TR7_IS_NIL(zz)) {
+         TR7_TO_PARAMETER(code)->value = TR7_CAR(x);
+         return s_return_single(tsc, TR7_CAR(x));
+      }
+      s_save(tsc, OP_PARAMCVT, code, TR7_NIL);
+      return s_exec(tsc, zz, args);
+   }
+   return Error_0(tsc, "illegal function");
+}
 
 /* ========== Evaluation Cycle ========== */
 
@@ -8938,69 +9008,7 @@ static int op_environment_list(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement OP_EXEC */
 static int op_exec(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, z, zz;
-#if USE_TRACING
-   if (tsc->tracing) {
-      tsc->print_flag = 1;
-      putstr(tsc, "\nApply to: ");
-      print_item(tsc, tsc->args);
-   }
-#endif
-   /* PROCEDURE ? */
-   if (TR7_IS_OPER(tsc->code))
-      return s_goto(tsc, TR7_TO_OPER(tsc->code));
-
-   /* FOREIGN FUNCTION ? */
-   if (TR7_IS_FF(tsc->code)) {
-      /* Keep nested calls from GC'ing the arglist */
-      push_recent_alloc(tsc, tsc->args);
-      x = TR7_TO_FF(tsc->code)->ff(tsc, tsc->args);
-      return s_return_single(tsc, x);
-   }
-
-   /* CLOSURE or MACRO? */
-   if (TR7_IS_CLOSURE(tsc->code) || TR7_IS_MACRO(tsc->code)) {
-      /* make environment */
-      tsc->envir = TR7_TO_CLOSURE(tsc->code)->env;
-      new_frame_in_env(tsc);
-      z = TR7_TO_CLOSURE(tsc->code)->code;
-      x = TR7_CAR(z);
-      switch (bind_list(tsc, x, tsc->args)) {
-      case BIND_LIST_OK:
-         break;
-      case BIND_LIST_MORE:
-         /* return Error_0(tsc,"too many arguments"); */
-         break;
-      case BIND_LIST_MISS:
-         return Error_0(tsc, "not enough arguments");
-      case BIND_LIST_BAD:
-         return Error_1(tsc, "bad parameter list: ", x);
-      }
-      return s_begin(tsc, TR7_CDR(z));
-   }
-
-   /* CONTINUATION ? */
-   if (TR7_IS_CONTINUATION(tsc->code)) {
-      tsc->dump = TR7_TO_CONTINUATION(tsc->code)->dump;
-      return s_return_single(tsc, !TR7_IS_NIL(tsc->args) ? TR7_CAR(tsc->args) : TR7_NIL);
-   }
-
-   /* PARAMETER ? */
-   if (TR7_IS_PARAMETER(tsc->code)) {
-      x = tsc->args;
-      if (TR7_IS_NIL(x))
-         return s_return_single(tsc, TR7_TO_PARAMETER(tsc->code)->value);
-      if (!TR7_IS_PAIR(x) || !TR7_IS_NIL(TR7_CDR(x)))
-         return Error_0(tsc, "wrong parameter argument");
-      zz = TR7_TO_PARAMETER(tsc->code)->converter;
-      if (TR7_IS_NIL(zz)) {
-         TR7_TO_PARAMETER(tsc->code)->value = TR7_CAR(x);
-         return s_return_single(tsc, TR7_CAR(x));
-      }
-      s_save(tsc, OP_PARAMCVT, tsc->code, TR7_NIL);
-      return s_exec(tsc, zz, tsc->args);
-   }
-   return Error_0(tsc, "illegal function");
+   return do_exec2(tsc, tsc->code, tsc->args);
 }
 
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -9071,13 +9079,11 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 #endif
       x = tsc->code;
       if (!TR7_IS_PAIR(x)) {
-         if (!TR7_IS_SYMBOL(x)) {
+         if (!TR7_IS_SYMBOL(x))
             return s_return_single(tsc, x);
-         }
          /* symbol */
-         if (environment_get(tsc->envir, x, &y)) {
+         if (environment_get(tsc->envir, x, &y))
             return s_return_single(tsc, y);
-         }
          return Error_1(tsc, "eval: unbound variable:", x);
       }
       /* pair */
