@@ -5288,7 +5288,9 @@ enum {
 
 static int do_exec2(tr7_scheme_t tsc, tr7_t code, tr7_t args);
 static int do_begin(tr7_scheme_t tsc, tr7_t code);
-
+#ifndef SHORTCUT
+# define SHORTCUT 1
+#endif
 /* ========== Evaluation Cycle: handling stack ========== */
 
 static int s_goto(tr7_scheme_t tsc, int op)
@@ -5299,7 +5301,13 @@ static int s_goto(tr7_scheme_t tsc, int op)
 
 static int s_exec(tr7_scheme_t tsc, tr7_t code, tr7_t args)
 {
+#if SHORTCUT
    return do_exec2(tsc, code, args);
+#else
+   tsc->code = code;
+   tsc->args = args;
+   return s_goto(tsc, OP_EXEC);
+#endif
 }
 
 static int s_reckon(tr7_scheme_t tsc, tr7_t code)
@@ -5413,9 +5421,14 @@ static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t c
 
 static int s_begin(tr7_scheme_t tsc, tr7_t code)
 {
+#if SHORTCUT
    if (!TR7_IS_PAIR(code))
       return s_return(tsc);
    return do_begin(tsc, code);
+#else
+   tsc->code = code;
+   return s_goto(tsc, OP_BEGIN);
+#endif
 }
 
 /* ========== Evaluation Cycle: handling exceptions ========== */
