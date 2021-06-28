@@ -5724,61 +5724,73 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
 
 /* ========== Evaluation Cycle ========== */
 
-static int opexe_primitive(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* implement 'quote' */
+static int op_quote(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, TR7_CAR(tsc->code));
+}
+
+/* implement 'lambda' */
+static int op_lambda(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x;
-
-   switch (op) {
-
-   case OP_QUOTE:              /* quote */
-      return s_return_single(tsc, TR7_CAR(tsc->code));
-
-   case OP_LAMBDA:             /* lambda */
-      /* If the hook is defined, apply it to tsc->code, otherwise
-         set tsc->value fall thru */
-      if (environment_get(tsc->envir, SYMBOL(COMPILE_HOOK), &x)) {
-         s_save(tsc, OP_LAMBDA1, tsc->args, tsc->code);
-         return s_exec(tsc, x, tr7_cons(tsc, tsc->code, TR7_NIL));
-      }
-      tsc->value = tsc->code;
-      /* fall through */
-
-   case OP_LAMBDA1:
-      return s_return_single(tsc, mk_closure(tsc, tsc->value, tsc->envir));
-
-   case OP_IF0:                /* if */
-      if (!TR7_IS_PAIR(tsc->code))
-         return Error_0(tsc, "if: without <test>");
-      x = TR7_CDR(tsc->code);
-      if (TR7_IS_NIL(x))
-         return Error_0(tsc, "if: without <consequent>");
-      s_save(tsc, OP_IF1, TR7_NIL, x);
-      return s_reckon(tsc, TR7_CAR(tsc->code));
-
-   case OP_IF1:                /* if */
-      x = tsc->code;
-      if (!is_as_true(tsc->value)) {
-         x = TR7_CDR(x);
-         if (TR7_IS_NIL(x))
-            return s_return(tsc);
-      }
-      return s_reckon(tsc, TR7_CAR(x));
-
-   case OP_SET0:               /* set! */
-      if (is_immutable(TR7_CAR(tsc->code)))
-         return Error_1(tsc, "set!: unable to alter immutable variable", TR7_CAR(tsc->code));
-      s_save(tsc, OP_SET1, TR7_NIL, TR7_CAR(tsc->code));
-      return s_reckon(tsc, TR7_CADR(tsc->code));
-
-   case OP_SET1:               /* set! */
-      if (!environment_set(tsc, tsc->code, tsc->value, tsc->envir, 0))
-         return Error_1(tsc, "set!: unbound variable:", tsc->code);
-      return s_return(tsc);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
+   /* If the hook is defined, apply it to tsc->code, otherwise
+      set tsc->value fall thru */
+   if (environment_get(tsc->envir, SYMBOL(COMPILE_HOOK), &x)) {
+      s_save(tsc, OP_LAMBDA_NEXT, tsc->args, tsc->code);
+      return s_exec(tsc, x, tr7_cons(tsc, tsc->code, TR7_NIL));
    }
+   return s_return_single(tsc, mk_closure(tsc, tsc->code, tsc->envir));
+}
+
+/* implement 'lambda' next */
+static int op_lambda_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, mk_closure(tsc, tsc->value, tsc->envir));
+}
+
+/* implement 'if' */
+static int op_if(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x;
+   if (!TR7_IS_PAIR(tsc->code))
+      return Error_0(tsc, "if: without <test>");
+   x = TR7_CDR(tsc->code);
+   if (TR7_IS_NIL(x))
+      return Error_0(tsc, "if: without <consequent>");
+   s_save(tsc, OP_IF_NEXT, TR7_NIL, x);
+   return s_reckon(tsc, TR7_CAR(tsc->code));
+}
+
+/* implement 'if' next */
+static int op_if_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = tsc->code;
+   if (!is_as_true(tsc->value)) {
+      x = TR7_CDR(x);
+      if (TR7_IS_NIL(x))
+         return s_return(tsc);
+   }
+   return s_reckon(tsc, TR7_CAR(x));
+}
+
+/* implement 'set!' */
+static int op_set(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   if (is_immutable(TR7_CAR(tsc->code)))
+      return Error_1(tsc, "set!: unable to alter immutable variable", TR7_CAR(tsc->code));
+   s_save(tsc, OP_SET_NEXT, TR7_NIL, TR7_CAR(tsc->code));
+   return s_reckon(tsc, TR7_CADR(tsc->code));
+
+}
+
+/* implement 'set!' next */
+static int op_set_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   if (!environment_set(tsc, tsc->code, tsc->value, tsc->envir, 0))
+      return Error_1(tsc, "set!: unbound variable:", tsc->code);
+   return s_return(tsc);
+
 }
 
 static int op_begin(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10163,13 +10175,18 @@ int main(int argc, char **argv)
    _SYMBOL_("*error-hook*", ERROR_HOOK)
 
 /*================= opexe primitive (4.1) ====================*/
-   _SYNTAX_(opexe_primitive, "quote", 0, 0, 0, QUOTE)
-   _SYNTAX_(opexe_primitive, "lambda", 0, 0, 0, LAMBDA)
-   ___OPER_(opexe_primitive, 0, 0, 0, 0, LAMBDA1)
-   _SYNTAX_(opexe_primitive, "if", 0, 0, 0, IF0)
-   ___OPER_(opexe_primitive, 0, 0, 0, 0, IF1)
-   _SYNTAX_(opexe_primitive, "set!", 0, 0, 0, SET0)
-   ___OPER_(opexe_primitive, 0, 0, 0, 0, SET1)
+   ___OPER_(op_reckon, 0, 0, 0, 0, RECKON)
+   ___OPER_(op_e0args, 0, 0, 0, 0, E0ARGS)
+   ___OPER_(op_e1args, 0, 0, 0, 0, E1ARGS)
+   ___OPER_(op_e2args, 0, 0, 0, 0, E2ARGS)
+   ___OPER_(op_exec, 0, 0, 0, 0, EXEC)
+   _SYNTAX_(op_quote, "quote", 0, 0, 0, QUOTE)
+   _SYNTAX_(op_lambda, "lambda", 0, 0, 0, LAMBDA)
+   ___OPER_(op_lambda_next, 0, 0, 0, 0, LAMBDA_NEXT)
+   _SYNTAX_(op_if, "if", 0, 0, 0, IF)
+   ___OPER_(op_if_next, 0, 0, 0, 0, IF_NEXT)
+   _SYNTAX_(op_set, "set!", 0, 0, 0, SET)
+   ___OPER_(op_set_next, 0, 0, 0, 0, SET_NEXT)
    _PROC___(op_include, "include", 1, INF_ARG, TST_STRING, INCLUDE)
    _PROC___(op_include, "include-ci", 1, INF_ARG, TST_STRING, INCLUDE_CI)
 
@@ -10665,11 +10682,6 @@ int main(int argc, char **argv)
    ___OPER_(opexe_0, 0, 0, 0, 0, T1LVL)
    ___OPER_(opexe_0, 0, 0, 0, 0, READ_INTERNAL)
    ___OPER_(opexe_0, 0, 0, 0, 0, VALUEPRINT)
-   ___OPER_(op_reckon, 0, 0, 0, 0, RECKON)
-   ___OPER_(op_e0args, 0, 0, 0, 0, E0ARGS)
-   ___OPER_(op_e1args, 0, 0, 0, 0, E1ARGS)
-   ___OPER_(op_e2args, 0, 0, 0, 0, E2ARGS)
-   ___OPER_(op_exec, 0, 0, 0, 0, EXEC)
    ___OPER_(opexe_0, 0, 0, 0, 0, DOMACRO)
    _PROC___(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, MKCLOSURE)
    _PROC___(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, DEFP)
