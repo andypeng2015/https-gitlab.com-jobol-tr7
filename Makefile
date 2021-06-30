@@ -6,7 +6,7 @@ CC = gcc -fpic
 PFLAGS = -std=c99 -flto -fno-asynchronous-unwind-tables -ffunction-sections -Wl,--gc-sections
 WFLAGS = -Wall -Wextra -Wno-switch -Wno-unused-parameter
 #DEBUG = $(PFLAGS) $(WFLAGS) -g -pg --profile
-DEBUG = $(PFLAGS) $(WFLAGS) -fomit-frame-pointer -g -O3 # -Wno-unused-function
+DEBUG = $(PFLAGS) $(WFLAGS) -fomit-frame-pointer -g  #    -Wno-unused-function
 Osuf=o
 SOsuf=so
 LIBsuf=a
@@ -55,7 +55,8 @@ OBJS = tr7.$(Osuf)
 LIBTARGET = $(LIBPREFIX)tr7.$(SOsuf)
 STATICLIBTARGET = $(LIBPREFIX)tr7.$(LIBsuf)
 
-all: $(LIBTARGET) $(STATICLIBTARGET) tr7$(EXE_EXT)
+#all: $(LIBTARGET) $(STATICLIBTARGET) tr7$(EXE_EXT)
+all: tr7$(EXE_EXT)
 
 %.$(Osuf): %.c
 	$(CC) -I. -c $(DEBUG) $(FEATURES) $(DL_FLAGS) $<

@@ -5730,6 +5730,12 @@ static int op_quote(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_single(tsc, TR7_CAR(tsc->code));
 }
 
+/* operate 'lambda' */
+static int do_lambda(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
+{
+   return s_return_single(tsc, mk_closure(tsc, expr, env));
+}
+
 /* implement 'lambda' */
 static int op_lambda(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -5740,13 +5746,13 @@ static int op_lambda(tr7_scheme_t tsc, enum scheme_opcodes op)
       s_save(tsc, OP_LAMBDA_NEXT, tsc->args, tsc->code);
       return s_exec(tsc, x, tr7_cons(tsc, tsc->code, TR7_NIL));
    }
-   return s_return_single(tsc, mk_closure(tsc, tsc->code, tsc->envir));
+   return do_lambda(tsc, tsc->code, tsc->envir);
 }
 
 /* implement 'lambda' next */
 static int op_lambda_next(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return s_return_single(tsc, mk_closure(tsc, tsc->value, tsc->envir));
+   return do_lambda(tsc, tsc->value, tsc->envir);
 }
 
 /* implement 'if' */
