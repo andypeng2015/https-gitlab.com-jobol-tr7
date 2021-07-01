@@ -340,7 +340,8 @@ enum symbol_code {
 #define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
 #if SHOW_OPCODES
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM("OP_"#CODE),
+#define OPCODE_PREFIX "OP_"
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(OPCODE_PREFIX #CODE),
 #else
 #define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
 #endif
@@ -2190,9 +2191,13 @@ static void oblist_add_one_predefined_symbol(tr7_scheme_t tsc, tr7_t symbol)
 
 static void oblist_add_predefined_symbols(tr7_scheme_t tsc)
 {
-   int i = 0, n = sizeof predefined_symbols / sizeof *predefined_symbols;
-   while(i < n)
-      oblist_add_one_predefined_symbol(tsc, TR7_FROM_SYMBOL(&predefined_symbols[i++]));
+   int i, n = sizeof predefined_symbols / sizeof *predefined_symbols;
+   for(i = 0 ; i < n ; i++) {
+#if SHOW_OPCODES
+      if (memcmp(predefined_symbols[i].value, OPCODE_PREFIX, strlen(OPCODE_PREFIX)))
+#endif
+         oblist_add_one_predefined_symbol(tsc, TR7_FROM_SYMBOL(&predefined_symbols[i]));
+   }
 }
 
 static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy)
