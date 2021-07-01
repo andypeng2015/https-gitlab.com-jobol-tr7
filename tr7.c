@@ -5877,39 +5877,64 @@ static int op_case_next(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_single(tsc, TR7_NIL);
 }
 
+/* operate 'and' or 'or' */
+static int do_and_or(tr7_scheme_t tsc, tr7_t exprs, enum scheme_opcodes op)
+{
+   tr7_t next = TR7_CDR(exprs);
+   if (!TR7_IS_NIL(next))
+      s_save(tsc, op, next, TR7_NIL);
+   return s_reckon(tsc, TR7_CAR(exprs));
+}
+
+/* operate 'and' */
+static int do_and(tr7_scheme_t tsc, tr7_t exprs)
+{
+   return do_and_or(tsc, exprs, OP_AND_NEXT);
+}
+
+/* implement 'and' */
+static int op_and(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   if (TR7_IS_NIL(tsc->code))
+      return s_return_true(tsc);
+   return do_and(tsc, tsc->code);
+}
+
+/* implement 'and' next */
+static int op_and_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   if (is_as_false(tsc->value))
+      return s_return(tsc);
+   return do_and(tsc, tsc->args);
+}
+
+/* operate 'or' */
+static int do_or(tr7_scheme_t tsc, tr7_t exprs)
+{
+   return do_and_or(tsc, exprs, OP_OR_NEXT);
+}
+
+/* implement 'or' */
+static int op_or(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   if (TR7_IS_NIL(tsc->code))
+      return s_return_false(tsc);
+   return do_or(tsc, tsc->code);
+}
+
+/* implement 'or' next */
+static int op_or_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   if (is_as_true(tsc->value))
+      return s_return(tsc);
+   return do_or(tsc, tsc->args);
+}
+
 static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z, zz;
 
    switch (op) {
-
-   case OP_AND:                /* and */
-      if (TR7_IS_NIL(tsc->code))
-         return s_return_true(tsc);
-      s_save(tsc, OP_AND1, TR7_NIL, TR7_CDR(tsc->code));
-      return s_reckon(tsc, TR7_CAR(tsc->code));
-
-   case OP_AND1:               /* and */
-      if (is_as_false(tsc->value))
-         return s_return(tsc);
-      if (TR7_IS_NIL(tsc->code))
-         return s_return(tsc);
-      s_save(tsc, OP_AND1, TR7_NIL, TR7_CDR(tsc->code));
-      return s_reckon(tsc, TR7_CAR(tsc->code));
-
-   case OP_OR:                 /* or */
-      if (TR7_IS_NIL(tsc->code))
-         return s_return_false(tsc);
-      s_save(tsc, OP_OR1, TR7_NIL, TR7_CDR(tsc->code));
-      return s_reckon(tsc, TR7_CAR(tsc->code));
-
-   case OP_OR1:                /* or */
-      if (is_as_true(tsc->value))
-         return s_return(tsc);
-      if (TR7_IS_NIL(tsc->code))
-         return s_return(tsc);
-      s_save(tsc, OP_OR1, TR7_NIL, TR7_CDR(tsc->code));
-      return s_reckon(tsc, TR7_CAR(tsc->code));
 
    case OP_WHEN0:              /* when */
       if (!TR7_IS_PAIR(tsc->code))
@@ -10219,10 +10244,10 @@ int main(int argc, char **argv)
    _SYNTAX_(op_case, "case", 0, 0, 0, CASE)
    ___OPER_(op_case_next, 0, 0, 0, 0, CASE_NEXT)
 
-   _SYNTAX_(opexe_derived, "and", 0, 0, 0, AND)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, AND1)
-   _SYNTAX_(opexe_derived, "or", 0, 0, 0, OR)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, OR1)
+   _SYNTAX_(op_and, "and", 0, 0, 0, AND)
+   ___OPER_(op_and_next, 0, 0, 0, 0, AND_NEXT)
+   _SYNTAX_(op_or, "or", 0, 0, 0, OR)
+   ___OPER_(op_or_next, 0, 0, 0, 0, OR_NEXT)
 
    _SYNTAX_(opexe_derived, "when", 0, 0, 0, WHEN0)
    ___OPER_(opexe_derived, 0, 0, 0, 0, WHEN1)
