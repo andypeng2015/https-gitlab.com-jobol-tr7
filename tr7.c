@@ -4170,6 +4170,9 @@ static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
    else if (TR7_IS_EOF(l)) {
       p = "#<EOF>";
    }
+   else if (TR7_IS_VOID(l)) {
+      p = "#<VOID>";
+   }
    else if (TR7_IS_PORT(l)) {
       p = "#<PORT>";
    }
@@ -5506,9 +5509,6 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
 {
    const char *str = s;
    tr7_t x, t;
-#if USE_ERROR_HOOK
-   tr7_t y;
-#endif
 
 #if SHOW_ERROR_LINE
    char sbuf[STRBUFFSIZE];
@@ -5528,10 +5528,9 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
 
 #if USE_ERROR_HOOK
    if (environment_get(tsc->envir, SYMBOL(ERROR_HOOK), &x)) {
-      y = TR7_NIL;
-      if (!TR7_IS_NIL(a)) {
+      tr7_t y = TR7_NIL;
+      if (!TR7_IS_NIL(a))
          y = tr7_cons(tsc, list2(tsc, SYMBOL(QUOTE), a), y);
-      }
       tsc->code = cons3(tsc, x, t, y);
       tsc->op = (int) OP_RECKON;
       return Cycle_Error;
@@ -5539,9 +5538,8 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
 #endif
 
    x = TR7_NIL;
-   if (!TR7_IS_NIL(a)) {
+   if (!TR7_IS_NIL(a))
       x = tr7_cons(tsc, a, x);
-   }
    tsc->args = tr7_cons(tsc, t, x);
    tsc->op = (int) OP_ERROR;
    return Cycle_Error;
@@ -5799,9 +5797,52 @@ static int op_set_next(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 }
 
+/* implement 'begin' */
 static int op_begin(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return do_begin(tsc, tsc->code);
+}
+
+static int do_cond(tr7_scheme_t tsc, tr7_t clauses)
+{
+   if (TR7_IS_NIL(clauses))
+      return s_return_void(tsc);
+   if (TR7_IS_PAIR(clauses)) {
+      tr7_t cl = TR7_CAR(clauses);
+      if (TR7_IS_PAIR(cl)) {
+         s_save(tsc, OP_COND_NEXT, clauses, TR7_NIL);
+         return s_reckon(tsc, TR7_CAR(cl));
+      }
+   }
+   return Error_1(tsc, "syntax error in cond", clauses);
+}
+
+/* implement 'cond' */
+static int op_cond(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_cond(tsc, tsc->code);
+}
+
+/* implement 'cond' next */
+static int op_cond_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t exprs, y, clauses = tsc->args, value = tsc->value;
+   if (is_as_false(value))
+      return do_cond(tsc, TR7_CDR(clauses));
+   exprs = TR7_CDAR(clauses);
+   if (TR7_IS_NIL(exprs))
+      return s_return(tsc);
+   if (TR7_IS_PAIR(exprs)) {
+      if (!TR7EQ(TR7_CAR(exprs), SYMBOL(FEED_TO)))
+         return s_begin(tsc, exprs);
+      exprs = TR7_CDR(exprs);
+      if (TR7_IS_PAIR(exprs)) {
+         exprs = TR7_CAR(exprs);
+         value = list2(tsc, SYMBOL(QUOTE), value);
+         return s_reckon(tsc, list2(tsc, exprs, value));
+      }
+   }
+   return Error_0(tsc, "syntax error in cond");
 }
 
 static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -5809,30 +5850,6 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x, y, z, zz;
 
    switch (op) {
-
-   case OP_COND0:              /* cond */
-      if (!TR7_IS_PAIR(tsc->code))
-         return Error_0(tsc, "syntax error in cond");
-      s_save(tsc, OP_COND1, TR7_NIL, tsc->code);
-      return s_reckon(tsc, TR7_CAAR(tsc->code));
-
-   case OP_COND1:              /* cond */
-      if (is_as_true(tsc->value)) {
-         x = tsc->code = TR7_CDAR(tsc->code);
-         if (TR7_IS_NIL(x))
-            return s_return(tsc);
-         if (!TR7EQ(TR7_CAR(x), SYMBOL(FEED_TO)))
-            return s_begin(tsc, x);
-         if (!TR7_IS_PAIR(TR7_CDR(x)))
-            return Error_0(tsc, "syntax error in cond");
-         y = list2(tsc, SYMBOL(QUOTE), tsc->value);
-         return s_reckon(tsc, list2(tsc, TR7_CADR(x), y));
-      }
-      x = tsc->code = TR7_CDR(tsc->code);
-      if (TR7_IS_NIL(x))
-         return s_return_single(tsc, tsc->args);
-      s_save(tsc, OP_COND1, tsc->args, x);
-      return s_reckon(tsc, TR7_CAAR(x));
 
    case OP_CASE0:              /* case */
       s_save(tsc, OP_CASE1, TR7_NIL, TR7_CDR(tsc->code));
@@ -8175,7 +8192,7 @@ static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
       s_reguard(tsc, y);
       if (op != OP_RAISECON)
          s_save(tsc, OP_RERAISE, TR7_NIL, TR7_NIL);
-      s_save(tsc, OP_COND1, tsc->value, x);
+      s_save(tsc, OP_COND_NEXT, x, TR7_NIL);
       return s_reckon(tsc, TR7_CAAR(x));
 
    case OP_ERROR:              /* error */
@@ -10198,8 +10215,8 @@ int main(int argc, char **argv)
 
 /*================= opexe derived (4.2) ====================*/
 
-   _SYNTAX_(opexe_derived, "cond", 0, 0, 0, COND0)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, COND1)
+   _SYNTAX_(op_cond, "cond", 0, 0, 0, COND)
+   ___OPER_(op_cond_next, 0, 0, 0, 0, COND_NEXT)
    _SYNTAX_(opexe_derived, "case", 0, 0, 0, CASE0)
    ___OPER_(opexe_derived, 0, 0, 0, 0, CASE1)
 
