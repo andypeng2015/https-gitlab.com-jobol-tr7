@@ -2353,7 +2353,7 @@ static tr7_t mk_closure(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
    tr7_closure_t x = GET_CELLS(tsc, x, 0);
 
    x->head = TR7_HEAD_KIND_CLOSURE;
-   x->code = expr;
+   x->expr = expr;
    x->env = env;
    return push_recent_cell(tsc, x);
 }
@@ -4378,7 +4378,7 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
 #if DUMP_CLOSURE
          else if (TR7_IS_CLOSURE(item)) {
             putstr(tsc, "#<CLOSURE ");
-            print_item(tsc, TR7_TO_CLOSURE(item)->code);
+            print_item(tsc, TR7_TO_CLOSURE(item)->expr);
             putstr(tsc, ">");
             break;
          }
@@ -5342,7 +5342,7 @@ static int s_return(tr7_scheme_t tsc)
          tsc->op = TR7_HEAD_VALUE(s->head);
          tsc->args = s->args;
          tsc->envir = s->env;
-         tsc->code = s->code;
+         tsc->code = s->expr;
          tsc->dump = s->dump;
          return Cycle_Return;         /* should not stop */
 
@@ -5414,7 +5414,7 @@ static tr7_t mk_stack(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_
    s->head = TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK);
    s->dump = dump;
    s->args = args;
-   s->code = expr;
+   s->expr = expr;
    s->env = env;
    return TR7_FROM_STACK(s);
 }
@@ -5443,7 +5443,7 @@ static int s_begin(tr7_scheme_t tsc, tr7_t exprs)
 
 /* ========== Evaluation Cycle: handling exceptions ========== */
 
-#define guard_code(g) (TR7_TO_GUARD(g)->code)
+#define guard_code(g) (TR7_TO_GUARD(g)->expr)
 #define guard_env(g)  (TR7_TO_GUARD(g)->env)
 
 static tr7_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
@@ -5457,7 +5457,7 @@ static tr7_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
       if (TR7_CELL_IS_STACK(x)) {
          dump = TR7_CELL_TO_STACK(x)->dump;
       }
-      else if (TR7_IS_NIL(TR7_CELL_TO_GUARD(x)->code)) {
+      else if (TR7_IS_NIL(TR7_CELL_TO_GUARD(x)->expr)) {
          /* re-guard */
          dump = TR7_CELL_TO_GUARD(x)->env;
       }
@@ -5473,7 +5473,7 @@ static void s_guard(tr7_scheme_t tsc, tr7_t expr)
    tr7_guard_t g = GET_CELLS(tsc, g, 0);
    g->head = TR7_HEAD_KIND_GUARD;
    g->dump = tsc->dump;
-   g->code = expr;
+   g->expr = expr;
    g->env = tsc->envir;
    tsc->dump = TR7_FROM_GUARD(g);
 }
@@ -5490,7 +5490,7 @@ static void s_reguard(tr7_scheme_t tsc, tr7_t guard)
    re = s_get_guard(tsc, y->dump);
 
    g->dump = tsc->dump;
-   g->code = TR7_NIL;
+   g->expr = TR7_NIL;
    if (TR7_IS_NIL(re)) {
       g->env = TR7_NIL;
    }
@@ -5593,7 +5593,7 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
       /* make environment */
       tsc->envir = TR7_TO_CLOSURE(oper)->env;
       new_frame_in_env(tsc);
-      z = TR7_TO_CLOSURE(oper)->code;
+      z = TR7_TO_CLOSURE(oper)->expr;
       x = TR7_CAR(z);
       switch (bind_list(tsc, x, args)) {
       case BIND_LIST_OK:
@@ -9540,7 +9540,7 @@ static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
       x = TR7_CAR(tsc->args);
       if (TR7_IS_CLOSURE(x) || TR7_IS_MACRO(x))
-         return s_return_single(tsc, tr7_cons(tsc, SYMBOL(LAMBDA), TR7_TO_CLOSURE(x)->code));
+         return s_return_single(tsc, tr7_cons(tsc, SYMBOL(LAMBDA), TR7_TO_CLOSURE(x)->expr));
       return s_return_false(tsc);
    case OP_CLOSUREP:           /* closure? */
       return s_retbool(tsc, TR7_IS_CLOSURE(TR7_CAR(tsc->args)));

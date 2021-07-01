@@ -715,7 +715,7 @@ typedef struct tr7_closure *tr7_closure_t;
 
 struct tr7_closure {
    tr7_head_t head;
-   tr7_t code;
+   tr7_t expr;
    tr7_t env;
 };
 #define TR7_IS_CLOSURE(t)    TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_CLOSURE)
@@ -785,7 +785,7 @@ struct tr7_stack {
    tr7_head_t head;         /* has op */
    tr7_t dump;
    tr7_t env;
-   tr7_t code;
+   tr7_t expr;
    tr7_t args;
 };
 #define TR7_CELL_IS_STACK(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_STACK)
@@ -804,7 +804,7 @@ struct tr7_guard {
    tr7_head_t head;
    tr7_t dump;
    tr7_t env;               /* caution! used for reguard as dump */
-   tr7_t code;              /* caution! NIL for reguard */
+   tr7_t expr;              /* caution! NIL for reguard */
 };
 
 #define TR7_CELL_IS_GUARD(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_GUARD)
