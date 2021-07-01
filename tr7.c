@@ -5803,6 +5803,7 @@ static int op_begin(tr7_scheme_t tsc, enum scheme_opcodes op)
    return do_begin(tsc, tsc->code);
 }
 
+/* operate 'cond' */
 static int do_cond(tr7_scheme_t tsc, tr7_t clauses)
 {
    if (TR7_IS_NIL(clauses))
@@ -5817,6 +5818,21 @@ static int do_cond(tr7_scheme_t tsc, tr7_t clauses)
    return Error_1(tsc, "syntax error in cond", clauses);
 }
 
+/* operate cond and case expressions (use tsc->value for feeding) */
+static int do_begin_or_feed_to(tr7_scheme_t tsc, tr7_t exprs)
+{
+   if (TR7_IS_NIL(exprs))
+      return s_return(tsc);
+   if (TR7_IS_PAIR(exprs)) {
+      if (!TR7EQ(TR7_CAR(exprs), SYMBOL(FEED_TO)))
+         return s_begin(tsc, exprs);
+      exprs = TR7_CDR(exprs);
+      if (TR7_IS_PAIR(exprs))
+         return s_reckon(tsc, list2(tsc, TR7_CAR(exprs), list2(tsc, SYMBOL(QUOTE), tsc->value)));
+   }
+   return Error_1(tsc, "syntax error in cond or case", exprs);
+}
+
 /* implement 'cond' */
 static int op_cond(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -5826,23 +5842,39 @@ static int op_cond(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'cond' next */
 static int op_cond_next(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t exprs, y, clauses = tsc->args, value = tsc->value;
-   if (is_as_false(value))
+   tr7_t clauses = tsc->args;
+   if (is_as_false(tsc->value))
       return do_cond(tsc, TR7_CDR(clauses));
-   exprs = TR7_CDAR(clauses);
-   if (TR7_IS_NIL(exprs))
-      return s_return(tsc);
-   if (TR7_IS_PAIR(exprs)) {
-      if (!TR7EQ(TR7_CAR(exprs), SYMBOL(FEED_TO)))
-         return s_begin(tsc, exprs);
-      exprs = TR7_CDR(exprs);
-      if (TR7_IS_PAIR(exprs)) {
-         exprs = TR7_CAR(exprs);
-         value = list2(tsc, SYMBOL(QUOTE), value);
-         return s_reckon(tsc, list2(tsc, exprs, value));
-      }
+   return do_begin_or_feed_to(tsc, TR7_CDAR(clauses));
+}
+
+/* implement 'case' */
+static int op_case(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   s_save(tsc, OP_CASE_NEXT, TR7_CDR(tsc->code), TR7_NIL);
+   return s_reckon(tsc, TR7_CAR(tsc->code));
+}
+
+/* implement 'case' next */
+static int op_case_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t cl, datums, clauses = tsc->args;
+   for (; TR7_IS_PAIR(clauses) ; clauses = TR7_CDR(clauses)) {
+      cl = TR7_CAR(clauses);
+      if (!TR7_IS_PAIR(cl))
+         return Error_1(tsc, "case clause is not a list", cl);
+      datums = TR7_CAR(cl);
+      if (TR7EQ(datums, SYMBOL(ELSE)))
+         return do_begin_or_feed_to(tsc, TR7_CDR(cl));
+      if (!TR7_IS_PAIR(datums))
+         return Error_1(tsc, "case clause is not valid", cl);
+      do {
+         if (tr7_eqv(TR7_CAR(datums), tsc->value))
+            return do_begin_or_feed_to(tsc, TR7_CDR(cl));
+         datums = TR7_CDR(datums);
+      } while (TR7_IS_PAIR(datums));
    }
-   return Error_0(tsc, "syntax error in cond");
+   return s_return_single(tsc, TR7_NIL);
 }
 
 static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -5850,39 +5882,6 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x, y, z, zz;
 
    switch (op) {
-
-   case OP_CASE0:              /* case */
-      s_save(tsc, OP_CASE1, TR7_NIL, TR7_CDR(tsc->code));
-      return s_reckon(tsc, TR7_CAR(tsc->code));
-
-   case OP_CASE1:              /* case */
-      for (x = tsc->code ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         /* inspect clause */
-         y = TR7_CAR(x);
-         if (!TR7_IS_PAIR(y))
-            return Error_0(tsc, "case clause is not a list");
-         z = TR7_CAR(y);
-         if (TR7EQ(z, SYMBOL(ELSE)))
-            goto case_found;
-         if (!TR7_IS_PAIR(z))
-            return Error_0(tsc, "case clause is not valid");
-         do {
-            if (tr7_eqv(TR7_CAR(z), tsc->value))
-               goto case_found;
-            z = TR7_CDR(z);
-         } while (TR7_IS_PAIR(z));
-      }
-      return s_return_single(tsc, TR7_NIL);
-
-case_found:
-      x = TR7_CDR(y);
-      if (!TR7_IS_PAIR(x) || !TR7EQ(TR7_CAR(x), SYMBOL(FEED_TO)))
-         return s_begin(tsc, x);
-      x = TR7_CDR(x);
-      if (!TR7_IS_PAIR(x))
-         return Error_0(tsc, "syntax error in case");
-      y = list2(tsc, SYMBOL(QUOTE), tsc->value);
-      return s_reckon(tsc, list2(tsc, TR7_CAR(x), y));
 
    case OP_AND:                /* and */
       if (TR7_IS_NIL(tsc->code))
@@ -10217,8 +10216,8 @@ int main(int argc, char **argv)
 
    _SYNTAX_(op_cond, "cond", 0, 0, 0, COND)
    ___OPER_(op_cond_next, 0, 0, 0, 0, COND_NEXT)
-   _SYNTAX_(opexe_derived, "case", 0, 0, 0, CASE0)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, CASE1)
+   _SYNTAX_(op_case, "case", 0, 0, 0, CASE)
+   ___OPER_(op_case_next, 0, 0, 0, 0, CASE_NEXT)
 
    _SYNTAX_(opexe_derived, "and", 0, 0, 0, AND)
    ___OPER_(opexe_derived, 0, 0, 0, 0, AND1)
