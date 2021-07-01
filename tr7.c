@@ -5823,6 +5823,12 @@ static int do_cond(tr7_scheme_t tsc, tr7_t clauses)
    return Error_1(tsc, "syntax error in cond", clauses);
 }
 
+/* calls returned value with given args */
+static int op_xapply(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_exec(tsc, tsc->value, tsc->args);
+}
+
 /* operate cond and case expressions (use tsc->value for feeding) */
 static int do_begin_or_feed_to(tr7_scheme_t tsc, tr7_t exprs)
 {
@@ -5832,8 +5838,10 @@ static int do_begin_or_feed_to(tr7_scheme_t tsc, tr7_t exprs)
       if (!TR7EQ(TR7_CAR(exprs), SYMBOL(FEED_TO)))
          return s_begin(tsc, exprs);
       exprs = TR7_CDR(exprs);
-      if (TR7_IS_PAIR(exprs))
-         return s_reckon(tsc, list2(tsc, TR7_CAR(exprs), list2(tsc, SYMBOL(QUOTE), tsc->value)));
+      if (TR7_IS_PAIR(exprs)) {
+         s_save(tsc, OP_XAPPLY, list1(tsc, tsc->value), TR7_NIL);
+         return s_reckon(tsc, TR7_CAR(exprs));
+      }
    }
    return Error_1(tsc, "syntax error in cond or case", exprs);
 }
@@ -10232,6 +10240,7 @@ int main(int argc, char **argv)
    ___OPER_(op_e1args, 0, 0, 0, 0, E1ARGS)
    ___OPER_(op_e2args, 0, 0, 0, 0, E2ARGS)
    ___OPER_(op_exec, 0, 0, 0, 0, EXEC)
+   ___OPER_(op_xapply, 0, 0, 0, 0, XAPPLY)
    _SYNTAX_(op_quote, "quote", 0, 0, 0, QUOTE)
    _SYNTAX_(op_lambda, "lambda", 0, 0, 0, LAMBDA)
    ___OPER_(op_lambda_next, 0, 0, 0, 0, LAMBDA_NEXT)
