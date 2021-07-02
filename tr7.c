@@ -6374,23 +6374,22 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
-static int opexe_eq(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* implement 'eq?' */
+static int op_eq(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   switch (op) {
+   return s_retbool(tsc, TR7EQ(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
+}
 
-   case OP_EQ:                 /* eq? */
-      return s_retbool(tsc, TR7EQ(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
+/* implement 'eqv?' */
+static int op_eqv(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_eqv(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
+}
 
-   case OP_EQV:                /* eqv? */
-      return s_retbool(tsc, tr7_eqv(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
-
-   case OP_EQUAL:              /* equal? */
-      return s_retbool(tsc, tr7_equal(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
+/* implement 'equal?' */
+static int op_equal(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_equal(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
 
 static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10357,9 +10356,9 @@ int main(int argc, char **argv)
    ___OPER_(op_define_library_cond, 0, 0, 0, 0, DEFLIB_COND)
 
 /*================= opexe equivalence ====================*/
-   _PROC___(opexe_eq, "eq?", 2, 2, TST_ANY, EQ)
-   _PROC___(opexe_eq, "eqv?", 2, 2, TST_ANY, EQV)
-   _PROC___(opexe_eq, "equal?", 2, 2, TST_ANY, EQUAL)
+   _PROC___(op_eq, "eq?", 2, 2, TST_ANY, EQ)
+   _PROC___(op_eqv, "eqv?", 2, 2, TST_ANY, EQV)
+   _PROC___(op_equal, "equal?", 2, 2, TST_ANY, EQUAL)
 
 /*================= opexe number ====================*/
    _PROC___(opexe_number, "number?", 1, 1, TST_ANY, NUMBERP)
