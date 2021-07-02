@@ -5943,39 +5943,51 @@ static int op_or_next(tr7_scheme_t tsc, enum scheme_opcodes op)
    return do_or(tsc, tsc->args);
 }
 
+/* implement 'when' */
+static int op_when(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t test, exprs = tsc->code;
+   if (!TR7_IS_PAIR(exprs))
+      return Error_0(tsc, "when: without <test>");
+   test = TR7_CAR(exprs);
+   exprs = TR7_CDR(exprs);
+   if (TR7_IS_NIL(exprs))
+      return Error_0(tsc, "when: without <consequent>");
+   s_save(tsc, OP_WHEN_NEXT, exprs, TR7_NIL);
+   return s_reckon(tsc, test);
+}
+
+/* implement 'when' next */
+static int op_when_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return is_as_true(tsc->value) ? s_begin(tsc, tsc->args) : s_return(tsc);
+}
+
+/* implement 'unless' */
+static int op_unless(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t test, exprs = tsc->code;
+   if (!TR7_IS_PAIR(exprs))
+      return Error_0(tsc, "unless: without <test>");
+   test = TR7_CAR(exprs);
+   exprs = TR7_CDR(exprs);
+   if (TR7_IS_NIL(exprs))
+      return Error_0(tsc, "unless: without <consequent>");
+   s_save(tsc, OP_UNLESS_NEXT, exprs, TR7_NIL);
+   return s_reckon(tsc, test);
+}
+
+/* implement 'unless' next */
+static int op_unless_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return is_as_false(tsc->value) ? s_begin(tsc, tsc->args) : s_return(tsc);
+}
+
 static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z, zz;
 
    switch (op) {
-
-   case OP_WHEN0:              /* when */
-      if (!TR7_IS_PAIR(tsc->code))
-         return Error_0(tsc, "when: without <test>");
-      x = TR7_CDR(tsc->code);
-      if (TR7_IS_NIL(x))
-         return Error_0(tsc, "when: without <consequent>");
-      s_save(tsc, OP_WHEN1, TR7_NIL, x);
-      return s_reckon(tsc, TR7_CAR(tsc->code));
-
-   case OP_WHEN1:              /* when */
-      if (is_as_true(tsc->value))
-         return s_begin(tsc, tsc->code);
-      return s_return(tsc);
-
-   case OP_UNLESS0:            /* unless */
-      if (!TR7_IS_PAIR(tsc->code))
-         return Error_0(tsc, "unless: without <test>");
-      x = TR7_CDR(tsc->code);
-      if (TR7_IS_NIL(x))
-         return Error_0(tsc, "unless: without <consequent>");
-      s_save(tsc, OP_UNLESS1, TR7_NIL, x);
-      return s_reckon(tsc, TR7_CAR(tsc->code));
-
-   case OP_UNLESS1:            /* unless */
-      if (!is_as_true(tsc->value))
-         return s_begin(tsc, tsc->code);
-      return s_return(tsc);
 
    case OP_LET0:               /* let */
    case OP_LET0REC:            /* letrec */
@@ -10263,10 +10275,10 @@ int main(int argc, char **argv)
    _SYNTAX_(op_or, "or", 0, 0, 0, OR)
    ___OPER_(op_or_next, 0, 0, 0, 0, OR_NEXT)
 
-   _SYNTAX_(opexe_derived, "when", 0, 0, 0, WHEN0)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, WHEN1)
-   _SYNTAX_(opexe_derived, "unless", 0, 0, 0, UNLESS0)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, UNLESS1)
+   _SYNTAX_(op_when, "when", 0, 0, 0, WHEN)
+   ___OPER_(op_when_next, 0, 0, 0, 0, WHEN_NEXT)
+   _SYNTAX_(op_unless, "unless", 0, 0, 0, UNLESS)
+   ___OPER_(op_unless_next, 0, 0, 0, 0, UNLESS_NEXT)
 
    _SYNTAX_(op_cond_expand, "cond-expand", 0, 0, 0, COND_EXPAND)
    ___OPER_(op_cond_expand_then, 0, 0, 0, 0, COND_EXPAND_THEN)
