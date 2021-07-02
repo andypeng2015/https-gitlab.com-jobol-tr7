@@ -6229,7 +6229,8 @@ force_now:
 
    case OP_MKPROMISE:
       x = TR7_CAR(tsc->args);
-      x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
+      if (!TR7_IS_PROMISE(x))
+         x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
       return s_return_single(tsc, x);
 
    default:
