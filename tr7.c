@@ -4493,30 +4493,18 @@ static tr7_t list_star(tr7_scheme_t tsc, tr7_t d)
 /* reverse list -- produce new list */
 static tr7_t reverse(tr7_scheme_t tsc, tr7_t a)
 {
-   tr7_t p = TR7_NIL;
-
-   for (; TR7_IS_PAIR(a); a = TR7_CDR(a)) {
-      p = tr7_cons(tsc, TR7_CAR(a), p);
-   }
-   return (p);
+   tr7_t r;
+   for (r = TR7_NIL ; TR7_IS_PAIR(a); a = TR7_CDR(a))
+      r = tr7_cons(tsc, TR7_CAR(a), r);
+   return r;
 }
 
 /* append list -- produce new list (in reverse order) */
 static tr7_t revappend(tr7_scheme_t tsc, tr7_t a, tr7_t b)
 {
-   tr7_t result = a;
-   tr7_t p = b;
-
-   while (TR7_IS_PAIR(p)) {
-      result = tr7_cons(tsc, TR7_CAR(p), result);
-      p = TR7_CDR(p);
-   }
-
-   if (TR7_IS_NIL(p)) {
-      return result;
-   }
-
-   return TR7_FALSE;            /* signal an error */
+   for ( ; TR7_IS_PAIR(b) ; b = TR7_CDR(b))
+      a = tr7_cons(tsc, TR7_CAR(b), a);
+   return TR7_IS_NIL(b) ? a : TR7_FALSE;   /* signal an error */
 }
 
 /* equivalence of atoms */
