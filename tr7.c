@@ -5971,76 +5971,89 @@ static int op_unless_next(tr7_scheme_t tsc, enum scheme_opcodes op)
    return is_as_false(tsc->value) ? s_begin(tsc, tsc->args) : s_return(tsc);
 }
 
+
+static int do_let(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
+{
+   if (TR7_IS_PAIR(todo)) {
+      tr7_t next = tr7_cons(tsc, done, TR7_CDR(todo));
+      s_save(tsc, OP_LET1, next, TR7_NIL);
+      return s_reckon(tsc, TR7_CADAR(todo));
+   }
+   /* return the lst of computed values */
+   return s_return_single(tsc, reverse_in_place(TR7_NIL, done));
+}
+
+static int op_let1(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t done = tsc->args;
+   tr7_t todo = TR7_CDR(done);
+   TR7_CDR(done) = TR7_CAR(done);
+   TR7_CAR(done) = tsc->value;
+   return do_let(tsc, todo, done);
+}
+
+/* implement 'let', 'letrec', 'let-values' */
+static int op_let(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t env = mk_environment(tsc, tsc->envir, 1);
+   tr7_t expr = tsc->code;
+   if (op != OP_LET0 || !TR7_IS_PAIR(expr) || !TR7_IS_SYMBOL(TR7_CAR(expr)))
+      s_push(tsc, OP_LET2, expr, TR7_NIL, env);
+   else {
+      /* named let, section 4.2.4 */
+      s_push(tsc, OP_LET3, expr, TR7_NIL, env);
+      expr = TR7_CDR(expr);
+   }
+   if (!is_binding_spec_ok(expr, op == OP_LET0VAL))
+      return Error_1(tsc, "Bad syntax of binding:", tsc->code);
+   expr = TR7_CAR(expr);
+   if (op == OP_LET0REC) {
+      tsc->envir = env;
+      predeclare_binding_rec(tsc, expr, env);
+   }
+   return do_let(tsc, expr, TR7_NIL);
+}
+
+static int op_let2(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t values = tsc->value;
+   tr7_t expr = tsc->args;
+   tr7_t binds = TR7_CAR(expr);
+   while (!TR7_IS_NIL(values)) {
+      bind_letitem(tsc, TR7_CAR(binds), TR7_CAR(values));
+      binds = TR7_CDR(binds);
+      values = TR7_CDR(values);
+   }
+   return s_begin(tsc, TR7_CDR(expr));
+}
+
+static int op_let3(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t closure, binds;
+   tr7_t names = TR7_NIL;
+   tr7_t values = tsc->value;
+   tr7_t expr = tsc->args;
+   tr7_t loop = TR7_CAR(expr);
+   expr = TR7_CDR(expr);
+   binds = TR7_CAR(expr);
+   expr = TR7_CDR(expr);
+   while (!TR7_IS_NIL(values)) {
+      names = tr7_cons(tsc, TR7_CAAR(binds), names);
+      new_slot_in_env(tsc, TR7_CAAR(binds), TR7_CAR(values));
+      binds = TR7_CDR(binds);
+      values = TR7_CDR(values);
+   }
+   names = reverse_in_place(TR7_NIL, names);
+   closure = mk_closure(tsc, tr7_cons(tsc, names, expr), tsc->envir);
+   new_slot_in_env(tsc, loop, closure);
+   return s_begin(tsc, expr);
+}
+
 static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z, zz;
 
    switch (op) {
-
-   case OP_LET0:               /* let */
-   case OP_LET0REC:            /* letrec */
-   case OP_LET0VAL:            /* let-values */
-      z = mk_environment(tsc, tsc->envir, 1);
-      x = tsc->code;
-      if (op == OP_LET0 && TR7_IS_PAIR(x) && TR7_IS_SYMBOL(TR7_CAR(x))) {
-         /* named let, section 4.2.4 */
-         s_push(tsc, OP_LET3, TR7_NIL, x, z);
-         x = TR7_CDR(x);
-      }
-      else {
-         s_push(tsc, OP_LET2, TR7_NIL, x, z);
-      }
-      if (!is_binding_spec_ok(x, op == OP_LET0VAL))
-         return Error_1(tsc, "Bad syntax of binding:", tsc->code);
-      x = TR7_CAR(x);
-      if (op == OP_LET0REC) {
-         tsc->envir = z;
-         predeclare_binding_rec(tsc, x, z);
-      }
-      tsc->code = x;
-      tsc->args = TR7_NIL;
-      goto let_start;
-
-   case OP_LET1:               /* let (calculate parameters) */
-      tsc->args = tr7_cons(tsc, tsc->value, tsc->args);
-let_start:
-      x = tsc->code;
-      if (TR7_IS_PAIR(x)) {         /* continue */
-         s_save(tsc, OP_LET1, tsc->args, TR7_CDR(x));
-         tsc->args = TR7_NIL;
-         return s_reckon(tsc, TR7_CADAR(x));
-      }
-      /* return the lst of computed values */
-      y = reverse_in_place(TR7_NIL, tsc->args);
-      return s_return_single(tsc, y);
-
-   case OP_LET2:
-      /* declare values */
-      y = tsc->value;
-      x = TR7_CAR(tsc->code);
-      while (!TR7_IS_NIL(y)) {
-         bind_letitem(tsc, TR7_CAR(x), TR7_CAR(y));
-         x = TR7_CDR(x);
-         y = TR7_CDR(y);
-      }
-      return s_begin(tsc, TR7_CDR(tsc->code));
-
-   case OP_LET3:
-      /* named let, section 4.2.4 */
-      z = TR7_NIL;
-      y = tsc->value;
-      x = TR7_CADR(tsc->code);
-      while (!TR7_IS_NIL(y)) {
-         z = tr7_cons(tsc, TR7_CAAR(x), z);
-         new_slot_in_env(tsc, TR7_CAAR(x), TR7_CAR(y));
-         x = TR7_CDR(x);
-         y = TR7_CDR(y);
-      }
-      y = TR7_CDDR(tsc->code);
-      z = reverse_in_place(TR7_NIL, z);
-      x = mk_closure(tsc, tr7_cons(tsc, z, y), tsc->envir);
-      new_slot_in_env(tsc, TR7_CAR(tsc->code), x);
-      return s_begin(tsc, y);
 
    case OP_LET0AST:            /* let* */
    case OP_LET0ASTREC:         /* letrec* */
@@ -10274,12 +10287,12 @@ int main(int argc, char **argv)
    ___OPER_(op_cond_expand_or, 0, 0, 0, 0, COND_EXPAND_OR)
    ___OPER_(op_cond_expand_not, 0, 0, 0, 0, COND_EXPAND_NOT)
 
-   _SYNTAX_(opexe_derived, "let", 0, 0, 0, LET0)
-   _SYNTAX_(opexe_derived, "letrec", 0, 0, 0, LET0REC)
-   _SYNTAX_(opexe_derived, "let-values", 0, 0, 0, LET0VAL)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, LET1)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, LET2)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, LET3)
+   _SYNTAX_(op_let, "let", 0, 0, 0, LET0)
+   _SYNTAX_(op_let, "letrec", 0, 0, 0, LET0REC)
+   _SYNTAX_(op_let, "let-values", 0, 0, 0, LET0VAL)
+   ___OPER_(op_let1, 0, 0, 0, 0, LET1)
+   ___OPER_(op_let2, 0, 0, 0, 0, LET2)
+   ___OPER_(op_let3, 0, 0, 0, 0, LET3)
 
    _SYNTAX_(opexe_derived, "let*", 0, 0, 0, LET0AST)
    _SYNTAX_(opexe_derived, "letrec*", 0, 0, 0, LET0ASTREC)
