@@ -6837,8 +6837,7 @@ static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, TR7_IS_PAIR(TR7_CAR(tsc->args)));
 
    case OP_CONS:               /* cons */
-      TR7_CDR(tsc->args) = TR7_CADR(tsc->args);
-      return s_return_single(tsc, tsc->args);
+      return s_return_single(tsc, tr7_cons(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 
    case OP_CAR:                /* car */
       return s_return_single(tsc, TR7_CAAR(tsc->args));
