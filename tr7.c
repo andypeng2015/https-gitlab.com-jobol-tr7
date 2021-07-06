@@ -5632,11 +5632,11 @@ static int do_e2args(tr7_scheme_t tsc, tr7_t done, tr7_t last)
 }
 
 /* operate OP_E1ARGS: reckon arguments */
-static int do_e1args(tr7_scheme_t tsc, tr7_t done, tr7_t value, tr7_t todo)
+static int do_e1args(tr7_scheme_t tsc, tr7_t done, tr7_t todo)
 {
-   done = tr7_cons(tsc, value, done);
    if (TR7_IS_PAIR(todo)) {  /* continue */
-      s_save(tsc, OP_E1ARGS, done, TR7_CDR(todo));
+      done = tr7_cons(tsc, TR7_CDR(todo), done);
+      s_save(tsc, OP_E1ARGS, done, TR7_NIL);
       return s_reckon(tsc, TR7_CAR(todo));
    }
    if (!TR7_IS_NIL(todo)) {
@@ -5671,10 +5671,11 @@ static int do_e0args(tr7_scheme_t tsc, tr7_t head_value, tr7_t expr)
       return s_exec(tsc, head_value, tr7_cons(tsc, expr, TR7_NIL));
    }
 #if SHORTCUT
-   return do_e1args(tsc, TR7_NIL, head_value, TR7_CDR(expr));
+   y = tr7_cons(tsc, head_value, TR7_NIL);
+   return do_e1args(tsc, y, TR7_CDR(expr));
 #else
-   tsc->code = TR7_CDR(expr);
-   tsc->args = TR7_NIL;
+   y = tr7_cons(tsc, TR7_CDR(expr), TR7_NIL);
+   tsc->args = y;
    tsc->value = head_value;
    return s_goto(tsc, OP_E1ARGS);
 #endif
@@ -5705,12 +5706,45 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
       return do_e0args(tsc, value, expr);
 #else
       tsc->value = value;
-      tsc->code = expr;
+      tsc->args = expr;
       return s_goto(tsc, OP_E0ARGS);
 #endif
    }
-   s_save(tsc, OP_E0ARGS, TR7_NIL, expr);
+   s_save(tsc, OP_E0ARGS, expr, TR7_NIL);
    return s_reckon(tsc, head);
+}
+
+/* implement OP_EXEC */
+static int op_exec(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_exec2(tsc, tsc->code, tsc->args);
+}
+
+/* implement OP_RECKON (was EVAL) */
+static int op_reckon(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_reckon(tsc, tsc->code);
+}
+
+/* implement OP_E0ARGS: reckon action */
+static int op_e0args(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_e0args(tsc, tsc->value, tsc->args);
+}
+
+/* implement OP_E1ARGS: reckon arguments */
+static int op_e1args(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t done = tsc->args;
+   tr7_t todo = TR7_CAR(done);
+   TR7_CAR(done) = tsc->value;
+   return do_e1args(tsc, done, todo);
+}
+
+/* implement OP_E2ARGS: reckon arguments end */
+static int op_e2args(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_e2args(tsc, tsc->args, tsc->value);
 }
 
 /* ========== Evaluation Cycle ========== */
@@ -9196,36 +9230,6 @@ static int op_environment_list(tr7_scheme_t tsc, enum scheme_opcodes op)
    s.list = TR7_NIL;
    environment_enumerate(TR7_IS_NIL(tsc->args) ? tsc->envir : TR7_CAR(tsc->args), env2list_cb, &s);
    return s_return_single(tsc, s.list);
-}
-
-/* implement OP_EXEC */
-static int op_exec(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return do_exec2(tsc, tsc->code, tsc->args);
-}
-
-/* implement OP_RECKON (was EVAL) */
-static int op_reckon(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return do_reckon(tsc, tsc->code);
-}
-
-/* implement OP_E0ARGS: reckon action */
-static int op_e0args(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return do_e0args(tsc, tsc->value, tsc->code);
-}
-
-/* implement OP_E1ARGS: reckon arguments */
-static int op_e1args(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return do_e1args(tsc, tsc->args, tsc->value, tsc->code);
-}
-
-/* implement OP_E2ARGS: reckon arguments end */
-static int op_e2args(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return do_e2args(tsc, tsc->args, tsc->value);
 }
 
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
