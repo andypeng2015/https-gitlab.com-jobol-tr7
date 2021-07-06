@@ -5807,18 +5807,19 @@ static int op_if_next(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'set!' */
 static int op_set(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   if (is_immutable(TR7_CAR(tsc->code)))
-      return Error_1(tsc, "set!: unable to alter immutable variable", TR7_CAR(tsc->code));
-   s_save(tsc, OP_SET_NEXT, TR7_NIL, TR7_CAR(tsc->code));
-   return s_reckon(tsc, TR7_CADR(tsc->code));
+   tr7_t expr = tsc->code;
+   if (is_immutable(TR7_CAR(expr)))
+      return Error_1(tsc, "set!: unable to alter immutable variable", TR7_CAR(expr));
+   s_save(tsc, OP_SET_NEXT, TR7_CAR(expr), TR7_NIL);
+   return s_reckon(tsc, TR7_CADR(expr));
 
 }
 
 /* implement 'set!' next */
 static int op_set_next(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   if (!environment_set(tsc, tsc->code, tsc->value, tsc->envir, 0))
-      return Error_1(tsc, "set!: unbound variable:", tsc->code);
+   if (!environment_set(tsc, tsc->args, tsc->value, tsc->envir, 0))
+      return Error_1(tsc, "set!: unbound variable:", tsc->args);
    return s_return(tsc);
 
 }
