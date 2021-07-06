@@ -5730,14 +5730,13 @@ static int do_lambda(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
 /* implement 'lambda' */
 static int op_lambda(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x;
+   tr7_t x, expr = tsc->code, env = tsc->envir;
    /* If the hook is defined, apply it to tsc->code, otherwise
       set tsc->value fall thru */
-   if (environment_get(tsc->envir, SYMBOL(COMPILE_HOOK), &x)) {
-      s_save(tsc, OP_LAMBDA_NEXT, tsc->args, tsc->code);
-      return s_exec(tsc, x, tr7_cons(tsc, tsc->code, TR7_NIL));
-   }
-   return do_lambda(tsc, tsc->code, tsc->envir);
+   if (!environment_get(env, SYMBOL(COMPILE_HOOK), &x))
+      return do_lambda(tsc, expr, env);
+   s_save(tsc, OP_LAMBDA_NEXT, TR7_NIL, TR7_NIL);
+   return s_exec(tsc, x, tr7_cons(tsc, expr, TR7_NIL));
 }
 
 /* implement 'lambda' next */
