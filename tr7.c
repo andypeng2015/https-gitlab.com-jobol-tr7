@@ -5975,7 +5975,7 @@ static int op_unless_next(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int do_let(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
 {
    if (TR7_IS_PAIR(todo)) {
-      tr7_t next = tr7_cons(tsc, done, TR7_CDR(todo));
+      tr7_t next = tr7_cons(tsc, TR7_CDR(todo), done);
       s_save(tsc, OP_LET1, next, TR7_NIL);
       return s_reckon(tsc, TR7_CADAR(todo));
    }
@@ -5986,8 +5986,7 @@ static int do_let(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
 static int op_let1(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t done = tsc->args;
-   tr7_t todo = TR7_CDR(done);
-   TR7_CDR(done) = TR7_CAR(done);
+   tr7_t todo = TR7_CAR(done);
    TR7_CAR(done) = tsc->value;
    return do_let(tsc, todo, done);
 }
