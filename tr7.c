@@ -6028,8 +6028,8 @@ static int op_let1(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'let', 'letrec', 'let-values' */
 static int op_let(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t env = mk_environment(tsc, tsc->envir, 1);
    tr7_t expr = tsc->code;
+   tr7_t env = mk_environment(tsc, tsc->envir, 1);
    if (op != OP_LET0 || !TR7_IS_PAIR(expr) || !TR7_IS_SYMBOL(TR7_CAR(expr)))
       s_push(tsc, OP_LET2, expr, TR7_NIL, env);
    else {
@@ -6038,7 +6038,7 @@ static int op_let(tr7_scheme_t tsc, enum scheme_opcodes op)
       expr = TR7_CDR(expr);
    }
    if (!is_binding_spec_ok(expr, op == OP_LET0VAL))
-      return Error_1(tsc, "Bad syntax of binding:", tsc->code);
+      return Error_1(tsc, "Bad syntax of binding:", expr);
    expr = TR7_CAR(expr);
    if (op == OP_LET0REC) {
       tsc->envir = env;
@@ -6082,40 +6082,47 @@ static int op_let3(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_begin(tsc, expr);
 }
 
+/* poerate let* (calculate parameters) */
+static int do_let1star(tr7_scheme_t tsc, tr7_t binds)
+{
+   if (TR7_IS_NIL(binds))
+      return s_return(tsc);
+   s_save(tsc, OP_LET1STAR, binds, TR7_NIL);
+   return s_reckon(tsc, TR7_CADAR(binds));
+}
+
+/* implement 'let*', 'letrec*', 'let-values*' */
+static int op_letstar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t env, binds, expr = tsc->code;
+
+   if (!is_binding_spec_ok(expr, op == OP_LET0STARVAL))
+      return Error_1(tsc, "Bad syntax of binding:", expr);
+
+   binds = TR7_CAR(expr);
+   expr = TR7_CDR(expr);
+   env = mk_environment(tsc, tsc->envir, 1);
+   s_push(tsc, OP_BEGIN, TR7_NIL, expr, env);
+   if (op == OP_LET0STARREC && TR7_IS_NIL(binds)) {
+      tsc->envir = env;
+      predeclare_binding_rec(tsc, binds, env);
+   }
+   return do_let1star(tsc, binds);
+}
+
+/* let* (calculate parameters) */
+static int op_let1star(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t expr = tsc->args;
+   bind_letitem(tsc, TR7_CAR(expr), tsc->value);
+   return do_let1star(tsc, TR7_CDR(expr));
+}
+
 static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z, zz;
 
    switch (op) {
-
-   case OP_LET0AST:            /* let* */
-   case OP_LET0ASTREC:         /* letrec* */
-   case OP_LET0ASTVAL:         /* let*-values */
-      x = tsc->code;
-      if (!is_binding_spec_ok(x, op == OP_LET0ASTVAL))
-         return Error_1(tsc, "Bad syntax of binding:", tsc->code);
-      if (TR7_IS_NIL(TR7_CAR(x))) {
-         new_frame_in_env(tsc);
-         return s_begin(tsc, TR7_CDR(x));
-      }
-      z = mk_environment(tsc, tsc->envir, 1);
-      y = TR7_CAR(x);
-      s_push(tsc, OP_LET1AST, TR7_CDR(x), y, z);
-      if (op == OP_LET0ASTREC) {
-         tsc->envir = z;
-         predeclare_binding_rec(tsc, y, z);
-      }
-      return s_reckon(tsc, TR7_CADAR(y));
-
-   case OP_LET1AST:            /* let* (calculate parameters) */
-      bind_letitem(tsc, TR7_CAR(tsc->code), tsc->value);
-      tsc->code = TR7_CDR(tsc->code);
-      if (TR7_IS_PAIR(tsc->code)) {  /* continue */
-         s_save(tsc, OP_LET1AST, tsc->args, tsc->code);
-         tsc->args = TR7_NIL;
-         return s_reckon(tsc, TR7_CADAR(tsc->code));
-      }
-      return s_begin(tsc, tsc->args);
 
    case OP_MKPARAM: /* make-parameter */
       x = tsc->args;
@@ -10297,10 +10304,10 @@ int main(int argc, char **argv)
    ___OPER_(op_let2, 0, 0, 0, 0, LET2)
    ___OPER_(op_let3, 0, 0, 0, 0, LET3)
 
-   _SYNTAX_(opexe_derived, "let*", 0, 0, 0, LET0AST)
-   _SYNTAX_(opexe_derived, "letrec*", 0, 0, 0, LET0ASTREC)
-   _SYNTAX_(opexe_derived, "let*-values", 0, 0, 0, LET0ASTVAL)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, LET1AST)
+   _SYNTAX_(op_letstar, "let*", 0, 0, 0, LET0STAR)
+   _SYNTAX_(op_letstar, "letrec*", 0, 0, 0, LET0STARREC)
+   _SYNTAX_(op_letstar, "let*-values", 0, 0, 0, LET0STARVAL)
+   ___OPER_(op_let1star, 0, 0, 0, 0, LET1STAR)
 
    _SYNTAX_(op_begin, "begin", 0, 0, 0, BEGIN)
 /*   _SYNTAX_(opexe_derived, "do", 0, 0, 0, DO) */
