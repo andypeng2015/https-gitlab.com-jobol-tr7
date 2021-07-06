@@ -5782,26 +5782,26 @@ static int op_lambda_next(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'if' */
 static int op_if(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x;
-   if (!TR7_IS_PAIR(tsc->code))
+   tr7_t next, expr = tsc->code;
+   if (!TR7_IS_PAIR(expr))
       return Error_0(tsc, "if: without <test>");
-   x = TR7_CDR(tsc->code);
-   if (TR7_IS_NIL(x))
+   next = TR7_CDR(expr);
+   if (TR7_IS_NIL(next))
       return Error_0(tsc, "if: without <consequent>");
-   s_save(tsc, OP_IF_NEXT, TR7_NIL, x);
-   return s_reckon(tsc, TR7_CAR(tsc->code));
+   s_save(tsc, OP_IF_NEXT, next, TR7_NIL);
+   return s_reckon(tsc, TR7_CAR(expr));
 }
 
 /* implement 'if' next */
 static int op_if_next(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x = tsc->code;
-   if (!is_as_true(tsc->value)) {
-      x = TR7_CDR(x);
-      if (TR7_IS_NIL(x))
+   tr7_t expr = tsc->args;
+   if (is_as_false(tsc->value)) {
+      expr = TR7_CDR(expr);
+      if (TR7_IS_NIL(expr))
          return s_return(tsc);
    }
-   return s_reckon(tsc, TR7_CAR(x));
+   return s_reckon(tsc, TR7_CAR(expr));
 }
 
 /* implement 'set!' */
