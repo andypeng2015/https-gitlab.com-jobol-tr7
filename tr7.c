@@ -6433,6 +6433,123 @@ static int op_equal(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_retbool(tsc, tr7_equal(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
 
+/* implement 'number?' */
+static int op_is_number(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));
+}
+
+/* implement 'integer?' */
+static int op_is_integer(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
+}
+
+/* implement 'real?' */
+static int op_is_real(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));      /* All numbers are real */
+}
+
+/* implement 'complex?' */
+static int op_is_complex(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));
+}
+
+/* implement 'rational?' */
+static int op_is_rational(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
+}
+
+/* implement 'exact?' */
+static int op_is_exact(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_exact(TR7_CAR(tsc->args)));
+}
+
+/* implement 'inexact?' */
+static int op_is_inexact(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, !tr7_is_exact(TR7_CAR(tsc->args)));
+}
+
+/* implement 'exact-integer?' */
+static int op_is_exact_int(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_exact_integer(TR7_CAR(tsc->args)));
+}
+
+/* implement 'finite?' */
+static int op_is_finite(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_finite(TR7_CAR(tsc->args)));
+}
+
+/* implement 'infinite?' */
+static int op_is_infinite(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_infinite(TR7_CAR(tsc->args)));
+}
+
+/* implement 'nan?' */
+static int op_is_nan(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_NaN(TR7_CAR(tsc->args)));
+}
+
+/* implement 'zero?' */
+static int op_is_zero(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   if (TR7_IS_INT(x))
+      return s_retbool(tsc, TR7_TO_INT(x) == 0);
+   return s_retbool(tsc, *TR7_TO_DOUBLE(x) == 0);
+}
+
+/* implement 'positive?' */
+static int op_is_positive(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   if (TR7_IS_INT(x))
+      return s_retbool(tsc, TR7_TO_INT(x) > 0);
+   return s_retbool(tsc, *TR7_TO_DOUBLE(x) > 0);
+}
+
+/* implement 'negative?' */
+static int op_is_negative(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   if (TR7_IS_INT(x))
+      return s_retbool(tsc, TR7_TO_INT(x) < 0);
+   return s_retbool(tsc, *TR7_TO_DOUBLE(x) < 0);
+}
+
+/* implement 'odd?' */
+static int op_is_odd(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_retbool(tsc, 0 != (TR7_TO_INT(x) & 1));
+}
+
+/* implement 'even?' */
+static int op_is_even(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_retbool(tsc, 0 == (TR7_TO_INT(x) & 1));
+}
+
+/*
+static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+}
+
+static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+}
+*/
+
 static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, a, b;
@@ -6444,55 +6561,6 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
    void (*minmax_func)(tr7_num_t*, tr7_t) = 0;
 
    switch (op) {
-   case OP_NUMBERP:            /* number? */
-      return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));
-   case OP_INTEGERP:           /* integer? */
-      return s_retbool(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
-   case OP_REALP:              /* real? */
-      return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));      /* All numbers are real */
-   case OP_COMPLEXP:           /* complex? */
-      return s_retbool(tsc, tr7_is_number(TR7_CAR(tsc->args)));
-   case OP_RATIONALP:          /* rational? */
-      return s_retbool(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
-   case OP_EXACTP:             /* exact? */
-      return s_retbool(tsc, tr7_is_exact(TR7_CAR(tsc->args)));
-   case OP_INEXACTP:           /* inexact? */
-      return s_retbool(tsc, !tr7_is_exact(TR7_CAR(tsc->args)));
-   case OP_EXACTINTP:          /* exact-integer? */
-      return s_retbool(tsc, tr7_is_exact_integer(TR7_CAR(tsc->args)));
-   case OP_FINITEP:            /* finite? */
-      return s_retbool(tsc, tr7_is_finite(TR7_CAR(tsc->args)));
-   case OP_INFINITEP:          /* infinite? */
-      return s_retbool(tsc, tr7_is_infinite(TR7_CAR(tsc->args)));
-   case OP_NANP:               /* nan? */
-      return s_retbool(tsc, tr7_is_NaN(TR7_CAR(tsc->args)));
-
-   case OP_ZEROP:            /* zero? */
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_INT(x))
-         return s_retbool(tsc, TR7_TO_INT(x) == 0);
-      return s_retbool(tsc, *TR7_TO_DOUBLE(x) == 0);
-
-   case OP_POSITIVEP:        /* positive? */
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_INT(x))
-         return s_retbool(tsc, TR7_TO_INT(x) > 0);
-      return s_retbool(tsc, *TR7_TO_DOUBLE(x) > 0);
-
-   case OP_NEGATIVEP:        /* negative? */
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_INT(x))
-         return s_retbool(tsc, TR7_TO_INT(x) < 0);
-      return s_retbool(tsc, *TR7_TO_DOUBLE(x) < 0);
-
-   case OP_ODDP:             /* odd? */
-      x = TR7_CAR(tsc->args);
-      return s_retbool(tsc, 0 != (TR7_TO_INT(x) & 1));
-
-   case OP_EVENP:            /* even? */
-      x = TR7_CAR(tsc->args);
-      return s_retbool(tsc, 0 == (TR7_TO_INT(x) & 1));
-
    case OP_ADD:                /* + */
       x = tsc->args;
       if (TR7_IS_NIL(x))
@@ -10371,25 +10439,25 @@ int main(int argc, char **argv)
    _PROC___(op_equal, "equal?", 2, 2, TST_ANY, EQUAL)
 
 /*================= opexe number ====================*/
-   _PROC___(opexe_number, "number?", 1, 1, TST_ANY, NUMBERP)
-   _PROC___(opexe_number, "complex?", 1, 1, TST_ANY, COMPLEXP)
-   _PROC___(opexe_number, "real?", 1, 1, TST_ANY, REALP)
-   _PROC___(opexe_number, "rational?", 1, 1, TST_ANY, RATIONALP)
-   _PROC___(opexe_number, "integer?", 1, 1, TST_ANY, INTEGERP)
+   _PROC___(op_is_number, "number?", 1, 1, TST_ANY, NUMBERP)
+   _PROC___(op_is_complex, "complex?", 1, 1, TST_ANY, COMPLEXP)
+   _PROC___(op_is_real, "real?", 1, 1, TST_ANY, REALP)
+   _PROC___(op_is_rational, "rational?", 1, 1, TST_ANY, RATIONALP)
+   _PROC___(op_is_integer, "integer?", 1, 1, TST_ANY, INTEGERP)
 
-   _PROC___(opexe_number, "exact?", 1, 1, TST_NUMBER, EXACTP)
-   _PROC___(opexe_number, "inexact?", 1, 1, TST_NUMBER, INEXACTP)
-   _PROC___(opexe_number, "exact-integer?", 1, 1, TST_NUMBER, EXACTINTP)
+   _PROC___(op_is_exact, "exact?", 1, 1, TST_NUMBER, EXACTP)
+   _PROC___(op_is_inexact, "inexact?", 1, 1, TST_NUMBER, INEXACTP)
+   _PROC___(op_is_exact_int, "exact-integer?", 1, 1, TST_NUMBER, EXACTINTP)
 
-   _PROC___(opexe_number, "finite?", 1, 1, TST_NUMBER, FINITEP)
-   _PROC___(opexe_number, "infinite?", 1, 1, TST_NUMBER, INFINITEP)
-   _PROC___(opexe_number, "nan?", 1, 1, TST_NUMBER, NANP)
+   _PROC___(op_is_finite, "finite?", 1, 1, TST_NUMBER, FINITEP)
+   _PROC___(op_is_infinite, "infinite?", 1, 1, TST_NUMBER, INFINITEP)
+   _PROC___(op_is_nan, "nan?", 1, 1, TST_NUMBER, NANP)
 
-   _PROC___(opexe_number, "zero?", 1, 1, TST_NUMBER, ZEROP)
-   _PROC___(opexe_number, "positive?", 1, 1, TST_NUMBER, POSITIVEP)
-   _PROC___(opexe_number, "negative?", 1, 1, TST_NUMBER, NEGATIVEP)
-   _PROC___(opexe_number, "odd?", 1, 1, TST_INTEGER, ODDP)
-   _PROC___(opexe_number, "even?", 1, 1, TST_INTEGER, EVENP)
+   _PROC___(op_is_zero, "zero?", 1, 1, TST_NUMBER, ZEROP)
+   _PROC___(op_is_positive, "positive?", 1, 1, TST_NUMBER, POSITIVEP)
+   _PROC___(op_is_negative, "negative?", 1, 1, TST_NUMBER, NEGATIVEP)
+   _PROC___(op_is_odd, "odd?", 1, 1, TST_INTEGER, ODDP)
+   _PROC___(op_is_even, "even?", 1, 1, TST_INTEGER, EVENP)
 
    _PROC___(opexe_number, "=", 2, INF_ARG, TST_NUMBER, NUMEQ)
    _PROC___(opexe_number, "<", 2, INF_ARG, TST_NUMBER, LESS)
