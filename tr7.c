@@ -6540,11 +6540,53 @@ static int op_is_even(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_retbool(tsc, 0 == (TR7_TO_INT(x) & 1));
 }
 
-/*
-static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* operate number comparison */
+static int do_number_compare(tr7_scheme_t tsc, int comp)
 {
+   tr7_t a, b, x = tsc->args;
+   b = TR7_CAR(x);
+   x = TR7_CDR(x);
+   while (TR7_IS_PAIR(x)) {
+      a = b;
+      b = TR7_CAR(x);
+      x = TR7_CDR(x);
+      if (0 == (comp & tr7_cmp_num(a, b)))
+         return s_return_false(tsc);
+   }
+   return s_return_true(tsc);
 }
 
+/* implement '=' */
+static int op_number_eq(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_number_compare(tsc, TR7_CMP_EQUAL);
+}
+
+/* implement '<' */
+static int op_number_lt(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_number_compare(tsc, TR7_CMP_LESSER);
+}
+
+/* implement '>' */
+static int op_number_gt(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_number_compare(tsc, TR7_CMP_GREATER);
+}
+
+/* implement '<=' */
+static int op_number_le(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_number_compare(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
+}
+
+/* implement '>=' */
+static int op_number_ge(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_number_compare(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
+}
+
+/*
 static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
 }
@@ -6552,12 +6594,11 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, a, b;
+   tr7_t x;
    tr7_num_t n, nn;
 #if USE_MATH
    double dd;
 #endif
-   int comp;
    void (*minmax_func)(tr7_num_t*, tr7_t) = 0;
 
    switch (op) {
@@ -6651,34 +6692,6 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
          return Error_0(tsc, "division by zero");
       return s_return_single(tsc, tr7_num_get(tsc, &nn));
-
-   case OP_NUMEQ:              /* = */
-      comp = TR7_CMP_EQUAL;
-      goto compare;
-   case OP_LESS:               /* < */
-      comp = TR7_CMP_LESSER;
-      goto compare;
-   case OP_LEQ:                /* <= */
-      comp = TR7_CMP_LESSER | TR7_CMP_EQUAL;
-      goto compare;
-   case OP_GRE:                /* > */
-      comp = TR7_CMP_GREATER;
-      goto compare;
-   case OP_GEQ:                /* >= */
-      comp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
-      goto compare;
-compare:
-      x = tsc->args;
-      b = TR7_CAR(x);
-      x = TR7_CDR(x);
-      while (TR7_IS_PAIR(x)) {
-         a = b;
-         b = TR7_CAR(x);
-         x = TR7_CDR(x);
-         if (0 == (comp & tr7_cmp_num(a, b)))
-            return s_return_false(tsc);
-      }
-      return s_return_true(tsc);
 
    case OP_GCD:              /* gcd */
       x = tsc->args;
@@ -10459,11 +10472,11 @@ int main(int argc, char **argv)
    _PROC___(op_is_odd, "odd?", 1, 1, TST_INTEGER, ODDP)
    _PROC___(op_is_even, "even?", 1, 1, TST_INTEGER, EVENP)
 
-   _PROC___(opexe_number, "=", 2, INF_ARG, TST_NUMBER, NUMEQ)
-   _PROC___(opexe_number, "<", 2, INF_ARG, TST_NUMBER, LESS)
-   _PROC___(opexe_number, ">", 2, INF_ARG, TST_NUMBER, GRE)
-   _PROC___(opexe_number, "<=", 2, INF_ARG, TST_NUMBER, LEQ)
-   _PROC___(opexe_number, ">=", 2, INF_ARG, TST_NUMBER, GEQ)
+   _PROC___(op_number_eq, "=", 2, INF_ARG, TST_NUMBER, NUMEQ)
+   _PROC___(op_number_lt, "<", 2, INF_ARG, TST_NUMBER, LESS)
+   _PROC___(op_number_gt, ">", 2, INF_ARG, TST_NUMBER, GRE)
+   _PROC___(op_number_le, "<=", 2, INF_ARG, TST_NUMBER, LEQ)
+   _PROC___(op_number_ge, ">=", 2, INF_ARG, TST_NUMBER, GEQ)
 
    _PROC___(opexe_number, "max", 1, INF_ARG, TST_NUMBER, MAX)
    _PROC___(opexe_number, "min", 1, INF_ARG, TST_NUMBER, MIN)
