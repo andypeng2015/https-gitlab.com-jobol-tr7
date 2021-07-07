@@ -6608,6 +6608,149 @@ static int op_min(tr7_scheme_t tsc, enum scheme_opcodes op)
    return do_max_min(tsc, tr7_num_min);
 }
 
+/* implement '+' */
+static int op_add(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n;
+   tr7_t x = tsc->args;
+   if (TR7_IS_NIL(x))
+      return s_return_single(tsc, TR7_FROM_INT(0));
+   tr7_num_set(&n, TR7_CAR(x));
+   for (x = TR7_CDR(x); !TR7_IS_NIL(x); x = TR7_CDR(x))
+      tr7_num_add(&n, TR7_CAR(x));
+   return s_return_single(tsc, tr7_num_get(tsc, &n));
+}
+
+/* implement '-' */
+static int op_sub(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n;
+   tr7_t x = tsc->args;
+   if (TR7_IS_NIL(TR7_CDR(x)))
+      tr7_num_set_int(&n, 0);
+   else {
+      tr7_num_set(&n, TR7_CAR(x));
+      x = TR7_CDR(x);
+   }
+   for (; !TR7_IS_NIL(x) ; x = TR7_CDR(x))
+      tr7_num_sub(&n, TR7_CAR(x));
+   return s_return_single(tsc, tr7_num_get(tsc, &n));
+}
+
+/* implement '*' */
+static int op_mul(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n;
+   tr7_t x = tsc->args;
+   if (TR7_IS_NIL(x))
+      return s_return_single(tsc, TR7_FROM_INT(1));
+   tr7_num_set(&n, TR7_CAR(x));
+   for (x = TR7_CDR(x); !TR7_IS_NIL(x); x = TR7_CDR(x))
+      tr7_num_mul(&n, TR7_CAR(x));
+   return s_return_single(tsc, tr7_num_get(tsc, &n));
+}
+
+/* implement '/' */
+static int op_div(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n;
+   tr7_t x = tsc->args;
+   if (TR7_IS_NIL(TR7_CDR(x)))
+      tr7_num_set_int(&n, 1);
+   else {
+      tr7_num_set(&n, TR7_CAR(x));
+      x = TR7_CDR(x);
+   }
+   for (; !TR7_IS_NIL(x); x = TR7_CDR(x)) {
+      if (!tr7_num_div(&n, TR7_CAR(x)))
+         return Error_0(tsc, "division by zero");
+   }
+   return s_return_single(tsc, tr7_num_get(tsc, &n));
+}
+
+/* implement 'abs' */
+static int op_abs(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   if (TR7_IS_INT(x)) {
+      if (TR7_TO_INT(x) < 0)
+         x = TR7_FROM_INT(-TR7_TO_INT(x));
+   }
+   else {
+      if (*TR7_TO_DOUBLE(x) < 0)
+         x = mk_double(tsc, -*TR7_TO_DOUBLE(x));
+   }
+   return s_return_single(tsc, x);
+}
+
+/* implement 'floor/' */
+static int op_floor_div(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n, nn;
+   tr7_t x = tsc->args;
+   tr7_num_set(&n, TR7_CAR(x));
+   if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
+      return Error_0(tsc, "division by zero");
+   x = list2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
+   return s_return_values(tsc, x);
+}
+
+/* implement 'floor-quotient' */
+static int op_floor_quotient(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n, nn;
+   tr7_t x = tsc->args;
+   tr7_num_set(&n, TR7_CAR(x));
+   if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
+      return Error_0(tsc, "division by zero");
+   return s_return_single(tsc, tr7_num_get(tsc, &n));
+}
+
+/* implement 'floor-remainder' / 'modulo' */
+static int op_floor_rem(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n, nn;
+   tr7_t x = tsc->args;
+   tr7_num_set(&n, TR7_CAR(x));
+   if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
+      return Error_0(tsc, "division by zero");
+   return s_return_single(tsc, tr7_num_get(tsc, &nn));
+}
+
+/* implement 'truncate/' */
+static int op_truncate_div(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n, nn;
+   tr7_t x = tsc->args;
+   tr7_num_set(&n, TR7_CAR(x));
+   if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
+      return Error_0(tsc, "division by zero");
+   x = list2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
+   return s_return_values(tsc, x);
+}
+
+/* implement 'truncate-quotient' / 'quotient' */
+static int op_truncate_quotient(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n, nn;
+   tr7_t x = tsc->args;
+   tr7_num_set(&n, TR7_CAR(x));
+   if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
+      return Error_0(tsc, "division by zero");
+   return s_return_single(tsc, tr7_num_get(tsc, &n));
+}
+
+/* implement 'truncate-remainder' / 'remainder' */
+static int op_truncate_rem(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n, nn;
+   tr7_t x = tsc->args;
+   tr7_num_set(&n, TR7_CAR(x));
+   if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
+      return Error_0(tsc, "division by zero");
+   return s_return_single(tsc, tr7_num_get(tsc, &nn));
+}
+
 /*
 static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -6623,50 +6766,6 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 #endif
 
    switch (op) {
-   case OP_ADD:                /* + */
-      x = tsc->args;
-      if (TR7_IS_NIL(x))
-         return s_return_single(tsc, TR7_FROM_INT(0));
-      tr7_num_set(&n, TR7_CAR(x));
-      for (x = TR7_CDR(x); !TR7_IS_NIL(x); x = TR7_CDR(x))
-         tr7_num_add(&n, TR7_CAR(x));
-      return s_return_single(tsc, tr7_num_get(tsc, &n));
-
-   case OP_SUB:                /* - */
-      x = tsc->args;
-      if (TR7_IS_NIL(TR7_CDR(x)))
-         tr7_num_set_int(&n, 0);
-      else {
-         tr7_num_set(&n, TR7_CAR(x));
-         x = TR7_CDR(x);
-      }
-      for (; !TR7_IS_NIL(x) ; x = TR7_CDR(x))
-         tr7_num_sub(&n, TR7_CAR(x));
-      return s_return_single(tsc, tr7_num_get(tsc, &n));
-
-   case OP_MUL:                /* * */
-      x = tsc->args;
-      if (TR7_IS_NIL(x))
-         return s_return_single(tsc, TR7_FROM_INT(1));
-      tr7_num_set(&n, TR7_CAR(x));
-      for (x = TR7_CDR(x); !TR7_IS_NIL(x); x = TR7_CDR(x))
-         tr7_num_mul(&n, TR7_CAR(x));
-      return s_return_single(tsc, tr7_num_get(tsc, &n));
-
-   case OP_DIV:                /* / */
-      x = tsc->args;
-      if (TR7_IS_NIL(TR7_CDR(x)))
-         tr7_num_set_int(&n, 1);
-      else {
-         tr7_num_set(&n, TR7_CAR(x));
-         x = TR7_CDR(x);
-      }
-      for (; !TR7_IS_NIL(x); x = TR7_CDR(x)) {
-         if (!tr7_num_div(&n, TR7_CAR(x)))
-            return Error_0(tsc, "division by zero");
-      }
-      return s_return_single(tsc, tr7_num_get(tsc, &n));
-
    case OP_FLOOR_DIV:          /* floor/ */
       x = tsc->args;
       tr7_num_set(&n, TR7_CAR(x));
@@ -6738,18 +6837,6 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
          return Error_0(tsc, "imaginary");
       x = list2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
       return s_return_values(tsc, x);
-
-   case OP_ABS:              /* abs */
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_INT(x)) {
-         if (TR7_TO_INT(x) < 0)
-            x = TR7_FROM_INT(-TR7_TO_INT(x));
-      }
-      else {
-         if (*TR7_TO_DOUBLE(x) < 0)
-            x = mk_double(tsc, -*TR7_TO_DOUBLE(x));
-      }
-      return s_return_single(tsc, x);
 
    case OP_SQUARE:           /* square */
       x = TR7_CAR(tsc->args);
@@ -10489,22 +10576,22 @@ int main(int argc, char **argv)
    _PROC___(op_max, "max", 1, INF_ARG, TST_NUMBER, MAX)
    _PROC___(op_min, "min", 1, INF_ARG, TST_NUMBER, MIN)
 
-   _PROC___(opexe_number, "+", 0, INF_ARG, TST_NUMBER, ADD)
-   _PROC___(opexe_number, "*", 0, INF_ARG, TST_NUMBER, MUL)
-   _PROC___(opexe_number, "-", 1, INF_ARG, TST_NUMBER, SUB)
-   _PROC___(opexe_number, "/", 1, INF_ARG, TST_NUMBER, DIV)
+   _PROC___(op_add, "+", 0, INF_ARG, TST_NUMBER, ADD)
+   _PROC___(op_mul, "*", 0, INF_ARG, TST_NUMBER, MUL)
+   _PROC___(op_sub, "-", 1, INF_ARG, TST_NUMBER, SUB)
+   _PROC___(op_div, "/", 1, INF_ARG, TST_NUMBER, DIV)
 
-   _PROC___(opexe_number, "abs", 1, 1, TST_NUMBER, ABS)
+   _PROC___(op_abs, "abs", 1, 1, TST_NUMBER, ABS)
 
-   _PROC___(opexe_number, "floor/", 2, 2, TST_INTEGER, FLOOR_DIV)
-   _PROC___(opexe_number, "floor-quotient", 2, 2, TST_INTEGER, FLOOR_QUO)
-   _PROC___(opexe_number, "floor-remainder", 2, 2, TST_INTEGER, FLOOR_REM)
-   _PROC___(opexe_number, "modulo", 2, 2, TST_INTEGER, MOD)
-   _PROC___(opexe_number, "truncate/", 2, 2, TST_INTEGER, TRUNC_DIV)
-   _PROC___(opexe_number, "truncate-quotient", 2, 2, TST_INTEGER, TRUNC_QUO)
-   _PROC___(opexe_number, "quotient", 2, 2, TST_INTEGER, INTDIV)
-   _PROC___(opexe_number, "truncate-remainder", 2, 2, TST_INTEGER, TRUNC_REM)
-   _PROC___(opexe_number, "remainder", 2, 2, TST_INTEGER, REM)
+   _PROC___(op_floor_div, "floor/", 2, 2, TST_INTEGER, FLOOR_DIV)
+   _PROC___(op_floor_quotient, "floor-quotient", 2, 2, TST_INTEGER, FLOOR_QUO)
+   _PROC___(op_floor_rem, "floor-remainder", 2, 2, TST_INTEGER, FLOOR_REM)
+   _PROC___(op_floor_rem, "modulo", 2, 2, TST_INTEGER, MOD)
+   _PROC___(op_truncate_div, "truncate/", 2, 2, TST_INTEGER, TRUNC_DIV)
+   _PROC___(op_truncate_quotient, "truncate-quotient", 2, 2, TST_INTEGER, TRUNC_QUO)
+   _PROC___(op_truncate_quotient, "quotient", 2, 2, TST_INTEGER, INTDIV)
+   _PROC___(op_truncate_rem, "truncate-remainder", 2, 2, TST_INTEGER, TRUNC_REM)
+   _PROC___(op_truncate_rem, "remainder", 2, 2, TST_INTEGER, REM)
 
    _PROC___(opexe_number, "gcd", 0, INF_ARG, TST_INTEGER, GCD)
    _PROC___(opexe_number, "lcm", 0, INF_ARG, TST_INTEGER, LCM)
