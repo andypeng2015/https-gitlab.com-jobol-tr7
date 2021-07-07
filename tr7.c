@@ -6586,6 +6586,28 @@ static int op_number_ge(tr7_scheme_t tsc, enum scheme_opcodes op)
    return do_number_compare(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
 
+static int do_max_min(tr7_scheme_t tsc, void (*func)(tr7_num_t*, tr7_t))
+{
+   tr7_num_t n;
+   tr7_t x = tsc->args;
+   tr7_num_set(&n, TR7_CAR(x));
+   for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x))
+      func(&n, TR7_CAR(x));
+   return s_return_single(tsc, tr7_num_get(tsc, &n));
+}
+
+/* implement 'max' */
+static int op_max(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_max_min(tsc, tr7_num_max);
+}
+
+/* implement 'min' */
+static int op_min(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_max_min(tsc, tr7_num_min);
+}
+
 /*
 static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -6599,7 +6621,6 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 #if USE_MATH
    double dd;
 #endif
-   void (*minmax_func)(tr7_num_t*, tr7_t) = 0;
 
    switch (op) {
    case OP_ADD:                /* + */
@@ -6734,19 +6755,6 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = TR7_CAR(tsc->args);
       tr7_num_set(&n, x);
       tr7_num_mul(&n, x);
-      return s_return_single(tsc, tr7_num_get(tsc, &n));
-
-   case OP_MIN:               /* min */
-      minmax_func = tr7_num_min;
-      goto minmax;
-   case OP_MAX:               /* max */
-      minmax_func = tr7_num_max;
-      goto minmax;
-minmax:
-      x = tsc->args;
-      tr7_num_set(&n, TR7_CAR(x));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x))
-         minmax_func(&n, TR7_CAR(x));
       return s_return_single(tsc, tr7_num_get(tsc, &n));
 
 #if USE_MATH
@@ -10478,8 +10486,8 @@ int main(int argc, char **argv)
    _PROC___(op_number_le, "<=", 2, INF_ARG, TST_NUMBER, LEQ)
    _PROC___(op_number_ge, ">=", 2, INF_ARG, TST_NUMBER, GEQ)
 
-   _PROC___(opexe_number, "max", 1, INF_ARG, TST_NUMBER, MAX)
-   _PROC___(opexe_number, "min", 1, INF_ARG, TST_NUMBER, MIN)
+   _PROC___(op_max, "max", 1, INF_ARG, TST_NUMBER, MAX)
+   _PROC___(op_min, "min", 1, INF_ARG, TST_NUMBER, MIN)
 
    _PROC___(opexe_number, "+", 0, INF_ARG, TST_NUMBER, ADD)
    _PROC___(opexe_number, "*", 0, INF_ARG, TST_NUMBER, MUL)
