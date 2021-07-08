@@ -6323,25 +6323,25 @@ static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 force_now:
       if (promise_is_delay_force(x))
-         s_save(tsc, OP_FORCE_DELAYED, TR7_NIL, x);
+         s_save(tsc, OP_FORCE_DELAYED, x, TR7_NIL);
       else
-         s_save(tsc, OP_SAVE_FORCED, TR7_NIL, x);
+         s_save(tsc, OP_SAVE_FORCED, x, TR7_NIL);
       tsc->envir = promise_env(x);
       new_frame_in_env(tsc);
       return s_begin(tsc, promise_code(x));
 
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
-      tr7_promise_set_value(tsc->code, tsc->value);
+      tr7_promise_set_value(tsc->args, tsc->value);
       return s_return(tsc);
 
    case OP_FORCE_DELAYED:
-      y = tsc->code;
+      y = tsc->args;
       x = tsc->value;
       if (TR7_IS_PROMISE(x)) {
          if (promise_was_forced(x))
             tsc->value = x = tr7_promise_value(x);
          else {
-            s_save(tsc, OP_SAVE_FORCED, TR7_NIL, y);
+            s_save(tsc, OP_SAVE_FORCED, y, TR7_NIL);
             goto force_now;
          }
       }
@@ -6409,12 +6409,12 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       if (!TR7_IS_SYMBOL(y))
          return Error_0(tsc, "variable is not a symbol");
-      s_save(tsc, OP_DEF1, TR7_NIL, y);
+      s_save(tsc, OP_DEF1, y, TR7_NIL);
       return s_reckon(tsc, zz);
 
    case OP_DEF1:               /* define */
-      new_slot_in_env(tsc, tsc->code, tsc->value);
-      return s_return_single(tsc, tsc->code);
+      new_slot_in_env(tsc, tsc->args, tsc->value);
+      return s_return_single(tsc, tsc->args);
 
    case OP_DEFVAL0:            /* define-values */
       x = tsc->code;
@@ -9353,7 +9353,7 @@ static int op_define_library_cond(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
       return cond_expand_do(tsc, TR7_CDR(x), OP_DEFLIB_COND);
-   tsc->code = TR7_CDAR(x);
+   tsc->args = TR7_CDAR(x);
    return s_goto(tsc, OP_DEFLIB_INNER);
 }
 
@@ -9362,9 +9362,9 @@ static int op_define_library_inner(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t cont, decl, symbol, libdsc, aux, argdcl;
 
-   aux = tsc->code;
-   libdsc = TR7_CAR(tsc->code);
-   cont = TR7_CDR(tsc->code);
+   aux = tsc->args;
+   libdsc = TR7_CAR(aux);
+   cont = TR7_CDR(aux);
    while (TR7_IS_PAIR(cont)) {
       decl = TR7_CAR(cont);
       if (!TR7_IS_PAIR(decl))
@@ -9379,29 +9379,29 @@ static int op_define_library_inner(tr7_scheme_t tsc, enum scheme_opcodes op)
          s_save(tsc, OP_DEFLIB_EXPORT, tr7_cons(tsc, libdsc, argdcl), TR7_NIL);
       /* cond-expand */
       else if (TR7EQ(symbol, SYMBOL(COND_EXPAND))) {
-         s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
+         s_save(tsc, OP_DEFLIB_INNER, aux, TR7_NIL);
          return cond_expand_do(tsc, argdcl, OP_DEFLIB_COND);
       }
       /* import */
       else if (TR7EQ(symbol, SYMBOL(IMPORT))) {
-         s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
+         s_save(tsc, OP_DEFLIB_INNER, aux, TR7_NIL);
          tsc->code = argdcl;
          return s_goto(tsc, OP_IMPORT);
       }
       /* begin */
       else if (TR7EQ(symbol, SYMBOL(BEGIN))) {
-         s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
+         s_save(tsc, OP_DEFLIB_INNER, aux, TR7_NIL);
          return s_begin(tsc, argdcl);
       }
       /* include */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE))) {
-         s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
+         s_save(tsc, OP_DEFLIB_INNER, aux, TR7_NIL);
          tsc->code = argdcl;
          return op_include(tsc, OP_INCLUDE);
       }
       /* include-ci */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE_CI))) {
-         s_save(tsc, OP_DEFLIB_INNER, TR7_NIL, aux);
+         s_save(tsc, OP_DEFLIB_INNER, aux, TR7_NIL);
          tsc->code = argdcl;
          return op_include(tsc, OP_INCLUDE_CI);
       }
@@ -9432,7 +9432,7 @@ static int op_define_library(tr7_scheme_t tsc, enum scheme_opcodes op)
    tsc->envir = mk_environment(tsc, tsc->global_env, 1);
    libdsc = tr7_cons(tsc, name, mk_environment(tsc, TR7_NIL, 1));
    tsc->libraries = tr7_cons(tsc, libdsc, tsc->libraries);
-   tsc->code = tr7_cons(tsc, libdsc, TR7_CDR(x));
+   tsc->args = tr7_cons(tsc, libdsc, TR7_CDR(x));
    return op_define_library_inner(tsc, OP_DEFLIB_INNER);
 }
 
@@ -9517,7 +9517,7 @@ static int op_environment_list(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y;
+   tr7_t x, y, z;
 
    switch (op) {
    case OP_T0LVL:              /* top level */
@@ -9595,30 +9595,32 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_retbool(tsc, environment_get(y, TR7_CAR(tsc->args), &x));
 
    case OP_C0STREAM:           /* cons-stream */
-      s_save(tsc, OP_C1STREAM, TR7_NIL, TR7_CDR(tsc->code));
-      return s_reckon(tsc, TR7_CAR(tsc->code));
+      x = tsc->code;
+      s_save(tsc, OP_C1STREAM, TR7_CDR(x), TR7_NIL);
+      return s_reckon(tsc, TR7_CAR(x));
 
    case OP_C1STREAM:           /* cons-stream */
-      x = mk_promise(tsc, 0, tsc->code, tsc->envir);
+      x = mk_promise(tsc, 0, tsc->args, tsc->envir);
       return s_return_single(tsc, tr7_cons(tsc, tsc->value, x));
 
    case OP_MACRO0:             /* macro */
-      x = TR7_CAR(tsc->code);
+      z = tsc->code;
+      x = TR7_CAR(z);
       if (!TR7_IS_PAIR(x))
-         y = TR7_CADR(tsc->code);
+         y = TR7_CADR(z);
       else {
-         y = cons3(tsc, SYMBOL(LAMBDA), TR7_CDR(x), TR7_CDR(tsc->code));
+         y = cons3(tsc, SYMBOL(LAMBDA), TR7_CDR(x), TR7_CDR(z));
          x = TR7_CAR(x);
       }
       if (!TR7_IS_SYMBOL(x))
          return Error_0(tsc, "variable is not a symbol");
-      s_save(tsc, OP_MACRO1, TR7_NIL, x);
+      s_save(tsc, OP_MACRO1, x, TR7_NIL);
       return s_reckon(tsc, y);
 
    case OP_MACRO1:             /* macro */
       x = mk_macro(tsc, tsc->value);
-      new_slot_in_env(tsc, tsc->code, tsc->value);
-      return s_return_single(tsc, tsc->code);
+      new_slot_in_env(tsc, tsc->args, tsc->value);
+      return s_return_single(tsc, tsc->args);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -9842,7 +9844,7 @@ lparen:
             tsc->tok = token(tsc);
             return s_goto(tsc, OP_RDSEXPR);
          }
-         s_save(tsc, OP_RDLIST, tsc->args, TR7_NIL);;
+         s_save(tsc, OP_RDLIST, tsc->args, TR7_NIL);
          return s_goto(tsc, OP_RDSEXPR);
 
    case OP_RDDOT:
