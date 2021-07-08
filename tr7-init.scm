@@ -6,9 +6,6 @@
 ;;=============================== new for tr7 ============================================
 ;;;; section 6.11
 
-(define (with-exception-handler handler thunk)
-   (guard (obj (else (handler obj))) (thunk)))
-
 (define-record-type error-object
    (make-error-object message irritants)
    error-object?

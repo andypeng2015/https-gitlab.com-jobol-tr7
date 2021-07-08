@@ -5439,9 +5439,6 @@ static int s_begin(tr7_scheme_t tsc, tr7_t exprs)
 
 /* ========== Evaluation Cycle: handling exceptions ========== */
 
-#define guard_code(g) (TR7_TO_GUARD(g)->expr)
-#define guard_env(g)  (TR7_TO_GUARD(g)->env)
-
 static tr7_guard_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
 {
    tr7_cell_t x;
@@ -5463,10 +5460,10 @@ static tr7_guard_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
    return NULL;
 }
 
-static void s_guard(tr7_scheme_t tsc, tr7_t expr)
+static void s_guard(tr7_scheme_t tsc, tr7_t expr, int handler)
 {
    tr7_guard_t g = GET_CELLS(tsc, g, 0);
-   g->head = TR7_HEAD_KIND_GUARD;
+   g->head = TR7_MAKE_HEAD(handler, TR7_HEAD_KIND_GUARD);
    g->dump = tsc->dump;
    g->expr = expr;
    g->env = tsc->envir;
@@ -6212,27 +6209,27 @@ static int op_guard(tr7_scheme_t tsc, enum scheme_opcodes op)
       tr7_t guard = TR7_CAR(expr);
       tr7_t body = TR7_CDR(expr);
       if (TR7_IS_PAIR(guard) && TR7_IS_SYMBOL(TR7_CAR(guard)) && TR7_IS_PAIR(body)) {
-         s_guard(tsc, guard);
+         s_guard(tsc, guard, 0);
          return s_reckon(tsc, TR7_CAR(body));
       }
    }
    return Error_1(tsc, "invalid guard:", expr);
 }
 
-/*
 static int op_with_exception_handler(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t expr = tsc->args;
    tr7_t handler = TR7_CAR(expr);
    tr7_t thunk = TR7_CADR(expr);
-   s_guard(tsc, guard);
-   return s_reckon(tsc, TR7_CAR(body));
+   s_guard(tsc, handler, 1);
+   return s_exec(tsc, thunk, TR7_NIL);
 }
-*/
 
 static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
 {
-   tr7_t x;
+   int handler;
+   tr7_t expr;
+
    tr7_guard_t guard = s_get_guard(tsc, tsc->dump);
    if (guard == NULL) {
       /* return Error_1(tsc, "unguarded raise:", tsc->value); */
@@ -6241,14 +6238,19 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
    }
 
    tsc->envir = mk_environment(tsc, guard->env, 1);
-   x = guard->expr;
-   new_slot_in_env(tsc, TR7_CAR(x), errobj);
-   x = TR7_CDR(x);
    s_reguard(tsc, guard);
    if (!continuable)
-      s_save(tsc, OP_RERAISE, TR7_NIL, TR7_NIL);
-   s_save(tsc, OP_COND_NEXT, x, TR7_NIL);
-   return s_reckon(tsc, TR7_CAAR(x));
+      s_save(tsc, OP_RERAISE, errobj, TR7_NIL);
+
+   expr = guard->expr;
+   handler = TR7_HEAD_VALUE(guard->head);
+   if (handler)
+      return s_exec(tsc, expr, list1(tsc, errobj));
+
+   new_slot_in_env(tsc, TR7_CAR(expr), errobj);
+   expr = TR7_CDR(expr);
+   s_save(tsc, OP_COND_NEXT, expr, TR7_NIL);
+   return s_reckon(tsc, TR7_CAAR(expr));
 }
 
 /* implement 'raise' */
@@ -6266,7 +6268,7 @@ static int op_raise_continuable(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement OP_RERAISE */
 static int op_reraise(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return do_raise(tsc, tsc->value, 0);
+   return do_raise(tsc, tsc->args, 0);
 }
 
 /* implement 'error' */
@@ -10839,7 +10841,7 @@ int main(int argc, char **argv)
 /*   _PROC___(opexe_control, "dynamic-wind", 3, 3, TST_VECTOR, DYNWIND) */
 
 /*================= opexe exception ====================*/
-/*   _PROC___(op_with_exception_handler, "with-exception-handler", 2, 2, TST_NONE, WITH_EXC_HNDL) */
+   _PROC___(op_with_exception_handler, "with-exception-handler", 2, 2, TST_PROC, WITH_EXC_HNDL)
    _PROC___(op_raise, "raise", 1, 1, TST_NONE, RAISE)
    _PROC___(op_raise_continuable, "raise-continuable", 1, 1, TST_NONE, RAISECON)
    ___OPER_(op_reraise, 0, 0, 0, 0, RERAISE)
