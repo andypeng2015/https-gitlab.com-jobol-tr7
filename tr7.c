@@ -6360,36 +6360,28 @@ force_now:
    }
 }
 
-static int opexe_macro(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* implement 'let-syntax' & 'letrec-syntax' */
+static int op_let_syntax(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y, z;
+   tr7_t x, y, env;
 
-   switch (op) {
-
-   case OP_LET0SYN:            /* let-syntax */
-   case OP_LET0SYNREC:         /* letrec-syntax */
-      x = tsc->code;
-      z = mk_environment(tsc, tsc->envir, 1);
-      if (!is_binding_spec_ok(x, 0))
-         return Error_1(tsc, "Bad syntax of binding:", tsc->code);
-      y = TR7_CDR(x);
-      x = TR7_CAR(x);
-      if (op == OP_LET0SYNREC) {
-         tsc->envir = z;
-         predeclare_binding_rec(tsc, x, z);
-      }
-      while (TR7_IS_PAIR(x)) {
-         if (!declare_transform(tsc, z, TR7_CAR(x)))
-            return Error_1(tsc, "bad transformer spec", TR7_CAR(x));
-         x = TR7_CDR(x);
-      }
-      tsc->envir = z;
-      return s_begin(tsc, y);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
+   x = tsc->code;
+   env = mk_environment(tsc, tsc->envir, 1);
+   if (!is_binding_spec_ok(x, 0))
+      return Error_1(tsc, "Bad syntax of binding:", x);
+   y = TR7_CDR(x);
+   x = TR7_CAR(x);
+   if (op == OP_LET0SYNREC) {
+      tsc->envir = env;
+      predeclare_binding_rec(tsc, x, env);
    }
+   while (TR7_IS_PAIR(x)) {
+      if (!declare_transform(tsc, env, TR7_CAR(x)))
+         return Error_1(tsc, "bad transformer spec", TR7_CAR(x));
+      x = TR7_CDR(x);
+   }
+   tsc->envir = env;
+   return s_begin(tsc, y);
 }
 
 static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10617,8 +10609,8 @@ int main(int argc, char **argv)
    _PROC___(opexe_lazy, "make-promise", 1, 1, TST_ANY, MKPROMISE)
 
 /*================= opexe macro (4.3) ====================*/
-   _SYNTAX_(opexe_macro, "let-syntax", 0, 0, 0, LET0SYN)
-   _SYNTAX_(opexe_macro, "letrec-syntax", 0, 0, 0, LET0SYNREC)
+   _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, 0, LET0SYN)
+   _SYNTAX_(op_let_syntax, "letrec-syntax", 0, 0, 0, LET0SYNREC)
 
 /*================= opexe program (5) ====================*/
    _SYNTAX_(op_import, "import", 0, 0, 0, IMPORT)
