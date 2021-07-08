@@ -7064,27 +7064,29 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
-static int opexe_boolean(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* implement 'boolean?' */
+static int op_is_boolean(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t v, x;
-   switch (op) {
-   case OP_BOOLP:              /* boolean? */
       return s_retbool(tsc, TR7_IS_BOOLEAN(TR7_CAR(tsc->args)));
-   case OP_NOT:                /* not */
+}
+
+/* implement 'not' */
+static int op_not(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
       return s_retbool(tsc, is_as_false(TR7_CAR(tsc->args)));
-   case OP_BOOLEQP:
-      x = tsc->args;
-      v = TR7_CAR(x);
-      if (!TR7_IS_BOOLEAN(v))
+}
+
+/* implement 'boolean=?' */
+static int op_boolean_eq(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = tsc->args;
+   tr7_t v = TR7_CAR(x);
+   if (!TR7_IS_BOOLEAN(v))
+      return s_return_false(tsc);
+   for (x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x))
+      if (v != TR7_CAR(x))
          return s_return_false(tsc);
-      for (x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x))
-         if (v != TR7_CAR(x))
-            return s_return_false(tsc);
-      return s_return_true(tsc);
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
+   return s_return_true(tsc);
 }
 
 static int opexe_pair_list(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10666,9 +10668,9 @@ int main(int argc, char **argv)
 /*   _PROC___(opexe_number, "angle", 1, 1, TST_NUMBER, CPLX_ANGLE) */
 
 /*================= opexe boolean ====================*/
-   _PROC___(opexe_boolean, "boolean?", 1, 1, TST_NONE, BOOLP)
-   _PROC___(opexe_boolean, "not", 1, 1, TST_NONE, NOT)
-   _PROC___(opexe_boolean, "boolean=?", 1, INF_ARG, TST_NONE, BOOLEQP)
+   _PROC___(op_is_boolean, "boolean?", 1, 1, TST_NONE, BOOLP)
+   _PROC___(op_not, "not", 1, 1, TST_NONE, NOT)
+   _PROC___(op_boolean_eq, "boolean=?", 1, INF_ARG, TST_NONE, BOOLEQP)
 
 /*================= opexe pair and list ====================*/
    _PROC___(opexe_pair_list, "pair?", 1, 1, TST_ANY, PAIRP)
