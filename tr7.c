@@ -3484,7 +3484,6 @@ static void gc(tr7_scheme_t tsc)
    long prev;
    tr7_cell_t nsf;
    int next;
-
    if (tsc->gc_verbose) {
       putstr(tsc, "gc...");
    }
@@ -5726,6 +5725,7 @@ static int op_e1args(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t done = tsc->args;
    tr7_t todo = TR7_CAR(done);
    TR7_CAR(done) = tsc->value;
+   tsc->value = todo;/*TODO: save todo for gc!*/
    return do_e1args(tsc, done, todo);
 }
 
