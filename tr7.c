@@ -5442,26 +5442,25 @@ static int s_begin(tr7_scheme_t tsc, tr7_t exprs)
 #define guard_code(g) (TR7_TO_GUARD(g)->expr)
 #define guard_env(g)  (TR7_TO_GUARD(g)->env)
 
-static tr7_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
+static tr7_guard_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
 {
    tr7_cell_t x;
+   tr7_guard_t g;
 
    /* skip stack until guard */
    while (!TR7_IS_NIL(dump)) {
-
       x = TR7_TO_CELL(dump);
-      if (TR7_CELL_IS_STACK(x)) {
+      if (TR7_CELL_IS_STACK(x))
          dump = TR7_CELL_TO_STACK(x)->dump;
-      }
-      else if (TR7_IS_NIL(TR7_CELL_TO_GUARD(x)->expr)) {
-         /* re-guard */
-         dump = TR7_CELL_TO_GUARD(x)->env;
-      }
       else {
-         return dump;
+         g = TR7_CELL_TO_GUARD(x);
+         if (!TR7_IS_NIL(g->expr))
+            return g;
+         /* re-guard */
+         dump = g->env;
       }
    }
-   return TR7_NIL;
+   return NULL;
 }
 
 static void s_guard(tr7_scheme_t tsc, tr7_t expr)
@@ -5474,25 +5473,17 @@ static void s_guard(tr7_scheme_t tsc, tr7_t expr)
    tsc->dump = TR7_FROM_GUARD(g);
 }
 
-static void s_reguard(tr7_scheme_t tsc, tr7_t guard)
+static void s_reguard(tr7_scheme_t tsc, tr7_guard_t guard)
 {
-   tr7_t re;
-   tr7_guard_t y, g = GET_CELLS(tsc, g, 0);
+   tr7_guard_t re, g = GET_CELLS(tsc, g, 0);
 
    g->head = TR7_HEAD_KIND_GUARD;
 
    /* what was the guard of previous */
-   y = TR7_TO_GUARD(guard);
-   re = s_get_guard(tsc, y->dump);
-
+   re = s_get_guard(tsc, guard->dump);
    g->dump = tsc->dump;
    g->expr = TR7_NIL;
-   if (TR7_IS_NIL(re)) {
-      g->env = TR7_NIL;
-   }
-   else {
-      g->env = TR7_TO_GUARD(re)->dump;
-   }
+   g->env = re == NULL ? TR7_NIL : re->dump;
    tsc->dump = TR7_FROM_GUARD(g);
 }
 
@@ -6005,6 +5996,7 @@ static int op_unless_next(tr7_scheme_t tsc, enum scheme_opcodes op)
    return is_as_false(tsc->value) ? s_begin(tsc, tsc->args) : s_return(tsc);
 }
 
+/* ========== binding operations ========== */
 
 static int do_let(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
 {
@@ -6204,20 +6196,106 @@ next_parameterize:
       }
       return s_return(tsc);
 
-   case OP_GUARD:
-      x = tsc->code;
-      if (!TR7_IS_PAIR(x) || !TR7_IS_PAIR(TR7_CDR(x))
-         || !TR7_IS_PAIR(TR7_CAR(x)) || !TR7_IS_SYMBOL(TR7_CAAR(x))
-         || !TR7_IS_PAIR(TR7_CDAR(x)))
-         return Error_1(tsc, "invalid guard:", x);
-      s_guard(tsc, TR7_CAR(x));
-      return s_reckon(tsc, TR7_CADR(x));
-
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
    }
 }
+
+/* ========== exception operations ========== */
+
+/* implement 'guard' */
+static int op_guard(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t expr = tsc->code;
+   if (TR7_IS_PAIR(expr)) {
+      tr7_t guard = TR7_CAR(expr);
+      tr7_t body = TR7_CDR(expr);
+      if (TR7_IS_PAIR(guard) && TR7_IS_SYMBOL(TR7_CAR(guard)) && TR7_IS_PAIR(body)) {
+         s_guard(tsc, guard);
+         return s_reckon(tsc, TR7_CAR(body));
+      }
+   }
+   return Error_1(tsc, "invalid guard:", expr);
+}
+
+/*
+static int op_with_exception_handler(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t expr = tsc->args;
+   tr7_t handler = TR7_CAR(expr);
+   tr7_t thunk = TR7_CADR(expr);
+   s_guard(tsc, guard);
+   return s_reckon(tsc, TR7_CAR(body));
+}
+*/
+
+static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
+{
+   tr7_t x;
+   tr7_guard_t guard = s_get_guard(tsc, tsc->dump);
+   if (guard == NULL) {
+      /* return Error_1(tsc, "unguarded raise:", tsc->value); */
+      tsc->retcode = -1;
+      return s_return(tsc);
+   }
+
+   tsc->envir = mk_environment(tsc, guard->env, 1);
+   x = guard->expr;
+   new_slot_in_env(tsc, TR7_CAR(x), errobj);
+   x = TR7_CDR(x);
+   s_reguard(tsc, guard);
+   if (!continuable)
+      s_save(tsc, OP_RERAISE, TR7_NIL, TR7_NIL);
+   s_save(tsc, OP_COND_NEXT, x, TR7_NIL);
+   return s_reckon(tsc, TR7_CAAR(x));
+}
+
+/* implement 'raise' */
+static int op_raise(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_raise(tsc, TR7_CAR(tsc->args), 0);
+}
+
+/* implement 'raise-continuable' */
+static int op_raise_continuable(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_raise(tsc, TR7_CAR(tsc->args), 1);
+}
+
+/* implement OP_RERAISE */
+static int op_reraise(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_raise(tsc, tsc->value, 0);
+}
+
+/* implement 'error' */
+static int op_error(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x;
+   /* TODO: implement raise error-object */
+   tsc->retcode = -1;
+   if (!TR7_IS_STRING(TR7_CAR(tsc->args))) {
+      tsc->args = tr7_cons(tsc, mk_string(tsc, " -- "), tsc->args);
+      setimmutable(TR7_CAR(tsc->args));
+   }
+   x = tsc->outport;
+   tsc->outport = tsc->errport;
+   putstr(tsc, "Error: ");
+   putstr(tsc, strvalue(TR7_CAR(tsc->args)));
+   tsc->args = TR7_CDR(tsc->args);
+   while (!TR7_IS_NIL(tsc->args)) {
+      tsc->print_flag = 1;
+      putstr(tsc, " ");
+      print_item(tsc, TR7_CAR(tsc->args));
+      tsc->args = TR7_CDR(tsc->args);
+   }
+   putstr(tsc, "\n");
+   tsc->outport = x;
+   return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN RECKON!!!!*/
+}
+
+/* ========== Lazy operations ========== */
 
 static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -6415,6 +6493,8 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+/* ========== equivalence operations ========== */
+
 /* implement 'eq?' */
 static int op_eq(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -6432,6 +6512,8 @@ static int op_equal(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return s_retbool(tsc, tr7_equal(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
+
+/* ========== number operations ========== */
 
 /* implement 'number?' */
 static int op_is_number(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -8429,63 +8511,6 @@ static int op_vecforeach_then(tr7_scheme_t tsc, enum scheme_opcodes op)
    idx = TR7_TO_INT(TR7_CAR(args)) + 1;
    TR7_CAR(args) = TR7_FROM_INT(idx);
    return vecforeach_aux(tsc, idx, TR7_CDR(args));
-}
-
-/* exceptions */
-static int opexe_exception(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   tr7_t x, y, z;
-
-   switch (op) {
-
-   case OP_RAISE:
-   case OP_RAISECON:
-      z = tsc->args;
-      z = TR7_CAR(z);
-      tsc->value = z;
-      /* fallthrough */
-
-   case OP_RERAISE:
-      y = s_get_guard(tsc, tsc->dump);
-      if (TR7_IS_NIL(y))
-         /* return Error_1(tsc, "unguarded raise:", tsc->value); */
-         return s_return(tsc);
-      tsc->envir = mk_environment(tsc, guard_env(y), 1);
-      x = guard_code(y);
-      new_slot_in_env(tsc, TR7_CAR(x), tsc->value);
-      x = TR7_CDR(x);
-      s_reguard(tsc, y);
-      if (op != OP_RAISECON)
-         s_save(tsc, OP_RERAISE, TR7_NIL, TR7_NIL);
-      s_save(tsc, OP_COND_NEXT, x, TR7_NIL);
-      return s_reckon(tsc, TR7_CAAR(x));
-
-   case OP_ERROR:              /* error */
-      /* TODO: implement raise error-object */
-      tsc->retcode = -1;
-      if (!TR7_IS_STRING(TR7_CAR(tsc->args))) {
-         tsc->args = tr7_cons(tsc, mk_string(tsc, " -- "), tsc->args);
-         setimmutable(TR7_CAR(tsc->args));
-      }
-      x = tsc->outport;
-      tsc->outport = tsc->errport;
-      putstr(tsc, "Error: ");
-      putstr(tsc, strvalue(TR7_CAR(tsc->args)));
-      tsc->args = TR7_CDR(tsc->args);
-      while (!TR7_IS_NIL(tsc->args)) {
-         tsc->print_flag = 1;
-         putstr(tsc, " ");
-         print_item(tsc, TR7_CAR(tsc->args));
-         tsc->args = TR7_CDR(tsc->args);
-      }
-      putstr(tsc, "\n");
-      tsc->outport = x;
-      return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN RECKON!!!!*/
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
 }
 
 static int opexe_eval(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10494,7 +10519,7 @@ int main(int argc, char **argv)
    ___OPER_(opexe_derived, 0, 0, 0, 0, PARAM2)
    ___OPER_(opexe_derived, 0, 0, 0, 0, PARAMCVT)
 
-   _SYNTAX_(opexe_derived, "guard", 0, 0, 0, GUARD)
+   _SYNTAX_(op_guard, "guard", 0, 0, 0, GUARD)
 
 /*   _SYNTAX_(opexe_derived, "quasiquote", 0, 0, 0, QUASIQUOTE) */
 /*   _SYNTAX_(opexe_derived, "case-lambda", 0, 0, 0, CASE_LAMBDA) */
@@ -10814,11 +10839,11 @@ int main(int argc, char **argv)
 /*   _PROC___(opexe_control, "dynamic-wind", 3, 3, TST_VECTOR, DYNWIND) */
 
 /*================= opexe exception ====================*/
-/*   _PROC___(opexe_exception, "with-exception-handler", 2, 2, TST_NONE, WITH_EXC_HNDL) */
-   _PROC___(opexe_exception, "raise", 1, 1, TST_NONE, RAISE)
-   _PROC___(opexe_exception, "raise-continuable", 1, 1, TST_NONE, RAISECON)
-   ___OPER_(opexe_exception, 0, 0, 0, 0, RERAISE)
-   _PROC___(opexe_exception, "error", 1, INF_ARG, TST_STRING TST_ANY, ERROR)
+/*   _PROC___(op_with_exception_handler, "with-exception-handler", 2, 2, TST_NONE, WITH_EXC_HNDL) */
+   _PROC___(op_raise, "raise", 1, 1, TST_NONE, RAISE)
+   _PROC___(op_raise_continuable, "raise-continuable", 1, 1, TST_NONE, RAISECON)
+   ___OPER_(op_reraise, 0, 0, 0, 0, RERAISE)
+   _PROC___(op_error, "error", 1, INF_ARG, TST_STRING TST_ANY, ERROR)
 /*   _PROC___(opexe_exception, "error-object?", 1, 1, TST_NONE, ERROROBJP) */
 /*   _PROC___(opexe_exception, "error-object-message", 1, 1, TST_ERROBJ, ERRMSG) */
 /*   _PROC___(opexe_exception, "error-object-irritants", 1, 1, TST_ERROBJ, ERRIRRIT) */
