@@ -9451,7 +9451,11 @@ static int op_tracing(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* operation 'tr7-gc' */
 static int op_gc(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
+   int was = tsc->gc_verbose;
+   if (TR7_IS_PAIR(tsc->args))
+      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
    gc(tsc);
+   tsc->gc_verbose = was;
    return s_return_void(tsc);
 }
 
@@ -11031,7 +11035,7 @@ int main(int argc, char **argv)
 
 /*================= opexe specific ====================*/
    _PROC___(op_tracing, "tr7-tracing", 1, 1, TST_NATURAL, TRACING)
-   _PROC___(op_gc, "tr7-gc", 0, 0, 0, GC)
+   _PROC___(op_gc, "tr7-gc", 0, 1, TST_NONE, GC)
    _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, TST_NONE, GCVERB)
    _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, TST_NONE, SHOW_PROMPT)
    _PROC___(op_show_reckon, "tr7-show-reckon", 0, 1, TST_NONE, SHOW_RECKON)
