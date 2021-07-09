@@ -5320,6 +5320,16 @@ static int s_exec(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
 #endif
 }
 
+static int s_exec_0(tr7_scheme_t tsc, tr7_t oper)
+{
+   return s_exec(tsc, oper, TR7_NIL);
+}
+
+static int s_exec_1(tr7_scheme_t tsc, tr7_t oper, tr7_t arg1)
+{
+   return s_exec(tsc, oper, list1(tsc, arg1));
+}
+
 static int s_reckon(tr7_scheme_t tsc, tr7_t expr)
 {
 #if SHORTCUT
@@ -5664,7 +5674,7 @@ static int do_e0args(tr7_scheme_t tsc, tr7_t head_value, tr7_t expr)
    }
    if (TR7_IS_MACRO(head_value)) {        /* macro expansion */
       s_save(tsc, OP_DOMACRO, TR7_NIL, TR7_NIL);
-      return s_exec(tsc, head_value, tr7_cons(tsc, expr, TR7_NIL));
+      return s_exec_1(tsc, head_value, expr);
    }
 #if SHORTCUT
    y = tr7_cons(tsc, head_value, TR7_NIL);
@@ -5767,7 +5777,7 @@ static int op_lambda(tr7_scheme_t tsc, enum scheme_opcodes op)
    if (!environment_get(env, SYMBOL(COMPILE_HOOK), &x))
       return do_lambda(tsc, expr, env);
    s_save(tsc, OP_LAMBDA_NEXT, TR7_NIL, TR7_NIL);
-   return s_exec(tsc, x, tr7_cons(tsc, expr, TR7_NIL));
+   return s_exec_1(tsc, x, expr);
 }
 
 /* implement 'lambda' next */
@@ -6135,7 +6145,7 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
       zz = TR7_CAR(zz);
       x = mk_parameter(tsc, TR7_NIL, zz);
       s_save(tsc, OP_MKPARAMCVT, x, TR7_NIL);
-      return s_exec(tsc, zz, tr7_cons(tsc, z, TR7_NIL));
+      return s_exec_1(tsc, zz, z);
 
    case OP_MKPARAMCVT:
       TR7_TO_PARAMETER(tsc->args)->value = tsc->value;
@@ -6229,7 +6239,7 @@ static int op_with_exception_handler(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t handler = TR7_CAR(expr);
    tr7_t thunk = TR7_CADR(expr);
    s_guard(tsc, handler, 1);
-   return s_exec(tsc, thunk, TR7_NIL);
+   return s_exec_0(tsc, thunk);
 }
 
 static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
@@ -6252,7 +6262,7 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
    expr = guard->expr;
    handler = TR7_HEAD_VALUE(guard->head);
    if (handler)
-      return s_exec(tsc, expr, list1(tsc, errobj));
+      return s_exec_1(tsc, expr, errobj);
 
    new_slot_in_env(tsc, TR7_CAR(expr), errobj);
    expr = TR7_CDR(expr);
@@ -8323,7 +8333,7 @@ static int op_apply(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'call-with-current-continuation' */
 static int op_callcc(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return s_exec(tsc, TR7_CAR(tsc->args), tr7_cons(tsc, mk_continuation(tsc, tsc->dump), TR7_NIL));
+   return s_exec_1(tsc, TR7_CAR(tsc->args), mk_continuation(tsc, tsc->dump));
 }
 
 /* implement 'values' */
@@ -8336,7 +8346,7 @@ static int op_values(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int op_callvals(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    s_save(tsc, OP_CALLVALS_THEN, TR7_CADR(tsc->args), TR7_NIL);
-   return s_exec(tsc, TR7_CAR(tsc->args), TR7_NIL);
+   return s_exec_0(tsc, TR7_CAR(tsc->args));
 }
 
 /* implement 'call-with-values' (then) */
@@ -8366,7 +8376,7 @@ static int op_map(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
    if (TR7_IS_NIL(args))
-      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
+      return s_exec_0(tsc, TR7_CAR(args));
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
@@ -8405,7 +8415,7 @@ static int op_strmap(tr7_scheme_t tsc, enum scheme_opcodes op)
    ml = TR7_CAR(args);
    args = TR7_CDR(args);
    if (TR7_IS_NIL(args))
-      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
+      return s_exec_0(tsc, TR7_CAR(args));
    minlen = -1;
    do {
       x = TR7_CAR(args);
@@ -8458,7 +8468,7 @@ static int op_vecmap(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
    if (TR7_IS_NIL(args))
-      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
+      return s_exec_0(tsc, TR7_CAR(args));
    minlen = -1;
    do {
       x = TR7_CAR(args);
@@ -8508,7 +8518,7 @@ static int op_foreach(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
    if (TR7_IS_NIL(args))
-      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
+      return s_exec_0(tsc, TR7_CAR(args));
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
@@ -8538,7 +8548,7 @@ static int op_strforeach(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
    if (TR7_IS_NIL(args))
-      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
+      return s_exec_0(tsc, TR7_CAR(args));
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
@@ -8577,7 +8587,7 @@ static int op_vecforeach(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
    if (TR7_IS_NIL(args))
-      return s_exec(tsc, TR7_CAR(args), TR7_NIL);
+      return s_exec_0(tsc, TR7_CAR(args));
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
