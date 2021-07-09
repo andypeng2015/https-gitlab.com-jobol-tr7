@@ -8362,13 +8362,18 @@ static int op_callvals_then(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implementation of 'map' */
 static int map_aux(tr7_scheme_t tsc, tr7_t it)
 {
+   /* 2 loops to ensure GC resilience */
+   tr7_t savit = it;
    tr7_t list = TR7_NIL;
    for ( ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       tr7_t x = TR7_CAR(it);
       if (!TR7_IS_PAIR(x))
          return s_return_single(tsc, reverse_in_place(TR7_NIL, TR7_CAR(tsc->args)));
-      TR7_CAR(it) = TR7_CDR(x);
       list = tr7_cons(tsc, TR7_CAR(x), list);
+   }
+   for (it = savit ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      tr7_t x = TR7_CAR(it);
+      TR7_CAR(it) = TR7_CDR(x);
    }
    s_save(tsc, OP_MAP_THEN, tsc->args, TR7_NIL);
    return s_exec(tsc, it, list);
