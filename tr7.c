@@ -3420,6 +3420,8 @@ mark_cell_next:
    goto mark_next;
 
 mark_cell_items:
+   if (extend == 0)
+      goto mark_next;
    setmarked(tsc, ((tr7_cell_t) c) + 1, extend);
    exmark = extend;
    if (exmark > TR7_MAX_HEAD_MARKIDX + 1) {
