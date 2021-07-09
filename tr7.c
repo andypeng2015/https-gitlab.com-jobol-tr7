@@ -2408,7 +2408,7 @@ static tr7_t mk_parameter(tr7_scheme_t tsc, tr7_t init, tr7_t converter)
    p->head = TR7_HEAD_KIND_PARAMETER;
    p->value = init;
    p->converter = converter;
-   return TR7_FROM_PARAMETER(p);
+   return push_recent_cell(tsc, p);
 }
 /*
 **************************************************************************
@@ -6133,8 +6133,6 @@ static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       /* with converter 'zz */
       zz = TR7_CAR(zz);
-      if (!tr7_is_proc(zz))
-         return Error_0(tsc, "make-parameter invalid converter");
       x = mk_parameter(tsc, TR7_NIL, zz);
       s_save(tsc, OP_MKPARAMCVT, x, TR7_NIL);
       return s_exec(tsc, zz, tr7_cons(tsc, z, TR7_NIL));
@@ -10608,7 +10606,7 @@ int main(int argc, char **argv)
    _SYNTAX_(op_begin, "begin", 0, 0, 0, BEGIN)
 /*   _SYNTAX_(opexe_derived, "do", 0, 0, 0, DO) */
 
-   _PROC___(opexe_derived, "make-parameter", 1, 2, TST_ANY, MKPARAM)
+   _PROC___(opexe_derived, "make-parameter", 1, 2, TST_ANY TST_PROC, MKPARAM)
    ___OPER_(opexe_derived, 0, 0, 0, 0, MKPARAMCVT)
    _SYNTAX_(opexe_derived, "parameterize", 1, INF_ARG, TST_LIST TST_ANY, PARAM0)
    ___OPER_(opexe_derived, 0, 0, 0, 0, PARAM1)
