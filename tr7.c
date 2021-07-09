@@ -156,6 +156,11 @@
 /* block size for output to string */
 #define OUTSTR_BLOCK_SIZE 256
 
+/* normally that value must be 0 but it can be changed here for convenience */
+#ifndef STRESS_GC_RESILIENCE
+# define STRESS_GC_RESILIENCE 0
+#endif
+
 /* possible extensions when search a scheme file */
 static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
 
@@ -263,6 +268,9 @@ struct tr7_scheme {
    unsigned no_recent: 1;    /* set to avoid recent recording */
    unsigned tracing: 1;
    unsigned print_flag: 1;
+#if STRESS_GC_RESILIENCE
+   unsigned gc_resilience: 1;
+#endif
 
    int recent_count;         /* count of recent pushed */
    tr7_t recents[NRECENTS];  /* the recents recorded */
@@ -3145,24 +3153,26 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
 {
    tr7_cell_t x;
 
-   if (tsc->no_memory) {
+   if (tsc->no_memory)
       return NULL;
-   }
+
+#if STRESS_GC_RESILIENCE
+   if (tsc->gc_resilience)
+      gc(tsc);
+#endif
 
    /* Are there any cells available? */
    if (n < tsc->free_cells) {
       x = find_consecutive_cells(tsc, n, final);
-      if (x != NULL) {
+      if (x != NULL)
          return x;
-      }
    }
 
    /* If not, try gc'ing some */
    gc(tsc);
    x = find_consecutive_cells(tsc, n, final);
-   if (x != NULL) {
+   if (x != NULL)
       return x;
-   }
 
    /* If there still aren't, try getting more heap */
    if (!alloc_cellseg(tsc, 1)) {
@@ -3171,9 +3181,8 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
    }
 
    x = find_consecutive_cells(tsc, n, final);
-   if (x != NULL) {
+   if (x != NULL)
       return x;
-   }
 
    /* If all fail, report failure */
    tsc->no_memory = 1;
@@ -10168,6 +10177,9 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->sink = TR7_FROM_PAIR(&tsc->_sink);
    tsc->free_cells = 0;
    tsc->no_memory = 0;
+#if STRESS_GC_RESILIENCE
+   tsc->gc_resilience = 0;
+#endif
    tsc->features = TR7_NIL;
    tsc->inport = TR7_NIL;
    tsc->outport = TR7_NIL;
@@ -10216,6 +10228,9 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    new_slot_in_env(tsc, SYMBOL(ELSE), TR7_TRUE);    /* should really else be #t ? yes evals to true */
 
    tsc->no_recent = 0;           /* init done, record recents */
+#if STRESS_GC_RESILIENCE
+   tsc->gc_resilience = 1;
+#endif
    return !tsc->no_memory;
 }
 
