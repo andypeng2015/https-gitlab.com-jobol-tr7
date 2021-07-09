@@ -3377,8 +3377,9 @@ mark_cell:
 
    case TR7_HEAD_KIND_STRING:
    case TR7_HEAD_KIND_SYMBOL:
-   case TR7_HEAD_KIND_FOREIGN:
+   case TR7_HEAD_KIND_BYTEVECTOR:
    case TR7_HEAD_KIND_PORT:
+   case TR7_HEAD_KIND_FOREIGN:
       extend = 1;
       goto mark_cell_next;
 
