@@ -2661,17 +2661,18 @@ static tr7_t mk_transform(tr7_scheme_t tsc, tr7_t name, tr7_t ellipsis, tr7_t li
 {
 
    /* record the rule */
+   tr7_t litt = tr7_cons(tsc, name, literals);
    tr7_transform_t t = GET_CELLS(tsc, t, 0);
    if (t == NULL)
       return TR7_NIL;
 
    t->head = TR7_HEAD_KIND_TRANSFORM;
    t->ellipsis = TR7_IS_FALSE(tr7_memq(ellipsis, literals)) ? ellipsis : TR7_NIL;
-   t->literals = tr7_cons(tsc, name, literals);
+   t->literals = litt;
    t->rules = rules;
    t->env = envir;
 
-   return TR7_FROM_CELL(t);
+   return push_recent_cell(tsc, t);
 }
 
 /*
