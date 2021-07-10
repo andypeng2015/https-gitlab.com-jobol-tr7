@@ -5627,11 +5627,12 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
          return Error_0(tsc, "wrong parameter argument");
       zz = TR7_TO_PARAMETER(oper)->converter;
       if (TR7_IS_NIL(zz)) {
-         TR7_TO_PARAMETER(oper)->value = TR7_CAR(x);
-         return s_return_single(tsc, TR7_CAR(x));
+         x = TR7_CAR(x);
+         TR7_TO_PARAMETER(oper)->value = x;
+         return s_return_single(tsc, x);
       }
       s_save(tsc, OP_PARAMCVT, oper, TR7_NIL);
-      return s_exec(tsc, zz, args);
+      return s_exec(tsc, zz, x);
    }
    return Error_0(tsc, "illegal function");
 }
@@ -6132,94 +6133,93 @@ static int op_let1star(tr7_scheme_t tsc, enum scheme_opcodes op)
    return do_let1star(tsc, TR7_CDR(expr));
 }
 
-static int opexe_derived(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* implement 'make-parameter' */
+static int op_mkparam(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y, z, zz;
+   tr7_t args, param, ini, cvt;
 
-   switch (op) {
-
-   case OP_MKPARAM: /* make-parameter */
-      x = tsc->args;
-      z = TR7_CAR(x); /* initial value 'z */
-      zz = TR7_CDR(x);
-      if (TR7_IS_NIL(zz)) {
-         /* no converter, fast path */
-         x = mk_parameter(tsc, z, TR7_NIL);
-         return s_return_single(tsc, x);
-      }
-      /* with converter 'zz */
-      zz = TR7_CAR(zz);
-      x = mk_parameter(tsc, TR7_NIL, zz);
-      s_save(tsc, OP_MKPARAMCVT, x, TR7_NIL);
-      return s_exec_1(tsc, zz, z);
-
-   case OP_MKPARAMCVT:
-      TR7_TO_PARAMETER(tsc->args)->value = tsc->value;
-      return s_return_single(tsc, tsc->args);
-
-   case OP_PARAMCVT:
-      TR7_TO_PARAMETER(tsc->args)->value = tsc->value;
-      return s_return(tsc);
-
-   case OP_PARAM0: /* parameterize */
-      x = tsc->code;
-      zz = TR7_CDR(x); /* body */
-      x = TR7_CAR(x); /* list of params */
-
-      if (TR7_IS_NIL(x))
-         return Error_0(tsc, "parametrerize expect parameter");
-      tsc->args = tr7_cons(tsc, TR7_NIL, x);
-
-next_parameterize:
-      y = TR7_CAR(x);
-      if (!TR7_IS_PAIR(y))
-         return Error_0(tsc, "parametrerize expect list");
-
-      z = TR7_CAR(y);
-      y = TR7_CDR(y);
-      if (!TR7_IS_PAIR(y))
-         return Error_0(tsc, "parametrerize expect value");
-      if (!TR7_IS_NIL(TR7_CDR(y)))
-         return Error_0(tsc, "parametrerize extra argument");
-
-      s_save(tsc, OP_PARAM1, tsc->args, zz);
-      return s_reckon(tsc, z);
-
-   case OP_PARAM1:
-      x = tsc->value;
-      if (!TR7_IS_PARAMETER(x))
-         return Error_0(tsc, "parametrerize expects parameter");
-      /* record value of the parameter */
-      z = tr7_cons(tsc, x, TR7_TO_PARAMETER(x)->value);
-      z = tr7_cons(tsc, z, TR7_CAR(tsc->args));
-      TR7_CAR(tsc->args) = z;
-
-      /* insert setting of value in zz */
-      y = TR7_CDR(tsc->args);
-      z = TR7_CDAR(y);
-      z = tr7_cons(tsc, x, z);
-      zz = tr7_cons(tsc, z, tsc->code);
-      x = TR7_CDR(y);
-      TR7_CDR(tsc->args) = x;
-      if (!TR7_IS_NIL(x))
-         goto next_parameterize;
-
-      s_save(tsc, OP_PARAM2, TR7_CAR(tsc->args), TR7_NIL);
-      return s_begin(tsc, zz);
-
-   case OP_PARAM2:
-      x = tsc->args;
-      while(!TR7_IS_NIL(x)) {
-         y = TR7_CAR(x);
-         x = TR7_CDR(x);
-         TR7_TO_PARAMETER(TR7_CAR(y))->value = TR7_CDR(y);
-      }
-      return s_return(tsc);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
+   args = tsc->args;
+   ini = TR7_CAR(args); /* initial value 'z */
+   args = TR7_CDR(args);
+   if (TR7_IS_NIL(args)) {
+      /* no converter, fast path */
+      param = mk_parameter(tsc, ini, TR7_NIL);
+      return s_return_single(tsc, param);
    }
+   /* with converter */
+   cvt = TR7_CAR(args);
+   param = mk_parameter(tsc, TR7_NIL, cvt);
+   s_save(tsc, OP_MKPARAMCVT, param, TR7_NIL);
+   return s_exec_1(tsc, cvt, ini);
+}
+
+static int op_mkparamcvt(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   TR7_TO_PARAMETER(tsc->args)->value = tsc->value;
+   return s_return_single(tsc, tsc->args);
+}
+
+static int op_paramcvt(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   TR7_TO_PARAMETER(tsc->args)->value = tsc->value;
+   return s_return(tsc);
+}
+
+/* implement 'parameterize' */
+static int op_param0(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t parval, par;
+   tr7_t expr = tsc->code;
+   tr7_t params = TR7_CAR(expr); /* list of params */
+
+   if (TR7_IS_NIL(params))
+      return Error_0(tsc, "parameterize expect parameter");
+
+   /* get and check first parval pair */
+   parval = TR7_CAR(params);
+   if (!TR7_IS_PAIR(parval))
+      return Error_0(tsc, "parameterize expect list");
+   par = TR7_CAR(parval);
+   parval = TR7_CDR(parval);
+   if (!TR7_IS_PAIR(parval))
+      return Error_0(tsc, "parametrerize expect value");
+   if (!TR7_IS_NIL(TR7_CDR(parval)))
+      return Error_0(tsc, "parametrerize extra argument");
+
+   s_save(tsc, OP_PARAM1, expr, TR7_NIL);
+   return s_reckon(tsc, par);
+}
+
+static int op_param1(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t parval, par, undo, expr, body, params;
+
+   /* get the parameter */
+   par = tsc->value;
+   if (!TR7_IS_PARAMETER(par))
+      return Error_0(tsc, "parametrerize expects parameter");
+
+   /* record value of the parameter */
+   undo = tr7_cons(tsc, par, TR7_TO_PARAMETER(par)->value);
+   s_save(tsc, OP_PARAM2, undo, TR7_NIL);
+
+   /* insert setting of value in zz */
+   expr = tsc->args;
+   body = TR7_CDR(expr); /* body */
+   params = TR7_CAR(expr); /* list of params */
+   parval = TR7_CAR(params);
+   params = TR7_CDR(params);
+   if(!TR7_IS_NIL(params))
+      body = list1(tsc, cons3(tsc, TR7_FROM_SYNTAX(OP_PARAM0), params, body));
+   s_save(tsc, OP_BEGIN, TR7_NIL, body);
+   return s_reckon(tsc, parval);
+}
+
+static int op_param2(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t pair = tsc->args;
+   TR7_TO_PARAMETER(TR7_CAR(pair))->value = TR7_CDR(pair);
+   return s_return(tsc);
 }
 
 /* ========== exception operations ========== */
@@ -10627,12 +10627,12 @@ int main(int argc, char **argv)
    _SYNTAX_(op_begin, "begin", 0, 0, 0, BEGIN)
 /*   _SYNTAX_(opexe_derived, "do", 0, 0, 0, DO) */
 
-   _PROC___(opexe_derived, "make-parameter", 1, 2, TST_ANY TST_PROC, MKPARAM)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, MKPARAMCVT)
-   _SYNTAX_(opexe_derived, "parameterize", 1, INF_ARG, TST_LIST TST_ANY, PARAM0)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, PARAM1)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, PARAM2)
-   ___OPER_(opexe_derived, 0, 0, 0, 0, PARAMCVT)
+   _PROC___(op_mkparam, "make-parameter", 1, 2, TST_ANY TST_PROC, MKPARAM)
+   ___OPER_(op_mkparamcvt, 0, 0, 0, 0, MKPARAMCVT)
+   ___OPER_(op_paramcvt, 0, 0, 0, 0, PARAMCVT)
+   _SYNTAX_(op_param0, "parameterize", 1, INF_ARG, TST_LIST TST_ANY, PARAM0)
+   ___OPER_(op_param1, 0, 0, 0, 0, PARAM1)
+   ___OPER_(op_param2, 0, 0, 0, 0, PARAM2)
 
    _SYNTAX_(op_guard, "guard", 0, 0, 0, GUARD)
 

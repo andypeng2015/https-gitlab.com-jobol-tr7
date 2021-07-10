@@ -311,6 +311,20 @@ radix
    (f 12))
 (radix)
 
+(let ((param0 (make-parameter 10))
+      (param1 (make-parameter 10))
+      (param2 (make-parameter 10)))
+   (let ((f (lambda (n) (list
+                  (number->string n (param0))
+                  (number->string n (param1))
+                  (number->string n (param2))))))
+      (display (f 151))
+      (newline)
+      (display (parameterize ((param0 2) (param1 8) (param2 16)) (f 151)))
+      (newline)
+      (display (f 151))
+      (newline)))
+
 ;;;; section 4.2.7
 
 (guard (condition
