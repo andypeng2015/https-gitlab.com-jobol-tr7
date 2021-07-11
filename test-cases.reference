@@ -1,196 +1,196 @@
-gc...done: 12698 items were recovered (101584), 38874 free now (310992/360000).
+gc...done: 10606 items were recovered (84848), 38876 free now (311008/360000).
 #\alarm
  => #\alarm
 
-gc...done: 1013 items were recovered (8104), 38466 free now (307728/360000).
+gc...done: 823 items were recovered (6584), 38470 free now (307760/360000).
 
 #\backspace
  => #\backspace
 
-gc...done: 116 items were recovered (928), 38468 free now (307744/360000).
+gc...done: 102 items were recovered (816), 38472 free now (307776/360000).
 
 #\delete
  => #\delete
 
-gc...done: 116 items were recovered (928), 38470 free now (307760/360000).
+gc...done: 102 items were recovered (816), 38474 free now (307792/360000).
 
 #\escape
  => #\escape
 
-gc...done: 116 items were recovered (928), 38472 free now (307776/360000).
+gc...done: 102 items were recovered (816), 38476 free now (307808/360000).
 
 #\newline
  => #\newline
 
-gc...done: 116 items were recovered (928), 38474 free now (307792/360000).
+gc...done: 102 items were recovered (816), 38478 free now (307824/360000).
 
 #\null
  => #\null
 
-gc...done: 116 items were recovered (928), 38476 free now (307808/360000).
+gc...done: 102 items were recovered (816), 38480 free now (307840/360000).
 
 #\return
  => #\return
 
-gc...done: 116 items were recovered (928), 38478 free now (307824/360000).
+gc...done: 102 items were recovered (816), 38482 free now (307856/360000).
 
 #\space
  => #\space
 
-gc...done: 116 items were recovered (928), 38480 free now (307840/360000).
+gc...done: 102 items were recovered (816), 38484 free now (307872/360000).
 
 #\tab
  => #\tab
 
-gc...done: 116 items were recovered (928), 38482 free now (307856/360000).
+gc...done: 102 items were recovered (816), 38486 free now (307888/360000).
 
 #\alarm
  => #\alarm
 
-gc...done: 116 items were recovered (928), 38484 free now (307872/360000).
+gc...done: 102 items were recovered (816), 38488 free now (307904/360000).
 
 #\backspace
  => #\backspace
 
-gc...done: 116 items were recovered (928), 38486 free now (307888/360000).
+gc...done: 102 items were recovered (816), 38490 free now (307920/360000).
 
 #\delete
  => #\delete
 
-gc...done: 116 items were recovered (928), 38488 free now (307904/360000).
+gc...done: 102 items were recovered (816), 38492 free now (307936/360000).
 
 #\escape
  => #\escape
 
-gc...done: 116 items were recovered (928), 38490 free now (307920/360000).
+gc...done: 102 items were recovered (816), 38494 free now (307952/360000).
 
 #\newline
  => #\newline
 
-gc...done: 116 items were recovered (928), 38492 free now (307936/360000).
+gc...done: 102 items were recovered (816), 38496 free now (307968/360000).
 
 #\null
  => #\null
 
-gc...done: 116 items were recovered (928), 38494 free now (307952/360000).
+gc...done: 102 items were recovered (816), 38498 free now (307984/360000).
 
 #\return
  => #\return
 
-gc...done: 116 items were recovered (928), 38496 free now (307968/360000).
+gc...done: 102 items were recovered (816), 38500 free now (308000/360000).
 
 #\space
  => #\space
 
-gc...done: 116 items were recovered (928), 38498 free now (307984/360000).
+gc...done: 102 items were recovered (816), 38502 free now (308016/360000).
 
 #\tab
  => #\tab
 
-gc...done: 116 items were recovered (928), 38500 free now (308000/360000).
+gc...done: 102 items were recovered (816), 38504 free now (308032/360000).
 
 #\a
  => #\a
 
-gc...done: 116 items were recovered (928), 38502 free now (308016/360000).
+gc...done: 102 items were recovered (816), 38506 free now (308048/360000).
 
 #\space
  => #\space
 
-gc...done: 116 items were recovered (928), 38504 free now (308032/360000).
+gc...done: 102 items were recovered (816), 38508 free now (308064/360000).
 
 #\(
  => #\(
 
-gc...done: 116 items were recovered (928), 38506 free now (308048/360000).
+gc...done: 102 items were recovered (816), 38510 free now (308080/360000).
 
 #\)
  => #\)
 
-gc...done: 116 items were recovered (928), 38508 free now (308064/360000).
+gc...done: 102 items were recovered (816), 38512 free now (308096/360000).
 
 #\"
  => #\"
 
-gc...done: 116 items were recovered (928), 38510 free now (308080/360000).
+gc...done: 102 items were recovered (816), 38514 free now (308112/360000).
 
 #\'
  => #\'
 
-gc...done: 116 items were recovered (928), 38512 free now (308096/360000).
+gc...done: 102 items were recovered (816), 38516 free now (308128/360000).
 
 (+ 1 2 3 4 5)
  => 15
 
-gc...done: 153 items were recovered (1224), 38514 free now (308112/360000).
+gc...done: 134 items were recovered (1072), 38518 free now (308144/360000).
 
 (* 1 2 3 4 5)
  => 120
 
-gc...done: 165 items were recovered (1320), 38528 free now (308224/360000).
+gc...done: 146 items were recovered (1168), 38532 free now (308256/360000).
 
 (* 3.14 5)
  => 15.7
 
-gc...done: 144 items were recovered (1152), 38541 free now (308328/360000).
+gc...done: 128 items were recovered (1024), 38545 free now (308360/360000).
 
 (memq 'a '(a b c))
  => (a b c)
 
-gc...done: 140 items were recovered (1120), 38551 free now (308408/360000).
+gc...done: 124 items were recovered (992), 38555 free now (308440/360000).
 
 (memq 'b '(a b c))
  => (b c)
 
-gc...done: 152 items were recovered (1216), 38573 free now (308584/360000).
+gc...done: 136 items were recovered (1088), 38577 free now (308616/360000).
 
 (memq 'a '(b c d))
  => #f
 
-gc...done: 152 items were recovered (1216), 38595 free now (308760/360000).
+gc...done: 136 items were recovered (1088), 38599 free now (308792/360000).
 
 (memq (list 'a) '(b (a) c))
  => #f
 
-gc...done: 161 items were recovered (1288), 38617 free now (308936/360000).
+gc...done: 144 items were recovered (1152), 38621 free now (308968/360000).
 
 (member (list 'a) '(b (a) c))
  => ((a) c)
 
-gc...done: 167 items were recovered (1336), 38645 free now (309160/360000).
+gc...done: 150 items were recovered (1200), 38649 free now (309192/360000).
 
 (member "B" '("a" "b" "c") string-ci=?)
  => ("b" "c")
 
-gc...done: 187 items were recovered (1496), 38673 free now (309384/360000).
+gc...done: 168 items were recovered (1344), 38677 free now (309416/360000).
 
 (memq 101 '(100 101 102))
  => (101 102)
 
-gc...done: 158 items were recovered (1264), 38701 free now (309608/360000).
+gc...done: 142 items were recovered (1136), 38705 free now (309640/360000).
 
 (memv 101 '(100 101 102))
  => (101 102)
 
-gc...done: 148 items were recovered (1184), 38719 free now (309752/360000).
+gc...done: 132 items were recovered (1056), 38723 free now (309784/360000).
 
 (if #t 1)
  => 1
 
-gc...done: 137 items were recovered (1096), 38737 free now (309896/360000).
+gc...done: 122 items were recovered (976), 38741 free now (309928/360000).
 
 (if #f 1)
  => #f
 
-gc...done: 127 items were recovered (1016), 38745 free now (309960/360000).
+gc...done: 112 items were recovered (896), 38749 free now (309992/360000).
 
 (if #f 1 2)
  => 2
 
-gc...done: 127 items were recovered (1016), 38753 free now (310024/360000).
+gc...done: 112 items were recovered (896), 38757 free now (310056/360000).
 
 (if #f 1 2)
  => 2
 
-gc...done: 129 items were recovered (1032), 38763 free now (310104/360000).
+gc...done: 114 items were recovered (912), 38767 free now (310136/360000).
 

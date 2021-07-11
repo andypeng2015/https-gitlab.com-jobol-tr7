@@ -578,9 +578,9 @@ typedef intptr_t tr7_head_t;
 
    /* size 4 */
 #define TR7_HEAD_KIND_GUARD         13
+#define TR7_HEAD_KIND_STACK         14
 
    /* size 5 */
-#define TR7_HEAD_KIND_STACK         14
 #define TR7_HEAD_KIND_TRANSFORM     15
 
    /* size ... */
@@ -785,7 +785,6 @@ struct tr7_stack {
    tr7_head_t head;         /* has op */
    tr7_t dump;
    tr7_t env;
-   tr7_t expr;
    tr7_t args;
 };
 #define TR7_CELL_IS_STACK(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_STACK)
