@@ -259,6 +259,7 @@ struct tr7_scheme {
 /* We use 4 registers. */
    tr7_t args;               /* register for arguments of function */
    tr7_t envir;              /* stack register for current environment */
+   tr7_t oper;               /* operator for current exec */
    tr7_t code;               /* register for current code */
    tr7_t dump;               /* stack register for next evaluation */
    int op;                   /* the operation */
@@ -3528,6 +3529,7 @@ static void gc(tr7_scheme_t tsc)
    /* mark current registers */
    mark(tsc, tsc->args);
    mark(tsc, tsc->envir);
+   mark(tsc, tsc->oper);
    mark(tsc, tsc->code);
    mark(tsc, tsc->dump);
    mark(tsc, tsc->value);
@@ -5323,7 +5325,7 @@ static int s_goto(tr7_scheme_t tsc, int op)
 
 static int s_exec(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
 {
-   tsc->code = oper;
+   tsc->oper = oper;
    tsc->args = args;
 #if SHORTCUT
    return do_exec2(tsc, oper, args);
@@ -5736,7 +5738,7 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
 /* implement OP_EXEC */
 static int op_exec(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return do_exec2(tsc, tsc->code, tsc->args);
+   return do_exec2(tsc, tsc->oper, tsc->args);
 }
 
 /* implement OP_RECKON (was EVAL) */
@@ -10218,7 +10220,9 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->libraries = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->envir = TR7_NIL;
+   tsc->oper = TR7_NIL;
    tsc->code = TR7_NIL;
+   tsc->dump = TR7_NIL;
    tsc->isvalues = 0;
    tsc->value = TR7_NIL;
    tsc->oblist = TR7_NIL;
@@ -10233,8 +10237,6 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->no_recent = 1;           /* dont record recents during init */
    tsc->recent_count = 0;
    tsc->gc_verbose = 0;
-   tsc->dump = TR7_NIL;
-   tsc->code = TR7_NIL;
    tsc->tracing = 0;
 
    /* init c_nest */
@@ -10269,6 +10271,7 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->libraries = TR7_NIL;
    tsc->dump = TR7_NIL;
    tsc->envir = TR7_NIL;
+   tsc->oper = TR7_NIL;
    tsc->code = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->isvalues = 0;
@@ -10449,9 +10452,9 @@ tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args)
    tsc->loadflags = 0;
    save_from_C_call(tsc);
    tsc->envir = tsc->global_env;
-   tsc->args = args;
-   tsc->code = func;
    tsc->retcode = 0;
+   tsc->args = args;
+   tsc->oper = func;
    Eval_Cycle(tsc, OP_EXEC);
    tsc->loadflags = old_loadflags;
    restore_from_C_call(tsc);
