@@ -161,6 +161,15 @@
 # define STRESS_GC_RESILIENCE 0
 #endif
 
+/*
+ * SHORTCUT avoids returning to the main loop of evaluation cycle if possible.
+ * If your compiler correctly emits tails cut-off or if you dont care of the stack size,
+ * let it defined to 1.
+ */
+#ifndef SHORTCUT
+# define SHORTCUT 1
+#endif
+
 /* possible extensions when search a scheme file */
 static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
 
@@ -5304,9 +5313,6 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args);
 static int do_begin(tr7_scheme_t tsc, tr7_t exprs);
 static int do_reckon(tr7_scheme_t tsc, tr7_t expr);
 
-#ifndef SHORTCUT
-# define SHORTCUT 1
-#endif
 /* ========== Evaluation Cycle: handling stack ========== */
 
 static int s_goto(tr7_scheme_t tsc, int op)
