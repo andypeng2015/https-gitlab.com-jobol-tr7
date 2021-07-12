@@ -5373,7 +5373,7 @@ static int s_return(tr7_scheme_t tsc)
 
       default:
          /* skip guards */
-         d = TR7_CELL_TO_CONTINUATION(x)->dump;
+         d = TR7_CELL_TO_DUMPABLE(x)->dump;
          break;
 
       }

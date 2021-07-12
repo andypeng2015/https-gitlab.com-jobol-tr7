@@ -777,6 +777,19 @@ struct tr7_transform {
 /*
 **************************************************************************
 *
+* Definition of dumpable item: a virtual template for STACK, GUARD and DYNAWIND
+*/
+typedef struct tr7_dumpable *tr7_dumpable_t;
+
+struct tr7_dumpable {
+   tr7_head_t head;         /* has op */
+   tr7_t dump;
+};
+#define TR7_CELL_TO_DUMPABLE(c)  ((tr7_stack_t)(c))
+#define TR7_TO_DUMPABLE(t)       TR7_CELL_TO_DUMPABLE(TR7_TO_CELL(t))
+/*
+**************************************************************************
+*
 * Definition of stack items
 */
 typedef struct tr7_stack *tr7_stack_t;
