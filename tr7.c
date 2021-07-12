@@ -5572,6 +5572,15 @@ static int do_begin(tr7_scheme_t tsc, tr7_t exprs)
    return s_reckon(tsc, TR7_CAR(exprs));
 }
 
+static int do_xreturn(tr7_scheme_t tsc, tr7_t args)
+{
+   if (TR7_IS_NIL(args))
+      return s_return_single(tsc, TR7_NIL);
+   if (TR7_IS_NIL(TR7_CDR(args)))
+      return s_return_single(tsc, TR7_CAR(args));
+   return s_return_values(tsc, args);
+}
+
 /* realize exec of (oper . args) */
 static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
 {
@@ -5867,6 +5876,12 @@ static int do_cond(tr7_scheme_t tsc, tr7_t clauses)
 static int op_xapply(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return s_exec(tsc, tsc->value, tsc->args);
+}
+
+/* calls returned value with given args */
+static int op_xreturn(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_xreturn(tsc, tsc->args);
 }
 
 /* operate cond and case expressions (use tsc->value for feeding) */
@@ -10581,6 +10596,7 @@ int main(int argc, char **argv)
    ___OPER_(op_e2args, 0, 0, 0, 0, E2ARGS)
    ___OPER_(op_exec, 0, 0, 0, 0, EXEC)
    ___OPER_(op_xapply, 0, 0, 0, 0, XAPPLY)
+   ___OPER_(op_xreturn, 0, 0, 0, 0, XRETURN)
    _SYNTAX_(op_quote, "quote", 0, 0, 0, QUOTE)
    _SYNTAX_(op_lambda, "lambda", 0, 0, 0, LAMBDA)
    ___OPER_(op_lambda_next, 0, 0, 0, 0, LAMBDA_NEXT)
