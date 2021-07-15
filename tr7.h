@@ -583,17 +583,20 @@ typedef intptr_t tr7_head_t;
    /* size 5 */
 #define TR7_HEAD_KIND_TRANSFORM     15
 
+   /* size 6 */
+#define TR7_HEAD_KIND_DYNAWIND      16
+
    /* size ... */
-#define TR7_HEAD_KIND_ENVIRONMENT   16
-#define TR7_HEAD_KIND_RECORD        17
-#define TR7_HEAD_KIND_VECTOR        18
-#define TR7_HEAD_KIND_BIGINT        19  /* reserved */
+#define TR7_HEAD_KIND_ENVIRONMENT   17
+#define TR7_HEAD_KIND_RECORD        18
+#define TR7_HEAD_KIND_VECTOR        19
+#define TR7_HEAD_KIND_BIGINT        20  /* reserved */
 
 
 /*
 **************************************************************************
 *
-* Definition of cels. Cels are used in the head. Heap contains values:
+* Definition of cells. Cells are used in the head. Heap contains values:
 * the cells that can have many types. The more important cases are:
 *
 *   - head: identify the content
@@ -827,6 +830,27 @@ struct tr7_guard {
 /*
 **************************************************************************
 *
+* Definition of dynamic winds
+*/
+typedef struct tr7_dynawind *tr7_dynawind_t;
+
+struct tr7_dynawind {
+   tr7_head_t head;
+   tr7_t dump;
+   tr7_t env;
+   tr7_t before;
+   tr7_t after;
+   tr7_t link;
+};
+#define TR7_DYNAWIND_DEPTH(dw)   TR7_HEAD_UVALUE((dw)->head)
+#define TR7_CELL_IS_DYNAWIND(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_DYNAWIND)
+#define TR7_CELL_TO_DYNAWIND(c)  ((tr7_dynawind_t)(c))
+#define TR7_IS_DYNAWIND(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_DYNAWIND)
+#define TR7_TO_DYNAWIND(t)       ((tr7_dynawind_t)TR7_TO_CELL(t))
+#define TR7_FROM_DYNAWIND(dw)    TR7_FROM_CELL(dw)
+/*
+**************************************************************************
+*
 * Definition of environments
 */
 typedef struct tr7_environment *tr7_environment_t;
@@ -864,12 +888,6 @@ struct tr7_record {
 };
 #define TR7_IS_RECORD(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_RECORD)
 #define TR7_TO_RECORD(t)       ((tr7_record_t)TR7_TO_CELL(t))
-/*
-**************************************************************************
-*
-*
-*/
-
 /*
 **************************************************************************
 *

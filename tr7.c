@@ -5359,6 +5359,7 @@ static int s_return(tr7_scheme_t tsc)
    tr7_cell_t x;
    tr7_t d;
    tr7_stack_t s;
+   tr7_dynawind_t dw;
 
    d = tsc->dump;
    while(!TR7_IS_NIL(d)) {
@@ -5370,7 +5371,15 @@ static int s_return(tr7_scheme_t tsc)
          tsc->args = s->args;
          tsc->envir = s->env;
          tsc->dump = s->dump;
-         return Cycle_Return;         /* should not stop */
+         return Cycle_Return;
+
+      case TR7_HEAD_KIND_DYNAWIND:
+         dw = TR7_CELL_TO_DYNAWIND(x);
+         tsc->op = OP_RECKON;
+         tsc->args = dw->after;
+         tsc->envir = dw->env;
+         tsc->dump = dw->dump;
+         return Cycle_Return;
 
       default:
          /* skip guards */
@@ -5513,6 +5522,75 @@ static void s_reguard(tr7_scheme_t tsc, tr7_guard_t guard)
    tsc->dump = TR7_FROM_GUARD(g);
 }
 
+/* ========== Evaluation Cycle: handling dynamic wind ========== */
+
+static tr7_t dynawind_create(tr7_scheme_t tsc, tr7_t before, tr7_t after, tr7_t link, tr7_t dump, tr7_t env)
+{
+   tr7_uint_t depth = TR7_IS_NIL(link) ? 0 : TR7_DYNAWIND_DEPTH(TR7_TO_DYNAWIND(link));
+   tr7_dynawind_t dw = GET_CELLS(tsc, dw, 0);
+   dw->head = TR7_MAKE_HEAD(depth + 1, TR7_HEAD_KIND_DYNAWIND);
+   dw->dump = dump;
+   dw->env = env;
+   dw->before = list1(tsc, before);
+   dw->after = list1(tsc, after);
+   dw->link = link;
+   return TR7_FROM_DYNAWIND(dw);
+}
+
+/* nearest dynamic-wind pushed on stack or TR7_NIL */
+static tr7_t dynawind_search_in_dump(tr7_t dump)
+{
+   tr7_cell_t x;
+   /* skip stack until dynawind */
+   while (!TR7_IS_NIL(dump)) {
+      x = TR7_TO_CELL(dump);
+      if (TR7_CELL_IS_DYNAWIND(x))
+         break;
+      dump = TR7_CELL_TO_DUMPABLE(x)->dump;
+   }
+   return dump;
+}
+
+/* pushes the dynamic wind having before and after */
+static void dynawind_push(tr7_scheme_t tsc, tr7_t before, tr7_t after)
+{
+   tr7_t prvdw = dynawind_search_in_dump(tsc->dump);
+   tsc->dump = dynawind_create(tsc, before, after, prvdw, tsc->dump, tsc->envir);
+}
+
+/* pushes action to perform when changing of dynamic environment */
+static tr7_t dynawind_compute_actions(tr7_scheme_t tsc, tr7_t from_dump, tr7_t to_dump)
+{
+   tr7_t tmp;
+   tr7_t fromit = dynawind_search_in_dump(from_dump);
+   tr7_t toit = dynawind_search_in_dump(to_dump);
+   tr7_uint_t fromdepth = TR7_IS_NIL(fromit) ? 0 : TR7_DYNAWIND_DEPTH(TR7_TO_DYNAWIND(fromit));
+   tr7_uint_t todepth = TR7_IS_NIL(toit) ? 0 : TR7_DYNAWIND_DEPTH(TR7_TO_DYNAWIND(toit));
+   tr7_t afters = TR7_NIL;
+   tr7_t result = to_dump;
+   while (!TR7EQ(fromit, toit)) {
+      if (fromdepth >= todepth) {
+         afters = mk_stack(tsc, OP_RECKON, TR7_TO_DYNAWIND(fromit)->after, TR7_TO_DYNAWIND(fromit)->env, afters);
+         push_recent_alloc(tsc, afters);
+         fromit = TR7_TO_DYNAWIND(fromit)->link;
+         fromdepth--;
+      }
+      if (todepth > fromdepth) {
+         result = mk_stack(tsc, OP_RECKON, TR7_TO_DYNAWIND(toit)->before, TR7_TO_DYNAWIND(toit)->env, result);
+         push_recent_alloc(tsc, result);
+         toit = TR7_TO_DYNAWIND(toit)->link;
+         todepth--;
+      }
+   }
+   while (!TR7_IS_NIL(afters)) {
+      tmp = TR7_TO_STACK(afters)->dump;
+      TR7_TO_STACK(afters)->dump = result;
+      result = afters;
+      afters = tmp;
+   }
+   return result;
+}
+
 /* ========== Evaluation Cycle: handling errors ========== */
 
 static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
@@ -5628,8 +5706,11 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
 
    /* CONTINUATION ? */
    if (TR7_IS_CONTINUATION(oper)) {
+      x = tsc->dump;
       tsc->dump = TR7_TO_CONTINUATION(oper)->dump;
-      return s_return_single(tsc, !TR7_IS_NIL(args) ? TR7_CAR(args) : TR7_NIL);
+      s_save(tsc, OP_XRETURN, args);
+      tsc->dump = dynawind_compute_actions(tsc, x, tsc->dump);
+      return s_return(tsc);
    }
 
    /* PARAMETER ? */
@@ -6337,6 +6418,16 @@ static int op_error(tr7_scheme_t tsc, enum scheme_opcodes op)
    putstr(tsc, "\n");
    tsc->outport = x;
    return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN RECKON!!!!*/
+}
+
+/* implementation of 'dynamic-wind' */
+static int op_dynamic_wind(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t cars[3];
+   tr7_get_list_cars(tsc->args, 3, cars);
+   dynawind_push(tsc, cars[0], cars[2]);
+   s_save(tsc, OP_RECKON, list1(tsc, cars[1]));
+   return s_exec_0(tsc, cars[0]);
 }
 
 /* ========== Lazy operations ========== */
@@ -10969,7 +11060,7 @@ int main(int argc, char **argv)
    _PROC___(op_values, "values", 0, INF_ARG, TST_ANY, VALUES)
    _PROC___(op_callvals, "call-with-values", 2, 2, TST_ANY, CALLVALS)
    ___OPER_(op_callvals_then, 0, 0, 0, 0, CALLVALS_THEN)
-/*   _PROC___(opexe_control, "dynamic-wind", 3, 3, TST_VECTOR, DYNWIND) */
+   _PROC___(op_dynamic_wind, "dynamic-wind", 3, 3, TST_PROC, DYNWIND)
 
 /*================= opexe exception ====================*/
    _PROC___(op_with_exception_handler, "with-exception-handler", 2, 2, TST_PROC, WITH_EXC_HNDL)

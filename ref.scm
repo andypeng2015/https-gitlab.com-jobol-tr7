@@ -1123,6 +1123,22 @@ radix
 (call-with-values (lambda () (values 4 5)) (lambda (a b) b))
 (call-with-values * -)
 
+(let ((path '())
+      (c #f))
+   (let ((add (lambda (s)
+                 (set! path (cons s path)))))
+      (dynamic-wind
+         (lambda () (add 'connect))
+         (lambda ()
+            (add (call-with-current-continuation
+               (lambda (c0)
+                  (set! c c0)
+                  'talk1))))
+         (lambda () (add 'disconnect)))
+      (if (< (length path) 4)
+         (c 'talk2)
+         (reverse path))))
+
 ;;;; section 6.11
 
 (call-with-current-continuation
