@@ -2313,6 +2313,7 @@ static int environment_set(tr7_scheme_t tsc, tr7_t symbol, tr7_t value, tr7_t en
       e = TR7_TO_ENVIRONMENT(env);
       count = (int)TR7_HEAD_VALUE(e->head);
       location = count == 1 ? 0 : hashptr(symbol) % count;
+      /* TODO use assq_pair */
       for (y = h = e->items[location]; !TR7_IS_NIL(y) ; y = TR7_CDR(y))
          if (TR7EQ(TR7_CAAR(y), symbol)) {
             TR7_CDAR(y) = value;
@@ -8842,7 +8843,7 @@ static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
          tsc->outport = TR7_CAR(z);
       print_item(tsc, TR7_CAR(x));
       tsc->outport = y;
-      return s_return_true(tsc);
+      return s_return_void(tsc);
 
    case OP_NEWLINE:            /* newline */
       y = tsc->outport;
