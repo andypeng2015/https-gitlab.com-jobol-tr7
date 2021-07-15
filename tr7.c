@@ -5653,7 +5653,7 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
 /* operate OP_E2ARGS: reckon arguments end */
 static int do_e2args(tr7_scheme_t tsc, tr7_t done, tr7_t last)
 {
-   tr7_t x = reverse_in_place(last, done);
+   tr7_t x = revappend(tsc, last, done);
    return s_exec(tsc, TR7_CAR(x), TR7_CDR(x));
 }
 
@@ -5761,10 +5761,9 @@ static int op_e0args(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement OP_E1ARGS: reckon arguments */
 static int op_e1args(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t done = tsc->args;
-   tr7_t todo = TR7_CAR(done);
-   TR7_CAR(done) = tsc->value;
-   tsc->value = todo;/*TODO: save todo for gc!*/
+   tr7_t args = tsc->args;
+   tr7_t todo = TR7_CAR(args);
+   tr7_t done = tr7_cons(tsc, tsc->value, TR7_CDR(args));
    return do_e1args(tsc, done, todo);
 }
 
