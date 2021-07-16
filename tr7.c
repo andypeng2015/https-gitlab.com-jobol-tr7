@@ -6523,59 +6523,78 @@ static int op_let_syntax(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_begin(tsc, y);
 }
 
+/* implement 'define' */
+static int op_define(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y, z, zz;
+
+   x = tsc->args;
+   if (!TR7_IS_PAIR(x))
+      return Error_0(tsc, "no define");
+   y = TR7_CAR(x);
+   x = TR7_CDR(x);
+   if (!TR7_IS_PAIR(x))
+      return Error_0(tsc, "no value");
+   if (!TR7_IS_PAIR(y))
+      zz = TR7_CAR(x);
+   else {
+      z = TR7_CDR(y);
+      if (!is_formals_spec_ok(z))
+         return Error_0(tsc, "invalid def");
+      zz = cons3(tsc, SYMBOL(LAMBDA), z, x);
+      y = TR7_CAR(y);
+   }
+   if (!TR7_IS_SYMBOL(y))
+      return Error_0(tsc, "variable is not a symbol");
+   s_save(tsc, OP_DEFINE_NEXT, y);
+   return s_reckon(tsc, zz);
+}
+
+/* implement 'define' next */
+static int op_define_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   new_slot_in_env(tsc, tsc->args, tsc->value);
+   return s_return_single(tsc, tsc->args);
+}
+
+/* implement 'define-values' */
+static int op_defval(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, y;
+
+   x = tsc->args;
+   if (!TR7_IS_PAIR(x))
+      return Error_0(tsc, "no def");
+   y = TR7_CAR(x);
+   x = TR7_CDR(x);
+   if (!is_formals_spec_ok(y))
+      return Error_0(tsc, "invalid def");
+   if (!TR7_IS_PAIR(x))
+      return Error_0(tsc, "no val");
+   s_save(tsc, OP_DEFVAL_NEXT, y);
+   return s_reckon(tsc, TR7_CAR(x));
+}
+
+/* implement 'define-values' next */
+static int op_defval_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   bind_list(tsc, tsc->args, tsc->value);
+   return s_return_single(tsc, tsc->args);
+}
+
+/* implement 'define-syntax' */
+static int op_define_syntax(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   if (!declare_transform(tsc, tsc->envir, tsc->args))
+      return Error_1(tsc, "bad transformer spec", tsc->args);
+   return s_return_true(tsc);
+}
+
 static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z, zz;
 
    switch (op) {
-
-   case OP_DEF0:               /* define */
-      x = tsc->args;
-      if (!TR7_IS_PAIR(x))
-         return Error_0(tsc, "no def");
-      y = TR7_CAR(x);
-      x = TR7_CDR(x);
-      if (!TR7_IS_PAIR(x))
-         return Error_0(tsc, "no val");
-      if (!TR7_IS_PAIR(y))
-         zz = TR7_CAR(x);
-      else {
-         z = TR7_CDR(y);
-         if (!is_formals_spec_ok(z))
-            return Error_0(tsc, "invalid def");
-         zz = cons3(tsc, SYMBOL(LAMBDA), z, x);
-         y = TR7_CAR(y);
-      }
-      if (!TR7_IS_SYMBOL(y))
-         return Error_0(tsc, "variable is not a symbol");
-      s_save(tsc, OP_DEF1, y);
-      return s_reckon(tsc, zz);
-
-   case OP_DEF1:               /* define */
-      new_slot_in_env(tsc, tsc->args, tsc->value);
-      return s_return_single(tsc, tsc->args);
-
-   case OP_DEFVAL0:            /* define-values */
-      x = tsc->args;
-      if (!TR7_IS_PAIR(x))
-         return Error_0(tsc, "no def");
-      y = TR7_CAR(x);
-      x = TR7_CDR(x);
-      if (!is_formals_spec_ok(y))
-         return Error_0(tsc, "invalid def");
-      if (!TR7_IS_PAIR(x))
-         return Error_0(tsc, "no val");
-      s_save(tsc, OP_DEFVAL1, y);
-      return s_reckon(tsc, TR7_CAR(x));
-
-   case OP_DEFVAL1:            /* define-values */
-      bind_list(tsc, tsc->args, tsc->value);
-      return s_return_single(tsc, tsc->args);
-
-   case OP_DEF0SYN:            /* define-syntax */
-      if (!declare_transform(tsc, tsc->envir, tsc->args))
-         return Error_1(tsc, "bad transformer spec", tsc->args);
-      return s_return_true(tsc);
 
    case OP_TYPDEF:             /* define-record-type */
       x = tsc->args;
@@ -10778,13 +10797,13 @@ int main(int argc, char **argv)
    ___OPER_(op_import_check, 0, 0, 0, 0, IMPORT_CHECK)
    ___OPER_(op_import_get, 0, 0, 0, 0, IMPORT_GET)
 
-   _SYNTAX_(opexe_program, "define", 0, 0, 0, DEF0)
-   ___OPER_(opexe_program, 0, 0, 0, 0, DEF1)
+   _SYNTAX_(op_define, "define", 0, 0, 0, DEFINE)
+   ___OPER_(op_define_next, 0, 0, 0, 0, DEFINE_NEXT)
 
-   _SYNTAX_(opexe_program, "define-values", 0, 0, 0, DEFVAL0)
-   ___OPER_(opexe_program, 0, 0, 0, 0, DEFVAL1)
+   _SYNTAX_(op_defval, "define-values", 0, 0, 0, DEFVAL)
+   ___OPER_(op_defval_next, 0, 0, 0, 0, DEFVAL_NEXT)
 
-   _SYNTAX_(opexe_program, "define-syntax", 0, 0, 0, DEF0SYN)
+   _SYNTAX_(op_define_syntax, "define-syntax", 0, 0, 0, DEFSYN)
 
    _SYNTAX_(opexe_program, "define-record-type", 0, 0, 0, TYPDEF)
    ___OPER_(opexe_program, 0, 0, 0, 0, TYPCON)
