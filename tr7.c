@@ -5375,7 +5375,7 @@ static int s_return(tr7_scheme_t tsc)
 
       case TR7_HEAD_KIND_DYNAWIND:
          dw = TR7_CELL_TO_DYNAWIND(x);
-         tsc->op = OP_RECKON;
+         tsc->op = OP_THUNK;
          tsc->args = dw->after;
          tsc->envir = dw->env;
          tsc->dump = dw->dump;
@@ -5531,8 +5531,8 @@ static tr7_t dynawind_create(tr7_scheme_t tsc, tr7_t before, tr7_t after, tr7_t 
    dw->head = TR7_MAKE_HEAD(depth + 1, TR7_HEAD_KIND_DYNAWIND);
    dw->dump = dump;
    dw->env = env;
-   dw->before = list1(tsc, before);
-   dw->after = list1(tsc, after);
+   dw->before = before;
+   dw->after = after;
    dw->link = link;
    return TR7_FROM_DYNAWIND(dw);
 }
@@ -5570,13 +5570,13 @@ static tr7_t dynawind_compute_actions(tr7_scheme_t tsc, tr7_t from_dump, tr7_t t
    tr7_t result = to_dump;
    while (!TR7EQ(fromit, toit)) {
       if (fromdepth >= todepth) {
-         afters = mk_stack(tsc, OP_RECKON, TR7_TO_DYNAWIND(fromit)->after, TR7_TO_DYNAWIND(fromit)->env, afters);
+         afters = mk_stack(tsc, OP_THUNK, TR7_TO_DYNAWIND(fromit)->after, TR7_TO_DYNAWIND(fromit)->env, afters);
          push_recent_alloc(tsc, afters);
          fromit = TR7_TO_DYNAWIND(fromit)->link;
          fromdepth--;
       }
       if (todepth > fromdepth) {
-         result = mk_stack(tsc, OP_RECKON, TR7_TO_DYNAWIND(toit)->before, TR7_TO_DYNAWIND(toit)->env, result);
+         result = mk_stack(tsc, OP_THUNK, TR7_TO_DYNAWIND(toit)->before, TR7_TO_DYNAWIND(toit)->env, result);
          push_recent_alloc(tsc, result);
          toit = TR7_TO_DYNAWIND(toit)->link;
          todepth--;
@@ -5826,6 +5826,12 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
 static int op_exec(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return do_exec2(tsc, tsc->oper, tsc->args);
+}
+
+/* implement OP_THUNK */
+static int op_thunk(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_exec2(tsc, tsc->args, TR7_NIL);
 }
 
 /* implement OP_RECKON (was EVAL) */
@@ -6426,7 +6432,7 @@ static int op_dynamic_wind(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t cars[3];
    tr7_get_list_cars(tsc->args, 3, cars);
    dynawind_push(tsc, cars[0], cars[2]);
-   s_save(tsc, OP_RECKON, list1(tsc, cars[1]));
+   s_save(tsc, OP_THUNK, cars[1]);
    return s_exec_0(tsc, cars[0]);
 }
 
@@ -10686,6 +10692,7 @@ int main(int argc, char **argv)
    ___OPER_(op_e1args, 0, 0, 0, 0, E1ARGS)
    ___OPER_(op_e2args, 0, 0, 0, 0, E2ARGS)
    ___OPER_(op_exec, 0, 0, 0, 0, EXEC)
+   ___OPER_(op_thunk, 0, 0, 0, 0, THUNK)
    ___OPER_(op_xapply, 0, 0, 0, 0, XAPPLY)
    ___OPER_(op_xreturn, 0, 0, 0, 0, XRETURN)
    _SYNTAX_(op_quote, "quote", 0, 0, 0, QUOTE)
