@@ -70,6 +70,16 @@
 #define SHOW_OPCODES 1
 #endif
 
+/*
+* Should optimize case out of call/cc?
+* Turn it off if you have strange result
+* in using call/cc. If it solves the issue,
+* please submit a bug report.
+*/
+#ifndef OPTIMIZE_NO_CALLCC
+# define OPTIMIZE_NO_CALLCC 1
+#endif
+
 #if __STDC_VERSION__ >= 199901L
 # define INLINE inline
 #else
@@ -2427,14 +2437,38 @@ static tr7_t mk_parameter(tr7_scheme_t tsc, tr7_t init, tr7_t converter)
 *
 * make continuation
 */
+
 static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t dump)
 {
-   tr7_continuation_t x = GET_CELLS(tsc, x, 0);
+   tr7_continuation_t x;
+#if OPTIMIZE_NO_CALLCC
+   tr7_t d;
+   tr7_cell_t c;
+   tr7_stack_t s;
+   tr7_int_t op;
 
+   d = dump;
+   while (!TR7_IS_NIL(d)) {
+      c = TR7_TO_CELL(d);
+      d = TR7_CELL_TO_DUMPABLE(c)->dump;
+      if (TR7_CELL_IS_STACK(c)) {
+         s = TR7_CELL_TO_STACK(c);
+         op = TR7_HEAD_VALUE(s->head);
+         switch(op) {
+         case OP_E1ARGS_NOCC: op = OP_E1ARGS; break;
+         case OP_E2ARGS_NOCC: op = OP_E2ARGS; break;
+         default: continue;
+         }
+         s->head = TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK);
+      }
+   }
+#endif
+   x = GET_CELLS(tsc, x, 0);
    x->head = TR7_HEAD_KIND_CONTINUATION;
    x->dump = dump;
    return push_recent_cell(tsc, x);
 }
+
 
 /*
 **************************************************************************
@@ -5760,6 +5794,36 @@ static int do_e1args(tr7_scheme_t tsc, tr7_t done, tr7_t todo)
 #endif
 }
 
+#if OPTIMIZE_NO_CALLCC
+/* operate OP_E2ARGS: reckon arguments end */
+static int do_e2args_nocc(tr7_scheme_t tsc, tr7_t done, tr7_t last)
+{
+   tr7_t x = reverse_in_place(last, done);
+   return s_exec(tsc, TR7_CAR(x), TR7_CDR(x));
+}
+
+/* operate OP_E1ARGS: reckon arguments */
+static int do_e1args_nocc(tr7_scheme_t tsc, tr7_t done, tr7_t todo)
+{
+   if (TR7_IS_PAIR(todo)) {  /* continue */
+      done = tr7_cons(tsc, TR7_CDR(todo), done);
+      s_save(tsc, OP_E1ARGS_NOCC, done);
+      return s_reckon(tsc, TR7_CAR(todo));
+   }
+   if (!TR7_IS_NIL(todo)) {
+      s_save(tsc, OP_E2ARGS_NOCC, done);
+      return s_reckon(tsc, todo);
+   }
+#if SHORTCUT
+   return do_e2args_nocc(tsc, done, TR7_NIL);
+#else
+   tsc->value = TR7_NIL;
+   tsc->args = done;
+   return s_goto(tsc, OP_E2ARGS_NOCC);
+#endif
+}
+#endif
+
 /* operate OP_E0ARGS: reckon action */
 static int do_e0args(tr7_scheme_t tsc, tr7_t head_value, tr7_t expr)
 {
@@ -5780,12 +5844,20 @@ static int do_e0args(tr7_scheme_t tsc, tr7_t head_value, tr7_t expr)
    }
 #if SHORTCUT
    y = tr7_cons(tsc, head_value, TR7_NIL);
+#if OPTIMIZE_NO_CALLCC
+   return do_e1args_nocc(tsc, y, TR7_CDR(expr));
+#else
    return do_e1args(tsc, y, TR7_CDR(expr));
+#endif
 #else
    y = tr7_cons(tsc, TR7_CDR(expr), TR7_NIL);
    tsc->args = y;
    tsc->value = head_value;
+#if OPTIMIZE_NO_CALLCC
+   return s_goto(tsc, OP_E1ARGS_NOCC);
+#else
    return s_goto(tsc, OP_E1ARGS);
+#endif
 #endif
 }
 
@@ -5860,6 +5932,24 @@ static int op_e2args(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return do_e2args(tsc, tsc->args, tsc->value);
 }
+
+#if OPTIMIZE_NO_CALLCC
+/* implement OP_E1ARGS_NOCC: reckon arguments */
+static int op_e1args_nocc(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t done = tsc->args;
+   tr7_t todo = TR7_CAR(done);
+   TR7_CAR(done) = tsc->value;
+   tsc->value = todo;/*save todo for gc!*/
+   return do_e1args_nocc(tsc, done, todo);
+}
+
+/* implement OP_E2ARGS_NOCC: reckon arguments end */
+static int op_e2args_nocc(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_e2args_nocc(tsc, tsc->args, tsc->value);
+}
+#endif
 
 /* ========== Evaluation Cycle ========== */
 
@@ -10708,6 +10798,10 @@ int main(int argc, char **argv)
 /*================= opexe primitive (4.1) ====================*/
    ___OPER_(op_reckon, 0, 0, 0, 0, RECKON)
    ___OPER_(op_e0args, 0, 0, 0, 0, E0ARGS)
+#if OPTIMIZE_NO_CALLCC
+   ___OPER_(op_e1args_nocc, 0, 0, 0, 0, E1ARGS_NOCC)
+   ___OPER_(op_e2args_nocc, 0, 0, 0, 0, E2ARGS_NOCC)
+#endif
    ___OPER_(op_e1args, 0, 0, 0, 0, E1ARGS)
    ___OPER_(op_e2args, 0, 0, 0, 0, E2ARGS)
    ___OPER_(op_exec, 0, 0, 0, 0, EXEC)
