@@ -5953,10 +5953,9 @@ static int do_lambda(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
 static int op_lambda(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, expr = tsc->args, env = tsc->envir;
-   /* If the hook is defined, apply it to tsc->args, otherwise
-      set tsc->value fall thru */
    if (!environment_get(env, SYMBOL(COMPILE_HOOK), &x))
       return do_lambda(tsc, expr, env);
+   /* If the hook is defined, apply it to tsc->args */
    s_save(tsc, OP_LAMBDA_NEXT, TR7_NIL);
    return s_exec_1(tsc, x, expr);
 }
