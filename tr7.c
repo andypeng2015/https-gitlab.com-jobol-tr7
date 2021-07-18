@@ -2466,6 +2466,7 @@ static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t dump)
          switch(op) {
          case OP_E1ARGS_NOCC: op = OP_E1ARGS; break;
          case OP_E2ARGS_NOCC: op = OP_E2ARGS; break;
+         case OP_LET1_NOCC: op = OP_LET1; break;
          default: continue;
          }
          s->head = TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK);
@@ -6200,6 +6201,27 @@ static int op_unless_next(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 /* ========== binding operations ========== */
 
+#if OPTIMIZE_NO_CALLCC
+static int do_let_nocc(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
+{
+   if (TR7_IS_PAIR(todo)) {
+      tr7_t next = tr7_cons(tsc, TR7_CDR(todo), done);
+      s_save(tsc, OP_LET1_NOCC, next);
+      return s_reckon(tsc, TR7_CADAR(todo));
+   }
+   /* return the lst of computed values */
+   return s_return_single(tsc, tr7_reverse_in_place(done, TR7_NIL));
+}
+
+static int op_let1_nocc(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t done = tsc->args;
+   tr7_t todo = TR7_CAR(done);
+   TR7_CAR(done) = tsc->value;
+   return do_let_nocc(tsc, todo, done);
+}
+#endif
+
 static int do_let(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
 {
    if (TR7_IS_PAIR(todo)) {
@@ -6208,14 +6230,14 @@ static int do_let(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
       return s_reckon(tsc, TR7_CADAR(todo));
    }
    /* return the lst of computed values */
-   return s_return_single(tsc, tr7_reverse_in_place(done, TR7_NIL));
+   return s_return_single(tsc, tr7_reverse(tsc, done, TR7_NIL));
 }
 
 static int op_let1(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t done = tsc->args;
    tr7_t todo = TR7_CAR(done);
-   TR7_CAR(done) = tsc->value;
+   done = tr7_cons(tsc, tsc->value, done);
    return do_let(tsc, todo, done);
 }
 
@@ -6238,7 +6260,11 @@ static int op_let(tr7_scheme_t tsc, enum scheme_opcodes op)
       tsc->envir = env;
       predeclare_binding_rec(tsc, expr, env);
    }
+#if OPTIMIZE_NO_CALLCC
+   return do_let_nocc(tsc, expr, TR7_NIL);
+#else
    return do_let(tsc, expr, TR7_NIL);
+#endif
 }
 
 static int op_let2(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10827,6 +10853,9 @@ int main(int argc, char **argv)
    _SYNTAX_(op_let, "let", 0, 0, 0, LET0)
    _SYNTAX_(op_let, "letrec", 0, 0, 0, LET0REC)
    _SYNTAX_(op_let, "let-values", 0, 0, 0, LET0VAL)
+#if OPTIMIZE_NO_CALLCC
+   ___OPER_(op_let1_nocc, 0, 0, 0, 0, LET1_NOCC)
+#endif
    ___OPER_(op_let1, 0, 0, 0, 0, LET1)
    ___OPER_(op_let2, 0, 0, 0, 0, LET2)
    ___OPER_(op_let3, 0, 0, 0, 0, LET3)
