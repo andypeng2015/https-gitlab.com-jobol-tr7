@@ -479,6 +479,14 @@ extern tr7_t mk_foreign_func(tr7_scheme_t tsc, foreign_func f);
 extern int putstr(tr7_scheme_t tsc, const char *s);
 
 extern int tr7_list_length(tr7_t a);
+extern tr7_t tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail);
+extern tr7_t tr7_reverse_in_place(tr7_t head, tr7_t tail);
+extern int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
+extern int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
+extern tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
+extern tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
+extern tr7_t tr7_assq(tr7_t x, tr7_t list);
+extern tr7_t tr7_memq(tr7_t x, tr7_t list);
 
 extern int tr7_eq(tr7_t a, tr7_t b);
 extern int tr7_eqv(tr7_t a, tr7_t b);
@@ -490,11 +498,6 @@ extern int tr7_is_proc(tr7_t t);
 
 
 
-extern int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
-extern tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
-extern tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
-extern tr7_t tr7_assq(tr7_t x, tr7_t list);
-extern tr7_t tr7_memq(tr7_t x, tr7_t list);
 
 typedef struct scheme_registerable {
    foreign_func f;
@@ -502,6 +505,29 @@ typedef struct scheme_registerable {
 } scheme_registerable;
 
 void scheme_register_foreign_func_list(tr7_scheme_t tsc, scheme_registerable * list, int n);
+
+int is_number(tr7_t p);
+long ivalue(tr7_t p);
+double rvalue(tr7_t p);
+int is_integer(tr7_t p);
+int is_real(tr7_t p);
+int is_character(tr7_t p);
+int charvalue(tr7_t p);
+
+/*int is_port(tr7_t p);*/
+
+/*int is_symbol(tr7_t p);*/
+char *symname(tr7_t p);
+int hasprop(tr7_t p);
+
+int is_syntax(tr7_t p);
+int is_proc(tr7_t p);
+/*char *syntaxname(tr7_t p);*/
+tr7_t closure_code(tr7_t p);
+tr7_t closure_env(tr7_t p);
+
+int is_immutable(tr7_t p);
+void setimmutable(tr7_t p);
 
 /*
 **************************************************************************
@@ -891,31 +917,7 @@ struct tr7_record {
 /*
 **************************************************************************
 *
-* Definition of cell headers
 */
-
-int is_number(tr7_t p);
-long ivalue(tr7_t p);
-double rvalue(tr7_t p);
-int is_integer(tr7_t p);
-int is_real(tr7_t p);
-int is_character(tr7_t p);
-int charvalue(tr7_t p);
-
-/*int is_port(tr7_t p);*/
-
-/*int is_symbol(tr7_t p);*/
-char *symname(tr7_t p);
-int hasprop(tr7_t p);
-
-int is_syntax(tr7_t p);
-int is_proc(tr7_t p);
-/*char *syntaxname(tr7_t p);*/
-tr7_t closure_code(tr7_t p);
-tr7_t closure_env(tr7_t p);
-
-int is_immutable(tr7_t p);
-void setimmutable(tr7_t p);
 
 #ifdef __cplusplus
 }

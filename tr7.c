@@ -1782,6 +1782,40 @@ static int list_copy(tr7_scheme_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
    return TR7_IS_NIL(cdr);
 }
 
+/* transform (a b ... x y) to (a b ... x . y) */
+static tr7_t list_star(tr7_scheme_t tsc, tr7_t d)
+{
+   tr7_t r, *prev = &r;
+
+   while (TR7_IS_PAIR(d) && !TR7_IS_NIL(TR7_CDR(d))) {
+      *prev = tr7_cons(tsc, TR7_CAR(d), TR7_NIL);
+      prev = &TR7_CDR(*prev);
+      d = TR7_CDR(d);
+   }
+   *prev = TR7_IS_PAIR(d) ? TR7_CAR(d) : d;
+   return r;
+}
+
+/* reverse list 'head' and set 'tail' at its end -- produce new list */
+tr7_t tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail)
+{
+   for ( ; TR7_IS_PAIR(head) ; head = TR7_CDR(head))
+      tail = tr7_cons(tsc, TR7_CAR(head), tail);
+   return TR7_IS_NIL(head) ? tail : TR7_VOID;   /* signal an error if improper  list */
+}
+
+/* reverse list 'head' and set 'tail' at its end -- in-place */
+tr7_t tr7_reverse_in_place(tr7_t head, tr7_t tail)
+{
+   while (TR7_IS_PAIR(head)) {
+      tr7_t tmp = TR7_CDR(head);
+      TR7_CDR(head) = tail;
+      tail = head;
+      head = tmp;
+   }
+   return TR7_IS_NIL(head) ? tail : TR7_VOID;   /* signal an error if improper  list */
+}
+
 /*Get 'count' pairs of the 'list' in 'pairs' and return the found count */
 int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
 {
@@ -1795,7 +1829,7 @@ int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
 }
 
 /*Get 'count' cars of the 'list' in 'cars' and return the found count */
-int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[])
+int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr)
 {
    tr7_pair_t p;
    int i = 0;
@@ -1804,35 +1838,9 @@ int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[])
       cars[i++] = p->car;
       list = p->cdr;
    }
+   if (cdr != NULL)
+      *cdr = list;
    return i;
-}
-
-/*Get 'count' cars of the 'list' in 'cars_cdr', put cdr after return the found count of cars */
-int tr7_get_list_cars_cdr(tr7_t list, int count, tr7_t cars_cdr[])
-{
-   tr7_pair_t p;
-   int i = 0;
-   while (i < count && TR7_IS_PAIR(list)) {
-      p = TR7_TO_PAIR(list);
-      cars_cdr[i++] = p->car;
-      list = p->cdr;
-   }
-   cars_cdr[i] = list;
-   return i;
-}
-
-/* reverse list --- in-place */
-static tr7_t reverse_in_place(tr7_t tail, tr7_t list)
-{
-   tr7_t p = list, result = tail, q;
-
-   while (TR7_IS_PAIR(p)) {
-      q = TR7_CDR(p);
-      TR7_CDR(p) = result;
-      result = p;
-      p = q;
-   }
-   return result;
 }
 
 /* Like scheme's assq but returns a pair pointer or NULL */
@@ -2158,7 +2166,7 @@ tr7_t tr7_command_line(tr7_scheme_t tsc)
          item = mk_string(tsc, *argv++);
          result = tr7_cons(tsc, item, result);
       }
-      result = reverse_in_place(TR7_NIL, result);
+      result = tr7_reverse_in_place(result, TR7_NIL);
    }
    return result;
 }
@@ -4534,37 +4542,6 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
 */
 /* ========== Routines for Evaluation Cycle ========== */
 
-/* transform (a b ... x y) to (a b ... x . y) */
-static tr7_t list_star(tr7_scheme_t tsc, tr7_t d)
-{
-   tr7_t r, *prev = &r;
-
-   while (TR7_IS_PAIR(d) && !TR7_IS_NIL(TR7_CDR(d))) {
-      *prev = tr7_cons(tsc, TR7_CAR(d), TR7_NIL);
-      prev = &TR7_CDR(*prev);
-      d = TR7_CDR(d);
-   }
-   *prev = TR7_IS_PAIR(d) ? TR7_CAR(d) : d;
-   return r;
-}
-
-/* reverse list -- produce new list */
-static tr7_t reverse(tr7_scheme_t tsc, tr7_t a)
-{
-   tr7_t r;
-   for (r = TR7_NIL ; TR7_IS_PAIR(a); a = TR7_CDR(a))
-      r = tr7_cons(tsc, TR7_CAR(a), r);
-   return r;
-}
-
-/* append list -- produce new list (in reverse order) */
-static tr7_t revappend(tr7_scheme_t tsc, tr7_t a, tr7_t b)
-{
-   for ( ; TR7_IS_PAIR(b) ; b = TR7_CDR(b))
-      a = tr7_cons(tsc, TR7_CAR(b), a);
-   return TR7_IS_NIL(b) ? a : TR7_FALSE;   /* signal an error */
-}
-
 /* equivalence of atoms */
 int tr7_eq(tr7_t a, tr7_t b)
 {
@@ -5769,7 +5746,7 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
 /* operate OP_E2ARGS: reckon arguments end */
 static int do_e2args(tr7_scheme_t tsc, tr7_t done, tr7_t last)
 {
-   tr7_t x = revappend(tsc, last, done);
+   tr7_t x = tr7_reverse(tsc, done, last);
    return s_exec(tsc, TR7_CAR(x), TR7_CDR(x));
 }
 
@@ -5798,7 +5775,7 @@ static int do_e1args(tr7_scheme_t tsc, tr7_t done, tr7_t todo)
 /* operate OP_E2ARGS: reckon arguments end */
 static int do_e2args_nocc(tr7_scheme_t tsc, tr7_t done, tr7_t last)
 {
-   tr7_t x = reverse_in_place(last, done);
+   tr7_t x = tr7_reverse_in_place(done, last);
    return s_exec(tsc, TR7_CAR(x), TR7_CDR(x));
 }
 
@@ -6225,7 +6202,7 @@ static int do_let(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
       return s_reckon(tsc, TR7_CADAR(todo));
    }
    /* return the lst of computed values */
-   return s_return_single(tsc, reverse_in_place(TR7_NIL, done));
+   return s_return_single(tsc, tr7_reverse_in_place(done, TR7_NIL));
 }
 
 static int op_let1(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -6287,7 +6264,7 @@ static int op_let3(tr7_scheme_t tsc, enum scheme_opcodes op)
       binds = TR7_CDR(binds);
       values = TR7_CDR(values);
    }
-   names = reverse_in_place(TR7_NIL, names);
+   names = tr7_reverse_in_place(names, TR7_NIL);
    closure = mk_closure(tsc, tr7_cons(tsc, names, expr), tsc->envir);
    new_slot_in_env(tsc, loop, closure);
    return s_begin(tsc, expr);
@@ -6520,7 +6497,7 @@ static int op_error(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int op_dynamic_wind(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t cars[3];
-   tr7_get_list_cars(tsc->args, 3, cars);
+   tr7_get_list_cars(tsc->args, 3, cars, NULL);
    dynawind_push(tsc, cars[0], cars[2]);
    s_save(tsc, OP_THUNK, cars[1]);
    return s_exec_0(tsc, cars[0]);
@@ -7455,18 +7432,18 @@ static int op_append(tr7_scheme_t tsc, enum scheme_opcodes op)
    /* TR7_CDR() in the while condition is not a typo. If TR7_CAR() */
    /* is used (append '() 'a) will return the wrong result. */
    while (!TR7_IS_NIL(TR7_CDR(x))) {
-      v = revappend(tsc, v, TR7_CAR(x));
-      if (TR7EQ(v, TR7_FALSE))
+      v = tr7_reverse(tsc, TR7_CAR(x), v);
+      if (TR7_IS_VOID(v))
          return Error_0(tsc, "non-list argument to append");
       x = TR7_CDR(x);
    }
-   return s_return_single(tsc, reverse_in_place(TR7_CAR(x), v)); /* TODO: avoid reversing */
+   return s_return_single(tsc, tr7_reverse_in_place(v, TR7_CAR(x))); /* TODO: avoid reversing */
 }
 
 /* implement 'reverse' */
 static int op_reverse(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return s_return_single(tsc, reverse(tsc, TR7_CAR(tsc->args)));
+   return s_return_single(tsc, tr7_reverse(tsc, TR7_CAR(tsc->args), TR7_NIL));
 
 }
 
@@ -8595,7 +8572,7 @@ static int map_aux(tr7_scheme_t tsc, tr7_t it)
    for ( ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       tr7_t x = TR7_CAR(it);
       if (!TR7_IS_PAIR(x))
-         return s_return_single(tsc, reverse_in_place(TR7_NIL, TR7_CAR(tsc->args)));
+         return s_return_single(tsc, tr7_reverse_in_place(TR7_CAR(tsc->args), TR7_NIL));
       list = tr7_cons(tsc, TR7_CAR(x), list);
    }
    for (it = savit ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
@@ -9585,7 +9562,7 @@ static int op_define_library_export(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (TR7_IS_SYMBOL(y))
          exports[1] = exports[2] = y;
       else {
-         sts = tr7_get_list_cars(y, 3, exports);
+         sts = tr7_get_list_cars(y, 3, exports, NULL);
          if (sts != 3 || !TR7EQ(exports[0], SYMBOL(RENAME))
             || !TR7_IS_SYMBOL(exports[1]) ||   !TR7_IS_SYMBOL(exports[2]))
             return Error_1(tsc, "invalid export", y);
@@ -10094,7 +10071,7 @@ lparen:
             return s_return_single(tsc, TR7_EOF);
          if (tsc->tok == TOK_RPAREN) {
             tsc->loadflags -= LOADF_NESTING;
-            return s_return_single(tsc, reverse_in_place(TR7_NIL, tsc->args));
+            return s_return_single(tsc, tr7_reverse_in_place(tsc->args, TR7_NIL));
          }
          if (tsc->tok == TOK_DOT) {
             s_save(tsc, OP_RDDOT, tsc->args);
@@ -10108,7 +10085,7 @@ lparen:
       if (token(tsc) != TOK_RPAREN)
          return Error_0(tsc, "syntax error: illegal dot expression");
       tsc->loadflags -= LOADF_NESTING;
-      return s_return_single(tsc, reverse_in_place(tsc->value, tsc->args));
+      return s_return_single(tsc, tr7_reverse_in_place(tsc->args, tsc->value));
 
    case OP_RDQUOTE:
       return s_return_single(tsc, list2(tsc, SYMBOL(QUOTE), tsc->value));
