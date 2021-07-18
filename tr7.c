@@ -5431,6 +5431,11 @@ static int s_return_void(tr7_scheme_t tsc)
    return s_return_single(tsc, TR7_VOID);
 }
 
+static int s_return_nil(tr7_scheme_t tsc)
+{
+   return s_return_single(tsc, TR7_NIL);
+}
+
 static int s_return_false(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, TR7_FALSE);
@@ -5666,7 +5671,7 @@ static int do_begin(tr7_scheme_t tsc, tr7_t exprs)
 static int do_xreturn(tr7_scheme_t tsc, tr7_t args)
 {
    if (TR7_IS_NIL(args))
-      return s_return_single(tsc, TR7_NIL);
+      return s_return_nil(tsc);
    if (TR7_IS_NIL(TR7_CDR(args)))
       return s_return_single(tsc, TR7_CAR(args));
    return s_return_values(tsc, args);
@@ -6097,7 +6102,7 @@ static int op_case_next(tr7_scheme_t tsc, enum scheme_opcodes op)
          datums = TR7_CDR(datums);
       } while (TR7_IS_PAIR(datums));
    }
-   return s_return_single(tsc, TR7_NIL);
+   return s_return_nil(tsc);
 }
 
 /* operate 'and' or 'or' */
@@ -6668,7 +6673,7 @@ static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = tsc->args;
       if (!mk_type(tsc, x))
          return Error_0(tsc, "error type constructor");
-      return s_return_single(tsc, TR7_NIL);
+      return s_return_nil(tsc);
 
    case OP_TYPCON:             /* record-type (constructor TYPE VALUES...) */
       x = tsc->args;
@@ -10003,7 +10008,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 lparen:
          tsc->tok = token(tsc);
          if (tsc->tok == TOK_RPAREN)
-            return s_return_single(tsc, TR7_NIL);
+            return s_return_nil(tsc);
          if (tsc->tok == TOK_DOT)
             return Error_0(tsc, "syntax error: illegal dot expression");
          tsc->loadflags += LOADF_NESTING;
