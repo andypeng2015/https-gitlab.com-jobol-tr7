@@ -2155,18 +2155,19 @@ void tr7_set_argv(char **argv)
 
 tr7_t tr7_command_line(tr7_scheme_t tsc)
 {
-   tr7_t result, item;
+   tr7_t result, *prev, item;
    char **argv;
 
    result = TR7_NIL;
    argv = memo_argv;
    if (argv) {
+      prev = &result;
       while (*argv) {
          /* TODO: avoid copy and make immutable */
          item = mk_string(tsc, *argv++);
-         result = tr7_cons(tsc, item, result);
+         *prev = tr7_cons(tsc, item, TR7_NIL);
+         prev = &TR7_CDR(*prev);
       }
-      result = tr7_reverse_in_place(result, TR7_NIL);
    }
    return result;
 }
