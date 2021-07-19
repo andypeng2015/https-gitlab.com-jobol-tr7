@@ -5823,7 +5823,7 @@ static int do_e0args(tr7_scheme_t tsc, tr7_t head_value, tr7_t expr)
       return s_reckon(tsc, y);
    }
    if (TR7_IS_MACRO(head_value)) {        /* macro expansion */
-      s_save(tsc, OP_DOMACRO, TR7_NIL);
+      s_save(tsc, OP_XRECKON, TR7_NIL);
       return s_exec_1(tsc, head_value, expr);
    }
 #if SHORTCUT
@@ -6035,6 +6035,12 @@ static int do_cond(tr7_scheme_t tsc, tr7_t clauses)
 static int op_xapply(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return s_exec(tsc, tsc->value, tsc->args);
+}
+
+/* evaluate returned value */
+static int op_xreckon(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_reckon(tsc, tsc->value);
 }
 
 /* calls returned value with given args */
@@ -9859,9 +9865,6 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       return s_return(tsc);
 
-   case OP_DOMACRO:            /* do macro */
-      return s_reckon(tsc, tsc->value);
-
    case OP_MKCLOSURE:          /* make-closure */
       x = TR7_CAR(tsc->args);
       if (TR7EQ(TR7_CAR(x), SYMBOL(LAMBDA)))
@@ -10816,6 +10819,7 @@ int main(int argc, char **argv)
    ___OPER_(op_exec, 0, 0, 0, 0, EXEC)
    ___OPER_(op_thunk, 0, 0, 0, 0, THUNK)
    ___OPER_(op_xapply, 0, 0, 0, 0, XAPPLY)
+   ___OPER_(op_xreckon, 0, 0, 0, 0, XRECKON)
    ___OPER_(op_xreturn, 0, 0, 0, 0, XRETURN)
    _SYNTAX_(op_quote, "quote", 0, 0, 0, QUOTE)
    _SYNTAX_(op_lambda, "lambda", 0, 0, 0, LAMBDA)
@@ -10892,6 +10896,9 @@ int main(int argc, char **argv)
 /*================= opexe macro (4.3) ====================*/
    _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, 0, LET0SYN)
    _SYNTAX_(op_let_syntax, "letrec-syntax", 0, 0, 0, LET0SYNREC)
+
+   _SYNTAX_(op_macro, "macro", 0, 0, 0, MACRO)
+   ___OPER_(op_macro_next, 0, 0, 0, 0, MACRO_NEXT)
 
 /*================= opexe program (5) ====================*/
    _SYNTAX_(op_import, "import", 0, 0, 0, IMPORT)
@@ -11322,14 +11329,10 @@ int main(int argc, char **argv)
    ___OPER_(opexe_0, 0, 0, 0, 0, T1LVL)
    ___OPER_(opexe_0, 0, 0, 0, 0, READ_INTERNAL)
    ___OPER_(opexe_0, 0, 0, 0, 0, VALUEPRINT)
-   ___OPER_(opexe_0, 0, 0, 0, 0, DOMACRO)
    _PROC___(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, MKCLOSURE)
    _PROC___(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, DEFP)
    _SYNTAX_(opexe_0, "cons-stream", 0, 0, 0, C0STREAM)
    ___OPER_(opexe_0, 0, 0, 0, 0, C1STREAM)
-
-   _SYNTAX_(op_macro, "macro", 0, 0, 0, MACRO)
-   ___OPER_(op_macro_next, 0, 0, 0, 0, MACRO_NEXT)
 
 /*================= opexe 2 ====================*/
    _PROC___(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, ATOM2STR)
