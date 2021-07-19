@@ -6662,6 +6662,19 @@ static int op_define_next(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_single(tsc, tsc->args);
 }
 
+/* implement 'macro' */
+static int op_macro(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_define_or_macro(tsc, OP_MACRO_NEXT);
+}
+
+/* implement 'macro' next */
+static int op_macro_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   new_slot_in_env(tsc, tsc->args, mk_macro(tsc, tsc->value));
+   return s_return_single(tsc, tsc->args);
+}
+
 /* implement 'define-values' */
 static int op_defval(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -9875,13 +9888,6 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = mk_promise(tsc, 0, tsc->args, tsc->envir);
       return s_return_single(tsc, tr7_cons(tsc, tsc->value, x));
 
-   case OP_MACRO0:             /* macro */
-      return do_define_or_macro(tsc, OP_MACRO1);
-
-   case OP_MACRO1:             /* macro */
-      new_slot_in_env(tsc, tsc->args, mk_macro(tsc, tsc->value));
-      return s_return_single(tsc, tsc->args);
-
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
@@ -11321,8 +11327,9 @@ int main(int argc, char **argv)
    _PROC___(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, DEFP)
    _SYNTAX_(opexe_0, "cons-stream", 0, 0, 0, C0STREAM)
    ___OPER_(opexe_0, 0, 0, 0, 0, C1STREAM)
-   _SYNTAX_(opexe_0, "macro", 0, 0, 0, MACRO0)
-   ___OPER_(opexe_0, 0, 0, 0, 0, MACRO1)
+
+   _SYNTAX_(op_macro, "macro", 0, 0, 0, MACRO)
+   ___OPER_(op_macro_next, 0, 0, 0, 0, MACRO_NEXT)
 
 /*================= opexe 2 ====================*/
    _PROC___(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, ATOM2STR)
