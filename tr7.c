@@ -2301,6 +2301,11 @@ tr7_t mk_environment(tr7_scheme_t tsc, tr7_t lower, int len)
    return push_recent_cell(tsc, env);
 }
 
+static void new_environment(tr7_scheme_t tsc, tr7_t lower)
+{
+   tsc->envir = mk_environment(tsc, lower, 1);
+}
+
 #define hashptr(p)  ((int)((((uintptr_t)(p))>>4) & 0x7ffffff))
 
 static int environment_get(tr7_t env, tr7_t symbol, tr7_t * value)
@@ -2362,11 +2367,6 @@ static int environment_enumerate(tr7_t env, int fun(void*, tr7_pair_t), void *cl
    return sts;
 }
 
-static void new_frame_in_env(tr7_scheme_t tsc)
-{
-   tsc->envir = mk_environment(tsc, tsc->envir, 1);
-}
-
 static void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value)
 {
    environment_set(tsc, variable, value, tsc->envir, 1);
@@ -2392,14 +2392,20 @@ tr7_t mk_foreign_func(tr7_scheme_t tsc, foreign_func f)
 */
 
 /* make closure. */
-static tr7_t mk_closure(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
+static tr7_t mk_closure(tr7_scheme_t tsc, tr7_t expr, tr7_t env, int kind)
 {
    tr7_closure_t x = GET_CELLS(tsc, x, 0);
 
-   x->head = TR7_HEAD_KIND_CLOSURE;
+   x->head = kind;
    x->expr = expr;
    x->env = env;
    return push_recent_cell(tsc, x);
+}
+
+/* make lambda. */
+static tr7_t mk_lambda(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
+{
+   return mk_closure(tsc, expr, env, TR7_HEAD_KIND_LAMBDA);
 }
 
 /*
@@ -2409,7 +2415,7 @@ static tr7_t mk_closure(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
 
 tr7_t mk_macro(tr7_scheme_t tsc, tr7_t p)
 {
-   if (TR7_IS_CLOSURE(p))
+   if (TR7_IS_LAMBDA(p))
       TR7_TO_CLOSURE(p)->head = TR7_HEAD_KIND_MACRO;
    return p;
 }
@@ -2422,7 +2428,7 @@ int tr7_is_proc(tr7_t t)
       * in R^3 report sec. 6.9
       */
       return TR7_IS_OPER(t)
-          || TR7_IS_CLOSURE(t)
+          || TR7_IS_LAMBDA(t)
           || TR7_IS_CONTINUATION(t)
           || TR7_IS_FF(t);
 }
@@ -2657,9 +2663,9 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    type_record = TR7_CONS3(tsc, tid, type_name, constr_flds); /* triplet (tid name fields...) */
    tsc->types = tr7_cons(tsc, type_record, tsc->types);
    tsc->recent_count = memo_recent_count;
-   new_slot_in_env(tsc, constr_name, mk_closure(tsc, TR7_LIST2(tsc, constr_name, TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPCON), tid, constr_name)), tsc->envir));
+   new_slot_in_env(tsc, constr_name, mk_lambda(tsc, TR7_LIST2(tsc, constr_name, TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPCON), tid, constr_name)), tsc->envir));
    tsc->recent_count = memo_recent_count;
-   new_slot_in_env(tsc, pred_name, mk_closure(tsc, TR7_LIST2(tsc, pred_name, TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPP), tid, pred_name)), tsc->envir));
+   new_slot_in_env(tsc, pred_name, mk_lambda(tsc, TR7_LIST2(tsc, pred_name, TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPP), tid, pred_name)), tsc->envir));
    tsc->recent_count = memo_recent_count;
 
    /* iterate over fields */
@@ -2688,7 +2694,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
       if (!TR7_IS_SYMBOL(access_name))
          goto end;
 
-      new_slot_in_env(tsc, access_name, mk_closure(tsc, TR7_LIST2(tsc, access_name, TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPACC), tid, TR7_FROM_INT(idx), access_name)), tsc->envir));
+      new_slot_in_env(tsc, access_name, mk_lambda(tsc, TR7_LIST2(tsc, access_name, TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPACC), tid, TR7_FROM_INT(idx), access_name)), tsc->envir));
       tsc->recent_count = memo_recent_count;
 
       /* optionaly creates the modifier */
@@ -2696,7 +2702,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
          modif_name = pairs[1]->car;
          if (!TR7_IS_SYMBOL(modif_name))
             goto end;
-         new_slot_in_env(tsc, modif_name, mk_closure(tsc, TR7_LIST2(tsc, modif_name, TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPMOD), tid, TR7_FROM_INT(idx), modif_name)), tsc->envir));
+         new_slot_in_env(tsc, modif_name, mk_lambda(tsc, TR7_LIST2(tsc, modif_name, TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPMOD), tid, TR7_FROM_INT(idx), modif_name)), tsc->envir));
          tsc->recent_count = memo_recent_count;
       }
       idx++;
@@ -3443,8 +3449,9 @@ mark_cell:
       extend = 1;
       goto mark_cell_items;
 
-   case TR7_HEAD_KIND_CLOSURE:
    case TR7_HEAD_KIND_MACRO:
+   case TR7_HEAD_KIND_LAMBDA:
+   case TR7_HEAD_KIND_CASE_LAMBDA:
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
       extend = 2;
@@ -4372,8 +4379,8 @@ TR7_TO_OPER(l));
    else if (TR7_IS_MACRO(l)) {
       p = "#<MACRO>";
    }
-   else if (TR7_IS_CLOSURE(l)) {
-      p = "#<CLOSURE>";
+   else if (TR7_IS_LAMBDA(l)) {
+      p = "#<LAMBDA>";
    }
    else if (TR7_IS_PROMISE(l)) {
       p = "#<PROMISE>";
@@ -4452,8 +4459,8 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
             break;
          }
 #if DUMP_CLOSURE
-         else if (TR7_IS_CLOSURE(item)) {
-            putstr(tsc, "#<CLOSURE ");
+         else if (TR7_IS_LAMBDA(item)) {
+            putstr(tsc, "#<LAMBDA ");
             print_item(tsc, TR7_TO_CLOSURE(item)->expr);
             putstr(tsc, ">");
             break;
@@ -5682,6 +5689,7 @@ static int do_xreturn(tr7_scheme_t tsc, tr7_t args)
 static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
 {
    tr7_t x, z, zz;
+   int alen, blen;
 #if USE_TRACING
    if (tsc->tracing) {
       tsc->print_flag = 1;
@@ -5693,19 +5701,10 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
    if (TR7_IS_OPER(oper))
       return s_goto(tsc, TR7_TO_OPER(oper));
 
-   /* FOREIGN FUNCTION ? */
-   if (TR7_IS_FF(oper)) {
-      /* Keep nested calls from GC'ing the arglist */
-      push_recent_alloc(tsc, args);
-      x = TR7_TO_FF(oper)->ff(tsc, args);
-      return s_return_single(tsc, x);
-   }
-
-   /* CLOSURE or MACRO? */
-   if (TR7_IS_CLOSURE(oper) || TR7_IS_MACRO(oper)) {
+   /* LAMBDA or MACRO? */
+   if (TR7_IS_LAMBDA(oper) || TR7_IS_MACRO(oper)) {
       /* make environment */
-      tsc->envir = TR7_TO_CLOSURE(oper)->env;
-      new_frame_in_env(tsc);
+      new_environment(tsc, TR7_TO_CLOSURE(oper)->env);
       z = TR7_TO_CLOSURE(oper)->expr;
       x = TR7_CAR(z);
       switch (bind_list(tsc, x, args)) {
@@ -5720,6 +5719,32 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
          return Error_1(tsc, "bad parameter list: ", x);
       }
       return s_begin(tsc, TR7_CDR(z));
+   }
+
+   /* LAMBDA or MACRO? */
+   if (TR7_IS_CASE_LAMBDA(oper)) {
+      /* make environment */
+      new_environment(tsc, TR7_TO_CLOSURE(oper)->env);
+      z = TR7_TO_CLOSURE(oper)->expr;
+      alen = tr7_list_length(args);
+      while(TR7_IS_PAIR(z)) {
+         x = TR7_CAR(z);
+         blen = tr7_list_length(TR7_CAR(x)); /*TODO: (pair? x) */
+         if (blen == alen || (blen < 0 && blen >= 2 - alen)) {
+            bind_list(tsc, TR7_CAR(x), args);
+            return s_begin(tsc, TR7_CDR(x));
+         }
+         z = TR7_CDR(z);
+      }
+      return Error_0(tsc, "unbound case-lambda");
+   }
+
+   /* FOREIGN FUNCTION ? */
+   if (TR7_IS_FF(oper)) {
+      /* Keep nested calls from GC'ing the arglist */
+      push_recent_alloc(tsc, args);
+      x = TR7_TO_FF(oper)->ff(tsc, args);
+      return s_return_single(tsc, x);
    }
 
    /* CONTINUATION ? */
@@ -5945,7 +5970,7 @@ static int op_quote(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* operate 'lambda' */
 static int do_lambda(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
 {
-   return s_return_single(tsc, mk_closure(tsc, expr, env));
+   return s_return_single(tsc, mk_lambda(tsc, expr, env));
 }
 
 /* implement 'lambda' */
@@ -5963,6 +5988,35 @@ static int op_lambda(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int op_lambda_next(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return do_lambda(tsc, tsc->value, tsc->envir);
+}
+
+/* operate 'case-lambda' */
+static int do_case_lambda(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
+{
+   return s_return_single(tsc, mk_closure(tsc, expr, env, TR7_HEAD_KIND_CASE_LAMBDA));
+}
+
+/* implement 'case-lambda' */
+static int op_case_lambda(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, expr = tsc->args, env = tsc->envir;
+   if (!environment_get(env, SYMBOL(COMPILE_HOOK), &x))
+      return do_case_lambda(tsc, expr, env);
+   /* If the hook is defined, apply it */
+   s_save(tsc, OP_CASE_LAMBDA_NEXT, tr7_cons(tsc, TR7_CDR(expr), TR7_NIL));
+   return s_exec_1(tsc, x, TR7_CAR(expr));
+}
+
+/* implement 'case-lambda' next */
+static int op_case_lambda_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x, expr = tsc->args, env = tsc->envir;
+   tr7_t next = TR7_CAR(expr);
+   TR7_CAR(expr) = tsc->value;
+   if (TR7_IS_NIL(next) || !environment_get(env, SYMBOL(COMPILE_HOOK), &x))
+      return do_case_lambda(tsc, tr7_reverse_in_place(expr, next), env);
+   s_save(tsc, OP_CASE_LAMBDA_NEXT, tr7_cons(tsc, TR7_CDR(next), expr));
+   return s_exec_1(tsc, x, TR7_CAR(next));
 }
 
 /* implement 'if' */
@@ -6286,7 +6340,7 @@ static int op_let2(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int op_let3(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t closure, binds;
+   tr7_t lambda, binds;
    tr7_t names = TR7_NIL;
    tr7_t values = tsc->value;
    tr7_t expr = tsc->args;
@@ -6301,8 +6355,8 @@ static int op_let3(tr7_scheme_t tsc, enum scheme_opcodes op)
       values = TR7_CDR(values);
    }
    names = tr7_reverse_in_place(names, TR7_NIL);
-   closure = mk_closure(tsc, tr7_cons(tsc, names, expr), tsc->envir);
-   new_slot_in_env(tsc, loop, closure);
+   lambda = mk_lambda(tsc, tr7_cons(tsc, names, expr), tsc->envir);
+   new_slot_in_env(tsc, loop, lambda);
    return s_begin(tsc, expr);
 }
 
@@ -6568,8 +6622,7 @@ force_now:
          s_save(tsc, OP_FORCE_DELAYED, x);
       else
          s_save(tsc, OP_SAVE_FORCED, x);
-      tsc->envir = promise_env(x);
-      new_frame_in_env(tsc);
+      new_environment(tsc, promise_env(x));
       return s_begin(tsc, promise_code(x));
 
    case OP_SAVE_FORCED:        /* Save forced value replacing promise */
@@ -9873,7 +9926,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          y = tsc->envir;
       else
          y = TR7_CADR(tsc->args);
-      return s_return_single(tsc, mk_closure(tsc, x, y));
+      return s_return_single(tsc, mk_lambda(tsc, x, y));
 
    case OP_DEFP:               /* defined? */
       if (TR7_IS_NIL(TR7_CDR(tsc->args)))
@@ -10162,11 +10215,15 @@ static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
    switch (op) {
    case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
       x = TR7_CAR(tsc->args);
-      if (TR7_IS_CLOSURE(x) || TR7_IS_MACRO(x))
+      if (TR7_IS_MACRO(x))
+         return s_return_single(tsc, tr7_cons(tsc, SYMBOL(MACRO), TR7_TO_CLOSURE(x)->expr));
+      if (TR7_IS_LAMBDA(x))
          return s_return_single(tsc, tr7_cons(tsc, SYMBOL(LAMBDA), TR7_TO_CLOSURE(x)->expr));
+      if (TR7_IS_CASE_LAMBDA(x))
+         return s_return_single(tsc, tr7_cons(tsc, SYMBOL(CASE_LAMBDA), TR7_TO_CLOSURE(x)->expr));
       return s_return_false(tsc);
    case OP_CLOSUREP:           /* closure? */
-      return s_retbool(tsc, TR7_IS_CLOSURE(TR7_CAR(tsc->args)));
+      return s_retbool(tsc, TR7_IS_LAMBDA(TR7_CAR(tsc->args)));
    case OP_MACROP:             /* macro? */
       return s_retbool(tsc, TR7_IS_MACRO(TR7_CAR(tsc->args)));
    default:
@@ -10882,7 +10939,8 @@ int main(int argc, char **argv)
    _SYNTAX_(op_guard, "guard", 0, 0, 0, GUARD)
 
 /*   _SYNTAX_(opexe_derived, "quasiquote", 0, 0, 0, QUASIQUOTE) */
-/*   _SYNTAX_(opexe_derived, "case-lambda", 0, 0, 0, CASE_LAMBDA) */
+   _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, 0, CASE_LAMBDA)
+   ___OPER_(op_case_lambda_next, 0, 0, 0, 0, CASE_LAMBDA_NEXT)
 
 /*================= opexe lazy ====================*/
    _SYNTAX_(opexe_lazy, "delay", 0, 0, 0, DELAY)

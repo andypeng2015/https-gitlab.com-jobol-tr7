@@ -65,7 +65,7 @@ tr7> (+ 3 4)
 tr7> ((if #f + *) 3 4)
 12
 tr7> (lambda (x) (+ x x))
-#<CLOSURE ((x) (+ x x))>
+#<LAMBDA ((x) (+ x x))>
 tr7> ((lambda (x) (+ x x)) 4)
 8
 tr7> (define reverse-subtract (lambda (x y) (- y x)))
@@ -262,6 +262,12 @@ tr7> (promise? q)
 #t
 tr7> (force q)
 5
+tr7> (define range (case-lambda ((e) (range 0 e)) ((b e) (do ((r '() (cons e r)) (e (- e 1) (- e 1))) ((< e b) r)))))
+range
+tr7> (range 3)
+(0 1 2)
+tr7> (range 3 5)
+(3 4)
 tr7> (let-syntax ((given-that (syntax-rules () ((given-that test stmt) (if test stmt)) ((given-that test stmt1 stmt2 ...) (if test (begin stmt1 stmt2 ...)))))) (let ((if #t)) (given-that if (set! if 'now)) if))
 now
 tr7> (let ((x ''outer)) (let-syntax ((m (syntax-rules () ((m) x)))) (let ((x 'inner)) (m))))
@@ -647,13 +653,13 @@ tr7> (car '((a) b c d))
 tr7> (car '(1 . 2))
 1
 tr7> (car '())
-Error: (ref.scm : 688) car: argument 1 must be: pair
+Error: (ref.scm : 698) car: argument 1 must be: pair
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
-Error: (ref.scm : 692) cdr: argument 1 must be: pair
+Error: (ref.scm : 702) cdr: argument 1 must be: pair
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -805,7 +811,7 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (ref.scm : 801) improper list-copy argument
+Error: (ref.scm : 811) improper list-copy argument
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1225,7 +1231,7 @@ condition: an-error
 exception
 tr7> (with-exception-handler (lambda (x) (display "something went wrong\n")) (lambda () (+ 1 (raise 'an-error))))
 something went wrong
-Error: (ref.scm : 1159) +: argument 2 must be: number
+Error: (ref.scm : 1169) +: argument 2 must be: number
 tr7> (with-exception-handler (lambda (con) (cond ((string? con) (display con)) (else (display a warning has been issued
 ))) 42) (lambda () (+ (raise-continuable should be a number
 ) 23)))

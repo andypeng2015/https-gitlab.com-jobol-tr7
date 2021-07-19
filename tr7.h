@@ -597,26 +597,27 @@ typedef intptr_t tr7_head_t;
 #define TR7_HEAD_KIND_COMPLEX        8  /* reserved */
 
    /* size 3 */
-#define TR7_HEAD_KIND_CLOSURE        9
-#define TR7_HEAD_KIND_MACRO         10
-#define TR7_HEAD_KIND_PROMISE       11
-#define TR7_HEAD_KIND_PARAMETER     12
+#define TR7_HEAD_KIND_MACRO          9
+#define TR7_HEAD_KIND_LAMBDA        10
+#define TR7_HEAD_KIND_CASE_LAMBDA   11
+#define TR7_HEAD_KIND_PROMISE       12
+#define TR7_HEAD_KIND_PARAMETER     13
 
    /* size 4 */
-#define TR7_HEAD_KIND_GUARD         13
-#define TR7_HEAD_KIND_STACK         14
+#define TR7_HEAD_KIND_GUARD         14
+#define TR7_HEAD_KIND_STACK         15
 
    /* size 5 */
-#define TR7_HEAD_KIND_TRANSFORM     15
+#define TR7_HEAD_KIND_TRANSFORM     16
 
    /* size 6 */
-#define TR7_HEAD_KIND_DYNAWIND      16
+#define TR7_HEAD_KIND_DYNAWIND      17
 
    /* size ... */
-#define TR7_HEAD_KIND_ENVIRONMENT   17
-#define TR7_HEAD_KIND_RECORD        18
-#define TR7_HEAD_KIND_VECTOR        19
-#define TR7_HEAD_KIND_BIGINT        20  /* reserved */
+#define TR7_HEAD_KIND_ENVIRONMENT   18
+#define TR7_HEAD_KIND_RECORD        19
+#define TR7_HEAD_KIND_VECTOR        20
+#define TR7_HEAD_KIND_BIGINT        21  /* reserved */
 
 
 /*
@@ -738,7 +739,7 @@ struct tr7_continuation {
 /*
 **************************************************************************
 *
-* Definition of closures and macro
+* Definition of closures for lambda, case-lambda and macro
 */
 typedef struct tr7_closure *tr7_closure_t;
 
@@ -747,9 +748,10 @@ struct tr7_closure {
    tr7_t expr;
    tr7_t env;
 };
-#define TR7_IS_CLOSURE(t)    TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_CLOSURE)
-#define TR7_TO_CLOSURE(t)    ((tr7_closure_t)TR7_TO_CELL(t))
-#define TR7_IS_MACRO(t)      TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_MACRO)
+#define TR7_TO_CLOSURE(t)     ((tr7_closure_t)TR7_TO_CELL(t))
+#define TR7_IS_MACRO(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_MACRO)
+#define TR7_IS_LAMBDA(t)      TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_LAMBDA)
+#define TR7_IS_CASE_LAMBDA(t) TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_CASE_LAMBDA)
 /*
 **************************************************************************
 *
