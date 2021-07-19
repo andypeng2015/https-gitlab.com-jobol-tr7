@@ -6620,31 +6620,39 @@ static int op_let_syntax(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_begin(tsc, y);
 }
 
+/* operate 'define' or 'macro' */
+static int do_define_or_macro(tr7_scheme_t tsc, enum scheme_opcodes nextop)
+{
+   tr7_t name, expr, formals;
+
+   expr = tsc->args;
+   if (!TR7_IS_PAIR(expr))
+      return  Error_0(tsc, "no content");
+   name = TR7_CAR(expr);
+   expr = TR7_CDR(expr);
+   if (!TR7_IS_PAIR(expr))
+      return  Error_0(tsc, "no value");
+
+   if (!TR7_IS_PAIR(name))
+      expr = TR7_CAR(expr);
+   else {
+      formals = TR7_CDR(name);
+      if (!is_formals_spec_ok(formals))
+         return Error_0(tsc, "invalid formals");
+      expr = TR7_CONS3(tsc, SYMBOL(LAMBDA), formals, expr);
+      name = TR7_CAR(name);
+   }
+   if (!TR7_IS_SYMBOL(name))
+      return Error_0(tsc, "not a symbol");
+
+   s_save(tsc, nextop, name);
+   return s_reckon(tsc, expr);
+}
+
 /* implement 'define' */
 static int op_define(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y, z, zz;
-
-   x = tsc->args;
-   if (!TR7_IS_PAIR(x))
-      return Error_0(tsc, "no define");
-   y = TR7_CAR(x);
-   x = TR7_CDR(x);
-   if (!TR7_IS_PAIR(x))
-      return Error_0(tsc, "no value");
-   if (!TR7_IS_PAIR(y))
-      zz = TR7_CAR(x);
-   else {
-      z = TR7_CDR(y);
-      if (!is_formals_spec_ok(z))
-         return Error_0(tsc, "invalid def");
-      zz = TR7_CONS3(tsc, SYMBOL(LAMBDA), z, x);
-      y = TR7_CAR(y);
-   }
-   if (!TR7_IS_SYMBOL(y))
-      return Error_0(tsc, "variable is not a symbol");
-   s_save(tsc, OP_DEFINE_NEXT, y);
-   return s_reckon(tsc, zz);
+   return do_define_or_macro(tsc, OP_DEFINE_NEXT);
 }
 
 /* implement 'define' next */
@@ -9781,7 +9789,7 @@ static int op_environment_list(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y, z;
+   tr7_t x, y;
 
    switch (op) {
    case OP_T0LVL:              /* top level */
@@ -9868,18 +9876,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, tr7_cons(tsc, tsc->value, x));
 
    case OP_MACRO0:             /* macro */
-      z = tsc->args;
-      x = TR7_CAR(z);
-      if (!TR7_IS_PAIR(x))
-         y = TR7_CADR(z);
-      else {
-         y = TR7_CONS3(tsc, SYMBOL(LAMBDA), TR7_CDR(x), TR7_CDR(z));
-         x = TR7_CAR(x);
-      }
-      if (!TR7_IS_SYMBOL(x))
-         return Error_0(tsc, "variable is not a symbol");
-      s_save(tsc, OP_MACRO1, x);
-      return s_reckon(tsc, y);
+      return do_define_or_macro(tsc, OP_MACRO1);
 
    case OP_MACRO1:             /* macro */
       new_slot_in_env(tsc, tsc->args, mk_macro(tsc, tsc->value));
