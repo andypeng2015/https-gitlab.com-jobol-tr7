@@ -344,6 +344,27 @@ radix
 (promise? q)
 (force q)
 
+;;;; section 4.2.8
+
+`(list ,(+ 1 2) 4)
+(let ((name 'a)) `(list ,name ',name))
+`(a ,(+ 1 2) ,@(map abs '(4 -5 6)) b)
+`(( foo ,(- 10 3)) ,@(cdr '(c)) . ,(car '(cons)))
+`#(10 5 ,(sqrt 4) ,@(map sqrt '(16 9)) 8)
+(let ((foo '(foo bar)) (@baz 'baz)) `(list ,@foo , @baz))
+
+`(a `(b ,(+ 1 2) ,(foo ,(+ 1 3) d) e) f)
+(let ((name1 'x) (name2 'y)) `(a `(b ,,name1 ,',name2 d) e))
+
+(let ((a 3)) `((1 2) ,a ,4 ,'five 6))
+
+(let ((a 3)) (cons '(1 2) (cons a (cons 4 (cons 'five '(6))))))
+
+
+(quasiquote (list (unquote (+ 1 2)) 4))
+'(quasiquote (list (unquote (+ 1 2)) 4))
+
+;;;; section 4.2.9
 
 (define range
    (case-lambda
