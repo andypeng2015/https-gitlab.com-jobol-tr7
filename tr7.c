@@ -5967,6 +5967,128 @@ static int op_quote(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_single(tsc, TR7_CAR(tsc->args));
 }
 
+/* operate quasiquote */
+static int do_quasiquote(tr7_scheme_t tsc, int depth, tr7_t item)
+{
+   enum scheme_opcodes op;
+   tr7_t head, tail;
+   for(;;) {
+      if (!TR7_IS_PAIR(item))
+         return s_return_single(tsc, item);
+      head = TR7_CAR(item);
+      tail = TR7_CDR(item);
+      if (TR7EQ(head, SYMBOL(QUASIQUOTE))) {
+         s_save(tsc, OP_QQ_CONSIF, item);
+         depth++;
+         item = tail;
+      }
+      else if (TR7EQ(head, SYMBOL(UNQUOTE))) {
+         if (depth == 0)
+            return s_reckon(tsc, TR7_CAR(tail));
+         s_save(tsc, OP_QQ_CONSIF, item);
+         depth--;
+         item = tail;
+      }
+      else if (TR7EQ(head, SYMBOL(UNQUOTE_SPLICING))) {
+         if (depth == 0)
+            return Error_1(tsc, "Unquote-splicing isn't in list", item);
+         s_save(tsc, OP_QQ_CONSIF, item);
+         depth--;
+         item = tail;
+      }
+      else if (depth == 0
+            && TR7_IS_PAIR(head)
+            && TR7EQ(TR7_CAR(head), SYMBOL(UNQUOTE_SPLICING))) {
+         s_save(tsc, OP_QQ_APPEND, TR7_CADR(head));
+         item = tail;
+      }
+      else {
+         switch(depth) {
+         case 0: op = OP_QQ_0; break;
+         case 1: op = OP_QQ_1; break;
+         case 2: op = OP_QQ_2; break;
+         default: op = OP_QQ_N; item = tr7_cons(tsc, TR7_FROM_INT(depth), item); break;
+         }
+         s_save(tsc, op, item);
+         item = head;
+      }
+   }
+}
+
+static int do_qq(tr7_scheme_t tsc, int depth, tr7_t item, tr7_t value)
+{
+   if (TR7EQ(TR7_CAR(item), value))
+      s_save(tsc, OP_QQ_CONSIF, item);
+   else
+      s_save(tsc, OP_QQ_CONS, value);
+   return do_quasiquote(tsc, depth, TR7_CDR(item));
+}
+
+/* implement 'quasiquote' */
+static int op_quasiquote(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_quasiquote(tsc, 0, TR7_CAR(tsc->args));
+}
+
+/* implement 'quasiquote' depth 0 */
+static int op_qq_0(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_qq(tsc, 0, tsc->args, tsc->value);
+}
+
+/* implement 'quasiquote' depth 1 */
+static int op_qq_1(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_qq(tsc, 1, tsc->args, tsc->value);
+}
+
+/* implement 'quasiquote' depth 2 */
+static int op_qq_2(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_qq(tsc, 2, tsc->args, tsc->value);
+}
+
+/* implement 'quasiquote' depth n */
+static int op_qq_n(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t args = tsc->args;
+   return do_qq(tsc, TR7_TO_INT(TR7_CAR(args)), TR7_CDR(args), tsc->value);
+}
+
+/* implement 'quasiquote' append */
+static int op_qq_append(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   s_save(tsc, OP_QQ_APPEND_NEXT, tsc->value);
+   return s_reckon(tsc, tsc->args);
+}
+
+/* implement 'quasiquote' append next */
+static int op_qq_append_next(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   /* TODO: optimize */
+   tr7_t rev = tr7_reverse(tsc, tsc->value, TR7_NIL);
+   tr7_t value = tr7_reverse_in_place(rev, tsc->args);
+   return s_return_single(tsc, value);
+}
+
+/* implement 'quasiquote' cons */
+static int op_qq_cons(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t value = tr7_cons(tsc, tsc->args, tsc->value);
+   return s_return_single(tsc, value);
+}
+
+/* implement 'quasiquote' consif */
+static int op_qq_consif(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t value, args = tsc->args;
+   if (TR7EQ(TR7_CDR(args), tsc->value))
+      value = args;
+   else
+      value = tr7_cons(tsc, TR7_CAR(args), tsc->value);
+   return s_return_single(tsc, value);
+}
+
 /* operate 'lambda' */
 static int do_lambda(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
 {
@@ -6395,6 +6517,8 @@ static int op_let1star(tr7_scheme_t tsc, enum scheme_opcodes op)
    bind_letitem(tsc, TR7_CAR(expr), tsc->value);
    return do_let1star(tsc, TR7_CDR(expr));
 }
+
+/* ========== parameter operations ========== */
 
 /* implement 'make-parameter' */
 static int op_mkparam(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10846,7 +10970,6 @@ int main(int argc, char **argv)
 * Definition of operations
 */
    _SYMBOL_("call/cc", CALL_CC)
-   _SYMBOL_("quasiquote", QUASIQUOTE) /*check*/
    _SYMBOL_("unquote", UNQUOTE)
    _SYMBOL_("unquote-splicing", UNQUOTE_SPLICING)
    _SYMBOL_("else", ELSE)
@@ -10938,7 +11061,15 @@ int main(int argc, char **argv)
 
    _SYNTAX_(op_guard, "guard", 0, 0, 0, GUARD)
 
-/*   _SYNTAX_(opexe_derived, "quasiquote", 0, 0, 0, QUASIQUOTE) */
+   _SYNTAX_(op_quasiquote, "quasiquote", 0, 0, 0, QUASIQUOTE)
+   ___OPER_(op_qq_0, 0, 0, 0, 0, QQ_0)
+   ___OPER_(op_qq_1, 0, 0, 0, 0, QQ_1)
+   ___OPER_(op_qq_2, 0, 0, 0, 0, QQ_2)
+   ___OPER_(op_qq_n, 0, 0, 0, 0, QQ_N)
+   ___OPER_(op_qq_append, 0, 0, 0, 0, QQ_APPEND)
+   ___OPER_(op_qq_append_next, 0, 0, 0, 0, QQ_APPEND_NEXT)
+   ___OPER_(op_qq_cons, 0, 0, 0, 0, QQ_CONS)
+   ___OPER_(op_qq_consif, 0, 0, 0, 0, QQ_CONSIF)
    _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, 0, CASE_LAMBDA)
    ___OPER_(op_case_lambda_next, 0, 0, 0, 0, CASE_LAMBDA_NEXT)
 

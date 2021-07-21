@@ -364,6 +364,19 @@ radix
 (quasiquote (list (unquote (+ 1 2)) 4))
 '(quasiquote (list (unquote (+ 1 2)) 4))
 
+(let ((a 'x))
+  `(a ,a
+  `(a ,a ,,a
+  `(a ,a ,,a ,,,a
+  `(a ,a ,,a ,,,a ,,,,a
+  `(a ,a ,,a ,,,a ,,,,a ,,,,,a
+  `(a ,a ,,a ,,,a ,,,,a ,,,,,a ,,,,,,a)
+    a ,a ,,a ,,,a ,,,,a ,,,,,a)
+    a ,a ,,a ,,,a ,,,,a)
+    a ,a ,,a ,,,a)
+    a ,a ,,a)
+    a ,a))
+
 ;;;; section 4.2.9
 
 (define range
