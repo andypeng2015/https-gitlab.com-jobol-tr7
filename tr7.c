@@ -5973,7 +5973,7 @@ static int do_quasiquote(tr7_scheme_t tsc, int depth, tr7_t item)
    enum scheme_opcodes op;
    tr7_t head, tail;
    for(;;) {
-      if (!TR7_IS_PAIR(item))
+      if (!TR7_IS_PAIR(item)) /* TODO: what for arrays? */
          return s_return_single(tsc, item);
       head = TR7_CAR(item);
       tail = TR7_CDR(item);
@@ -6607,6 +6607,85 @@ static int op_param2(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t pair = tsc->args;
    TR7_TO_PARAMETER(TR7_CAR(pair))->value = TR7_CDR(pair);
    return s_return(tsc);
+}
+
+/* ========== do operation ========== */
+
+static tr7_t trf_do(tr7_scheme_t tsc, tr7_t desc)
+{
+   tr7_t vars, inits, steps, test, exprs, commands, it, sub, lambda, eif, etrue, efalse, estep, sym;
+
+   /* identify ((it...) (test exprs...) commands...) */
+   if (!TR7_IS_PAIR(desc))
+      goto error;
+   it = TR7_CAR(desc);
+   commands = TR7_CDR(desc);
+   if (!TR7_IS_PAIR(commands))
+      goto error;
+   exprs = TR7_CAR(commands);
+   commands = TR7_CDR(commands);
+   if (!TR7_IS_PAIR(exprs))
+      goto error;
+   test = TR7_CAR(exprs);
+   exprs = TR7_CDR(exprs);
+
+   /* split it into (var init step)... */
+   vars = inits = steps = TR7_NIL;
+   while(!TR7_IS_NIL(it)) {
+      if (!TR7_IS_PAIR(it))
+         goto error;
+      sub = TR7_CAR(it);
+      it = TR7_CDR(it);
+
+      if (!TR7_IS_PAIR(sub))
+         goto error;
+      sym = TR7_CAR(sub);
+      if (!TR7_IS_SYMBOL(sym))
+         goto error;
+      vars = tr7_cons(tsc, sym, vars);
+      sub = TR7_CDR(sub);
+      if (!TR7_IS_PAIR(sub))
+         goto error;
+      inits = tr7_cons(tsc, TR7_CAR(sub), inits);
+      sub = TR7_CDR(sub);
+      if (TR7_IS_PAIR(sub))
+         sub = TR7_CAR(sub);
+      else if (TR7_IS_NIL(sub))
+         sub = sym;
+      else
+         goto error;
+      steps = tr7_cons(tsc, sub, steps);
+   }
+
+   /* (LAMBDA vars (IF test (BEGIN exprs...) (BEGIN (BEGIN commands...) (<SELF> steps)))) */
+   lambda = tr7_cons(tsc, SYMBOL(LAMBDA), TR7_NIL);
+   estep = tr7_cons(tsc, lambda, steps);
+   if (TR7_IS_NIL(commands))
+      efalse = estep;
+   else {
+      efalse = tr7_cons(tsc, SYMBOL(BEGIN), commands);
+      efalse = TR7_LIST3(tsc, SYMBOL(BEGIN), efalse, estep);
+   }
+   if (TR7_IS_NIL(exprs))
+      etrue = TR7_TRUE;
+   else
+      etrue = tr7_cons(tsc, SYMBOL(BEGIN), exprs);
+   eif = TR7_LIST4(tsc, SYMBOL(IF), test, etrue, efalse);
+   TR7_CDR(lambda) = TR7_LIST2(tsc, vars, eif);
+   /* TODO self calling is not printable */
+
+   /* call with inits */
+   return tr7_cons(tsc, lambda, inits);
+
+error:
+   Error_1(tsc, "invalid do:", desc);
+   return TR7_NIL;
+}
+
+static int op_do(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t t = trf_do(tsc, tsc->args);
+   return TR7_IS_NIL(t) ? Cycle_Error : s_reckon(tsc, t);
 }
 
 /* ========== exception operations ========== */
@@ -11050,7 +11129,7 @@ int main(int argc, char **argv)
    ___OPER_(op_let1star, 0, 0, 0, 0, LET1STAR)
 
    _SYNTAX_(op_begin, "begin", 0, 0, 0, BEGIN)
-/*   _SYNTAX_(opexe_derived, "do", 0, 0, 0, DO) */
+   _SYNTAX_(op_do, "do", 0, 0, 0, DO)
 
    _PROC___(op_mkparam, "make-parameter", 1, 2, TST_ANY TST_PROC, MKPARAM)
    ___OPER_(op_mkparamcvt, 0, 0, 0, 0, MKPARAMCVT)
