@@ -1280,5 +1280,10 @@ tr7> (call-with-port (open-input-file "ref.scm.aux") cat-port)
 tr7> (display "END\n")
 END
 #<VOID>
+tr7> (tr7-gc-verbose #t)
+#f
+tr7> (tr7-gc)
+gc...done: 30788 items were recovered (246304), 39848 free now (318784/360000).
+#<VOID>
 tr7> #<EOF>
 #<EOF>

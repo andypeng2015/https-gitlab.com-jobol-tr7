@@ -1231,5 +1231,5 @@ radix
 (display "END\n")
 
 ;(tr7-tracing 0)
-;(tr7-gc-verbose #t)
-;(tr7-gc)
+(tr7-gc-verbose #t)
+(tr7-gc)

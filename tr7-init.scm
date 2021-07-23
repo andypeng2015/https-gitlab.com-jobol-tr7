@@ -17,30 +17,6 @@
 
 ;;=============================== old for tr7 ============================================
 
-;;;; Utility to ease macro creation
-(define (macro-expand form)
-     ((eval (get-closure-code (eval (car form)))) form))
-
-(define (macro-expand-all form)
-   (if (macro? form)
-      (macro-expand-all (macro-expand form))
-      form))
-
-(define *compile-hook* macro-expand-all)
-
-; DEFINE-MACRO Contributed by Andy Gaynor
-(define (gensym)
-  (let ((x 0))
-    (set! x (+ x 1))
-    (string->symbol (string-append "@gensym@" (number->string x)))))
-
-(macro (define-macro dform)
-  (if (symbol? (cadr dform))
-    `(macro ,@(cdr dform))
-    (let ((form (gensym)))
-      `(macro (,(caadr dform) ,form)
-         (apply (lambda ,(cdadr dform) ,@(cddr dform)) (cdr ,form))))))
-
 ; Utilities for math.
 (define (string->anyatom str pred)
      (let* ((a (string->atom str)))
@@ -58,56 +34,6 @@
 
 (define (number->string n . base)
     (atom->string n (if (null? base) 10 (car base))))
-
-;;;; Simple exception handling
-;
-;    Exceptions are caught as follows:
-;
-;         (catch (do-something to-recover and-return meaningful-value)
-;              (if-something goes-wrong)
-;              (with-these calls))
-;
-;    "Catch" establishes a scope spanning multiple call-frames
-;    until another "catch" is encountered.
-;
-;    Exceptions are thrown with:
-;
-;         (throw "message")
-;
-;    If used outside a (catch ...), reverts to (error "message)
-
-(define *handlers* (list))
-
-(define (push-handler proc)
-     (set! *handlers* (cons proc *handlers*)))
-
-(define (pop-handler)
-     (let ((h (car *handlers*)))
-          (set! *handlers* (cdr *handlers*))
-          h))
-
-(define (more-handlers?)
-     (pair? *handlers*))
-
-(define (throw . x)
-     (if (more-handlers?)
-          (apply (pop-handler))
-          (apply error x)))
-
-(macro (catch form)
-     (let ((label (gensym)))
-          `(call/cc (lambda (exit)
-               (push-handler (lambda () (exit ,(cadr form))))
-               (let ((,label (begin ,@(cddr form))))
-                    (pop-handler)
-                    ,label)))))
-
-(define *error-hook* throw)
-
-
-; Redefine this if you install another package infrastructure
-; Also redefine 'package'
-(define *colon-hook* eval)
 
 ;;;;; I/O
 
@@ -170,18 +96,6 @@
                          (set-input-port prev-inport)
                          (set-output-port prev-outport)
                          res)))))
-
-; Random number generator (maximum cycle)
-(define *seed* 1)
-(define (random-next)
-     (let* ((a 16807) (m 2147483647) (q (quotient m a)) (r (modulo m a)))
-          (set! *seed*
-               (-   (* a (- *seed*
-                         (* (quotient *seed* q) q)))
-                    (* (quotient *seed* q) r)))
-          (if (< *seed* 0) (set! *seed* (+ *seed* m)))
-          *seed*))
-
 
 (tr7-gc-verbose #f)
 
