@@ -64,6 +64,10 @@
 #define USE_SCHEME_CXR 1
 #endif
 
+#ifndef USE_SCHEME_CHAR
+#define USE_SCHEME_CHAR 1
+#endif
+
 /* To force system errors through user-defined error handling (see *error-hook*) */
 #ifndef USE_ERROR_HOOK
 #define USE_ERROR_HOOK 1
@@ -8231,6 +8235,22 @@ static int op_char_ge(tr7_scheme_t tsc, enum scheme_opcodes op)
    return do_char_cmp(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
 
+/* implement 'char->integer' */
+static int op_char2int(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   return s_return_integer(tsc, c);
+}
+
+/* implement 'integer->char' */
+static int op_int2char(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   int c = ivalue(TR7_CAR(tsc->args));
+   return s_return_single(tsc, TR7_FROM_CHAR(c));
+}
+
+/*================= (scheme char) ====================*/
+#if USE_SCHEME_CHAR
 static int do_char_cmp_ci(tr7_scheme_t tsc, int cmpmsk)
 {
    return do_char_cmp_fun(tsc, cmpmsk, char_cmp_ci);
@@ -8264,20 +8284,6 @@ static int op_char_le_ci(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int op_char_ge_ci(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
-}
-
-/* implement 'char->integer' */
-static int op_char2int(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-   return s_return_integer(tsc, c);
-}
-
-/* implement 'integer->char' */
-static int op_int2char(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   int c = ivalue(TR7_CAR(tsc->args));
-   return s_return_single(tsc, TR7_FROM_CHAR(c));
 }
 
 /* implement 'char-alphabetic?' */
@@ -8334,7 +8340,7 @@ static int op_char_digit_value(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_false(tsc);
    return s_return_integer(tsc, (int)(c - '0'));
 }
-
+#endif
 /* ========== string operations ========== */
 
 static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -11549,7 +11555,8 @@ int main(int argc, char **argv)
    _PROC___(op_char2int, "char->integer", 1, 1, TST_CHAR, CHAR2INT)
    _PROC___(op_int2char, "integer->char", 1, 1, TST_NATURAL, INT2CHAR)
 
-   /* char library */
+/*================= (scheme char) ====================*/
+#if USE_SCHEME_CHAR
    _PROC___(op_char_eq_ci, "char-ci=?", 2, INF_ARG, TST_CHAR, CHARCIEQP)
    _PROC___(op_char_lt_ci, "char-ci<?", 2, INF_ARG, TST_CHAR, CHARCILTP)
    _PROC___(op_char_gt_ci, "char-ci>?", 2, INF_ARG, TST_CHAR, CHARCIGTP)
@@ -11564,7 +11571,7 @@ int main(int argc, char **argv)
    _PROC___(op_char_upcase, "char-upcase", 1, 1, TST_CHAR, CHARUP)
    _PROC___(op_char_downcase, "char-downcase", 1, 1, TST_CHAR, CHARDOWN)
    _PROC___(op_char_downcase, "char-foldcase", 1, 1, TST_CHAR, CHARFOLD) /*TODO: ALIAS?*/
-
+#endif
 /*================= opexe string ====================*/
    _PROC___(opexe_string, "string?", 1, 1, TST_ANY, STRINGP)
    _PROC___(opexe_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, MKSTRING)
