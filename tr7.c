@@ -7419,6 +7419,47 @@ static int op_lcm(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_single(tsc, tr7_num_get(tsc, &n));
 }
 
+/* implement 'number->string' */
+static int op_num2str(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   char *p;
+   int len;
+   tr7_int_t pf = 0;
+   tr7_t x = TR7_CAR(tsc->args);
+   if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
+      pf = ivalue(TR7_CADR(tsc->args));
+      if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
+         return Error_1(tsc, "number->string: bad radix", TR7_CADR(tsc->args));
+   }
+   atom2str(tsc, x, (int) pf, &p, &len);
+   return s_return_single(tsc, mk_counted_string(tsc, p, len));
+}
+
+/* implement 'string->number' */
+static int op_str2num(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t r;
+   long long iv;
+   tr7_int_t pf = 0;
+   char *ep, *s = strvalue(TR7_CAR(tsc->args));
+   if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
+      pf = ivalue(TR7_CADR(tsc->args));
+      if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
+         return Error_1(tsc, "string->number: bad radix", TR7_CADR(tsc->args));
+   }
+   if (*s == '#')   /* no use of base! */
+      r = mk_sharp_const(tsc, s + 1);
+   else if (pf == 0 || pf == 10)
+      r = mk_atom(tsc, s);
+   else {
+      iv = strtoll(s, &ep, (int) pf);
+      if (*ep == 0) /* TODO check limits */
+         return s_return_integer(tsc, (tr7_int_t)iv);
+      r = TR7_NIL;
+   }
+   return tr7_is_number(r) ? s_return_single(tsc, r) : s_return_false(tsc);
+}
+
 static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x;
@@ -11453,8 +11494,8 @@ int main(int argc, char **argv)
    _PROC___(opexe_number, "exact", 1, 1, TST_NUMBER, INEX2EX)
    _PROC___(opexe_number, "inexact", 1, 1, TST_NUMBER, EX2INEX)
 
-/*   _PROC___(opexe_number, "number->string", 1, 2, TST_NUMBER TST_INTEGER, NUM2STR) */
-/*   _PROC___(opexe_number, "string->number", 1, 2, TST_STRING TST_INTEGER, STR2NUM) */
+   _PROC___(op_num2str, "number->string", 1, 2, TST_NUMBER TST_INTEGER, NUM2STR)
+   _PROC___(op_str2num, "string->number", 1, 2, TST_STRING TST_INTEGER, STR2NUM)
 
    /* inexact library */
    _PROC___(opexe_number, "exp", 1, 1, TST_NUMBER, EXP)

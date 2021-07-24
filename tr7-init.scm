@@ -23,17 +23,10 @@
        (if (pred a) a
          (error "string->xxx: not a xxx" a))))
 
-(define (string->number str . base)
-    (let ((n (string->atom str (if (null? base) 10 (car base)))))
-        (if (number? n) n #f)))
-
 (define (anyatom->string n pred)
   (if (pred n)
       (atom->string n)
       (error "xxx->string: not a xxx" n)))
-
-(define (number->string n . base)
-    (atom->string n (if (null? base) 10 (car base))))
 
 ;;;;; I/O
 
