@@ -60,6 +60,10 @@
 #define USE_SCHEME_LAZY 1
 #endif
 
+#ifndef USE_SCHEME_CXR
+#define USE_SCHEME_CXR 1
+#endif
+
 /* To force system errors through user-defined error handling (see *error-hook*) */
 #ifndef USE_ERROR_HOOK
 #define USE_ERROR_HOOK 1
@@ -8007,7 +8011,8 @@ static int op_assoc_then(tr7_scheme_t tsc, enum scheme_opcodes op)
    return assoc_test(tsc);
 }
 
-/* ========== cXr operations ========== */
+/*================= (scheme cxr) ====================*/
+#if USE_SCHEME_CXR
 
 static int return_cxr(tr7_scheme_t tsc, tr7_t v)
 {
@@ -8133,7 +8138,7 @@ static int op_cddddr(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return return_cxr(tsc, tr7_cddddr_or_void(TR7_CAR(tsc->args)));
 }
-
+#endif
 /* ========== symbol operations ========== */
 
 /* implement 'symbol?' */
@@ -11501,7 +11506,8 @@ int main(int argc, char **argv)
    ___OPER_(op_assoc_then, 0, 0, 0, 0, ASSOC_THEN)
    _PROC___(op_list_copy, "list-copy", 1, 1, TST_ANY, LISTCOPY)
 
-   /* cxr library */
+/*================= (scheme cxr) ====================*/
+#if USE_SCHEME_CXR
    _PROC___(op_caaar, "caaar", 1, 1, TST_PAIR, CAAAR)
    _PROC___(op_caadr, "caadr", 1, 1, TST_PAIR, CAADR)
    _PROC___(op_cadar, "cadar", 1, 1, TST_PAIR, CADAR)
@@ -11526,7 +11532,7 @@ int main(int argc, char **argv)
    _PROC___(op_cddadr, "cddadr", 1, 1, TST_PAIR, CDDADR)
    _PROC___(op_cdddar, "cdddar", 1, 1, TST_PAIR, CDDDAR)
    _PROC___(op_cddddr, "cddddr", 1, 1, TST_PAIR, CDDDDR)
-
+#endif
 /*================= opexe symbol ====================*/
    _PROC___(op_is_symbol, "symbol?", 1, 1, TST_ANY, SYMBOLP)
    _PROC___(op_is_symbol_eq, "symbol=?", 1, INF_ARG, TST_ANY, SYMBOLEQP)
