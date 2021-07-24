@@ -7385,11 +7385,31 @@ static int op_truncate_rem(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_single(tsc, tr7_num_get(tsc, &nn));
 }
 
-/*
-static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* implement 'gcd' */
+static int op_gcd(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
+   tr7_num_t n;
+   tr7_t x = tsc->args;
+   if (TR7_IS_NIL(x))
+      return s_return_single(tsc, TR7_FROM_INT(0));
+   tr7_num_set(&n, TR7_CAR(x));
+   for (; !TR7_IS_NIL(x); x = TR7_CDR(x))
+      tr7_num_gcd(&n, TR7_CAR(x));
+   return s_return_single(tsc, tr7_num_get(tsc, &n));
 }
-*/
+
+/* implement 'lcm' */
+static int op_lcm(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n;
+   tr7_t x = tsc->args;
+   if (TR7_IS_NIL(x))
+      return s_return_single(tsc, TR7_FROM_INT(1));
+   tr7_num_set(&n, TR7_CAR(x));
+   for (; !TR7_IS_NIL(x); x = TR7_CDR(x))
+      tr7_num_lcm(&n, TR7_CAR(x));
+   return s_return_single(tsc, tr7_num_get(tsc, &n));
+}
 
 static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -7446,24 +7466,6 @@ static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
          return Error_0(tsc, "division by zero");
       return s_return_single(tsc, tr7_num_get(tsc, &nn));
-
-   case OP_GCD:              /* gcd */
-      x = tsc->args;
-      if (TR7_IS_NIL(x))
-         return s_return_single(tsc, TR7_FROM_INT(0));
-      tr7_num_set(&n, TR7_CAR(x));
-      for (; !TR7_IS_NIL(x); x = TR7_CDR(x))
-         tr7_num_gcd(&n, TR7_CAR(x));
-      return s_return_single(tsc, tr7_num_get(tsc, &n));
-
-   case OP_LCM:              /* lcm */
-      x = tsc->args;
-      if (TR7_IS_NIL(x))
-         return s_return_single(tsc, TR7_FROM_INT(1));
-      tr7_num_set(&n, TR7_CAR(x));
-      for (; !TR7_IS_NIL(x); x = TR7_CDR(x))
-         tr7_num_lcm(&n, TR7_CAR(x));
-      return s_return_single(tsc, tr7_num_get(tsc, &n));
 
    case OP_EXACT_SQRT:       /* exact-integer-sqrt */
       x = tsc->args;
@@ -11418,8 +11420,8 @@ int main(int argc, char **argv)
    _PROC___(op_truncate_rem, "truncate-remainder", 2, 2, TST_INTEGER, TRUNC_REM)
    _PROC___(op_truncate_rem, "remainder", 2, 2, TST_INTEGER, REM)
 
-   _PROC___(opexe_number, "gcd", 0, INF_ARG, TST_INTEGER, GCD)
-   _PROC___(opexe_number, "lcm", 0, INF_ARG, TST_INTEGER, LCM)
+   _PROC___(op_gcd, "gcd", 0, INF_ARG, TST_INTEGER, GCD)
+   _PROC___(op_lcm, "lcm", 0, INF_ARG, TST_INTEGER, LCM)
 
 /*   _PROC___(opexe_number, "numerator", 1, 1, TST_NUMBER, NUMERATOR) */
 /*   _PROC___(opexe_number, "denominator", 1, 1, TST_NUMBER, DENOMINATOR) */
