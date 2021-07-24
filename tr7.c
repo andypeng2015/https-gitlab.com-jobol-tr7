@@ -7985,182 +7985,330 @@ static int op_assoc_then(tr7_scheme_t tsc, enum scheme_opcodes op)
    return assoc_test(tsc);
 }
 
-static int opexe_cxr(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   tr7_t v;
+/* ========== cXr operations ========== */
 
-   switch (op) {
-   case OP_CAAAR: v = tr7_caaar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CAADR: v = tr7_caadr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CADAR: v = tr7_cadar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CADDR: v = tr7_caddr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDAAR: v = tr7_cdaar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDADR: v = tr7_cdadr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDDAR: v = tr7_cddar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDDDR: v = tr7_cdddr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CAAAAR: v = tr7_caaaar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CAAADR: v = tr7_caaadr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CAADAR: v = tr7_caadar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CAADDR: v = tr7_caaddr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CADAAR: v = tr7_cadaar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CADADR: v = tr7_cadadr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CADDAR: v = tr7_caddar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CADDDR: v = tr7_cadddr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDAAAR: v = tr7_cdaaar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDAADR: v = tr7_cdaadr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDADAR: v = tr7_cdadar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDADDR: v = tr7_cdaddr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDDAAR: v = tr7_cddaar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDDADR: v = tr7_cddadr_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDDDAR: v = tr7_cdddar_or_void(TR7_CAR(tsc->args)); break;
-   case OP_CDDDDR: v = tr7_cddddr_or_void(TR7_CAR(tsc->args)); break;
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-   if (TR7_IS_VOID(v))
-      return Error_0(tsc, "bad cxr argument");
-   return s_return_single(tsc, v);
+static int return_cxr(tr7_scheme_t tsc, tr7_t v)
+{
+   return TR7_IS_VOID(v) ? Error_0(tsc, "bad argument") : s_return_single(tsc, v);
 }
 
-static int opexe_symbol(tr7_scheme_t tsc, enum scheme_opcodes op)
+static int op_caaar(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t v, x;
-
-   switch (op) {
-   case OP_SYMBOLP:            /* symbol? */
-      return s_retbool(tsc, TR7_IS_SYMBOL(TR7_CAR(tsc->args)));
-
-   case OP_SYMBOLEQP:          /* symbol=? */
-      x = tsc->args;
-      v = TR7_CAR(x);
-      if (TR7_IS_SYMBOL(v))
-         do {
-            x = TR7_CDR(x);
-            if (TR7_IS_NIL(x))
-               return s_return_true(tsc);
-         } while(v == TR7_CAR(x));
-      return s_return_false(tsc);
-
-   case OP_STR2SYM:            /* string->symbol */
-      return s_return_single(tsc, get_symbol(tsc, strvalue(TR7_CAR(tsc->args)), 1));
-
-   case OP_SYM2STR:            /* symbol->string */
-      x = mk_string(tsc, symname(TR7_CAR(tsc->args)));
-      setimmutable(x);
-      return s_return_single(tsc, x);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
+   return return_cxr(tsc, tr7_caaar_or_void(TR7_CAR(tsc->args)));
 }
 
-static int opexe_char(tr7_scheme_t tsc, enum scheme_opcodes op)
+static int op_caadr(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   int c, oc, cmp;
-   int (*cmpfun)(int,int);
-   tr7_t x;
+   return return_cxr(tsc, tr7_caadr_or_void(TR7_CAR(tsc->args)));
+}
 
-   switch (op) {
-   case OP_CHARP:              /* char? */
-      return s_retbool(tsc, TR7_IS_CHAR(TR7_CAR(tsc->args)));
+static int op_cadar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cadar_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHAREQP:            /* char=? */
-      cmp = TR7_CMP_EQUAL;
-cmpcs:
-      cmpfun = char_cmp;
-cmploop:
-      x = tsc->args;
-      c = (int)TR7_TO_CHAR(TR7_CAR(x));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         oc = (int)TR7_TO_CHAR(TR7_CAR(x));
-         if (!(cmpfun(c, oc) & cmp))
-            return s_return_false(tsc);
-         c = oc;
-      }
-      return s_return_true(tsc);
+static int op_caddr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_caddr_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARLTP:           /* char<? */
-      cmp = TR7_CMP_LESSER;
-      goto cmpcs;
+static int op_cdaar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cdaar_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARGTP:           /* char>? */
-      cmp = TR7_CMP_GREATER;
-      goto cmpcs;
+static int op_cdadr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cdadr_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARLEP:           /* char<=? */
-      cmp = TR7_CMP_LESSER | TR7_CMP_EQUAL;
-      goto cmpcs;
+static int op_cddar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cddar_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARGEP:           /* char>=? */
-      cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
-      goto cmpcs;
+static int op_cdddr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cdddr_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHAR2INT:           /* char->integer */
-      c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-      return s_return_integer(tsc, c);
+static int op_caaaar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_caaaar_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_INT2CHAR:           /* integer->char */
-      c = ivalue(TR7_CAR(tsc->args));
-      return s_return_single(tsc, TR7_FROM_CHAR(c));
+static int op_caaadr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_caaadr_or_void(TR7_CAR(tsc->args)));
+}
 
-   /* char library */
-   case OP_CHARCIEQP:          /* char-ci=? */
-      cmp = TR7_CMP_EQUAL;
-cmpci:
-      cmpfun = char_cmp_ci;
-      goto cmploop;
+static int op_caadar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_caadar_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARCILTP:         /* char-ci<? */
-      cmp = TR7_CMP_LESSER;
-      goto cmpci;
+static int op_caaddr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_caaddr_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARCIGTP:         /* char-ci>? */
-      cmp = TR7_CMP_GREATER;
-      goto cmpci;
+static int op_cadaar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cadaar_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARCILEP:         /* char-ci<=? */
-      cmp = TR7_CMP_LESSER | TR7_CMP_EQUAL;
-      goto cmpci;
+static int op_cadadr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cadadr_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARCIGEP:         /* char-ci>=? */
-      cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
-      goto cmpci;
+static int op_caddar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_caddar_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARALPHAP:         /* char-alphabetic? */
-      return s_retbool(tsc, Cisalpha((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-   case OP_CHARNUMP:           /* char-numeric? */
-      return s_retbool(tsc, Cisdigit((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-   case OP_CHARWHITEP:         /* char-whitespace? */
-      return s_retbool(tsc, Cisspace((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-   case OP_CHARUPPERP:         /* char-upper-case? */
-      return s_retbool(tsc, Cisupper((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-   case OP_CHARLOWERP:         /* char-lower-case? */
-      return s_retbool(tsc, Cislower((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+static int op_cadddr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cadddr_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARUP:             /* char-upcase */
-      c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-      c = toupper(c);
-      return s_return_single(tsc, TR7_FROM_CHAR(c));
+static int op_cdaaar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cdaaar_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_CHARDOWN:           /* char-downcase */
-   case OP_CHARFOLD:           /* char-foldcase */
-      c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-      c = tolower(c);
-      return s_return_single(tsc, TR7_FROM_CHAR(c));
+static int op_cdaadr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cdaadr_or_void(TR7_CAR(tsc->args)));
+}
 
-   case OP_DIGVAL:             /* char->integer */
-      c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-      if (!Cisdigit(c))
+static int op_cdadar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cdadar_or_void(TR7_CAR(tsc->args)));
+}
+
+static int op_cdaddr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cdaddr_or_void(TR7_CAR(tsc->args)));
+}
+
+static int op_cddaar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cddaar_or_void(TR7_CAR(tsc->args)));
+}
+
+static int op_cddadr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cddadr_or_void(TR7_CAR(tsc->args)));
+}
+
+static int op_cdddar(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cdddar_or_void(TR7_CAR(tsc->args)));
+}
+
+static int op_cddddr(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return return_cxr(tsc, tr7_cddddr_or_void(TR7_CAR(tsc->args)));
+}
+
+/* ========== symbol operations ========== */
+
+/* implement 'symbol?' */
+static int op_is_symbol(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, TR7_IS_SYMBOL(TR7_CAR(tsc->args)));
+}
+
+/* implement 'symbol=?' */
+static int op_is_symbol_eq(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = tsc->args;
+   tr7_t v = TR7_CAR(x);
+   if (TR7_IS_SYMBOL(v))
+      do {
+         x = TR7_CDR(x);
+         if (TR7_IS_NIL(x))
+            return s_return_true(tsc);
+      } while(v == TR7_CAR(x));
+   return s_return_false(tsc);
+}
+
+/* implement 'string->symbol' */
+static int op_str2sym(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, get_symbol(tsc, strvalue(TR7_CAR(tsc->args)), 1));
+}
+
+/* implement 'symbol->string' */
+static int op_sym2str(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = mk_string(tsc, symname(TR7_CAR(tsc->args)));
+   setimmutable(x);
+   return s_return_single(tsc, x);
+}
+
+/* ========== char operations ========== */
+
+/* implement 'char?' */
+static int op_is_char(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, TR7_IS_CHAR(TR7_CAR(tsc->args)));
+}
+
+static int do_char_cmp_fun(tr7_scheme_t tsc, int cmpmsk, int (*cmpfun)(int,int))
+{
+   tr7_t x = tsc->args;
+   int oc, c = (int)TR7_TO_CHAR(TR7_CAR(x));
+   for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
+      oc = (int)TR7_TO_CHAR(TR7_CAR(x));
+      if (!(cmpfun(c, oc) & cmpmsk))
          return s_return_false(tsc);
-      return s_return_integer(tsc, (int)(c - '0'));
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
+      c = oc;
    }
+   return s_return_true(tsc);
 }
+
+static int do_char_cmp(tr7_scheme_t tsc, int cmpmsk)
+{
+   return do_char_cmp_fun(tsc, cmpmsk, char_cmp);
+}
+
+/* implement 'char=?' */
+static int op_char_eq(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_char_cmp(tsc, TR7_CMP_EQUAL);
+}
+
+/* implement 'char<?' */
+static int op_char_lt(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_char_cmp(tsc, TR7_CMP_LESSER);
+}
+
+/* implement 'char>?' */
+static int op_char_gt(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_char_cmp(tsc, TR7_CMP_GREATER);
+}
+
+/* implement 'char<=?' */
+static int op_char_le(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_char_cmp(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
+}
+
+/* implement 'char>=?' */
+static int op_char_ge(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_char_cmp(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
+}
+
+static int do_char_cmp_ci(tr7_scheme_t tsc, int cmpmsk)
+{
+   return do_char_cmp_fun(tsc, cmpmsk, char_cmp_ci);
+}
+
+/* implement 'char-ci=?' */
+static int op_char_eq_ci(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_char_cmp_ci(tsc, TR7_CMP_EQUAL);
+}
+
+/* implement 'char-ci<?' */
+static int op_char_lt_ci(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_char_cmp_ci(tsc, TR7_CMP_LESSER);
+}
+
+/* implement 'char-ci>?' */
+static int op_char_gt_ci(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_char_cmp_ci(tsc, TR7_CMP_GREATER);
+}
+
+/* implement 'char-ci<=?' */
+static int op_char_le_ci(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_char_cmp_ci(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
+}
+
+/* implement 'char-ci>=?' */
+static int op_char_ge_ci(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_char_cmp_ci(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
+}
+
+/* implement 'char->integer' */
+static int op_char2int(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   return s_return_integer(tsc, c);
+}
+
+/* implement 'integer->char' */
+static int op_int2char(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   int c = ivalue(TR7_CAR(tsc->args));
+   return s_return_single(tsc, TR7_FROM_CHAR(c));
+}
+
+/* implement 'char-alphabetic?' */
+static int op_char_is_alpha(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, Cisalpha((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+}
+
+/* implement 'char-numeric?' */
+static int op_char_is_num(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, Cisdigit((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+}
+
+/* implement 'char-whitespace?' */
+static int op_char_is_space(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, Cisspace((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+}
+
+/* implement 'char-upper-case?' */
+static int op_char_is_upper(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, Cisupper((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+}
+
+/* implement 'char-lower-case?' */
+static int op_char_is_lower(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, Cislower((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+}
+
+/* implement 'char-upcase' */
+static int op_char_upcase(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   c = toupper(c);
+   return s_return_single(tsc, TR7_FROM_CHAR(c));
+}
+
+/* implement 'char-downcase' and 'char-foldcase' */
+static int op_char_downcase(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   c = tolower(c);
+   return s_return_single(tsc, TR7_FROM_CHAR(c));
+}
+
+/* implement 'digit-value' */
+static int op_char_digit_value(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   if (!Cisdigit(c))
+      return s_return_false(tsc);
+   return s_return_integer(tsc, (int)(c - '0'));
+}
+
+/* ========== string operations ========== */
 
 static int opexe_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -11331,62 +11479,62 @@ int main(int argc, char **argv)
    _PROC___(op_list_copy, "list-copy", 1, 1, TST_ANY, LISTCOPY)
 
    /* cxr library */
-   _PROC___(opexe_cxr, "caaar", 1, 1, TST_PAIR, CAAAR)
-   _PROC___(opexe_cxr, "caadr", 1, 1, TST_PAIR, CAADR)
-   _PROC___(opexe_cxr, "cadar", 1, 1, TST_PAIR, CADAR)
-   _PROC___(opexe_cxr, "caddr", 1, 1, TST_PAIR, CADDR)
-   _PROC___(opexe_cxr, "cdaar", 1, 1, TST_PAIR, CDAAR)
-   _PROC___(opexe_cxr, "cdadr", 1, 1, TST_PAIR, CDADR)
-   _PROC___(opexe_cxr, "cddar", 1, 1, TST_PAIR, CDDAR)
-   _PROC___(opexe_cxr, "cdddr", 1, 1, TST_PAIR, CDDDR)
-   _PROC___(opexe_cxr, "caaaar", 1, 1, TST_PAIR, CAAAAR)
-   _PROC___(opexe_cxr, "caaadr", 1, 1, TST_PAIR, CAAADR)
-   _PROC___(opexe_cxr, "caadar", 1, 1, TST_PAIR, CAADAR)
-   _PROC___(opexe_cxr, "caaddr", 1, 1, TST_PAIR, CAADDR)
-   _PROC___(opexe_cxr, "cadaar", 1, 1, TST_PAIR, CADAAR)
-   _PROC___(opexe_cxr, "cadadr", 1, 1, TST_PAIR, CADADR)
-   _PROC___(opexe_cxr, "caddar", 1, 1, TST_PAIR, CADDAR)
-   _PROC___(opexe_cxr, "cadddr", 1, 1, TST_PAIR, CADDDR)
-   _PROC___(opexe_cxr, "cdaaar", 1, 1, TST_PAIR, CDAAAR)
-   _PROC___(opexe_cxr, "cdaadr", 1, 1, TST_PAIR, CDAADR)
-   _PROC___(opexe_cxr, "cdadar", 1, 1, TST_PAIR, CDADAR)
-   _PROC___(opexe_cxr, "cdaddr", 1, 1, TST_PAIR, CDADDR)
-   _PROC___(opexe_cxr, "cddaar", 1, 1, TST_PAIR, CDDAAR)
-   _PROC___(opexe_cxr, "cddadr", 1, 1, TST_PAIR, CDDADR)
-   _PROC___(opexe_cxr, "cdddar", 1, 1, TST_PAIR, CDDDAR)
-   _PROC___(opexe_cxr, "cddddr", 1, 1, TST_PAIR, CDDDDR)
+   _PROC___(op_caaar, "caaar", 1, 1, TST_PAIR, CAAAR)
+   _PROC___(op_caadr, "caadr", 1, 1, TST_PAIR, CAADR)
+   _PROC___(op_cadar, "cadar", 1, 1, TST_PAIR, CADAR)
+   _PROC___(op_caddr, "caddr", 1, 1, TST_PAIR, CADDR)
+   _PROC___(op_cdaar, "cdaar", 1, 1, TST_PAIR, CDAAR)
+   _PROC___(op_cdadr, "cdadr", 1, 1, TST_PAIR, CDADR)
+   _PROC___(op_cddar, "cddar", 1, 1, TST_PAIR, CDDAR)
+   _PROC___(op_cdddr, "cdddr", 1, 1, TST_PAIR, CDDDR)
+   _PROC___(op_caaaar, "caaaar", 1, 1, TST_PAIR, CAAAAR)
+   _PROC___(op_caaadr, "caaadr", 1, 1, TST_PAIR, CAAADR)
+   _PROC___(op_caadar, "caadar", 1, 1, TST_PAIR, CAADAR)
+   _PROC___(op_caaddr, "caaddr", 1, 1, TST_PAIR, CAADDR)
+   _PROC___(op_cadaar, "cadaar", 1, 1, TST_PAIR, CADAAR)
+   _PROC___(op_cadadr, "cadadr", 1, 1, TST_PAIR, CADADR)
+   _PROC___(op_caddar, "caddar", 1, 1, TST_PAIR, CADDAR)
+   _PROC___(op_cadddr, "cadddr", 1, 1, TST_PAIR, CADDDR)
+   _PROC___(op_cdaaar, "cdaaar", 1, 1, TST_PAIR, CDAAAR)
+   _PROC___(op_cdaadr, "cdaadr", 1, 1, TST_PAIR, CDAADR)
+   _PROC___(op_cdadar, "cdadar", 1, 1, TST_PAIR, CDADAR)
+   _PROC___(op_cdaddr, "cdaddr", 1, 1, TST_PAIR, CDADDR)
+   _PROC___(op_cddaar, "cddaar", 1, 1, TST_PAIR, CDDAAR)
+   _PROC___(op_cddadr, "cddadr", 1, 1, TST_PAIR, CDDADR)
+   _PROC___(op_cdddar, "cdddar", 1, 1, TST_PAIR, CDDDAR)
+   _PROC___(op_cddddr, "cddddr", 1, 1, TST_PAIR, CDDDDR)
 
 /*================= opexe symbol ====================*/
-   _PROC___(opexe_symbol, "symbol?", 1, 1, TST_ANY, SYMBOLP)
-   _PROC___(opexe_symbol, "symbol=?", 1, INF_ARG, TST_ANY, SYMBOLEQP)
-   _PROC___(opexe_symbol, "symbol->string", 1, 1, TST_SYMBOL, SYM2STR)
-   _PROC___(opexe_symbol, "string->symbol", 1, 1, TST_STRING, STR2SYM)
+   _PROC___(op_is_symbol, "symbol?", 1, 1, TST_ANY, SYMBOLP)
+   _PROC___(op_is_symbol_eq, "symbol=?", 1, INF_ARG, TST_ANY, SYMBOLEQP)
+   _PROC___(op_sym2str, "symbol->string", 1, 1, TST_SYMBOL, SYM2STR)
+   _PROC___(op_str2sym, "string->symbol", 1, 1, TST_STRING, STR2SYM)
 
 /*================= opexe char ====================*/
-   _PROC___(opexe_char, "char?", 1, 1, TST_ANY, CHARP)
-   _PROC___(opexe_char, "char=?", 2, INF_ARG, TST_CHAR, CHAREQP)
-   _PROC___(opexe_char, "char<?", 2, INF_ARG, TST_CHAR, CHARLTP)
-   _PROC___(opexe_char, "char>?", 2, INF_ARG, TST_CHAR, CHARGTP)
-   _PROC___(opexe_char, "char<=?", 2, INF_ARG, TST_CHAR, CHARLEP)
-   _PROC___(opexe_char, "char>=?", 2, INF_ARG, TST_CHAR, CHARGEP)
-   _PROC___(opexe_char, "char->integer", 1, 1, TST_CHAR, CHAR2INT)
-   _PROC___(opexe_char, "integer->char", 1, 1, TST_NATURAL, INT2CHAR)
+   _PROC___(op_is_char, "char?", 1, 1, TST_ANY, CHARP)
+   _PROC___(op_char_eq, "char=?", 2, INF_ARG, TST_CHAR, CHAREQP)
+   _PROC___(op_char_lt, "char<?", 2, INF_ARG, TST_CHAR, CHARLTP)
+   _PROC___(op_char_gt, "char>?", 2, INF_ARG, TST_CHAR, CHARGTP)
+   _PROC___(op_char_le, "char<=?", 2, INF_ARG, TST_CHAR, CHARLEP)
+   _PROC___(op_char_ge, "char>=?", 2, INF_ARG, TST_CHAR, CHARGEP)
+   _PROC___(op_char2int, "char->integer", 1, 1, TST_CHAR, CHAR2INT)
+   _PROC___(op_int2char, "integer->char", 1, 1, TST_NATURAL, INT2CHAR)
 
    /* char library */
-   _PROC___(opexe_char, "char-ci=?", 2, INF_ARG, TST_CHAR, CHARCIEQP)
-   _PROC___(opexe_char, "char-ci<?", 2, INF_ARG, TST_CHAR, CHARCILTP)
-   _PROC___(opexe_char, "char-ci>?", 2, INF_ARG, TST_CHAR, CHARCIGTP)
-   _PROC___(opexe_char, "char-ci<=?", 2, INF_ARG, TST_CHAR, CHARCILEP)
-   _PROC___(opexe_char, "char-ci>=?", 2, INF_ARG, TST_CHAR, CHARCIGEP)
-   _PROC___(opexe_char, "char-alphabetic?", 1, 1, TST_CHAR, CHARALPHAP)
-   _PROC___(opexe_char, "char-numeric?", 1, 1, TST_CHAR, CHARNUMP)
-   _PROC___(opexe_char, "char-whitespace?", 1, 1, TST_CHAR, CHARWHITEP)
-   _PROC___(opexe_char, "char-upper-case?", 1, 1, TST_CHAR, CHARUPPERP)
-   _PROC___(opexe_char, "char-lower-case?", 1, 1, TST_CHAR, CHARLOWERP)
-   _PROC___(opexe_char, "digit-value", 1, 1, TST_CHAR, DIGVAL)
-   _PROC___(opexe_char, "char-upcase", 1, 1, TST_CHAR, CHARUP)
-   _PROC___(opexe_char, "char-downcase", 1, 1, TST_CHAR, CHARDOWN)
-   _PROC___(opexe_char, "char-foldcase", 1, 1, TST_CHAR, CHARFOLD)
+   _PROC___(op_char_eq_ci, "char-ci=?", 2, INF_ARG, TST_CHAR, CHARCIEQP)
+   _PROC___(op_char_lt_ci, "char-ci<?", 2, INF_ARG, TST_CHAR, CHARCILTP)
+   _PROC___(op_char_gt_ci, "char-ci>?", 2, INF_ARG, TST_CHAR, CHARCIGTP)
+   _PROC___(op_char_le_ci, "char-ci<=?", 2, INF_ARG, TST_CHAR, CHARCILEP)
+   _PROC___(op_char_ge_ci, "char-ci>=?", 2, INF_ARG, TST_CHAR, CHARCIGEP)
+   _PROC___(op_char_is_alpha, "char-alphabetic?", 1, 1, TST_CHAR, CHARALPHAP)
+   _PROC___(op_char_is_num, "char-numeric?", 1, 1, TST_CHAR, CHARNUMP)
+   _PROC___(op_char_is_space, "char-whitespace?", 1, 1, TST_CHAR, CHARWHITEP)
+   _PROC___(op_char_is_upper, "char-upper-case?", 1, 1, TST_CHAR, CHARUPPERP)
+   _PROC___(op_char_is_lower, "char-lower-case?", 1, 1, TST_CHAR, CHARLOWERP)
+   _PROC___(op_char_digit_value, "digit-value", 1, 1, TST_CHAR, DIGVAL)
+   _PROC___(op_char_upcase, "char-upcase", 1, 1, TST_CHAR, CHARUP)
+   _PROC___(op_char_downcase, "char-downcase", 1, 1, TST_CHAR, CHARDOWN)
+   _PROC___(op_char_downcase, "char-foldcase", 1, 1, TST_CHAR, CHARFOLD) /*TODO: ALIAS?*/
 
 /*================= opexe string ====================*/
    _PROC___(opexe_string, "string?", 1, 1, TST_ANY, STRINGP)
