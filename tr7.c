@@ -56,6 +56,10 @@
 #define USE_DL 1
 #endif
 
+#ifndef USE_SCHEME_LAZY
+#define USE_SCHEME_LAZY 1
+#endif
+
 /* To force system errors through user-defined error handling (see *error-hook*) */
 #ifndef USE_ERROR_HOOK
 #define USE_ERROR_HOOK 1
@@ -6786,7 +6790,7 @@ static int op_error(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN RECKON!!!!*/
 }
 
-/* implementation of 'dynamic-wind' */
+/* implement 'dynamic-wind' */
 static int op_dynamic_wind(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t cars[3];
@@ -6796,67 +6800,83 @@ static int op_dynamic_wind(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_exec_0(tsc, cars[0]);
 }
 
-/* ========== Lazy operations ========== */
-
-static int opexe_lazy(tr7_scheme_t tsc, enum scheme_opcodes op)
+/*================= (scheme lazy) ====================*/
+#if USE_SCHEME_LAZY
+/* implement 'delay' */
+static int op_delay(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y;
-   switch (op) {
-   case OP_DELAY:              /* delay */
-      x = mk_promise(tsc, 0, tsc->args, tsc->envir);
-      return s_return_single(tsc, x);
-
-   case OP_DELAYFORCE:         /* delay-force */
-      x = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, tsc->args, tsc->envir);
-      return s_return_single(tsc, x);
-
-   case OP_PROMISEP:           /* promise? */
-      return s_retbool(tsc, TR7_IS_PROMISE(TR7_CAR(tsc->args)));
-
-   case OP_FORCE:              /* force */
-      x = TR7_CAR(tsc->args);
-      if (!TR7_IS_PROMISE(x))
-         return s_return_single(tsc, x);
-      if (promise_was_forced(x))
-         return s_return_single(tsc, tr7_promise_value(x));
-
-force_now:
-      if (promise_is_delay_force(x))
-         s_save(tsc, OP_FORCE_DELAYED, x);
-      else
-         s_save(tsc, OP_SAVE_FORCED, x);
-      new_environment(tsc, promise_env(x));
-      return s_begin(tsc, promise_code(x));
-
-   case OP_SAVE_FORCED:        /* Save forced value replacing promise */
-      tr7_promise_set_value(tsc->args, tsc->value);
-      return s_return(tsc);
-
-   case OP_FORCE_DELAYED:
-      y = tsc->args;
-      x = tsc->value;
-      if (TR7_IS_PROMISE(x)) {
-         if (promise_was_forced(x))
-            tsc->value = x = tr7_promise_value(x);
-         else {
-            s_save(tsc, OP_SAVE_FORCED, y);
-            goto force_now;
-         }
-      }
-      tr7_promise_set_value(y, x);
-      return s_return(tsc);
-
-   case OP_MKPROMISE:
-      x = TR7_CAR(tsc->args);
-      if (!TR7_IS_PROMISE(x))
-         x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
-      return s_return_single(tsc, x);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
+   tr7_t x = mk_promise(tsc, 0, tsc->args, tsc->envir);
+   return s_return_single(tsc, x);
 }
+
+/* implement 'delay-force' */
+static int op_delay_force(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, tsc->args, tsc->envir);
+   return s_return_single(tsc, x);
+}
+
+/* implement 'promise?' */
+static int op_is_promise(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, TR7_IS_PROMISE(TR7_CAR(tsc->args)));
+}
+
+static int do_force(tr7_scheme_t tsc, tr7_t promise)
+{
+   enum scheme_opcodes op = promise_is_delay_force(promise)
+                               ? OP_FORCE_DELAYED : OP_SAVE_FORCED;
+   s_save(tsc, op, promise);
+   new_environment(tsc, promise_env(promise));
+   return s_begin(tsc, promise_code(promise));
+}
+
+
+/* implement 'force' */
+static int op_force(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   if (!TR7_IS_PROMISE(x))
+      return s_return_single(tsc, x);
+   if (promise_was_forced(x))
+      return s_return_single(tsc, tr7_promise_value(x));
+   return do_force(tsc, x);
+}
+
+/* implement 'force' next */
+static int op_save_forced(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_promise_set_value(tsc->args, tsc->value);
+   return s_return(tsc);
+}
+
+/* implement 'delay-force' next */
+static int op_force_delayed(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t y = tsc->args;
+   tr7_t x = tsc->value;
+   if (TR7_IS_PROMISE(x)) {
+      if (promise_was_forced(x))
+         tsc->value = x = tr7_promise_value(x);
+      else {
+         s_save(tsc, OP_SAVE_FORCED, y);
+         return do_force(tsc, x);
+      }
+   }
+   tr7_promise_set_value(y, x);
+   return s_return(tsc);
+}
+
+/* implement 'make-promise' */
+static int op_make_promise(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   if (!TR7_IS_PROMISE(x))
+      x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
+   return s_return_single(tsc, x);
+}
+#endif
+/*================= opexe macro (4.3) ====================*/
 
 /* implement 'let-syntax' & 'letrec-syntax' */
 static int op_let_syntax(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -11300,15 +11320,16 @@ int main(int argc, char **argv)
    _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, 0, CASE_LAMBDA)
    ___OPER_(op_case_lambda_next, 0, 0, 0, 0, CASE_LAMBDA_NEXT)
 
-/*================= opexe lazy ====================*/
-   _SYNTAX_(opexe_lazy, "delay", 0, 0, 0, DELAY)
-   _PROC___(opexe_lazy, "promise?", 1, 1, TST_ANY, PROMISEP)
-   _PROC___(opexe_lazy, "force", 1, 1, TST_ANY, FORCE)
-   _SYNTAX_(opexe_lazy, "delay-force", 1, 1, TST_ANY, DELAYFORCE)
-   ___OPER_(opexe_lazy, 0, 0, 0, 0, SAVE_FORCED)
-   ___OPER_(opexe_lazy, 0, 0, 0, 0, FORCE_DELAYED)
-   _PROC___(opexe_lazy, "make-promise", 1, 1, TST_ANY, MKPROMISE)
-
+/*================= (scheme lazy) ====================*/
+#if USE_SCHEME_LAZY
+   _SYNTAX_(op_delay, "delay", 0, 0, 0, DELAY)
+   _PROC___(op_is_promise, "promise?", 1, 1, TST_ANY, PROMISEP)
+   _PROC___(op_force, "force", 1, 1, TST_ANY, FORCE)
+   _SYNTAX_(op_delay_force, "delay-force", 1, 1, TST_ANY, DELAYFORCE)
+   ___OPER_(op_save_forced, 0, 0, 0, 0, SAVE_FORCED)
+   ___OPER_(op_force_delayed, 0, 0, 0, 0, FORCE_DELAYED)
+   _PROC___(op_make_promise, "make-promise", 1, 1, TST_ANY, MKPROMISE)
+#endif
 /*================= opexe macro (4.3) ====================*/
    _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, 0, LET0SYN)
    _SYNTAX_(op_let_syntax, "letrec-syntax", 0, 0, 0, LET0SYNREC)
