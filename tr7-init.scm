@@ -17,17 +17,6 @@
 
 ;;=============================== old for tr7 ============================================
 
-; Utilities for math.
-(define (string->anyatom str pred)
-     (let* ((a (string->atom str)))
-       (if (pred a) a
-         (error "string->xxx: not a xxx" a))))
-
-(define (anyatom->string n pred)
-  (if (pred n)
-      (atom->string n)
-      (error "xxx->string: not a xxx" n)))
-
 ;;;;; I/O
 
 (define (input-output-port? p)

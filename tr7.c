@@ -10377,70 +10377,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x;
-
    switch (op) {
-   case OP_STR2ATOM:           /* string->atom */  {
-         char *s = strvalue(TR7_CAR(tsc->args));
-         tr7_int_t pf = 0;
-         if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-            /* we know cadr(tsc->args) is a natural number */
-            /* see if it is 2, 8, 10, or 16, or error */
-            pf = ivalue(TR7_CADR(tsc->args));
-            if (pf == 16 || pf == 10 || pf == 8 || pf == 2) {
-               /* base is OK */
-            }
-            else {
-               pf = -1;
-            }
-         }
-         if (pf < 0) {
-            return Error_1(tsc, "string->atom: bad base:", TR7_CADR(tsc->args));
-         }
-         else if (*s == '#') {  /* no use of base! */
-            return s_return_single(tsc, mk_sharp_const(tsc, s + 1));
-         }
-         else {
-            if (pf == 0 || pf == 10) {
-               return s_return_single(tsc, mk_atom(tsc, s));
-            }
-            else {
-               char *ep;
-               long long iv = strtoll(s, &ep, (int) pf);
-               if (*ep == 0)
-                  return s_return_integer(tsc, (tr7_int_t)iv);
-               return s_return_false(tsc);
-            }
-         }
-      }
-
-   case OP_ATOM2STR:           /* atom->string */  {
-         tr7_int_t pf = 0;
-         x = TR7_CAR(tsc->args);
-         if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-            /* we know cadr(tsc->args) is a natural number */
-            /* see if it is 2, 8, 10, or 16, or error */
-            pf = ivalue(TR7_CADR(tsc->args));
-            if (tr7_is_number(x)
-                && (pf == 16 || pf == 10 || pf == 8 || pf == 2)) {
-               /* base is OK */
-            }
-            else {
-               pf = -1;
-            }
-         }
-         if (pf < 0)
-            return Error_1(tsc, "atom->string: bad base:", TR7_CADR(tsc->args));
-         if (tr7_is_number(x) || TR7_IS_CHAR(x) || TR7_IS_STRING(x)
-                  || TR7_IS_SYMBOL(x)) {
-            char *p;
-            int len;
-            atom2str(tsc, x, (int) pf, &p, &len);
-            return s_return_single(tsc, mk_counted_string(tsc, p, len));
-         }
-         return Error_1(tsc, "atom->string: not an atom:", x);
-      }
-
    case OP_ENVP:               /* environment? */
       return s_retbool(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
 
@@ -11828,8 +11765,6 @@ int main(int argc, char **argv)
    ___OPER_(opexe_0, 0, 0, 0, 0, C1STREAM)
 
 /*================= opexe 2 ====================*/
-   _PROC___(opexe_2, "atom->string", 1, 2, TST_ANY TST_NATURAL, ATOM2STR)
-   _PROC___(opexe_2, "string->atom", 1, 2, TST_STRING TST_NATURAL, STR2ATOM)
    _PROC___(opexe_2, "environment?", 1, 1, TST_ANY, ENVP)
 
 /*================= opexe 4 ====================*/
