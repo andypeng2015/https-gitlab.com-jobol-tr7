@@ -11418,12 +11418,12 @@ int main(int argc, char **argv)
    _PROC___(op_floor_div, "floor/", 2, 2, TST_INTEGER, FLOOR_DIV)
    _PROC___(op_floor_quotient, "floor-quotient", 2, 2, TST_INTEGER, FLOOR_QUO)
    _PROC___(op_floor_rem, "floor-remainder", 2, 2, TST_INTEGER, FLOOR_REM)
-   _PROC___(op_floor_rem, "modulo", 2, 2, TST_INTEGER, MOD)
+   _PROC___(op_floor_rem, "modulo", 2, 2, TST_INTEGER, MOD) /* TODO ALIAS? */
    _PROC___(op_truncate_div, "truncate/", 2, 2, TST_INTEGER, TRUNC_DIV)
    _PROC___(op_truncate_quotient, "truncate-quotient", 2, 2, TST_INTEGER, TRUNC_QUO)
-   _PROC___(op_truncate_quotient, "quotient", 2, 2, TST_INTEGER, INTDIV)
+   _PROC___(op_truncate_quotient, "quotient", 2, 2, TST_INTEGER, INTDIV) /* TODO ALIAS? */
    _PROC___(op_truncate_rem, "truncate-remainder", 2, 2, TST_INTEGER, TRUNC_REM)
-   _PROC___(op_truncate_rem, "remainder", 2, 2, TST_INTEGER, REM)
+   _PROC___(op_truncate_rem, "remainder", 2, 2, TST_INTEGER, REM) /* TODO ALIAS? */
 
    _PROC___(op_gcd, "gcd", 0, INF_ARG, TST_INTEGER, GCD)
    _PROC___(op_lcm, "lcm", 0, INF_ARG, TST_INTEGER, LCM)
