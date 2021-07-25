@@ -323,7 +323,7 @@ tr7> (list x y)
 tr7> (let () (define-values (x y) (values 1 2)) (+ x y))
 3
 tr7> (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))
-()
+#<VOID>
 tr7> (pare? (kons 1 2))
 #t
 tr7> (pare? (cons 1 2))

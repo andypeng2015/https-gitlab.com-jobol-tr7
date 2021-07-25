@@ -7006,59 +7006,65 @@ static int op_define_syntax(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_true(tsc);
 }
 
-static int opexe_program(tr7_scheme_t tsc, enum scheme_opcodes op)
+/*================= record type ====================*/
+
+/* implement 'define-record-type' */
+static int op_define_type(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x, y, z, zz;
+   if (!mk_type(tsc, tsc->args))
+      return Error_0(tsc, "error type definition");
+   return s_return_void(tsc);
+}
 
-   switch (op) {
+/* implement record-type predicate (OP_TYPP TYPE TARGET) */
+static int op_is_type(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t type = tsc->args;
+   tr7_t target = TR7_CDR(type);
+   type = TR7_CAR(type);
+   target = TR7_CAR(target);
+   return s_retbool(tsc, TR7_IS_RECORD(target) && TR7EQ(type, recordtype(target)));
+}
 
-   case OP_TYPDEF:             /* define-record-type */
-      x = tsc->args;
-      if (!mk_type(tsc, x))
-         return Error_0(tsc, "error type constructor");
-      return s_return_nil(tsc);
+/* implement record-type constructor (OP_TYPCON TYPE VALUES...) */
+static int op_type_constructor(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t values = tsc->args;
+   tr7_t type = TR7_CAR(values);
+   values = TR7_CDR(values);
+   if (typelength(type) == tr7_list_length(values))
+      return s_return_single(tsc, mk_record(tsc, type, values));
+   return Error_0(tsc, "error type constructor");
+}
 
-   case OP_TYPCON:             /* record-type (constructor TYPE VALUES...) */
-      x = tsc->args;
-      if (!TR7_IS_PAIR(x) || (y = TR7_CAR(x), z = TR7_CDR(x), typelength(y) != tr7_list_length(z)))
-         return Error_0(tsc, "error type constructor");
-      x = mk_record(tsc, y, z);
-      return s_return_single(tsc, x);
+/* implement record-type accessor (OP_TYPACC TYPE INDEX TARGET) */
+static int op_type_accessor(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t index, target = tsc->args;
+   tr7_t type = TR7_CAR(target);
+   target = TR7_CDR(target);
+   index = TR7_CAR(target);
+   target = TR7_CADR(target);
+   if (TR7_IS_RECORD(target) && TR7EQ(type, recordtype(target)))
+      return s_return_single(tsc, recorditem(target, TR7_TO_INT(index)));
+   return Error_0(tsc, "bad type");
+}
 
-   case OP_TYPP:               /* record-type (predicate TYPE TARGET) */
-      x = tsc->args;
-      if (!TR7_IS_PAIR(x) || (y = TR7_CDR(x), !TR7_IS_PAIR(y)))
-         return Error_0(tsc, "error type predicat");
-      z = TR7_CAR(y);
-      return s_retbool(tsc, TR7_IS_RECORD(z) && TR7EQ(TR7_CAR(x), recordtype(z)));
-
-   case OP_TYPACC:             /* record-type (accessor TYPE INDEX TARGET) */
-      x = tsc->args;
-      if (!TR7_IS_PAIR(x) || (y = TR7_CDR(x), !TR7_IS_PAIR(y)) || (z = TR7_CDR(y), !TR7_IS_PAIR(z))
-          || (z = TR7_CAR(z), !TR7_IS_RECORD(z)) || (y = TR7_CAR(y), !TR7_IS_INT(y)))
-         return Error_0(tsc, "error type accessor");
-      if (!TR7EQ(TR7_CAR(x), recordtype(z)))
-         return Error_0(tsc, "bad type");
-      return s_return_single(tsc, recorditem(z, TR7_TO_INT(y)));
-
-   case OP_TYPMOD:             /* record-type (modifier TYPE INDEX TARGET VALUE) */
-      x = tsc->args;
-      if (!TR7_IS_PAIR(x)
-          || (y = TR7_CDR(x), !TR7_IS_PAIR(y)) || (zz = TR7_CDR(y), !TR7_IS_PAIR(zz))
-          || (z = TR7_CAR(zz), !TR7_IS_RECORD(z)) || (y = TR7_CAR(y), !TR7_IS_INT(y))
-          || (zz = TR7_CDR(zz), !TR7_IS_PAIR(zz)))
-         return Error_0(tsc, "error type modifier");
-      if (!TR7EQ(TR7_CAR(x), recordtype(z)))
-         return Error_0(tsc, "bad type");
-      zz = TR7_CAR(zz);
-       recorditem(z, TR7_TO_INT(y)) = zz;
-      return s_return_single(tsc, zz);
-
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
+/* implement record-type modifier (OP_TYPMOD TYPE INDEX TARGET VALUE) */
+static int op_type_modifier(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t index, target, value = tsc->args;
+   tr7_t type = TR7_CAR(value);
+   value = TR7_CDR(value);
+   index = TR7_CAR(value);
+   value = TR7_CDR(value);
+   target = TR7_CAR(value);
+   value = TR7_CADR(value);
+   if (TR7_IS_RECORD(target) && TR7EQ(type, recordtype(target))) {
+      recorditem(target, TR7_TO_INT(index)) = value;
+      return s_return_single(tsc, value);
    }
+   return Error_0(tsc, "bad type");
 }
 
 /* ========== equivalence operations ========== */
@@ -11339,7 +11345,6 @@ int main(int argc, char **argv)
    _SYNTAX_(op_macro, "macro", 0, 0, 0, MACRO)
    ___OPER_(op_macro_next, 0, 0, 0, 0, MACRO_NEXT)
 
-/*================= opexe program (5) ====================*/
    _SYNTAX_(op_import, "import", 0, 0, 0, IMPORT)
    ___OPER_(op_import_only, 0, 0, 0, 0, IMPORT_ONLY)
    ___OPER_(op_import_except, 0, 0, 0, 0, IMPORT_EXCEPT)
@@ -11357,11 +11362,11 @@ int main(int argc, char **argv)
 
    _SYNTAX_(op_define_syntax, "define-syntax", 0, 0, 0, DEFSYN)
 
-   _SYNTAX_(opexe_program, "define-record-type", 0, 0, 0, TYPDEF)
-   ___OPER_(opexe_program, 0, 0, 0, 0, TYPCON)
-   ___OPER_(opexe_program, 0, 0, 0, 0, TYPP)
-   ___OPER_(opexe_program, 0, 0, 0, 0, TYPACC)
-   ___OPER_(opexe_program, 0, 0, 0, 0, TYPMOD)
+   _SYNTAX_(op_define_type, "define-record-type", 0, 0, 0, TYPDEF)
+   ___OPER_(op_is_type, 0, 0, 0, 0, TYPP)
+   ___OPER_(op_type_constructor, 0, 0, 0, 0, TYPCON)
+   ___OPER_(op_type_accessor, 0, 0, 0, 0, TYPACC)
+   ___OPER_(op_type_modifier, 0, 0, 0, 0, TYPMOD)
 
    _SYNTAX_(op_define_library, "define-library", 0, 0, 0, DEFLIB)
    ___OPER_(op_define_library_inner, 0, 0, 0, 0, DEFLIB_INNER)
