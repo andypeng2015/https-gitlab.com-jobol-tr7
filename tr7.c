@@ -56,6 +56,11 @@
 #define USE_DL 1
 #endif
 
+/* R7RS LIBRARIES */
+#ifndef USE_SCHEME_CASE_LAMBDA
+#define USE_SCHEME_CASE_LAMBDA 1
+#endif
+
 #ifndef USE_SCHEME_LAZY
 #define USE_SCHEME_LAZY 1
 #endif
@@ -6124,6 +6129,8 @@ static int op_lambda_next(tr7_scheme_t tsc, enum scheme_opcodes op)
    return do_lambda(tsc, tsc->value, tsc->envir);
 }
 
+/*================= (scheme case-lambda) ====================*/
+#if USE_SCHEME_CASE_LAMBDA
 /* operate 'case-lambda' */
 static int do_case_lambda(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
 {
@@ -6152,6 +6159,7 @@ static int op_case_lambda_next(tr7_scheme_t tsc, enum scheme_opcodes op)
    s_save(tsc, OP_CASE_LAMBDA_NEXT, tr7_cons(tsc, TR7_CDR(next), expr));
    return s_exec_1(tsc, x, TR7_CAR(next));
 }
+#endif
 
 /* implement 'if' */
 static int op_if(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -11308,9 +11316,12 @@ int main(int argc, char **argv)
    ___OPER_(op_qq_append_next, 0, 0, 0, 0, QQ_APPEND_NEXT)
    ___OPER_(op_qq_cons, 0, 0, 0, 0, QQ_CONS)
    ___OPER_(op_qq_consif, 0, 0, 0, 0, QQ_CONSIF)
+
+/*================= (scheme case-lambda) ====================*/
+#if USE_SCHEME_CASE_LAMBDA
    _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, 0, CASE_LAMBDA)
    ___OPER_(op_case_lambda_next, 0, 0, 0, 0, CASE_LAMBDA_NEXT)
-
+#endif
 /*================= (scheme lazy) ====================*/
 #if USE_SCHEME_LAZY
    _SYNTAX_(op_delay, "delay", 0, 0, 0, DELAY)
