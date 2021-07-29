@@ -87,6 +87,13 @@
 #define SHOW_OPCODES 1
 #endif
 
+/* size of code
+ * - removes get_cons
+ */
+#ifndef FAVOR_SMALL_CODE
+#define FAVOR_SMALL_CODE 0
+#endif
+
 /*
 * Should optimize case out of call/cc?
 * Turn it off if you have strange result
@@ -397,6 +404,37 @@ static const struct tr7_buffer predefined_symbols[] = {
 #define SYMBOL_IDX(CODE)  SYC_##CODE
 #define SYMBOL_AT(IDX)    TR7_FROM_SYMBOL(&predefined_symbols[IDX])
 #define SYMBOL(CODE)      SYMBOL_AT(SYMBOL_IDX(CODE))
+
+/*
+**************************************************************************
+*
+*/
+
+
+#define NCELL_OF_SIZE(size)   (((size) + sizeof(union tr7_cell) - 1) / sizeof(union tr7_cell))
+#define NCELL_OF_TYPE(type)   NCELL_OF_SIZE(sizeof(type))
+#define NCELL_OF_PTR(ptr)     NCELL_OF_SIZE(sizeof(*(ptr)))
+
+#define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
+static void *get_cells(tr7_scheme_t tsc, unsigned n, int final);
+#if !FAVOR_SMALL_CODE
+static tr7_pair_t get_pair(tr7_scheme_t tsc);
+#endif
+
+static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last);
+static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last);
+static void gc(tr7_scheme_t tsc);
+
+static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op);
+
+static const char *opername(tr7_t x);
+static const char *syntaxname(tr7_t x);
+
+
+/* true or false value macro */
+/* () is #t in R5RS */
+#define is_as_false(p)      TR7_IS_FALSE(p)
+#define is_as_true(p)       (!TR7_IS_FALSE(p))
 
 /*
 **************************************************************************
@@ -794,34 +832,6 @@ static void get_control_name(char *buf, size_t size, int c)
 #define get_control_code(name,pc)     (0)
 #define get_control_name(buf,size,c) snprintf(buf,size,"#\\x%x",c)
 #endif
-
-/*
-**************************************************************************
-*
-*/
-
-
-#define NCELL_OF_SIZE(size)   (((size) + sizeof(union tr7_cell) - 1) / sizeof(union tr7_cell))
-#define NCELL_OF_TYPE(type)   NCELL_OF_SIZE(sizeof(type))
-#define NCELL_OF_PTR(ptr)     NCELL_OF_SIZE(sizeof(*(ptr)))
-
-#define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
-static void *get_cells(tr7_scheme_t tsc, unsigned n, int final);
-
-static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last);
-static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last);
-static void gc(tr7_scheme_t tsc);
-
-static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op);
-
-static const char *opername(tr7_t x);
-static const char *syntaxname(tr7_t x);
-
-
-/* true or false value macro */
-/* () is #t in R5RS */
-#define is_as_false(p)      TR7_IS_FALSE(p)
-#define is_as_true(p)       (!TR7_IS_FALSE(p))
 
 /*
 **************************************************************************
@@ -1650,14 +1660,17 @@ tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b)
    tr7_t result;
    tr7_pair_t pair;
 
+#if FAVOR_SMALL_CODE
    pair = GET_CELLS(tsc, pair, 0);
+#else
+   pair = get_pair(tsc);
+#endif
    if (pair == NULL)
       result = TR7_NIL;
    else {
-      result = TR7_FROM_PAIR(pair);
       pair->car = a;
       pair->cdr = b;
-      push_recent_alloc(tsc, result);
+      result = push_recent_alloc(tsc, TR7_FROM_PAIR(pair));
    }
    return result;
 }
@@ -3268,6 +3281,93 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
    tsc->no_memory = 1;
    return NULL;
 }
+
+#if !FAVOR_SMALL_CODE
+#define NCELL_OF_PAIR         NCELL_OF_TYPE(struct tr7_pair)
+static tr7_pair_t find_one_pair(tr7_scheme_t tsc)
+{
+   struct memseg *ms;
+   tr7_cell_t *px, x;
+   int c;
+   int i;
+
+   i = tsc->segment_count;
+   while (i > 0) {
+      ms = tsc->segments[--i];
+      c = ms->nsuccfrees - NCELL_OF_PAIR;
+      if (c >= 0)
+         x = ms->frees;
+      else {
+         px = &ms->freeslink;
+         while ((x = *px) != NULL && (c = (int)x[0].head - NCELL_OF_PAIR) < 0)
+            px = &x[1].link;
+         if (x == NULL)
+            continue;
+         ms->frees[0].head = (tr7_head_t)ms->nsuccfrees;
+         ms->frees[1].link = x[1].link;
+         *px = ms->frees;
+      }
+      if (c > 1) /* NO_SINGLE_FREE_CELL */
+         ms->frees = &x[NCELL_OF_PAIR];
+      else {
+         ms->frees = ms->freeslink;
+         if (ms->frees == NULL)
+            c = 0;
+         else {
+            c = (int)(ms->frees[0].head);
+            ms->freeslink = ms->frees[1].link;
+         }
+      }
+      ms->nsuccfrees = c;
+      tsc->free_cells -= NCELL_OF_PAIR;
+      return (tr7_pair_t)x;
+   }
+   return NULL;
+}
+
+/* optimized version of get_cells dedicated to single pair */
+static tr7_pair_t get_pair(tr7_scheme_t tsc)
+{
+   tr7_pair_t x;
+
+   if (tsc->no_memory)
+      return NULL;
+
+#if STRESS_GC_RESILIENCE
+   if (tsc->gc_resilience)
+      gc(tsc);
+#endif
+
+   /* Are there any cells available? */
+   if (tsc->free_cells > NCELL_OF_PAIR) {
+      x = find_one_pair(tsc);
+      if (x != NULL)
+         return x;
+   }
+
+   /* If not, try gc'ing some */
+   gc(tsc);
+   if (tsc->free_cells > NCELL_OF_PAIR) {
+      x = find_one_pair(tsc);
+      if (x != NULL)
+         return x;
+   }
+
+   /* If there still aren't, try getting more heap */
+   if (!alloc_cellseg(tsc, 1)) {
+      tsc->no_memory = 1;
+      return NULL;
+   }
+
+   x = find_one_pair(tsc);
+   if (x != NULL)
+      return x;
+
+   /* If all fail, report failure */
+   tsc->no_memory = 1;
+   return NULL;
+}
+#endif
 
 /* To retain recent allocs before interpreter knows about them -
    Tehom */
