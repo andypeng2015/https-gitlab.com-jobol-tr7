@@ -298,6 +298,9 @@ struct tr7_scheme {
    int op;                   /* the operation */
    int isvalues;             /* is set for values? */
    tr7_t value;              /* returned value(s) */
+#if OPTIMIZE_NO_CALLCC
+   tr7_t savestack;          /* saved stack */
+#endif
 
 /* hot items */
    tr7_t oblist;             /* tr7_t to symbol table */
@@ -2498,14 +2501,16 @@ static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t dump)
       d = TR7_CELL_TO_DUMPABLE(c)->dump;
       if (TR7_CELL_IS_STACK(c)) {
          s = TR7_CELL_TO_STACK(c);
+         if (TR7_HEAD_IS_IMMUTABLE(s->head))
+            break;
          op = TR7_HEAD_VALUE(s->head);
          switch(op) {
          case OP_E1ARGS_NOCC: op = OP_E1ARGS; break;
          case OP_E2ARGS_NOCC: op = OP_E2ARGS; break;
          case OP_LET1_NOCC: op = OP_LET1; break;
-         default: continue;
+         default: break;
          }
-         s->head = TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK);
+         s->head = TR7_HEAD_SET_IMMUTABLE(TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK));
       }
    }
 #endif
@@ -3695,6 +3700,7 @@ static void gc(tr7_scheme_t tsc)
    mark(tsc, tsc->libraries);
 
    /* mark current registers */
+   tsc->savestack = TR7_NIL;
    mark(tsc, tsc->args);
    mark(tsc, tsc->envir);
    mark(tsc, tsc->oper);
@@ -5508,6 +5514,12 @@ static int s_return(tr7_scheme_t tsc)
          tsc->args = s->args;
          tsc->envir = s->env;
          tsc->dump = s->dump;
+#if OPTIMIZE_NO_CALLCC
+         if (!TR7_HEAD_IS_IMMUTABLE(s->head)) {
+            s->dump = tsc->savestack;
+            tsc->savestack = d;
+         }
+#endif
          return Cycle_Return;
 
       case TR7_HEAD_KIND_DYNAWIND:
@@ -5583,7 +5595,18 @@ static int s_return_values(tr7_scheme_t tsc, tr7_t a)
 
 static tr7_t mk_stack(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t env, tr7_t dump)
 {
+#if OPTIMIZE_NO_CALLCC
+   tr7_stack_t s;
+   tr7_t h = tsc->savestack;
+   if (TR7_IS_NIL(h))
+      s = GET_CELLS(tsc, s, 0);
+   else {
+      s = TR7_TO_STACK(h);
+      tsc->savestack = s->dump;
+   }
+#else
    tr7_stack_t s = GET_CELLS(tsc, s, 0);
+#endif
    if (s == NULL) {
       fprintf(stderr, "stack overflow!\n");
       exit(1); /* TODO: quiece gently */
@@ -10417,6 +10440,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (tsc->loadflags & LOADF_SHOW_PROMPT) {
          tsc->envir = tsc->global_env;
          tsc->dump = TR7_NIL;
+         tsc->savestack = TR7_NIL;
          putstr(tsc, prompt);
       }
 
@@ -10984,6 +11008,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
    tsc->dump = TR7_NIL;
+   tsc->savestack = TR7_NIL;
    tsc->isvalues = 0;
    tsc->value = TR7_NIL;
    tsc->oblist = TR7_NIL;
@@ -11031,6 +11056,7 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->types = TR7_NIL;
    tsc->libraries = TR7_NIL;
    tsc->dump = TR7_NIL;
+   tsc->savestack = TR7_NIL;
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
    tsc->args = TR7_NIL;
