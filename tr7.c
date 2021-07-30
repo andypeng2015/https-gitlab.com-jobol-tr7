@@ -2384,7 +2384,7 @@ static int environment_set(tr7_scheme_t tsc, tr7_t symbol, tr7_t value, tr7_t en
    return 0;
 }
 
-static int environment_enumerate(tr7_t env, int fun(void*, tr7_pair_t), void *closure)
+static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *closure)
 {
    tr7_t y;
    int count, idx, sts;
@@ -2395,7 +2395,7 @@ static int environment_enumerate(tr7_t env, int fun(void*, tr7_pair_t), void *cl
       count = (int)TR7_HEAD_VALUE(e->head);
       for (idx = 0 ; !sts && idx < count ; idx++)
          for (y = e->items[idx]; !sts && !TR7_IS_NIL(y) ; y = TR7_CDR(y))
-            sts = fun(closure, TR7_TO_PAIR(TR7_CAR(y)));
+            sts = fun(closure, TR7_CAAR(y), TR7_CDAR(y));
    }
    return sts;
 }
@@ -9928,11 +9928,11 @@ struct import_except_s {
    tr7_t envir;
    tr7_t list;
 };
-static int import_except_cb(void *closure, tr7_pair_t symval)
+static int import_except_cb(void *closure, tr7_t sym, tr7_t val)
 {
    struct import_except_s *s = (struct import_except_s*)closure;
-   if (tr7_memq_pair(symval->car, s->list) == NULL)
-      environment_set(s->tsc, symval->car, symval->cdr, s->envir, 1);
+   if (tr7_memq_pair(sym, s->list) == NULL)
+      environment_set(s->tsc, sym, val, s->envir, 1);
    return 0;
 }
 static int op_import_except(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -9957,16 +9957,16 @@ struct import_prefix_s {
    unsigned offset;
    char buffer[256];
 };
-static int import_prefix_cb(void *closure, tr7_pair_t symval)
+static int import_prefix_cb(void *closure, tr7_t sym, tr7_t val)
 {
-   tr7_t sym;
+   tr7_t nsym;
    struct import_prefix_s *s = (struct import_prefix_s*)closure;
-   const char *post = symname(symval->car);
+   const char *post = symname(sym);
    if (strlen(post) + s->offset >= sizeof s->buffer)
-      return Error_1(s->tsc, "prefixed too long", symval->car);
+      return Error_1(s->tsc, "prefixed too long", sym);
    strcpy(&s->buffer[s->offset], post);
-   sym = get_symbol(s->tsc, s->buffer, 1);
-   environment_set(s->tsc, sym, symval->cdr, s->envir, 1);
+   nsym = get_symbol(s->tsc, s->buffer, 1);
+   environment_set(s->tsc, nsym, val, s->envir, 1);
    return 0;
 }
 static int op_import_prefix(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10000,12 +10000,12 @@ struct import_rename_s {
    tr7_t envir;
    tr7_t list;
 };
-static int import_rename_cb(void *closure, tr7_pair_t symval)
+static int import_rename_cb(void *closure, tr7_t sym, tr7_t val)
 {
    struct import_rename_s *s = (struct import_rename_s*)closure;
-   tr7_pair_t ren = tr7_assq_pair(symval->car, s->list);
-   tr7_t name = (ren == NULL ? symval : TR7_TO_PAIR(ren->cdr))->car;
-   environment_set(s->tsc, name, symval->cdr, s->envir, 1);
+   tr7_pair_t ren = tr7_assq_pair(sym, s->list);
+   tr7_t name = ren == NULL ? sym : TR7_CAR(ren->cdr);
+   environment_set(s->tsc, name, val, s->envir, 1);
    return 0;
 }
 static int op_import_rename(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10028,10 +10028,10 @@ struct import_add_s {
    tr7_scheme_t tsc;
    tr7_t envir;
 };
-static int import_add_cb(void *closure, tr7_pair_t symval)
+static int import_add_cb(void *closure, tr7_t sym, tr7_t val)
 {
    struct import_rename_s *s = (struct import_rename_s*)closure;
-   environment_set(s->tsc, symval->car, symval->cdr, s->envir, 1);
+   environment_set(s->tsc, sym, val, s->envir, 1);
    return 0;
 }
 static int op_import_add(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -10406,10 +10406,10 @@ struct env2list_s {
    tr7_scheme_t tsc;
    tr7_t list;
 };
-static int env2list_cb(void *closure, tr7_pair_t symval)
+static int env2list_cb(void *closure, tr7_t sym, tr7_t val)
 {
    struct env2list_s *s = (struct env2list_s*)closure;
-   s->list = tr7_cons(s->tsc, symval->car, s->list);
+   s->list = tr7_cons(s->tsc, sym, s->list);
    return 0;
 }
 static int op_environment_list(tr7_scheme_t tsc, enum scheme_opcodes op)
