@@ -3807,7 +3807,9 @@ static void gc(tr7_scheme_t tsc)
    mark(tsc, tsc->libraries);
 
    /* mark current registers */
+#if OPTIMIZE_NO_CALLCC
    tsc->savestack = TR7_NIL;
+#endif
    mark(tsc, tsc->args);
    mark(tsc, tsc->envir);
    mark(tsc, tsc->oper);
@@ -10469,7 +10471,9 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       if (tsc->loadflags & LOADF_SHOW_PROMPT) {
          tsc->envir = tsc->global_env;
          tsc->dump = TR7_NIL;
+#if OPTIMIZE_NO_CALLCC
          tsc->savestack = TR7_NIL;
+#endif
          putstr(tsc, prompt);
       }
 
@@ -11037,7 +11041,9 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
    tsc->dump = TR7_NIL;
+#if OPTIMIZE_NO_CALLCC
    tsc->savestack = TR7_NIL;
+#endif
    tsc->isvalues = 0;
    tsc->value = TR7_NIL;
    tsc->oblist = TR7_NIL;
@@ -11085,7 +11091,9 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->types = TR7_NIL;
    tsc->libraries = TR7_NIL;
    tsc->dump = TR7_NIL;
+#if OPTIMIZE_NO_CALLCC
    tsc->savestack = TR7_NIL;
+#endif
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
    tsc->args = TR7_NIL;
