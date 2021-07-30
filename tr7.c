@@ -104,6 +104,20 @@
 # define OPTIMIZE_NO_CALLCC 1
 #endif
 
+/* normally that value must be 0 but it can be changed here for convenience */
+#ifndef STRESS_GC_RESILIENCE
+# define STRESS_GC_RESILIENCE 0
+#endif
+
+/*
+ * ASSUME_TAIL_CALL_OPT avoids returning to the main loop of evaluation cycle if possible.
+ * If your compiler correctly emits tails cut-off or if you dont care of the stack size,
+ * let it defined to 1.
+ */
+#ifndef ASSUME_TAIL_CALL_OPT
+# define ASSUME_TAIL_CALL_OPT 1
+#endif
+
 #if __STDC_VERSION__ >= 199901L
 # define INLINE inline
 #else
@@ -189,20 +203,6 @@
 
 /* block size for output to string */
 #define OUTSTR_BLOCK_SIZE 256
-
-/* normally that value must be 0 but it can be changed here for convenience */
-#ifndef STRESS_GC_RESILIENCE
-# define STRESS_GC_RESILIENCE 0
-#endif
-
-/*
- * SHORTCUT avoids returning to the main loop of evaluation cycle if possible.
- * If your compiler correctly emits tails cut-off or if you dont care of the stack size,
- * let it defined to 1.
- */
-#ifndef SHORTCUT
-# define SHORTCUT 1
-#endif
 
 /* possible extensions when search a scheme file */
 static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
@@ -5498,7 +5498,7 @@ static int s_exec(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
 {
    tsc->oper = oper;
    tsc->args = args;
-#if SHORTCUT
+#if ASSUME_TAIL_CALL_OPT
    return do_exec2(tsc, oper, args);
 #else
    return s_goto(tsc, OP_EXEC);
@@ -5517,7 +5517,7 @@ static int s_exec_1(tr7_scheme_t tsc, tr7_t oper, tr7_t arg1)
 
 static int s_reckon(tr7_scheme_t tsc, tr7_t expr)
 {
-#if SHORTCUT
+#if ASSUME_TAIL_CALL_OPT
    return do_reckon(tsc, expr);
 #else
    tsc->args = expr;
@@ -5659,7 +5659,7 @@ static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args)
 
 static int s_begin(tr7_scheme_t tsc, tr7_t exprs)
 {
-#if SHORTCUT
+#if ASSUME_TAIL_CALL_OPT
    if (!TR7_IS_PAIR(exprs))
       return s_return(tsc);
    return do_begin(tsc, exprs);
@@ -5963,7 +5963,7 @@ static int do_e1args(tr7_scheme_t tsc, tr7_t done, tr7_t todo)
       s_save(tsc, OP_E2ARGS, done);
       return s_reckon(tsc, todo);
    }
-#if SHORTCUT
+#if ASSUME_TAIL_CALL_OPT
    return do_e2args(tsc, done, TR7_NIL);
 #else
    tsc->value = TR7_NIL;
@@ -5992,7 +5992,7 @@ static int do_e1args_nocc(tr7_scheme_t tsc, tr7_t done, tr7_t todo)
       s_save(tsc, OP_E2ARGS_NOCC, done);
       return s_reckon(tsc, todo);
    }
-#if SHORTCUT
+#if ASSUME_TAIL_CALL_OPT
    return do_e2args_nocc(tsc, done, TR7_NIL);
 #else
    tsc->value = TR7_NIL;
@@ -6020,7 +6020,7 @@ static int do_e0args(tr7_scheme_t tsc, tr7_t head_value, tr7_t expr)
       s_save(tsc, OP_XRECKON, TR7_NIL);
       return s_exec_1(tsc, head_value, expr);
    }
-#if SHORTCUT
+#if ASSUME_TAIL_CALL_OPT
    y = tr7_cons(tsc, head_value, TR7_NIL);
 #if OPTIMIZE_NO_CALLCC
    return do_e1args_nocc(tsc, y, TR7_CDR(expr));
@@ -6059,7 +6059,7 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
    /* pair */
    head = TR7_CAR(expr);
    if (TR7_IS_SYMBOL(head) && environment_get(tsc->envir, head, &value)) {
-#if SHORTCUT
+#if ASSUME_TAIL_CALL_OPT
       return do_e0args(tsc, value, expr);
 #else
       tsc->value = value;
