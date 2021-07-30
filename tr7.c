@@ -517,7 +517,13 @@ static int search_access_file(
 
    found = search_access_file_in(NULL, 0, basename, baselength, path, pathsize, suffixes, nrsuffixes);
 
-   /* TODO HERE: check relative to current context */
+   if (!found && tsc->loadpt != NULL && (tsc->loadpt->kind & port_file)
+    && tsc->loadpt->rep.stdio.filename != NULL) {
+      envpath = tsc->loadpt->rep.stdio.filename;
+      for (len = strlen(envpath) ; len > 0 && envpath[len] != DIR_SEP_CHAR ; len--);
+      if (len > 0)
+         found = search_access_file_in(envpath, len, basename, baselength, path, pathsize, suffixes, nrsuffixes);
+   }
 
    if (!found) {
       /* get search path from environment variable with fallback */
