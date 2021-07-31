@@ -903,6 +903,7 @@ struct tr7_vector {
 };
 #define TR7_IS_VECTOR(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_VECTOR)
 #define TR7_TO_VECTOR(t)       ((tr7_vector_t)TR7_TO_CELL(t))
+#define TR7_FROM_VECTOR(v)     TR7_FROM_CELL(v)
 /*
 **************************************************************************
 *

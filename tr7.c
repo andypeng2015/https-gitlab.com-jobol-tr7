@@ -2346,16 +2346,21 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t * value)
    tr7_t y;
    int count, location;
    tr7_environment_t e;
+   tr7_vector_t vec;
 
    for ( ; !TR7_IS_NIL(env) ; env = e->lower) {
       e = TR7_TO_ENVIRONMENT(env);
       count = (int)TR7_HEAD_VALUE(e->head);
       location = count == 1 ? 0 : hashptr(symbol) % count;
-      for (y = e->items[location]; !TR7_IS_NIL(y) ; y = TR7_CDR(y))
-         if (TR7EQ(TR7_CAAR(y), symbol)) {
-            *value = TR7_CDAR(y);
+      y = e->items[location];
+      while (!TR7_IS_NIL(y)) {
+         vec = TR7_TO_VECTOR(y);
+         if (TR7EQ(vec->items[1], symbol)) {
+            *value = vec->items[2];
             return 1;
          }
+         y = vec->items[0];
+      }
    }
    return 0;
 }
@@ -2365,19 +2370,31 @@ static int environment_set(tr7_scheme_t tsc, tr7_t symbol, tr7_t value, tr7_t en
    tr7_t h, y;
    int count, location;
    tr7_environment_t e;
+   tr7_vector_t vec;
 
    for ( ; !TR7_IS_NIL(env) ; env = e->lower) {
       e = TR7_TO_ENVIRONMENT(env);
       count = (int)TR7_HEAD_VALUE(e->head);
       location = count == 1 ? 0 : hashptr(symbol) % count;
       /* TODO use assq_pair */
-      for (y = h = e->items[location]; !TR7_IS_NIL(y) ; y = TR7_CDR(y))
-         if (TR7EQ(TR7_CAAR(y), symbol)) {
-            TR7_CDAR(y) = value;
+      y = h = e->items[location];
+      while (!TR7_IS_NIL(y)) {
+         vec = TR7_TO_VECTOR(y);
+         if (TR7EQ(vec->items[1], symbol)) {
+            vec->items[2] = value;
             return 1;
          }
+         y = vec->items[0];
+      }
       if (create) {
-         e->items[location] = tr7_cons(tsc, tr7_cons(tsc, symbol, value), h);
+         vec = get_cells(tsc, 4, 0);
+         if (vec == NULL)
+            break;
+         vec->head = TR7_MAKE_HEAD(3, TR7_HEAD_KIND_VECTOR);
+         vec->items[0] = h;
+         vec->items[1] = symbol;
+         vec->items[2] = value;
+         e->items[location] = TR7_FROM_VECTOR(vec);
          return 1;
       }
    }
@@ -2389,13 +2406,19 @@ static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *
    tr7_t y;
    int count, idx, sts;
    tr7_environment_t e;
+   tr7_vector_t vec;
 
    for (sts = 0 ; !sts && !TR7_IS_NIL(env) ; env = e->lower) {
       e = TR7_TO_ENVIRONMENT(env);
       count = (int)TR7_HEAD_VALUE(e->head);
-      for (idx = 0 ; !sts && idx < count ; idx++)
-         for (y = e->items[idx]; !sts && !TR7_IS_NIL(y) ; y = TR7_CDR(y))
-            sts = fun(closure, TR7_CAAR(y), TR7_CDAR(y));
+      for (idx = 0 ; !sts && idx < count ; idx++) {
+         y = e->items[idx];
+         while (!sts && !TR7_IS_NIL(y)) {
+            vec = TR7_TO_VECTOR(y);
+            sts = fun(closure, vec->items[1], vec->items[2]);
+            y = vec->items[0];
+         }
+      }
    }
    return sts;
 }
@@ -2403,6 +2426,84 @@ static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *
 static void new_slot_in_env(tr7_scheme_t tsc, tr7_t variable, tr7_t value)
 {
    environment_set(tsc, variable, value, tsc->envir, 1);
+}
+
+/* ========== handling bindings ========== */
+
+static int is_formals_spec_ok(tr7_t formals)
+{
+   while (TR7_IS_PAIR(formals)) {
+      if (!TR7_IS_SYMBOL(TR7_CAR(formals)))
+         return 0;
+      formals = TR7_CDR(formals);
+   }
+   return TR7_IS_NIL(formals) || TR7_IS_SYMBOL(formals);
+}
+
+static int is_binding_spec_ok(tr7_t binding, int values)
+{
+   tr7_t x, y;
+
+   if (!TR7_IS_PAIR(binding))
+      return 0;
+
+   x = TR7_CAR(binding);
+   while (TR7_IS_PAIR(x)) {
+      y = TR7_CAR(x);
+      if (!TR7_IS_PAIR(y) || !TR7_IS_PAIR(TR7_CDR(y)) || !TR7_IS_NIL(TR7_CDDR(y)))
+         return 1;
+      y = TR7_CAR(y);
+      if (!(values ? is_formals_spec_ok(y) : TR7_IS_SYMBOL(y)))
+         return 0;
+      x = TR7_CDR(x);
+   }
+   if (!TR7_IS_NIL(x))
+      return 0;
+
+   return 1;
+}
+
+static void predeclare_binding_rec(tr7_scheme_t tsc, tr7_t binding, tr7_t env)
+{
+   tr7_t y = binding;
+   while (TR7_IS_PAIR(y)) {
+      environment_set(tsc, TR7_CAAR(y), TR7_FALSE, env, 1);
+      y = TR7_CDR(y);
+   }
+}
+
+enum bind_list_status {
+   BIND_LIST_OK,
+   BIND_LIST_MORE,
+   BIND_LIST_MISS,
+   BIND_LIST_BAD
+};
+
+static enum bind_list_status bind_list(tr7_scheme_t tsc, tr7_t names, tr7_t values)
+{
+   while (TR7_IS_PAIR(names)) {
+      if (!TR7_IS_PAIR(values))
+         return BIND_LIST_MISS;
+      new_slot_in_env(tsc, TR7_CAR(names), TR7_CAR(values));
+      names = TR7_CDR(names);
+      values = TR7_CDR(values);
+   }
+   if (TR7_IS_SYMBOL(names))
+      new_slot_in_env(tsc, names, values);
+   else if (!TR7_IS_NIL(names)) /* || !TR7_IS_NIL(values)) */
+      return BIND_LIST_BAD;
+   else if (!TR7_IS_NIL(values))
+      return BIND_LIST_MORE;
+   return BIND_LIST_OK;
+}
+
+static void bind_letitem(tr7_scheme_t tsc, tr7_t def, tr7_t value)
+{
+   tr7_t item = TR7_CAR(def);
+   if (TR7_IS_PAIR(item))
+      bind_list(tsc, item, value);
+   else
+      new_slot_in_env(tsc, item, value);
 }
 
 /*
@@ -4813,84 +4914,6 @@ static int equal_unchecked(tr7_t a, tr7_t b, struct eqguard *prv)
 int tr7_equal(tr7_t a, tr7_t b)
 {
    return equal_unchecked(a, b, NULL);
-}
-
-/* ========== Evaluation Cycle: handling bindings ========== */
-
-static int is_formals_spec_ok(tr7_t formals)
-{
-   while (TR7_IS_PAIR(formals)) {
-      if (!TR7_IS_SYMBOL(TR7_CAR(formals)))
-         return 0;
-      formals = TR7_CDR(formals);
-   }
-   return TR7_IS_NIL(formals) || TR7_IS_SYMBOL(formals);
-}
-
-static int is_binding_spec_ok(tr7_t binding, int values)
-{
-   tr7_t x, y;
-
-   if (!TR7_IS_PAIR(binding))
-      return 0;
-
-   x = TR7_CAR(binding);
-   while (TR7_IS_PAIR(x)) {
-      y = TR7_CAR(x);
-      if (!TR7_IS_PAIR(y) || !TR7_IS_PAIR(TR7_CDR(y)) || !TR7_IS_NIL(TR7_CDDR(y)))
-         return 1;
-      y = TR7_CAR(y);
-      if (!(values ? is_formals_spec_ok(y) : TR7_IS_SYMBOL(y)))
-         return 0;
-      x = TR7_CDR(x);
-   }
-   if (!TR7_IS_NIL(x))
-      return 0;
-
-   return 1;
-}
-
-static void predeclare_binding_rec(tr7_scheme_t tsc, tr7_t binding, tr7_t env)
-{
-   tr7_t y = binding;
-   while (TR7_IS_PAIR(y)) {
-      environment_set(tsc, TR7_CAAR(y), TR7_FALSE, env, 1);
-      y = TR7_CDR(y);
-   }
-}
-
-enum bind_list_status {
-   BIND_LIST_OK,
-   BIND_LIST_MORE,
-   BIND_LIST_MISS,
-   BIND_LIST_BAD
-};
-
-static enum bind_list_status bind_list(tr7_scheme_t tsc, tr7_t names, tr7_t values)
-{
-   while (TR7_IS_PAIR(names)) {
-      if (!TR7_IS_PAIR(values))
-         return BIND_LIST_MISS;
-      new_slot_in_env(tsc, TR7_CAR(names), TR7_CAR(values));
-      names = TR7_CDR(names);
-      values = TR7_CDR(values);
-   }
-   if (TR7_IS_SYMBOL(names))
-      new_slot_in_env(tsc, names, values);
-   else if (!TR7_IS_NIL(names)) /* || !TR7_IS_NIL(values)) */
-      return BIND_LIST_BAD;
-   else if (!TR7_IS_NIL(values))
-      return BIND_LIST_MORE;
-   return BIND_LIST_OK;
-}
-
-static void bind_letitem(tr7_scheme_t tsc, tr7_t def, tr7_t value)
-{
-   tr7_t item = TR7_CAR(def);
-   if (TR7_IS_PAIR(item))
-      bind_list(tsc, item, value);
-   else
-      new_slot_in_env(tsc, item, value);
 }
 
 /* ========== Evaluation Cycle: handling tarnsformers ========== */
