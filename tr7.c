@@ -6601,7 +6601,7 @@ static int op_let1(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t done = tsc->args;
    tr7_t todo = TR7_CAR(done);
-   done = tr7_cons(tsc, tsc->value, done);
+   done = tr7_cons(tsc, tsc->value, TR7_CDR(done));
    return do_let(tsc, todo, done);
 }
 
