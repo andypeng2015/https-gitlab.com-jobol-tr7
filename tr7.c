@@ -5864,7 +5864,9 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
 #if USE_TRACING
    if (tsc->tracing) {
       tsc->print_flag = 1;
-      putstr(tsc, "\nApply to: ");
+      putstr(tsc, "\nApply ");
+      print_item(tsc, oper);
+      putstr(tsc, " to: ");
       print_item(tsc, args);
    }
 #endif
@@ -6062,6 +6064,14 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
    head = TR7_CAR(expr);
    if (TR7_IS_SYMBOL(head) && environment_get(tsc->envir, head, &value)) {
 #if ASSUME_TAIL_CALL_OPT
+#if USE_TRACING
+      if (tsc->tracing) {
+         putstr(tsc, "\nEval: ");
+         print_item(tsc, head);
+         putstr(tsc, "\nReturns: ");
+         print_item(tsc, value);
+      }
+#endif
       return do_e0args(tsc, value, expr);
 #else
       tsc->value = value;
