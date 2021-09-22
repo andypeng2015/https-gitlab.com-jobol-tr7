@@ -2211,14 +2211,20 @@ static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
    return x->items[ielem] = a;
 }
 
+static tr7_vector_t alloc_vector(tr7_scheme_t tsc, int len)
+{
+   tr7_vector_t vec = get_cells(tsc, 1 + len, 0);
+   if (vec != NULL)
+      vec->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_VECTOR);
+   return vec;
+}
+
 static tr7_t mk_vector(tr7_scheme_t tsc, int len, tr7_t init)
 {
    int i;
-   tr7_vector_t vec = get_cells(tsc, 1 + len, 0);
+   tr7_vector_t vec = alloc_vector(tsc, len);
    if (vec == NULL)
       return TR7_NIL;
-   /* Record it as a vector so that gc understands it. */
-   vec->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_VECTOR);
    for(i = 0 ; i < len ; i++)
       vec->items[i] = init;
    return push_recent_cell(tsc, vec);
@@ -2669,60 +2675,123 @@ static tr7_t mk_promise(tr7_scheme_t tsc, int flags, tr7_t expr, tr7_t env)
 */
 
 #define RECORD_COUNT_WIDTH    8
-#define typeid(t)             TR7_TO_INT(t)
-#define typelength(t)         (TR7_TO_INT(t) & ((1 << RECORD_COUNT_WIDTH) - 1))
-#define typeindex(t)          (TR7_TO_INT(t) >> RECORD_COUNT_WIDTH)
-#define mk_typeid(idx,len)    (((idx) << RECORD_COUNT_WIDTH) | (len))
-#define typeofid(id)          TR7_FROM_INT(id)
 
-#define cellrecordtype(c)     typeofid(TR7_HEAD_UVALUE(TR7_CELL_HEAD(c)))
-#define cellrecordlength(c)   ((int)(TR7_HEAD_UVALUE(TR7_CELL_HEAD(c)) & ((1 << RECORD_COUNT_WIDTH) - 1)))
-#define cellrecorditem(c,i)   (((tr7_record_t)(c))->items[i])
-#define recordtype(t)         cellrecordtype(TR7_TO_CELL(t))
-#define recordlength(t)       cellrecordlength(TR7_TO_CELL(t))
-#define recorditem(t,i)       cellrecorditem(TR7_TO_CELL(t),i)
+#define RECNUMS_COUNT(n)       ((int)((n) & ((1 << RECORD_COUNT_WIDTH) - 1)))
+#define RECNUMS_ID(n)          ((int)((n) >> RECORD_COUNT_WIDTH))
+#define MAKE_RECNUMS(id,count) ((tr7_uint_t)(((tr7_uint_t)(id) << RECORD_COUNT_WIDTH) | (tr7_uint_t)(count)))
 
-static tr7_t mk_record(tr7_scheme_t tsc, tr7_t type, tr7_t init)
+#define RECID_TO_RECNUMS(t)   TR7_TO_UINT(t)
+#define RECNUMS_TO_RECID(n)   TR7_FROM_UINT(n)
+
+#define RECORD_ITEM(t,i)        (TR7_TO_RECORD(t)->items[i])
+#define CELL_RECORD_COUNT(c)    RECNUMS_COUNT(TR7_RECORD_NUMBERS(TR7_CELL_TO_RECORD(c)))
+
+static tr7_record_t tr7_to_record_cond(tr7_t item)
 {
-   int i;
-   int len;
+   if (TR7_IS_CELL(item)) {
+      tr7_cell_t cell = TR7_TO_CELL(item);
+      if (TR7_CELL_IS_KIND(cell, TR7_HEAD_KIND_RECORD))
+         return TR7_CELL_TO_RECORD(cell);
+   }
+   return 0;
+}
 
-   len = typelength(type);
-   tr7_record_t rec = get_cells(tsc, 1 + len, 0);
+static tr7_record_t tr7_to_record_recnums_cond(tr7_t item, tr7_uint_t recnums)
+{
+   tr7_record_t rec = tr7_to_record_cond(item);
+   return (rec && TR7_RECORD_NUMBERS(rec) == recnums) ? rec : 0;
+}
+
+static tr7_record_t tr7_to_record_recid_cond(tr7_t item, tr7_t recid)
+{
+   return tr7_to_record_recnums_cond(item, RECID_TO_RECNUMS(recid));
+}
+
+static tr7_t mk_record_instance(tr7_scheme_t tsc, tr7_t recid, tr7_t init)
+{
+   tr7_uint_t recnums = RECID_TO_RECNUMS(recid);
+   int i, count = (int)RECNUMS_COUNT(recnums);
+   tr7_record_t rec = get_cells(tsc, 1 + count, 0);
    if (rec == NULL)
       return TR7_NIL;
 
    /* Record it as a record so that gc understands it. */
-   rec->head = TR7_MAKE_HEAD(typeid(type), TR7_HEAD_KIND_RECORD);
-   i = 0;
-   while (i < len) {
-      if (!TR7_IS_PAIR(init))
-         return TR7_NIL;
-      rec->items[i++] = TR7_CAR(init);
-      init = TR7_CDR(init);
-   }
+   rec->head = TR7_MAKE_HEAD(recnums, TR7_HEAD_KIND_RECORD);
+   for (i = 0 ; i < count && TR7_IS_PAIR(init) ; i++, init = TR7_CDR(init))
+      rec->items[i] = TR7_CAR(init);
+   if (i < count || !TR7_IS_NIL(init))
+      return TR7_NIL;
 
    return push_recent_cell(tsc, rec);
 }
 
 static const char *record_typename(tr7_scheme_t tsc, tr7_t value)
 {
-   tr7_pair_t it;
    if (TR7_IS_RECORD(value)) {
-      it = tr7_assq_pair(recordtype(value), tsc->types);
-      if (it != NULL)
-            return symname(TR7_CAR(it->cdr));
+      tr7_uint_t recnums = TR7_RECORD_NUMBERS(TR7_TO_RECORD(value));
+      tr7_t recid = RECNUMS_TO_RECID(recnums);
+      tr7_t it = tsc->types;
+      while (TR7_IS_VECTOR(it)) {
+         tr7_vector_t vec = TR7_TO_VECTOR(it);
+         if (recid == vec->items[0])
+            return symname(vec->items[2]);
+         it = vec->items[1];
+      }
    }
    return "?";
 }
 
+static tr7_t mk_record_type(tr7_scheme_t tsc, int count, tr7_t name, tr7_t fields)
+{
+   static int numrec = 0;
+   int id = ++numrec;
+   tr7_uint_t recnums = MAKE_RECNUMS(id,count);
+   tr7_t recid = RECNUMS_TO_RECID(recnums);
+   int idx;
+   tr7_vector_t vec = alloc_vector(tsc, count + 3);
+   if (vec != NULL) {
+      vec->items[0] = recid;
+      vec->items[1] = tsc->types;
+      vec->items[2] = name;
+      for (idx = 0 ; idx < count ; idx++)
+         if (!TR7_IS_PAIR(fields))
+            vec->items[3+idx] = TR7_FALSE;
+         else {
+            vec->items[3+idx] = TR7_CAR(fields);
+            fields = TR7_CDR(fields);
+         }
+      tsc->types = TR7_FROM_VECTOR(vec);
+   }
+   return recid;
+}
+
+static tr7_t mk_record_constructor(tr7_scheme_t tsc, tr7_t tid, tr7_t name)
+{
+   return mk_lambda(tsc, TR7_LIST2(tsc, name, TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPCON), tid, name)), tsc->envir);
+}
+
+static tr7_t mk_record_predicate(tr7_scheme_t tsc, tr7_t tid, tr7_t name)
+{
+   return mk_lambda(tsc, TR7_LIST2(tsc, name, TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPP), tid, name)), tsc->envir);
+}
+
+static tr7_t mk_record_accessor(tr7_scheme_t tsc, tr7_t tid, int idx, tr7_t name)
+{
+   return mk_lambda(tsc, TR7_LIST2(tsc, name, TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPACC), tid, TR7_FROM_INT(idx), name)), tsc->envir);
+}
+
+static tr7_t mk_record_modifier(tr7_scheme_t tsc, tr7_t tid, int idx, tr7_t name)
+{
+   return mk_lambda(tsc, TR7_LIST2(tsc, name, TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPMOD), tid, TR7_FROM_INT(idx), name)), tsc->envir);
+}
+
 /* implementation of (define-record-type ...) */
-static int mk_type(tr7_scheme_t tsc, tr7_t spec)
+static int define_record_type(tr7_scheme_t tsc, tr7_t spec)
 {
    int rc;
    int cnt;
    int field_count;   /* count of fields */
-   int idx, order;
+   int idx;
    int memo_recent_count;
    tr7_t tid;
    tr7_t iter;
@@ -2732,7 +2801,6 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
    tr7_t constr_flds; /* head of constructor fields */
    tr7_t pred_name;   /* name of the predicate */
    tr7_t field_descs; /* head of the field descritpions */
-   tr7_t type_record; /* the type record */
    tr7_t field_name;  /* name of a field */
    tr7_t access_name; /* accessor name */
    tr7_t modif_name;  /* modifier name */
@@ -2780,14 +2848,11 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
       goto end;
 
    /* create the constructor */
-   order = 1 + tr7_list_length(tsc->types);
-   tid = typeofid(mk_typeid(order, field_count));       /* tid is the type */
-   type_record = TR7_CONS3(tsc, tid, type_name, constr_flds); /* triplet (tid name fields...) */
-   tsc->types = tr7_cons(tsc, type_record, tsc->types);
+   tid = mk_record_type(tsc, field_count, type_name, constr_flds);
    tsc->recent_count = memo_recent_count;
-   new_slot_in_env(tsc, constr_name, mk_lambda(tsc, TR7_LIST2(tsc, constr_name, TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPCON), tid, constr_name)), tsc->envir));
+   new_slot_in_env(tsc, constr_name, mk_record_constructor(tsc, tid, constr_name));
    tsc->recent_count = memo_recent_count;
-   new_slot_in_env(tsc, pred_name, mk_lambda(tsc, TR7_LIST2(tsc, pred_name, TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPP), tid, pred_name)), tsc->envir));
+   new_slot_in_env(tsc, pred_name, mk_record_predicate(tsc, tid, pred_name));
    tsc->recent_count = memo_recent_count;
 
    /* iterate over fields */
@@ -2816,7 +2881,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
       if (!TR7_IS_SYMBOL(access_name))
          goto end;
 
-      new_slot_in_env(tsc, access_name, mk_lambda(tsc, TR7_LIST2(tsc, access_name, TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPACC), tid, TR7_FROM_INT(idx), access_name)), tsc->envir));
+      new_slot_in_env(tsc, access_name, mk_record_accessor(tsc, tid, idx, access_name));
       tsc->recent_count = memo_recent_count;
 
       /* optionaly creates the modifier */
@@ -2824,7 +2889,7 @@ static int mk_type(tr7_scheme_t tsc, tr7_t spec)
          modif_name = pairs[1]->car;
          if (!TR7_IS_SYMBOL(modif_name))
             goto end;
-         new_slot_in_env(tsc, modif_name, mk_lambda(tsc, TR7_LIST2(tsc, modif_name, TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPMOD), tid, TR7_FROM_INT(idx), modif_name)), tsc->envir));
+         new_slot_in_env(tsc, modif_name, mk_record_modifier(tsc, tid, idx, modif_name));
          tsc->recent_count = memo_recent_count;
       }
       idx++;
@@ -3684,7 +3749,7 @@ mark_cell:
       goto mark_cell_items;
 
    case TR7_HEAD_KIND_RECORD:
-      extend = cellrecordlength(c);
+      extend = CELL_RECORD_COUNT(c);
       goto mark_cell_items;
    }
 
@@ -7153,9 +7218,9 @@ static int op_define_syntax(tr7_scheme_t tsc, enum scheme_opcodes op)
 /*================= record type ====================*/
 
 /* implement 'define-record-type' */
-static int op_define_type(tr7_scheme_t tsc, enum scheme_opcodes op)
+static int op_define_record_type(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   if (!mk_type(tsc, tsc->args))
+   if (!define_record_type(tsc, tsc->args))
       return Error_0(tsc, "error type definition");
    return s_return_void(tsc);
 }
@@ -7163,52 +7228,53 @@ static int op_define_type(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement record-type predicate (OP_TYPP TYPE TARGET) */
 static int op_is_type(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t type = tsc->args;
-   tr7_t target = TR7_CDR(type);
-   type = TR7_CAR(type);
-   target = TR7_CAR(target);
-   return s_retbool(tsc, TR7_IS_RECORD(target) && TR7EQ(type, recordtype(target)));
+   tr7_t recid = TR7_CAR(tsc->args);
+   tr7_t target = TR7_CADR(tsc->args);
+   return s_retbool(tsc, !!tr7_to_record_recid_cond(target, recid));
 }
 
 /* implement record-type constructor (OP_TYPCON TYPE VALUES...) */
 static int op_type_constructor(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t values = tsc->args;
-   tr7_t type = TR7_CAR(values);
-   values = TR7_CDR(values);
-   if (typelength(type) == tr7_list_length(values))
-      return s_return_single(tsc, mk_record(tsc, type, values));
-   return Error_0(tsc, "error type constructor");
+   tr7_t recid = TR7_CAR(tsc->args);
+   tr7_t values = TR7_CDR(tsc->args);
+   tr7_t result = mk_record_instance(tsc, recid, values);
+   if (TR7_IS_NIL(result))
+      return Error_0(tsc, "error type constructor");
+   return s_return_single(tsc, result);
 }
 
 /* implement record-type accessor (OP_TYPACC TYPE INDEX TARGET) */
 static int op_type_accessor(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
+   tr7_record_t rec;
    tr7_t index, target = tsc->args;
-   tr7_t type = TR7_CAR(target);
+   tr7_t recid = TR7_CAR(target);
    target = TR7_CDR(target);
    index = TR7_CAR(target);
    target = TR7_CADR(target);
-   if (TR7_IS_RECORD(target) && TR7EQ(type, recordtype(target)))
-      return s_return_single(tsc, recorditem(target, TR7_TO_INT(index)));
-   return Error_0(tsc, "bad type");
+   rec = tr7_to_record_recid_cond(target, recid);
+   if (!rec)
+      return Error_0(tsc, "bad type");
+   return s_return_single(tsc, rec->items[TR7_TO_INT(index)]);
 }
 
 /* implement record-type modifier (OP_TYPMOD TYPE INDEX TARGET VALUE) */
 static int op_type_modifier(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
+   tr7_record_t rec;
    tr7_t index, target, value = tsc->args;
-   tr7_t type = TR7_CAR(value);
+   tr7_t recid = TR7_CAR(value);
    value = TR7_CDR(value);
    index = TR7_CAR(value);
    value = TR7_CDR(value);
    target = TR7_CAR(value);
    value = TR7_CADR(value);
-   if (TR7_IS_RECORD(target) && TR7EQ(type, recordtype(target))) {
-      recorditem(target, TR7_TO_INT(index)) = value;
-      return s_return_single(tsc, value);
-   }
-   return Error_0(tsc, "bad type");
+   rec = tr7_to_record_recid_cond(target, recid);
+   if (!rec)
+      return Error_0(tsc, "bad type");
+   rec->items[TR7_TO_INT(index)] = value;
+   return s_return_single(tsc, value);
 }
 
 /* ========== equivalence operations ========== */
@@ -11515,7 +11581,7 @@ int main(int argc, char **argv)
 
    _SYNTAX_(op_define_syntax, "define-syntax", 0, 0, 0, DEFSYN)
 
-   _SYNTAX_(op_define_type, "define-record-type", 0, 0, 0, TYPDEF)
+   _SYNTAX_(op_define_record_type, "define-record-type", 0, 0, 0, TYPDEF)
    ___OPER_(op_is_type, 0, 0, 0, 0, TYPP)
    ___OPER_(op_type_constructor, 0, 0, 0, 0, TYPCON)
    ___OPER_(op_type_accessor, 0, 0, 0, 0, TYPACC)

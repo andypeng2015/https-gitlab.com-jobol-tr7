@@ -915,8 +915,12 @@ struct tr7_record {
    tr7_head_t head;
    tr7_t items[];
 };
+#define TR7_RECORD_NUMBERS(r)  TR7_HEAD_UVALUE((r)->head)
+#define TR7_CELL_IS_RECORD(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_RECORD)
+#define TR7_CELL_TO_RECORD(c)  ((tr7_record_t)(c))
 #define TR7_IS_RECORD(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_RECORD)
 #define TR7_TO_RECORD(t)       ((tr7_record_t)TR7_TO_CELL(t))
+#define TR7_FROM_RECORD(r)     TR7_FROM_CELL(r)
 /*
 **************************************************************************
 *
