@@ -23,19 +23,15 @@ LDFLAGS = -shared
 SYS_LIBS= -ldl -lm
 PLATFORM_FEATURES= 
 
-# Cygwin
-#PLATFORM_FEATURES = -DUSE_STRLWR=0
-
 # MinGW/MSYS
 #SOsuf=dll
-#PLATFORM_FEATURES = -DUSE_STRLWR=0
 
 # Mac OS X
 #LD = gcc
 #LDFLAGS = --dynamiclib
 #DEBUG=-g -Wno-char-subscripts -O
 #SYS_LIBS= -ldl
-#PLATFORM_FEATURES= -DUSE_STRLWR=1 -D__APPLE__=1 -DOSX=1
+#PLATFORM_FEATURES= -D__APPLE__=1 -DOSX=1
 
 
 # Solaris

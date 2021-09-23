@@ -16,20 +16,12 @@
 
 #ifndef _MSC_VER
 #  define USE_STRCASECMP 1
-#  ifndef USE_STRLWR
-#    define USE_STRLWR 1
-#  endif
 #else
 #  define USE_STRCASECMP 0
-#  define USE_STRLWR 0
 #endif
 
 #ifndef USE_STRCASECMP          /* stricmp for Unix */
 #define USE_STRCASECMP 0
-#endif
-
-#ifndef USE_STRLWR
-#define USE_STRLWR 1
 #endif
 
 #if USE_NO_FEATURES
@@ -675,18 +667,6 @@ static int stricmp(const char *s1, const char *s2)
    }
 }
 #endif                          /* __APPLE__ */
-
-#if USE_STRLWR
-static char *strlwr(char *s)
-{
-   char *p = s;
-   while (*s) {
-      *s = tolower(*s);
-      s++;
-   }
-   return p;
-}
-#endif
 
 static const char *fold(char low[STRBUFFSIZE], const char *p)
 {
