@@ -321,7 +321,6 @@ struct tr7_scheme {
    int retcode;
 
    struct tr7_pair _sink;
-   tr7_t sink;               /* when mem. alloc. fails */
    tr7_t global_env;         /* tr7_t to global environment */
    tr7_t c_nest;             /* stack for nested calls from C */
    tr7_t types;              /* the recorded types */
@@ -11076,7 +11075,6 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->segment_count = 0;
    tsc->_sink.car = TR7_NIL;
    tsc->_sink.cdr = TR7_NIL;
-   tsc->sink = TR7_FROM_PAIR(&tsc->_sink);
    tsc->free_cells = 0;
    tsc->no_memory = 0;
 #if STRESS_GC_RESILIENCE
@@ -11295,16 +11293,19 @@ void scheme_register_foreign_func_list(tr7_scheme_t tsc, scheme_registerable * l
 void save_from_C_call(tr7_scheme_t tsc)
 {
    int n;
-   tr7_t saved_data;
    tr7_t recents;
+   tr7_vector_t vec;
 
-   recents = TR7_CAR(tsc->sink);
-   n = min(tsc->recent_count, NRECENTS);
+   recents = tsc->_sink.car;
+   n = tsc->recent_count < NRECENTS ? tsc->recent_count : NRECENTS;
    while (n)
-      recents = tr7_cons(tsc, tsc->recents[--n], recent);
-   saved_data = tr7_cons(tsc, recents, tr7_cons(tsc, tsc->envir, tsc->dump));
-   /* Push */
-   tsc->c_nest = tr7_cons(tsc, saved_data, tsc->c_nest);
+      recents = tr7_cons(tsc, tsc->recents[--n], recents);
+   vec = alloc_vector(tsc, 5);
+   vec->items[1] = tsc->dump;
+   vec->items[2] = tsc->envir;
+   vec->items[3] =recents;
+   vec->items[0] = tsc->c_nest;
+   tsc->c_nest = TR7_FROM_VECTOR(vec);
    /* Truncate the dump stack so TS will return here when done, not
       directly resume pre-C-call operations. */
    tsc->dump = TR7_NIL;
@@ -11312,16 +11313,15 @@ void save_from_C_call(tr7_scheme_t tsc)
 
 void restore_from_C_call(tr7_scheme_t tsc)
 {
-   tr7_t recents = TR7_CAAR(tsc->nest);
+   tr7_vector_t vec = TR7_TO_VECTOR(tsc->c_nest);
+   tsc->dump = vec->items[1];
+   tsc->envir = vec->items[2];
+   tr7_t recents= vec->items[3];
    while (!TR7_IS_NIL(recents)) {
       push_recent_alloc(tsc, TR7_CAR(recents));
       recents = TR7_CDR(recents);
    }
-   TR7_CAR(tsc->sink) = TR7_CAAR(tsc->c_nest);
-   tsc->envir = cadar(tsc->c_nest);
-   tsc->dump = TR7_CDR(cdar(tsc->c_nest));
-   /* Pop */
-   tsc->c_nest = TR7_CDR(tsc->c_nest);
+   tsc->c_nest = vec->items[0];
 }
 
 /* "func" and "args" are assumed to be already eval'ed. */
