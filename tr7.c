@@ -2502,12 +2502,23 @@ static void bind_letitem(tr7_scheme_t tsc, tr7_t def, tr7_t value)
 *
 */
 
-tr7_t mk_foreign_func(tr7_scheme_t tsc, foreign_func f)
+tr7_t mk_C_func(tr7_scheme_t tsc, tr7_C_func_t f)
 {
    tr7_ff_t x = GET_CELLS(tsc, x, 0);
 
-   x->head = TR7_HEAD_KIND_FOREIGN;
-   x->ff = f;
+   x->head = TR7_FF_HEAD_CLS0;
+   x->func.cls0 = f;
+   x->closure = 0;
+   return push_recent_cell(tsc, x);
+}
+
+tr7_t mk_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *cls)
+{
+   tr7_ff_t x = GET_CELLS(tsc, x, 0);
+
+   x->head = TR7_FF_HEAD_CLS1;
+   x->func.cls1 = f;
+   x->closure = cls;
    return push_recent_cell(tsc, x);
 }
 
@@ -5958,9 +5969,13 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
 
    /* FOREIGN FUNCTION ? */
    if (TR7_IS_FF(oper)) {
+      tr7_ff_t ff = TR7_TO_FF(oper);
       /* Keep nested calls from GC'ing the arglist */
       push_recent_alloc(tsc, args);
-      x = TR7_TO_FF(oper)->ff(tsc, args);
+      if (ff->head == TR7_FF_HEAD_CLS0)
+         x = ff->func.cls0(tsc, args);
+      else
+         x = ff->func.cls1(tsc, args, ff->closure);
       return s_return_single(tsc, x);
    }
 
@@ -11278,16 +11293,22 @@ void scheme_define(tr7_scheme_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
 }
 
 #if !STANDALONE
-void scheme_register_foreign_func(tr7_scheme_t tsc, scheme_registerable * sr)
+
+void tr7_register_C_func(tr7_scheme_t tsc, const char *name, tr7_C_func_t f)
 {
-   scheme_define(tsc, tsc->global_env, get_symbol(tsc, sr->name, 1), mk_foreign_func(tsc, sr->f));
+   scheme_define(tsc, tsc->global_env, get_symbol(tsc, name, 1), mk_C_func(tsc, f));
 }
 
-void scheme_register_foreign_func_list(tr7_scheme_t tsc, scheme_registerable * list, int count)
+void tr7_register_C_func_cls(tr7_scheme_t tsc, const char *name, tr7_C_func_cls_t f, void *cls)
+{
+   scheme_define(tsc, tsc->global_env, get_symbol(tsc, name, 1), mk_C_func_cls(tsc, f, cls));
+}
+
+void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, int count)
 {
    int i;
    for (i = 0; i < count; i++)
-      scheme_register_foreign_func(tsc, &list[i]);
+      tr7_register_C_func(tsc, list[i].name, list[i].func);
 }
 
 void save_from_C_call(tr7_scheme_t tsc)

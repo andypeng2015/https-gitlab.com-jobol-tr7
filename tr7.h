@@ -439,7 +439,16 @@ struct tr7_config
 };
 
 typedef struct tr7_scheme *tr7_scheme_t;
-typedef tr7_t(*foreign_func) (tr7_scheme_t , tr7_t);
+
+typedef tr7_t (*tr7_C_func_t)(tr7_scheme_t , tr7_t);
+typedef tr7_t (*tr7_C_func_cls_t)(tr7_scheme_t , tr7_t, void*);
+
+typedef struct {
+   const char *name;
+   tr7_C_func_t func;
+} *tr7_C_func_list_t;
+
+
 
 TR7_EXPORT void         tr7_config_init_default(tr7_config_t *config);
 TR7_EXPORT tr7_scheme_t tr7_scheme_create(tr7_config_t *config);
@@ -474,7 +483,8 @@ extern tr7_t mk_string(tr7_scheme_t tsc, const char *str);
 extern tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len);
 extern tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill);
 extern tr7_t mk_character(int c);
-extern tr7_t mk_foreign_func(tr7_scheme_t tsc, foreign_func f);
+extern tr7_t mk_C_func(tr7_scheme_t tsc, tr7_C_func_t f);
+extern tr7_t mk_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *cls);
 
 extern int putstr(tr7_scheme_t tsc, const char *s);
 
@@ -497,14 +507,12 @@ extern int tr7_is_proc(tr7_t t);
 
 
 
+void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, int n);
+void tr7_register_C_func(tr7_scheme_t tsc, const char *name, tr7_C_func_t f);
+void tr7_register_C_func_cls(tr7_scheme_t tsc, const char *name, tr7_C_func_cls_t f, void *cls);
 
 
-typedef struct scheme_registerable {
-   foreign_func f;
-   const char *name;
-} scheme_registerable;
 
-void scheme_register_foreign_func_list(tr7_scheme_t tsc, scheme_registerable * list, int n);
 
 int is_number(tr7_t p);
 long ivalue(tr7_t p);
@@ -717,10 +725,16 @@ typedef struct tr7_ff *tr7_ff_t;
 
 struct tr7_ff {
    tr7_head_t head;
-   foreign_func ff;
+   union {
+      tr7_C_func_t     cls0;
+      tr7_C_func_cls_t cls1;
+   } func;
+   void *closure;
 };
-#define TR7_IS_FF(t)    TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_FOREIGN)
-#define TR7_TO_FF(t)    ((tr7_ff_t)TR7_TO_CELL(t))
+#define TR7_IS_FF(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_FOREIGN)
+#define TR7_TO_FF(t)       ((tr7_ff_t)TR7_TO_CELL(t))
+#define TR7_FF_HEAD_CLS0   TR7_MAKE_HEAD(0,TR7_HEAD_KIND_FOREIGN)
+#define TR7_FF_HEAD_CLS1   TR7_MAKE_HEAD(1,TR7_HEAD_KIND_FOREIGN)
 /*
 **************************************************************************
 *
