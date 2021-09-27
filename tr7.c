@@ -285,7 +285,7 @@ struct tr7_scheme {
 /* We use 4 registers. */
    tr7_t args;               /* register for arguments of function */
    tr7_t envir;              /* stack register for current environment */
-   tr7_t oper;               /* operator for current exec */
+   tr7_t oper;               /* temporary operation when returning EXEC */
    tr7_t dump;               /* stack register for next evaluation */
    int op;                   /* the operation */
    int isvalues;             /* is set for values? */
@@ -293,6 +293,7 @@ struct tr7_scheme {
 #if OPTIMIZE_NO_CALLCC
    tr7_t savestack;          /* saved stack */
 #endif
+   tr7_t params;             /* head of parameters a-list */
 
 /* hot items */
    tr7_t oblist;             /* tr7_t to symbol table */
@@ -3738,6 +3739,7 @@ mark_cell:
    case TR7_HEAD_KIND_CASE_LAMBDA:
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
+   case TR7_HEAD_KIND_PARAMSAVE:
       extend = 2;
       goto mark_cell_items;
 
@@ -3866,6 +3868,7 @@ static void gc(tr7_scheme_t tsc)
    mark(tsc, tsc->oper);
    mark(tsc, tsc->dump);
    mark(tsc, tsc->value);
+   mark(tsc, tsc->params);
    mark(tsc, tsc->features);
    mark(tsc, tsc->inport);
    mark(tsc, tsc->outport);
@@ -5585,6 +5588,7 @@ static int s_return(tr7_scheme_t tsc)
    tr7_t d;
    tr7_stack_t s;
    tr7_dynawind_t dw;
+   tr7_paramsave_t ps;
 
    d = tsc->dump;
    while(!TR7_IS_NIL(d)) {
@@ -5612,13 +5616,19 @@ static int s_return(tr7_scheme_t tsc)
          tsc->dump = dw->dump;
          return Cycle_Return;
 
+      case TR7_HEAD_KIND_PARAMSAVE:
+         ps = TR7_CELL_TO_PARAMSAVE(x);
+         tsc->params = ps->params;
+         d = ps->dump;
+         break;
+
       default:
          /* skip guards */
          d = TR7_CELL_TO_DUMPABLE(x)->dump;
          break;
-
       }
    }
+   tsc->dump = TR7_NIL;
    return Cycle_Exit;
 }
 
@@ -5732,14 +5742,20 @@ static tr7_guard_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
    /* skip stack until guard */
    while (!TR7_IS_NIL(dump)) {
       x = TR7_TO_CELL(dump);
-      if (TR7_CELL_IS_STACK(x))
-         dump = TR7_CELL_TO_STACK(x)->dump;
-      else {
+      switch(TR7_CELL_KIND(x)) {
+      case TR7_HEAD_KIND_GUARD:
          g = TR7_CELL_TO_GUARD(x);
          if (!TR7_IS_NIL(g->expr))
             return g;
          /* re-guard */
          dump = g->env;
+         break;
+      case TR7_HEAD_KIND_PARAMSAVE:
+         tsc->params = TR7_CELL_TO_PARAMSAVE(x)->params;
+         /*@fallthrough@*/
+      default:
+         dump = TR7_CELL_TO_STACK(x)->dump;
+         break;
       }
    }
    return NULL;
@@ -5836,6 +5852,33 @@ static tr7_t dynawind_compute_actions(tr7_scheme_t tsc, tr7_t from_dump, tr7_t t
       afters = tmp;
    }
    return result;
+}
+
+/* ========== Evaluation Cycle: saving parameters ========== */
+
+static void parameters_save(tr7_scheme_t tsc)
+{
+   tr7_paramsave_t ps = GET_CELLS(tsc, ps, 0);
+
+   ps->head = TR7_HEAD_KIND_PARAMSAVE;
+   ps->dump = tsc->dump;
+   ps->params = tsc->params;
+   tsc->dump = TR7_FROM_PARAMSAVE(ps);
+}
+
+static tr7_t parameter_get(tr7_scheme_t tsc, tr7_t param)
+{
+   tr7_pair_t latest = tr7_assq_pair(param, tsc->params);
+   return latest ? latest->cdr : TR7_TO_PARAMETER(param)->value;
+}
+
+static void parameter_set(tr7_scheme_t tsc, tr7_t param, tr7_t value)
+{
+   tr7_pair_t latest = tr7_assq_pair(param, tsc->params);
+   if (latest)
+      latest->cdr = value;
+   else
+      TR7_TO_PARAMETER(param)->value = value;
 }
 
 /* ========== Evaluation Cycle: handling errors ========== */
@@ -5988,13 +6031,13 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
    if (TR7_IS_PARAMETER(oper)) {
       x = args;
       if (TR7_IS_NIL(x))
-         return s_return_single(tsc, TR7_TO_PARAMETER(oper)->value);
+         return s_return_single(tsc, parameter_get(tsc, oper));
       if (!TR7_IS_PAIR(x) || !TR7_IS_NIL(TR7_CDR(x)))
          return Error_0(tsc, "wrong parameter argument");
       zz = TR7_TO_PARAMETER(oper)->converter;
       if (TR7_IS_NIL(zz)) {
          x = TR7_CAR(x);
-         TR7_TO_PARAMETER(oper)->value = x;
+         parameter_set(tsc, oper, x);
          return s_return_single(tsc, x);
       }
       s_save(tsc, OP_PARAMCVT, oper);
@@ -6774,14 +6817,15 @@ static int op_mkparam(tr7_scheme_t tsc, enum scheme_opcodes op)
    args = tsc->args;
    ini = TR7_CAR(args); /* initial value 'z */
    args = TR7_CDR(args);
+   param = mk_parameter(tsc, TR7_NIL, TR7_NIL);
    if (TR7_IS_NIL(args)) {
       /* no converter, fast path */
-      param = mk_parameter(tsc, ini, TR7_NIL);
+      TR7_TO_PARAMETER(param)->value = ini;
       return s_return_single(tsc, param);
    }
    /* with converter */
    cvt = TR7_CAR(args);
-   param = mk_parameter(tsc, TR7_NIL, cvt);
+   TR7_TO_PARAMETER(param)->converter = cvt;
    s_save(tsc, OP_MKPARAMCVT, param);
    return s_exec_1(tsc, cvt, ini);
 }
@@ -6794,65 +6838,60 @@ static int op_mkparamcvt(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int op_paramcvt(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   TR7_TO_PARAMETER(tsc->args)->value = tsc->value;
+   parameter_set(tsc, tsc->args, tsc->value);
    return s_return(tsc);
+}
+
+static int do_param(tr7_scheme_t tsc, tr7_t list_params)
+{
+   tr7_t param, value, head, next;
+
+   head = TR7_CAR(list_params);
+   if (!TR7_IS_PAIR(head))
+      return Error_0(tsc, "parameterize expect list");
+   param = TR7_CAR(head);
+   value = TR7_CDR(head);
+   if (!TR7_IS_PAIR(value) || !TR7_IS_NIL(TR7_CDR(value)))
+      return Error_0(tsc, "wrong parameterize value setting");
+
+   next = TR7_CDR(list_params);
+   if (TR7_IS_PAIR(next))
+      s_save(tsc, OP_PARAM1, next);
+
+   s_save(tsc, OP_PARAM2, head);
+   return s_reckon(tsc, param);
 }
 
 /* implement 'parameterize' */
 static int op_param0(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t parval, par;
-   tr7_t expr = tsc->args;
-   tr7_t params = TR7_CAR(expr); /* list of params */
+   tr7_t args = tsc->args;
+   tr7_t params = TR7_CAR(args); /* list of params */
+   tr7_t body = TR7_CDR(args);
 
-   if (TR7_IS_NIL(params))
-      return Error_0(tsc, "parameterize expect parameter");
+   if (!TR7_IS_PAIR(params))
+      return Error_0(tsc, "parameterize expects parameter list");
 
-   /* get and check first parval pair */
-   parval = TR7_CAR(params);
-   if (!TR7_IS_PAIR(parval))
-      return Error_0(tsc, "parameterize expect list");
-   par = TR7_CAR(parval);
-   parval = TR7_CDR(parval);
-   if (!TR7_IS_PAIR(parval))
-      return Error_0(tsc, "parametrerize expect value");
-   if (!TR7_IS_NIL(TR7_CDR(parval)))
-      return Error_0(tsc, "parametrerize extra argument");
+   if (!TR7_IS_PAIR(body))
+      return Error_0(tsc, "parameterize expects actions");
 
-   s_save(tsc, OP_PARAM1, expr);
-   return s_reckon(tsc, par);
+   /* okay save parameters and prepare body */
+   parameters_save(tsc);
+   s_save(tsc, OP_BEGIN, body);
+
+   return do_param(tsc, params);
 }
 
 static int op_param1(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t parval, par, undo, expr, body, params;
-
-   /* get the parameter */
-   par = tsc->value;
-   if (!TR7_IS_PARAMETER(par))
-      return Error_0(tsc, "parametrerize expects parameter");
-
-   /* record value of the parameter */
-   undo = tr7_cons(tsc, par, TR7_TO_PARAMETER(par)->value);
-   s_save(tsc, OP_PARAM2, undo);
-
-   /* insert setting of value in zz */
-   expr = tsc->args;
-   body = TR7_CDR(expr); /* body */
-   params = TR7_CAR(expr); /* list of params */
-   parval = TR7_CAR(params);
-   params = TR7_CDR(params);
-   if(!TR7_IS_NIL(params))
-      body = TR7_LIST1(tsc, TR7_CONS3(tsc, TR7_FROM_SYNTAX(OP_PARAM0), params, body));
-   s_save(tsc, OP_BEGIN, body);
-   return s_reckon(tsc, parval);
+   return do_param(tsc, tsc->args);
 }
 
 static int op_param2(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t pair = tsc->args;
-   TR7_TO_PARAMETER(TR7_CAR(pair))->value = TR7_CDR(pair);
-   return s_return(tsc);
+   tr7_t param = tsc->value;
+   tsc->params = tr7_cons(tsc, tr7_cons(tsc, param, TR7_NIL), tsc->params);
+   return do_e0args(tsc, param, tsc->args);
 }
 
 /* ========== do operation ========== */
@@ -11112,6 +11151,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->loadflags = 0;
    tsc->global_env = TR7_NIL;
    tsc->libraries = TR7_NIL;
+   tsc->params = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
@@ -11330,7 +11370,8 @@ void save_from_C_call(tr7_scheme_t tsc)
    vec = alloc_vector(tsc, 5);
    vec->items[1] = tsc->dump;
    vec->items[2] = tsc->envir;
-   vec->items[3] =recents;
+   vec->items[3] = tsc->params;
+   vec->items[4] = recents;
    vec->items[0] = tsc->c_nest;
    tsc->c_nest = TR7_FROM_VECTOR(vec);
    /* Truncate the dump stack so TS will return here when done, not
@@ -11343,7 +11384,8 @@ void restore_from_C_call(tr7_scheme_t tsc)
    tr7_vector_t vec = TR7_TO_VECTOR(tsc->c_nest);
    tsc->dump = vec->items[1];
    tsc->envir = vec->items[2];
-   tr7_t recents= vec->items[3];
+   tsc->params = vec->items[3];
+   tr7_t recents = vec->items[4];
    while (!TR7_IS_NIL(recents)) {
       push_recent_alloc(tsc, TR7_CAR(recents));
       recents = TR7_CDR(recents);

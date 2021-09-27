@@ -4,9 +4,8 @@ TODO LIST (higher on top)
 - make cond-expand asynchronous
 - repair import/export of variables (broken: a copy is exported not the value)
 - implement 'include-library-declarations'
-- improve predefined symbols integration
-- implement dynamic-wind
-- provide import (scheme ...)
+- try improve stack management: a single stack item with dump link + arg with
+  specific operations (op in head) for env, param, guard, dynawind, ...
 
 - implement string intraline spaces escape
 - fix errors in strings (ex: "\x4TT" or "<nl><eof>)

@@ -6,7 +6,7 @@ CC = gcc -fpic
 PFLAGS = -std=c99 -flto -fno-asynchronous-unwind-tables -ffunction-sections -Wl,--gc-sections
 WFLAGS = -Wall -Wextra -Wno-switch -Wno-unused-parameter
 #DEBUG = $(PFLAGS) $(WFLAGS) -g -pg --profile
-DEBUG = $(PFLAGS) $(WFLAGS) -fomit-frame-pointer -g -O3  #    -Wno-unused-function
+DEBUG = $(PFLAGS) $(WFLAGS) -fomit-frame-pointer -g -O0  #    -Wno-unused-function
 Osuf=o
 SOsuf=so
 LIBsuf=a

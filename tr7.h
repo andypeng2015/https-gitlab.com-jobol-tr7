@@ -610,22 +610,23 @@ typedef intptr_t tr7_head_t;
 #define TR7_HEAD_KIND_CASE_LAMBDA   11
 #define TR7_HEAD_KIND_PROMISE       12
 #define TR7_HEAD_KIND_PARAMETER     13
+#define TR7_HEAD_KIND_PARAMSAVE     14
 
    /* size 4 */
-#define TR7_HEAD_KIND_GUARD         14
-#define TR7_HEAD_KIND_STACK         15
+#define TR7_HEAD_KIND_GUARD         15
+#define TR7_HEAD_KIND_STACK         16
 
    /* size 5 */
-#define TR7_HEAD_KIND_TRANSFORM     16
+#define TR7_HEAD_KIND_TRANSFORM     17
 
    /* size 6 */
-#define TR7_HEAD_KIND_DYNAWIND      17
+#define TR7_HEAD_KIND_DYNAWIND      18
 
    /* size ... */
-#define TR7_HEAD_KIND_ENVIRONMENT   18
-#define TR7_HEAD_KIND_RECORD        19
-#define TR7_HEAD_KIND_VECTOR        20
-#define TR7_HEAD_KIND_BIGINT        21  /* reserved */
+#define TR7_HEAD_KIND_ENVIRONMENT   19
+#define TR7_HEAD_KIND_RECORD        20
+#define TR7_HEAD_KIND_VECTOR        21
+#define TR7_HEAD_KIND_BIGINT        22  /* reserved */
 
 
 /*
@@ -890,6 +891,23 @@ struct tr7_dynawind {
 #define TR7_IS_DYNAWIND(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_DYNAWIND)
 #define TR7_TO_DYNAWIND(t)       ((tr7_dynawind_t)TR7_TO_CELL(t))
 #define TR7_FROM_DYNAWIND(dw)    TR7_FROM_CELL(dw)
+/*
+**************************************************************************
+*
+* Definition of parameter saving items
+*/
+typedef struct tr7_paramsave *tr7_paramsave_t;
+
+struct tr7_paramsave {
+   tr7_head_t head;
+   tr7_t dump;
+   tr7_t params;
+};
+#define TR7_CELL_IS_PARAMSAVE(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_PARAMSAVE)
+#define TR7_CELL_TO_PARAMSAVE(c)  ((tr7_paramsave_t)(c))
+#define TR7_IS_PARAMSAVE(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_PARAMSAVE)
+#define TR7_TO_PARAMSAVE(t)       TR7_CELL_TO_PARAMSAVE(TR7_TO_CELL(t))
+#define TR7_FROM_PARAMSAVE(s)     TR7_FROM_CELL(s)
 /*
 **************************************************************************
 *
