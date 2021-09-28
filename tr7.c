@@ -3772,13 +3772,9 @@ mark_cell_items:
       goto mark_next;
    setmarked(tsc, ((tr7_cell_t) c) + 1, extend);
    exmark = extend;
-   if (exmark > TR7_MAX_HEAD_MARKIDX + 1) {
-      /* too much items, be recursive */
-      do {
-         mark(tsc, ((tr7_vector_t)c)->items[--exmark]);
-      } while (exmark);
-      goto mark_next;
-   }
+   /* be partially recursive if too much items */
+   while (exmark > TR7_MAX_HEAD_MARKIDX + 1)
+      mark(tsc, ((tr7_vector_t)c)->items[--exmark]);
 
    /* backtrack algo E */
    exmark--;
