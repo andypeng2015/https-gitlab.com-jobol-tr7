@@ -6103,6 +6103,7 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
    tr7_t value, head;
 #if USE_TRACING
    if (tsc->tracing) {
+      tsc->print_flag = 1;
       putstr(tsc, "\nEval: ");
       print_item(tsc, expr);
    }
@@ -6117,8 +6118,7 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
    }
    /* pair */
    head = TR7_CAR(expr);
-   if (TR7_IS_SYMBOL(head) && environment_get(tsc->envir, head, &value)) {
-#if ASSUME_TAIL_CALL_OPT
+   if (TR7_IS_SYMBOL(head)) {
 #if USE_TRACING
       if (tsc->tracing) {
          putstr(tsc, "\nEval: ");
@@ -6127,6 +6127,15 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
          print_item(tsc, value);
       }
 #endif
+      if (!environment_get(tsc->envir, head, &value))
+         return Error_1(tsc, "eval: unbound variable:", head);
+#if USE_TRACING
+      if (tsc->tracing) {
+         putstr(tsc, "\nReturns: ");
+         print_item(tsc, value);
+      }
+#endif
+#if ASSUME_TAIL_CALL_OPT
       return do_e0args(tsc, value, expr);
 #else
       tsc->value = value;
