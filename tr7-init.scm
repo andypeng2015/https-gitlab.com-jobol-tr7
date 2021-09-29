@@ -2,19 +2,6 @@
 (tr7-gc-verbose #t)
 ;(tr7-tracing 0)
 
-;;=============================== new for tr7 ============================================
-;;;; section 6.11
-
-(define-record-type error-object
-   (make-error-object message irritants)
-   error-object?
-   (message error-object-message)
-   (irritants error-object-irritants))
-
-; new error definition TODO
-(define (new-error message . irritants)
-   (raise (make-error-object message irritants)))
-
 ;;=============================== old for tr7 ============================================
 
 ;;;;; I/O

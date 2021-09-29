@@ -294,6 +294,7 @@ struct tr7_scheme {
    tr7_t savestack;          /* saved stack */
 #endif
    tr7_t params;             /* head of parameters a-list */
+   tr7_t errorid;            /* type id of the error */
 
 /* hot items */
    tr7_t oblist;             /* tr7_t to symbol table */
@@ -2686,10 +2687,13 @@ static tr7_t mk_promise(tr7_scheme_t tsc, int flags, tr7_t expr, tr7_t env)
 */
 
 #define RECORD_COUNT_WIDTH    8
+#define RECORD_COUNT_MASK     ((1 << RECORD_COUNT_WIDTH) - 1)
+#define RECORD_ID_SHIFT       (RECORD_COUNT_WIDTH)
 
-#define RECNUMS_COUNT(n)       ((int)((n) & ((1 << RECORD_COUNT_WIDTH) - 1)))
-#define RECNUMS_ID(n)          ((int)((n) >> RECORD_COUNT_WIDTH))
-#define MAKE_RECNUMS(id,count) ((tr7_uint_t)(((tr7_uint_t)(id) << RECORD_COUNT_WIDTH) | (tr7_uint_t)(count)))
+#define RECNUMS_COUNT(n)       ((int)((n) & RECORD_COUNT_MASK))
+#define RECNUMS_FLAGS(n)       ((int)(((n) >> RECORD_FLAGS_SHIFT) & RECORD_FLAGS_MASK))
+#define RECNUMS_ID(n)          ((int)((n) >> RECORD_ID_SHIFT))
+#define MAKE_RECNUMS(id,count) ((tr7_uint_t)((tr7_uint_t)(id) << RECORD_ID_SHIFT) | (tr7_uint_t)(count))
 
 #define RECID_TO_RECNUMS(t)   TR7_TO_UINT(t)
 #define RECNUMS_TO_RECID(n)   TR7_FROM_UINT(n)
@@ -5883,10 +5887,43 @@ static void parameter_set(tr7_scheme_t tsc, tr7_t param, tr7_t value)
 
 /* ========== Evaluation Cycle: handling errors ========== */
 
+static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable);
+
+/* test if item is an error */
+int tr7_is_error(tr7_scheme_t tsc, tr7_t item)
+{
+   return !!tr7_to_record_recid_cond(item, tsc->errorid);
+}
+
+/* helper for accessing error-object items */
+static tr7_t error_item(tr7_scheme_t tsc, tr7_t errobj, int index)
+{
+   tr7_record_t rec = tr7_to_record_recid_cond(errobj, tsc->errorid);
+   return rec->items[index];
+}
+
+/* access error message */
+tr7_t tr7_error_message(tr7_scheme_t tsc, tr7_t errobj)
+{
+   return error_item(tsc, errobj, 0);
+}
+
+/* access error irritants */
+tr7_t tr7_error_irritants(tr7_scheme_t tsc, tr7_t errobj)
+{
+   return error_item(tsc, errobj, 1);
+}
+
+/* create an instance of error */
+static tr7_t mk_error_instance(tr7_scheme_t tsc, tr7_t msg, tr7_t irritants)
+{
+   return mk_record_instance(tsc, tsc->errorid, TR7_LIST2(tsc, msg, irritants));
+}
+
 static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
 {
    const char *str = s;
-   tr7_t x, t;
+   tr7_t x, t, e;
 
 #if SHOW_ERROR_LINE
    char sbuf[STRBUFFSIZE];
@@ -5915,12 +5952,8 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
    }
 #endif
 
-   x = TR7_NIL;
-   if (!TR7_IS_NIL(a))
-      x = tr7_cons(tsc, a, x);
-   tsc->args = tr7_cons(tsc, t, x);
-   tsc->op = (int) OP_ERROR;
-   return Cycle_Error;
+   e = mk_error_instance(tsc, t, a);
+   return do_raise(tsc, e, 0);
 }
 
 static int Error_0(tr7_scheme_t tsc, const char *s)
@@ -6984,10 +7017,32 @@ static int op_guard(tr7_scheme_t tsc, enum scheme_opcodes op)
       tr7_t body = TR7_CDR(expr);
       if (TR7_IS_PAIR(guard) && TR7_IS_SYMBOL(TR7_CAR(guard)) && TR7_IS_PAIR(body)) {
          s_guard(tsc, guard, 0);
-         return s_reckon(tsc, TR7_CAR(body));
+         return do_begin(tsc, body);
       }
    }
    return Error_1(tsc, "invalid guard:", expr);
+}
+
+static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable);
+
+static int do_guard_cond(tr7_scheme_t tsc, tr7_t clauses)
+{
+   if (TR7_IS_PAIR(clauses)) {
+      tr7_t cl = TR7_CAR(clauses);
+      if (TR7_IS_PAIR(cl)) {
+         s_save(tsc, OP_GUARD_COND, clauses);
+         return s_reckon(tsc, TR7_CAR(cl));
+      }
+   }
+   return do_raise(tsc, TR7_FALSE, 1); /* TODO: FALSE? tsc->value */
+}
+
+static int op_guard_cond(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t clauses = tsc->args;
+   if (is_as_false(tsc->value))
+      return do_guard_cond(tsc, TR7_CDR(clauses));
+   return do_begin_or_feed_to(tsc, TR7_CDAR(clauses));
 }
 
 static int op_with_exception_handler(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -7006,25 +7061,46 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
 
    tr7_guard_t guard = s_get_guard(tsc, tsc->dump);
    if (guard == NULL) {
-      /* return Error_1(tsc, "unguarded raise:", tsc->value); */
+      tr7_t port = tsc->outport;
+      tr7_record_t err = tr7_to_record_recid_cond(errobj, tsc->errorid);
+      tsc->outport = tsc->errport;
+      if (err != NULL) {
+         putstr(tsc, "Error: ");
+         tsc->print_flag = 0;
+         print_item(tsc, err->items[0]);
+         if (!TR7_IS_NIL(err->items[1])) {
+            putstr(tsc, " ");
+            tsc->print_flag = 1;
+            print_item(tsc, err->items[1]);
+         }
+      }
+      else {
+         putstr(tsc, "Exception: ");
+         tsc->print_flag = 1;
+         print_item(tsc, errobj);
+      }
+      putstr(tsc, "\n");
+      tsc->outport = port;
       tsc->retcode = -1;
-      return s_return(tsc);
+      /* TODO hum? env? params? Exit? */
+      tsc->dump = TR7_NIL;
+      tsc->envir = tsc->global_env;
+      tsc->params = TR7_NIL;
+      return s_goto(tsc, OP_T0LVL); /* EXIT? */
    }
 
+   handler = TR7_HEAD_VALUE(guard->head);
    tsc->envir = mk_environment(tsc, guard->env, 1);
    s_reguard(tsc, guard);
-   if (!continuable)
+   if (handler && !continuable)
       s_save(tsc, OP_RERAISE, errobj);
 
    expr = guard->expr;
-   handler = TR7_HEAD_VALUE(guard->head);
    if (handler)
       return s_exec_1(tsc, expr, errobj);
 
    new_slot_in_env(tsc, TR7_CAR(expr), errobj);
-   expr = TR7_CDR(expr);
-   s_save(tsc, OP_COND_NEXT, expr);
-   return s_reckon(tsc, TR7_CAAR(expr));
+   return do_guard_cond(tsc, TR7_CDR(expr));
 }
 
 /* implement 'raise' */
@@ -7048,27 +7124,26 @@ static int op_reraise(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'error' */
 static int op_error(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x;
-   /* TODO: implement raise error-object */
-   tsc->retcode = -1;
-   if (!TR7_IS_STRING(TR7_CAR(tsc->args))) {
-      tsc->args = tr7_cons(tsc, mk_string(tsc, " -- "), tsc->args);
-      setimmutable(TR7_CAR(tsc->args));
-   }
-   x = tsc->outport;
-   tsc->outport = tsc->errport;
-   putstr(tsc, "Error: ");
-   putstr(tsc, strvalue(TR7_CAR(tsc->args)));
-   tsc->args = TR7_CDR(tsc->args);
-   while (!TR7_IS_NIL(tsc->args)) {
-      tsc->print_flag = 1;
-      putstr(tsc, " ");
-      print_item(tsc, TR7_CAR(tsc->args));
-      tsc->args = TR7_CDR(tsc->args);
-   }
-   putstr(tsc, "\n");
-   tsc->outport = x;
-   return s_goto(tsc, OP_T0LVL); /*TODO: NOT ACCURATE IF IN RECKON!!!!*/
+   tr7_t err = mk_error_instance(tsc, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
+   return do_raise(tsc, err, 0);
+}
+
+/* implement 'error-object?' */
+static int op_error_pred(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_error(tsc, TR7_CAR(tsc->args)));
+}
+
+/* implement 'error-object-message' */
+static int op_error_msg(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, tr7_error_message(tsc, TR7_CAR(tsc->args)));
+}
+
+/* implement 'error-object-irritants' */
+static int op_error_irritants(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, tr7_error_irritants(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'dynamic-wind' */
@@ -10898,6 +10973,7 @@ static int _is_number(tr7_t p) { return tr7_is_number(p); }
 static int _is_integer(tr7_t p) { return tr7_is_integer(p); }
 static int _is_nonneg(tr7_t p) { return tr7_is_integer(p) && ivalue(p) >= 0; }
 static int _is_bytevector(tr7_t p) { return TR7_IS_BYTEVECTOR(p); }
+static int _is_error(tr7_t p) { return 1 /* TODO */; }
 
 /* Correspond carefully with following defines! */
 static struct {
@@ -10920,7 +10996,8 @@ static struct {
 /* 015 */  { _is_integer,     "integer" },
 /* 016 */  { _is_nonneg,      "non-negative integer" },
 /* 017 */  { _is_bytevector,  "bytevector" },
-/* 020 */  { tr7_is_proc,     "proc" }
+/* 020 */  { tr7_is_proc,     "proc" },
+/* 021 */  { _is_error,       "error-object" }
 };
 
 #define TST_NONE 0
@@ -10940,6 +11017,7 @@ static struct {
 #define TST_NATURAL "\016"
 #define TST_BYTEVEC "\017"
 #define TST_PROC "\020"
+#define TST_ERROBJ "\021"
 
 typedef struct {
    dispatch_func func;
@@ -11186,6 +11264,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    oblist_add_predefined_symbols(tsc);
    init_features(tsc);
    init_opers(tsc);
+   tsc->errorid = mk_record_type(tsc, 2, SYMBOL(ERROR), TR7_NIL);
 
    /* init else */
    new_slot_in_env(tsc, SYMBOL(ELSE), TR7_TRUE);    /* should really else be #t ? yes evals to true */
@@ -11507,7 +11586,7 @@ int main(int argc, char **argv)
 /*
 **************************************************************************
 *
-* Definition of operations
+* Definition of symbols
 */
    _SYMBOL_("call/cc", CALL_CC)
    _SYMBOL_("unquote", UNQUOTE)
@@ -11527,6 +11606,11 @@ int main(int argc, char **argv)
    _SYMBOL_("*sharp-hook*", SHARP_HOOK)
    _SYMBOL_("*error-hook*", ERROR_HOOK)
 
+/*
+**************************************************************************
+*
+* Definition of operations
+*/
 /*================= opexe primitive (4.1) ====================*/
    ___OPER_(op_reckon, 0, 0, 0, 0, RECKON)
    ___OPER_(op_e0args, 0, 0, 0, 0, E0ARGS)
@@ -11600,6 +11684,7 @@ int main(int argc, char **argv)
    ___OPER_(op_param2, 0, 0, 0, 0, PARAM2)
 
    _SYNTAX_(op_guard, "guard", 0, 0, 0, GUARD)
+   ___OPER_(op_guard_cond, 0, 0, 0, 0, GUARD_COND)
 
    _SYNTAX_(op_quasiquote, "quasiquote", 0, 0, 0, QUASIQUOTE)
    ___OPER_(op_qq_0, 0, 0, 0, 0, QQ_0)
@@ -11941,9 +12026,9 @@ int main(int argc, char **argv)
    _PROC___(op_raise_continuable, "raise-continuable", 1, 1, TST_NONE, RAISECON)
    ___OPER_(op_reraise, 0, 0, 0, 0, RERAISE)
    _PROC___(op_error, "error", 1, INF_ARG, TST_STRING TST_ANY, ERROR)
-/*   _PROC___(opexe_exception, "error-object?", 1, 1, TST_NONE, ERROROBJP) */
-/*   _PROC___(opexe_exception, "error-object-message", 1, 1, TST_ERROBJ, ERRMSG) */
-/*   _PROC___(opexe_exception, "error-object-irritants", 1, 1, TST_ERROBJ, ERRIRRIT) */
+   _PROC___(op_error_pred, "error-object?", 1, 1, TST_NONE, ERROROBJP)
+   _PROC___(op_error_msg, "error-object-message", 1, 1, TST_ERROBJ, ERRORMSG)
+   _PROC___(op_error_irritants, "error-object-irritants", 1, 1, TST_ERROBJ, ERRORIRRIT)
 /*   _PROC___(opexe_exception, "read-error?", 1, 1, TST_NONE, READERRP) */
 /*   _PROC___(opexe_exception, "file-error?", 1, 1, TST_NONE, FILEERRP) */
 

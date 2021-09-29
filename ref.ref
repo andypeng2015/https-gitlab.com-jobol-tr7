@@ -1254,7 +1254,7 @@ condition: an-error
 exception
 tr7> (with-exception-handler (lambda (x) (display "something went wrong\n")) (lambda () (+ 1 (raise 'an-error))))
 something went wrong
-Error: (ref.scm : 1203) +: argument 2 must be: number
+Exception: an-error
 tr7> (with-exception-handler (lambda (con) (cond ((string? con) (display con)) (else (display "a warning has been issued\n"))) 42) (lambda () (+ (raise-continuable "should be a number\n") 23)))
 should be a number
 65
@@ -1277,6 +1277,6 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 38367 items were recovered (306936), 40068 free now (320544/360000).
+gc...done: 38359 items were recovered (306872), 40169 free now (321352/360000).
 tr7> #<EOF>
 #<EOF>
