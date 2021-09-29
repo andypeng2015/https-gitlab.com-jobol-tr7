@@ -127,8 +127,7 @@ tr7> (or (memq 'b '(a b c)) (/ 3 0))
 tr7> (or)
 #f
 tr7> (when (= 1 1.0) (display "1") (display "2"))
-12#<VOID>
-tr7> (unless (= 1 1.0) (display "1") (display "2"))
+12tr7> (unless (= 1 1.0) (display "1") (display "2"))
 #t
 tr7> (let ((x 2) (y 3)) (* x y))
 6
@@ -176,7 +175,6 @@ tr7> (and (= x 0) (begin (set! x 5) (+ x 1)))
 6
 tr7> (begin (display "4 plus 1 equals ") (display (+ 4 1)) (display "\n"))
 4 plus 1 equals 5
-#<VOID>
 tr7> (do ((vec (make-vector 5)) (i 0 (+ i 1))) ((= i 5) vec) (vector-set! vec i i))
 #(0 1 2 3 4)
 tr7> (let ((x '(1 3 5 7 9))) (do ((x x (cdr x)) (sum 0 (+ sum (car x)))) ((null? x) sum)))
@@ -323,7 +321,6 @@ tr7> (list x y)
 tr7> (let () (define-values (x y) (values 1 2)) (+ x y))
 3
 tr7> (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))
-#<VOID>
 tr7> (pare? (kons 1 2))
 #t
 tr7> (pare? (cons 1 2))
@@ -1277,11 +1274,9 @@ tr7> (call-with-port (open-input-file "ref.scm.aux") cat-port)
 #t
 tr7> (display "END\n")
 END
-#<VOID>
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
 gc...done: 38367 items were recovered (306936), 40068 free now (320544/360000).
-#<VOID>
 tr7> #<EOF>
 #<EOF>

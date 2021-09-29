@@ -10581,12 +10581,14 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       /* OP_VALUEPRINT is always pushed, because when changing from
          non-interactive to interactive mode, it needs to be
          already on the stack */
-      if (tsc->tracing)
-         putstr(tsc, "\nGives: ");
-      if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
-         tsc->print_flag = 1;
-         print_item(tsc, tsc->value);
-         putstr(tsc, "\n");
+      if (!TR7_IS_VOID(tsc->value)) {
+         if (tsc->tracing)
+            putstr(tsc, "\nGives: ");
+         if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
+            tsc->print_flag = 1;
+            print_item(tsc, tsc->value);
+            putstr(tsc, "\n");
+         }
       }
       return s_return(tsc);
 
