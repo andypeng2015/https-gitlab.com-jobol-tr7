@@ -1258,9 +1258,7 @@ exception
 tr7> (with-exception-handler (lambda (x) (display "something went wrong\n")) (lambda () (+ 1 (raise 'an-error))))
 something went wrong
 Error: (ref.scm : 1203) +: argument 2 must be: number
-tr7> (with-exception-handler (lambda (con) (cond ((string? con) (display con)) (else (display a warning has been issued
-))) 42) (lambda () (+ (raise-continuable should be a number
-) 23)))
+tr7> (with-exception-handler (lambda (con) (cond ((string? con) (display con)) (else (display "a warning has been issued\n"))) 42) (lambda () (+ (raise-continuable "should be a number\n") 23)))
 should be a number
 65
 tr7> (define (cat-port port) (let loop ((v (read port))) (unless (eof-object? v) (write v) (newline) (loop (read port)))))

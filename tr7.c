@@ -10556,6 +10556,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = tsc->value;
       tsc->inport = tsc->save_inport;
       if (tsc->loadflags & LOADF_SHOW_RECKON) {
+         tsc->print_flag = 1;
          print_item(tsc, x);
          putstr(tsc, "\n");
       }
