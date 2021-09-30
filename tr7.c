@@ -6123,8 +6123,6 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
       if (tsc->tracing) {
          putstr(tsc, "\nEval: ");
          print_item(tsc, head);
-         putstr(tsc, "\nReturns: ");
-         print_item(tsc, value);
       }
 #endif
       if (!environment_get(tsc->envir, head, &value))
