@@ -240,7 +240,8 @@ enum scheme_port_flags {
    port_input = 16,
    port_output = 32,
    port_saw_EOF = 64,
-   port_closeit = 128
+   port_closeit = 128,
+   port_binary = 256
 };
 
 typedef struct port {
@@ -2977,14 +2978,28 @@ static void port_rep_close(tr7_scheme_t tsc, port *pt, int flag)
 static port *port_rep_for_file(tr7_scheme_t tsc, FILE * f, unsigned prop, const char *fn)
 {
    port *pt;
-   char *mode;
+   char mode[4];
+   int idx;
 
    if (f == NULL) {
-      switch (prop) {
-      case port_input | port_output: mode = "a+"; break; /* TODO: not portable linux != BSD */
-      case port_output: mode = "w"; break;
-      default: mode = "r"; break;
+      if (prop & port_output) {
+         if (prop & port_input) {
+            mode[0] = 'a';
+            mode[1] = '+';
+            idx = 2;
+         }
+         else {
+            mode[0] = 'w';
+            idx = 1;
+         }
       }
+      else {
+         mode[0] = 'r';
+         idx = 1;
+      }
+      if (prop & port_binary)
+         mode[idx++] = 'b';
+      mode[idx] = 0;
       f = fopen(fn, mode);
       if (f == NULL)
          return NULL;
@@ -3082,14 +3097,24 @@ static int port_rep_realloc_scratch(tr7_scheme_t tsc, port * pt)
 #define cellportof(p) ((p)->_port._port)
 #define portof(p)     (TR7_TO_PORT(p)->port)
 
-int tr7_is_inport(tr7_t p)
+int tr7_is_input_port(tr7_t p)
 {
-   return TR7_IS_PORT(p) && portof(p)->kind & port_input;
+   return TR7_IS_PORT(p) && (portof(p)->kind & port_input);
 }
 
-int tr7_is_outport(tr7_t p)
+int tr7_is_output_port(tr7_t p)
 {
    return TR7_IS_PORT(p) && (portof(p)->kind & port_output);
+}
+
+int tr7_is_textual_port(tr7_t p)
+{
+   return TR7_IS_PORT(p) && !(portof(p)->kind & port_binary);
+}
+
+int tr7_is_binary_port(tr7_t p)
+{
+   return TR7_IS_PORT(p) && (portof(p)->kind & port_binary);
 }
 
 static tr7_t mk_port(tr7_scheme_t tsc, port * p)
@@ -5722,6 +5747,16 @@ static void s_push(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args, tr7_t e
 static void s_save(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t args)
 {
    s_push(tsc, op, args, tsc->envir);
+}
+
+static void s_save0(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   s_save(tsc, op, TR7_NIL);
+}
+
+static void s_save1(tr7_scheme_t tsc, enum scheme_opcodes op, tr7_t arg1)
+{
+   s_save(tsc, op, tr7_cons(tsc, arg1, TR7_NIL));
 }
 
 static int s_begin(tr7_scheme_t tsc, tr7_t exprs)
@@ -9726,114 +9761,172 @@ static int opexe_eval(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
-static int opexe_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* helper for calling with a port */
+static int do_call_with_port(tr7_scheme_t tsc, tr7_t port, tr7_t proc)
 {
-   tr7_t x;
-
-   switch (op) {
-
-   case OP_CALLWPORT:          /* call-with-port */
-      x = tr7_cons(tsc, TR7_CAR(tsc->args), TR7_NIL);
-      s_save(tsc, OP_CLOSE_PORT, x);
-      return s_exec(tsc, TR7_CADR(tsc->args), x);
-
-   case OP_INPORTP:            /* input-port? */
-      return s_retbool(tsc, tr7_is_inport(TR7_CAR(tsc->args)));
-
-   case OP_OUTPORTP:           /* output-port? */
-      return s_retbool(tsc, tr7_is_outport(TR7_CAR(tsc->args)));
-
-   case OP_PORTP:              /* port? */
-      return s_retbool(tsc, TR7_IS_PORT(TR7_CAR(tsc->args)));
-
-   case OP_CURR_INPORT:        /* current-input-port */
-      return s_return_single(tsc, tsc->inport);
-
-   case OP_CURR_OUTPORT:       /* current-output-port */
-      return s_return_single(tsc, tsc->outport);
-
-   case OP_CLOSE_PORT:         /* close-port */
-      port_close(tsc, TR7_CAR(tsc->args), port_input|port_output);
-      return s_return_true(tsc);
-
-   case OP_CLOSE_INPORT:       /* close-input-port */
-      port_close(tsc, TR7_CAR(tsc->args), port_input);
-      return s_return_true(tsc);
-
-   case OP_CLOSE_OUTPORT:      /* close-output-port */
-      port_close(tsc, TR7_CAR(tsc->args), port_output);
-      return s_return_true(tsc);
-
-   case OP_OPEN_INSTRING:      /* open-input-string */
-   case OP_OPEN_INOUTSTRING:   /* open-input-output-string */  {
-         int prop = 0;
-         tr7_t p;
-         switch (op) {
-         case OP_OPEN_INSTRING:
-            prop = port_input;
-            break;
-         case OP_OPEN_INOUTSTRING:
-            prop = port_input | port_output;
-            break;
-         }
-         p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), NULL, prop);
-         return s_return_single(tsc, p);
-      }
-   case OP_OPEN_OUTSTRING:     /* open-output-string */  {
-         tr7_t p;
-         if (TR7_IS_NIL(TR7_CAR(tsc->args)))
-            p = port_from_scratch(tsc);
-         else
-            p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), NULL, port_output);
-         return s_return_single(tsc, p);
-      }
-   case OP_GET_OUTSTRING:      /* get-output-string */  {
-         port *p;
-         size_t size;
-         char *str;
-         tr7_t s;
-
-         p = portof(TR7_CAR(tsc->args));
-         if (p->kind & port_string) {
-            size = p->rep.string.curr - p->rep.string.start + 1;
-            str = tsc->malloc(size);
-            if (str != NULL) {
-               memcpy(str, p->rep.string.start, size - 1);
-               str[size - 1] = '\0';
-               s = mk_string(tsc, str);
-               tsc->free(str);
-               return s_return_single(tsc, s);
-            }
-         }
-         return s_return_false(tsc);
-      }
-
-   /* file library */
-   case OP_OPEN_INFILE:        /* open-input-file */
-   case OP_OPEN_OUTFILE:       /* open-output-file */
-   case OP_OPEN_INOUTFILE:     /* open-input-output-file */  {
-         int prop = 0;
-         tr7_t p;
-         switch (op) {
-         case OP_OPEN_INFILE:
-            prop = port_input;
-            break;
-         case OP_OPEN_OUTFILE:
-            prop = port_output;
-            break;
-         case OP_OPEN_INOUTFILE:
-            prop = port_input | port_output;
-            break;
-         }
-         p = port_from_filename(tsc, strvalue(TR7_CAR(tsc->args)), prop);
-         return s_return_single(tsc, p);
-      }
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
+   tr7_t args = tr7_cons(tsc, port, TR7_NIL);
+   s_save(tsc, OP_CLOSE_PORT, args);
+   return s_exec(tsc, proc, args);
 }
+
+/* implementation of 'call-with-port' */
+static int op_call_with_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_call_with_port(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args));
+}
+
+/* implementation of 'input-port?' */
+static int op_is_input_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_input_port(TR7_CAR(tsc->args)));
+}
+
+/* implementation of 'output-port?' */
+static int op_is_output_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_output_port(TR7_CAR(tsc->args)));
+}
+
+/* implementation of 'textual-port?' */
+static int op_is_textual_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_textual_port(TR7_CAR(tsc->args)));
+}
+
+/* implementation of 'binary-port?' */
+static int op_is_binary_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, tr7_is_binary_port(TR7_CAR(tsc->args)));
+}
+
+/* implementation of 'port?' */
+static int op_is_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_retbool(tsc, TR7_IS_PORT(TR7_CAR(tsc->args)));
+}
+
+/* implementation of 'close-port' */
+static int op_close_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   port_close(tsc, TR7_CAR(tsc->args), port_input|port_output);
+   return s_return_void(tsc);
+}
+
+/* implementation of 'close-input-port' */
+static int op_close_input_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   port_close(tsc, TR7_CAR(tsc->args), port_input);
+   return s_return_void(tsc);
+}
+
+/* implementation of 'close-output-port' */
+static int op_close_output_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   port_close(tsc, TR7_CAR(tsc->args), port_output);
+   return s_return_void(tsc);
+}
+
+/* implementation of 'current-input-port' */
+static int op_current_input_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, tsc->inport);
+}
+
+/* implementation of 'current-output-port' */
+static int op_current_output_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, tsc->outport);
+}
+
+/* implementation of 'current-error-port' */
+static int op_current_error_port(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, tsc->errport);
+}
+
+/* helper for calling with a port */
+static int do_port_from_string(tr7_scheme_t tsc, int prop)
+{
+   tr7_t p = port_from_string(tsc, strvalue(TR7_CAR(tsc->args)), NULL, prop);
+   return s_return_single(tsc, p);
+}
+
+/* implementation of 'open-input-string' */
+static int op_open_input_string(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_port_from_string(tsc, port_input);
+}
+
+/* implementation of 'open-output-string' */
+static int op_open_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   if (!TR7_IS_NIL(tsc->args))
+      return do_port_from_string(tsc, port_output);
+   return s_return_single(tsc, port_from_scratch(tsc));
+}
+
+/* implementation of 'get-output-string' */
+static int op_get_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t r;
+   port *p = portof(TR7_CAR(tsc->args));
+   if (p->kind & port_string)
+      r = mk_counted_string(tsc, p->rep.string.start,
+               p->rep.string.curr - p->rep.string.start);
+   else
+      r = TR7_FALSE;
+   return s_return_single(tsc, r);
+}
+
+/* helper for open file operations */
+static int do_open_file(tr7_scheme_t tsc, int prop)
+{
+   tr7_t p = port_from_filename(tsc, strvalue(TR7_CAR(tsc->args)), prop);
+   return s_return_single(tsc, p);
+}
+
+/* implementation of 'open-input-file' */
+static int op_open_input_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_open_file(tsc, port_input);
+}
+
+/* implementation of 'open-binary-input-file' */
+static int op_open_binary_input_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_open_file(tsc, port_input | port_binary);
+}
+
+/* implementation of 'open-output-file' */
+static int op_open_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_open_file(tsc, port_output);
+}
+
+/* implementation of 'open-binary-output-file' */
+static int op_open_binary_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_open_file(tsc, port_output | port_binary);
+}
+
+/* implementation of 'open-input-output-file' */
+static int op_open_input_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_open_file(tsc, port_input | port_output);
+}
+
+/* implementation of 'open-binary-input-output-file' */
+static int op_open_binary_input_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_open_file(tsc, port_input | port_output | port_binary);
+}
+
+/* implementation of 'open-input-output-string' */
+static int op_open_input_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_port_from_string(tsc, port_input | port_output);
+}
+
 
 static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -10985,8 +11078,8 @@ static struct {
 /* 002 */  { _is_string,      "string" },
 /* 003 */  { _is_symbol,      "symbol" },
 /* 004 */  { _is_port,        "port" },
-/* 005 */  { tr7_is_inport,   "input port" },
-/* 006 */  { tr7_is_outport,  "output port" },
+/* 005 */  { tr7_is_input_port,   "input port" },
+/* 006 */  { tr7_is_output_port,  "output port" },
 /* 007 */  { _is_environment, "environment" },
 /* 010 */  { _is_pair,        "pair" },
 /* 011 */  { _is_list,        "pair or '()" },
@@ -12040,29 +12133,28 @@ int main(int argc, char **argv)
    _PROC___(opexe_eval, "interaction-environment", 0, 0, 0, INT_ENV)
 
 /*================= opexe port ====================*/
-   _PROC___(opexe_port, "call-with-port", 2, 2, TST_PORT TST_PROC, CALLWPORT)
+   _PROC___(op_call_with_port, "call-with-port", 2, 2, TST_PORT TST_PROC, CALLWPORT)
 
-   _PROC___(opexe_port, "input-port?", 1, 1, TST_ANY, INPORTP)
-   _PROC___(opexe_port, "output-port?", 1, 1, TST_ANY, OUTPORTP)
-/*   _PROC___(opexe_port, "textual-port?", 1, 1, TST_ANY, TXTPORTP) */
-/*   _PROC___(opexe_port, "binary-port?", 1, 1, TST_ANY, BINPORTP) */
-   _PROC___(opexe_port, "port?", 1, 1, TST_ANY, PORTP)
+   _PROC___(op_is_input_port, "input-port?", 1, 1, TST_ANY, INPORTP)
+   _PROC___(op_is_output_port, "output-port?", 1, 1, TST_ANY, OUTPORTP)
+   _PROC___(op_is_textual_port, "textual-port?", 1, 1, TST_ANY, TXTPORTP)
+   _PROC___(op_is_binary_port, "binary-port?", 1, 1, TST_ANY, BINPORTP)
+   _PROC___(op_is_port, "port?", 1, 1, TST_ANY, PORTP)
 
-/*   _PROC___(opexe_port, "input-port-open?", 1, 1, TST_PORT, INPORTOPENP) */
-/*   _PROC___(opexe_port, "output-port-open?", 1, 1, TST_PORT, OUTPORTOPENP) */
+   _PROC___(op_is_input_port, "input-port-open?", 1, 1, TST_PORT, INPORTOPENP) /* ALIAS */
+   _PROC___(op_is_output_port, "output-port-open?", 1, 1, TST_PORT, OUTPORTOPENP) /* ALIAS */
 
-   _PROC___(opexe_port, "current-input-port", 0, 0, 0, CURR_INPORT)
-   _PROC___(opexe_port, "current-output-port", 0, 0, 0, CURR_OUTPORT)
-/*   _PROC___(opexe_port, "current-error-port", 0, 0, 0, CURR_ERRPORT) */
+   _PROC___(op_current_input_port, "current-input-port", 0, 0, 0, CURR_INPORT)
+   _PROC___(op_current_output_port, "current-output-port", 0, 0, 0, CURR_OUTPORT)
+   _PROC___(op_current_error_port, "current-error-port", 0, 0, 0, CURR_ERRPORT)
 
-   _PROC___(opexe_port, "close-port", 1, 1, TST_PORT, CLOSE_PORT)
-   _PROC___(opexe_port, "close-input-port", 1, 1, TST_INPORT, CLOSE_INPORT)
-   _PROC___(opexe_port, "close-output-port", 1, 1, TST_OUTPORT, CLOSE_OUTPORT)
+   _PROC___(op_close_port, "close-port", 1, 1, TST_PORT, CLOSE_PORT)
+   _PROC___(op_close_input_port, "close-input-port", 1, 1, TST_INPORT, CLOSE_INPORT)
+   _PROC___(op_close_output_port, "close-output-port", 1, 1, TST_OUTPORT, CLOSE_OUTPORT)
 
-   _PROC___(opexe_port, "open-input-string", 1, 1, TST_STRING, OPEN_INSTRING)
-   _PROC___(opexe_port, "open-input-output-string", 1, 1, TST_STRING, OPEN_INOUTSTRING) /*CHECK */
-   _PROC___(opexe_port, "open-output-string", 0, 1, TST_STRING, OPEN_OUTSTRING)
-   _PROC___(opexe_port, "get-output-string", 1, 1, TST_OUTPORT, GET_OUTSTRING)
+   _PROC___(op_open_input_string, "open-input-string", 1, 1, TST_STRING, OPEN_INSTRING)
+   _PROC___(op_open_output_string, "open-output-string", 0, 1, TST_STRING, OPEN_OUTSTRING)
+   _PROC___(op_get_output_string, "get-output-string", 1, 1, TST_OUTPORT, GET_OUTSTRING)
 
 /*   _PROC___(opexe_port, "open-input-bytevector", 1, 1, TST_STRING, OPEN_INBYTEVEC) */
 /*   _PROC___(opexe_port, "open-output-bytevector", 0, 1, TST_STRING, OPEN_OUTBYTEVEC) */
@@ -12075,11 +12167,14 @@ int main(int argc, char **argv)
 /*   _PROC___(opexe_port, "with-input-from-file", 2, 2, TST_STRING TST_PROC, WITHINFILE) */
 /*   _PROC___(opexe_port, "with-output-to-file", 2, 2, TST_STRING TST_PROC, WITHOUTFILE) */
 
-   _PROC___(opexe_port, "open-input-file", 1, 1, TST_STRING, OPEN_INFILE)
-/*   _PROC___(opexe_port, "open-binary-input-file", 1, 1, TST_STRING, OPEN_BININFILE) */
-   _PROC___(opexe_port, "open-output-file", 1, 1, TST_STRING, OPEN_OUTFILE)
-/*   _PROC___(opexe_port, "open-binary-output-file", 1, 1, TST_STRING, OPEN_BINOUTFILE) */
-   _PROC___(opexe_port, "open-input-output-file", 1, 1, TST_STRING, OPEN_INOUTFILE) /* CHECK */
+   _PROC___(op_open_input_file, "open-input-file", 1, 1, TST_STRING, OPEN_INFILE)
+   _PROC___(op_open_binary_input_file, "open-binary-input-file", 1, 1, TST_STRING, OPEN_BININFILE)
+   _PROC___(op_open_output_file, "open-output-file", 1, 1, TST_STRING, OPEN_OUTFILE)
+   _PROC___(op_open_binary_output_file, "open-binary-output-file", 1, 1, TST_STRING, OPEN_BINOUTFILE)
+
+   _PROC___(op_open_input_output_string, "open-input-output-string", 1, 1, TST_STRING, OPEN_INOUTSTRING) /*CHECK */
+   _PROC___(op_open_input_output_file, "open-input-output-file", 1, 1, TST_STRING, OPEN_INOUTFILE) /* CHECK */
+   _PROC___(op_open_binary_input_output_file, "open-binary-input-output-file", 1, 1, TST_STRING, OPEN_BININOUTFILE) /* CHECK */
 
 /*================= opexe input ====================*/
    _PROC___(opexe_input, "read-char", 0, 1, TST_INPORT, READ_CHAR)

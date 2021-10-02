@@ -1263,7 +1263,6 @@ cat-port
 tr7> (let ((f (open-input-file "ref.scm.aux"))) (cat-port f) (close-port f))
 (display "COUCOU\n")
 (display "KUKU\n")
-#t
 tr7> (call-with-input-file "ref.scm.aux" cat-port)
 (display "COUCOU\n")
 (display "KUKU\n")
@@ -1271,12 +1270,11 @@ tr7> (call-with-input-file "ref.scm.aux" cat-port)
 tr7> (call-with-port (open-input-file "ref.scm.aux") cat-port)
 (display "COUCOU\n")
 (display "KUKU\n")
-#t
 tr7> (display "END\n")
 END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 38359 items were recovered (306872), 40169 free now (321352/360000).
+gc...done: 38359 items were recovered (306872), 40121 free now (320968/360000).
 tr7> #<EOF>
 #<EOF>
