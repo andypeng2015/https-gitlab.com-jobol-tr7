@@ -9770,10 +9770,28 @@ static int do_call_with_port(tr7_scheme_t tsc, tr7_t port, tr7_t proc)
    return s_exec(tsc, proc, args);
 }
 
+/* helper for open file operations */
+static tr7_t do_open_file_arg(tr7_scheme_t tsc, int prop)
+{
+   return port_from_filename(tsc, strvalue(TR7_CAR(tsc->args)), prop);
+}
+
 /* implementation of 'call-with-port' */
 static int op_call_with_port(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return do_call_with_port(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args));
+}
+
+/* implementation of 'call-with-input-file' */
+static int op_call_with_input_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_call_with_port(tsc, do_open_file_arg(tsc, port_input), TR7_CADR(tsc->args));
+}
+
+/* implementation of 'call-with-output-file' */
+static int op_call_with_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_call_with_port(tsc, do_open_file_arg(tsc, port_output), TR7_CADR(tsc->args));
 }
 
 /* implementation of 'input-port?' */
@@ -9882,7 +9900,7 @@ static int op_get_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* helper for open file operations */
 static int do_open_file(tr7_scheme_t tsc, int prop)
 {
-   tr7_t p = port_from_filename(tsc, strvalue(TR7_CAR(tsc->args)), prop);
+   tr7_t p = do_open_file_arg(tsc, prop);
    return s_return_single(tsc, p);
 }
 
@@ -12155,8 +12173,8 @@ int main(int argc, char **argv)
 /*   _PROC___(opexe_port, "get-output-bytevector", 1, 1, TST_OUTPORT, GET_OUTBYTEVEC) */
 
    /* file library */
-/*   _PROC___(opexe_port, "call-with-input-file", 2, 2, TST_STRING TST_PROC, CALLWINFILE) */
-/*   _PROC___(opexe_port, "call-with-output-file", 2, 2, TST_STRING TST_PROC, CALLWOUTFILE) */
+   _PROC___(op_call_with_input_file, "call-with-input-file", 2, 2, TST_STRING TST_PROC, CALLWINFILE)
+   _PROC___(op_call_with_output_file, "call-with-output-file", 2, 2, TST_STRING TST_PROC, CALLWOUTFILE)
 
 /*   _PROC___(opexe_port, "with-input-from-file", 2, 2, TST_STRING TST_PROC, WITHINFILE) */
 /*   _PROC___(opexe_port, "with-output-to-file", 2, 2, TST_STRING TST_PROC, WITHOUTFILE) */
