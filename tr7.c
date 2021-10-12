@@ -3763,8 +3763,8 @@ mark_cell:
       goto mark_next;
 
    case TR7_HEAD_KIND_PORT:
-      if (portof(p)->kind & port_string)
-         mark(tsc, portof(p)->rep.string.string);
+      if (portof(c)->kind & port_string)
+         mark(tsc, portof(c)->rep.string.string);
       /*@fallthrough@*/
 
    case TR7_HEAD_KIND_STRING:
