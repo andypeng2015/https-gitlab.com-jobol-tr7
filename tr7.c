@@ -2078,7 +2078,7 @@ static tr7_buffer_t create_buffer(tr7_scheme_t tsc, const char *buf, size_t len,
    buffer = GET_CELLS(tsc, buffer, copy);
    if (buffer == NULL) {
       if (copy)
-         free(sptr);
+         tsc->free(sptr);
    }
    else {
       buffer->head = TR7_MAKE_HEAD(len, kind);
