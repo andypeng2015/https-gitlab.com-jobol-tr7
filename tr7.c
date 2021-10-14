@@ -348,9 +348,8 @@ struct tr7_scheme {
 #define LOADF_NESTING           32
 #define LOADF_INTERACTIVE (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
 
-   char strbuff[STRBUFFSIZE];
-
    int tok;
+   char strbuff[STRBUFFSIZE];
 };
 
 /*
@@ -2050,7 +2049,7 @@ static char *store_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int fil
    q = (char *) tsc->malloc(len + 1);
    if (q == 0) {
       tsc->no_memory = 1;
-      return tsc->strbuff;
+      return NULL;
    }
    if (len) {
       if (buf != 0)
@@ -4210,7 +4209,7 @@ static tr7_t mk_sharp_const(tr7_scheme_t tsc, const char *name)
 **************************************************************************
 *
 */
-/* read string string like expression (")xxx...xxx" or (|)xxx...xxx| */
+/* read string like expression (")xxx...xxx" or (|)xxx...xxx| */
 static int read_str_like_exp(tr7_scheme_t tsc, char term)
 {
    int c, num = 0;
@@ -4441,7 +4440,7 @@ static int skip_block_comment(tr7_scheme_t tsc)
 }
 
 /* get token */
-static int token(tr7_scheme_t tsc)
+static int read_token(tr7_scheme_t tsc)
 {
    int c;
    c = skipspace(tsc);
@@ -4471,7 +4470,7 @@ static int token(tr7_scheme_t tsc)
       if (c == '\n')
          tsc->loadpt->curr_line++;
 #endif
-      return c == EOF ? TOK_EOF : token(tsc);
+      return c == EOF ? TOK_EOF : read_token(tsc);
    case '"':
       return TOK_DQUOTE;
    case BACKQUOTE:
@@ -4500,11 +4499,11 @@ static int token(tr7_scheme_t tsc)
       }
       if (c == '|') {
          c = skip_block_comment(tsc);
-         return c == EOF ? TOK_EOF : token(tsc);
+         return c == EOF ? TOK_EOF : read_token(tsc);
       }
       if (c == '!') {
          c = skip_directive(tsc);
-         return c == EOF ? TOK_EOF : token(tsc);
+         return c == EOF ? TOK_EOF : read_token(tsc);
       }
       backchar(tsc, c);
       if (is_one_of(" tfodxb\\", c))
@@ -10816,7 +10815,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_reckon(tsc, x);
 
    case OP_READ_INTERNAL:      /* internal read */
-      tsc->tok = token(tsc);
+      tsc->tok = read_token(tsc);
       if (tsc->tok == TOK_EOF)
          return s_return_single(tsc, TR7_EOF);
       return s_goto(tsc, OP_RDSEXPR);
@@ -10943,7 +10942,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 
       case TOK_LPAREN:
 lparen:
-         tsc->tok = token(tsc);
+         tsc->tok = read_token(tsc);
          if (tsc->tok == TOK_RPAREN)
             return s_return_nil(tsc);
          if (tsc->tok == TOK_DOT)
@@ -10954,11 +10953,11 @@ lparen:
 
       case TOK_QUOTE:
          s_save_nil(tsc, OP_RDQUOTE);
-         tsc->tok = token(tsc);
+         tsc->tok = read_token(tsc);
          return s_goto(tsc, OP_RDSEXPR);
 
       case TOK_BQUOTE:
-         tsc->tok = token(tsc);
+         tsc->tok = read_token(tsc);
          if (tsc->tok == TOK_VEC) {
             s_save_nil(tsc, OP_RDQQUOTEVEC);
             goto lparen;
@@ -10972,12 +10971,12 @@ lparen:
 
       case TOK_COMMA:
          s_save_nil(tsc, OP_RDUNQUOTE);
-         tsc->tok = token(tsc);
+         tsc->tok = read_token(tsc);
          return s_goto(tsc, OP_RDSEXPR);
 
       case TOK_ATMARK:
          s_save_nil(tsc, OP_RDUQTSP);
-         tsc->tok = token(tsc);
+         tsc->tok = read_token(tsc);
          return s_goto(tsc, OP_RDSEXPR);
 
       case TOK_ATOM:
@@ -11009,7 +11008,7 @@ lparen:
 
    case OP_RDLIST:
          tsc->args = tr7_cons(tsc, tsc->value, tsc->args);
-         tsc->tok = token(tsc);
+         tsc->tok = read_token(tsc);
          if (tsc->tok == TOK_EOF)
             return s_return_single(tsc, TR7_EOF);
          if (tsc->tok == TOK_RPAREN) {
@@ -11018,14 +11017,14 @@ lparen:
          }
          if (tsc->tok == TOK_DOT) {
             s_save(tsc, OP_RDDOT, tsc->args);
-            tsc->tok = token(tsc);
+            tsc->tok = read_token(tsc);
             return s_goto(tsc, OP_RDSEXPR);
          }
          s_save(tsc, OP_RDLIST, tsc->args);
          return s_goto(tsc, OP_RDSEXPR);
 
    case OP_RDDOT:
-      if (token(tsc) != TOK_RPAREN)
+      if (read_token(tsc) != TOK_RPAREN)
          return Error_0(tsc, "syntax error: illegal dot expression");
       tsc->loadflags -= LOADF_NESTING;
       return s_return_single(tsc, tr7_reverse_in_place(tsc->args, tsc->value));
