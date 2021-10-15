@@ -3100,7 +3100,6 @@ static int port_rep_realloc_scratch(tr7_scheme_t tsc, port * pt)
 *
 */
 
-#define cellportof(p) ((p)->_port._port)
 #define portof(p)     (TR7_TO_PORT(p)->port)
 
 int tr7_is_input_port(tr7_t p)
