@@ -14,16 +14,6 @@
 #define STANDALONE 1
 #endif
 
-#ifndef _MSC_VER
-#  define USE_STRCASECMP 1
-#else
-#  define USE_STRCASECMP 0
-#endif
-
-#ifndef USE_STRCASECMP          /* stricmp for Unix */
-#define USE_STRCASECMP 0
-#endif
-
 #if USE_NO_FEATURES
 #  define USE_MATH 0
 #  define USE_ASCII_NAMES 0
@@ -137,13 +127,6 @@
 #include <float.h>
 #include <ctype.h>
 #include <time.h>
-
-#if USE_STRCASECMP
-# include <strings.h>
-# ifndef __APPLE__
-#  define stricmp strcasecmp
-# endif
-#endif
 
 /*
 **************************************************************************
@@ -651,24 +634,6 @@ static int dl_load_ext(tr7_scheme_t tsc, const char *name)
 **************************************************************************
 *
 */
-#ifdef __APPLE__
-static int stricmp(const char *s1, const char *s2)
-{
-   unsigned char c1, c2;
-   for (;;) {
-      c1 = tolower(*s1);
-      c2 = tolower(*s2);
-      if (c1 < c2)
-         return -1;
-      if (c1 > c2)
-         return 1;
-      if (c1 == 0)
-         return 0;
-      s1++, s2++;
-   }
-}
-#endif                          /* __APPLE__ */
-
 static const char *fold(char low[STRBUFFSIZE], const char *p)
 {
    int i;
