@@ -5950,10 +5950,10 @@ static tr7_t mk_error_instance(tr7_scheme_t tsc, tr7_t msg, tr7_t irritants)
    return mk_record_instance(tsc, tsc->errorid, TR7_LIST2(tsc, msg, irritants));
 }
 
-static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
+static tr7_t mk_error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
 {
    const char *str = s;
-   tr7_t x, t, e;
+   tr7_t t;
 
 #if SHOW_ERROR_LINE
    char sbuf[STRBUFFSIZE];
@@ -5971,18 +5971,12 @@ static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
 #endif
    t = mk_string(tsc, str);
 
-#if USE_ERROR_HOOK
-   if (environment_get(tsc->envir, SYMBOL(ERROR_HOOK), &x)) {
-      tr7_t y = TR7_NIL;
-      if (!TR7_IS_NIL(a))
-         y = tr7_cons(tsc, TR7_LIST2(tsc, SYMBOL(QUOTE), a), y);
-      tsc->args = TR7_CONS3(tsc, x, t, y);
-      tsc->op = (int) OP_RECKON;
-      return Cycle_Error;
-   }
-#endif
+   return mk_error_instance(tsc, t, a);
+}
 
-   e = mk_error_instance(tsc, t, a);
+static int Error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
+{
+   tr7_t e = mk_error_1(tsc, s, a);
    return do_raise(tsc, e, 0);
 }
 
@@ -7084,6 +7078,15 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
 {
    int handler;
    tr7_t expr;
+
+#if USE_ERROR_HOOK
+   tr7_t x;
+   if (environment_get(tsc->envir, SYMBOL(ERROR_HOOK), &x)) {
+      tsc->args = TR7_LIST2(tsc, x, errobj);
+      tsc->op = (int) OP_RECKON;
+      return Cycle_Error;
+   }
+#endif
 
    tr7_guard_t guard = s_get_guard(tsc, tsc->dump);
    if (guard == NULL) {
@@ -11699,7 +11702,9 @@ int main(int argc, char **argv)
    _SYMBOL_("include-library-declarations", INCLUDE_LIDCL)
    _SYMBOL_("*compile-hook*", COMPILE_HOOK)
    _SYMBOL_("*sharp-hook*", SHARP_HOOK)
+#if USE_ERROR_HOOK
    _SYMBOL_("*error-hook*", ERROR_HOOK)
+#endif
 
 /*
 **************************************************************************
