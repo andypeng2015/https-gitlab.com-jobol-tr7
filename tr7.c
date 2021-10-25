@@ -3085,6 +3085,14 @@ static int port_rep_realloc_scratch(tr7_scheme_t tsc, port * pt)
    return port_rep_realloc_scratch_size(tsc, pt, size + OUTSTR_BLOCK_SIZE);
 }
 
+static tr7_t port_rep_get_string(tr7_scheme_t tsc, port * pt)
+{
+   if (pt->kind & port_string)
+      return mk_counted_string(tsc, pt->rep.string.start,
+                         pt->rep.string.curr - pt->rep.string.start);
+   return TR7_FALSE;
+}
+
 /*
 **************************************************************************
 *
@@ -3162,6 +3170,12 @@ static tr7_t port_from_string(tr7_scheme_t tsc, tr7_t string, char *start, char 
 static tr7_t port_from_scratch(tr7_scheme_t tsc)
 {
    return mk_port_cond(tsc, port_rep_from_scratch(tsc));
+}
+
+static tr7_t port_get_string(tr7_scheme_t tsc, tr7_t p)
+{
+   port *pt = portof(p);
+   return port_rep_get_string(tsc, pt);
 }
 
 /*
@@ -9892,14 +9906,7 @@ static int op_open_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implementation of 'get-output-string' */
 static int op_get_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t r;
-   port *p = portof(TR7_CAR(tsc->args));
-   if (p->kind & port_string)
-      r = mk_counted_string(tsc, p->rep.string.start,
-               p->rep.string.curr - p->rep.string.start);
-   else
-      r = TR7_FALSE;
-   return s_return_single(tsc, r);
+   return s_return_single(tsc, port_get_string(tsc, TR7_CAR(tsc->args)));
 }
 
 /* helper for open file operations */
