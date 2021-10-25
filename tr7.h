@@ -167,7 +167,7 @@ typedef tr7_pair_t tr7_t;
 *                  kind k, or otherwise returns NULL
 * TR7_FROM_PTR(p,k): returns the tr7_t value for the pointer p of kind k
 */
-#define TR7_WIDTH_PTR        1    /* count of bit used to identify pointers */
+#define TR7_WIDTH_PTR        1   /* count of bit used to identify pointers */
 #define TR7_MASK_PTR         001 /* mask for identifying pointers */
 #define TR7_TAG_PTR          000 /* value identifying pointers */
 
@@ -272,8 +272,8 @@ typedef uintptr_t tr7_uint_t;
 #define TR7_MASK_VSP      (070 | TR7_MASK_KIND)
 #define TR7_TAG_VSP(n)    (((n) << TR7_WIDTH_KIND) | TR7_KIND_SPECIAL)
 
-#define TR7_VSP(t)        (TR72I(t) & TR7_MASK_VSP)
-#define TR7_IS_VSP(n,t)   (TR7_VSP(t) == TR7_TAG_VSP(n))
+#define TR7_VSP_TAG(t)    (TR72I(t) & TR7_MASK_VSP)
+#define TR7_IS_VSP(n,t)   (TR7_VSP_TAG(t) == TR7_TAG_VSP(n))
 #define TR7_VSP_VALUE(t)  (TR72I(t) >> TR7_WIDTH_VSP)
 #define TR7_MAKE_VSP(n,v) I2TR7(((intptr_t)(v) << TR7_WIDTH_VSP) | (intptr_t)TR7_TAG_VSP(n))
 /*
