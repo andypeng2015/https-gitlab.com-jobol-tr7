@@ -3242,7 +3242,7 @@ static int inchar_port(tr7_scheme_t tsc, port *pt)
 }
 
 /* back character to input buffer */
-static void backchar_port(tr7_scheme_t tsc, int c, port *pt)
+static void backchar_port(tr7_scheme_t tsc, port *pt, int c)
 {
    if (c != EOF) {
       pt->kind &= ~(unsigned)port_saw_EOF;
@@ -3254,20 +3254,6 @@ static void backchar_port(tr7_scheme_t tsc, int c, port *pt)
          }
       }
    }
-}
-
-/* get new character from input file */
-static int inchar(tr7_scheme_t tsc)
-{
-   port *pt = portof(tsc->inport);
-   return inchar_port(tsc, pt);
-}
-
-/* back character to input buffer */
-static void backchar(tr7_scheme_t tsc, int c)
-{
-   port *pt = portof(tsc->inport);
-   backchar_port(tsc, c, pt);
 }
 
 /*
@@ -4174,14 +4160,14 @@ static tr7_t mk_sharp_const(tr7_scheme_t tsc, const char *name)
 *
 */
 /* read string like expression (")xxx...xxx" or (|)xxx...xxx| */
-static int read_str_like_exp(tr7_scheme_t tsc, char term)
+static int read_str_like_exp_port(tr7_scheme_t tsc, port *pt, char term)
 {
    int c, num = 0;
    char *p = tsc->strbuff;
    enum { st_ok, st_bsl, st_hex } state = st_ok;
 
    for (;;) {
-      c = inchar(tsc);
+      c = inchar_port(tsc, pt);
       if (c == EOF || p >= &tsc->strbuff[sizeof(tsc->strbuff)]) {
          return -1;
       }
@@ -4244,18 +4230,18 @@ static int read_str_like_exp(tr7_scheme_t tsc, char term)
 }
 
 /* read string expression "xxx...xxx" */
-static tr7_t readstrexp(tr7_scheme_t tsc)
+static tr7_t readstrexp_port(tr7_scheme_t tsc, port *pt)
 {
-   int len = read_str_like_exp(tsc, '"');
+   int len = read_str_like_exp_port(tsc, pt, '"');
    return len < 0 ? TR7_FALSE : mk_counted_string(tsc, tsc->strbuff, len);
 }
 
-static tr7_t read_atom(tr7_scheme_t tsc)
+static tr7_t read_atom_port(tr7_scheme_t tsc, port *pt)
 {
-   int i = 0, c = inchar(tsc);
+   int i = 0, c = inchar_port(tsc, pt);
 
    if (c == '|') {
-      i = read_str_like_exp(tsc, '|');
+      i = read_str_like_exp_port(tsc, pt, '|');
       if (i >= 0)
          return get_symbol(tsc, tsc->strbuff, 1);
       tsc->strbuff[0] = 0; /*TODO: <- find a correct error processing */
@@ -4263,40 +4249,40 @@ static tr7_t read_atom(tr7_scheme_t tsc)
    else {
       while (i < (int)sizeof(tsc->strbuff) && !is_one_of(DELIMITERS, c)) {
          tsc->strbuff[i++] = c;
-         c = inchar(tsc);
+         c = inchar_port(tsc, pt);
       }
-      backchar(tsc, c);
+      backchar_port(tsc, pt, c);
       tsc->strbuff[i] = 0;
    }
 
    return mk_atom(tsc, tsc->strbuff);
 }
 
-static tr7_t read_sharp_const(tr7_scheme_t tsc)
+static tr7_t read_sharp_const_port(tr7_scheme_t tsc, port *pt)
 {
-   int i = 0, c = inchar(tsc);
+   int i = 0, c = inchar_port(tsc, pt);
 
    while (i < (int)sizeof(tsc->strbuff) && !is_one_of(DELIMITERS, c)) {
       tsc->strbuff[i++] = c;
-      c = inchar(tsc);
+      c = inchar_port(tsc, pt);
    }
 
    if (tsc->strbuff[0] == '\\' && i == 1)
       tsc->strbuff[i++] = c;
    else
-      backchar(tsc, c);
+      backchar_port(tsc, pt, c);
    tsc->strbuff[i] = 0;
 
    return mk_sharp_const(tsc, tsc->strbuff);
 }
 
 /* skip white characters */
-static int skipspace(tr7_scheme_t tsc)
+static int skipspace_port(tr7_scheme_t tsc, port *pt)
 {
    int c = 0, nlf = 0;
 
    do {
-      c = inchar(tsc);
+      c = inchar_port(tsc, pt);
 #if SHOW_ERROR_LINE
       if (c == '\n')
          nlf++;
@@ -4309,7 +4295,7 @@ static int skipspace(tr7_scheme_t tsc)
 #endif
 
    if (c != EOF) {
-      backchar(tsc, c);
+      backchar_port(tsc, pt, c);
       return 1;
    }
    else {
@@ -4321,7 +4307,7 @@ static int skipspace(tr7_scheme_t tsc)
  * read started (#!) directives
  * return either '\n' or EOF depending on end condition
  */
-static int skip_directive(tr7_scheme_t tsc)
+static int skip_directive_port(tr7_scheme_t tsc, port *pt)
 {
    int c;
 
@@ -4330,7 +4316,7 @@ static int skip_directive(tr7_scheme_t tsc)
 #define NDIRECTIVES ((int)(sizeof directives / sizeof *directives))
    int idirs[NDIRECTIVES] = { 0, 0 };
    int i, rdirs = NDIRECTIVES;
-   c = inchar(tsc);
+   c = inchar_port(tsc, pt);
    while (rdirs && !isspace(c) && c != '\n' && c != EOF) {
       for (i = 0 ; i < NDIRECTIVES ; i++)
          if (idirs[i] >= 0) {
@@ -4341,7 +4327,7 @@ static int skip_directive(tr7_scheme_t tsc)
                rdirs--;
             }
          }
-      c = inchar(tsc);
+      c = inchar_port(tsc, pt);
    }
    if (rdirs == 1 && (isspace(c) || c == '\n' || c == EOF)) {
       for (i = 0 ; i < NDIRECTIVES && idirs[i] < 0 ; i++);
@@ -4356,7 +4342,7 @@ static int skip_directive(tr7_scheme_t tsc)
 #undef NDIRECTIVES
 
    while (c != '\n' && c != EOF)
-      c = inchar(tsc);
+      c = inchar_port(tsc, pt);
 #if SHOW_ERROR_LINE
    if (c == '\n')
       tsc->loadpt->curr_line++;
@@ -4365,15 +4351,11 @@ static int skip_directive(tr7_scheme_t tsc)
    return c;
 }
 
-/*
- * read/skip started (#|) nestable block of comments #|...|#
- * return either '#' or EOF depending on end condition
- */
-static int skip_block_comment(tr7_scheme_t tsc)
+static int skip_block_comment_port(tr7_scheme_t tsc, port *pt)
 {
    int c, state = 0, nest = 1;
    for(;;) {
-      c = inchar(tsc);
+      c = inchar_port(tsc, pt);
       if (c == EOF)
          return c;
       if (c == '|') {
@@ -4404,13 +4386,13 @@ static int skip_block_comment(tr7_scheme_t tsc)
 }
 
 /* get token */
-static int read_token(tr7_scheme_t tsc)
+static int read_token_port(tr7_scheme_t tsc, port *pt)
 {
    int c;
-   c = skipspace(tsc);
+   c = skipspace_port(tsc, pt);
    if (c == EOF)
       return TOK_EOF;
-   c = inchar(tsc);
+   c = inchar_port(tsc, pt);
    switch (c) {
    case EOF:
       return TOK_EOF;
@@ -4419,62 +4401,62 @@ static int read_token(tr7_scheme_t tsc)
    case ')':
       return TOK_RPAREN;
    case '.':
-      c = inchar(tsc);
+      c = inchar_port(tsc, pt);
       if (is_one_of(" \n\t", c))
          return TOK_DOT;
-      backchar(tsc, c);
-      backchar(tsc, '.');
+      backchar_port(tsc, pt, c);
+      backchar_port(tsc, pt, '.');
       return TOK_ATOM;
    case '\'':
       return TOK_QUOTE;
    case ';':
-      while ((c = inchar(tsc)) != '\n' && c != EOF);
+      while ((c = inchar_port(tsc, pt)) != '\n' && c != EOF);
 
 #if SHOW_ERROR_LINE
       if (c == '\n')
          tsc->loadpt->curr_line++;
 #endif
-      return c == EOF ? TOK_EOF : read_token(tsc);
+      return c == EOF ? TOK_EOF : read_token_port(tsc, pt);
    case '"':
       return TOK_DQUOTE;
    case BACKQUOTE:
       return TOK_BQUOTE;
    case ',':
-      if ((c = inchar(tsc)) == '@')
+      if ((c = inchar_port(tsc, pt)) == '@')
          return TOK_ATMARK;
-      backchar(tsc, c);
+      backchar_port(tsc, pt, c);
       return TOK_COMMA;
    case '#':
-      c = inchar(tsc);
+      c = inchar_port(tsc, pt);
       if (c == '(')
          return TOK_VEC;
       if (c == 'u') {
-         c = inchar(tsc);
+         c = inchar_port(tsc, pt);
          if (c == '8') {
-            c = inchar(tsc);
+            c = inchar_port(tsc, pt);
             if (c == '(')
                return TOK_VEC_U8;
-            backchar(tsc, c);
+            backchar_port(tsc, pt, c);
             c = '8';
          }
-         backchar(tsc, c);
-         backchar(tsc, 'u');
+         backchar_port(tsc, pt, c);
+         backchar_port(tsc, pt, 'u');
          return TOK_SHARP;
       }
       if (c == '|') {
-         c = skip_block_comment(tsc);
-         return c == EOF ? TOK_EOF : read_token(tsc);
+         c = skip_block_comment_port(tsc, pt);
+         return c == EOF ? TOK_EOF : read_token_port(tsc, pt);
       }
       if (c == '!') {
-         c = skip_directive(tsc);
-         return c == EOF ? TOK_EOF : read_token(tsc);
+         c = skip_directive_port(tsc, pt);
+         return c == EOF ? TOK_EOF : read_token_port(tsc, pt);
       }
-      backchar(tsc, c);
+      backchar_port(tsc, pt, c);
       if (is_one_of(" tfodxb\\", c))
          return TOK_SHARP_CONST;
       return TOK_SHARP;
    default:
-      backchar(tsc, c);
+      backchar_port(tsc, pt, c);
       return TOK_ATOM;
    }
 }
@@ -9952,19 +9934,16 @@ static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_READ_CHAR:          /* read-char */
    case OP_PEEK_CHAR:          /* peek-char */  {
          int c;
-         if (TR7_IS_PAIR(tsc->args)) {
-            if (!TR7EQ(TR7_CAR(tsc->args), tsc->inport)) {
-               s_save_arg1(tsc, OP_SET_INPORT, tsc->inport);
-               tsc->inport = TR7_CAR(tsc->args);
-            }
-         }
-         c = inchar(tsc);
-         if (c == EOF) {
+         port *pt;
+         if (TR7_IS_PAIR(tsc->args))
+            pt = portof(TR7_CAR(tsc->args));
+         else
+            pt = portof(tsc->inport);
+         c = inchar_port(tsc, pt);
+         if (c == EOF)
             return s_return_single(tsc, TR7_EOF);
-         }
-         if (tsc->op == OP_PEEK_CHAR) {
-            backchar(tsc, c);
-         }
+         if (tsc->op == OP_PEEK_CHAR)
+            backchar_port(tsc, pt, c);
          return s_return_single(tsc, TR7_FROM_CHAR(c));
       }
 
@@ -10781,12 +10760,6 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       return s_reckon(tsc, x);
 
-   case OP_READ_INTERNAL:      /* internal read */
-      tsc->tok = read_token(tsc);
-      if (tsc->tok == TOK_EOF)
-         return s_return_single(tsc, TR7_EOF);
-      return s_goto(tsc, OP_RDSEXPR);
-
    case OP_VALUEPRINT:         /* print evaluation result */
       /* OP_VALUEPRINT is always pushed, because when changing from
          non-interactive to interactive mode, it needs to be
@@ -10827,6 +10800,14 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_C1STREAM:           /* cons-stream */
       x = mk_promise(tsc, 0, tsc->args, tsc->envir);
       return s_return_single(tsc, tr7_cons(tsc, tsc->value, x));
+
+   case OP_SET_INPORT:         /* set-input-port */
+      tsc->inport = TR7_CAR(tsc->args);
+      return s_return(tsc);
+
+   case OP_SET_OUTPORT:        /* set-output-port */
+      tsc->outport = TR7_CAR(tsc->args);
+      return s_return(tsc);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -10881,18 +10862,18 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+/* TODO: split and optimize */
 static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x;
+   port *pt = portof(tsc->inport);
 
    switch (op) {
-   case OP_SET_INPORT:         /* set-input-port */
-      tsc->inport = TR7_CAR(tsc->args);
-      return s_return(tsc);
-
-   case OP_SET_OUTPORT:        /* set-output-port */
-      tsc->outport = TR7_CAR(tsc->args);
-      return s_return(tsc);
+   case OP_READ_INTERNAL:      /* internal read */
+      tsc->tok = read_token_port(tsc, pt);
+      if (tsc->tok == TOK_EOF)
+         return s_return_single(tsc, TR7_EOF);
+      return s_goto(tsc, OP_RDSEXPR);
 
    case OP_RDSEXPR:
       switch (tsc->tok) {
@@ -10909,7 +10890,7 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 
       case TOK_LPAREN:
 lparen:
-         tsc->tok = read_token(tsc);
+         tsc->tok = read_token_port(tsc, pt);
          if (tsc->tok == TOK_RPAREN)
             return s_return_nil(tsc);
          if (tsc->tok == TOK_DOT)
@@ -10920,11 +10901,11 @@ lparen:
 
       case TOK_QUOTE:
          s_save_nil(tsc, OP_RDQUOTE);
-         tsc->tok = read_token(tsc);
+         tsc->tok = read_token_port(tsc, pt);
          return s_goto(tsc, OP_RDSEXPR);
 
       case TOK_BQUOTE:
-         tsc->tok = read_token(tsc);
+         tsc->tok = read_token_port(tsc, pt);
          if (tsc->tok == TOK_VEC) {
             s_save_nil(tsc, OP_RDQQUOTEVEC);
             goto lparen;
@@ -10938,20 +10919,20 @@ lparen:
 
       case TOK_COMMA:
          s_save_nil(tsc, OP_RDUNQUOTE);
-         tsc->tok = read_token(tsc);
+         tsc->tok = read_token_port(tsc, pt);
          return s_goto(tsc, OP_RDSEXPR);
 
       case TOK_ATMARK:
          s_save_nil(tsc, OP_RDUQTSP);
-         tsc->tok = read_token(tsc);
+         tsc->tok = read_token_port(tsc, pt);
          return s_goto(tsc, OP_RDSEXPR);
 
       case TOK_ATOM:
-         x = read_atom(tsc);
+         x = read_atom_port(tsc, pt);
          return s_return_single(tsc, x);
 
       case TOK_DQUOTE:
-         x = readstrexp(tsc);
+         x = readstrexp_port(tsc, pt);
          if (TR7EQ(x, TR7_FALSE))
             return Error_0(tsc, "Error reading string");
          setimmutable(x);
@@ -10963,7 +10944,7 @@ lparen:
          return s_reckon(tsc, tr7_cons(tsc, x, TR7_NIL));
 
       case TOK_SHARP_CONST:
-         x = read_sharp_const(tsc);
+         x = read_sharp_const_port(tsc, pt);
          if (TR7_IS_NIL(x))
             return Error_0(tsc, "undefined sharp expression");
          return s_return_single(tsc, x);
@@ -10975,7 +10956,7 @@ lparen:
 
    case OP_RDLIST:
          tsc->args = tr7_cons(tsc, tsc->value, tsc->args);
-         tsc->tok = read_token(tsc);
+         tsc->tok = read_token_port(tsc, pt);
          if (tsc->tok == TOK_EOF)
             return s_return_single(tsc, TR7_EOF);
          if (tsc->tok == TOK_RPAREN) {
@@ -10984,14 +10965,14 @@ lparen:
          }
          if (tsc->tok == TOK_DOT) {
             s_save(tsc, OP_RDDOT, tsc->args);
-            tsc->tok = read_token(tsc);
+            tsc->tok = read_token_port(tsc, pt);
             return s_goto(tsc, OP_RDSEXPR);
          }
          s_save(tsc, OP_RDLIST, tsc->args);
          return s_goto(tsc, OP_RDSEXPR);
 
    case OP_RDDOT:
-      if (read_token(tsc) != TOK_RPAREN)
+      if (read_token_port(tsc, pt) != TOK_RPAREN)
          return Error_0(tsc, "syntax error: illegal dot expression");
       tsc->loadflags -= LOADF_NESTING;
       return s_return_single(tsc, tr7_reverse_in_place(tsc->args, tsc->value));
@@ -12246,9 +12227,10 @@ int main(int argc, char **argv)
    _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TST_ENVIRONMENT, ENVIRONMENT_LIST)
 
 /*================= opexe 0 ====================*/
+   _PROC___(opexe_0, "set-input-port", 1, 1, TST_INPORT, SET_INPORT)
+   _PROC___(opexe_0, "set-output-port", 1, 1, TST_OUTPORT, SET_OUTPORT)
    ___OPER_(opexe_0, 0, 0, 0, 0, T0LVL)
    ___OPER_(opexe_0, 0, 0, 0, 0, T1LVL)
-   ___OPER_(opexe_0, 0, 0, 0, 0, READ_INTERNAL)
    ___OPER_(opexe_0, 0, 0, 0, 0, VALUEPRINT)
    _PROC___(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, MKCLOSURE)
    _PROC___(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, DEFP)
@@ -12266,8 +12248,7 @@ int main(int argc, char **argv)
    _PROC___(opexe_4, "load-extension", 1, 1, TST_STRING, LOADEXT)
 
 /*================= opexe 5 ====================*/
-   _PROC___(opexe_5, "set-input-port", 1, 1, TST_INPORT, SET_INPORT)
-   _PROC___(opexe_5, "set-output-port", 1, 1, TST_OUTPORT, SET_OUTPORT)
+   ___OPER_(opexe_5, 0, 0, 0, 0, READ_INTERNAL)
    ___OPER_(opexe_5, 0, 0, 0, 0, RDSEXPR)
    ___OPER_(opexe_5, 0, 0, 0, 0, RDLIST)
    ___OPER_(opexe_5, 0, 0, 0, 0, RDDOT)
