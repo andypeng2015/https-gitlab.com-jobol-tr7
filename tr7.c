@@ -3082,7 +3082,7 @@ static int port_rep_realloc_scratch_size(tr7_scheme_t tsc, port * pt, size_t new
 static int port_rep_realloc_scratch(tr7_scheme_t tsc, port * pt)
 {
    size_t size = pt->rep.string.past_the_end - pt->rep.string.start;
-   return port_rep_realloc_scratch_size(tsc, pt, size + OUTSTR_BLOCK_SIZE);
+   return port_rep_realloc_scratch_size(tsc, pt, 2 * size);
 }
 
 static tr7_t port_rep_get_string(tr7_scheme_t tsc, port * pt)
@@ -3310,7 +3310,7 @@ static int putchars_port(tr7_scheme_t tsc, const char *s, int len, port *pt)
    if (size < (size_t)len) {
       if (!(pt->kind & port_srfi6))
          return 0;
-      size += (size_t)(pt->rep.string.curr - pt->rep.string.start) + OUTSTR_BLOCK_SIZE;
+      size = (size_t)(len + ((pt->rep.string.curr - pt->rep.string.start) << 1));
       if (!port_rep_realloc_scratch_size(tsc, pt, size))
          return 0;
    }
