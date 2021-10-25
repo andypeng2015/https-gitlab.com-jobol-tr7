@@ -293,7 +293,6 @@ struct tr7_scheme {
    unsigned no_memory: 1;    /* Whether mem. alloc. has failed */
    unsigned no_recent: 1;    /* set to avoid recent recording */
    unsigned tracing: 1;
-   unsigned print_flag: 1;
 #if STRESS_GC_RESILIENCE
    unsigned gc_resilience: 1;
 #endif
@@ -4742,7 +4741,7 @@ TR7_TO_OPER(l) */ );
 }
 
 /* print atoms */
-static void print_item(tr7_scheme_t tsc, tr7_t item)
+static void print_item(tr7_scheme_t tsc, int pflags, tr7_t item)
 {
 #define STACKSIZE 8
    tr7_t stack[STACKSIZE];
@@ -4761,7 +4760,7 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
                break;
             }
             else if (top == STACKSIZE - 1) {
-               print_item(tsc, item);
+               print_item(tsc, pflags, item);
                break;
             }
             else {
@@ -4791,13 +4790,13 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
 #if DUMP_CLOSURE
          else if (TR7_IS_LAMBDA(item)) {
             putstr(tsc, "#<LAMBDA ");
-            print_item(tsc, TR7_TO_CLOSURE(item)->expr);
+            print_item(tsc, pflags, TR7_TO_CLOSURE(item)->expr);
             putstr(tsc, ">");
             break;
          }
 #endif
          else if (!TR7_IS_PAIR(item)) {
-            atom2str(tsc, item, tsc->print_flag, &satom, &latom);
+            atom2str(tsc, item, pflags, &satom, &latom);
             putchars(tsc, satom, latom);
             break;
          }
@@ -4823,7 +4822,7 @@ static void print_item(tr7_scheme_t tsc, tr7_t item)
          }
          else {
             if (top == STACKSIZE - 1) {
-               print_item(tsc, item);
+               print_item(tsc, pflags, item);
                break;
             }
             else {
@@ -5150,10 +5149,10 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
    r = true_matching_transform(trf, pattern, scan);
       putstr(trf->tsc, "\n---------------------   matching\n");
       putstr(trf->tsc, "      matching expr:    ");
-      print_item(trf->tsc, scan);
+      print_item(trf->tsc, 1, scan);
       putstr(trf->tsc, "\n");
       putstr(trf->tsc, "      matching pattern: ");
-      print_item(trf->tsc, pattern);
+      print_item(trf->tsc, 1, pattern);
       putstr(trf->tsc, "\n");
       putstr(trf->tsc, r ? "      YES\n" : "      NO\n");
 return r;
@@ -5264,9 +5263,9 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
    /* match others */
 #if 0
       putstr(trf->tsc, "      EQV{ ");
-      print_item(trf->tsc, pattern);
+      print_item(trf->tsc, 1, pattern);
       putstr(trf->tsc, " }{ ");
-      print_item(trf->tsc, scan);
+      print_item(trf->tsc, 1, scan);
       putstr(trf->tsc, tr7_equal(pattern, scan) ? " } = yes\n" : " } = NO\n");
 #endif
    return tr7_equal(pattern, scan);
@@ -5280,10 +5279,10 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
    r = true_apply_transform(trf, template);
       putstr(trf->tsc, "\n---------------------   transform\n");
       putstr(trf->tsc, "      from: ");
-      print_item(trf->tsc, template);
+      print_item(trf->tsc, 1, template);
       putstr(trf->tsc, "\n");
       putstr(trf->tsc, "      to:   ");
-      print_item(trf->tsc, r);
+      print_item(trf->tsc, 1, r);
       putstr(trf->tsc, "\n");
       putstr(trf->tsc, trf->capture ? "      CAPTURE\n" : "      STOPPED\n");
 return r;
@@ -5435,21 +5434,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
    return template;
 }
 
-#if 0
-static tr7_t true_eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t expr);
 static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t expr)
-{
-   tr7_t r;
-   unsigned opf = tsc->print_flag;
-   tsc->print_flag = 1;
-   r = true_eval_transform(tsc, transform, expr);
-   tsc->print_flag = opf;
-   return r;
-}
-static tr7_t true_eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t expr)
-#else
-static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t expr)
-#endif
 {
    tr7_transform_t t;
    tr7_t pattern, rules, scanned, template, result;
@@ -5472,10 +5457,10 @@ static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t expr)
 #if DEBUG_SYNTAX
       putstr(tsc, "\nmatching\n");
       putstr(tsc, "      syntax match expr:    ");
-      print_item(tsc, expr);
+      print_item(tsc, 1, expr);
       putstr(tsc, "\n");
       putstr(tsc, "      syntax match pattern: ");
-      print_item(tsc, pattern);
+      print_item(tsc, 1, pattern);
       putstr(tsc, "\n");
 #endif
       pattern = TR7_CDR(pattern);
@@ -5493,19 +5478,19 @@ static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t expr)
          matching_transform(&trf, pattern, scanned);
 #if DEBUG_SYNTAX
          putstr(tsc, "\n      CAPTURES: ");
-         print_item(tsc, trf.nonlitval);
+         print_item(tsc, 1, trf.nonlitval);
          putstr(tsc, "\n\n");
 #endif
          template = TR7_CADAR(rules);
 #if DEBUG_SYNTAX
          putstr(tsc, "      transform from ");
-         print_item(tsc, template);
+         print_item(tsc, 1, template);
          putstr(tsc, "\n");
 #endif
          result = apply_transform(&trf, template);
 #if DEBUG_SYNTAX
          putstr(tsc, "      transform to ");
-         print_item(tsc, result);
+         print_item(tsc, 1, result);
          putstr(tsc, "\n\n");
 #endif
          return result;
@@ -6039,11 +6024,10 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
    int alen, blen;
 #if USE_TRACING
    if (tsc->tracing) {
-      tsc->print_flag = 1;
       putstr(tsc, "\nApply ");
-      print_item(tsc, oper);
+      print_item(tsc, 1, oper);
       putstr(tsc, " to: ");
-      print_item(tsc, args);
+      print_item(tsc, 1, args);
    }
 #endif
    /* PROCEDURE ? */
@@ -6226,9 +6210,8 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
    tr7_t value, head;
 #if USE_TRACING
    if (tsc->tracing) {
-      tsc->print_flag = 1;
       putstr(tsc, "\nEval: ");
-      print_item(tsc, expr);
+      print_item(tsc, 1, expr);
    }
 #endif
    if (!TR7_IS_PAIR(expr)) {
@@ -6245,7 +6228,7 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
 #if USE_TRACING
       if (tsc->tracing) {
          putstr(tsc, "\nEval: ");
-         print_item(tsc, head);
+         print_item(tsc, 1, head);
       }
 #endif
       if (!environment_get(tsc->envir, head, &value))
@@ -6253,7 +6236,7 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
 #if USE_TRACING
       if (tsc->tracing) {
          putstr(tsc, "\nReturns: ");
-         print_item(tsc, value);
+         print_item(tsc, 1, value);
       }
 #endif
 #if ASSUME_TAIL_CALL_OPT
@@ -7120,18 +7103,15 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
       tsc->outport = tsc->errport;
       if (err != NULL) {
          putstr(tsc, "Error: ");
-         tsc->print_flag = 0;
-         print_item(tsc, err->items[0]);
+         print_item(tsc, 0, err->items[0]);
          if (!TR7_IS_NIL(err->items[1])) {
             putstr(tsc, " ");
-            tsc->print_flag = 1;
-            print_item(tsc, err->items[1]);
+            print_item(tsc, 1, err->items[1]);
          }
       }
       else {
          putstr(tsc, "Exception: ");
-         tsc->print_flag = 1;
-         print_item(tsc, errobj);
+         print_item(tsc, 1, errobj);
       }
       putstr(tsc, "\n");
       tsc->outport = port;
@@ -10022,13 +10002,12 @@ static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_WRITE:              /* write */
    case OP_DISPLAY:            /* display */
    case OP_WRITE_CHAR:         /* write-char */
-      tsc->print_flag = (op == OP_WRITE);
       x = tsc->args;
       y = tsc->outport;
       z = TR7_CDR(x);
       if (TR7_IS_PAIR(z))
          tsc->outport = TR7_CAR(z);
-      print_item(tsc, TR7_CAR(x));
+      print_item(tsc, op == OP_WRITE, TR7_CAR(x));
       tsc->outport = y;
       return s_return_void(tsc);
 
@@ -10791,8 +10770,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = tsc->value;
       tsc->inport = tsc->save_inport;
       if (tsc->loadflags & LOADF_SHOW_RECKON) {
-         tsc->print_flag = 1;
-         print_item(tsc, x);
+         print_item(tsc, 1, x);
          putstr(tsc, "\n");
       }
       return s_reckon(tsc, x);
@@ -10805,8 +10783,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (tsc->tracing)
             putstr(tsc, "\nGives: ");
          if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
-            tsc->print_flag = 1;
-            print_item(tsc, tsc->value);
+            print_item(tsc, 1, tsc->value);
             putstr(tsc, "\n");
          }
       }
@@ -11281,9 +11258,8 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
          break;
 #if USE_TRACING
       if (r == Cycle_Return && tsc->tracing) {
-         tsc->print_flag = 1;
          putstr(tsc, "\nReturns: ");
-         print_item(tsc, tsc->value);
+         print_item(tsc, 1, tsc->value);
       }
 #endif
    }
