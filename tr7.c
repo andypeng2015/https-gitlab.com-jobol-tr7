@@ -224,7 +224,8 @@ enum scheme_port_flags {
    port_output = 32,
    port_saw_EOF = 64,
    port_closeit = 128,
-   port_binary = 256
+   port_binary = 256,
+   port_ownbuf = 512
 };
 
 typedef struct port {
@@ -2926,6 +2927,18 @@ void setimmutable(tr7_t t)
 *
 */
 
+static void port_rep_finalize(tr7_scheme_t tsc, port *pt)
+{
+   if (pt->kind & port_file) {
+      if (pt->kind & port_closeit)
+         fclose(pt->rep.stdio.file);
+      if (pt->rep.stdio.filename)
+         tsc->free(pt->rep.stdio.filename);
+   }
+   else if (pt->kind & port_ownbuf)
+      tsc->free(pt->rep.string.start);
+}
+
 static void port_rep_close(tr7_scheme_t tsc, port *pt, int flag)
 {
    pt->kind &= ~flag;
@@ -3034,6 +3047,7 @@ static port *port_rep_from_scratch(tr7_scheme_t tsc)
       start = tsc->malloc(OUTSTR_BLOCK_SIZE);
       if (start) {
          port_rep_init_scratch(tsc, pt, start, OUTSTR_BLOCK_SIZE);
+         pt->kind |= port_ownbuf;
       }
       else {
          tsc->free(pt);
@@ -3057,7 +3071,10 @@ static int port_rep_realloc_scratch_size(tr7_scheme_t tsc, port * pt, size_t new
       pt->rep.string.start = str;
       pt->rep.string.past_the_end = str + new_size;
       pt->rep.string.curr = &str[pt->rep.string.curr - start];
-      tsc->free(start);
+      if (pt->kind &= port_ownbuf)
+         tsc->free(start);
+      else
+         pt->kind |= port_ownbuf;
    }
    return 1;
 }
@@ -3113,7 +3130,7 @@ static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a)
 {
    tr7_port_t x = (tr7_port_t)a;
 
-   port_rep_close(tsc, x->port, port_input | port_output);
+   port_rep_finalize(tsc, x->port);
    tsc->free(x->port);
 }
 
