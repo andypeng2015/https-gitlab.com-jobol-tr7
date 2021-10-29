@@ -4,11 +4,11 @@
 #f
 tr7> TOTO
 Error: (ref.scm : 9) eval: unbound variable: TOTO
-tr7> (define two words "due parole")
-two words
-tr7> two words
+tr7> (define |two words| "due parole")
+|two words|
+tr7> |two words|
 "due parole"
-tr7> two words
+tr7> |two words|
 "due parole"
 tr7> (define fact (lambda (n) (if (= n 0) 1 (* n (fact (- n 1))))))
 fact

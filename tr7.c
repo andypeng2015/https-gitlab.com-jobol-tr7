@@ -3329,6 +3329,11 @@ int putstr_port(tr7_scheme_t tsc, port *pt, const char *s)
    return putchars_port(tsc, pt, s, strlen(s));
 }
 
+
+
+
+
+
 static int putchars(tr7_scheme_t tsc, const char *s, int len)
 {
    port *pt = portof(tsc->outport);
@@ -4632,368 +4637,448 @@ static int format_number(tr7_scheme_t tsc, char *buffer, int length, int fbase, 
 /* ========== Routines for Printing ========== */
 #define   ok_abbrev(x)   (TR7_IS_PAIR(x) && TR7_IS_NIL(TR7_CDR(x)))
 
-static void printslashstring(tr7_scheme_t tsc, char *p, int len)
+static int is_simple_symbol(const char *str)
 {
-   int i;
-   unsigned char *s = (unsigned char *) p;
-   putcharacter(tsc, '"');
-   for (i = 0; i < len; i++) {
-      if (*s == 0xff || *s == '"' || *s < ' ' || *s == '\\') {
-         putcharacter(tsc, '\\');
-         switch (*s) {
-         case '"':
-            putcharacter(tsc, '"');
-            break;
-         case '\n':
-            putcharacter(tsc, 'n');
-            break;
-         case '\t':
-            putcharacter(tsc, 't');
-            break;
-         case '\r':
-            putcharacter(tsc, 'r');
-            break;
-         case '\\':
-            putcharacter(tsc, '\\');
-            break;
-         default:{
-               int d = *s / 16;
-               putcharacter(tsc, 'x');
-               if (d < 10) {
-                  putcharacter(tsc, d + '0');
-               }
-               else {
-                  putcharacter(tsc, d - 10 + 'A');
-               }
-               d = *s % 16;
-               if (d < 10) {
-                  putcharacter(tsc, d + '0');
-               }
-               else {
-                  putcharacter(tsc, d - 10 + 'A');
-               }
-            }
-         }
+   int sta = 0;
+   char c = *str;
+   while(c) {
+      if (Cisalpha(c))
+         sta = 2;
+      else if (c == '.')
+         sta++;
+      else if (!Cisdigit(c)) {
+         if (!strchr("!$%&*+-/:<=>?@^_~", c))
+            return 0;
+         sta = 2;
       }
-      else {
-         putcharacter(tsc, *s);
-      }
-      s++;
+      c = *++str;
    }
-   putcharacter(tsc, '"');
+   return sta > 1;
 }
 
-
-/* Uses internal buffer unless string tr7_t is already available */
-static void atom2str(tr7_scheme_t tsc, tr7_t l, int f, char **pp, int *plen)
+static void print_esc_string(tr7_scheme_t tsc, port *pt, const char *p, int len, int delim)
 {
-   char *p;
+   int i, n, d;
+   char buf[5];
+   unsigned char c;
 
-   if (TR7_IS_NIL(l)) {
-      p = "()";
-   }
-   else if (TR7_IS_TRUE(l)) {
-      p = "#t";
-   }
-   else if (TR7_IS_FALSE(l)) {
-      p = "#f";
-   }
-   else if (TR7_IS_EOF(l)) {
-      p = "#<EOF>";
-   }
-   else if (TR7_IS_VOID(l)) {
-      p = "#<VOID>";
-   }
-   else if (TR7_IS_PORT(l)) {
-      p = "#<PORT>";
-   }
-   else if (tr7_is_number(l)) {
-      p = tsc->strbuff;
-      if (f <= 1 || f == 10) {  /* f is the base for numbers if > 1 */
-         tr7_num_t n;
-         tr7_num_set(&n, l);
-         if (n.is_int) {
-            snprintf(p, STRBUFFSIZE, "%ld", n.value._int);
-         }
-         else if (isnan(n.value._double)) {
-            p = "+nan.0";
-         }
-         else if (!isfinite(n.value._double)) {
-            snprintf(p, STRBUFFSIZE, "%cinf.0", n.value._double < 0 ? '-' : '+');
-         }
-         else {
-            snprintf(p, STRBUFFSIZE, "%.10g", n.value._double);
-            /* r5rs says there must be a '.' (unless 'e'?) */
-            f = strcspn(p, ".e");
-            if (p[f] == 0) {
-               p[f] = '.';      /* not found, so add '.0' at the end */
-               p[f + 1] = '0';
-               p[f + 2] = 0;
-            }
-         }
-      }
-      else {
-         tr7_int_t v = ivalue(l);
-         if (f == 16) {
-            if (v >= 0)
-               snprintf(p, STRBUFFSIZE, "%llx", (long long)v);
-            else
-               snprintf(p, STRBUFFSIZE, "-%llx", (long long)-v);
-         }
-         else if (f == 8) {
-            if (v >= 0)
-               snprintf(p, STRBUFFSIZE, "%llo", (long long)v);
-            else
-               snprintf(p, STRBUFFSIZE, "-%llo", (long long)-v);
-         }
-         else if (f == 2) {
-            tr7_uint_t b = (tr7_uint_t)((v < 0) ? -v : v);
-            p = &p[STRBUFFSIZE - 1];
-            *p = 0;
-            do {
-               *--p = (b & 1) ? '1' : '0';
-               b >>= 1;
-            } while (b != 0);
-            if (v < 0)
-               *--p = '-';
-         }
-      }
-   }
-   else if (TR7_IS_STRING(l)) {
-      if (!f) {
-         p = strvalue(l);
-      }
-      else {                    /* Hack, uses the fact that printing is needed */
-         *pp = tsc->strbuff;
-         *plen = 0;
-         printslashstring(tsc, strvalue(l), strlength(l));
-         return;
-      }
-   }
-   else if (TR7_IS_CHAR(l)) {
-      int c = (int)TR7_TO_CHAR(l);
-      p = tsc->strbuff;
-      if (!f) {
-         p[0] = c;
-         p[1] = 0;
-      }
-      else {
+   buf[0] = '\\';
+   putchar_port(tsc, pt, (char)delim);
+   while (len) {
+      n = i = 0;
+      while(i < len && n == 0) {
+         c = (unsigned char)p[i];
          switch (c) {
-         case ' ':
-            p = "#\\space";
-            break;
          case '\n':
-            p = "#\\newline";
-            break;
-         case '\r':
-            p = "#\\return";
+            buf[1] = 'n';
+            n = 2;
             break;
          case '\t':
-            p = "#\\tab";
+            buf[1] = 't';
+            n = 2;
             break;
-         case '\x07':
-            p = "#\\alarm";
-            break;
-         case '\x08':
-            p = "#\\backspace";
-            break;
-         case '\x7f':
-            p = "#\\delete";
-            break;
-         case '\x1b':
-            p = "#\\escape";
-            break;
-         case 0:
-            p = "#\\null";
+         case '\r':
+            buf[1] = 'r';
+            n = 2;
             break;
          default:
-            if (is_control_code(c))
-               get_control_name(p, STRBUFFSIZE, c);
-            else
-               snprintf(p, STRBUFFSIZE, "#\\%c", c);
+            if (delim != (int)c) {
+               if (c >= ' ' && (c & 0x7f) != 0x7f)
+                  i++;
+               else {
+                  buf[1] = 'x';
+                  d = (c >> 4) & 15;
+                  buf[2] = (char)((d > 9 ? ('A' - 10) : '0') + d);
+                  d = c & 15;
+                  buf[3] = (char)((d > 9 ? ('A' - 10) : '0') + d);
+                  buf[4] = ';';
+                  n = 5;
+               }
+               break;
+            }
+            /*@fallthrough@*/
+         case '\\':
+            buf[1] = c;
+            n = 2;
             break;
          }
       }
+      if (i)
+         putchars_port(tsc, pt, p, i);
+      if (n) {
+         putchars_port(tsc, pt, buf, n);
+         i++;
+      }
+      p += i;
+      len -= i;
    }
-   else if (TR7_IS_SYMBOL(l)) {
-      p = symname(l);
-   }
-   else if (TR7_IS_OPER(l)) {
-      p = tsc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<%s PROCEDURE %ld>", opername(l), (long)
-TR7_TO_OPER(l));
-   }
-   else if (TR7_IS_SYNTAX(l)) {
-      p = tsc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<%s SYNTAX %d>", syntaxname(l), (int) TR7_TO_SYNTAX(l));
-   }
-   else if (TR7_IS_MACRO(l)) {
-      p = "#<MACRO>";
-   }
-   else if (TR7_IS_LAMBDA(l)) {
-      p = "#<LAMBDA>";
-   }
-   else if (TR7_IS_PROMISE(l)) {
-      p = "#<PROMISE>";
-   }
-   else if (TR7_IS_FF(l)) {
-      p = tsc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<FOREIGN PROCEDURE %ld>", 0L /* TODO: it was
-TR7_TO_OPER(l) */ );
-   }
-   else if (TR7_IS_CONTINUATION(l)) {
-      p = "#<CONTINUATION>";
-   }
-   else if (TR7_IS_RECORD(l)) {
-      p = tsc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<RECORD %s>", record_typename(tsc, l));
-   }
-   else if (TR7_IS_TRANSFORM(l)) {
-      p = tsc->strbuff;
-      snprintf(p, STRBUFFSIZE, "#<SYNTAX %s>", transform_name(l));
-   }
-   else if (TR7_IS_PARAMETER(l)) {
-      p = "#<PARAMETER>";
-   }
-   else {
-      p = "#<ERROR>";
-   }
-   *pp = p;
-   *plen = strlen(p);
+   putchar_port(tsc, pt, (char)delim);
 }
 
-/* print atoms */
-static void print_item(tr7_scheme_t tsc, int pflags, tr7_t item)
+static void print_character(tr7_scheme_t tsc, port *pt, int pflags, int car)
 {
-#define STACKSIZE 8
-   tr7_t stack[STACKSIZE];
-   tr7_uint_t idx, idxs[STACKSIZE], len;
-   int top;
-   int latom;
-   char *satom;
-
-   top = -1;
-   for (;;) {
-      /* loop print item */
-      for (;;) {
-         if (TR7_IS_VECTOR(item)) {
-            if (!vectorlength(item)) {
-               putstr(tsc, "#()");
-               break;
-            }
-            else if (top == STACKSIZE - 1) {
-               print_item(tsc, pflags, item);
-               break;
-            }
-            else {
-               putstr(tsc, "#(");
-               idxs[++top] = 1;
-               stack[top] = item;
-               item = vector_elem(item, 0);
-            }
-         }
-         else if (TR7_IS_BYTEVECTOR(item)) {
-            char strbuf[5];
-            tr7_buffer_t buf = TR7_TO_BYTEVECTOR(item);
-            len = TR7_BUFFER_LENGTH(buf);
-            putstr(tsc, "#u8(");
-            strbuf[0] = ' ';
-            for (idx = 0 ; idx < len ; idx++) {
-               sprintf(&strbuf[1], "%d", (int)(unsigned char)(buf->value[idx]));
-               putstr(tsc, &strbuf[!idx]);
-            }
-            putstr(tsc, ")");
-            break;
-         }
-         else if (TR7_IS_ENVIRONMENT(item)) {
-            putstr(tsc, "#<ENVIRONMENT>");
-            break;
-         }
-#if DUMP_CLOSURE
-         else if (TR7_IS_LAMBDA(item)) {
-            putstr(tsc, "#<LAMBDA ");
-            print_item(tsc, pflags, TR7_TO_CLOSURE(item)->expr);
-            putstr(tsc, ">");
-            break;
-         }
-#endif
-         else if (!TR7_IS_PAIR(item)) {
-            atom2str(tsc, item, pflags, &satom, &latom);
-            putchars(tsc, satom, latom);
-            break;
-         }
-         else if (TR7EQ(TR7_CAR(item), SYMBOL(QUOTE))
-                  && ok_abbrev(TR7_CDR(item))) {
-            putstr(tsc, "'");
-            item = TR7_CADR(item);
-         }
-         else if (TR7EQ(TR7_CAR(item), SYMBOL(QUASIQUOTE))
-                  && ok_abbrev(TR7_CDR(item))) {
-            putstr(tsc, "`");
-            item = TR7_CADR(item);
-         }
-         else if (TR7EQ(TR7_CAR(item), SYMBOL(UNQUOTE))
-                  && ok_abbrev(TR7_CDR(item))) {
-            putstr(tsc, ",");
-            item = TR7_CADR(item);
-         }
-         else if (TR7EQ(TR7_CAR(item), SYMBOL(UNQUOTE_SPLICING))
-                  && ok_abbrev(TR7_CDR(item))) {
-            putstr(tsc, ",@");
-            item = TR7_CADR(item);
-         }
+   char buf[3];
+   const char *str;
+   int lenstr;
+   char c = (char)car;
+   if (!pflags) {
+      str = &c;
+      lenstr = 1;
+   }
+   else {
+      switch (c) {
+      case ' ':
+         str = "#\\space";
+         lenstr = 7;
+         break;
+      case '\n':
+         str = "#\\newline";
+         lenstr = 9;
+         break;
+      case '\r':
+         str = "#\\return";
+         lenstr = 8;
+         break;
+      case '\t':
+         str = "#\\tab";
+         lenstr = 5;
+         break;
+      case '\x07':
+         str = "#\\alarm";
+         lenstr = 7;
+         break;
+      case '\x08':
+         str = "#\\backspace";
+         lenstr = 11;
+         break;
+      case '\x7f':
+         str = "#\\delete";
+         lenstr = 8;
+         break;
+      case '\x1b':
+         str = "#\\escape";
+         lenstr = 8;
+         break;
+      case 0:
+         str = "#\\null";
+         lenstr = 6;
+         break;
+      default:
+         str = buf;
+         if (is_control_code(c))
+            lenstr = get_control_name(buf, sizeof buf, c);
          else {
-            if (top == STACKSIZE - 1) {
-               print_item(tsc, pflags, item);
-               break;
-            }
-            else {
-               putstr(tsc, "(");
-               idxs[++top] = 0;
-               stack[top] = TR7_CDR(item);
-               item = TR7_CAR(item);
-            }
+            buf[0] = '#';
+            buf[1] = '\\';
+            buf[2] = c;
+            lenstr = 3;
          }
-      }
-
-      /* loop search next item */
-      for (;;) {
-         if (top < 0)
-            return;
-         idx = idxs[top];
-         item = stack[top];
-         if (idx) {
-            if (idx >= vectorlength(item)) {
-               putstr(tsc, ")");
-               top--;
-            }
-            else {
-               idxs[top] = idx + 1;
-               putstr(tsc, " ");
-               item = vector_elem(item, idx);
-               break;
-            }
-         }
-         else {
-            if (TR7_IS_NIL(item)) {
-               putstr(tsc, ")");
-               top--;
-            }
-            else if (TR7_IS_PAIR(item)) {
-               stack[top] = TR7_CDR(item);
-               putstr(tsc, " ");
-               item = TR7_CAR(item);
-               break;
-            }
-            else {
-               putstr(tsc, " . ");
-               stack[top] = TR7_NIL;
-               break;
-            }
-         }
+         break;
       }
    }
-#undef STACKSIZE
+   putchars_port(tsc, pt, str, lenstr);
+}
+
+static void print_int(tr7_scheme_t tsc, port *pt, int pflags, tr7_int_t num)
+{
+   char buf[140]; /* enough for 128 bits */
+   int lenstr;
+
+   lenstr = format_int(tsc, buf, sizeof buf, pflags, num);
+   putchars_port(tsc, pt, buf, lenstr);
+}
+
+static void print_double(tr7_scheme_t tsc, port *pt, int pflags, double num)
+{
+   char buf[140]; /* enough for 128 bits */
+   int lenstr;
+
+   lenstr = format_double(tsc, buf, sizeof buf, pflags, num);
+   putchars_port(tsc, pt, buf, lenstr);
+}
+
+static void print_number(tr7_scheme_t tsc, port *pt, int pflags, tr7_t num)
+{
+   switch (TR7_KIND(num)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      return print_int(tsc, pt, pflags, TR7_TO_INT(num));
+   case TR7_KIND_DOUBLE:
+      return print_double(tsc, pt, pflags, *TR7_TO_DOUBLE(num));
+   default:
+      break;
+   }
+}
+
+static void print_item_port(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item);
+
+static void print_vector(tr7_scheme_t tsc, port *pt, int pflags, tr7_vector_t vector)
+{
+   tr7_uint_t idx, cnt = TR7_HEAD_UVALUE(vector->head); /* TODO: MACRO */
+   putchars_port(tsc, pt, "#(", 2);
+   for(idx = 0 ; idx < cnt ; idx++) {
+      if (idx)
+         putchars_port(tsc, pt, " ", 1);
+      print_item_port(tsc, pt, pflags, vector->items[idx]);
+   }
+   putchars_port(tsc, pt, ")", 1);
+}
+
+static void print_bytevector(tr7_scheme_t tsc, port *pt, tr7_buffer_t bytevector)
+{
+   int off = 1, val, cnt;
+   char buf[4], *ptr = bytevector->value;
+   char *end = ptr + TR7_BUFFER_LENGTH(bytevector);
+   putchars_port(tsc, pt, "#u8(", 4);
+   buf[0] = ' ';
+   for(; ptr != end; off = 0) {
+      val = (int)(unsigned char)*ptr++;
+      if (val > 99) {
+         buf[1] = (char)('0' + (val / 100));
+         buf[2] = (char)('0' + ((val % 100) / 10));
+         buf[3] = (char)('0' + (val % 10));
+         cnt = 4;
+      }
+      else if (val > 9) {
+         buf[1] = (char)('0' + (val / 10));
+         buf[2] = (char)('0' + (val % 10));
+         cnt = 3;
+      }
+      else {
+         buf[1] = (char)('0' + val);
+         cnt = 2;
+      }
+      putchars_port(tsc, pt, &buf[off], cnt - off);
+   }
+   putchars_port(tsc, pt, ")", 1);
+}
+
+static void print_pair(tr7_scheme_t tsc, port *pt, int pflags, tr7_pair_t head)
+{
+   tr7_t car = head->car;
+   tr7_t cdr = head->cdr;
+
+#define PRINT_ABBREV(sym, bref, len) \
+   if (TR7EQ(car, SYMBOL(sym)) && TR7_IS_PAIR(cdr) && TR7_IS_NIL(TR7_CDR(cdr))) { \
+      putchars_port(tsc, pt, bref, len); \
+      return print_item_port(tsc, pt, pflags, TR7_CAR(cdr)); \
+   }
+   PRINT_ABBREV(QUOTE, "'", 1)
+   PRINT_ABBREV(QUASIQUOTE, "`", 1)
+   PRINT_ABBREV(UNQUOTE, ",", 1)
+   PRINT_ABBREV(UNQUOTE_SPLICING, ",@", 2)
+#undef PRINT_ABBREV
+
+   putchars_port(tsc, pt, "(", 1);
+   print_item_port(tsc, pt, pflags, car);
+   while (TR7_IS_PAIR(cdr)) {
+      car = TR7_CAR(cdr);
+      cdr = TR7_CDR(cdr);
+      putchars_port(tsc, pt, " ", 1);
+      print_item_port(tsc, pt, pflags, car);
+   }
+   if (!TR7_IS_NIL(cdr)) {
+      putchars_port(tsc, pt, " . ", 3);
+      print_item_port(tsc, pt, pflags, cdr);
+   }
+   putchars_port(tsc, pt, ")", 1);
+}
+
+static void print_item_port(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
+{
+   const char *str = "#<?>";
+   tr7_cell_t cell;
+   int lenstr;
+
+   switch (TR7_KIND(item)) {
+
+   /* case of integers */
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      return print_int(tsc, pt, 10, TR7_TO_INT(item));
+
+   /* operation */
+   case TR7_KIND_DOUBLE:
+      return print_double(tsc, pt, 10, *TR7_TO_DOUBLE(item));
+
+   /* case of specials */
+   case TR7_KIND_SPECIAL:
+      switch (TR7_VSP_TAG(item)) {
+
+      /* predefined */
+      case TR7_TAG_VSP(TR7_VSP_PREDEF):
+         switch (item) {
+         case TR7_NIL:   str = "()"; break;
+         case TR7_FALSE: str = "#f"; break;
+         case TR7_TRUE:  str = "#t"; break;
+         case TR7_EOF:   str = "#<EOF>";  break;
+         case TR7_VOID:  str = "#<VOID>"; break;
+         default: /*TODO*/ break;
+         }
+         break;
+
+      /* operator */
+      case TR7_TAG_VSP(TR7_VSP_OPERATOR):
+         putstr_port(tsc, pt, "#<");
+         putstr_port(tsc, pt, opername(item));
+         putstr_port(tsc, pt, " PROCEDURE ");
+         print_int(tsc, pt, 10, TR7_TO_OPER(item));
+         putstr_port(tsc, pt, ">");
+         return;
+
+      /* syntax */
+      case TR7_TAG_VSP(TR7_VSP_SYNTAX):
+         putstr_port(tsc, pt, "#<");
+         putstr_port(tsc, pt, syntaxname(item));
+         putstr_port(tsc, pt, " SYNTAX ");
+         print_int(tsc, pt, 10, TR7_TO_SYNTAX(item));
+         putstr_port(tsc, pt, ">");
+         return;
+
+
+      /* character */
+      case TR7_TAG_VSP(TR7_VSP_CHARACTER):
+         return print_character(tsc, pt, pflags, TR7_TO_CHAR(item));
+
+      default:
+         break;
+      }
+      break;
+
+   /* case of pairs */
+   case TR7_KIND_PAIR:
+      return print_pair(tsc, pt, pflags, TR7_TO_PAIR(item));
+      str = "#<PAIR>";
+      break;
+
+   /* case of cells */
+   case TR7_KIND_CELL:
+      cell = TR7_TO_CELL(item);
+      switch (TR7_CELL_KIND(cell)) {
+
+      /* strings */
+      case TR7_HEAD_KIND_STRING:
+         str = cell_strvalue(cell);
+         lenstr = cell_strlength(cell);
+         if (pflags)
+            print_esc_string(tsc, pt, str, lenstr, '"');
+         else
+            putchars_port(tsc, pt, str, lenstr);
+         return;
+
+      /* symbols */
+      case TR7_HEAD_KIND_SYMBOL:
+         str = cell_symvalue(cell);
+         lenstr = cell_symlength(cell);
+         if (!is_simple_symbol(str))
+            print_esc_string(tsc, pt, str, lenstr, '|');
+         else
+            putchars_port(tsc, pt, str, lenstr);
+         return;
+
+      /* bytevector */
+      case TR7_HEAD_KIND_BYTEVECTOR:
+         print_bytevector(tsc, pt, (tr7_buffer_t)cell);
+         return;
+
+      case TR7_HEAD_KIND_PORT:
+         str = "#<PORT>";
+         break;
+
+      case TR7_HEAD_KIND_FOREIGN:
+         putstr_port(tsc, pt, "#<FOREIGN PROCEDURE ");
+         print_int(tsc, pt, 16, (intptr_t)((tr7_ff_t)cell)->func.cls0);
+         putstr_port(tsc, pt, ">");
+         return;
+
+      case TR7_HEAD_KIND_CONTINUATION:
+         str = "#<CONTINUATION>";
+         break;
+
+      case TR7_HEAD_KIND_RATIONAL:
+         break;
+
+      case TR7_HEAD_KIND_COMPLEX:
+         break;
+
+      case TR7_HEAD_KIND_MACRO:
+         str = "#<MACRO>";
+         break;
+
+      case TR7_HEAD_KIND_LAMBDA:
+#if DUMP_CLOSURE
+         putstr_port(tsc, pt, "#<LAMBDA ");
+         print_item_port(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr);
+         putstr_port(tsc, pt, ">");
+         return;
+#else
+         str = "#<LAMBDA>";
+         break;
+#endif
+
+      case TR7_HEAD_KIND_CASE_LAMBDA:
+         str = "#<CASE-LAMBDA>";
+         break;
+
+      case TR7_HEAD_KIND_PROMISE:
+         str = "#<PROMISE>";
+         break;
+
+      case TR7_HEAD_KIND_PARAMETER:
+         str = "#<PARAMETER>";
+         break;
+
+      case TR7_HEAD_KIND_PARAMSAVE:
+         break;
+
+      case TR7_HEAD_KIND_GUARD:
+         break;
+
+      case TR7_HEAD_KIND_STACK:
+         break;
+
+      case TR7_HEAD_KIND_TRANSFORM:
+         putstr_port(tsc, pt, "#<TRANSFORM ");
+         putstr_port(tsc, pt, transform_name(item));
+         putstr_port(tsc, pt, ">");
+         return;
+
+      case TR7_HEAD_KIND_DYNAWIND:
+         break;
+
+      case TR7_HEAD_KIND_ENVIRONMENT:
+         str = "#<ENVIRONMENT>";
+         break;
+
+      case TR7_HEAD_KIND_RECORD:
+         putstr_port(tsc, pt, "#<RECORD ");
+         putstr_port(tsc, pt, record_typename(tsc, item));
+         putstr_port(tsc, pt, ">");
+         return;
+
+      case TR7_HEAD_KIND_VECTOR:
+         print_vector(tsc, pt, pflags, (tr7_vector_t)cell);
+         return;
+
+      case TR7_HEAD_KIND_BIGINT:
+         break;
+
+      default: /*TODO*/ break;
+         break;
+      }
+      break;
+
+   default:
+      break;
+   }
+   putstr_port(tsc, pt, str);
+}
+
+/* print items */
+static void print_item(tr7_scheme_t tsc, int pflags, tr7_t item)
+{
+   port *pt = portof(tsc->outport);
+   print_item_port(tsc, pt, pflags, item);
 }
 
 /*
