@@ -11075,11 +11075,6 @@ static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    switch (op) {
-   case OP_QUIT:               /* quit */
-      if (TR7_IS_PAIR(tsc->args))
-         tsc->retcode = ivalue(TR7_CAR(tsc->args));
-      return Cycle_Exit;
-
    case OP_NEWSEGMENT:         /* new-segment */
       if (!TR7_IS_PAIR(tsc->args) || !tr7_is_number(TR7_CAR(tsc->args)))
          return Error_0(tsc, "new-segment: argument must be a number");
@@ -12484,7 +12479,6 @@ int main(int argc, char **argv)
    _PROC___(opexe_2, "environment?", 1, 1, TST_ANY, ENVP)
 
 /*================= opexe 4 ====================*/
-   _PROC___(opexe_4, "quit", 0, 1, TST_NUMBER, QUIT)
    _PROC___(opexe_4, "new-segment", 0, 1, TST_NUMBER, NEWSEGMENT)
    _PROC___(opexe_4, "oblist", 0, 0, 0, OBLIST)
    _PROC___(opexe_4, "current-environment", 0, 0, 0, CURR_ENV)
