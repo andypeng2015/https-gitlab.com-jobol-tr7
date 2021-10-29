@@ -780,9 +780,9 @@ static int get_control_code(const char *name, int *pc)
 /*
  * Return the name of the character or NULL is unknown
  */
-static void get_control_name(char *buf, size_t size, int c)
+static int get_control_name(char *buf, size_t size, int c)
 {
-   snprintf(buf, size, "#\\%s", charnames[((unsigned)c) < 32 ? c : 32]);
+   return snprintf(buf, size, "#\\%s", charnames[((unsigned)c) < 32 ? c : 32]);
 }
 #else
 #define get_control_code(name,pc)     (0)
