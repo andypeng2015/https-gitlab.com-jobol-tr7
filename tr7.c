@@ -410,6 +410,9 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op);
 static const char *opername(tr7_t x);
 static const char *syntaxname(tr7_t x);
 
+static void log_str(tr7_scheme_t tsc, const char *string);
+static void log_item(tr7_scheme_t tsc, tr7_t item);
+static void log_item_string(tr7_scheme_t tsc, tr7_t item);
 
 /* true or false value macro */
 /* () is #t in R5RS */
@@ -3329,29 +3332,6 @@ int putstr_port(tr7_scheme_t tsc, port *pt, const char *s)
    return putchars_port(tsc, pt, s, strlen(s));
 }
 
-
-
-
-
-
-static int putchars(tr7_scheme_t tsc, const char *s, int len)
-{
-   port *pt = portof(tsc->outport);
-   return putchars_port(tsc, pt, s, len);
-}
-
-int putstr(tr7_scheme_t tsc, const char *s)
-{
-   port *pt = portof(tsc->outport);
-   return putstr_port(tsc, pt, s);
-}
-
-int putcharacter(tr7_scheme_t tsc, int c)
-{
-   port *pt = portof(tsc->outport);
-   return putchar_port(tsc, pt, c);
-}
-
 /*
 **************************************************************************
 *
@@ -3907,7 +3887,7 @@ static void gc(tr7_scheme_t tsc)
    tr7_cell_t nsf;
    int next;
    if (tsc->gc_verbose) {
-      putstr(tsc, "gc...");
+      log_str(tsc, "gc...");
    }
 
    i = tsc->segment_count;
@@ -4036,7 +4016,7 @@ static void gc(tr7_scheme_t tsc)
                tsc->free_cells, (long) (tsc->free_cells * (long) sizeof(union tr7_cell)), (long) (tsc->segment_count * (long) sizeof(union tr7_cell) * ITEM_SEGSIZE)
           );
 #endif
-      putstr(tsc, msg);
+      log_str(tsc, msg);
    }
 }
 
@@ -5075,10 +5055,34 @@ static void print_item_port(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
 }
 
 /* print items */
-static void print_item(tr7_scheme_t tsc, int pflags, tr7_t item)
+int out_str(tr7_scheme_t tsc, const char *s)
+{
+   port *pt = portof(tsc->outport);
+   return putstr_port(tsc, pt, s);
+}
+
+static void out_item(tr7_scheme_t tsc, int pflags, tr7_t item)
 {
    port *pt = portof(tsc->outport);
    print_item_port(tsc, pt, pflags, item);
+}
+
+static void log_str(tr7_scheme_t tsc, const char *string)
+{
+   port *pt = portof(tsc->errport);
+   putstr_port(tsc, pt, string);
+}
+
+static void log_item(tr7_scheme_t tsc, tr7_t item)
+{
+   port *pt = portof(tsc->errport);
+   print_item_port(tsc, pt, 1, item);
+}
+
+static void log_item_string(tr7_scheme_t tsc, tr7_t item)
+{
+   port *pt = portof(tsc->errport);
+   print_item_port(tsc, pt, !TR7_IS_STRING(item), item);
 }
 
 /*
@@ -5354,14 +5358,14 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
 {
    int r;
    r = true_matching_transform(trf, pattern, scan);
-      putstr(trf->tsc, "\n---------------------   matching\n");
-      putstr(trf->tsc, "      matching expr:    ");
-      print_item(trf->tsc, 1, scan);
-      putstr(trf->tsc, "\n");
-      putstr(trf->tsc, "      matching pattern: ");
-      print_item(trf->tsc, 1, pattern);
-      putstr(trf->tsc, "\n");
-      putstr(trf->tsc, r ? "      YES\n" : "      NO\n");
+      log_str(trf->tsc, "\n---------------------   matching\n");
+      log_str(trf->tsc, "      matching expr:    ");
+      log_item(trf->tsc, scan);
+      log_str(trf->tsc, "\n");
+      log_str(trf->tsc, "      matching pattern: ");
+      log_item(trf->tsc, pattern);
+      log_str(trf->tsc, "\n");
+      log_str(trf->tsc, r ? "      YES\n" : "      NO\n");
 return r;
 }
 static int true_matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
@@ -5469,11 +5473,11 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
 
    /* match others */
 #if 0
-      putstr(trf->tsc, "      EQV{ ");
-      print_item(trf->tsc, 1, pattern);
-      putstr(trf->tsc, " }{ ");
-      print_item(trf->tsc, 1, scan);
-      putstr(trf->tsc, tr7_equal(pattern, scan) ? " } = yes\n" : " } = NO\n");
+      log_str(trf->tsc, "      EQV{ ");
+      log_item(trf->tsc, pattern);
+      log_str(trf->tsc, " }{ ");
+      log_item(trf->tsc, scan);
+      log_str(trf->tsc, tr7_equal(pattern, scan) ? " } = yes\n" : " } = NO\n");
 #endif
    return tr7_equal(pattern, scan);
 }
@@ -5484,14 +5488,14 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
 {
    tr7_t r;
    r = true_apply_transform(trf, template);
-      putstr(trf->tsc, "\n---------------------   transform\n");
-      putstr(trf->tsc, "      from: ");
-      print_item(trf->tsc, 1, template);
-      putstr(trf->tsc, "\n");
-      putstr(trf->tsc, "      to:   ");
-      print_item(trf->tsc, 1, r);
-      putstr(trf->tsc, "\n");
-      putstr(trf->tsc, trf->capture ? "      CAPTURE\n" : "      STOPPED\n");
+      log_str(trf->tsc, "\n---------------------   transform\n");
+      log_str(trf->tsc, "      from: ");
+      log_item(trf->tsc, template);
+      log_str(trf->tsc, "\n");
+      log_str(trf->tsc, "      to:   ");
+      log_item(trf->tsc, r);
+      log_str(trf->tsc, "\n");
+      log_str(trf->tsc, trf->capture ? "      CAPTURE\n" : "      STOPPED\n");
 return r;
 }
 static tr7_t true_apply_transform(struct trf *trf, tr7_t template)
@@ -5662,13 +5666,13 @@ static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t expr)
       /* skip heads */
 #define DEBUG_SYNTAX 0
 #if DEBUG_SYNTAX
-      putstr(tsc, "\nmatching\n");
-      putstr(tsc, "      syntax match expr:    ");
-      print_item(tsc, 1, expr);
-      putstr(tsc, "\n");
-      putstr(tsc, "      syntax match pattern: ");
-      print_item(tsc, 1, pattern);
-      putstr(tsc, "\n");
+      log_str(tsc, "\nmatching\n");
+      log_str(tsc, "      syntax match expr:    ");
+      log_item(tsc, expr);
+      log_str(tsc, "\n");
+      log_str(tsc, "      syntax match pattern: ");
+      log_item(tsc, pattern);
+      log_str(tsc, "\n");
 #endif
       pattern = TR7_CDR(pattern);
       /* init match */
@@ -5678,32 +5682,32 @@ static tr7_t eval_transform(tr7_scheme_t tsc, tr7_t transform, tr7_t expr)
       trf.depth = 0;
       if (matching_transform(&trf, pattern, scanned)) {
 #if DEBUG_SYNTAX
-         putstr(tsc, "      MATCHES\n");
+         log_str(tsc, "      MATCHES\n");
 #endif
          trf.capture = 1;
          trf.depth = 0;
          matching_transform(&trf, pattern, scanned);
 #if DEBUG_SYNTAX
-         putstr(tsc, "\n      CAPTURES: ");
-         print_item(tsc, 1, trf.nonlitval);
-         putstr(tsc, "\n\n");
+         log_str(tsc, "\n      CAPTURES: ");
+         log_item(tsc, trf.nonlitval);
+         log_str(tsc, "\n\n");
 #endif
          template = TR7_CADAR(rules);
 #if DEBUG_SYNTAX
-         putstr(tsc, "      transform from ");
-         print_item(tsc, 1, template);
-         putstr(tsc, "\n");
+         log_str(tsc, "      transform from ");
+         log_item(tsc, template);
+         log_str(tsc, "\n");
 #endif
          result = apply_transform(&trf, template);
 #if DEBUG_SYNTAX
-         putstr(tsc, "      transform to ");
-         print_item(tsc, 1, result);
-         putstr(tsc, "\n\n");
+         log_str(tsc, "      transform to ");
+         log_item(tsc, result);
+         log_str(tsc, "\n\n");
 #endif
          return result;
       }
 #if DEBUG_SYNTAX
-      putstr(tsc, "      NO MATCH\n");
+      log_str(tsc, "      NO MATCH\n");
 #endif
       /* no match try next */
       rules = TR7_CDR(rules);
@@ -6231,10 +6235,10 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
    int alen, blen;
 #if USE_TRACING
    if (tsc->tracing) {
-      putstr(tsc, "\nApply ");
-      print_item(tsc, 1, oper);
-      putstr(tsc, " to: ");
-      print_item(tsc, 1, args);
+      log_str(tsc, "\nApply ");
+      log_item(tsc, oper);
+      log_str(tsc, " to: ");
+      log_item(tsc, args);
    }
 #endif
    /* PROCEDURE ? */
@@ -6417,8 +6421,8 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
    tr7_t value, head;
 #if USE_TRACING
    if (tsc->tracing) {
-      putstr(tsc, "\nEval: ");
-      print_item(tsc, 1, expr);
+      log_str(tsc, "\nEval: ");
+      log_item(tsc, expr);
    }
 #endif
    if (!TR7_IS_PAIR(expr)) {
@@ -6434,16 +6438,16 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
    if (TR7_IS_SYMBOL(head)) {
 #if USE_TRACING
       if (tsc->tracing) {
-         putstr(tsc, "\nEval: ");
-         print_item(tsc, 1, head);
+         log_str(tsc, "\nEval: ");
+         log_item(tsc, head);
       }
 #endif
       if (!environment_get(tsc->envir, head, &value))
          return Error_1(tsc, "eval: unbound variable:", head);
 #if USE_TRACING
       if (tsc->tracing) {
-         putstr(tsc, "\nReturns: ");
-         print_item(tsc, 1, value);
+         log_str(tsc, "\nReturns: ");
+         log_item(tsc, value);
       }
 #endif
 #if ASSUME_TAIL_CALL_OPT
@@ -7305,23 +7309,20 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
 
    tr7_guard_t guard = s_get_guard(tsc, tsc->dump);
    if (guard == NULL) {
-      tr7_t port = tsc->outport;
       tr7_record_t err = tr7_to_record_recid_cond(errobj, tsc->errorid);
-      tsc->outport = tsc->errport;
       if (err != NULL) {
-         putstr(tsc, "Error: ");
-         print_item(tsc, 0, err->items[0]);
+         log_str(tsc, "Error: ");
+         log_item_string(tsc, err->items[0]);
          if (!TR7_IS_NIL(err->items[1])) {
-            putstr(tsc, " ");
-            print_item(tsc, 1, err->items[1]);
+            log_str(tsc, " ");
+            log_item(tsc, err->items[1]);
          }
       }
       else {
-         putstr(tsc, "Exception: ");
-         print_item(tsc, 1, errobj);
+         log_str(tsc, "Exception: ");
+         log_item(tsc, errobj);
       }
-      putstr(tsc, "\n");
-      tsc->outport = port;
+      log_str(tsc, "\n");
       tsc->retcode = -1;
       /* TODO hum? env? params? Exit? */
       tsc->dump = TR7_NIL;
@@ -10210,21 +10211,15 @@ static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_DISPLAY:            /* display */
    case OP_WRITE_CHAR:         /* write-char */
       x = tsc->args;
-      y = tsc->outport;
       z = TR7_CDR(x);
-      if (TR7_IS_PAIR(z))
-         tsc->outport = TR7_CAR(z);
-      print_item(tsc, op == OP_WRITE, TR7_CAR(x));
-      tsc->outport = y;
+      y = TR7_IS_PAIR(z) ? TR7_CAR(z) : tsc->outport;
+      print_item_port(tsc, portof(y), op == OP_WRITE, TR7_CAR(x));
       return s_return_void(tsc);
 
    case OP_NEWLINE:            /* newline */
-      y = tsc->outport;
       x = tsc->args;
-      if (TR7_IS_PAIR(x))
-         tsc->outport = TR7_CAR(x);
-      putstr(tsc, "\n");
-      tsc->outport = y;
+      y = TR7_IS_PAIR(x) ? TR7_CAR(x) : tsc->outport;
+      putstr_port(tsc, portof(y), "\n");
       return s_return_true(tsc);
 
    default:
@@ -10961,7 +10956,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 #if OPTIMIZE_NO_CALLCC
          tsc->savestack = TR7_NIL;
 #endif
-         putstr(tsc, prompt);
+         out_str(tsc, prompt);
       }
 
       /* Set up another iteration of REPL */
@@ -10977,8 +10972,8 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = tsc->value;
       tsc->inport = tsc->save_inport;
       if (tsc->loadflags & LOADF_SHOW_RECKON) {
-         print_item(tsc, 1, x);
-         putstr(tsc, "\n");
+         out_item(tsc, 1, x);
+         out_str(tsc, "\n");
       }
       return s_reckon(tsc, x);
 
@@ -10988,10 +10983,10 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          already on the stack */
       if (!TR7_IS_VOID(tsc->value)) {
          if (tsc->tracing)
-            putstr(tsc, "\nGives: ");
+            log_str(tsc, "\nGives: ");
          if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
-            print_item(tsc, 1, tsc->value);
-            putstr(tsc, "\n");
+            out_item(tsc, 1, tsc->value);
+            out_str(tsc, "\n");
          }
       }
       return s_return(tsc);
@@ -11413,7 +11408,7 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
 #if USE_TRACING
       if (tsc->tracing) {
          snprintf(msg, STRBUFFSIZE, "\n[OP %d%s%s]", tsc->op, pcd->hassymbol ? " " : "", pcd->hassymbol ? opname(tsc->op) : "");
-         putstr(tsc, msg);
+         log_str(tsc, msg);
       }
 #endif
       if (pcd->check) {      /* if check arguments */
@@ -11465,8 +11460,8 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum scheme_opcodes op)
          break;
 #if USE_TRACING
       if (r == Cycle_Return && tsc->tracing) {
-         putstr(tsc, "\nReturns: ");
-         print_item(tsc, 1, tsc->value);
+         log_str(tsc, "\nReturns: ");
+         log_item(tsc, tsc->value);
       }
 #endif
    }
