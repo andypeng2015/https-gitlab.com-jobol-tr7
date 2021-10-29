@@ -315,13 +315,12 @@ struct tr7_scheme {
    tr7_t libraries;          /* available libraries */
 
 /* global pointers to special symbols */
-   tr7_t inport;
-   tr7_t outport;
-   tr7_t errport;
-   tr7_t save_inport;
+#define IDX_STDIN  0
+#define IDX_STDOUT 1
+#define IDX_STDERR 2
+   struct tr7_parameter stdports[3];
 
    tr7_t loadport;
-   port *loadpt;
    tr7_t loadenv;
    tr7_uint_t loadflags;
 #define LOADF_SHOW_PROMPT        1
@@ -419,6 +418,7 @@ static void log_item_string(tr7_scheme_t tsc, tr7_t item);
 #define is_as_false(p)      TR7_IS_FALSE(p)
 #define is_as_true(p)       (!TR7_IS_FALSE(p))
 
+#define portof(p)     (TR7_TO_PORT(p)->port)
 /*
 **************************************************************************
 *
@@ -497,12 +497,14 @@ static int search_access_file(
 
    found = search_access_file_in(NULL, 0, basename, baselength, path, pathsize, suffixes, nrsuffixes);
 
-   if (!found && tsc->loadpt != NULL && (tsc->loadpt->kind & port_file)
-    && tsc->loadpt->rep.stdio.filename != NULL) {
-      envpath = tsc->loadpt->rep.stdio.filename;
-      for (len = strlen(envpath) ; len > 0 && envpath[len] != DIR_SEP_CHAR ; len--);
-      if (len > 0)
-         found = search_access_file_in(envpath, len, basename, baselength, path, pathsize, suffixes, nrsuffixes);
+   if (!found && TR7_IS_PORT(tsc->loadport)) {
+      port *pt = portof(tsc->loadport);
+      if (pt && (pt->kind & port_file) && pt->rep.stdio.filename != NULL) {
+         envpath = pt->rep.stdio.filename;
+         for (len = strlen(envpath) ; len > 0 && envpath[len] != DIR_SEP_CHAR ; len--);
+         if (len > 0)
+            found = search_access_file_in(envpath, len, basename, baselength, path, pathsize, suffixes, nrsuffixes);
+      }
    }
 
    if (!found) {
@@ -2222,6 +2224,7 @@ static void oblist_add_one_predefined_symbol(tr7_scheme_t tsc, tr7_t symbol)
    set_vector_elem(tsc->oblist, location, tr7_cons(tsc, symbol, x));
 }
 
+/* init the list of predefined symbols */
 static void oblist_add_predefined_symbols(tr7_scheme_t tsc)
 {
    int i, n = sizeof predefined_symbols / sizeof *predefined_symbols;
@@ -3100,7 +3103,6 @@ static tr7_t port_rep_get_string(tr7_scheme_t tsc, port * pt)
 *
 */
 
-#define portof(p)     (TR7_TO_PORT(p)->port)
 
 int tr7_is_input_port(tr7_t p)
 {
@@ -3190,7 +3192,6 @@ static void load_set(tr7_scheme_t tsc, tr7_t port, tr7_uint_t loadflags, tr7_t l
 {
    tsc->loadenv = loadenv;
    tsc->loadport = port;
-   tsc->loadpt = TR7_IS_PORT(port) ? portof(port) : NULL;
    tsc->loadflags = loadflags;
 }
 
@@ -3330,6 +3331,37 @@ int putchar_port(tr7_scheme_t tsc, port *pt, int c)
 int putstr_port(tr7_scheme_t tsc, port *pt, const char *s)
 {
    return putchars_port(tsc, pt, s, strlen(s));
+}
+
+/*
+**************************************************************************
+*
+*/
+/* TODO: remove that predecl */
+static tr7_t parameter_get(tr7_scheme_t tsc, tr7_t param);
+static void parameter_set(tr7_scheme_t tsc, tr7_t param, tr7_t value);
+static void parameter_push(tr7_scheme_t tsc, tr7_t param, tr7_t value);
+
+static tr7_t get_stdport(tr7_scheme_t tsc, int num)
+{
+   return parameter_get(tsc, TR7_FROM_CELL(&tsc->stdports[num]));
+}
+
+static void set_stdport(tr7_scheme_t tsc, tr7_t value, int num)
+{
+   parameter_set(tsc, TR7_FROM_CELL(&tsc->stdports[num]), value);
+}
+
+static void push_stdport(tr7_scheme_t tsc, tr7_t value, int num)
+{
+   parameter_push(tsc, TR7_FROM_CELL(&tsc->stdports[num]), value);
+}
+
+static void init_stdports(tr7_scheme_t tsc)
+{
+   new_slot_in_env(tsc, SYMBOL(CURR_INPORT), TR7_FROM_CELL(&tsc->stdports[IDX_STDIN]));
+   new_slot_in_env(tsc, SYMBOL(CURR_OUTPORT), TR7_FROM_CELL(&tsc->stdports[IDX_STDOUT]));
+   new_slot_in_env(tsc, SYMBOL(CURR_ERRPORT), TR7_FROM_CELL(&tsc->stdports[IDX_STDERR]));
 }
 
 /*
@@ -3914,12 +3946,10 @@ static void gc(tr7_scheme_t tsc)
    mark(tsc, tsc->value);
    mark(tsc, tsc->params);
    mark(tsc, tsc->features);
-   mark(tsc, tsc->inport);
-   mark(tsc, tsc->outport);
-   mark(tsc, tsc->errport);
-   mark(tsc, tsc->save_inport);
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
+   for (i = 0; i < (int)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
+      mark(tsc, TR7_FROM_CELL(&tsc->stdports[i]));
 
    /* Mark recent objects the interpreter doesn't know about yet. */
    for (i = tsc->recent_count ; i ;)
@@ -4330,7 +4360,7 @@ static int skipspace_port(tr7_scheme_t tsc, port *pt)
 
 /* record it */
 #if SHOW_ERROR_LINE
-   tsc->loadpt->curr_line += nlf;
+   pt->curr_line += nlf;
 #endif
 
    if (c != EOF) {
@@ -4384,7 +4414,7 @@ static int skip_directive_port(tr7_scheme_t tsc, port *pt)
       c = inchar_port(tsc, pt);
 #if SHOW_ERROR_LINE
    if (c == '\n')
-      tsc->loadpt->curr_line++;
+      pt->curr_line++;
 #endif
 
    return c;
@@ -4418,7 +4448,7 @@ static int skip_block_comment_port(tr7_scheme_t tsc, port *pt)
          state = 0;
 #if SHOW_ERROR_LINE
          if (c == '\n')
-            tsc->loadpt->curr_line++;
+            pt->curr_line++;
 #endif
       }
    }
@@ -4453,7 +4483,7 @@ static int read_token_port(tr7_scheme_t tsc, port *pt)
 
 #if SHOW_ERROR_LINE
       if (c == '\n')
-         tsc->loadpt->curr_line++;
+         pt->curr_line++;
 #endif
       return c == EOF ? TOK_EOF : read_token_port(tsc, pt);
    case '"':
@@ -5057,31 +5087,31 @@ static void print_item_port(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
 /* print items */
 int out_str(tr7_scheme_t tsc, const char *s)
 {
-   port *pt = portof(tsc->outport);
+   port *pt = portof(get_stdport(tsc,IDX_STDOUT));
    return putstr_port(tsc, pt, s);
 }
 
 static void out_item(tr7_scheme_t tsc, int pflags, tr7_t item)
 {
-   port *pt = portof(tsc->outport);
+   port *pt = portof(get_stdport(tsc,IDX_STDOUT));
    print_item_port(tsc, pt, pflags, item);
 }
 
 static void log_str(tr7_scheme_t tsc, const char *string)
 {
-   port *pt = portof(tsc->errport);
+   port *pt = portof(get_stdport(tsc, IDX_STDERR));
    putstr_port(tsc, pt, string);
 }
 
 static void log_item(tr7_scheme_t tsc, tr7_t item)
 {
-   port *pt = portof(tsc->errport);
+   port *pt = portof(get_stdport(tsc, IDX_STDERR));
    print_item_port(tsc, pt, 1, item);
 }
 
 static void log_item_string(tr7_scheme_t tsc, tr7_t item)
 {
-   port *pt = portof(tsc->errport);
+   port *pt = portof(get_stdport(tsc, IDX_STDERR));
    print_item_port(tsc, pt, !TR7_IS_STRING(item), item);
 }
 
@@ -6136,6 +6166,12 @@ static void parameter_set(tr7_scheme_t tsc, tr7_t param, tr7_t value)
       TR7_TO_PARAMETER(param)->value = value;
 }
 
+static void parameter_push(tr7_scheme_t tsc, tr7_t param, tr7_t value)
+{
+   parameters_save(tsc);
+   tsc->params = tr7_cons(tsc, tr7_cons(tsc, param, value), tsc->params);
+}
+
 /* ========== Evaluation Cycle: handling errors ========== */
 
 static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable);
@@ -6180,9 +6216,10 @@ static tr7_t mk_error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
    char sbuf[STRBUFFSIZE];
 
    /* make sure error is not in REPL */
-   if (tsc->loadpt != NULL) {
-      int ln = tsc->loadpt->curr_line;
-      const char *fname = tsc->loadpt->kind & port_file ? tsc->loadpt->rep.stdio.filename : NULL;
+   if (TR7_IS_PORT(tsc->loadport)) {
+      port *pt = portof(tsc->loadport);
+      int ln = pt->curr_line;
+      const char *fname = pt->kind & port_file ? pt->rep.stdio.filename : NULL;
 
       if (fname) {
          snprintf(sbuf, STRBUFFSIZE, "(%s : %i) %s", fname, ln, s);
@@ -10054,19 +10091,19 @@ static int op_close_output_port(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implementation of 'current-input-port' */
 static int op_current_input_port(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return s_return_single(tsc, tsc->inport);
+   return s_return_single(tsc, get_stdport(tsc,IDX_STDIN));
 }
 
 /* implementation of 'current-output-port' */
 static int op_current_output_port(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return s_return_single(tsc, tsc->outport);
+   return s_return_single(tsc, get_stdport(tsc,IDX_STDOUT));
 }
 
 /* implementation of 'current-error-port' */
 static int op_current_error_port(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return s_return_single(tsc, tsc->errport);
+   return s_return_single(tsc, get_stdport(tsc, IDX_STDERR));
 }
 
 /* helper for calling with a port */
@@ -10148,6 +10185,10 @@ static int op_open_input_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 
 static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
+   int c;
+   port *pt;
+   tr7_t port = get_stdport(tsc, IDX_STDIN);
+
    if (tsc->loadflags >= LOADF_NESTING) {
       int n = tsc->loadflags / LOADF_NESTING;
       tsc->loadflags &= LOADF_NESTING - 1;
@@ -10157,20 +10198,16 @@ static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_READ_CHAR:          /* read-char */
-   case OP_PEEK_CHAR:          /* peek-char */  {
-         int c;
-         port *pt;
-         if (TR7_IS_PAIR(tsc->args))
-            pt = portof(TR7_CAR(tsc->args));
-         else
-            pt = portof(tsc->inport);
-         c = inchar_port(tsc, pt);
-         if (c == EOF)
-            return s_return_single(tsc, TR7_EOF);
-         if (tsc->op == OP_PEEK_CHAR)
-            backchar_port(tsc, pt, c);
-         return s_return_single(tsc, TR7_FROM_CHAR(c));
-      }
+   case OP_PEEK_CHAR:          /* peek-char */
+      if (TR7_IS_PAIR(tsc->args))
+         port = TR7_CAR(tsc->args);
+      pt = portof(port);
+      c = inchar_port(tsc, pt);
+      if (c == EOF)
+         return s_return_single(tsc, TR7_EOF);
+      if (tsc->op == OP_PEEK_CHAR)
+         backchar_port(tsc, pt, c);
+      return s_return_single(tsc, TR7_FROM_CHAR(c));
 
    case OP_EOFOBJP:            /* eof-object? */
       return s_retbool(tsc, TR7_IS_EOF(TR7_CAR(tsc->args)));
@@ -10178,21 +10215,16 @@ static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_EOFOBJ:             /* eof-object */
       return s_return_single(tsc, TR7_EOF);
 
-   case OP_CHAR_READY:         /* char-ready? */  {
-         tr7_t p = tsc->inport;
-         int res;
-         if (TR7_IS_PAIR(tsc->args))
-            p = TR7_CAR(tsc->args);
-         /* TODO: understand what is done here. contract? */
-         res = portof(p)->kind & port_string;
-         return s_retbool(tsc, res);
-      }
+   case OP_CHAR_READY:         /* char-ready? */
+      if (TR7_IS_PAIR(tsc->args))
+         port = TR7_CAR(tsc->args);
+      /* TODO: understand what is done here. contract? */
+      c = portof(port)->kind & port_string;
+      return s_retbool(tsc, c);
 
    case OP_READ:
-      if (TR7_IS_PAIR(tsc->args) && !TR7EQ(TR7_CAR(tsc->args), tsc->inport)) {
-         s_save_arg1(tsc, OP_SET_INPORT, tsc->inport);
-         tsc->inport = TR7_CAR(tsc->args);
-      }
+      if (TR7_IS_PAIR(tsc->args))
+         push_stdport(tsc, TR7_CAR(tsc->args), IDX_STDIN);
       return s_goto(tsc, OP_READ_INTERNAL);
 
    default:
@@ -10212,13 +10244,13 @@ static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
    case OP_WRITE_CHAR:         /* write-char */
       x = tsc->args;
       z = TR7_CDR(x);
-      y = TR7_IS_PAIR(z) ? TR7_CAR(z) : tsc->outport;
+      y = TR7_IS_PAIR(z) ? TR7_CAR(z) : get_stdport(tsc,IDX_STDOUT);
       print_item_port(tsc, portof(y), op == OP_WRITE, TR7_CAR(x));
       return s_return_void(tsc);
 
    case OP_NEWLINE:            /* newline */
       x = tsc->args;
-      y = TR7_IS_PAIR(x) ? TR7_CAR(x) : tsc->outport;
+      y = TR7_IS_PAIR(x) ? TR7_CAR(x) : get_stdport(tsc,IDX_STDOUT);
       putstr_port(tsc, portof(y), "\n");
       return s_return_true(tsc);
 
@@ -10338,8 +10370,11 @@ static int op_include(tr7_scheme_t tsc, enum scheme_opcodes op)
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
    const char *base = strvalue(y);
-   if (tsc->loadflags & LOADF_SHOW_LOAD)
-      fprintf(portof(tsc->outport)->rep.stdio.file, "Loading %s\n", base);
+   if (tsc->loadflags & LOADF_SHOW_LOAD) {
+      log_str(tsc, "Loading ");
+      log_str(tsc, base);
+      log_str(tsc, "\n");
+   }
    if (!load_enter_search_include(tsc, base, op == OP_INCLUDE_CI ? LOADF_FOLDCASE : 0))
       return Error_1(tsc, "unable to open", y);
    x = TR7_CDR(x);
@@ -10940,15 +10975,6 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_T0LVL:              /* top level */
-      /* If we reached the end of file, this loop is done. */
-      if (tsc->loadpt && (tsc->loadpt->kind & port_saw_EOF)) {
-         if (load_leave(tsc))
-            return s_return(tsc);
-         tsc->args = TR7_NIL;
-         return s_goto(tsc, OP_QUIT);
-         /* NOTREACHED */
-      }
-
       /* If interactive, be nice to user. */
       if (tsc->loadflags & LOADF_SHOW_PROMPT) {
          tsc->envir = tsc->global_env;
@@ -10961,20 +10987,23 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
 
       /* Set up another iteration of REPL */
       tsc->loadflags &= LOADF_NESTING - 1;
-      tsc->save_inport = tsc->inport;
-      tsc->inport = tsc->loadport;
-      s_save_nil(tsc, OP_T0LVL);
-      s_save_nil(tsc, OP_VALUEPRINT);
       s_save_nil(tsc, OP_T1LVL);
+      push_stdport(tsc, tsc->loadport, IDX_STDIN);
       return s_goto(tsc, OP_READ_INTERNAL);
 
    case OP_T1LVL:              /* top level */
       x = tsc->value;
-      tsc->inport = tsc->save_inport;
+      /* If we reached the end of file, this loop is done. */
+      if (TR7_IS_EOF(x)) {
+         load_leave(tsc);
+         return s_return(tsc);
+      }
       if (tsc->loadflags & LOADF_SHOW_RECKON) {
          out_item(tsc, 1, x);
          out_str(tsc, "\n");
       }
+      s_save_nil(tsc, OP_T0LVL);
+      s_save_nil(tsc, OP_VALUEPRINT);
       return s_reckon(tsc, x);
 
    case OP_VALUEPRINT:         /* print evaluation result */
@@ -11018,11 +11047,11 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       return s_return_single(tsc, tr7_cons(tsc, tsc->value, x));
 
    case OP_SET_INPORT:         /* set-input-port */
-      tsc->inport = TR7_CAR(tsc->args);
+      set_stdport(tsc, TR7_CAR(tsc->args), IDX_STDIN);
       return s_return(tsc);
 
    case OP_SET_OUTPORT:        /* set-output-port */
-      tsc->outport = TR7_CAR(tsc->args);
+      set_stdport(tsc, TR7_CAR(tsc->args), IDX_STDOUT);
       return s_return(tsc);
 
    default:
@@ -11082,7 +11111,7 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x;
-   port *pt = portof(tsc->inport);
+   port *pt = portof(get_stdport(tsc, IDX_STDIN));
 
    switch (op) {
    case OP_READ_INTERNAL:      /* internal read */
@@ -11375,6 +11404,7 @@ static void add_oper(tr7_scheme_t tsc, int symbolidx, int opnum, int issyntax)
    new_slot_in_env(tsc, sb, op);
 }
 
+/* record the predefined operators */
 static void init_opers(tr7_scheme_t tsc)
 {
    op_code_info *cur = dispatch_table;
@@ -11477,6 +11507,7 @@ static const char *feature_list[] = {
 #endif
 };
 
+/* init the list of features */
 static void init_features(tr7_scheme_t tsc)
 {
    unsigned n = sizeof feature_list / sizeof *feature_list;
@@ -11513,13 +11544,17 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->gc_resilience = 0;
 #endif
    tsc->features = TR7_NIL;
-   tsc->inport = TR7_NIL;
-   tsc->outport = TR7_NIL;
-   tsc->errport = TR7_NIL;
-   tsc->save_inport = TR7_NIL;
+   tsc->stdports[IDX_STDIN].head = TR7_HEAD_KIND_PARAMETER;
+   tsc->stdports[IDX_STDIN].value = TR7_NIL;
+   tsc->stdports[IDX_STDIN].converter = TR7_NIL;
+   tsc->stdports[IDX_STDOUT].head = TR7_HEAD_KIND_PARAMETER;
+   tsc->stdports[IDX_STDOUT].value = TR7_NIL;
+   tsc->stdports[IDX_STDOUT].converter = TR7_NIL;
+   tsc->stdports[IDX_STDERR].head = TR7_HEAD_KIND_PARAMETER;
+   tsc->stdports[IDX_STDERR].value = TR7_NIL;
+   tsc->stdports[IDX_STDERR].converter = TR7_NIL;
    tsc->loadport = TR7_NIL;
    tsc->loadenv = TR7_NIL;
-   tsc->loadpt = NULL;
    tsc->loadflags = 0;
    tsc->global_env = TR7_NIL;
    tsc->libraries = TR7_NIL;
@@ -11557,6 +11592,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->envir = tsc->global_env;
    oblist_add_predefined_symbols(tsc);
    init_features(tsc);
+   init_stdports(tsc);
    init_opers(tsc);
    tsc->errorid = mk_record_type(tsc, 2, SYMBOL(ERROR), TR7_NIL);
 
@@ -11587,18 +11623,11 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->args = TR7_NIL;
    tsc->isvalues = 0;
    tsc->value = TR7_NIL;
-   if (TR7_IS_PORT(tsc->inport))
-      TR7_HEAD(tsc->inport) = TR7_HEAD_KIND_NONE;
-   tsc->inport = TR7_NIL;
-   tsc->outport = TR7_NIL;
-   if (TR7_IS_PORT(tsc->save_inport))
-      TR7_HEAD(tsc->save_inport) = TR7_HEAD_KIND_NONE;
-   tsc->save_inport = TR7_NIL;
-   if (TR7_IS_PORT(tsc->loadport))
-      TR7_HEAD(tsc->loadport) = TR7_HEAD_KIND_NONE;
    tsc->loadport = TR7_NIL;
+   tsc->stdports[IDX_STDIN].value = TR7_NIL;
+   tsc->stdports[IDX_STDOUT].value = TR7_NIL;
+   tsc->stdports[IDX_STDERR].value = TR7_NIL;
    tsc->loadenv = TR7_NIL;
-   tsc->loadpt = NULL;
    tsc->gc_verbose = 0;
    gc(tsc);
 
@@ -11636,7 +11665,6 @@ void tr7_scheme_destroy(tr7_scheme_t tsc)
    tsc->free(tsc);
 }
 
-
 void tr7_set_standard_ports(tr7_scheme_t tsc)
 {
    tr7_set_ports(tsc, stdin, stdout, stderr);
@@ -11651,32 +11679,32 @@ void tr7_set_ports(tr7_scheme_t tsc, FILE * fin, FILE * fout, FILE * ferr)
 
 void tr7_set_input_port_file(tr7_scheme_t tsc, FILE * fin)
 {
-   tsc->inport = port_from_file(tsc, fin, port_input);
+   set_stdport(tsc, port_from_file(tsc, fin, port_input), IDX_STDIN);
 }
 
 void tr7_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
 {
-   tsc->inport = port_from_string(tsc, TR7_NIL, start, past_the_end, port_input);
+   set_stdport(tsc, port_from_string(tsc, TR7_NIL, start, past_the_end, port_input), IDX_STDIN);
 }
 
 void tr7_set_output_port_file(tr7_scheme_t tsc, FILE * fout)
 {
-   tsc->outport = port_from_file(tsc, fout, port_output);
+   set_stdport(tsc, port_from_file(tsc, fout, port_output), IDX_STDOUT);
 }
 
 void tr7_set_output_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
 {
-   tsc->outport = port_from_string(tsc, TR7_NIL, start, past_the_end, port_output);
+   set_stdport(tsc, port_from_string(tsc, TR7_NIL, start, past_the_end, port_output), IDX_STDOUT);
 }
 
 void tr7_set_error_port_file(tr7_scheme_t tsc, FILE * ferr)
 {
-   tsc->errport = port_from_file(tsc, ferr, port_output);
+   set_stdport(tsc, port_from_file(tsc, ferr, port_output), IDX_STDERR);
 }
 
 void tr7_set_error_port_string(tr7_scheme_t tsc, char *start, char *past_the_end)
 {
-   tsc->errport = port_from_string(tsc, TR7_NIL, start, past_the_end, port_output);
+   set_stdport(tsc, port_from_string(tsc, TR7_NIL, start, past_the_end, port_output), IDX_STDERR);
 }
 
 int tr7_load_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
@@ -11844,11 +11872,11 @@ int main(int argc, char **argv)
    }
    tr7_set_standard_ports(&tsc);
    tr7_set_argv(argv);
-   tr7_load_file(&tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
-   if (argc == 1) {
+   if (argc == 1)
       printf(BANNER);
+   tr7_load_file(&tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
+   if (argc == 1)
       tr7_load_file(&tsc, stdin, "<stdin>");
-   }
    for (argv++ ; *argv != NULL ; argv++) {
       if (strcmp(*argv, "-") == 0)
          tr7_load_file(&tsc, stdin, "<stdin>");
