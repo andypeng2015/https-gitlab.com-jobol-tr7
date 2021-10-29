@@ -4517,6 +4517,116 @@ static int read_token_port(tr7_scheme_t tsc, port *pt)
 
 /*
 **************************************************************************
+* Basic number formatting to be improved if needed (avoid copy, big nums)
+*/
+
+static int format_int(tr7_scheme_t tsc, char *buffer, int length, int fbase, tr7_int_t num)
+{
+   char car;
+   char buf[140]; /* enough for 128 bits */
+   char *str;
+   int sig, lenstr, dig, base;
+   tr7_uint_t val;
+
+   base = fbase < 2 || fbase > 36 ? 10 : fbase;
+   if (num < 0) {
+      sig = 1;
+      val = (tr7_uint_t)-num;
+   }
+   else {
+      sig = 0;
+      val = (tr7_uint_t)num;
+   }
+   lenstr = 0;
+   str = &buf[sizeof buf];
+   *--str = 0;
+   switch(base) {
+   case 2:
+      do {
+         car = (char)('0' + (int)(val & 1));
+         val >>= 1;
+         *--str = car;
+      } while(val);
+      break;
+   case 8:
+      do {
+         car = (char)('0' + (int)(val & 7));
+         val >>= 3;
+         *--str = car;
+      } while(val);
+      break;
+   case 16:
+      do {
+         dig = (int)(val & 15);
+         val >>= 4;
+         car = (char)(dig < 10 ? '0' + dig : 'a' + dig - 10);
+         *--str = car;
+      } while(val);
+      break;
+   default:
+      do {
+         dig = (int)(val % base);
+         val /= base;
+         car = (char)(dig < 10 ? '0' + dig : 'a' + dig - 10);
+         *--str = car;
+      } while(val);
+      break;
+   }
+   if (sig)
+         *--str = '-';
+   lenstr = (int)(sizeof buf - 1 - (str - buf));
+   if (length)
+      memcpy(buffer, str, lenstr < length ? lenstr + 1 : length);
+   return lenstr;
+}
+
+static int format_double(tr7_scheme_t tsc, char *buffer, int length, int fbase, double num)
+{
+   char buf[20];
+   const char *str;
+   int lenstr;
+
+   if (fbase != 10 && fbase > 1 && fbase <= 36)
+      return format_int(tsc, buffer, length, fbase, (tr7_int_t)num); /* hum, TODO checks */
+
+   if (isnan(num)) {
+      str = "+nan.0";
+      lenstr = 6;
+   }
+   else if (!isfinite(num)) {
+      str = num < 0 ? "-inf.0" : "+inf.0";
+      lenstr = 6;
+   }
+   else {
+      str = buf;
+      lenstr = snprintf(buf, sizeof buf, "%.10g", num);
+      /* r5rs says there must be a '.' (unless 'e'?) */
+      if (lenstr == (int)strcspn(buf, ".e")) {
+         buf[lenstr++] = '.';      /* not found, so add '.0' at the end */
+         buf[lenstr++] = '0';
+         buf[lenstr] = 0;
+      }
+   }
+   if (length)
+      memcpy(buffer, str, lenstr < length ? lenstr + 1 : length);
+   return lenstr;
+}
+
+static int format_number(tr7_scheme_t tsc, char *buffer, int length, int fbase, tr7_t num)
+{
+   switch (TR7_KIND(num)) {
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+      return format_int(tsc, buffer, length, fbase, TR7_TO_INT(num));
+   case TR7_KIND_DOUBLE:
+      return format_double(tsc, buffer, length, fbase, *TR7_TO_DOUBLE(num));
+   default:
+      return 0;
+   }
+}
+
+/*
+**************************************************************************
 *
 */
 /* ========== Routines for Printing ========== */
@@ -7823,17 +7933,17 @@ static int op_lcm(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implement 'number->string' */
 static int op_num2str(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   char *p;
+   char buf[140]; /* enough for 128 bits */
    int len;
-   tr7_int_t pf = 0;
+   tr7_int_t pf = 10;
    tr7_t x = TR7_CAR(tsc->args);
    if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
       pf = ivalue(TR7_CADR(tsc->args));
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
          return Error_1(tsc, "number->string: bad radix", TR7_CADR(tsc->args));
    }
-   atom2str(tsc, x, (int) pf, &p, &len);
-   return s_return_single(tsc, mk_counted_string(tsc, p, len));
+   len = format_number(tsc, buf, sizeof buf, (int)pf, x);
+   return s_return_single(tsc, mk_counted_string(tsc, buf, len));
 }
 
 /* implement 'string->number' */
