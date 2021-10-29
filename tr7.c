@@ -11060,16 +11060,10 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
-static int opexe_2(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* operation 'environment?' */
+static int op_envp(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   switch (op) {
-   case OP_ENVP:               /* environment? */
-      return s_retbool(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
+   return s_retbool(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
 }
 
 static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -12475,8 +12469,8 @@ int main(int argc, char **argv)
    _SYNTAX_(opexe_0, "cons-stream", 0, 0, 0, C0STREAM)
    ___OPER_(opexe_0, 0, 0, 0, 0, C1STREAM)
 
-/*================= opexe 2 ====================*/
-   _PROC___(opexe_2, "environment?", 1, 1, TST_ANY, ENVP)
+/*================= opexe not standard ====================*/
+   _PROC___(op_envp, "environment?", 1, 1, TST_ANY, ENVP)
 
 /*================= opexe 4 ====================*/
    _PROC___(opexe_4, "new-segment", 0, 1, TST_NUMBER, NEWSEGMENT)
