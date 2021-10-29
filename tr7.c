@@ -3300,7 +3300,7 @@ static void backchar_port(tr7_scheme_t tsc, port *pt, int c)
 * Routines for writing
 */
 
-static int putchars_port(tr7_scheme_t tsc, const char *s, int len, port *pt)
+static int putchars_port(tr7_scheme_t tsc, port *pt, const char *s, int len)
 {
    if (pt->kind & port_file)
       return len == (int)fwrite(s, 1, len, pt->rep.stdio.file);
@@ -3318,21 +3318,33 @@ static int putchars_port(tr7_scheme_t tsc, const char *s, int len, port *pt)
    return 1;
 }
 
+int putchar_port(tr7_scheme_t tsc, port *pt, int c)
+{
+   char x = (char)c; /* TODO UNICODE & SINGLE CHAR OPT? */
+   return putchars_port(tsc, pt, &x, 1);
+}
+
+int putstr_port(tr7_scheme_t tsc, port *pt, const char *s)
+{
+   return putchars_port(tsc, pt, s, strlen(s));
+}
+
 static int putchars(tr7_scheme_t tsc, const char *s, int len)
 {
    port *pt = portof(tsc->outport);
-   return putchars_port(tsc, s, len, pt);
+   return putchars_port(tsc, pt, s, len);
 }
 
 int putstr(tr7_scheme_t tsc, const char *s)
 {
-   return putchars(tsc, s, strlen(s));
+   port *pt = portof(tsc->outport);
+   return putstr_port(tsc, pt, s);
 }
 
 int putcharacter(tr7_scheme_t tsc, int c)
 {
-   char x = (char)c; /* TODO UNICODE & SINGLE CHAR OPT? */
-   return putchars(tsc, &x, 1);
+   port *pt = portof(tsc->outport);
+   return putchar_port(tsc, pt, c);
 }
 
 /*
