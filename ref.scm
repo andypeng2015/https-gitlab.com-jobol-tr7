@@ -1227,6 +1227,9 @@ radix
 (call-with-input-file "ref.scm.aux" cat-port)
 (call-with-port (open-input-file "ref.scm.aux") cat-port)
 
+(define (cat) (cat-port (current-input-port)))
+(with-input-from-file "ref.scm.aux" cat)
+
 
 (display "END\n")
 

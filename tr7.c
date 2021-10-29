@@ -10008,7 +10008,7 @@ static int opexe_eval(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* helper for calling with a port */
 static int do_call_with_port(tr7_scheme_t tsc, tr7_t port, tr7_t proc)
 {
-   tr7_t args = tr7_cons(tsc, port, TR7_NIL);
+   tr7_t args = TR7_LIST1(tsc, port);
    s_save(tsc, OP_CLOSE_PORT, args);
    return s_exec(tsc, proc, args);
 }
@@ -10035,6 +10035,25 @@ static int op_call_with_input_file(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int op_call_with_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return do_call_with_port(tsc, do_open_file_arg(tsc, port_output), TR7_CADR(tsc->args));
+}
+
+/* helper for calling with a port */
+static int do_with_port(tr7_scheme_t tsc, tr7_t port, int idx, tr7_t thunk)
+{
+   push_stdport(tsc, port, idx);
+   return s_exec_0(tsc, thunk);
+}
+
+/* implementation of 'with-input-from-file' */
+static int op_with_input_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_with_port(tsc, do_open_file_arg(tsc, port_input), IDX_STDIN, TR7_CADR(tsc->args));
+}
+
+/* implementation of 'with-output-to-file' */
+static int op_with_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_with_port(tsc, do_open_file_arg(tsc, port_output), IDX_STDOUT, TR7_CADR(tsc->args));
 }
 
 /* implementation of 'input-port?' */
@@ -12384,8 +12403,8 @@ int main(int argc, char **argv)
    _PROC___(op_call_with_input_file, "call-with-input-file", 2, 2, TST_STRING TST_PROC, CALLWINFILE)
    _PROC___(op_call_with_output_file, "call-with-output-file", 2, 2, TST_STRING TST_PROC, CALLWOUTFILE)
 
-/*   _PROC___(opexe_port, "with-input-from-file", 2, 2, TST_STRING TST_PROC, WITHINFILE) */
-/*   _PROC___(opexe_port, "with-output-to-file", 2, 2, TST_STRING TST_PROC, WITHOUTFILE) */
+   _PROC___(op_with_input_file, "with-input-from-file", 2, 2, TST_STRING TST_PROC, WITHINFILE)
+   _PROC___(op_with_output_file, "with-output-to-file", 2, 2, TST_STRING TST_PROC, WITHOUTFILE)
 
    _PROC___(op_open_input_file, "open-input-file", 1, 1, TST_STRING, OPEN_INFILE)
    _PROC___(op_open_binary_input_file, "open-binary-input-file", 1, 1, TST_STRING, OPEN_BININFILE)
