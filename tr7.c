@@ -10105,24 +10105,6 @@ static int op_close_output_port(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_void(tsc);
 }
 
-/* implementation of 'current-input-port' */
-static int op_current_input_port(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return s_return_single(tsc, get_stdport(tsc,IDX_STDIN));
-}
-
-/* implementation of 'current-output-port' */
-static int op_current_output_port(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return s_return_single(tsc, get_stdport(tsc,IDX_STDOUT));
-}
-
-/* implementation of 'current-error-port' */
-static int op_current_error_port(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return s_return_single(tsc, get_stdport(tsc, IDX_STDERR));
-}
-
 /* helper for calling with a port */
 static int do_port_from_string(tr7_scheme_t tsc, int prop)
 {
@@ -11923,6 +11905,9 @@ int main(int argc, char **argv)
    _SYMBOL_("=>", FEED_TO)
    _SYMBOL_("...", ELLIPSIS)
    _SYMBOL_("_", UNDERSCORE)
+   _SYMBOL_("current-input-port", CURR_INPORT)
+   _SYMBOL_("current-output-port", CURR_OUTPORT)
+   _SYMBOL_("current-error-port", CURR_ERRPORT)
    _SYMBOL_("only", ONLY)
    _SYMBOL_("except", EXCEPT)
    _SYMBOL_("prefix", PREFIX)
@@ -12380,10 +12365,6 @@ int main(int argc, char **argv)
 
    _PROC___(op_is_input_port, "input-port-open?", 1, 1, TST_PORT, INPORTOPENP) /* ALIAS */
    _PROC___(op_is_output_port, "output-port-open?", 1, 1, TST_PORT, OUTPORTOPENP) /* ALIAS */
-
-   _PROC___(op_current_input_port, "current-input-port", 0, 0, 0, CURR_INPORT)
-   _PROC___(op_current_output_port, "current-output-port", 0, 0, 0, CURR_OUTPORT)
-   _PROC___(op_current_error_port, "current-error-port", 0, 0, 0, CURR_ERRPORT)
 
    _PROC___(op_close_port, "close-port", 1, 1, TST_PORT, CLOSE_PORT)
    _PROC___(op_close_input_port, "close-input-port", 1, 1, TST_INPORT, CLOSE_INPORT)
