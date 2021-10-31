@@ -4646,6 +4646,98 @@ static int format_number(tr7_scheme_t tsc, char *buffer, int length, int fbase, 
 */
 /* ========== Routines for Printing ========== */
 
+static tr7_t do_scan_loops(tr7_scheme_t tsc, tr7_t item, tr7_t anchors, tr7_t trail)
+{
+   struct tr7_pair here;
+   tr7_vector_t vec;
+   tr7_uint_t idx, cnt;
+
+   if (TR7_IS_PAIR(item)
+#if DUMP_CLOSURE
+    || TR7_IS_LAMBDA(item)
+#endif
+    || TR7_IS_VECTOR(item)) {
+      if (tr7_memq_pair(item, trail)) {
+         if (!tr7_assq_pair(item, anchors))
+            anchors = tr7_cons(tsc, tr7_cons(tsc, item, TR7_FROM_INT(0)), anchors);
+      }
+      else {
+         here.car = item;
+         here.cdr = trail;
+         trail = TR7_FROM_PAIR(&here);
+         if (TR7_IS_PAIR(item)) {
+            anchors = do_scan_loops(tsc, TR7_CAR(item), anchors, trail);
+            anchors = do_scan_loops(tsc, TR7_CDR(item), anchors, trail);
+         }
+#if DUMP_CLOSURE
+         else if (TR7_IS_LAMBDA(item)) {
+            anchors = do_scan_loops(tsc, TR7_TO_CLOSURE(item)->expr, anchors, trail);
+         }
+#endif
+         else {
+            vec = TR7_TO_VECTOR(item);
+            cnt = TR7_HEAD_UVALUE(vec->head);
+            for(idx = 0 ; idx < cnt ; idx++)
+               anchors = do_scan_loops(tsc, vec->items[idx], anchors, trail);
+         }
+      }
+   }
+   return anchors;
+}
+
+static tr7_t scan_loops(tr7_scheme_t tsc, tr7_t item)
+{
+   return do_scan_loops(tsc, item, TR7_NIL, TR7_NIL);
+}
+
+static tr7_t do_scan_shareds(tr7_scheme_t tsc, tr7_t item, tr7_t set)
+{
+   tr7_vector_t vec;
+   tr7_uint_t idx, cnt;
+
+   if (TR7_IS_PAIR(item)
+    || TR7_IS_CELL(item)) {
+      tr7_pair_t p = tr7_assq_pair(item, set);
+      if (p)
+         p->cdr = TR7_FROM_INT(TR7_TO_INT(p->cdr) + 1);
+      else {
+         set = tr7_cons(tsc, tr7_cons(tsc, item, TR7_FROM_INT(0)), set);
+         if (TR7_IS_PAIR(item)) {
+            set = do_scan_shareds(tsc, TR7_CAR(item), set);
+            set = do_scan_shareds(tsc, TR7_CDR(item), set);
+         }
+#if DUMP_CLOSURE
+         else if (TR7_IS_LAMBDA(item)) {
+            set = do_scan_shareds(tsc, TR7_TO_CLOSURE(item)->expr, set);
+         }
+#endif
+         else if (TR7_IS_VECTOR(item)) {
+            vec = TR7_TO_VECTOR(item);
+            cnt = TR7_HEAD_UVALUE(vec->head);
+            for(idx = 0 ; idx < cnt ; idx++)
+               set = do_scan_shareds(tsc, vec->items[idx], set);
+         }
+      }
+   }
+   return set;
+}
+
+static tr7_t scan_shareds(tr7_scheme_t tsc, tr7_t item)
+{
+   tr7_t entries = do_scan_shareds(tsc, item, TR7_NIL);
+   tr7_t anchors = TR7_NIL;
+   while (!TR7_IS_NIL(entries)) {
+      tr7_t next = TR7_CDR(entries);
+      if (TR7_TO_INT(TR7_CDAR(entries))) {
+         TR7_CDAR(entries) = TR7_FROM_INT(0);
+         TR7_CDR(entries) = anchors;
+         anchors = entries;
+      }
+      entries = next;
+   }
+   return anchors;
+}
+
 static int is_simple_symbol(const char *str)
 {
    int sta = 0;
@@ -4819,16 +4911,16 @@ static void print_number(tr7_scheme_t tsc, port *pt, int pflags, tr7_t num)
    }
 }
 
-static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item);
+static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item, tr7_t anchors);
 
-static void print_vector(tr7_scheme_t tsc, port *pt, int pflags, tr7_vector_t vector)
+static void print_vector(tr7_scheme_t tsc, port *pt, int pflags, tr7_vector_t vector, tr7_t anchors)
 {
    tr7_uint_t idx, cnt = TR7_HEAD_UVALUE(vector->head); /* TODO: MACRO */
    putchars_port(tsc, pt, "#(", 2);
    for(idx = 0 ; idx < cnt ; idx++) {
       if (idx)
          putchars_port(tsc, pt, " ", 1);
-      print_item(tsc, pt, pflags, vector->items[idx]);
+      print_item(tsc, pt, pflags, vector->items[idx], anchors);
    }
    putchars_port(tsc, pt, ")", 1);
 }
@@ -4862,7 +4954,31 @@ static void print_bytevector(tr7_scheme_t tsc, port *pt, tr7_buffer_t bytevector
    putchars_port(tsc, pt, ")", 1);
 }
 
-static void print_pair(tr7_scheme_t tsc, port *pt, int pflags, tr7_pair_t head)
+static int print_anchor(tr7_scheme_t tsc, port *pt, tr7_t item, tr7_t anchors)
+{
+   char buf[60]; /* enougth */
+   int len, num, idx = 1;
+   while (!TR7_IS_NIL(anchors)) {
+      if (TR7EQ(item, TR7_CAAR(anchors))) {
+         buf[0] = '#';
+         len = format_int(tsc, &buf[1], sizeof buf - 2, 10, idx);
+         num = (int)TR7_TO_INT(TR7_CDAR(anchors));
+         if (num)
+            buf[len + 1] = '#';
+         else {
+            TR7_CDAR(anchors) = TR7_FROM_INT(idx);
+            buf[len + 1] = '=';
+         }
+         putchars_port(tsc, pt, buf, len + 2);
+         return num;
+      }
+      anchors = TR7_CDR(anchors);
+      idx++;
+   }
+   return 0;
+}
+
+static void print_pair(tr7_scheme_t tsc, port *pt, int pflags, tr7_pair_t head, tr7_t anchors)
 {
    tr7_t car = head->car;
    tr7_t cdr = head->cdr;
@@ -4870,7 +4986,7 @@ static void print_pair(tr7_scheme_t tsc, port *pt, int pflags, tr7_pair_t head)
 #define PRINT_ABBREV(sym, bref, len) \
    if (TR7EQ(car, SYMBOL(sym)) && TR7_IS_PAIR(cdr) && TR7_IS_NIL(TR7_CDR(cdr))) { \
       putchars_port(tsc, pt, bref, len); \
-      return print_item(tsc, pt, pflags, TR7_CAR(cdr)); \
+      return print_item(tsc, pt, pflags, TR7_CAR(cdr), anchors); \
    }
    PRINT_ABBREV(QUOTE, "'", 1)
    PRINT_ABBREV(QUASIQUOTE, "`", 1)
@@ -4879,21 +4995,21 @@ static void print_pair(tr7_scheme_t tsc, port *pt, int pflags, tr7_pair_t head)
 #undef PRINT_ABBREV
 
    putchars_port(tsc, pt, "(", 1);
-   print_item(tsc, pt, pflags, car);
-   while (TR7_IS_PAIR(cdr)) {
+   print_item(tsc, pt, pflags, car, anchors);
+   while (TR7_IS_PAIR(cdr) && !tr7_assq_pair(cdr, anchors)) {
       car = TR7_CAR(cdr);
       cdr = TR7_CDR(cdr);
       putchars_port(tsc, pt, " ", 1);
-      print_item(tsc, pt, pflags, car);
+      print_item(tsc, pt, pflags, car, anchors);
    }
    if (!TR7_IS_NIL(cdr)) {
       putchars_port(tsc, pt, " . ", 3);
-      print_item(tsc, pt, pflags, cdr);
+      print_item(tsc, pt, pflags, cdr, anchors);
    }
    putchars_port(tsc, pt, ")", 1);
 }
 
-static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
+static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item, tr7_t anchors)
 {
    const char *str = "#<?>";
    tr7_cell_t cell;
@@ -4956,11 +5072,15 @@ static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
 
    /* case of pairs */
    case TR7_KIND_PAIR:
-      print_pair(tsc, pt, pflags, TR7_TO_PAIR(item));
+      if (print_anchor(tsc, pt, item, anchors))
+         return;
+      print_pair(tsc, pt, pflags, TR7_TO_PAIR(item), anchors);
       return;
 
    /* case of cells */
    case TR7_KIND_CELL:
+      if (print_anchor(tsc, pt, item, anchors))
+         return;
       cell = TR7_TO_CELL(item);
       switch (TR7_CELL_KIND(cell)) {
 
@@ -5016,7 +5136,7 @@ static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
       case TR7_HEAD_KIND_LAMBDA:
 #if DUMP_CLOSURE
          putstr_port(tsc, pt, "#<LAMBDA ");
-         print_item(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr);
+         print_item(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr, anchors);
          putstr_port(tsc, pt, ">");
          return;
 #else
@@ -5065,7 +5185,7 @@ static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
          return;
 
       case TR7_HEAD_KIND_VECTOR:
-         print_vector(tsc, pt, pflags, (tr7_vector_t)cell);
+         print_vector(tsc, pt, pflags, (tr7_vector_t)cell, anchors);
          return;
 
       case TR7_HEAD_KIND_BIGINT:
@@ -5082,6 +5202,22 @@ static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
    putstr_port(tsc, pt, str);
 }
 
+#define PRTFLG_ESCAPE   1
+#define PRTFLG_LOOPS    2
+#define PRTFLG_SHAREDS  4
+
+static void do_print(tr7_scheme_t tsc, port *pt, int pflags, tr7_t obj)
+{
+   tr7_t  anchors;
+   if (pflags & PRTFLG_SHAREDS)
+      anchors = scan_shareds(tsc, obj);
+   else if (pflags & PRTFLG_LOOPS)
+      anchors = scan_loops(tsc, obj);
+   else
+      anchors = TR7_NIL;
+   print_item(tsc, pt, pflags & PRTFLG_ESCAPE, obj, anchors);
+}
+
 /* print items */
 int out_str(tr7_scheme_t tsc, const char *s)
 {
@@ -5089,10 +5225,10 @@ int out_str(tr7_scheme_t tsc, const char *s)
    return putstr_port(tsc, pt, s);
 }
 
-static void out_item(tr7_scheme_t tsc, int pflags, tr7_t item)
+static void out_item(tr7_scheme_t tsc, tr7_t item)
 {
    port *pt = portof(get_stdport(tsc,IDX_STDOUT));
-   print_item(tsc, pt, pflags, item);
+   do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_LOOPS, item);
 }
 
 static void log_str(tr7_scheme_t tsc, const char *string)
@@ -5104,13 +5240,14 @@ static void log_str(tr7_scheme_t tsc, const char *string)
 static void log_item(tr7_scheme_t tsc, tr7_t item)
 {
    port *pt = portof(get_stdport(tsc, IDX_STDERR));
-   print_item(tsc, pt, 1, item);
+   do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_LOOPS, item);
 }
 
 static void log_item_string(tr7_scheme_t tsc, tr7_t item)
 {
+   int pflags = TR7_IS_STRING(item) ? 0 : PRTFLG_ESCAPE | PRTFLG_LOOPS;
    port *pt = portof(get_stdport(tsc, IDX_STDERR));
-   print_item(tsc, pt, !TR7_IS_STRING(item), item);
+   do_print(tsc, pt, pflags, item);
 }
 
 /*
@@ -10232,19 +10369,49 @@ static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static int do_write(tr7_scheme_t tsc, int pflags)
+{
+   tr7_t x, obj, port;
+
+   x = tsc->args;
+   obj = TR7_CAR(x);
+   x = TR7_CDR(x);
+   port = TR7_IS_PAIR(x) ? TR7_CAR(x) : get_stdport(tsc, IDX_STDOUT);
+   do_print(tsc, portof(port), pflags, obj);
+   return s_return_void(tsc);
+}
+
+static int op_write(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_write(tsc, PRTFLG_LOOPS | PRTFLG_ESCAPE);
+}
+
+static int op_write_simple(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_write(tsc, PRTFLG_ESCAPE);
+}
+
+static int op_write_shared(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_write(tsc, PRTFLG_SHAREDS | PRTFLG_ESCAPE);
+}
+
+static int op_display(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return do_write(tsc, PRTFLG_LOOPS);
+}
+
 static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    tr7_t x, y, z;
 
    switch (op) {
 
-   case OP_WRITE:              /* write */
-   case OP_DISPLAY:            /* display */
    case OP_WRITE_CHAR:         /* write-char */
       x = tsc->args;
       z = TR7_CDR(x);
       y = TR7_IS_PAIR(z) ? TR7_CAR(z) : get_stdport(tsc,IDX_STDOUT);
-      print_item(tsc, portof(y), op == OP_WRITE, TR7_CAR(x));
+      print_item(tsc, portof(y), op == OP_WRITE, TR7_CAR(x), TR7_NIL);
       return s_return_void(tsc);
 
    case OP_NEWLINE:            /* newline */
@@ -10998,7 +11165,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          return s_return(tsc);
       }
       if (tsc->loadflags & LOADF_SHOW_RECKON) {
-         out_item(tsc, 1, x);
+         out_item(tsc, x);
          out_str(tsc, "\n");
       }
       s_save_nil(tsc, OP_T0LVL);
@@ -11013,7 +11180,7 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (tsc->tracing)
             log_str(tsc, "\nGives: ");
          if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
-            out_item(tsc, 1, tsc->value);
+            out_item(tsc, tsc->value);
             out_str(tsc, "\n");
          }
       }
@@ -12420,10 +12587,10 @@ int main(int argc, char **argv)
 /*   _PROC___(opexe_output, "flush-output-port", 0, 1, TST_OUTPORT, FLUSH_OUTPORT) */
 
    /* write library */
-   _PROC___(opexe_output, "write", 1, 2, TST_ANY TST_OUTPORT, WRITE)
-/*   _PROC___(opexe_output, "write-shared", 1, 2, TST_ANY TST_OUTPORT, WRITE_SHARED) */
-/*   _PROC___(opexe_output, "write-simple", 1, 2, TST_ANY TST_OUTPORT, WRITE_SIMPLE) */
-   _PROC___(opexe_output, "display", 1, 2, TST_ANY TST_OUTPORT, DISPLAY)
+   _PROC___(op_write, "write", 1, 2, TST_ANY TST_OUTPORT, WRITE)
+   _PROC___(op_write_shared, "write-shared", 1, 2, TST_ANY TST_OUTPORT, WRITE_SHARED)
+   _PROC___(op_write_simple, "write-simple", 1, 2, TST_ANY TST_OUTPORT, WRITE_SIMPLE)
+   _PROC___(op_display, "display", 1, 2, TST_ANY TST_OUTPORT, DISPLAY)
 
 /*================= opexe load ====================*/
    _PROC___(op_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, LOAD)
