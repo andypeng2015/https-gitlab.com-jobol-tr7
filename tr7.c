@@ -4645,7 +4645,6 @@ static int format_number(tr7_scheme_t tsc, char *buffer, int length, int fbase, 
 *
 */
 /* ========== Routines for Printing ========== */
-#define   ok_abbrev(x)   (TR7_IS_PAIR(x) && TR7_IS_NIL(TR7_CDR(x)))
 
 static int is_simple_symbol(const char *str)
 {
@@ -4820,7 +4819,7 @@ static void print_number(tr7_scheme_t tsc, port *pt, int pflags, tr7_t num)
    }
 }
 
-static void print_item_port(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item);
+static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item);
 
 static void print_vector(tr7_scheme_t tsc, port *pt, int pflags, tr7_vector_t vector)
 {
@@ -4829,7 +4828,7 @@ static void print_vector(tr7_scheme_t tsc, port *pt, int pflags, tr7_vector_t ve
    for(idx = 0 ; idx < cnt ; idx++) {
       if (idx)
          putchars_port(tsc, pt, " ", 1);
-      print_item_port(tsc, pt, pflags, vector->items[idx]);
+      print_item(tsc, pt, pflags, vector->items[idx]);
    }
    putchars_port(tsc, pt, ")", 1);
 }
@@ -4871,7 +4870,7 @@ static void print_pair(tr7_scheme_t tsc, port *pt, int pflags, tr7_pair_t head)
 #define PRINT_ABBREV(sym, bref, len) \
    if (TR7EQ(car, SYMBOL(sym)) && TR7_IS_PAIR(cdr) && TR7_IS_NIL(TR7_CDR(cdr))) { \
       putchars_port(tsc, pt, bref, len); \
-      return print_item_port(tsc, pt, pflags, TR7_CAR(cdr)); \
+      return print_item(tsc, pt, pflags, TR7_CAR(cdr)); \
    }
    PRINT_ABBREV(QUOTE, "'", 1)
    PRINT_ABBREV(QUASIQUOTE, "`", 1)
@@ -4880,21 +4879,21 @@ static void print_pair(tr7_scheme_t tsc, port *pt, int pflags, tr7_pair_t head)
 #undef PRINT_ABBREV
 
    putchars_port(tsc, pt, "(", 1);
-   print_item_port(tsc, pt, pflags, car);
+   print_item(tsc, pt, pflags, car);
    while (TR7_IS_PAIR(cdr)) {
       car = TR7_CAR(cdr);
       cdr = TR7_CDR(cdr);
       putchars_port(tsc, pt, " ", 1);
-      print_item_port(tsc, pt, pflags, car);
+      print_item(tsc, pt, pflags, car);
    }
    if (!TR7_IS_NIL(cdr)) {
       putchars_port(tsc, pt, " . ", 3);
-      print_item_port(tsc, pt, pflags, cdr);
+      print_item(tsc, pt, pflags, cdr);
    }
    putchars_port(tsc, pt, ")", 1);
 }
 
-static void print_item_port(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
+static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
 {
    const char *str = "#<?>";
    tr7_cell_t cell;
@@ -4957,9 +4956,8 @@ static void print_item_port(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
 
    /* case of pairs */
    case TR7_KIND_PAIR:
-      return print_pair(tsc, pt, pflags, TR7_TO_PAIR(item));
-      str = "#<PAIR>";
-      break;
+      print_pair(tsc, pt, pflags, TR7_TO_PAIR(item));
+      return;
 
    /* case of cells */
    case TR7_KIND_CELL:
@@ -5018,7 +5016,7 @@ static void print_item_port(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item)
       case TR7_HEAD_KIND_LAMBDA:
 #if DUMP_CLOSURE
          putstr_port(tsc, pt, "#<LAMBDA ");
-         print_item_port(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr);
+         print_item(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr);
          putstr_port(tsc, pt, ">");
          return;
 #else
@@ -5094,7 +5092,7 @@ int out_str(tr7_scheme_t tsc, const char *s)
 static void out_item(tr7_scheme_t tsc, int pflags, tr7_t item)
 {
    port *pt = portof(get_stdport(tsc,IDX_STDOUT));
-   print_item_port(tsc, pt, pflags, item);
+   print_item(tsc, pt, pflags, item);
 }
 
 static void log_str(tr7_scheme_t tsc, const char *string)
@@ -5106,13 +5104,13 @@ static void log_str(tr7_scheme_t tsc, const char *string)
 static void log_item(tr7_scheme_t tsc, tr7_t item)
 {
    port *pt = portof(get_stdport(tsc, IDX_STDERR));
-   print_item_port(tsc, pt, 1, item);
+   print_item(tsc, pt, 1, item);
 }
 
 static void log_item_string(tr7_scheme_t tsc, tr7_t item)
 {
    port *pt = portof(get_stdport(tsc, IDX_STDERR));
-   print_item_port(tsc, pt, !TR7_IS_STRING(item), item);
+   print_item(tsc, pt, !TR7_IS_STRING(item), item);
 }
 
 /*
@@ -10264,7 +10262,7 @@ static int opexe_output(tr7_scheme_t tsc, enum scheme_opcodes op)
       x = tsc->args;
       z = TR7_CDR(x);
       y = TR7_IS_PAIR(z) ? TR7_CAR(z) : get_stdport(tsc,IDX_STDOUT);
-      print_item_port(tsc, portof(y), op == OP_WRITE, TR7_CAR(x));
+      print_item(tsc, portof(y), op == OP_WRITE, TR7_CAR(x));
       return s_return_void(tsc);
 
    case OP_NEWLINE:            /* newline */
