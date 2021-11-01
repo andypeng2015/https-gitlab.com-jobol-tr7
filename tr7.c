@@ -654,17 +654,16 @@ static const char *fold(char low[STRBUFFSIZE], const char *p)
 #define TOK_LPAREN  0
 #define TOK_RPAREN  1
 #define TOK_DOT     2
-#define TOK_ATOM    3
-#define TOK_QUOTE   4
-#define TOK_COMMENT 5
-#define TOK_DQUOTE  6
-#define TOK_BQUOTE  7
-#define TOK_COMMA   8
-#define TOK_ATMARK  9
-#define TOK_SHARP   10
-#define TOK_SHARP_CONST 11
-#define TOK_VEC     12
-#define TOK_VEC_U8  13
+#define TOK_QUOTE   3
+#define TOK_COMMENT 4
+#define TOK_BQUOTE  5
+#define TOK_COMMA   6
+#define TOK_ATMARK  7
+#define TOK_SHARP   8
+#define TOK_VEC     9
+#define TOK_VEC_U8  10
+#define TOK_ERROR   11
+#define TOK_VALUE   12
 
 #define BACKQUOTE '`'
 #define DELIMITERS  "()\";\f\t\v\n\r "
@@ -4131,10 +4130,9 @@ static tr7_t mk_atom(tr7_scheme_t tsc, const char *q)
          return get_symbol(tsc, q, 1);
       }
    }
-   if (has_dec_point) {
+   if (has_dec_point)
       return mk_double(tsc, atof(q));
-   }
-   return (mk_integer(tsc, atol(q)));
+   return mk_integer(tsc, atol(q));
 }
 
 /* make constant */
@@ -4204,24 +4202,15 @@ static tr7_t mk_sharp_const(tr7_scheme_t tsc, const char *name)
          c = 0;
       }
       else if (name[1] == 'x' && name[2] != 0) {
-         int c1 = 0;
-         if (sscanf(name + 2, "%x", (unsigned int *) &c1) == 1 && c1 < UCHAR_MAX) {
-            c = c1;
-         }
-         else {
+         if (sscanf(name + 2, "%x", &c) != 1 || c < 0 || c > UCHAR_MAX)
             return TR7_NIL;
-         }
       }
-      else if (get_control_code(name + 1, &c)) {
-         /* nothing */
-      }
-      else {
+      else if (!get_control_code(name + 1, &c)) {
          return TR7_NIL;
       }
       return TR7_FROM_CHAR(c);
    }
-   else
-      return (TR7_NIL);
+   return TR7_NIL;
 }
 
 /*
@@ -4299,82 +4288,9 @@ static int read_str_like_exp_port(tr7_scheme_t tsc, port *pt, char term)
 }
 
 /* read string expression "xxx...xxx" */
-static tr7_t readstrexp_port(tr7_scheme_t tsc, port *pt)
-{
-   int len = read_str_like_exp_port(tsc, pt, '"');
-   return len < 0 ? TR7_FALSE : mk_counted_string(tsc, tsc->strbuff, len);
-}
-
-static tr7_t read_atom_port(tr7_scheme_t tsc, port *pt)
-{
-   int i = 0, c = inchar_port(tsc, pt);
-
-   if (c == '|') {
-      i = read_str_like_exp_port(tsc, pt, '|');
-      if (i >= 0)
-         return get_symbol(tsc, tsc->strbuff, 1);
-      tsc->strbuff[0] = 0; /*TODO: <- find a correct error processing */
-   }
-   else {
-      while (i < (int)sizeof(tsc->strbuff) && !is_one_of(DELIMITERS, c)) {
-         tsc->strbuff[i++] = c;
-         c = inchar_port(tsc, pt);
-      }
-      backchar_port(tsc, pt, c);
-      tsc->strbuff[i] = 0;
-   }
-
-   return mk_atom(tsc, tsc->strbuff);
-}
-
-static tr7_t read_sharp_const_port(tr7_scheme_t tsc, port *pt)
-{
-   int i = 0, c = inchar_port(tsc, pt);
-
-   while (i < (int)sizeof(tsc->strbuff) && !is_one_of(DELIMITERS, c)) {
-      tsc->strbuff[i++] = c;
-      c = inchar_port(tsc, pt);
-   }
-
-   if (tsc->strbuff[0] == '\\' && i == 1)
-      tsc->strbuff[i++] = c;
-   else
-      backchar_port(tsc, pt, c);
-   tsc->strbuff[i] = 0;
-
-   return mk_sharp_const(tsc, tsc->strbuff);
-}
-
-/* skip white characters */
-static int skipspace_port(tr7_scheme_t tsc, port *pt)
-{
-   int c = 0, nlf = 0;
-
-   do {
-      c = inchar_port(tsc, pt);
-#if SHOW_ERROR_LINE
-      if (c == '\n')
-         nlf++;
-#endif
-   } while (isspace(c));
-
-/* record it */
-#if SHOW_ERROR_LINE
-   pt->curr_line += nlf;
-#endif
-
-   if (c != EOF) {
-      backchar_port(tsc, pt, c);
-      return 1;
-   }
-   else {
-      return EOF;
-   }
-}
-
 /*
  * read started (#!) directives
- * return either '\n' or EOF depending on end condition
+ * return 0 or 1 if EOF break
  */
 static int skip_directive_port(tr7_scheme_t tsc, port *pt)
 {
@@ -4417,7 +4333,7 @@ static int skip_directive_port(tr7_scheme_t tsc, port *pt)
       pt->curr_line++;
 #endif
 
-   return c;
+   return c == EOF;
 }
 
 static int skip_block_comment_port(tr7_scheme_t tsc, port *pt)
@@ -4425,108 +4341,155 @@ static int skip_block_comment_port(tr7_scheme_t tsc, port *pt)
    int c, state = 0, nest = 1;
    for(;;) {
       c = inchar_port(tsc, pt);
-      if (c == EOF)
-         return c;
-      if (c == '|') {
+      switch (c) {
+      case EOF:
+         return 1;
+      case '|':
          if (state != '#')
             state = c;
          else {
             nest++;
             state = 0;
          }
-      }
-      else if (c == '#') {
+         break;
+      case '#':
          if (state != '|')
             state = c;
          else {
             if (0 == --nest)
-               return c;
+               return 0;
             state = 0;
          }
-      }
-      else {
-         state = 0;
+         break;
+      default:
 #if SHOW_ERROR_LINE
          if (c == '\n')
             pt->curr_line++;
 #endif
+         state = 0;
+         break;
       }
    }
 }
 
 /* get token */
-static int read_token_port(tr7_scheme_t tsc, port *pt)
+static int read_token(tr7_scheme_t tsc, port *pt)
 {
-   int c;
-   c = skipspace_port(tsc, pt);
-   if (c == EOF)
-      return TOK_EOF;
-   c = inchar_port(tsc, pt);
-   switch (c) {
-   case EOF:
-      return TOK_EOF;
-   case '(':
-      return TOK_LPAREN;
-   case ')':
-      return TOK_RPAREN;
-   case '.':
+   int c, len;
+   for(;;) {
       c = inchar_port(tsc, pt);
-      if (is_one_of(" \n\t", c))
-         return TOK_DOT;
-      backchar_port(tsc, pt, c);
-      backchar_port(tsc, pt, '.');
-      return TOK_ATOM;
-   case '\'':
-      return TOK_QUOTE;
-   case ';':
-      while ((c = inchar_port(tsc, pt)) != '\n' && c != EOF);
-
+      switch (c) {
+      case EOF:
+         return TOK_EOF;
+      case '\n':
 #if SHOW_ERROR_LINE
-      if (c == '\n')
          pt->curr_line++;
+         /*@fallthrough@*/
 #endif
-      return c == EOF ? TOK_EOF : read_token_port(tsc, pt);
-   case '"':
-      return TOK_DQUOTE;
-   case BACKQUOTE:
-      return TOK_BQUOTE;
-   case ',':
-      if ((c = inchar_port(tsc, pt)) == '@')
-         return TOK_ATMARK;
-      backchar_port(tsc, pt, c);
-      return TOK_COMMA;
-   case '#':
-      c = inchar_port(tsc, pt);
-      if (c == '(')
-         return TOK_VEC;
-      if (c == 'u') {
+      case '\r':
+      case '\t':
+      case ' ':
+         break;
+      case ';':
+         while ((c = inchar_port(tsc, pt)) != '\n')
+            if (c == EOF)
+               return TOK_EOF;
+   #if SHOW_ERROR_LINE
+         pt->curr_line++;
+   #endif
+         break;
+      case '(':
+         return TOK_LPAREN;
+      case ')':
+         return TOK_RPAREN;
+      case '\'':
+         return TOK_QUOTE;
+      case BACKQUOTE:
+         return TOK_BQUOTE;
+      case ',':
+         if ((c = inchar_port(tsc, pt)) == '@')
+            return TOK_ATMARK;
+         backchar_port(tsc, pt, c);
+         return TOK_COMMA;
+      case '|':
+      case '"':
+         len = read_str_like_exp_port(tsc, pt, c);
+         if (len < 0)
+            return TOK_ERROR;
+         if (c == '"')
+            tsc->value = mk_counted_string(tsc, tsc->strbuff, len);
+         else
+            tsc->value = get_symbol(tsc, tsc->strbuff, 1);
+         return TOK_VALUE;
+      case '#':
          c = inchar_port(tsc, pt);
-         if (c == '8') {
+         switch (c) {
+         case '(':
+            return TOK_VEC;
+         case '|':
+            if (skip_block_comment_port(tsc, pt))
+               return TOK_EOF;
+            break;
+         case '!':
+            if (skip_directive_port(tsc, pt))
+               return TOK_EOF;
+            break;
+         case 'u':
             c = inchar_port(tsc, pt);
-            if (c == '(')
-               return TOK_VEC_U8;
+            if (c == '8') {
+               c = inchar_port(tsc, pt);
+               if (c == '(')
+                  return TOK_VEC_U8;
+               backchar_port(tsc, pt, c);
+               c = '8';
+            }
             backchar_port(tsc, pt, c);
-            c = '8';
+            backchar_port(tsc, pt, 'u');
+            return TOK_SHARP;
+         case 't':
+         case 'f':
+         case 'o':
+         case 'd':
+         case 'x':
+         case 'b':
+         case '\\':
+            for (len = 0 ; !is_one_of(DELIMITERS, c) ; len++) {
+               if (len >= (int)sizeof(tsc->strbuff))
+                  return TOK_ERROR;
+               tsc->strbuff[len] = c;
+               c = inchar_port(tsc, pt);
+            }
+            if (tsc->strbuff[0] == '\\' && len == 1)
+               tsc->strbuff[len++] = c;
+            else
+               backchar_port(tsc, pt, c);
+            tsc->strbuff[len] = 0;
+            tsc->value = mk_sharp_const(tsc, tsc->strbuff);
+            return TR7_IS_NIL(tsc->value) ? TOK_ERROR : TOK_VALUE;
+         default:
+            backchar_port(tsc, pt, c);
+            return TOK_SHARP;
+         }
+         break;
+      case '.':
+         c = inchar_port(tsc, pt);
+         if (is_one_of(" \n\t", c))
+            return TOK_DOT;
+         backchar_port(tsc, pt, c);
+         c = '.';
+         /*@fallthrough@*/
+      default:
+         for (len = 0 ; !is_one_of(DELIMITERS, c) ; len++) {
+            if (len >= (int)sizeof(tsc->strbuff))
+               return TOK_ERROR;
+            tsc->strbuff[len] = c;
+            c = inchar_port(tsc, pt);
          }
          backchar_port(tsc, pt, c);
-         backchar_port(tsc, pt, 'u');
-         return TOK_SHARP;
+         tsc->strbuff[len] = 0;
+         tsc->value = mk_atom(tsc, tsc->strbuff);
+         return TOK_VALUE;
       }
-      if (c == '|') {
-         c = skip_block_comment_port(tsc, pt);
-         return c == EOF ? TOK_EOF : read_token_port(tsc, pt);
-      }
-      if (c == '!') {
-         c = skip_directive_port(tsc, pt);
-         return c == EOF ? TOK_EOF : read_token_port(tsc, pt);
-      }
-      backchar_port(tsc, pt, c);
-      if (is_one_of(" tfodxb\\", c))
-         return TOK_SHARP_CONST;
-      return TOK_SHARP;
-   default:
-      backchar_port(tsc, pt, c);
-      return TOK_ATOM;
    }
 }
 
@@ -11270,12 +11233,11 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_READ_INTERNAL:      /* internal read */
-      tsc->tok = read_token_port(tsc, pt);
-      if (tsc->tok == TOK_EOF)
-         return s_return_single(tsc, TR7_EOF);
-      return s_goto(tsc, OP_RDSEXPR);
+      /*@fallthrough@*/
 
    case OP_RDSEXPR:
+      tsc->tok = read_token(tsc, pt);
+reeval:
       switch (tsc->tok) {
       case TOK_EOF:
          return s_return_single(tsc, TR7_EOF);
@@ -11286,26 +11248,25 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 
       case TOK_VEC:
          s_save_nil(tsc, OP_RDVEC);
-         /* fall through */
+         /*@fallthrough@*/
 
       case TOK_LPAREN:
 lparen:
-         tsc->tok = read_token_port(tsc, pt);
+         tsc->tok = read_token(tsc, pt);
          if (tsc->tok == TOK_RPAREN)
             return s_return_nil(tsc);
          if (tsc->tok == TOK_DOT)
             return Error_0(tsc, "syntax error: illegal dot expression");
          tsc->loadflags += LOADF_NESTING;
          s_save_nil(tsc, OP_RDLIST);
-         return s_goto(tsc, OP_RDSEXPR);
+         goto reeval;
 
       case TOK_QUOTE:
          s_save_nil(tsc, OP_RDQUOTE);
-         tsc->tok = read_token_port(tsc, pt);
          return s_goto(tsc, OP_RDSEXPR);
 
       case TOK_BQUOTE:
-         tsc->tok = read_token_port(tsc, pt);
+         tsc->tok = read_token(tsc, pt);
          if (tsc->tok == TOK_VEC) {
             s_save_nil(tsc, OP_RDQQUOTEVEC);
             goto lparen;
@@ -11315,48 +11276,32 @@ lparen:
             goto lparen;
          }
          s_save_nil(tsc, OP_RDQQUOTE);
-         return s_goto(tsc, OP_RDSEXPR);
+         goto reeval;
 
       case TOK_COMMA:
          s_save_nil(tsc, OP_RDUNQUOTE);
-         tsc->tok = read_token_port(tsc, pt);
          return s_goto(tsc, OP_RDSEXPR);
 
       case TOK_ATMARK:
          s_save_nil(tsc, OP_RDUQTSP);
-         tsc->tok = read_token_port(tsc, pt);
          return s_goto(tsc, OP_RDSEXPR);
 
-      case TOK_ATOM:
-         x = read_atom_port(tsc, pt);
-         return s_return_single(tsc, x);
-
-      case TOK_DQUOTE:
-         x = readstrexp_port(tsc, pt);
-         if (TR7EQ(x, TR7_FALSE))
-            return Error_0(tsc, "Error reading string");
-         setimmutable(x);
-         return s_return_single(tsc, x);
+      case TOK_VALUE:
+         return s_return(tsc);
 
       case TOK_SHARP:
          if (!environment_get(tsc->envir, SYMBOL(SHARP_HOOK), &x))
             return Error_0(tsc, "undefined sharp expression");
          return s_reckon(tsc, tr7_cons(tsc, x, TR7_NIL));
 
-      case TOK_SHARP_CONST:
-         x = read_sharp_const_port(tsc, pt);
-         if (TR7_IS_NIL(x))
-            return Error_0(tsc, "undefined sharp expression");
-         return s_return_single(tsc, x);
-
+      case TOK_ERROR:
       default:
-         break;
+         return Error_0(tsc, "syntax error: illegal token");
       }
-      return Error_0(tsc, "syntax error: illegal token");
 
    case OP_RDLIST:
          tsc->args = tr7_cons(tsc, tsc->value, tsc->args);
-         tsc->tok = read_token_port(tsc, pt);
+         tsc->tok = read_token(tsc, pt);
          if (tsc->tok == TOK_EOF)
             return s_return_single(tsc, TR7_EOF);
          if (tsc->tok == TOK_RPAREN) {
@@ -11365,14 +11310,13 @@ lparen:
          }
          if (tsc->tok == TOK_DOT) {
             s_save(tsc, OP_RDDOT, tsc->args);
-            tsc->tok = read_token_port(tsc, pt);
             return s_goto(tsc, OP_RDSEXPR);
          }
          s_save(tsc, OP_RDLIST, tsc->args);
-         return s_goto(tsc, OP_RDSEXPR);
+         goto reeval;
 
    case OP_RDDOT:
-      if (read_token_port(tsc, pt) != TOK_RPAREN)
+      if (read_token(tsc, pt) != TOK_RPAREN)
          return Error_0(tsc, "syntax error: illegal dot expression");
       tsc->loadflags -= LOADF_NESTING;
       return s_return_single(tsc, tr7_reverse_in_place(tsc->args, tsc->value));
