@@ -331,6 +331,7 @@ struct tr7_scheme {
 #define LOADF_NESTING           32
 #define LOADF_INTERACTIVE (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
 
+   tr7_t datums;
    int tok;
    char strbuff[STRBUFFSIZE];
 };
@@ -664,6 +665,8 @@ static const char *fold(char low[STRBUFFSIZE], const char *p)
 #define TOK_VEC_U8  10
 #define TOK_ERROR   11
 #define TOK_VALUE   12
+#define TOK_DATSET  13
+#define TOK_DATREF  14
 
 #define BACKQUOTE '`'
 #define DELIMITERS  "()\";\f\t\v\n\r "
@@ -4375,7 +4378,7 @@ static int skip_block_comment_port(tr7_scheme_t tsc, port *pt)
 /* get token */
 static int read_token(tr7_scheme_t tsc, port *pt)
 {
-   int c, len;
+   int c, idx;
    for(;;) {
       c = inchar_port(tsc, pt);
       switch (c) {
@@ -4413,11 +4416,11 @@ static int read_token(tr7_scheme_t tsc, port *pt)
          return TOK_COMMA;
       case '|':
       case '"':
-         len = read_str_like_exp_port(tsc, pt, c);
-         if (len < 0)
+         idx = read_str_like_exp_port(tsc, pt, c);
+         if (idx < 0)
             return TOK_ERROR;
          if (c == '"')
-            tsc->value = mk_counted_string(tsc, tsc->strbuff, len);
+            tsc->value = mk_counted_string(tsc, tsc->strbuff, idx);
          else
             tsc->value = get_symbol(tsc, tsc->strbuff, 1);
          return TOK_VALUE;
@@ -4453,22 +4456,36 @@ static int read_token(tr7_scheme_t tsc, port *pt)
          case 'x':
          case 'b':
          case '\\':
-            for (len = 0 ; !is_one_of(DELIMITERS, c) ; len++) {
-               if (len >= (int)sizeof(tsc->strbuff))
+            for (idx = 0 ; !is_one_of(DELIMITERS, c) ; idx++) {
+               if (idx >= (int)sizeof(tsc->strbuff))
                   return TOK_ERROR;
-               tsc->strbuff[len] = c;
+               tsc->strbuff[idx] = c;
                c = inchar_port(tsc, pt);
             }
-            if (tsc->strbuff[0] == '\\' && len == 1)
-               tsc->strbuff[len++] = c;
+            if (tsc->strbuff[0] == '\\' && idx == 1)
+               tsc->strbuff[idx++] = c;
             else
                backchar_port(tsc, pt, c);
-            tsc->strbuff[len] = 0;
+            tsc->strbuff[idx] = 0;
             tsc->value = mk_sharp_const(tsc, tsc->strbuff);
             return TR7_IS_NIL(tsc->value) ? TOK_ERROR : TOK_VALUE;
          default:
-            backchar_port(tsc, pt, c);
-            return TOK_SHARP;
+            if (c < '0' || c > '9') {
+               backchar_port(tsc, pt, c);
+               return TOK_SHARP;
+            }
+            idx = (int)(c - '0');
+            for(;;) {
+               c = inchar_port(tsc, pt);
+               if (c >= '0' && c <= '9')
+                  idx = 10 * idx + (int)(c - '0');
+               else if (c != '=' && c != '#')
+                  return TOK_ERROR;
+               else if (c == '=' || c == '#') {
+                  tsc->value = TR7_FROM_INT(idx);
+                  return c == '=' ? TOK_DATSET : TOK_DATREF;
+               }
+            }
          }
          break;
       case '.':
@@ -4479,14 +4496,14 @@ static int read_token(tr7_scheme_t tsc, port *pt)
          c = '.';
          /*@fallthrough@*/
       default:
-         for (len = 0 ; !is_one_of(DELIMITERS, c) ; len++) {
-            if (len >= (int)sizeof(tsc->strbuff))
+         for (idx = 0 ; !is_one_of(DELIMITERS, c) ; idx++) {
+            if (idx >= (int)sizeof(tsc->strbuff))
                return TOK_ERROR;
-            tsc->strbuff[len] = c;
+            tsc->strbuff[idx] = c;
             c = inchar_port(tsc, pt);
          }
          backchar_port(tsc, pt, c);
-         tsc->strbuff[len] = 0;
+         tsc->strbuff[idx] = 0;
          tsc->value = mk_atom(tsc, tsc->strbuff);
          return TOK_VALUE;
       }
@@ -11225,6 +11242,28 @@ static int opexe_4(tr7_scheme_t tsc, enum scheme_opcodes op)
    }
 }
 
+static tr7_t solve_datums(tr7_t item, tr7_t datums)
+{
+   tr7_vector_t vec;
+   tr7_uint_t idx, cnt;
+
+   if (TR7_IS_PAIR(item)) {
+      if (tr7_memq_pair(item, datums))
+         item = TR7_CDR(item);
+      else {
+         TR7_CAR(item) = solve_datums(TR7_CAR(item), datums);
+         TR7_CDR(item) = solve_datums(TR7_CDR(item), datums);
+      }
+   }
+   else if (TR7_IS_VECTOR(item)) {
+      vec = TR7_TO_VECTOR(item);
+      cnt = TR7_HEAD_UVALUE(vec->head);
+      for(idx = 0 ; idx < cnt ; idx++)
+         vec->items[idx] = solve_datums(vec->items[idx], datums);
+   }
+   return item;
+}
+
 /* TODO: split and optimize */
 static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
@@ -11233,6 +11272,8 @@ static int opexe_5(tr7_scheme_t tsc, enum scheme_opcodes op)
 
    switch (op) {
    case OP_READ_INTERNAL:      /* internal read */
+      tsc->datums = TR7_NIL;
+      s_save_nil(tsc, OP_DATUM);
       /*@fallthrough@*/
 
    case OP_RDSEXPR:
@@ -11294,6 +11335,19 @@ lparen:
             return Error_0(tsc, "undefined sharp expression");
          return s_reckon(tsc, tr7_cons(tsc, x, TR7_NIL));
 
+      case TOK_DATSET:
+         if (tr7_assq_pair(tsc->value, tsc->datums))
+            return Error_0(tsc, "duplicated datum definition");
+         tsc->datums = tr7_cons(tsc, tr7_cons(tsc, tsc->value, TR7_VOID), tsc->datums);
+         s_save(tsc, OP_DATUMSET, tsc->value);
+         return s_goto(tsc, OP_RDSEXPR);
+
+      case TOK_DATREF:
+         tsc->value = tr7_assq(tsc->value, tsc->datums);
+         if (TR7_IS_NIL(tsc->value))
+            return Error_0(tsc, "unbound datum reference");
+         return s_return(tsc);
+
       case TOK_ERROR:
       default:
          return Error_0(tsc, "syntax error: illegal token");
@@ -11346,6 +11400,17 @@ lparen:
 
    case OP_RDQQUOTEVEC_U8:
       return s_return_single(tsc, TR7_LIST3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "bytevector", 0), TR7_LIST2(tsc, SYMBOL(QUASIQUOTE), tsc->value)));
+
+   case OP_DATUMSET:
+      tr7_assq_pair(tsc->args, tsc->datums)->cdr = tsc->value;
+      return s_return(tsc);
+
+   case OP_DATUM:
+      if (!TR7_IS_NIL(tsc->datums)) {
+         tsc->value = solve_datums(tsc->value, tsc->datums);
+         tsc->datums = TR7_NIL;
+      }
+      return s_return(tsc);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -11669,6 +11734,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->value = TR7_NIL;
    tsc->oblist = TR7_NIL;
    tsc->c_nest = TR7_NIL;
+   tsc->datums = TR7_NIL;
    tsc->loadflags = 0;
 
    if (alloc_cellseg(tsc, NSEGMENT_INITIAL) != NSEGMENT_INITIAL) {
@@ -11727,6 +11793,7 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->stdports[IDX_STDOUT].value = TR7_NIL;
    tsc->stdports[IDX_STDERR].value = TR7_NIL;
    tsc->loadenv = TR7_NIL;
+   tsc->datums = TR7_NIL;
    tsc->gc_verbose = 0;
    gc(tsc);
 
@@ -12600,6 +12667,8 @@ int main(int argc, char **argv)
    ___OPER_(opexe_5, 0, 0, 0, 0, RDVEC)
    ___OPER_(opexe_5, 0, 0, 0, 0, RDVEC_U8)
    ___OPER_(opexe_5, 0, 0, 0, 0, RDQQUOTEVEC_U8)
+   ___OPER_(opexe_5, 0, 0, 0, 0, DATUMSET)
+   ___OPER_(opexe_5, 0, 0, 0, 0, DATUM)
 
 /*================= opexe 6 ====================*/
    _PROC___(opexe_6, "get-closure-code", 1, 1, TST_NONE, GET_CLOSURE)
