@@ -12104,7 +12104,7 @@ int main(int argc, char **argv)
 *
 * Definition of operations
 */
-/*================= opexe primitive (4.1) ====================*/
+/*================= primitive (4.1) ====================*/
    ___OPER_(op_reckon, 0, 0, 0, 0, RECKON)
    ___OPER_(op_e0args, 0, 0, 0, 0, E0ARGS)
 #if OPTIMIZE_NO_CALLCC
@@ -12128,7 +12128,7 @@ int main(int argc, char **argv)
    _PROC___(op_include, "include", 1, INF_ARG, TST_STRING, INCLUDE)
    _PROC___(op_include, "include-ci", 1, INF_ARG, TST_STRING, INCLUDE_CI)
 
-/*================= opexe derived (4.2) ====================*/
+/*================= derived (4.2) ====================*/
 
    _SYNTAX_(op_cond, "cond", 0, 0, 0, COND)
    ___OPER_(op_cond_next, 0, 0, 0, 0, COND_NEXT)
@@ -12204,7 +12204,7 @@ int main(int argc, char **argv)
    ___OPER_(op_force_delayed, 0, 0, 0, 0, FORCE_DELAYED)
    _PROC___(op_make_promise, "make-promise", 1, 1, TST_ANY, MKPROMISE)
 #endif
-/*================= opexe macro (4.3) ====================*/
+/*================= macro (4.3) ====================*/
    _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, 0, LET0SYN)
    _SYNTAX_(op_let_syntax, "letrec-syntax", 0, 0, 0, LET0SYNREC)
 
@@ -12239,12 +12239,12 @@ int main(int argc, char **argv)
    ___OPER_(op_define_library_export, 0, 0, 0, 0, DEFLIB_EXPORT)
    ___OPER_(op_define_library_cond, 0, 0, 0, 0, DEFLIB_COND)
 
-/*================= opexe equivalence ====================*/
+/*================= equivalence ====================*/
    _PROC___(op_eq, "eq?", 2, 2, TST_ANY, EQ)
    _PROC___(op_eqv, "eqv?", 2, 2, TST_ANY, EQV)
    _PROC___(op_equal, "equal?", 2, 2, TST_ANY, EQUAL)
 
-/*================= opexe number ====================*/
+/*================= number ====================*/
    _PROC___(op_is_number, "number?", 1, 1, TST_ANY, NUMBERP)
    _PROC___(op_is_complex, "complex?", 1, 1, TST_ANY, COMPLEXP)
    _PROC___(op_is_real, "real?", 1, 1, TST_ANY, REALP)
@@ -12336,12 +12336,12 @@ int main(int argc, char **argv)
 /*   _PROC___(opexe_number, "magnitude", 1, 1, TST_NUMBER, CPLX_MAGN) */
 /*   _PROC___(opexe_number, "angle", 1, 1, TST_NUMBER, CPLX_ANGLE) */
 
-/*================= opexe boolean ====================*/
+/*================= boolean ====================*/
    _PROC___(op_is_boolean, "boolean?", 1, 1, TST_NONE, BOOLP)
    _PROC___(op_not, "not", 1, 1, TST_NONE, NOT)
    _PROC___(op_boolean_eq, "boolean=?", 1, INF_ARG, TST_NONE, BOOLEQP)
 
-/*================= opexe pair and list ====================*/
+/*================= pair and list ====================*/
    _PROC___(op_is_pair, "pair?", 1, 1, TST_ANY, PAIRP)
    _PROC___(op_cons, "cons", 2, 2, TST_NONE, CONS)
    _PROC___(op_car, "car", 1, 1, TST_PAIR, CAR)
@@ -12399,13 +12399,13 @@ int main(int argc, char **argv)
    _PROC___(op_cdddar, "cdddar", 1, 1, TST_PAIR, CDDDAR)
    _PROC___(op_cddddr, "cddddr", 1, 1, TST_PAIR, CDDDDR)
 #endif
-/*================= opexe symbol ====================*/
+/*================= symbol ====================*/
    _PROC___(op_is_symbol, "symbol?", 1, 1, TST_ANY, SYMBOLP)
    _PROC___(op_is_symbol_eq, "symbol=?", 1, INF_ARG, TST_ANY, SYMBOLEQP)
    _PROC___(op_sym2str, "symbol->string", 1, 1, TST_SYMBOL, SYM2STR)
    _PROC___(op_str2sym, "string->symbol", 1, 1, TST_STRING, STR2SYM)
 
-/*================= opexe char ====================*/
+/*================= char ====================*/
    _PROC___(op_is_char, "char?", 1, 1, TST_ANY, CHARP)
    _PROC___(op_char_eq, "char=?", 2, INF_ARG, TST_CHAR, CHAREQP)
    _PROC___(op_char_lt, "char<?", 2, INF_ARG, TST_CHAR, CHARLTP)
@@ -12432,7 +12432,7 @@ int main(int argc, char **argv)
    _PROC___(op_char_downcase, "char-downcase", 1, 1, TST_CHAR, CHARDOWN)
    _PROC___(op_char_downcase, "char-foldcase", 1, 1, TST_CHAR, CHARFOLD) /*TODO: ALIAS?*/
 #endif
-/*================= opexe string ====================*/
+/*================= string ====================*/
    _PROC___(opexe_string, "string?", 1, 1, TST_ANY, STRINGP)
    _PROC___(opexe_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, MKSTRING)
    _PROC___(opexe_string, "string", 0, INF_ARG, TST_CHAR, STRING)
@@ -12462,7 +12462,7 @@ int main(int argc, char **argv)
    _PROC___(opexe_string, "string-downcase", 1, 1, TST_STRING, STRDOWN)
    _PROC___(opexe_string, "string-foldcase", 1, 1, TST_STRING, STRFOLD)
 
-/*================= opexe vector ====================*/
+/*================= vector ====================*/
    _PROC___(opexe_vector, "vector?", 1, 1, TST_ANY, VECTORP)
    _PROC___(opexe_vector, "make-vector", 1, 2, TST_NATURAL TST_ANY, MKVECTOR)
    _PROC___(opexe_vector, "vector", 0, INF_ARG, TST_NONE, VECTOR)
@@ -12478,7 +12478,7 @@ int main(int argc, char **argv)
    _PROC___(opexe_vector, "vector-append", 1, INF_ARG, TST_VECTOR, VECAPPEND)
    _PROC___(opexe_vector, "vector-fill!", 2, 4, TST_VECTOR TST_ANY TST_NATURAL, VECFILL)
 
-/*================= opexe bytevector ====================*/
+/*================= bytevector ====================*/
    _PROC___(opexe_bytevector, "bytevector?", 1, 1, TST_ANY, BYTEVECP)
    _PROC___(opexe_bytevector, "bytevector", 0, INF_ARG, TST_NONE, BYTEVECTOR)
    _PROC___(opexe_bytevector, "make-bytevector", 1, 2, TST_NATURAL, MKBYTEVEC)
@@ -12492,7 +12492,7 @@ int main(int argc, char **argv)
    _PROC___(opexe_bytevector, "utf8->string", 1, 3, TST_BYTEVEC TST_NATURAL, BYTEVECSTRING)
    _PROC___(opexe_bytevector, "string->utf8", 1, 3, TST_STRING TST_NATURAL, STRINGBYTEVEC)
 
-/*================= opexe control ====================*/
+/*================= control ====================*/
    _PROC___(op_procedure_p, "procedure?", 1, 1, TST_ANY, PROCP)
    _PROC___(op_apply, "apply", 1, INF_ARG, TST_NONE, APPLY)
    _PROC___(op_map, "map", 1, INF_ARG, TST_PROC TST_LIST, MAP)
@@ -12513,7 +12513,7 @@ int main(int argc, char **argv)
    ___OPER_(op_callvals_then, 0, 0, 0, 0, CALLVALS_THEN)
    _PROC___(op_dynamic_wind, "dynamic-wind", 3, 3, TST_PROC, DYNWIND)
 
-/*================= opexe exception ====================*/
+/*================= exception ====================*/
    _PROC___(op_with_exception_handler, "with-exception-handler", 2, 2, TST_PROC, WITH_EXC_HNDL)
    _PROC___(op_raise, "raise", 1, 1, TST_NONE, RAISE)
    _PROC___(op_raise_continuable, "raise-continuable", 1, 1, TST_NONE, RAISECON)
@@ -12525,14 +12525,14 @@ int main(int argc, char **argv)
 /*   _PROC___(opexe_exception, "read-error?", 1, 1, TST_NONE, READERRP) */
 /*   _PROC___(opexe_exception, "file-error?", 1, 1, TST_NONE, FILEERRP) */
 
-/*================= opexe eval ====================*/
+/*================= eval ====================*/
 /*   _PROC___(opexe_eval, "environment", 0, INF_ARG, TST_NONE, ENV) */
    _PROC___(opexe_eval, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, EVAL)
 /*   _PROC___(opexe_eval, "scheme-report-environment", 1, 1, TST_NATURAL, SCH_ENV) */
 /*   _PROC___(opexe_eval, "null-environment", 1, 1, TST_NATURAL, NUL_ENV) */
    _PROC___(opexe_eval, "interaction-environment", 0, 0, 0, INT_ENV)
 
-/*================= opexe port ====================*/
+/*================= port ====================*/
    _PROC___(op_call_with_port, "call-with-port", 2, 2, TST_PORT TST_PROC, CALLWPORT)
 
    _PROC___(op_is_input_port, "input-port?", 1, 1, TST_ANY, INPORTP)
@@ -12572,7 +12572,7 @@ int main(int argc, char **argv)
    _PROC___(op_open_input_output_file, "open-input-output-file", 1, 1, TST_STRING, OPEN_INOUTFILE) /* CHECK */
    _PROC___(op_open_binary_input_output_file, "open-binary-input-output-file", 1, 1, TST_STRING, OPEN_BININOUTFILE) /* CHECK */
 
-/*================= opexe input ====================*/
+/*================= input ====================*/
    _PROC___(opexe_input, "read-char", 0, 1, TST_INPORT, READ_CHAR)
    _PROC___(opexe_input, "peek-char", 0, 1, TST_INPORT, PEEK_CHAR)
 /*   _PROC___(opexe_input, "read-line", 0, 1, TST_INPORT, READ_LINE) */
@@ -12589,7 +12589,7 @@ int main(int argc, char **argv)
    /* read library */
    _PROC___(opexe_input, "read", 0, 1, TST_INPORT, READ)
 
-/*================= opexe output ====================*/
+/*================= output ====================*/
    _PROC___(opexe_output, "write-char", 1, 2, TST_CHAR TST_OUTPORT, WRITE_CHAR)
    _PROC___(opexe_output, "newline", 0, 1, TST_OUTPORT, NEWLINE)
 /*   _PROC___(opexe_output, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, WRITE_STRING) */
@@ -12603,29 +12603,29 @@ int main(int argc, char **argv)
    _PROC___(op_write_simple, "write-simple", 1, 2, TST_ANY TST_OUTPORT, WRITE_SIMPLE)
    _PROC___(op_display, "display", 1, 2, TST_ANY TST_OUTPORT, DISPLAY)
 
-/*================= opexe load ====================*/
+/*================= load ====================*/
    _PROC___(op_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, LOAD)
 
-/*================= opexe file ====================*/
+/*================= file ====================*/
 //   _PROC___(opexe_file, "file-exists?", 1, 1, TST_STRING, FILE_EXISTS_P)
 //   _PROC___(opexe_file, "delete-file", 1, 1, TST_STRING, DELETE_FILE)
 
-/*================= opexe process-context ====================*/
+/*================= process-context ====================*/
    _PROC___(opexe_process_context, "command-line", 0, 0, 0, CMDLINE)
    _PROC___(opexe_process_context, "exit", 0, 1, TST_NONE, EXIT)
    _PROC___(opexe_process_context, "emergency-exit", 0, 1, TST_NONE, EMERGEXIT)
    _PROC___(opexe_process_context, "get-environment-variable", 1, 1, TST_STRING, GETENVVAR)
    _PROC___(opexe_process_context, "get-environment-variables", 0, 0, 0, GETENVVARS)
 
-/*================= opexe time ====================*/
+/*================= time ====================*/
    _PROC___(op_current_second, "current-second", 0, 0, 0, CURRENT_SECOND)
    _PROC___(op_current_jiffy, "current-jiffy", 0, 0, 0, CURRENT_JIFFY)
    _PROC___(op_jiffies_per_second, "jiffies-per-second", 0, 0, 0, JIFFIES_PER_SECOND)
 
-/*================= opexe feature ====================*/
+/*================= feature ====================*/
    _PROC___(op_features, "features", 0, 0, 0, FEATURES)
 
-/*================= opexe specific ====================*/
+/*================= specific ====================*/
    _PROC___(op_tracing, "tr7-tracing", 1, 1, TST_NATURAL, TRACING)
    _PROC___(op_gc, "tr7-gc", 0, 1, TST_NONE, GC)
    _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, TST_NONE, GCVERB)
@@ -12645,7 +12645,7 @@ int main(int argc, char **argv)
    _SYNTAX_(opexe_0, "cons-stream", 0, 0, 0, C0STREAM)
    ___OPER_(opexe_0, 0, 0, 0, 0, C1STREAM)
 
-/*================= opexe not standard ====================*/
+/*================= not standard ====================*/
    _PROC___(op_envp, "environment?", 1, 1, TST_ANY, ENVP)
 
 /*================= opexe 4 ====================*/
