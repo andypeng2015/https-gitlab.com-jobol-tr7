@@ -24,6 +24,12 @@ tr7> (FACT 5)
 Error: (ref.scm : 31) eval: unbound variable: FACT
 tr7> (fact 5)
 120
+tr7> (let ((x (list 'a 'b 'c))) (set-cdr! (cddr x) x) x)
+#1=(a b c . #1#)
+tr7> '#1=(a b c . #1#)
+#1=(a b c . #1#)
+tr7> '((a b) (5 3) (5 3) (a b) ((a b) (5 3)))
+((a b) (5 3) (5 3) (a b) ((a b) (5 3)))
 tr7> (define x 28)
 x
 tr7> x
@@ -676,13 +682,13 @@ tr7> (car '((a) b c d))
 tr7> (car '(1 . 2))
 1
 tr7> (car '())
-Error: (ref.scm : 732) car: argument 1 must be: pair
+Error: (ref.scm : 740) car: argument 1 must be: pair
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
-Error: (ref.scm : 736) cdr: argument 1 must be: pair
+Error: (ref.scm : 744) cdr: argument 1 must be: pair
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -834,7 +840,7 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (ref.scm : 845) improper list-copy argument
+Error: (ref.scm : 853) improper list-copy argument
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1275,10 +1281,19 @@ tr7> (with-input-from-file "ref.scm.aux" cat)
 (display "COUCOU\n")
 (display "KUKU\n")
 #t
+tr7> (let ((rec '#1=("a" b c . #1#)) (sha '(("a" b) (5 3) (5 3) ("a" b) (("a" b) (5 3)))) (p (lambda (fun obj) (fun obj) (newline)))) (p write rec) (p write sha) (p write-shared rec) (p write-shared sha) (p write-simple sha) (p display rec) (p display sha))
+#1=("a" b c . #1#)
+(("a" b) (5 3) (5 3) ("a" b) (("a" b) (5 3)))
+#1=("a" b c . #1#)
+(#1=("a" b) #2=(5 3) #2# #1# (#1# #2#))
+(("a" b) (5 3) (5 3) ("a" b) (("a" b) (5 3)))
+#1=(a b c . #1#)
+((a b) (5 3) (5 3) (a b) ((a b) (5 3)))
+#t
 tr7> (display "END\n")
 END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 40444 items were recovered (323552), 40614 free now (324912/360000).
+gc...done: 533 items were recovered (4264), 40598 free now (324784/360000).
 tr7> 

@@ -31,6 +31,14 @@ TOTO
 (FACT 5)
 (fact 5)
 
+(let ((x (list 'a 'b 'c)))
+   (set-cdr! (cddr x) x)
+   x)
+
+'#1=(a b c . #1#)
+
+'(#1=(a b) #53=(5 3) #53# #1# (#1# #53#))
+
 ;;;; section 4.1.1
 
 (define x 28)
@@ -1230,6 +1238,16 @@ radix
 (define (cat) (cat-port (current-input-port)))
 (with-input-from-file "ref.scm.aux" cat)
 
+(let ((rec (quote  #0=("a" b c . #0#)))
+      (sha (quote (#1=("a" b) #53=(5 3) #53# #1# (#1# #53#)))) 
+      (p   (lambda (fun obj)(fun obj)(newline))))
+   (p write rec)
+   (p write sha)
+   (p write-shared rec)
+   (p write-shared sha)
+   (p write-simple sha)
+   (p display rec)
+   (p display sha))
 
 (display "END\n")
 

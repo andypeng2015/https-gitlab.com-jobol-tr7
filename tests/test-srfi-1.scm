@@ -16,7 +16,7 @@
 ;(list-tabulate 4 values)
 (list-tabulate 4 (lambda (i) i))
 
-;(circular-list 'z 'q)
+(circular-list 'z 'q)
 
 (iota 5)
 (iota 5 0 -0.1)
