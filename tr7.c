@@ -8209,210 +8209,180 @@ static int op_str2num(tr7_scheme_t tsc, enum scheme_opcodes op)
    return tr7_is_number(r) ? s_return_single(tsc, r) : s_return_false(tsc);
 }
 
-static int opexe_number(tr7_scheme_t tsc, enum scheme_opcodes op)
+/* implement 'exact-integer-sqrt' */
+static int op_int_sqrt(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   tr7_t x;
    tr7_num_t n, nn;
-#if USE_MATH
-   double dd;
-#endif
-
-   switch (op) {
-   case OP_FLOOR_DIV:          /* floor/ */
-      x = tsc->args;
-      tr7_num_set(&n, TR7_CAR(x));
-      if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
-         return Error_0(tsc, "division by zero");
-      x = TR7_LIST2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
-      return s_return_values(tsc, x);
-
-   case OP_FLOOR_QUO:          /* floor-quotient */
-      x = tsc->args;
-      tr7_num_set(&n, TR7_CAR(x));
-      if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
-         return Error_0(tsc, "division by zero");
-      return s_return_single(tsc, tr7_num_get(tsc, &n));
-
-   case OP_FLOOR_REM:          /* floor-remainder */
-   case OP_MOD:                /* modulo */
-      x = tsc->args;
-      tr7_num_set(&n, TR7_CAR(x));
-      if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
-         return Error_0(tsc, "division by zero");
-      return s_return_single(tsc, tr7_num_get(tsc, &nn));
-
-   case OP_TRUNC_DIV:          /* truncate/ */
-      x = tsc->args;
-      tr7_num_set(&n, TR7_CAR(x));
-      if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
-         return Error_0(tsc, "division by zero");
-      x = TR7_LIST2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
-      return s_return_values(tsc, x);
-
-   case OP_TRUNC_QUO:          /* truncate-quotient */
-   case OP_INTDIV:             /* quotient */
-      x = tsc->args;
-      tr7_num_set(&n, TR7_CAR(x));
-      if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
-         return Error_0(tsc, "division by zero");
-      return s_return_single(tsc, tr7_num_get(tsc, &n));
-
-   case OP_TRUNC_REM:          /* truncate-remainder */
-   case OP_REM:                /* remainder */
-      x = tsc->args;
-      tr7_num_set(&n, TR7_CAR(x));
-      if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
-         return Error_0(tsc, "division by zero");
-      return s_return_single(tsc, tr7_num_get(tsc, &nn));
-
-   case OP_EXACT_SQRT:       /* exact-integer-sqrt */
-      x = tsc->args;
-      if (!tr7_num_exact_sqrt(&n, &nn, TR7_CAR(x)))
-         return Error_0(tsc, "imaginary");
-      x = TR7_LIST2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
-      return s_return_values(tsc, x);
-
-   case OP_SQUARE:           /* square */
-      x = TR7_CAR(tsc->args);
-      tr7_num_set(&n, x);
-      tr7_num_mul(&n, x);
-      return s_return_single(tsc, tr7_num_get(tsc, &n));
-
-#if USE_MATH
-   case OP_INEX2EX:            /* exact */
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_DOUBLE(x)) {
-         dd = *TR7_TO_DOUBLE(x);
-         if (modf(dd, &dd) != 0.0)
-            return Error_1(tsc, "exact: not integral:", x);
-         if (dd > TR7_INT_MAX || dd < TR7_INT_MIN)
-            return Error_1(tsc, "exact: out of range:", x);
-         x = TR7_FROM_INT((tr7_int_t)dd);
-      }
-      return s_return_single(tsc, x);
-
-   case OP_EX2INEX:           /* inexact */
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_INT(x))
-         x = mk_double(tsc, TR7_TO_INT(x));
-      return s_return_single(tsc, x);
-
-   case OP_EXP:
-      x = TR7_CAR(tsc->args);
-      return s_return_double(tsc, exp(rvalue(x)));
-
-   case OP_LOG:
-      x = TR7_CAR(tsc->args);
-      return s_return_double(tsc, log(rvalue(x)));
-
-   case OP_SIN:
-      x = TR7_CAR(tsc->args);
-      return s_return_double(tsc, sin(rvalue(x)));
-
-   case OP_COS:
-      x = TR7_CAR(tsc->args);
-      return s_return_double(tsc, cos(rvalue(x)));
-
-   case OP_TAN:
-      x = TR7_CAR(tsc->args);
-      return s_return_double(tsc, tan(rvalue(x)));
-
-   case OP_ASIN:
-      x = TR7_CAR(tsc->args);
-      return s_return_double(tsc, asin(rvalue(x)));
-
-   case OP_ACOS:
-      x = TR7_CAR(tsc->args);
-      return s_return_double(tsc, acos(rvalue(x)));
-
-   case OP_ATAN:
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_NIL(TR7_CDR(tsc->args))) {
-         return s_return_double(tsc, atan(rvalue(x)));
-      }
-      else {
-         tr7_t y = TR7_CADR(tsc->args);
-         return s_return_double(tsc, atan2(rvalue(x), rvalue(y)));
-      }
-
-   case OP_SQRT:
-      x = TR7_CAR(tsc->args);
-      return s_return_double(tsc, sqrt(rvalue(x)));
-
-   case OP_EXPT:{
-         double result;
-         int real_result = 1;
-         tr7_t y = TR7_CADR(tsc->args);
-         x = TR7_CAR(tsc->args);
-         if (TR7_IS_INT(x) && TR7_IS_INT(y))
-            real_result = 0;
-         /* This 'if' is an R5RS compatibility fix. */
-         /* NOTE: Remove this 'if' fix for R6RS.    */
-         if (rvalue(x) == 0 && rvalue(y) < 0) {
-            result = 0.0;
-         }
-         else {
-            result = pow(rvalue(x), rvalue(y));
-         }
-         /* Before returning integer result make sure we can. */
-         /* If the test fails, result is too big for integer. */
-         if (!real_result) {
-            tr7_int_t result_as_int = (tr7_int_t) result;
-            if (result != (double) result_as_int)
-               real_result = 1;
-         }
-         if (real_result)
-            return s_return_double(tsc, result);
-         return s_return_integer(tsc, result);
-      }
-
-   case OP_FLOOR:
-      x = TR7_CAR(tsc->args);
-      return s_return_double(tsc, floor(rvalue(x)));
-
-   case OP_CEILING:
-      x = TR7_CAR(tsc->args);
-      return s_return_double(tsc, ceil(rvalue(x)));
-
-   case OP_TRUNCATE:{
-         double rvalue_of_x;
-         x = TR7_CAR(tsc->args);
-         rvalue_of_x = rvalue(x);
-         if (rvalue_of_x > 0)
-            return s_return_double(tsc, floor(rvalue_of_x));
-         return s_return_double(tsc, ceil(rvalue_of_x));
-      }
-
-   case OP_ROUND:
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_INT(x))
-         return s_return_single(tsc, x);
-      return s_return_double(tsc, rint(rvalue(x)));
-#else
-   case OP_INEX2EX:
-   case OP_EX2INEX:
-   case OP_EXP:
-   case OP_LOG:
-   case OP_SIN:
-   case OP_COS:
-   case OP_TAN:
-   case OP_ASIN:
-   case OP_ACOS:
-   case OP_ATAN:
-   case OP_SQRT:
-   case OP_EXPT:
-   case OP_FLOOR:
-   case OP_CEILING:
-   case OP_TRUNCATE:
-   case OP_ROUND:
-      return Error_unavailable_feature(tsc, "USE_MATH");
-#endif
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
+   tr7_t x = tsc->args;
+   if (!tr7_num_exact_sqrt(&n, &nn, TR7_CAR(x)))
+      return Error_0(tsc, "imaginary");
+   x = TR7_LIST2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
+   return s_return_values(tsc, x);
 }
+
+/* implement 'square' */
+static int op_square(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_num_t n;
+   tr7_t x = TR7_CAR(tsc->args);
+   tr7_num_set(&n, x);
+   tr7_num_mul(&n, x);
+   return s_return_single(tsc, tr7_num_get(tsc, &n));
+}
+
+#if USE_MATH
+
+/* implement 'exact' */
+static int op_exact(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   double dd;
+   tr7_t x = TR7_CAR(tsc->args);
+   if (TR7_IS_DOUBLE(x)) {
+      dd = *TR7_TO_DOUBLE(x);
+      if (modf(dd, &dd) != 0.0)
+         return Error_1(tsc, "exact: not integral:", x);
+      if (dd > TR7_INT_MAX || dd < TR7_INT_MIN)
+         return Error_1(tsc, "exact: out of range:", x);
+      x = TR7_FROM_INT((tr7_int_t)dd);
+   }
+   return s_return_single(tsc, x);
+}
+
+/* implement 'inexact' */
+static int op_inexact(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   if (TR7_IS_INT(x))
+      x = mk_double(tsc, TR7_TO_INT(x));
+   return s_return_single(tsc, x);
+}
+
+/* implement 'exp' */
+static int op_exp(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, exp(rvalue(x)));
+}
+
+/* implement 'log' */
+static int op_log(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, log(rvalue(x)));
+}
+
+/* implement 'sin' */
+static int op_sin(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, sin(rvalue(x)));
+}
+
+/* implement 'cos' */
+static int op_cos(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, cos(rvalue(x)));
+}
+
+/* implement 'tan' */
+static int op_tan(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, tan(rvalue(x)));
+}
+
+/* implement 'asin' */
+static int op_asin(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, asin(rvalue(x)));
+}
+
+/* implement 'acos' */
+static int op_acos(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, acos(rvalue(x)));
+}
+
+/* implement 'atan' */
+static int op_atan(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   double dd;
+   tr7_t x = tsc->args;
+   if (TR7_IS_NIL(TR7_CDR(x)))
+      dd = atan(rvalue(TR7_CAR(x)));
+   else
+      dd = atan2(rvalue(TR7_CAR(x)), rvalue(TR7_CADR(x)));
+   return s_return_double(tsc, dd);
+}
+
+/* implement 'sqrt' */
+static int op_sqrt(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, sqrt(rvalue(x)));
+}
+
+/* implement 'expt' */
+static int op_expt(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   double result;
+   int real_result = 1;
+   tr7_t y = TR7_CADR(tsc->args);
+   tr7_t x = TR7_CAR(tsc->args);
+   if (TR7_IS_INT(x) && TR7_IS_INT(y))
+      real_result = 0;
+   /* This 'if' is an R5RS compatibility fix. */
+   /* NOTE: Remove this 'if' fix for R6RS.    */
+   if (rvalue(x) == 0 && rvalue(y) < 0) {
+      result = 0.0;
+   }
+   else {
+      result = pow(rvalue(x), rvalue(y));
+   }
+   /* Before returning integer result make sure we can. */
+   /* If the test fails, result is too big for integer. */
+   if (!real_result) {
+      tr7_int_t result_as_int = (tr7_int_t) result;
+      if (result == (double) result_as_int)
+         return s_return_integer(tsc, result);
+   }
+   return s_return_double(tsc, result);
+}
+
+/* implement 'floor' */
+static int op_floor(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, floor(rvalue(x)));
+}
+
+/* implement 'ceiling' */
+static int op_ceiling(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, ceil(rvalue(x)));
+}
+
+/* implement 'truncate' */
+static int op_truncate(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   double r = rvalue(TR7_CAR(tsc->args));
+   r = r > 0 ? floor(r) : ceil(r);
+   return s_return_double(tsc, r);
+}
+
+/* implement 'round' */
+static int op_round(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   if (TR7_IS_INT(x))
+      return s_return_single(tsc, x);
+   return s_return_double(tsc, rint(rvalue(x)));
+}
+#endif
 
 /* implement 'boolean?' */
 static int op_is_boolean(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -12294,39 +12264,40 @@ int main(int argc, char **argv)
    _PROC___(op_gcd, "gcd", 0, INF_ARG, TST_INTEGER, GCD)
    _PROC___(op_lcm, "lcm", 0, INF_ARG, TST_INTEGER, LCM)
 
+   _PROC___(op_square, "square", 1, 1, TST_NUMBER, SQUARE)
+
+   _PROC___(op_int_sqrt, "exact-integer-sqrt", 1, 1, TST_NUMBER, EXACT_SQRT)
+
 /*   _PROC___(opexe_number, "numerator", 1, 1, TST_NUMBER, NUMERATOR) */
 /*   _PROC___(opexe_number, "denominator", 1, 1, TST_NUMBER, DENOMINATOR) */
-
-   _PROC___(opexe_number, "floor", 1, 1, TST_NUMBER, FLOOR)
-   _PROC___(opexe_number, "truncate", 1, 1, TST_NUMBER, TRUNCATE)
-   _PROC___(opexe_number, "ceiling", 1, 1, TST_NUMBER, CEILING)
-   _PROC___(opexe_number, "round", 1, 1, TST_NUMBER, ROUND)
-
 /*   _PROC___(opexe_number, "rationalize", 2, 2, TST_NUMBER, RATIONALIZE) */
 
-   _PROC___(opexe_number, "square", 1, 1, TST_NUMBER, SQUARE)
+#if USE_MATH
+   _PROC___(op_floor, "floor", 1, 1, TST_NUMBER, FLOOR)
+   _PROC___(op_truncate, "truncate", 1, 1, TST_NUMBER, TRUNCATE)
+   _PROC___(op_ceiling, "ceiling", 1, 1, TST_NUMBER, CEILING)
+   _PROC___(op_round, "round", 1, 1, TST_NUMBER, ROUND)
 
-   _PROC___(opexe_number, "exact-integer-sqrt", 1, 1, TST_NUMBER, EXACT_SQRT)
 
-   _PROC___(opexe_number, "expt", 2, 2, TST_NUMBER, EXPT)
+   _PROC___(op_expt, "expt", 2, 2, TST_NUMBER, EXPT)
 
-   _PROC___(opexe_number, "exact", 1, 1, TST_NUMBER, INEX2EX)
-   _PROC___(opexe_number, "inexact", 1, 1, TST_NUMBER, EX2INEX)
+   _PROC___(op_exact, "exact", 1, 1, TST_NUMBER, INEX2EX)
+   _PROC___(op_inexact, "inexact", 1, 1, TST_NUMBER, EX2INEX)
 
    _PROC___(op_num2str, "number->string", 1, 2, TST_NUMBER TST_INTEGER, NUM2STR)
    _PROC___(op_str2num, "string->number", 1, 2, TST_STRING TST_INTEGER, STR2NUM)
 
    /* inexact library */
-   _PROC___(opexe_number, "exp", 1, 1, TST_NUMBER, EXP)
-   _PROC___(opexe_number, "log", 1, 1, TST_NUMBER, LOG) /* 1, 2!! */
-   _PROC___(opexe_number, "sin", 1, 1, TST_NUMBER, SIN)
-   _PROC___(opexe_number, "cos", 1, 1, TST_NUMBER, COS)
-   _PROC___(opexe_number, "tan", 1, 1, TST_NUMBER, TAN)
-   _PROC___(opexe_number, "asin", 1, 1, TST_NUMBER, ASIN)
-   _PROC___(opexe_number, "acos", 1, 1, TST_NUMBER, ACOS)
-   _PROC___(opexe_number, "atan", 1, 2, TST_NUMBER, ATAN)
-
-   _PROC___(opexe_number, "sqrt", 1, 1, TST_NUMBER, SQRT)
+   _PROC___(op_exp, "exp", 1, 1, TST_NUMBER, EXP)
+   _PROC___(op_log, "log", 1, 1, TST_NUMBER, LOG) /* 1, 2!! */
+   _PROC___(op_sin, "sin", 1, 1, TST_NUMBER, SIN)
+   _PROC___(op_cos, "cos", 1, 1, TST_NUMBER, COS)
+   _PROC___(op_tan, "tan", 1, 1, TST_NUMBER, TAN)
+   _PROC___(op_asin, "asin", 1, 1, TST_NUMBER, ASIN)
+   _PROC___(op_acos, "acos", 1, 1, TST_NUMBER, ACOS)
+   _PROC___(op_atan, "atan", 1, 2, TST_NUMBER, ATAN)
+   _PROC___(op_sqrt, "sqrt", 1, 1, TST_NUMBER, SQRT)
+#endif
 
    /* complex library */
 /*   _PROC___(opexe_number, "make-rectangular", 2, 2, TST_NUMBER, CPLX_MKREC) */
