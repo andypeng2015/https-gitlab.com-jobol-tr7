@@ -11137,39 +11137,12 @@ static int opexe_0(tr7_scheme_t tsc, enum scheme_opcodes op)
       }
       return s_return(tsc);
 
-   case OP_MKCLOSURE:          /* make-closure */
-      x = TR7_CAR(tsc->args);
-      if (TR7EQ(TR7_CAR(x), SYMBOL(LAMBDA)))
-         x = TR7_CDR(x);
-      if (TR7_IS_NIL(TR7_CDR(tsc->args)))
-         y = tsc->envir;
-      else
-         y = TR7_CADR(tsc->args);
-      return s_return_single(tsc, mk_lambda(tsc, x, y));
-
    case OP_DEFP:               /* defined? */
       if (TR7_IS_NIL(TR7_CDR(tsc->args)))
          y = tsc->envir;
       else
          y = TR7_CADR(tsc->args);
       return s_retbool(tsc, environment_get(y, TR7_CAR(tsc->args), &x));
-
-   case OP_C0STREAM:           /* cons-stream */
-      x = tsc->args;
-      s_save(tsc, OP_C1STREAM, TR7_CDR(x));
-      return s_reckon(tsc, TR7_CAR(x));
-
-   case OP_C1STREAM:           /* cons-stream */
-      x = mk_promise(tsc, 0, tsc->args, tsc->envir);
-      return s_return_single(tsc, tr7_cons(tsc, tsc->value, x));
-
-   case OP_SET_INPORT:         /* set-input-port */
-      set_stdport(tsc, TR7_CAR(tsc->args), IDX_STDIN);
-      return s_return(tsc);
-
-   case OP_SET_OUTPORT:        /* set-output-port */
-      set_stdport(tsc, TR7_CAR(tsc->args), IDX_STDOUT);
-      return s_return(tsc);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -11387,30 +11360,6 @@ lparen:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
       return Error_0(tsc, tsc->strbuff);
 
-   }
-}
-
-static int opexe_6(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   tr7_t x;
-
-   switch (op) {
-   case OP_GET_CLOSURE:        /* get-closure-code *//* a.k */
-      x = TR7_CAR(tsc->args);
-      if (TR7_IS_MACRO(x))
-         return s_return_single(tsc, tr7_cons(tsc, SYMBOL(MACRO), TR7_TO_CLOSURE(x)->expr));
-      if (TR7_IS_LAMBDA(x))
-         return s_return_single(tsc, tr7_cons(tsc, SYMBOL(LAMBDA), TR7_TO_CLOSURE(x)->expr));
-      if (TR7_IS_CASE_LAMBDA(x))
-         return s_return_single(tsc, tr7_cons(tsc, SYMBOL(CASE_LAMBDA), TR7_TO_CLOSURE(x)->expr));
-      return s_return_false(tsc);
-   case OP_CLOSUREP:           /* closure? */
-      return s_retbool(tsc, TR7_IS_LAMBDA(TR7_CAR(tsc->args)));
-   case OP_MACROP:             /* macro? */
-      return s_retbool(tsc, TR7_IS_MACRO(TR7_CAR(tsc->args)));
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
    }
 }
 
@@ -12607,15 +12556,10 @@ int main(int argc, char **argv)
    _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TST_ENVIRONMENT, ENVIRONMENT_LIST)
 
 /*================= opexe 0 ====================*/
-   _PROC___(opexe_0, "set-input-port", 1, 1, TST_INPORT, SET_INPORT)
-   _PROC___(opexe_0, "set-output-port", 1, 1, TST_OUTPORT, SET_OUTPORT)
    ___OPER_(opexe_0, 0, 0, 0, 0, T0LVL)
    ___OPER_(opexe_0, 0, 0, 0, 0, T1LVL)
    ___OPER_(opexe_0, 0, 0, 0, 0, VALUEPRINT)
-   _PROC___(opexe_0, "make-closure", 1, 2, TST_PAIR TST_ENVIRONMENT, MKCLOSURE)
    _PROC___(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, DEFP)
-   _SYNTAX_(opexe_0, "cons-stream", 0, 0, 0, C0STREAM)
-   ___OPER_(opexe_0, 0, 0, 0, 0, C1STREAM)
 
 /*================= not standard ====================*/
    _PROC___(op_envp, "environment?", 1, 1, TST_ANY, ENVP)
@@ -12641,11 +12585,6 @@ int main(int argc, char **argv)
    ___OPER_(opexe_5, 0, 0, 0, 0, RDQQUOTEVEC_U8)
    ___OPER_(opexe_5, 0, 0, 0, 0, DATUMSET)
    ___OPER_(opexe_5, 0, 0, 0, 0, DATUM)
-
-/*================= opexe 6 ====================*/
-   _PROC___(opexe_6, "get-closure-code", 1, 1, TST_NONE, GET_CLOSURE)
-   _PROC___(opexe_6, "closure?", 1, 1, TST_NONE, CLOSUREP)
-   _PROC___(opexe_6, "macro?", 1, 1, TST_NONE, MACROP)
 
 /*================= tuning ====================*/
 #ifdef TR7_OPCODES_EXT
