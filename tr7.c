@@ -3950,6 +3950,7 @@ static void gc(tr7_scheme_t tsc)
    mark(tsc, tsc->features);
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
+   mark(tsc, tsc->datums);
    for (i = 0; i < (int)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
       mark(tsc, TR7_FROM_CELL(&tsc->stdports[i]));
 
