@@ -2125,9 +2125,24 @@ static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a)
 *
 */
 /* get a new bytevector */
-tr7_buffer_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len, int fill)
+static tr7_buffer_t mk_bytevector_copy(tr7_scheme_t tsc, const char *bytes, size_t len)
+{
+   return create_buffer(tsc, bytes, len, 0, TR7_HEAD_KIND_BYTEVECTOR);
+}
+
+tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const char *bytes, size_t len)
+{
+   return TR7_FROM_BYTEVECTOR(mk_bytevector_copy(tsc, bytes, len));
+}
+
+static tr7_buffer_t mk_bytevector(tr7_scheme_t tsc, size_t len, int fill)
 {
    return create_buffer(tsc, 0, len, fill, TR7_HEAD_KIND_BYTEVECTOR);
+}
+
+tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len, int fill)
+{
+   return TR7_FROM_BYTEVECTOR(mk_bytevector(tsc, len, fill));
 }
 
 static void finalize_bytevector(tr7_scheme_t tsc, tr7_cell_t a)
@@ -3032,10 +3047,25 @@ static port *port_rep_from_string(tr7_scheme_t tsc, tr7_t string, char *start, c
    return pt;
 }
 
-static void port_rep_init_scratch(tr7_scheme_t tsc, port *pt, char *start, int size)
+static port *port_rep_from_bytevector(tr7_scheme_t tsc, tr7_t bytevec)
 {
-   memset(start, ' ', size - 1);
-   start[size - 1] = '\0';
+   port *pt = (port *) tsc->malloc(sizeof(port));
+   if (pt)  {
+      tr7_buffer_t bv = TR7_TO_BYTEVECTOR(bytevec);
+      pt->kind = port_bytevector | port_input | port_binary;
+#if SHOW_ERROR_LINE
+      pt->curr_line = 1;
+#endif
+      pt->rep.inmem.item = bytevec;
+      pt->rep.inmem.start = bv->value;
+      pt->rep.inmem.curr = bv->value;
+      pt->rep.inmem.past_the_end = &bv->value[TR7_BUFFER_LENGTH(bv)];
+   }
+   return pt;
+}
+
+static void port_rep_init_scratch(tr7_scheme_t tsc, port *pt, char *start, int size, int kind)
+{
    pt->kind = port_string | port_output | port_scratch;
 #if SHOW_ERROR_LINE
    pt->curr_line = 1;
@@ -3044,19 +3074,17 @@ static void port_rep_init_scratch(tr7_scheme_t tsc, port *pt, char *start, int s
    pt->rep.inmem.start = start;
    pt->rep.inmem.curr = start;
    pt->rep.inmem.past_the_end = start + size - 1;
+   memset(start, 0, size);
 }
 
-static port *port_rep_from_scratch(tr7_scheme_t tsc)
+static port *port_rep_from_scratch(tr7_scheme_t tsc, int prop)
 {
-   port *pt;
-   char *start;
-   pt = (port *) tsc->malloc(sizeof(port));
+   port *pt = (port*)tsc->malloc(sizeof(port));
    if (pt) {
-      start = tsc->malloc(OUTSTR_BLOCK_SIZE);
-      if (start) {
-         port_rep_init_scratch(tsc, pt, start, OUTSTR_BLOCK_SIZE);
-         pt->kind |= port_ownbuf;
-      }
+      char *start = tsc->malloc(OUTSTR_BLOCK_SIZE);
+      if (start)
+         port_rep_init_scratch(tsc, pt, start, OUTSTR_BLOCK_SIZE,
+                 prop | port_output | port_scratch | port_ownbuf);
       else {
          tsc->free(pt);
          pt = 0;
@@ -3095,8 +3123,16 @@ static int port_rep_realloc_scratch(tr7_scheme_t tsc, port * pt)
 
 static tr7_t port_rep_get_string(tr7_scheme_t tsc, port * pt)
 {
-   if (pt->kind & port_string)
+   if ((pt->kind & (port_string | port_scratch)) == (port_string | port_scratch))
       return mk_counted_string(tsc, pt->rep.inmem.start,
+                         pt->rep.inmem.curr - pt->rep.inmem.start);
+   return TR7_FALSE;
+}
+
+static tr7_t port_rep_get_bytevector(tr7_scheme_t tsc, port * pt)
+{
+   if ((pt->kind & (port_bytevector | port_scratch)) == (port_bytevector | port_scratch))
+      return tr7_make_bytevector_copy(tsc, pt->rep.inmem.start,
                          pt->rep.inmem.curr - pt->rep.inmem.start);
    return TR7_FALSE;
 }
@@ -3174,15 +3210,26 @@ static tr7_t port_from_string(tr7_scheme_t tsc, tr7_t string, char *start, char 
    return mk_port_cond(tsc, port_rep_from_string(tsc, string, start, past_the_end));
 }
 
-static tr7_t port_from_scratch(tr7_scheme_t tsc)
+static tr7_t port_from_bytevector(tr7_scheme_t tsc, tr7_t bytevec)
 {
-   return mk_port_cond(tsc, port_rep_from_scratch(tsc));
+   return mk_port_cond(tsc, port_rep_from_bytevector(tsc, bytevec));
+}
+
+static tr7_t port_from_scratch(tr7_scheme_t tsc, int prop)
+{
+   return mk_port_cond(tsc, port_rep_from_scratch(tsc, prop));
 }
 
 static tr7_t port_get_string(tr7_scheme_t tsc, tr7_t p)
 {
    port *pt = portof(p);
    return port_rep_get_string(tsc, pt);
+}
+
+static tr7_t port_get_bytevector(tr7_scheme_t tsc, tr7_t p)
+{
+   port *pt = portof(p);
+   return port_rep_get_bytevector(tsc, pt);
 }
 
 /*
@@ -9625,7 +9672,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
       listlen = tr7_list_length(tsc->args);
       if (listlen < 0)
          return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
-      bvto = tr7_make_bytevector(tsc, listlen, 256);
+      bvto = mk_bytevector(tsc, listlen, 256);
       if (NULL == bvto)
          return Error_0(tsc, "memory depletion");
       for (x = tsc->args, i = 0; TR7_IS_PAIR(x); x = TR7_CDR(x), i++) {
@@ -9649,7 +9696,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
          if (ival < 0 || ival > 255)
             return Error_1(tsc, "wrong byte value", k);
       }
-      bvto = tr7_make_bytevector(tsc, (size_t)ilen, (int)ival);
+      bvto = mk_bytevector(tsc, (size_t)ilen, (int)ival);
       if (NULL == bvto)
          return Error_0(tsc, "memory depletion");
       return s_return_single(tsc, TR7_FROM_CELL(bvto));
@@ -9703,7 +9750,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
          }
       }
       length = (tr7_uint_t)(iend - istart);
-      bvto = tr7_make_bytevector(tsc, length, 256);
+      bvto = mk_bytevector(tsc, length, 256);
       if (NULL == bvto)
          return Error_0(tsc, "memory depletion");
       memcpy(bvto->value, &bvfrom->value[istart], length);
@@ -9749,7 +9796,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
          bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
          length += TR7_BUFFER_LENGTH(bvfrom);
       }
-      bvto = tr7_make_bytevector(tsc, length, 256);
+      bvto = mk_bytevector(tsc, length, 256);
       if (NULL == bvto)
          return Error_0(tsc, "memory depletion");
       length = 0;
@@ -10195,13 +10242,33 @@ static int op_open_input_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implementation of 'open-output-string' */
 static int op_open_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return s_return_single(tsc, port_from_scratch(tsc));
+   return s_return_single(tsc, port_from_scratch(tsc, port_string));
 }
 
 /* implementation of 'get-output-string' */
 static int op_get_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return s_return_single(tsc, port_get_string(tsc, TR7_CAR(tsc->args)));
+}
+
+/* implementation of 'open-input-bytevector' */
+static int op_open_input_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   tr7_t bytevector = TR7_CAR(tsc->args);
+   tr7_t p = port_from_bytevector(tsc, bytevector);
+   return s_return_single(tsc, p);
+}
+
+/* implementation of 'open-output-bytevector' */
+static int op_open_output_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, port_from_scratch(tsc, port_bytevector | port_binary));
+}
+
+/* implementation of 'get-output-bytevector' */
+static int op_get_output_bytevector(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   return s_return_single(tsc, port_get_bytevector(tsc, TR7_CAR(tsc->args)));
 }
 
 /* helper for open file operations */
@@ -12446,9 +12513,9 @@ int main(int argc, char **argv)
    _PROC___(op_open_output_string, "open-output-string", 0, 0, 0, OPEN_OUTSTRING)
    _PROC___(op_get_output_string, "get-output-string", 1, 1, TST_OUTPORT, GET_OUTSTRING)
 
-/*   _PROC___(opexe_port, "open-input-bytevector", 1, 1, TST_STRING, OPEN_INBYTEVEC) */
-/*   _PROC___(opexe_port, "open-output-bytevector", 0, 1, TST_STRING, OPEN_OUTBYTEVEC) */
-/*   _PROC___(opexe_port, "get-output-bytevector", 1, 1, TST_OUTPORT, GET_OUTBYTEVEC) */
+   _PROC___(op_open_input_bytevector, "open-input-bytevector", 1, 1, TST_BYTEVEC, OPEN_INBYTEVEC)
+   _PROC___(op_open_output_bytevector, "open-output-bytevector", 0, 0, 0, OPEN_OUTBYTEVEC)
+   _PROC___(op_get_output_bytevector, "get-output-bytevector", 1, 1, TST_OUTPORT, GET_OUTBYTEVEC)
 
    /* file library */
    _PROC___(op_call_with_input_file, "call-with-input-file", 2, 2, TST_STRING TST_PROC, CALLWINFILE)

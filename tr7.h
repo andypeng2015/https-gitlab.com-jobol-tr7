@@ -681,6 +681,7 @@ struct tr7_buffer {
 #define TR7_BUFFER_VALUE(b)     ((b)->value)
 
 #define TR7_TO_BUFFER(t)        ((tr7_buffer_t)TR7_TO_CELL(t))
+#define TR7_FROM_BUFFER(b)      TR7_FROM_CELL(b)
 #define TR7_VALUE_BUFFER(t)     TR7_BUFFER_VALUE(TR7_TO_BUFFER(t))
 #define TR7_LENGTH_BUFFER(t)    TR7_BUFFER_LENGTH(TR7_TO_BUFFER(t))
 
@@ -689,11 +690,12 @@ struct tr7_buffer {
 
 #define TR7_IS_STRING(t)        TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_STRING)
 #define TR7_TO_STRING(t)        TR7_TO_BUFFER(t)
-#define TR7_FROM_STRING(s)      TR7_FROM_CELL(s)
+#define TR7_FROM_STRING(s)      TR7_FROM_BUFFER(s)
 #define TR7_VALUE_STRING(t)     TR7_STRING_VALUE(TR7_TO_STRING(t))
 
 #define TR7_IS_BYTEVECTOR(t)    TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_BYTEVECTOR)
 #define TR7_TO_BYTEVECTOR(t)    TR7_TO_BUFFER(t)
+#define TR7_FROM_BYTEVECTOR(b)  TR7_FROM_BUFFER(b)
 #define TR7_BYTEVECTOR_VALUE(t) (TR7_TO_BYTEVECTOR(t)->value)
 
 #define TR7_SYMBOL_LENGTH(s)    TR7_BUFFER_LENGTH(s)
@@ -701,7 +703,7 @@ struct tr7_buffer {
 
 #define TR7_IS_SYMBOL(t)        TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_SYMBOL)
 #define TR7_TO_SYMBOL(t)        TR7_TO_BUFFER(t)
-#define TR7_FROM_SYMBOL(s)      TR7_FROM_CELL(s)
+#define TR7_FROM_SYMBOL(s)      TR7_FROM_BUFFER(s)
 #define TR7_VALUE_SYMBOL(t)     TR7_SYMBOL_VALUE(TR7_TO_SYMBOL(t))
 
 /*
