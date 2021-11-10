@@ -1280,7 +1280,6 @@ cat
 tr7> (with-input-from-file "ref.scm.aux" cat)
 (display "COUCOU\n")
 (display "KUKU\n")
-#t
 tr7> (let ((rec '#1=("a" b c . #1#)) (sha '(("a" b) (5 3) (5 3) ("a" b) (("a" b) (5 3)))) (p (lambda (fun obj) (fun obj) (newline)))) (p write rec) (p write sha) (p write-shared rec) (p write-shared sha) (p write-simple sha) (p display rec) (p display sha))
 #1=("a" b c . #1#)
 (("a" b) (5 3) (5 3) ("a" b) (("a" b) (5 3)))
@@ -1292,13 +1291,11 @@ tr7> (let ((rec '#1=("a" b c . #1#)) (sha '(("a" b) (5 3) (5 3) ("a" b) (("a" b)
 #t
 tr7> (file-exists? "invalidfile")
 #f
-tr7> (with-output-to-file "invalidfile" (lambda () (display "hello world\n") (close-output-port (current-output-port))))
+tr7> (with-output-to-file "invalidfile" (lambda () (write "hello world") (display #\newline)))
 tr7> (file-exists? "invalidfile")
 #t
 tr7> (with-input-from-file "invalidfile" cat)
-hello
-world
-#t
+"hello world"
 tr7> (delete-file "invalidfile")
 #t
 tr7> (file-exists? "invalidfile")
@@ -1308,5 +1305,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 904 items were recovered (7232), 40624 free now (324992/360000).
+gc...done: 874 items were recovered (6992), 40628 free now (325024/360000).
 tr7> 

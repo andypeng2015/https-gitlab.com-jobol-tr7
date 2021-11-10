@@ -1253,7 +1253,7 @@ radix
 
 (file-exists? "invalidfile")
 (with-output-to-file "invalidfile"
-   (lambda () (display "hello world\n") (close-output-port (current-output-port))))
+   (lambda () (write "hello world") (display #\newline)))
 (file-exists? "invalidfile")
 (with-input-from-file "invalidfile" cat)
 (delete-file "invalidfile")

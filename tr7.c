@@ -10126,6 +10126,9 @@ static int op_call_with_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* helper for calling with a port */
 static int do_with_port(tr7_scheme_t tsc, tr7_t port, int idx, tr7_t thunk)
 {
+   if (TR7_IS_FALSE(port)) /* TODO: file-error */
+      return Error_1(tsc, "can't open", TR7_CAR(tsc->args));
+   s_save_arg1(tsc, OP_CLOSE_PORT, port);
    push_stdport(tsc, port, idx);
    return s_exec_0(tsc, thunk);
 }
@@ -10225,6 +10228,8 @@ static int op_get_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int do_open_file(tr7_scheme_t tsc, int prop)
 {
    tr7_t p = do_open_file_arg(tsc, prop);
+   if (TR7_IS_FALSE(p)) /* TODO: file-error */
+      return Error_1(tsc, "can't open", TR7_CAR(tsc->args));
    return s_return_single(tsc, p);
 }
 
