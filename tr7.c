@@ -4879,19 +4879,6 @@ static void print_double(tr7_scheme_t tsc, port *pt, int pflags, double num)
    putchars_port(tsc, pt, buf, lenstr);
 }
 
-static void print_number(tr7_scheme_t tsc, port *pt, int pflags, tr7_t num)
-{
-   switch (TR7_KIND(num)) {
-   case TR7_KIND_EINT:
-   case TR7_KIND_OINT:
-      return print_int(tsc, pt, pflags, TR7_TO_INT(num));
-   case TR7_KIND_DOUBLE:
-      return print_double(tsc, pt, pflags, *TR7_TO_DOUBLE(num));
-   default:
-      break;
-   }
-}
-
 static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item, tr7_t anchors);
 
 static void print_vector(tr7_scheme_t tsc, port *pt, int pflags, tr7_vector_t vector, tr7_t anchors)
