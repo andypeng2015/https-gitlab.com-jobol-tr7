@@ -10479,6 +10479,22 @@ static int op_load(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_goto(tsc, OP_T0LVL);
 }
 
+/* implement 'file-exists?' */
+static int op_file_exists(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   const char *filename = strvalue(TR7_CAR(tsc->args));
+   return s_retbool(tsc, access(filename, F_OK) == 0);
+}
+
+/* implement 'delete-file' */
+static int op_delete_file(tr7_scheme_t tsc, enum scheme_opcodes op)
+{
+   const char *filename = strvalue(TR7_CAR(tsc->args));
+   if (unlink(filename) < 0) /* TODO: file-error */
+      return Error_1(tsc, "can't delete", TR7_CAR(tsc->args));
+   return s_return_true(tsc);
+}
+
 /*================= load  library ====================*/
 
 /* implement 'include' and 'include-ci' */
@@ -12528,8 +12544,8 @@ int main(int argc, char **argv)
    _PROC___(op_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, LOAD)
 
 /*================= file ====================*/
-//   _PROC___(opexe_file, "file-exists?", 1, 1, TST_STRING, FILE_EXISTS_P)
-//   _PROC___(opexe_file, "delete-file", 1, 1, TST_STRING, DELETE_FILE)
+   _PROC___(op_file_exists, "file-exists?", 1, 1, TST_STRING, FILE_EXISTS_P)
+   _PROC___(op_delete_file, "delete-file", 1, 1, TST_STRING, DELETE_FILE)
 
 /*================= process-context ====================*/
    _PROC___(opexe_process_context, "command-line", 0, 0, 0, CMDLINE)
