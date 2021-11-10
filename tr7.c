@@ -216,17 +216,17 @@ enum scheme_opcodes {
 * Definition for ports
 */
 enum scheme_port_flags {
-   port_free = 0,
-   port_file = 1,
-   port_string = 2,
-   port_bytevector = 4,
-   port_scratch = 8,
-   port_input = 16,
-   port_output = 32,
-   port_saw_EOF = 64,
-   port_closeit = 128,
-   port_binary = 256,
-   port_ownbuf = 512
+   port_free = 0,         /* the port is neither active nor used */
+   port_file = 1,         /* the port is a FILE */
+   port_string = 2,       /* the port is for a string */
+   port_bytevector = 4,   /* the port is for a bytevector */
+   port_scratch = 8,      /* the port is a scratch buffer */
+   port_input = 16,       /* the port is for input */
+   port_output = 32,      /* the port is for output */
+   port_saw_EOF = 64,     /* indicates that EOF was reached */
+   port_closeit = 128,    /* indicates that the FILE can be closed */
+   port_binary = 256,     /* indicates that the port is binary (not textual) */
+   port_ownbuf = 512      /* indicates that the port holds its buffer */
 };
 
 typedef struct port {
@@ -3079,7 +3079,7 @@ static int port_rep_realloc_scratch_size(tr7_scheme_t tsc, port * pt, size_t new
       pt->rep.inmem.start = str;
       pt->rep.inmem.past_the_end = str + new_size;
       pt->rep.inmem.curr = &str[pt->rep.inmem.curr - start];
-      if (pt->kind &= port_ownbuf)
+      if (pt->kind & port_ownbuf)
          tsc->free(start);
       else
          pt->kind |= port_ownbuf;
