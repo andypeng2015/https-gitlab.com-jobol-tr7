@@ -10196,18 +10196,12 @@ static int op_close_output_port(tr7_scheme_t tsc, enum scheme_opcodes op)
    return s_return_void(tsc);
 }
 
-/* helper for calling with a port */
-static int do_port_from_string(tr7_scheme_t tsc, int prop)
-{
-   tr7_t string = TR7_CAR(tsc->args);
-   tr7_t p = port_from_string(tsc, string, strvalue(string), NULL, prop);
-   return s_return_single(tsc, p);
-}
-
 /* implementation of 'open-input-string' */
 static int op_open_input_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   return do_port_from_string(tsc, port_input);
+   tr7_t string = TR7_CAR(tsc->args);
+   tr7_t p = port_from_string(tsc, string, strvalue(string), NULL, port_input);
+   return s_return_single(tsc, p);
 }
 
 /* implementation of 'open-output-string' */
@@ -10253,24 +10247,6 @@ static int op_open_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
 static int op_open_binary_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
    return do_open_file(tsc, port_output | port_binary);
-}
-
-/* implementation of 'open-input-output-file' */
-static int op_open_input_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return do_open_file(tsc, port_input | port_output);
-}
-
-/* implementation of 'open-binary-input-output-file' */
-static int op_open_binary_input_output_file(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return do_open_file(tsc, port_input | port_output | port_binary);
-}
-
-/* implementation of 'open-input-output-string' */
-static int op_open_input_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
-{
-   return do_port_from_string(tsc, port_input | port_output);
 }
 
 static int opexe_input(tr7_scheme_t tsc, enum scheme_opcodes op)
@@ -12507,10 +12483,6 @@ int main(int argc, char **argv)
    _PROC___(op_open_binary_input_file, "open-binary-input-file", 1, 1, TST_STRING, OPEN_BININFILE)
    _PROC___(op_open_output_file, "open-output-file", 1, 1, TST_STRING, OPEN_OUTFILE)
    _PROC___(op_open_binary_output_file, "open-binary-output-file", 1, 1, TST_STRING, OPEN_BINOUTFILE)
-
-   _PROC___(op_open_input_output_string, "open-input-output-string", 1, 1, TST_STRING, OPEN_INOUTSTRING) /*CHECK */
-   _PROC___(op_open_input_output_file, "open-input-output-file", 1, 1, TST_STRING, OPEN_INOUTFILE) /* CHECK */
-   _PROC___(op_open_binary_input_output_file, "open-binary-input-output-file", 1, 1, TST_STRING, OPEN_BININOUTFILE) /* CHECK */
 
 /*================= input ====================*/
    _PROC___(opexe_input, "read-char", 0, 1, TST_INPORT, READ_CHAR)
