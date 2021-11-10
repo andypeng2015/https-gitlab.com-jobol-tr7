@@ -10213,8 +10213,6 @@ static int op_open_input_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 /* implementation of 'open-output-string' */
 static int op_open_output_string(tr7_scheme_t tsc, enum scheme_opcodes op)
 {
-   if (!TR7_IS_NIL(tsc->args))
-      return do_port_from_string(tsc, port_output);
    return s_return_single(tsc, port_from_scratch(tsc));
 }
 
@@ -12491,7 +12489,7 @@ int main(int argc, char **argv)
    _PROC___(op_close_output_port, "close-output-port", 1, 1, TST_OUTPORT, CLOSE_OUTPORT)
 
    _PROC___(op_open_input_string, "open-input-string", 1, 1, TST_STRING, OPEN_INSTRING)
-   _PROC___(op_open_output_string, "open-output-string", 0, 1, TST_STRING, OPEN_OUTSTRING)
+   _PROC___(op_open_output_string, "open-output-string", 0, 0, 0, OPEN_OUTSTRING)
    _PROC___(op_get_output_string, "get-output-string", 1, 1, TST_OUTPORT, GET_OUTSTRING)
 
 /*   _PROC___(opexe_port, "open-input-bytevector", 1, 1, TST_STRING, OPEN_INBYTEVEC) */
