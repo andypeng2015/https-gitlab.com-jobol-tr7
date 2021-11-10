@@ -46,9 +46,7 @@ Please read accompanying file COPYING.
      ---------------------------------------------
 
      There are no hygienic macros. No rational or
-     complex numbers. No unwind-protect.
-
-     Maybe (a subset of) SLIB will work with TinySCHEME...
+     complex numbers.
 
      Decent debugging facilities are missing. Only tracing is supported
      natively.
