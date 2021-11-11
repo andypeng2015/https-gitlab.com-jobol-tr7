@@ -237,13 +237,13 @@ typedef struct port {
    union {
       struct {
          FILE *file;
-         char *filename;
+         char *filename;  /* an utf8 encoded string */
       } stdio;
       struct {
-         tr7_t item;
-         char *start;
-         char *past_the_end;
-         char *curr;
+         char *curr;      /* current position if the stream */
+         char *past_the_end; /* end of byte stream */
+         tr7_t item;      /* handle to string/bytearray for gc */
+         char *start;     /* start of byte stream */
       } inmem;
    } rep;
 } port;
@@ -11515,7 +11515,7 @@ static op_code_info dispatch_table[] = {
 
 #undef OPNAME
 
-static const char *opname(int index)
+static const char *opname(tr7_uint_t index)
 {
    op_code_info *ifo = &dispatch_table[index];
    return ifo->hassymbol ? predefined_symbols[ifo->symbolidx].value : "ILLEGAL!";
@@ -11523,12 +11523,12 @@ static const char *opname(int index)
 
 static const char *opername(tr7_t x)
 {
-   return opname((int)TR7_TO_OPER(x));
+   return opname(TR7_TO_OPER(x));
 }
 
 static const char *syntaxname(tr7_t x)
 {
-   return opname((int)TR7_TO_SYNTAX(x));
+   return opname(TR7_TO_SYNTAX(x));
 }
 
 static void add_oper(tr7_scheme_t tsc, int symbolidx, int opnum, int issyntax)

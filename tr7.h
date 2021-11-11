@@ -1,32 +1,17 @@
-/* TR7.H */
-
+/*
+*****************************************************************************
+* TR7.H
+* =====
+*
+* This header comes with tr7, a tiny TR7 interpreter.
+*
+* C++ programmer MUST include that file in an extern "C" { ... } section!
+*/
 #ifndef _TR7_H
 #define _TR7_H
 
-#include <stdio.h>
-#include <stdlib.h>
 #include <stdint.h>
-#include <stdbool.h>
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-
-/*
- * Default values for #define'd symbols
- */
-#ifndef TR7_EXPORT
-#  ifndef _MSC_VER
-#    define TR7_EXPORT
-#  else
-#    ifdef TR7_SOURCE
-#      define TR7_EXPORT __declspec(dllexport)
-#    else
-#      define TR7_EXPORT __declspec(dllimport)
-#    endif
-#  endif
-#endif
-
+#include <stddef.h>
 /*
 *****************************************************************************
 * Defining tr7_t types
@@ -43,9 +28,16 @@ extern "C" {
 * internal data used by tr7. A tr7_double_t is a pointer to a double.
 */
 typedef struct tr7_pair *tr7_pair_t;
-typedef union tr7_cell *tr7_cell_t;
-typedef double *tr7_double_t;
+typedef union  tr7_cell *tr7_cell_t;
+typedef double          *tr7_double_t;
+typedef intptr_t         tr7_int_t;
+typedef uintptr_t        tr7_uint_t;
+typedef wchar_t          tr7_char_t;
 /*
+*****************************************************************************
+* Defining tr7_t
+* --------------
+*
 * A tr7_t value is a pointer with encoded low bits, a common technic
 * to save memory and bits. And saving memory and bits a good thing no?
 *
@@ -89,8 +81,6 @@ typedef tr7_pair_t tr7_t;
 #define U2TR7(u)          ((tr7_t)(uintptr_t)(u))
 #define TR7EQ(a,b)        ((a) == (b))
 /*
-*****************************************************************************
-*
 * As written above, tr7_t use the lower bits of a pointer compatible integer
 * to encode the kind of data it represent.
 *
@@ -113,7 +103,7 @@ typedef tr7_pair_t tr7_t;
 * for TR7: the width or the mask prefixes the name attributed. Then
 * the name can be used as prefix for its values, as below)
 *
-* A tr7 value is made of:
+* For TR7_WIDTH_KIND = 3, a tr7 value is made of:
 *   - a kind on its 3 lower bits
 *   - a value on its 29 or 61 upper bits
 *
@@ -129,9 +119,34 @@ typedef tr7_pair_t tr7_t;
 #define TR7_KIND_SPARE1    006 /* spare pointer */
 #define TR7_KIND_SPARE2    007 /* spare value */
 /*
+* The idea is to implement the following schema:
+*
+* Wrapped pointers:
+*
+*                   <--- 29 or 61 upper bits ---->   2   1   0
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  tr7_pair_t      |   |   |           |   |   |   | 0 | 0 | 0 |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  tr7_cell_t      |   |   |           |   |   |   | 0 | 1 | 0 |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  tr7_double_t    |   |   |           |   |   |   | 1 | 0 | 0 |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*
+* Wrapped integrals:
+*
+*                   <--- 29 or 61 upper  bits ---->  2   1   0
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  tr7_int_t even  |   |   |           |   |   |   | 0 | 0 | 1 |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  tr7_int_t odd   |   |   |           |   |   |   | 1 | 0 | 1 |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  specials        |   |   |           |   |   |   | 0 | 1 | 1 |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*
 * When interpreting the meaning of a value, it is important to distinguish
 * between values that must be shifted and values that dont must not
-* be shifted.
+* be shifted. Pointers must not be shifted, while integrals should
+* generaly be shifted.
 *
 * To help manipulating TR7 values the following macro are defined.
 *
@@ -153,11 +168,19 @@ typedef tr7_pair_t tr7_t;
 #define TR7_MAKE_EQ(v,k)  I2TR7((intptr_t)(v) | (intptr_t)(k))
 /*
 *****************************************************************************
+* Partition of pointers
+* ---------------------
 *
 * The lower bit tells if the value is a pointer or not.
 *
 * If lower bit is 0 this is a pointer
 * If lower bit is 1 the value is not a pointer
+*/
+#define TR7_WIDTH_PTR        1   /* count of bit used to identify pointers */
+#define TR7_MASK_PTR         001 /* mask for identifying pointers */
+#define TR7_TAG_PTR          000 /* value identifying pointers */
+/*
+* Macros for manipulating pointers are:
 *
 * TR7_IS_PTR(t): returns a boolean true if the tr7 value t is a pointer
 * TR7_IS_PTR_KIND(t,k): returns true if the tr7 value t is of kind k and not
@@ -166,11 +189,9 @@ typedef tr7_pair_t tr7_t;
 * TR7_AS_PTR(t,k): returns the void* given by the tr7 value t if of the given
 *                  kind k, or otherwise returns NULL
 * TR7_FROM_PTR(p,k): returns the tr7_t value for the pointer p of kind k
+*                   !WARNING! for TR7_FROM_PTR the 3 lower bits of p
+*                   MUST be zero
 */
-#define TR7_WIDTH_PTR        1   /* count of bit used to identify pointers */
-#define TR7_MASK_PTR         001 /* mask for identifying pointers */
-#define TR7_TAG_PTR          000 /* value identifying pointers */
-
 #define TR7_IS_PTR(t)        ((TR72I(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
 #define TR7_IS_PTR_KIND(t,k) (TR7_IS_KIND(t,k) && ((k) || (t)))
 #define TR7_TO_PTR(t,k)      ((void*)((k) ? TR7_VALUE_EQ(t) : TR72I(t)))
@@ -178,6 +199,213 @@ typedef tr7_pair_t tr7_t;
 #define TR7_FROM_PTR(p,k)    TR7_MAKE_EQ(p,k)
 /*
 *****************************************************************************
+* Defining basic integers
+* -----------------------
+*
+* Integers use 2 kinds, this let one more bit for encoding integer values,
+* leading integer values of 30 or 62 bits depending on the target.
+* For this reason, the equality 4 == TR7_KIND_OINT - TR7_KIND_EINT
+* must be kept.
+*
+* For performance, it is needed to define a sub class of tr7_t that merge
+* the two integer kinds.
+*
+* The idea is to implement the following schema:
+*
+*                   <----- 30 or 62 upper  bits ------>  1   0
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  tr7_int_t even  |   |   |           |   |   |   |   | 0 | 1 |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*/
+#define TR7_WIDTH_INT      2   /* count of bit used to identify integers */
+#define TR7_MASK_INT       003 /* mask for identifying integers */
+#define TR7_TAG_INT        (TR7_KIND_EINT & TR7_MASK_INT)/* value identifying integers */
+/*
+* Macros for manipulating integers are:
+*
+* TR7_IS_INT(t): returns a boolean true if the tr7 value t is tr7_(u)int_t
+* TR7_TO_INT(t): returns the tr7_int_t value of the tr7 value t
+* TR7_FROM_INT(i): returns the tr7_t value for the tr7_int_t i
+* TR7_TO_UINT(t): returns the tr7_uint_t value of the tr7 value t
+* TR7_FROM_UINT(u): returns the tr7_t value for the tr7_uint_t u
+*
+* Note that the system doesn't provide a way to distinguish between
+* signed and unsigned version of the wrapped integer. So it should
+* be given by the context. Without context, signed integer is the
+* default.
+*/
+#define TR7_IS_INT(t)     ((TR72I(t) & TR7_MASK_INT) == TR7_TAG_INT)
+#define TR7_TO_INT(t)     (((tr7_int_t)TR72I(t)) >> TR7_WIDTH_INT)
+#define TR7_FROM_INT(i)   TR7_MAKE_EQ((i) << TR7_WIDTH_INT, TR7_TAG_INT)
+#define TR7_TO_UINT(t)    (((tr7_uint_t)TR72I(t)) >> TR7_WIDTH_INT)
+#define TR7_FROM_UINT(u)  TR7_MAKE_EQ((u) << TR7_WIDTH_INT, TR7_TAG_INT)
+/*
+* The limits of the integer in that system are:
+*/
+#define TR7_INT_MAX        (INTPTR_MAX >> TR7_WIDTH_INT)
+#define TR7_INT_MIN        (INTPTR_MIN >> TR7_WIDTH_INT)
+#define TR7_UINT_MAX       (UINTPTR_MAX >> TR7_WIDTH_INT)
+/*
+*****************************************************************************
+* Defining doubles
+* ----------------
+*
+* Doubles values are presented by pointers to a double. Such pointer
+* are normally aligned on 8 bytes boundaries, leading to pointer
+* having their 3 lower bits nul. But take care the pointer MUST have
+* its 3 lower bits nul!
+*
+* Macros for manipulating reals, tr7_t value wraps a pointer to a double
+*
+* TR7_IS_DOUBLE(t): returns a boolean true if the tr7 value t wraps a tr7_double_t
+* TR7_TO_DOUBLE(t): returns the tr7_double_t of the tr7 value t
+* TR7_AS_DOUBLE(t): returns the tr7_double_t of the tr7 value t if of the kind
+*                 real, or otherwise, if t isn't a real, returns NULL
+* TR7_FROM_DOUBLE(p): returns the tr7_t value for the tr7_double_t p
+*/
+#define TR7_IS_DOUBLE(t)    TR7_IS_PTR_KIND(t,TR7_KIND_DOUBLE)
+#define TR7_TO_DOUBLE(t)    ((tr7_double_t)TR7_TO_PTR(t,TR7_KIND_DOUBLE))
+#define TR7_AS_DOUBLE(t)    ((tr7_double_t)TR7_AS_PTR(t,TR7_KIND_DOUBLE))
+#define TR7_FROM_DOUBLE(p)  TR7_FROM_PTR(p,TR7_KIND_DOUBLE)
+/*
+*****************************************************************************
+* Defining specials
+* -----------------
+*
+* The kind "special" (TR7_KIND_SPECIAL) is subdivided in 8 sub kinds
+* called "very special cases" and noted kind of VSP.
+*
+* VSP are used to encode booleans, eof, oper and chars
+*
+* The 8 VSP are defined by taking the 3 least significant bits of the
+* value of specials.
+*
+* The idea is to implement the following schema:
+*
+*                   <- 26 or 58 bits ->  5   4   3   2   1   0
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  constants       |   |   |           | 0 | 0 | 0 |  SPECIAL  |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  operators       |   |   |           | 0 | 0 | 1 |  SPECIAL  |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  syntaxes        |   |   |           | 0 | 1 | 0 |  SPECIAL  |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  characters      |   |   |           | 0 | 1 | 1 |  SPECIAL  |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*
+* To improve computing, the 6 lower bits of tr7_t items are treated
+* altogether.
+*/
+#define TR7_WIDTH_VSP     (3 + TR7_WIDTH_KIND)
+#define TR7_MASK_VSP      (070 | TR7_MASK_KIND)
+/*
+* Macros for manipulating very specials are:
+*
+* TR7_TAG_VSP(k): returns the VSP tag of the for the VSP kind k
+* TR7_VSP_TAG(t): returns the VSP tag of a tr7_t t
+* TR7_IS_VSP(k,t): returns true if the tr7_t t is a VSP of kind k
+* TR7_VSP_VALUE(t): returns the signed value of a special tr7_t t
+* TR7_VSP_UVALUE(t): returns the unsigned value of a special tr7_t t
+* TR7_MAKE_VSP(k,v): returns a special tr7_t of ind k and value v
+*/
+#define TR7_TAG_VSP(k)    (((k) << TR7_WIDTH_KIND) | TR7_KIND_SPECIAL)
+#define TR7_VSP_TAG(t)    (TR72I(t) & TR7_MASK_VSP)
+#define TR7_IS_VSP(k,t)   (TR7_VSP_TAG(t) == TR7_TAG_VSP(k))
+#define TR7_VSP_VALUE(t)  (TR72I(t) >> TR7_WIDTH_VSP)
+#define TR7_VSP_UVALUE(t) (TR72U(t) >> TR7_WIDTH_VSP)
+#define TR7_MAKE_VSP(k,v) I2TR7(((intptr_t)(v) << TR7_WIDTH_VSP) | (intptr_t)TR7_TAG_VSP(k))
+/*
+* Attribution of very special numbers
+*/
+#define TR7_VSP_PREDEF       0    /* predefined constants */
+#define TR7_VSP_CHARACTER    1    /* character */
+#define TR7_VSP_OPERATOR     2    /* predefined operators */
+#define TR7_VSP_SYNTAX       3    /* predefined syntaxes */
+#define TR7_VSP_SPARE1       4    /* spare */
+#define TR7_VSP_SPARE2       5    /* spare */
+#define TR7_VSP_SPARE3       6    /* spare */
+#define TR7_VSP_SPARE4       7    /* spare */
+/*
+* The VSP kind VSP_PREDEF
+* -----------------------
+*
+* It is used to encode some well known constants:
+*
+*  - TR7_NIL             the "NIL" value
+*  - TR7_FALSE TR7_TRUE  the booleans values for False and True
+*  - TR7_EOF             the EOF (end-of-file) mark
+*  - TR7_VOID            the VOID value for undefined values (internal use)
+*/
+#define TR7_NIL           TR7_MAKE_VSP(TR7_VSP_PREDEF,0)
+#define TR7_FALSE         TR7_MAKE_VSP(TR7_VSP_PREDEF,1)
+#define TR7_TRUE          TR7_MAKE_VSP(TR7_VSP_PREDEF,2)
+#define TR7_EOF           TR7_MAKE_VSP(TR7_VSP_PREDEF,3)
+#define TR7_VOID          TR7_MAKE_VSP(TR7_VSP_PREDEF,4)
+/*
+* Macros for manipulating VSP kind VSP_PREDEF are:
+*
+* TR7_IS_NIL(t): returns true if t is the predefined TR7_NIL
+* TR7_IS_FALSE(t): returns true if t is the predefined TR7_FALSE
+* TR7_IS_TRUE(t): returns true if t is the predefined TR7_TRUE
+* TR7_IS_BOOLEAN(t): returns true if t is TR7_TRUE or TR7_FALSE
+* TR7_IS_EOF(t): returns true if t is the predefined TR7_EOF
+* TR7_IS_VOID(t): returns true if t is the predefined TR7_VOID
+*/
+#define TR7_IS_NIL(t)     TR7EQ(t,TR7_NIL)
+#define TR7_IS_FALSE(t)   TR7EQ(t, TR7_FALSE)
+#define TR7_IS_TRUE(t)    TR7EQ(t, TR7_TRUE)
+#define TR7_IS_BOOLEAN(t) (TR7_IS_FALSE(t) || TR7_IS_TRUE(t))
+#define TR7_IS_EOF(t)     TR7EQ(t, TR7_EOF)
+#define TR7_IS_VOID(t)    TR7EQ(t, TR7_VOID)
+/*
+* The VSP kind VSP_CHARACTER
+* --------------------------
+*
+* It is used to encode characters. The wrapped value is unsigned.
+*
+* Macros for manipulating VSP of this kind are:
+*
+* TR7_IS_CHAR(t): returns true is tr7_t t wraps a characters
+* TR7_TO_CHAR(t): returns the tr7_char_t character wrapped by tr7_t t
+* TR7_FROM_CHAR(c): returns a tr7_t wrapping the tr7_char_t c
+*/
+#define TR7_IS_CHAR(t)    TR7_IS_VSP(TR7_VSP_CHARACTER,t)
+#define TR7_TO_CHAR(t)    (tr7_char_t)TR7_VSP_UVALUE(t)
+#define TR7_FROM_CHAR(c)  TR7_MAKE_VSP(TR7_VSP_CHARACTER,c)
+/*
+* The VSP kind VSP_OPERATOR
+* -------------------------
+*
+* It is used to encode operators. The wrapped value is unsigned.
+*
+* Macros for manipulating VSP of this kind are:
+*
+* TR7_IS_OPER(t): returns true is tr7_t t wraps an operator
+* TR7_TO_OPER(t): returns the unsigned operator wrapped by tr7_t t
+* TR7_FROM_OPER(o): returns a tr7_t wrapping the operator o
+*/
+#define TR7_IS_OPER(t)    TR7_IS_VSP(TR7_VSP_OPERATOR,t)
+#define TR7_TO_OPER(t)    ((unsigned)TR7_VSP_UVALUE(t))
+#define TR7_FROM_OPER(o)  TR7_MAKE_VSP(TR7_VSP_OPERATOR,o)
+/*
+* The VSP kind VSP_SYNTAX
+* -----------------------
+*
+* It is used to encode syntaxes. The wrapped value is unsigned.
+*
+* Macros for manipulating VSP of this kind are:
+*
+* TR7_IS_SYNTAX(t): returns true is tr7_t t wraps a syntax
+* TR7_TO_SYNTAX(t): returns the unsigned syntax wrapped by tr7_t t
+* TR7_FROM_SYNTAX(s): returns a tr7_t wrapping the syntax s
+*/
+#define TR7_IS_SYNTAX(t)    TR7_IS_VSP(TR7_VSP_SYNTAX,t)
+#define TR7_TO_SYNTAX(t)    ((unsigned)TR7_VSP_UVALUE(t))
+#define TR7_FROM_SYNTAX(s)  TR7_MAKE_VSP(TR7_VSP_SYNTAX,s)
+/*
+*****************************************************************************
+* Defining tr7_pair_t
+* -------------------
 *
 * Macros for manipulating pairs, tr7_t value wraps a pointer to a pair
 *
@@ -191,159 +419,6 @@ typedef tr7_pair_t tr7_t;
 #define TR7_TO_PAIR(t)    ((tr7_pair_t)TR7_TO_PTR(t,TR7_KIND_PAIR))
 #define TR7_AS_PAIR(t)    ((tr7_pair_t)TR7_AS_PTR(t,TR7_KIND_PAIR))
 #define TR7_FROM_PAIR(p)  TR7_FROM_PTR(p,TR7_KIND_PAIR)
-/*
-*****************************************************************************
-*
-* Macros for manipulating cells, tr7_t value wraps a pointer to a cell
-*
-* TR7_IS_CELL(t): returns a boolean true if the tr7 value t points a cell
-* TR7_TO_CELL(t): returns the tr_cell_t (pointer to cell) of the tr7 value t
-* TR7_AS_PAIR(t): returns the tr7_cell_t of the tr7 value t if of the kind
-*                 cell, or otherwise, if t isn't a cell, returns NULL
-* TR7_FROM_CELL(p): returns the tr7_t value for the pointer p
-*/
-#define TR7_IS_CELL(t)    TR7_IS_PTR_KIND(t,TR7_KIND_CELL)
-#define TR7_TO_CELL(t)    ((tr7_cell_t)TR7_TO_PTR(t,TR7_KIND_CELL))
-#define TR7_AS_CELL(t)    ((tr7_cell_t)TR7_AS_PTR(t,TR7_KIND_CELL))
-#define TR7_FROM_CELL(p)  TR7_FROM_PTR(p,TR7_KIND_CELL)
-/*
-*****************************************************************************
-*
-* Macros for manipulating reals, tr7_t value wraps a pointer to a double
-*
-* TR7_IS_DOUBLE(t): returns a boolean true if the tr7 value t points a double
-* TR7_TO_DOUBLE(t): returns the tr_real_t (pointer to double) of the tr7 value t
-* TR7_AS_DOUBLE(t): returns the tr7_double_t of the tr7 value t if of the kind
-*                 real, or otherwise, if t isn't a real, returns NULL
-* TR7_FROM_DOUBLE(p): returns the tr7_t value for the pointer p
-*/
-#define TR7_IS_DOUBLE(t)    TR7_IS_PTR_KIND(t,TR7_KIND_DOUBLE)
-#define TR7_TO_DOUBLE(t)    ((tr7_double_t)TR7_TO_PTR(t,TR7_KIND_DOUBLE))
-#define TR7_AS_DOUBLE(t)    ((tr7_double_t)TR7_AS_PTR(t,TR7_KIND_DOUBLE))
-#define TR7_FROM_DOUBLE(p)  TR7_FROM_PTR(p,TR7_KIND_DOUBLE)
-/*
-*****************************************************************************
-*
-* Integers use 2 kinds, this let one more bit for encoding integer values,
-* leading integer values of 30 or 62 bits depending on the target.
-* For this reason, the equality 4 == TR7_KIND_OINT - TR7_KIND_EINT
-* must be kept.
-*
-* For performance, it is needed to define a sub class of tr7_t that merge
-* the two integer kinds. This is done below:
-*/
-#define TR7_WIDTH_INT      2   /* count of bit used to identify integers */
-#define TR7_MASK_INT       003 /* mask for identifying integers */
-#define TR7_TAG_INT        (TR7_KIND_EINT & TR7_MASK_INT)/* value identifying integers */
-#define TR7_INT_MAX        (INTPTR_MAX >> TR7_WIDTH_INT)
-#define TR7_INT_MIN        (INTPTR_MIN >> TR7_WIDTH_INT)
-/*
-* Defines the integer types to be used
-*/
-typedef intptr_t tr7_int_t;
-typedef uintptr_t tr7_uint_t;
-/*
-* Macros for manipulating integers, tr7_t value wraps an integer value
-*
-* TR7_IS_INT(t): returns a boolean true if the tr7 value t is an integer
-* TR7_TO_INT(t): returns the integer value of the tr7 value t
-* TR7_FROM_INT(i): returns the tr7_t value for the integer i
-*/
-#define TR7_IS_INT(t)     ((TR72I(t) & TR7_MASK_INT) == TR7_TAG_INT)
-#define TR7_TO_INT(t)     (((tr7_int_t)TR72I(t)) >> TR7_WIDTH_INT)
-#define TR7_FROM_INT(i)   TR7_MAKE_EQ((i) << TR7_WIDTH_INT, TR7_TAG_INT)
-#define TR7_TO_UINT(t)    (((tr7_uint_t)TR72I(t)) >> TR7_WIDTH_INT)
-#define TR7_FROM_UINT(i)  TR7_MAKE_EQ((i) << TR7_WIDTH_INT, TR7_TAG_INT)
-/*
-*****************************************************************************
-*
-* The kind "special" (TR7_KIND_SPECIAL) is subdivided in 8 sub kinds
-* called "very special cases" and noted VSP.
-*
-* VSP are used to encode booleans, eof, oper and chars
-*
-* The 8 VSP are defined by taking the 3 least significant bits of the
-* value of specials.
-*
-* To improve computing, the 6 lower bits of tr7_t items are treated
-* altogether.
-*/
-#define TR7_WIDTH_VSP     (3 + TR7_WIDTH_KIND)
-#define TR7_MASK_VSP      (070 | TR7_MASK_KIND)
-#define TR7_TAG_VSP(n)    (((n) << TR7_WIDTH_KIND) | TR7_KIND_SPECIAL)
-
-#define TR7_VSP_TAG(t)    (TR72I(t) & TR7_MASK_VSP)
-#define TR7_IS_VSP(n,t)   (TR7_VSP_TAG(t) == TR7_TAG_VSP(n))
-#define TR7_VSP_VALUE(t)  (TR72I(t) >> TR7_WIDTH_VSP)
-#define TR7_MAKE_VSP(n,v) I2TR7(((intptr_t)(v) << TR7_WIDTH_VSP) | (intptr_t)TR7_TAG_VSP(n))
-/*
-*****************************************************************************
-*
-* Attribution of very special numbers
-*/
-#define TR7_VSP_PREDEF       0    /* predefined constants */
-#define TR7_VSP_OPERATOR     1    /* predefined operators */
-#define TR7_VSP_SYNTAX       2    /* predefined syntaxes */
-#define TR7_VSP_CHARACTER    3    /* character */
-#define TR7_VSP_SPARE4       4
-#define TR7_VSP_SPARE5       5
-#define TR7_VSP_SPARE6       6
-#define TR7_VSP_SPARE7       7
-/*
-*****************************************************************************
-*
-* The very special kind VSP_PREDEF is used to encode some well known
-* predefineds:
-*
-*  - the NIL value (if not set to NULL)
-*  - the booleans values for False and True
-*  - the EOF (end-of-file) mark
-*  - the VOID value
-*/
-#define TR7_NIL           TR7_MAKE_VSP(TR7_VSP_PREDEF,0)
-#define TR7_FALSE         TR7_MAKE_VSP(TR7_VSP_PREDEF,1)
-#define TR7_TRUE          TR7_MAKE_VSP(TR7_VSP_PREDEF,2)
-#define TR7_EOF           TR7_MAKE_VSP(TR7_VSP_PREDEF,3)
-#define TR7_VOID          TR7_MAKE_VSP(TR7_VSP_PREDEF,4)
-
-#define TR7_IS_NIL(t)     TR7EQ(t,TR7_NIL)
-#define TR7_IS_FALSE(t)   TR7EQ(t, TR7_FALSE)
-#define TR7_IS_TRUE(t)    TR7EQ(t, TR7_TRUE)
-#define TR7_IS_BOOLEAN(t) (TR7_IS_FALSE(t) || TR7_IS_TRUE(t))
-#define TR7_IS_EOF(t)     TR7EQ(t, TR7_EOF)
-#define TR7_IS_VOID(t)    TR7EQ(t, TR7_VOID)
-/*
-*****************************************************************************
-*
-* The very special kind VSP_OPERATOR is used to encode operators
-*/
-#define TR7_IS_OPER(t)    TR7_IS_VSP(TR7_VSP_OPERATOR,t)
-#define TR7_TO_OPER(t)    TR7_VSP_VALUE(t)
-#define TR7_FROM_OPER(v)  TR7_MAKE_VSP(TR7_VSP_OPERATOR,v)
-/*
-*****************************************************************************
-*
-* The very special kind VSP_SYNTAX is used to encode syntaxes
-*/
-#define TR7_IS_SYNTAX(t)    TR7_IS_VSP(TR7_VSP_SYNTAX,t)
-#define TR7_TO_SYNTAX(t)    TR7_VSP_VALUE(t)
-#define TR7_FROM_SYNTAX(v)  TR7_MAKE_VSP(TR7_VSP_SYNTAX,v)
-/*
-*****************************************************************************
-*
-* The very special kind VSP_CHARACTER is used to encode characters
-*/
-#define TR7_IS_CHAR(t)    TR7_IS_VSP(TR7_VSP_CHARACTER,t)
-#define TR7_TO_CHAR(t)    TR7_VSP_VALUE(t)
-#define TR7_FROM_CHAR(v)  TR7_MAKE_VSP(TR7_VSP_CHARACTER,v)
-/*
-*****************************************************************************
-*
-* Definition of comparison results
-*/
-#define TR7_CMP_LESSER  1
-#define TR7_CMP_EQUAL   2
-#define TR7_CMP_GREATER 4
 /*
 **************************************************************************
 *
@@ -389,154 +464,21 @@ struct tr7_pair {
 #define TR7_CDDADR(t)    TR7_CDR(TR7_CDADR(t))
 #define TR7_CDDDAR(t)    TR7_CDR(TR7_CDDAR(t))
 #define TR7_CDDDDR(t)    TR7_CDR(TR7_CDDDR(t))
-
-extern tr7_t tr7_car_or_void(tr7_t t);
-extern tr7_t tr7_cdr_or_void(tr7_t t);
-
-extern tr7_t tr7_caar_or_void(tr7_t t);
-extern tr7_t tr7_cadr_or_void(tr7_t t);
-extern tr7_t tr7_cdar_or_void(tr7_t t);
-extern tr7_t tr7_cddr_or_void(tr7_t t);
-
-extern tr7_t tr7_caaar_or_void(tr7_t t);
-extern tr7_t tr7_caadr_or_void(tr7_t t);
-extern tr7_t tr7_cadar_or_void(tr7_t t);
-extern tr7_t tr7_caddr_or_void(tr7_t t);
-extern tr7_t tr7_cdaar_or_void(tr7_t t);
-extern tr7_t tr7_cdadr_or_void(tr7_t t);
-extern tr7_t tr7_cddar_or_void(tr7_t t);
-extern tr7_t tr7_cdddr_or_void(tr7_t t);
-
-extern tr7_t tr7_caaaar_or_void(tr7_t t);
-extern tr7_t tr7_caaadr_or_void(tr7_t t);
-extern tr7_t tr7_caadar_or_void(tr7_t t);
-extern tr7_t tr7_caaddr_or_void(tr7_t t);
-extern tr7_t tr7_cadaar_or_void(tr7_t t);
-extern tr7_t tr7_cadadr_or_void(tr7_t t);
-extern tr7_t tr7_caddar_or_void(tr7_t t);
-extern tr7_t tr7_cadddr_or_void(tr7_t t);
-extern tr7_t tr7_cdaaar_or_void(tr7_t t);
-extern tr7_t tr7_cdaadr_or_void(tr7_t t);
-extern tr7_t tr7_cdadar_or_void(tr7_t t);
-extern tr7_t tr7_cdaddr_or_void(tr7_t t);
-extern tr7_t tr7_cddaar_or_void(tr7_t t);
-extern tr7_t tr7_cddadr_or_void(tr7_t t);
-extern tr7_t tr7_cdddar_or_void(tr7_t t);
-extern tr7_t tr7_cddddr_or_void(tr7_t t);
 /*
 *****************************************************************************
+*
+* Macros for manipulating cells, tr7_t value wraps a pointer to a cell
+*
+* TR7_IS_CELL(t): returns a boolean true if the tr7 value t points a cell
+* TR7_TO_CELL(t): returns the tr_cell_t (pointer to cell) of the tr7 value t
+* TR7_AS_PAIR(t): returns the tr7_cell_t of the tr7 value t if of the kind
+*                 cell, or otherwise, if t isn't a cell, returns NULL
+* TR7_FROM_CELL(p): returns the tr7_t value for the pointer p
 */
-
-typedef struct tr7_config tr7_config_t;
-typedef void *(*tr7_malloc_t)(size_t);
-typedef void (*tr7_free_t)(void *);
-
-struct tr7_config
-{
-   int main_dictionary_size;
-   tr7_malloc_t malloc;
-   tr7_free_t free;
-};
-
-typedef struct tr7_scheme *tr7_scheme_t;
-
-typedef tr7_t (*tr7_C_func_t)(tr7_scheme_t , tr7_t);
-typedef tr7_t (*tr7_C_func_cls_t)(tr7_scheme_t , tr7_t, void*);
-
-typedef struct {
-   const char *name;
-   tr7_C_func_t func;
-} *tr7_C_func_list_t;
-
-
-
-TR7_EXPORT void         tr7_config_init_default(tr7_config_t *config);
-TR7_EXPORT tr7_scheme_t tr7_scheme_create(tr7_config_t *config);
-TR7_EXPORT void         tr7_scheme_destroy(tr7_scheme_t tsc);
-
-
-TR7_EXPORT void tr7_set_ports(tr7_scheme_t tsc, FILE * fin, FILE * fout, FILE * ferr);
-TR7_EXPORT void tr7_set_standard_ports(tr7_scheme_t tsc);
-TR7_EXPORT void tr7_set_input_port_file(tr7_scheme_t tsc, FILE * fin);
-TR7_EXPORT void tr7_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
-TR7_EXPORT void tr7_set_output_port_file(tr7_scheme_t tsc, FILE * fout);
-TR7_EXPORT void tr7_set_output_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
-TR7_EXPORT void tr7_set_error_port_file(tr7_scheme_t tsc, FILE * ferr);
-TR7_EXPORT void tr7_set_error_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
-
-TR7_EXPORT int tr7_load_file(tr7_scheme_t tsc, FILE * fin, const char *filename);
-TR7_EXPORT void tr7_load_string(tr7_scheme_t tsc, const char *cmd);
-TR7_EXPORT tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname);
-TR7_EXPORT tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args);
-TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
-TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
-
-extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
-
-
-
-extern tr7_t mk_integer(tr7_scheme_t tsc, long num);
-extern tr7_t mk_double(tr7_scheme_t tsc, double num);
-extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy);
-extern tr7_t gensym(tr7_scheme_t tsc);
-extern tr7_t mk_string(tr7_scheme_t tsc, const char *str);
-extern tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len);
-extern tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill);
-extern tr7_t mk_character(int c);
-extern tr7_t mk_C_func(tr7_scheme_t tsc, tr7_C_func_t f);
-extern tr7_t mk_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *cls);
-
-extern int putstr(tr7_scheme_t tsc, const char *s);
-
-extern int tr7_list_length(tr7_t a);
-extern tr7_t tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail);
-extern tr7_t tr7_reverse_in_place(tr7_t head, tr7_t tail);
-extern int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
-extern int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
-extern tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
-extern tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
-extern tr7_t tr7_assq(tr7_t x, tr7_t list);
-extern tr7_t tr7_memq(tr7_t x, tr7_t list);
-
-extern int tr7_eq(tr7_t a, tr7_t b);
-extern int tr7_eqv(tr7_t a, tr7_t b);
-extern int tr7_equal(tr7_t a, tr7_t b);
-
-
-extern int tr7_is_proc(tr7_t t);
-
-
-
-void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, int n);
-void tr7_register_C_func(tr7_scheme_t tsc, const char *name, tr7_C_func_t f);
-void tr7_register_C_func_cls(tr7_scheme_t tsc, const char *name, tr7_C_func_cls_t f, void *cls);
-
-
-
-
-int is_number(tr7_t p);
-long ivalue(tr7_t p);
-double rvalue(tr7_t p);
-int is_integer(tr7_t p);
-int is_real(tr7_t p);
-int is_character(tr7_t p);
-int charvalue(tr7_t p);
-
-/*int is_port(tr7_t p);*/
-
-/*int is_symbol(tr7_t p);*/
-char *symname(tr7_t p);
-int hasprop(tr7_t p);
-
-int is_syntax(tr7_t p);
-int is_proc(tr7_t p);
-/*char *syntaxname(tr7_t p);*/
-tr7_t closure_code(tr7_t p);
-tr7_t closure_env(tr7_t p);
-
-int is_immutable(tr7_t p);
-void setimmutable(tr7_t p);
-
+#define TR7_IS_CELL(t)    TR7_IS_PTR_KIND(t,TR7_KIND_CELL)
+#define TR7_TO_CELL(t)    ((tr7_cell_t)TR7_TO_PTR(t,TR7_KIND_CELL))
+#define TR7_AS_CELL(t)    ((tr7_cell_t)TR7_AS_PTR(t,TR7_KIND_CELL))
+#define TR7_FROM_CELL(p)  TR7_FROM_PTR(p,TR7_KIND_CELL)
 /*
 **************************************************************************
 *
@@ -549,6 +491,27 @@ void setimmutable(tr7_t p);
 * bits can be used to store any value.
 */
 typedef intptr_t tr7_head_t;
+
+/*
+**************************************************************************
+*
+* Definition of cells. Cells are used in the head. Heap contains values:
+* the cells that can have many types. The more important cases are:
+*
+*   - head: identify the content
+*   - link: used for memory management
+*/
+union tr7_cell {
+
+   /* most common case */
+   tr7_head_t head;
+
+   /* for links */
+   tr7_cell_t link;
+
+   /* for item */
+   tr7_t item;
+};
 
 /*
 **************************************************************************
@@ -632,27 +595,6 @@ typedef intptr_t tr7_head_t;
 /*
 **************************************************************************
 *
-* Definition of cells. Cells are used in the head. Heap contains values:
-* the cells that can have many types. The more important cases are:
-*
-*   - head: identify the content
-*   - link: used for memory management
-*/
-union tr7_cell {
-
-   /* most common case */
-   tr7_head_t head;
-
-   /* for links */
-   tr7_cell_t link;
-
-   /* for item */
-   tr7_t item;
-};
-
-/*
-**************************************************************************
-*
 * Macros for cell operations
 */
 #define TR7_CELL_HEAD(c)       ((c)->head)
@@ -719,25 +661,6 @@ struct tr7_port {
 };
 #define TR7_IS_PORT(t)     TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_PORT)
 #define TR7_TO_PORT(t)     ((tr7_port_t)TR7_TO_CELL(t))
-/*
-**************************************************************************
-*
-* Definition of foreign functions
-*/
-typedef struct tr7_ff *tr7_ff_t;
-
-struct tr7_ff {
-   tr7_head_t head;
-   union {
-      tr7_C_func_t     cls0;
-      tr7_C_func_cls_t cls1;
-   } func;
-   void *closure;
-};
-#define TR7_IS_FF(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_FOREIGN)
-#define TR7_TO_FF(t)       ((tr7_ff_t)TR7_TO_CELL(t))
-#define TR7_FF_HEAD_CLS0   TR7_MAKE_HEAD(0,TR7_HEAD_KIND_FOREIGN)
-#define TR7_FF_HEAD_CLS1   TR7_MAKE_HEAD(1,TR7_HEAD_KIND_FOREIGN)
 /*
 **************************************************************************
 *
@@ -958,11 +881,206 @@ struct tr7_record {
 /*
 **************************************************************************
 *
+* Definition of foreign functions
+*/
+typedef struct tr7_scheme *tr7_scheme_t;
+typedef tr7_t (*tr7_C_func_t)(tr7_scheme_t , tr7_t);
+typedef tr7_t (*tr7_C_func_cls_t)(tr7_scheme_t , tr7_t, void*);
+
+typedef struct tr7_ff *tr7_ff_t;
+
+struct tr7_ff {
+   tr7_head_t head;
+   union {
+      tr7_C_func_t     cls0;
+      tr7_C_func_cls_t cls1;
+   } func;
+   void *closure;
+};
+#define TR7_IS_FF(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_FOREIGN)
+#define TR7_TO_FF(t)       ((tr7_ff_t)TR7_TO_CELL(t))
+#define TR7_FF_HEAD_CLS0   TR7_MAKE_HEAD(0,TR7_HEAD_KIND_FOREIGN)
+#define TR7_FF_HEAD_CLS1   TR7_MAKE_HEAD(1,TR7_HEAD_KIND_FOREIGN)
+
+/*
+*****************************************************************************
+*/
+#include <stdio.h>
+#include <stdbool.h>
+
+/*
+*****************************************************************************
+* Default values for #define'd symbols
+*/
+#ifndef TR7_EXPORT
+#  ifndef _MSC_VER
+#    define TR7_EXPORT
+#  else
+#    ifdef TR7_SOURCE
+#      define TR7_EXPORT __declspec(dllexport)
+#    else
+#      define TR7_EXPORT __declspec(dllimport)
+#    endif
+#  endif
+#endif
+
+/*
+*****************************************************************************
+*
+* Definition of comparison results
+*/
+#define TR7_CMP_LESSER  1
+#define TR7_CMP_EQUAL   2
+#define TR7_CMP_GREATER 4
+/*
+*****************************************************************************
 */
 
-#ifdef __cplusplus
-}
-#endif
+typedef struct tr7_config tr7_config_t;
+typedef void *(*tr7_malloc_t)(size_t);
+typedef void (*tr7_free_t)(void *);
+
+struct tr7_config
+{
+   int main_dictionary_size;
+   tr7_malloc_t malloc;
+   tr7_free_t free;
+};
+
+
+typedef struct {
+   const char *name;
+   tr7_C_func_t func;
+} *tr7_C_func_list_t;
+
+
+
+TR7_EXPORT void         tr7_config_init_default(tr7_config_t *config);
+TR7_EXPORT tr7_scheme_t tr7_scheme_create(tr7_config_t *config);
+TR7_EXPORT void         tr7_scheme_destroy(tr7_scheme_t tsc);
+
+
+TR7_EXPORT void tr7_set_ports(tr7_scheme_t tsc, FILE * fin, FILE * fout, FILE * ferr);
+TR7_EXPORT void tr7_set_standard_ports(tr7_scheme_t tsc);
+TR7_EXPORT void tr7_set_input_port_file(tr7_scheme_t tsc, FILE * fin);
+TR7_EXPORT void tr7_set_input_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
+TR7_EXPORT void tr7_set_output_port_file(tr7_scheme_t tsc, FILE * fout);
+TR7_EXPORT void tr7_set_output_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
+TR7_EXPORT void tr7_set_error_port_file(tr7_scheme_t tsc, FILE * ferr);
+TR7_EXPORT void tr7_set_error_port_string(tr7_scheme_t tsc, char *start, char *past_the_end);
+
+TR7_EXPORT int tr7_load_file(tr7_scheme_t tsc, FILE * fin, const char *filename);
+TR7_EXPORT void tr7_load_string(tr7_scheme_t tsc, const char *cmd);
+TR7_EXPORT tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname);
+TR7_EXPORT tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args);
+TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
+TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
+
+extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
+
+
+
+extern tr7_t mk_integer(tr7_scheme_t tsc, long num);
+extern tr7_t mk_double(tr7_scheme_t tsc, double num);
+extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy);
+extern tr7_t gensym(tr7_scheme_t tsc);
+extern tr7_t mk_string(tr7_scheme_t tsc, const char *str);
+extern tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len);
+extern tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill);
+extern tr7_t mk_character(int c);
+extern tr7_t mk_C_func(tr7_scheme_t tsc, tr7_C_func_t f);
+extern tr7_t mk_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *cls);
+
+extern int putstr(tr7_scheme_t tsc, const char *s);
+
+extern int tr7_list_length(tr7_t a);
+extern tr7_t tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail);
+extern tr7_t tr7_reverse_in_place(tr7_t head, tr7_t tail);
+extern int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
+extern int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
+extern tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
+extern tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
+extern tr7_t tr7_assq(tr7_t x, tr7_t list);
+extern tr7_t tr7_memq(tr7_t x, tr7_t list);
+
+extern tr7_t tr7_car_or_void(tr7_t t);
+extern tr7_t tr7_cdr_or_void(tr7_t t);
+
+extern tr7_t tr7_caar_or_void(tr7_t t);
+extern tr7_t tr7_cadr_or_void(tr7_t t);
+extern tr7_t tr7_cdar_or_void(tr7_t t);
+extern tr7_t tr7_cddr_or_void(tr7_t t);
+
+extern tr7_t tr7_caaar_or_void(tr7_t t);
+extern tr7_t tr7_caadr_or_void(tr7_t t);
+extern tr7_t tr7_cadar_or_void(tr7_t t);
+extern tr7_t tr7_caddr_or_void(tr7_t t);
+extern tr7_t tr7_cdaar_or_void(tr7_t t);
+extern tr7_t tr7_cdadr_or_void(tr7_t t);
+extern tr7_t tr7_cddar_or_void(tr7_t t);
+extern tr7_t tr7_cdddr_or_void(tr7_t t);
+
+extern tr7_t tr7_caaaar_or_void(tr7_t t);
+extern tr7_t tr7_caaadr_or_void(tr7_t t);
+extern tr7_t tr7_caadar_or_void(tr7_t t);
+extern tr7_t tr7_caaddr_or_void(tr7_t t);
+extern tr7_t tr7_cadaar_or_void(tr7_t t);
+extern tr7_t tr7_cadadr_or_void(tr7_t t);
+extern tr7_t tr7_caddar_or_void(tr7_t t);
+extern tr7_t tr7_cadddr_or_void(tr7_t t);
+extern tr7_t tr7_cdaaar_or_void(tr7_t t);
+extern tr7_t tr7_cdaadr_or_void(tr7_t t);
+extern tr7_t tr7_cdadar_or_void(tr7_t t);
+extern tr7_t tr7_cdaddr_or_void(tr7_t t);
+extern tr7_t tr7_cddaar_or_void(tr7_t t);
+extern tr7_t tr7_cddadr_or_void(tr7_t t);
+extern tr7_t tr7_cdddar_or_void(tr7_t t);
+extern tr7_t tr7_cddddr_or_void(tr7_t t);
+
+extern int tr7_eq(tr7_t a, tr7_t b);
+extern int tr7_eqv(tr7_t a, tr7_t b);
+extern int tr7_equal(tr7_t a, tr7_t b);
+
+
+extern int tr7_is_proc(tr7_t t);
+
+
+
+void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, int n);
+void tr7_register_C_func(tr7_scheme_t tsc, const char *name, tr7_C_func_t f);
+void tr7_register_C_func_cls(tr7_scheme_t tsc, const char *name, tr7_C_func_cls_t f, void *cls);
+
+
+
+
+int is_number(tr7_t p);
+long ivalue(tr7_t p);
+double rvalue(tr7_t p);
+int is_integer(tr7_t p);
+int is_real(tr7_t p);
+int is_character(tr7_t p);
+int charvalue(tr7_t p);
+
+/*int is_port(tr7_t p);*/
+
+/*int is_symbol(tr7_t p);*/
+char *symname(tr7_t p);
+int hasprop(tr7_t p);
+
+int is_syntax(tr7_t p);
+int is_proc(tr7_t p);
+/*char *syntaxname(tr7_t p);*/
+tr7_t closure_code(tr7_t p);
+tr7_t closure_env(tr7_t p);
+
+int is_immutable(tr7_t p);
+void setimmutable(tr7_t p);
+
+/*
+**************************************************************************
+*
+*/
+
 #endif
 /*
 Local variables:
