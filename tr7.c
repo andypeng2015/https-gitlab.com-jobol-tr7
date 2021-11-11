@@ -8710,12 +8710,12 @@ static int op_member(tr7_scheme_t tsc, enum scheme_opcodes op)
    x = TR7_CDR(x);
    list = TR7_CAR(x);
    x = TR7_CDR(x);
-   cmp = TR7_IS_NIL(x) ? TR7_TO_OPER(OP_EQUAL) : TR7_CAR(x);
-   if (TR7EQ(cmp, TR7_TO_OPER(OP_EQUAL)))
+   cmp = TR7_IS_NIL(x) ? TR7_FROM_OPER(OP_EQUAL) : TR7_CAR(x);
+   if (TR7EQ(cmp, TR7_FROM_OPER(OP_EQUAL)))
       res = tr7_meme(item, list);
-   else if (TR7EQ(cmp, TR7_TO_OPER(OP_EQV)))
+   else if (TR7EQ(cmp, TR7_FROM_OPER(OP_EQV)))
       res = tr7_memv(item, list);
-   else if (TR7EQ(cmp, TR7_TO_OPER(OP_EQ)))
+   else if (TR7EQ(cmp, TR7_FROM_OPER(OP_EQ)))
       res = tr7_memq(item, list);
    else {
          tsc->args = TR7_LIST6(tsc, list, TR7_FROM_INT(0), list, cmp, item, TR7_NIL);
@@ -8786,12 +8786,12 @@ static int op_assoc(tr7_scheme_t tsc, enum scheme_opcodes op)
    x = TR7_CDR(x);
    list = TR7_CAR(x);
    x = TR7_CDR(x);
-   cmp = TR7_IS_NIL(x) ? TR7_TO_OPER(OP_EQUAL) : TR7_CAR(x);
-   if (TR7EQ(cmp, TR7_TO_OPER(OP_EQUAL)))
+   cmp = TR7_IS_NIL(x) ? TR7_FROM_OPER(OP_EQUAL) : TR7_CAR(x);
+   if (TR7EQ(cmp, TR7_FROM_OPER(OP_EQUAL)))
       res = tr7_asse(item, list);
-   else if (TR7EQ(cmp, TR7_TO_OPER(OP_EQV)))
+   else if (TR7EQ(cmp, TR7_FROM_OPER(OP_EQV)))
       res = tr7_assv(item, list);
-   else if (TR7EQ(cmp, TR7_TO_OPER(OP_EQ)))
+   else if (TR7EQ(cmp, TR7_FROM_OPER(OP_EQ)))
       res = tr7_assq(item, list);
    else {
          tsc->args = TR7_LIST6(tsc, list, TR7_FROM_INT(0), list, cmp, item, TR7_NIL);
