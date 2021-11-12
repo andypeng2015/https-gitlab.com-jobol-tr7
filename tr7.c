@@ -650,25 +650,7 @@ static const char *fold(char low[STRBUFFSIZE], const char *p)
 }
 
 /*************************************************************/
-#define TOK_EOF     (-1)
-#define TOK_LPAREN  0
-#define TOK_RPAREN  1
-#define TOK_DOT     2
-#define TOK_QUOTE   3
-#define TOK_COMMENT 4
-#define TOK_BQUOTE  5
-#define TOK_COMMA   6
-#define TOK_ATMARK  7
-#define TOK_SHARP   8
-#define TOK_VEC     9
-#define TOK_VEC_U8  10
-#define TOK_ERROR   11
-#define TOK_VALUE   12
-#define TOK_DATSET  13
-#define TOK_DATREF  14
-
 #define BACKQUOTE '`'
-#define DELIMITERS  "()\";\f\t\v\n\r "
 
 #ifndef prompt
 #define prompt "tr7> "
@@ -794,19 +776,6 @@ static int get_control_name(char *buf, size_t size, int c)
 #define get_control_code(name,pc)     (0)
 #define get_control_name(buf,size,c) snprintf(buf,size,"#\\x%x",c)
 #endif
-
-/*
-**************************************************************************
-*
-*/
-
-/* check c is in chars */
-static INLINE int is_one_of(char *s, int c)
-{
-   if (c == EOF) return 1;
-   while (*s && *s != c) s++;
-   return *s != 0;
-}
 
 /*
 **************************************************************************
@@ -4423,6 +4392,33 @@ static int skip_block_comment_port(tr7_scheme_t tsc, port *pt)
       }
    }
 }
+
+/* check c is in chars */
+static int is_one_of(char *s, wchar_t c)
+{
+   if (c == EOF) return 1;
+   while (*s && (wchar_t)*s != c) s++;
+   return *s != 0;
+}
+
+#define TOK_EOF     (-1)
+#define TOK_LPAREN  0
+#define TOK_RPAREN  1
+#define TOK_DOT     2
+#define TOK_QUOTE   3
+#define TOK_COMMENT 4
+#define TOK_BQUOTE  5
+#define TOK_COMMA   6
+#define TOK_ATMARK  7
+#define TOK_SHARP   8
+#define TOK_VEC     9
+#define TOK_VEC_U8  10
+#define TOK_ERROR   11
+#define TOK_VALUE   12
+#define TOK_DATSET  13
+#define TOK_DATREF  14
+
+#define DELIMITERS  "()\";\f\t\v\n\r "
 
 /* get token */
 static int read_token(tr7_scheme_t tsc, port *pt)
