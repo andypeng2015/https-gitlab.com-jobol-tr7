@@ -96,11 +96,6 @@
 # define ASSUME_TAIL_CALL_OPT 1
 #endif
 
-#if __STDC_VERSION__ >= 199901L
-# define INLINE inline
-#else
-# define INLINE
-#endif
 
 #include "tr7.h"
 
@@ -2591,12 +2586,12 @@ static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t dump)
 #define procode(t)      cellprocode(TR7_TO_CELL(t))
 #define proenv(t)       cellproenv(TR7_TO_CELL(t))
 
-static INLINE int promise_was_forced(tr7_t p)
+static int promise_was_forced(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->head & TR7_PROMISE_FLAG_FORCED;
 }
 
-static INLINE int promise_is_delay_force(tr7_t p)
+static int promise_is_delay_force(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->head & TR7_PROMISE_FLAG_DELAY_FORCE;
 }
@@ -2614,12 +2609,12 @@ void tr7_promise_set_value(tr7_t p, tr7_t value)
    x->env = TR7_NIL;
 }
 
-static INLINE tr7_t promise_code(tr7_t p)
+static tr7_t promise_code(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->code_or_value;
 }
 
-static INLINE tr7_t promise_env(tr7_t p)
+static tr7_t promise_env(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->env;
 }
@@ -3696,7 +3691,7 @@ static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
    return last;
 }
 
-static INLINE void ok_to_freely_gc(tr7_scheme_t tsc)
+static void ok_to_freely_gc(tr7_scheme_t tsc)
 {
    tsc->recent_count = 0;
    tsc->_sink.car = tsc->_sink.cdr = TR7_NIL;
