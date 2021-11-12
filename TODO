@@ -7,6 +7,9 @@ TODO LIST (higher on top)
 - try improve stack management: a single stack item with dump link + arg with
   specific operations (op in head) for env, param, guard, dynawind, ...
 
+- move TR7_VOID to TR7_UNDEFINED and make it equal to NULL=0
+- SPECIALS can be reworked to add bits for chars in 32 bits, removing all that unused spare
+
 - implement string intraline spaces escape
 - fix errors in strings (ex: "\x4TT" or "<nl><eof>)
 - rework standalone
