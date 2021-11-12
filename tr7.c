@@ -180,13 +180,6 @@ static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
 #define INCPATHVAR     "TR7INCPATH"    /* for include */
 #define EXTPATHVAR     "TR7EXTPATH"    /* for load extension */
 
-#define INITVAR        "TR7INIT"
-#ifndef INITFILE
-#define INITFILE       "tr7-init.scm"
-#endif
-
-#define BANNER         "Tiny R7RS interpreter TR7 0.01\n"
-
 /*
 **************************************************************************
 *
@@ -821,7 +814,6 @@ static int char_cmp_ci(wchar_t a, wchar_t b)
 **************************************************************************
 *
 */
-
 #define is_control_code(c)  ((c) == 127 || ((unsigned)(c)) < 32)
 #if USE_ASCII_NAMES
 static const char charnames[33][4] = {
@@ -11870,16 +11862,17 @@ static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
 
 tr7_scheme_t tr7_scheme_create(tr7_config_t *config)
 {
-   tr7_malloc_t fmalloc = config == NULL || config->malloc == NULL ? malloc : config->malloc;
-   tr7_free_t ffree = config == NULL || config->free == NULL ? free : config->free;
-   tr7_scheme_t tsc = (tr7_scheme_t ) fmalloc(sizeof(*tsc));
-   if (!scheme_init(tsc, config)) {
-      ffree(tsc);
-      return NULL;
-   }
-   else {
+   tr7_scheme_t tsc;
+   tr7_malloc_t fmalloc;
+   tr7_free_t ffree;
+
+   fmalloc = config == NULL || config->malloc == NULL ? malloc : config->malloc;
+   tsc = (tr7_scheme_t)fmalloc(sizeof(*tsc));
+   if (scheme_init(tsc, config))
       return tsc;
-   }
+   ffree = config == NULL || config->free == NULL ? free : config->free;
+   ffree(tsc);
+   return NULL;
 }
 
 void tr7_scheme_destroy(tr7_scheme_t tsc)
@@ -12047,6 +12040,13 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 
 #if STANDALONE
 
+#define INITVAR        "TR7INIT"
+#ifndef INITFILE
+#define INITFILE       "tr7-init.scm"
+#endif
+
+#define BANNER         "Tiny R7RS interpreter TR7 0.01\n"
+
 #if defined(__APPLE__) && !defined (OSX)
 static int MacTS_main(int argc, char **argv);
 int main()
@@ -12056,13 +12056,11 @@ int main()
    MacTS_main(argc, argv);
    return 0;
 }
+#  define main MacTS_main
+#endif
 
-int MacTS_main(int argc, char **argv)
-{
-#else
 int main(int argc, char **argv)
 {
-#endif
    struct tr7_scheme tsc;
    int retcode;
    int isfile = 1;
