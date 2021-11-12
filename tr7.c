@@ -134,7 +134,7 @@
 */
 
 #ifndef PATH_MAX
-#define PATH_MAX 1024
+#  define PATH_MAX 1024
 #endif
 
 /*
@@ -4442,9 +4442,9 @@ static int read_token(tr7_scheme_t tsc, port *pt)
          while ((c = inchar_port(tsc, pt)) != '\n')
             if (c == EOF)
                return TOK_EOF;
-   #if SHOW_ERROR_LINE
+#if SHOW_ERROR_LINE
          pt->curr_line++;
-   #endif
+#endif
          break;
       case '(':
          return TOK_LPAREN;
