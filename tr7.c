@@ -10,10 +10,6 @@
 
 #define _XOPEN_SOURCE 500
 
-#ifndef STANDALONE              /* If used as standalone interpreter */
-#define STANDALONE 1
-#endif
-
 #if USE_NO_FEATURES
 #  define USE_MATH 0
 #  define USE_ASCII_NAMES 0
@@ -11861,8 +11857,6 @@ void scheme_define(tr7_scheme_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
    environment_set(tsc, symbol, value, envir, 1);
 }
 
-#if !STANDALONE
-
 void tr7_register_C_func(tr7_scheme_t tsc, const char *name, tr7_C_func_t f)
 {
    scheme_define(tsc, tsc->global_env, get_symbol(tsc, name, 1), mk_C_func(tsc, f));
@@ -11950,10 +11944,11 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    return scheme_eval(tsc, tr7_cons(tsc, get_symbol(tsc, procname, 1), TR7_NIL));
 }
 
-
-#endif
-
 /* ========== Main ========== */
+
+#ifndef STANDALONE              /* If used as standalone interpreter */
+#define STANDALONE 1
+#endif
 
 #if STANDALONE
 
