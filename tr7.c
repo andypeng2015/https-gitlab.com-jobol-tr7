@@ -676,7 +676,105 @@ static unsigned int hash_fn(const char *key)
 
 /*
 **************************************************************************
-*
+* handle utf8 internal encoding
+* even if not optimal in most cases, internal utf8 encoding was
+* chosen for its natural compatibility with english language
+*/
+
+static int char_to_utf8(wchar_t car, uint8_t *utf8)
+{
+   if (car <= 0x7F) { /* 0xxxxxxx */
+      utf8[0] = (uint8_t)car;
+      return 1;
+   }
+   if (car <= 0x7FF) { /* 110xxxxx 10xxxxxx */
+      utf8[0] = (uint8_t)(192 + ((car >> 6) & 31));
+      utf8[1] = (uint8_t)(128 + (car & 63));
+      return 2;
+   }
+   if (car <= 0xFFFF) { /* 1110xxxx 10xxxxxx 10xxxxxx */
+      utf8[0] = (uint8_t)(224 + ((car >> 12) & 15));
+      utf8[1] = (uint8_t)(128 + ((car >> 6) & 63));
+      utf8[2] = (uint8_t)(128 + (car & 63));
+      return 3;
+   }
+   if (car <= 0x1FFFFF) { /* 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      utf8[0] = (uint8_t)(240 + ((car >> 18) & 7));
+      utf8[1] = (uint8_t)(128 + ((car >> 12) & 63));
+      utf8[2] = (uint8_t)(128 + ((car >> 6) & 63));
+      utf8[3] = (uint8_t)(128 + (car & 63));
+      return 4;
+   }
+   if (car <= 0x3FFFFFF) { /* 111110xx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      utf8[0] = (uint8_t)(248 + ((car >> 24) & 3));
+      utf8[1] = (uint8_t)(128 + ((car >> 18) & 63));
+      utf8[2] = (uint8_t)(128 + ((car >> 12) & 63));
+      utf8[3] = (uint8_t)(128 + ((car >> 6) & 63));
+      utf8[4] = (uint8_t)(128 + (car & 63));
+      return 5;
+   }
+   if (car <= 0x7FFFFFFF) { /* 1111110x 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      utf8[0] = (uint8_t)(252 + ((car >> 30) & 1));
+      utf8[1] = (uint8_t)(128 + ((car >> 24) & 63));
+      utf8[2] = (uint8_t)(128 + ((car >> 18) & 63));
+      utf8[3] = (uint8_t)(128 + ((car >> 12) & 63));
+      utf8[4] = (uint8_t)(128 + ((car >> 6) & 63));
+      utf8[5] = (uint8_t)(128 + (car & 63));
+      return 6;
+   }
+   return 0;
+}
+
+static int utf8_to_char(const uint8_t *utf8, wchar_t *car)
+{
+   uint8_t x = utf8[0];
+   if (x < 128) { /* 0xxxxxxx */
+      *car = (wchar_t)x;
+      return 1;
+   }
+   if (x < 192) { /* 10xxxxxx */
+      return 0;
+   }
+   if (x < 224) { /* 110xxxxx 10xxxxxx */
+      *car = (((wchar_t)(x & 31)) << 6)
+           | ((wchar_t)(utf8[1] & 63));
+      return 2;
+   }
+   if (x < 240) { /* 1110xxxx 10xxxxxx 10xxxxxx */
+      *car = (((wchar_t)(x & 15)) << 12)
+           | (((wchar_t)(utf8[1] & 63)) << 6)
+           | ((wchar_t)(utf8[2] & 63));
+      return 3;
+   }
+   if (x < 248) { /* 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      *car = (((wchar_t)(x & 7)) << 18)
+           | (((wchar_t)(utf8[1] & 63)) << 12)
+           | (((wchar_t)(utf8[2] & 63)) << 6)
+           | ((wchar_t)(utf8[3] & 63));
+      return 4;
+   }
+   if (x < 252) { /* 111110xx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      *car = (((wchar_t)(x & 3)) << 24)
+           | (((wchar_t)(utf8[1] & 63)) << 18)
+           | (((wchar_t)(utf8[2] & 63)) << 12)
+           | (((wchar_t)(utf8[3] & 63)) << 6)
+           | ((wchar_t)(utf8[4] & 63));
+      return 5;
+   }
+   if (x < 254) { /* 1111110x 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      *car = (((wchar_t)(x & 1)) << 30)
+           | (((wchar_t)(utf8[1] & 63)) << 24)
+           | (((wchar_t)(utf8[2] & 63)) << 18)
+           | (((wchar_t)(utf8[3] & 63)) << 12)
+           | (((wchar_t)(utf8[4] & 63)) << 6)
+           | ((wchar_t)(utf8[5] & 63));
+      return 6;
+   }
+   return 0;
+}
+
+/*
+**************************************************************************
 * Characters
 */
 
