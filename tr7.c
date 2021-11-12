@@ -398,9 +398,7 @@ static const struct tr7_buffer predefined_symbols[] = {
 
 #define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
 static void *get_cells(tr7_scheme_t tsc, unsigned n, int final);
-#if !FAVOR_SMALL_CODE
 static tr7_pair_t get_pair(tr7_scheme_t tsc);
-#endif
 
 static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last);
 static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last);
@@ -1624,11 +1622,7 @@ tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b)
    tr7_t result;
    tr7_pair_t pair;
 
-#if FAVOR_SMALL_CODE
-   pair = GET_CELLS(tsc, pair, 0);
-#else
    pair = get_pair(tsc);
-#endif
    if (pair == NULL)
       result = TR7_NIL;
    else {
@@ -3572,7 +3566,13 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
    return NULL;
 }
 
-#if !FAVOR_SMALL_CODE
+#if FAVOR_SMALL_CODE
+static tr7_pair_t get_pair(tr7_scheme_t tsc)
+{
+   tr7_pair_t pair = GET_CELLS(tsc, pair, 0);
+   return pair;
+}
+#else
 #define NCELL_OF_PAIR         NCELL_OF_TYPE(struct tr7_pair)
 static tr7_pair_t find_one_pair(tr7_scheme_t tsc)
 {
