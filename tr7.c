@@ -642,8 +642,6 @@ static const char *fold(char low[STRBUFFSIZE], const char *p)
 }
 
 /*************************************************************/
-#define BACKQUOTE '`'
-
 #ifndef prompt
 #define prompt "tr7> "
 #endif
@@ -4545,7 +4543,7 @@ static int read_token(tr7_scheme_t tsc, port *pt)
          return TOK_RPAREN;
       case '\'':
          return TOK_QUOTE;
-      case BACKQUOTE:
+      case '`':
          return TOK_BQUOTE;
       case ',':
          if ((c = inchar_port(tsc, pt)) == '@')
