@@ -123,6 +123,7 @@
 #include <float.h>
 #include <ctype.h>
 #include <time.h>
+#include <wchar.h>
 
 /*
 **************************************************************************
@@ -683,48 +684,44 @@ static unsigned int hash_fn(const char *key)
 *
 * Characters
 */
-#ifdef EMULATE_ISASCII
-#undef isascii
-#define isascii(c) 1
-#endif
 
 /* is c alphabetic and ASCII? */
-static INLINE int Cisalpha(int c)
+static int Cisalpha(wchar_t c)
 {
    return isascii(c) && isalpha(c);
 }
 
 /* is c digit and ASCII? */
-static INLINE int Cisdigit(int c)
+static int Cisdigit(wchar_t c)
 {
    return isascii(c) && isdigit(c);
 }
 
 /* is c space and ASCII? */
-static INLINE int Cisspace(int c)
+static int Cisspace(wchar_t c)
 {
    return isascii(c) && isspace(c);
 }
 
 /* is c upper letter and ASCII? */
-static INLINE int Cisupper(int c)
+static int Cisupper(wchar_t c)
 {
    return isascii(c) && isupper(c);
 }
 
 /* is c lower letter and ASCII? */
-static INLINE int Cislower(int c)
+static int Cislower(wchar_t c)
 {
    return isascii(c) && islower(c);
 }
 
 /* compare characters */
-static int char_cmp(int a, int b)
+static int char_cmp(wchar_t a, wchar_t b)
 {
    return a < b ? TR7_CMP_LESSER : a == b ? TR7_CMP_EQUAL : TR7_CMP_GREATER;
 }
 
-static int char_cmp_ci(int a, int b)
+static int char_cmp_ci(wchar_t a, wchar_t b)
 {
    return char_cmp(toupper(a), toupper(b));
 }
@@ -749,12 +746,12 @@ static const char charnames[33][4] = {
  * and return 1
  * If 'name' is not for a known character, returns 0
  */
-static int get_control_code(const char *name, int *pc)
+static int get_control_code(const char *name, wchar_t *pc)
 {
    int i;
    for (i = 0; i <= 32; i++) {
       if (strcmp(name, charnames[i]) == 0) {
-         *pc = i == 32 ? 127 : i;
+         *pc = (wchar_t)(i == 32 ? 127 : i);
          return 1;
       }
    }
@@ -764,13 +761,20 @@ static int get_control_code(const char *name, int *pc)
 /*
  * Return the name of the character or NULL is unknown
  */
-static int get_control_name(char *buf, size_t size, int c)
+static int get_control_name(char *buf, size_t size, wchar_t c)
 {
-   return snprintf(buf, size, "#\\%s", charnames[((unsigned)c) < 32 ? c : 32]);
+   const char *name = charnames[c < 32 ? (int)(c & 31) : 32];
+   buf[0] = '#';
+   buf[1] = '\\';
+   buf[2] = name[0];
+   buf[3] = name[1];
+   buf[4] = name[2];
+   buf[5] = 0;
+   return 5 - !name[2];
 }
 #else
 #define get_control_code(name,pc)     (0)
-#define get_control_name(buf,size,c) snprintf(buf,size,"#\\x%x",c)
+#define get_control_name(buf,size,c)  snprintf(buf,size,"#\\x%x",c)
 #endif
 
 /*
