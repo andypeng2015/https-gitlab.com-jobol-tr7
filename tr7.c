@@ -1,175 +1,249 @@
-/*
-**************************************************************************
+/*************************************************************************
 * T R 7    0 . 0 1
 *
 * tiny R7RS-small scheme interpreter
 *
-* Far successor of tinyscheme itself successor of minischeme
+* Far successor of tinyscheme, itself successor of minischeme, itself ...
+*
+* This is a huge file that contains everything. The good reason for that
+* is that you can copy it an use it in any of your project.
+* No lib, no dependency, customizable, ... many cool advantages.
+* The snag is: this is a huge file.
+*
+* In order to make browsing of sources more easy, the code is organized
+* in sections well identified by comments.
+*
+* Here is the summary of sections:
+*
+*   - FEATURING    Handles feature adapation, options of compiling
+*   - INCLUDING    Includes
 */
 #ifndef ___OPER_
-
-#define _XOPEN_SOURCE 500
-
-#if USE_NO_FEATURES
-#  define USE_MATH 0
-#  define USE_ASCII_NAMES 0
-#  define USE_TRACING 0
-#  define USE_DL 0
-#  define USE_ERROR_HOOK 0
+/*************************************************************************
+* section FEATURING
+* -----------------
+*
+* The macros below define what R7RS libraries to implement.
+* Macros have to be set at compile time using compiling option
+* of the form -DMACRONAME=1 or -DMACRONAME=0
+*
+*  Macro                       Def  Description
+* ----------------------------+---+----------------------------------
+*  USE_SCHEME_CASE_LAMBDA     : 1 : Implement (scheme case-lambda)
+*  USE_SCHEME_CHAR            : 1 : Implement (scheme char)
+*  USE_SCHEME_COMPLEX         : 0 : Implement (scheme complex)
+*  USE_SCHEME_CXR             : 1 : Implement (scheme cxr)
+*  USE_SCHEME_EVAL            : 1 : Implement (scheme eval)
+*  USE_SCHEME_FILE            : 1 : Implement (scheme file)
+*  USE_SCHEME_INEXACT         : 1 : Implement (scheme inexact)
+*  USE_SCHEME_LAZY            : 1 : Implement (scheme lazy)
+*  USE_SCHEME_LOAD            : 1 : Implement (scheme load)
+*  USE_SCHEME_PROCESS_CONTEXT : 1 : Implement (scheme process-context)
+*  USE_SCHEME_READ            : 1 : Implement (scheme read)
+*  USE_SCHEME_REPL            : 1 : Implement (scheme repl)
+*  USE_SCHEME_TIME            : 1 : Implement (scheme time)
+*  USE_SCHEME_WRITE           : 1 : Implement (scheme write)
+*/
+#ifndef USE_SCHEME_CASE_LAMBDA
+#define USE_SCHEME_CASE_LAMBDA 1
 #endif
-
-#ifndef USE_MATH                /* If math support is needed */
-#define USE_MATH 1
+#ifndef USE_SCHEME_CHAR
+#define USE_SCHEME_CHAR 1
 #endif
-
-#ifndef USE_ASCII_NAMES         /* If extended escaped characters are needed */
+#ifndef USE_SCHEME_COMPLEX
+#define USE_SCHEME_COMPLEX 1
+#endif
+#ifndef USE_SCHEME_CXR
+#define USE_SCHEME_CXR 1
+#endif
+#ifndef USE_SCHEME_EVAL
+#define USE_SCHEME_EVAL 1
+#endif
+#ifndef USE_SCHEME_FILE
+#define USE_SCHEME_FILE 1
+#endif
+#ifndef USE_SCHEME_INEXACT
+#define USE_SCHEME_INEXACT 1
+#endif
+#ifndef USE_SCHEME_LAZY
+#define USE_SCHEME_LAZY 1
+#endif
+#ifndef USE_SCHEME_LOAD
+#define USE_SCHEME_LOAD 1
+#endif
+#ifndef USE_SCHEME_PROCESS_CONTEXT
+#define USE_SCHEME_PROCESS_CONTEXT 1
+#endif
+#ifndef USE_SCHEME_READ
+#define USE_SCHEME_READ 1
+#endif
+#ifndef USE_SCHEME_REPL
+#define USE_SCHEME_REPL 1
+#endif
+#ifndef USE_SCHEME_TIME
+#define USE_SCHEME_TIME 1
+#endif
+#ifndef USE_SCHEME_WRITE
+#define USE_SCHEME_WRITE 1
+#endif
+/*
+* The macros below define tunable features:
+*
+*  Macro                       Def  Description
+* ----------------------------+---+----------------------------------
+*  DUMP_LAMBDAS               : 0 : Allows to dump code of lambdas
+*  SHOW_ERROR_LINE            : 1 : Allows to show error line in files
+*  SHOW_OPCODES               : 1 : Allows to show names of opcodes
+*  USE_ASCII_NAMES            : 1 : Allows naming ASCII control codes
+*  USE_DL                     : 1 : Allows use of loading shared library modules
+*  USE_ERROR_HOOK             : 1 : Enable hooking errors with *error-hook*
+*  USE_MATH                   : 1 : Allows use of functions of math.h
+*  USE_NO_FEATURES            : 0 : Removes all features (as setting each to 0)
+*  USE_TRACING                : 1 : Allows to trace execution (for debugging)
+*/
+#ifndef SHOW_ERROR_LINE
+#define SHOW_ERROR_LINE 1
+#endif
+#ifndef SHOW_OPCODES
+#define SHOW_OPCODES 1
+#endif
+#ifndef DUMP_LAMBDAS
+#define DUMP_LAMBDAS 0
+#endif
+#ifndef USE_ASCII_NAMES
 #define USE_ASCII_NAMES 1
 #endif
-
+#ifndef USE_DL
+#define USE_DL 1
+#endif
+#ifndef USE_ERROR_HOOK
+#define USE_ERROR_HOOK 1
+#endif
+#ifndef USE_MATH
+#define USE_MATH 1
+#endif
 #ifndef USE_TRACING
 #define USE_TRACING 1
 #endif
 
-#ifndef USE_DL
-#define USE_DL 1
+#if USE_NO_FEATURES
+#  undef DUMP_LAMBDAS
+#  undef SHOW_ERROR_LINE
+#  undef SHOW_OPCODES
+#  undef USE_ASCII_NAMES
+#  undef USE_DL
+#  undef USE_ERROR_HOOK
+#  undef USE_MATH
+#  undef USE_TRACING
 #endif
-
-/* R7RS LIBRARIES */
-#ifndef USE_SCHEME_CASE_LAMBDA
-#define USE_SCHEME_CASE_LAMBDA 1
+/*
+* The macros below define constants used internally
+*
+*  Macro                       Default  Description
+* ----------------------------+-------+----------------------------------
+*  ITEM_NSEGMENT              :    10 : Maximum count of segments
+*  ITEM_SEGSIZE               : 15000 : Count of cell per segment
+*  NSEGMENT_INITIAL           :     3 : Initial count of segment
+*  NRECENTS                   :    15 : Count of temporary protected cells
+*  STRBUFFSIZE                :   256 : Size internal buffer
+*  SCRATCH_SIZE               :   256 : Default blcok size for scratch
+*/
+#ifndef ITEM_NSEGMENT
+#define ITEM_NSEGMENT   10
 #endif
-
-#ifndef USE_SCHEME_LAZY
-#define USE_SCHEME_LAZY 1
+#ifndef ITEM_SEGSIZE
+#define ITEM_SEGSIZE    15000
 #endif
-
-#ifndef USE_SCHEME_CXR
-#define USE_SCHEME_CXR 1
+#ifndef NSEGMENT_INITIAL
+#define NSEGMENT_INITIAL 3
 #endif
-
-#ifndef USE_SCHEME_CHAR
-#define USE_SCHEME_CHAR 1
+#if NSEGMENT_INITIAL > ITEM_NSEGMENT
+#  undef NSEGMENT_INITIAL
+#  define NSEGMENT_INITIAL ITEM_NSEGMENT
 #endif
-
-/* To force system errors through user-defined error handling (see *error-hook*) */
-#ifndef USE_ERROR_HOOK
-#define USE_ERROR_HOOK 1
+#ifndef NRECENTS
+#define NRECENTS 15
 #endif
-
-#ifndef SHOW_ERROR_LINE         /* Show error line in file */
-#define SHOW_ERROR_LINE 1
+#ifndef STRBUFFSIZE
+#define STRBUFFSIZE 256
 #endif
-
-/* record name of invisible opcodes */
-#ifndef SHOW_OPCODES
-#define SHOW_OPCODES 1
+#ifndef SCRATCH_SIZE
+#define SCRATCH_SIZE 256
 #endif
-
-/* size of code
- * - removes get_cons
- */
+/*
+* The macros below define tunable code optimizations:
+*
+*  Macro                       Def  Description
+* ----------------------------+---+----------------------------------
+*  ASSUME_TAIL_CALL_OPT       : 1 : Allows naming ASCII control codes
+*  FAVOR_SMALL_CODE           : 0 : Allows to dump code of lambdas
+*  OPTIMIZE_NO_CALLCC         : 1 : Assumes that call/cc is rare
+*  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
+*
+* ASSUME_TAIL_CALL_OPT avoids returning to the main loop
+* of evaluation cycle if possible.
+* If your compiler correctly emits tails cut-off or if you
+* dont care of the stack size, let it defined to 1.
+*/
+#ifndef ASSUME_TAIL_CALL_OPT
+#define ASSUME_TAIL_CALL_OPT 1
+#endif
+/*
+* Tunes the function 'get_cons'
+*/
 #ifndef FAVOR_SMALL_CODE
 #define FAVOR_SMALL_CODE 0
 #endif
-
 /*
 * Should optimize case out of call/cc?
-* Turn it off if you have strange result
-* in using call/cc. If it solves the issue,
-* please submit a bug report.
+* Turn it off if you have strange result in using call/cc.
+* If it solves the issue, please submit a bug report.
 */
 #ifndef OPTIMIZE_NO_CALLCC
 # define OPTIMIZE_NO_CALLCC 1
 #endif
-
-/* normally that value must be 0 but it can be changed here for convenience */
+/*
+* Normally that value must be 0.
+* When set to one, a garbage collection cycle is run
+* each time an allocation is required.
+* This is very convenient to track bugs linked to GC.
+*/
 #ifndef STRESS_GC_RESILIENCE
 # define STRESS_GC_RESILIENCE 0
 #endif
-
+/*************************************************************************
+* section INCLUDING
+* -----------------
+*
+* Set the standard, in old one works.
+*/
+#define _XOPEN_SOURCE 500
 /*
- * ASSUME_TAIL_CALL_OPT avoids returning to the main loop of evaluation cycle if possible.
- * If your compiler correctly emits tails cut-off or if you dont care of the stack size,
- * let it defined to 1.
- */
-#ifndef ASSUME_TAIL_CALL_OPT
-# define ASSUME_TAIL_CALL_OPT 1
-#endif
-
-
-#include "tr7.h"
-
-#ifndef WIN32
-# include <unistd.h>
-#endif
-
-#ifdef WIN32
-# define snprintf _snprintf
-#endif
-
-#if USE_MATH
-# include <math.h>
-#endif
-
+* Get the statndards headers
+*/
 #include <string.h>
 #include <stdlib.h>
-
 #include <limits.h>
 #include <float.h>
 #include <ctype.h>
 #include <time.h>
 #include <wchar.h>
-
+#if USE_MATH
+#  include <math.h>
+#endif
+#ifdef WIN32
+#  define snprintf _snprintf
+#else
+#  include <unistd.h>
+#endif
+/*
+* get tr7.h
+*/
+#include "tr7.h"
 /*
 **************************************************************************
 *
 */
-
-#ifndef PATH_MAX
-#  define PATH_MAX 1024
-#endif
-
-/*
-**************************************************************************
-*
-*/
-
-/* # of cells in one segment */
-#ifndef ITEM_SEGSIZE
-#define ITEM_SEGSIZE    15000
-#endif
-
-/* # of segments */
-#ifndef ITEM_NSEGMENT
-#define ITEM_NSEGMENT   10
-#endif
-
-/* # of segments initial */
-#ifndef NSEGMENT_INITIAL
-#define NSEGMENT_INITIAL 3
-#endif
-#if NSEGMENT_INITIAL > ITEM_NSEGMENT
-#undef NSEGMENT_INITIAL
-#define NSEGMENT_INITIAL ITEM_NSEGMENT
-#endif
-
-/* # of recent allocated */
-#ifndef NRECENTS
-#define NRECENTS 15
-#endif
-
-/* # of files */
-#ifndef MAXFIL
-#define MAXFIL 64
-#endif
-
-/* size of scratch string buffer */
-#ifndef STRBUFFSIZE
-#define STRBUFFSIZE 256
-#endif
-
-/* block size for output to string */
-#define OUTSTR_BLOCK_SIZE 256
 
 /* possible extensions when search a scheme file */
 static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
@@ -638,6 +712,7 @@ static const char *fold(char low[STRBUFFSIZE], const char *p)
 #ifndef prompt
 #define prompt "tr7> "
 #endif
+
 
 /*
 **************************************************************************
@@ -3127,9 +3202,9 @@ static port *port_rep_from_scratch(tr7_scheme_t tsc, int prop)
 {
    port *pt = (port*)tsc->malloc(sizeof(port));
    if (pt) {
-      char *start = tsc->malloc(OUTSTR_BLOCK_SIZE);
+      char *start = tsc->malloc(SCRATCH_SIZE);
       if (start)
-         port_rep_init_scratch(tsc, pt, start, OUTSTR_BLOCK_SIZE,
+         port_rep_init_scratch(tsc, pt, start, SCRATCH_SIZE,
                  prop | port_output | port_scratch | port_ownbuf);
       else {
          tsc->free(pt);
@@ -3164,7 +3239,7 @@ static int port_rep_realloc_scratch_size(tr7_scheme_t tsc, port * pt, size_t new
 static int port_rep_realloc_scratch(tr7_scheme_t tsc, port * pt)
 {
    size_t size = pt->rep.inmem.past_the_end - pt->rep.inmem.start;
-   return port_rep_realloc_scratch_size(tsc, pt, 2 * size);
+   return port_rep_realloc_scratch_size(tsc, pt, size + size - 1);
 }
 
 static tr7_t port_rep_get_string(tr7_scheme_t tsc, port * pt)
