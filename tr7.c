@@ -4678,7 +4678,7 @@ static tr7_t do_scan_loops(tr7_scheme_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
    tr7_uint_t idx, cnt;
 
    if (TR7_IS_PAIR(item)
-#if DUMP_CLOSURE
+#if DUMP_LAMBDAS
     || TR7_IS_LAMBDA(item)
 #endif
     || TR7_IS_VECTOR(item)) {
@@ -4694,7 +4694,7 @@ static tr7_t do_scan_loops(tr7_scheme_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
             anchors = do_scan_loops(tsc, TR7_CAR(item), anchors, trail);
             anchors = do_scan_loops(tsc, TR7_CDR(item), anchors, trail);
          }
-#if DUMP_CLOSURE
+#if DUMP_LAMBDAS
          else if (TR7_IS_LAMBDA(item)) {
             anchors = do_scan_loops(tsc, TR7_TO_CLOSURE(item)->expr, anchors, trail);
          }
@@ -4731,7 +4731,7 @@ static tr7_t do_scan_shareds(tr7_scheme_t tsc, tr7_t item, tr7_t set)
             set = do_scan_shareds(tsc, TR7_CAR(item), set);
             set = do_scan_shareds(tsc, TR7_CDR(item), set);
          }
-#if DUMP_CLOSURE
+#if DUMP_LAMBDAS
          else if (TR7_IS_LAMBDA(item)) {
             set = do_scan_shareds(tsc, TR7_TO_CLOSURE(item)->expr, set);
          }
@@ -5146,7 +5146,7 @@ static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item, tr7_t
          break;
 
       case TR7_HEAD_KIND_LAMBDA:
-#if DUMP_CLOSURE
+#if DUMP_LAMBDAS
          putstr_port(tsc, pt, "#<LAMBDA ");
          print_item(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr, anchors);
          putstr_port(tsc, pt, ">");
