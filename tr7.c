@@ -11606,24 +11606,23 @@ static struct {
 /* 021 */  { _is_error,       "error-object" }
 };
 
-#define TST_NONE 0
-#define TST_ANY "\001"
-#define TST_STRING "\002"
-#define TST_SYMBOL "\003"
-#define TST_PORT "\004"
-#define TST_INPORT "\005"
+#define TST_ANY     "\001"
+#define TST_STRING  "\002"
+#define TST_SYMBOL  "\003"
+#define TST_PORT    "\004"
+#define TST_INPORT  "\005"
 #define TST_OUTPORT "\006"
 #define TST_ENVIRONMENT "\007"
-#define TST_PAIR "\010"
-#define TST_LIST "\011"
-#define TST_CHAR "\012"
-#define TST_VECTOR "\013"
-#define TST_NUMBER "\014"
+#define TST_PAIR    "\010"
+#define TST_LIST    "\011"
+#define TST_CHAR    "\012"
+#define TST_VECTOR  "\013"
+#define TST_NUMBER  "\014"
 #define TST_INTEGER "\015"
 #define TST_NATURAL "\016"
 #define TST_BYTEVEC "\017"
-#define TST_PROC "\020"
-#define TST_ERROBJ "\021"
+#define TST_PROC    "\020"
+#define TST_ERROBJ  "\021"
 
 typedef struct {
    dispatch_func func;
@@ -12369,13 +12368,13 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 /*   _PROC___(opexe_number, "angle", 1, 1, TST_NUMBER, CPLX_ANGLE) */
 
 /*================= boolean ====================*/
-   _PROC___(op_is_boolean, "boolean?", 1, 1, TST_NONE, BOOLP)
-   _PROC___(op_not, "not", 1, 1, TST_NONE, NOT)
-   _PROC___(op_boolean_eq, "boolean=?", 1, INF_ARG, TST_NONE, BOOLEQP)
+   _PROC___(op_is_boolean, "boolean?", 1, 1, 0, BOOLP)
+   _PROC___(op_not, "not", 1, 1, 0, NOT)
+   _PROC___(op_boolean_eq, "boolean=?", 1, INF_ARG, 0, BOOLEQP)
 
 /*================= pair and list ====================*/
    _PROC___(op_is_pair, "pair?", 1, 1, TST_ANY, PAIRP)
-   _PROC___(op_cons, "cons", 2, 2, TST_NONE, CONS)
+   _PROC___(op_cons, "cons", 2, 2, 0, CONS)
    _PROC___(op_car, "car", 1, 1, TST_PAIR, CAR)
    _PROC___(op_cdr, "cdr", 1, 1, TST_PAIR, CDR)
    _PROC___(op_set_car, "set-car!", 2, 2, TST_PAIR TST_ANY, SETCAR)
@@ -12384,12 +12383,12 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_cadr, "cadr", 1, 1, TST_PAIR, CADR)
    _PROC___(op_cdar, "cdar", 1, 1, TST_PAIR, CDAR)
    _PROC___(op_cddr, "cddr", 1, 1, TST_PAIR, CDDR)
-   _PROC___(op_is_null, "null?", 1, 1, TST_NONE, NULLP)
+   _PROC___(op_is_null, "null?", 1, 1, 0, NULLP)
    _PROC___(op_is_list, "list?", 1, 1, TST_ANY, LISTP)
    _PROC___(op_make_list, "make-list", 1, 2, TST_NATURAL TST_ANY, MKLIST)
    _PROC___(op_list, "list", 0, INF_ARG, TST_ANY, LIST)
    _PROC___(op_length, "length", 1, 1, TST_LIST, LIST_LENGTH)
-   _PROC___(op_append, "append", 0, INF_ARG, TST_NONE, APPEND)
+   _PROC___(op_append, "append", 0, INF_ARG, 0, APPEND)
    _PROC___(op_reverse, "reverse", 1, 1, TST_LIST, REVERSE)
    _PROC___(op_list_tail, "list-tail", 2, 2, TST_LIST TST_NATURAL, LISTTAIL)
    _PROC___(op_list_ref, "list-ref", 2, 2, TST_LIST TST_NATURAL, LISTREF)
@@ -12497,7 +12496,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 /*================= vector ====================*/
    _PROC___(opexe_vector, "vector?", 1, 1, TST_ANY, VECTORP)
    _PROC___(opexe_vector, "make-vector", 1, 2, TST_NATURAL TST_ANY, MKVECTOR)
-   _PROC___(opexe_vector, "vector", 0, INF_ARG, TST_NONE, VECTOR)
+   _PROC___(opexe_vector, "vector", 0, INF_ARG, 0, VECTOR)
    _PROC___(opexe_vector, "vector-length", 1, 1, TST_VECTOR, VECLEN)
    _PROC___(opexe_vector, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, VECREF)
    _PROC___(opexe_vector, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, VECSET)
@@ -12512,7 +12511,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 
 /*================= bytevector ====================*/
    _PROC___(opexe_bytevector, "bytevector?", 1, 1, TST_ANY, BYTEVECP)
-   _PROC___(opexe_bytevector, "bytevector", 0, INF_ARG, TST_NONE, BYTEVECTOR)
+   _PROC___(opexe_bytevector, "bytevector", 0, INF_ARG, 0, BYTEVECTOR)
    _PROC___(opexe_bytevector, "make-bytevector", 1, 2, TST_NATURAL, MKBYTEVEC)
    _PROC___(opexe_bytevector, "bytevector-length", 1, 1, TST_BYTEVEC, BYTEVECLEN)
    _PROC___(opexe_bytevector, "bytevector-u8-ref", 2, 2, TST_BYTEVEC TST_NATURAL, BYTEVECREF)
@@ -12526,7 +12525,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 
 /*================= control ====================*/
    _PROC___(op_procedure_p, "procedure?", 1, 1, TST_ANY, PROCP)
-   _PROC___(op_apply, "apply", 1, INF_ARG, TST_NONE, APPLY)
+   _PROC___(op_apply, "apply", 1, INF_ARG, 0, APPLY)
    _PROC___(op_map, "map", 1, INF_ARG, TST_PROC TST_LIST, MAP)
    ___OPER_(op_map_then, 0, 0, 0, 0, MAP_THEN)
    _PROC___(op_strmap, "string-map", 1, INF_ARG, TST_PROC TST_STRING, STRMAP)
@@ -12539,7 +12538,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    ___OPER_(op_strforeach_then, 0, 0, 0, 0, STRFOREACH_THEN)
    _PROC___(op_vecforeach, "vector-for-each", 1, INF_ARG, TST_PROC TST_VECTOR, VECFOREACH)
    ___OPER_(op_vecforeach_then, 0, 0, 0, 0, VECFOREACH_THEN)
-   _PROC___(op_callcc, "call-with-current-continuation", 1, 1, TST_NONE, CALLCC)
+   _PROC___(op_callcc, "call-with-current-continuation", 1, 1, 0, CALLCC)
    _PROC___(op_values, "values", 0, INF_ARG, TST_ANY, VALUES)
    _PROC___(op_callvals, "call-with-values", 2, 2, TST_ANY, CALLVALS)
    ___OPER_(op_callvals_then, 0, 0, 0, 0, CALLVALS_THEN)
@@ -12547,18 +12546,18 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 
 /*================= exception ====================*/
    _PROC___(op_with_exception_handler, "with-exception-handler", 2, 2, TST_PROC, WITH_EXC_HNDL)
-   _PROC___(op_raise, "raise", 1, 1, TST_NONE, RAISE)
-   _PROC___(op_raise_continuable, "raise-continuable", 1, 1, TST_NONE, RAISECON)
+   _PROC___(op_raise, "raise", 1, 1, 0, RAISE)
+   _PROC___(op_raise_continuable, "raise-continuable", 1, 1, 0, RAISECON)
    ___OPER_(op_reraise, 0, 0, 0, 0, RERAISE)
    _PROC___(op_error, "error", 1, INF_ARG, TST_STRING TST_ANY, ERROR)
-   _PROC___(op_error_pred, "error-object?", 1, 1, TST_NONE, ERROROBJP)
+   _PROC___(op_error_pred, "error-object?", 1, 1, 0, ERROROBJP)
    _PROC___(op_error_msg, "error-object-message", 1, 1, TST_ERROBJ, ERRORMSG)
    _PROC___(op_error_irritants, "error-object-irritants", 1, 1, TST_ERROBJ, ERRORIRRIT)
-/*   _PROC___(opexe_exception, "read-error?", 1, 1, TST_NONE, READERRP) */
-/*   _PROC___(opexe_exception, "file-error?", 1, 1, TST_NONE, FILEERRP) */
+/*   _PROC___(opexe_exception, "read-error?", 1, 1, 0, READERRP) */
+/*   _PROC___(opexe_exception, "file-error?", 1, 1, 0, FILEERRP) */
 
 /*================= eval ====================*/
-/*   _PROC___(opexe_eval, "environment", 0, INF_ARG, TST_NONE, ENV) */
+/*   _PROC___(opexe_eval, "environment", 0, INF_ARG, 0, ENV) */
    _PROC___(opexe_eval, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, EVAL)
 /*   _PROC___(opexe_eval, "scheme-report-environment", 1, 1, TST_NATURAL, SCH_ENV) */
 /*   _PROC___(opexe_eval, "null-environment", 1, 1, TST_NATURAL, NUL_ENV) */
@@ -12604,7 +12603,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(opexe_input, "read-char", 0, 1, TST_INPORT, READ_CHAR)
    _PROC___(opexe_input, "peek-char", 0, 1, TST_INPORT, PEEK_CHAR)
 /*   _PROC___(opexe_input, "read-line", 0, 1, TST_INPORT, READ_LINE) */
-   _PROC___(opexe_input, "eof-object?", 1, 1, TST_NONE, EOFOBJP)
+   _PROC___(opexe_input, "eof-object?", 1, 1, 0, EOFOBJP)
    _PROC___(opexe_input, "eof-object", 0, 0, 0, EOFOBJ)
    _PROC___(opexe_input, "char-ready?", 0, 1, TST_INPORT, CHAR_READY)
 /*   _PROC___(opexe_input, "read-string", 1, 2, TST_NATURAL TST_INPORT, READ_STRING) */
@@ -12640,8 +12639,8 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 
 /*================= process-context ====================*/
    _PROC___(opexe_process_context, "command-line", 0, 0, 0, CMDLINE)
-   _PROC___(opexe_process_context, "exit", 0, 1, TST_NONE, EXIT)
-   _PROC___(opexe_process_context, "emergency-exit", 0, 1, TST_NONE, EMERGEXIT)
+   _PROC___(opexe_process_context, "exit", 0, 1, 0, EXIT)
+   _PROC___(opexe_process_context, "emergency-exit", 0, 1, 0, EMERGEXIT)
    _PROC___(opexe_process_context, "get-environment-variable", 1, 1, TST_STRING, GETENVVAR)
    _PROC___(opexe_process_context, "get-environment-variables", 0, 0, 0, GETENVVARS)
 
@@ -12655,11 +12654,11 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 
 /*================= specific ====================*/
    _PROC___(op_tracing, "tr7-tracing", 1, 1, TST_NATURAL, TRACING)
-   _PROC___(op_gc, "tr7-gc", 0, 1, TST_NONE, GC)
-   _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, TST_NONE, GCVERB)
-   _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, TST_NONE, SHOW_PROMPT)
-   _PROC___(op_show_reckon, "tr7-show-reckon", 0, 1, TST_NONE, SHOW_RECKON)
-   _PROC___(op_show_result, "tr7-show-result", 0, 1, TST_NONE, SHOW_RESULT)
+   _PROC___(op_gc, "tr7-gc", 0, 1, 0, GC)
+   _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, 0, GCVERB)
+   _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, 0, SHOW_PROMPT)
+   _PROC___(op_show_reckon, "tr7-show-reckon", 0, 1, 0, SHOW_RECKON)
+   _PROC___(op_show_result, "tr7-show-result", 0, 1, 0, SHOW_RESULT)
    _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TST_ENVIRONMENT, ENVIRONMENT_LIST)
 
 /*================= opexe 0 ====================*/
