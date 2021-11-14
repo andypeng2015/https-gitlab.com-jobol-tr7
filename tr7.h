@@ -960,6 +960,7 @@ TR7_EXPORT tr7_scheme_t tr7_scheme_create(tr7_config_t *config);
 TR7_EXPORT void         tr7_scheme_destroy(tr7_scheme_t tsc);
 
 
+TR7_EXPORT void tr7_set_argv(char **argv);
 TR7_EXPORT void tr7_set_ports(tr7_scheme_t tsc, FILE * fin, FILE * fout, FILE * ferr);
 TR7_EXPORT void tr7_set_standard_ports(tr7_scheme_t tsc);
 TR7_EXPORT void tr7_set_input_port_file(tr7_scheme_t tsc, FILE * fin);

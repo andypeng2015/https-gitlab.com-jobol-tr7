@@ -1,84 +1,50 @@
-# Makefile for TinyScheme
-# Time-stamp: <2002-06-24 14:13:27 gildea>
+# Makefile for TR7
 
-CC = gcc -fpic
-#CC = tcc -fPIC
-PFLAGS = -std=c99 -flto -fno-asynchronous-unwind-tables -ffunction-sections -Wl,--gc-sections
-WFLAGS = -Wall -Wextra -Wno-switch -Wno-unused-parameter
-#DEBUG = $(PFLAGS) $(WFLAGS) -g -pg --profile
-DEBUG = $(PFLAGS) $(WFLAGS) -fomit-frame-pointer -g -O0  #    -Wno-unused-function
-Osuf=o
-SOsuf=so
-LIBsuf=a
-EXE_EXT=
-LIBPREFIX=lib
-OUT = -o $@
-RM= -rm -f
-AR= ar crs
+MAJOR = 0
+MINOR = 1
+VERSION = $(MAJOR).$(MINOR)
 
-# Linux
-LD = gcc
-#LD = tcc
-LDFLAGS = -shared
-SYS_LIBS= -ldl -lm
-PLATFORM_FEATURES= 
+LIBSTA = libtr7.a
+LIBSO = libtr7.so.$(MAJOR)
+TR7I = tr7i
 
-# MinGW/MSYS
-#SOsuf=dll
+ALL = $(LIBSTA) $(LIBSO) $(TR7I)
 
-# Mac OS X
-#LD = gcc
-#LDFLAGS = --dynamiclib
-#DEBUG=-g -Wno-char-subscripts -O
-#SYS_LIBS= -ldl
-#PLATFORM_FEATURES= -D__APPLE__=1 -DOSX=1
+all: $(ALL)
 
+PFLAGS = -std=c99 -fno-asynchronous-unwind-tables -fomit-frame-pointer
+WFLAGS = -Wall -Wextra -Wno-switch -Wno-unused-parameter  # -Wno-unused-function
+OFLAGS = -g -O0
+FFLAGS = -DDUMP_LAMBDAS=1
+SYSLIBS = -ldl -lm
 
-# Solaris
-#SYS_LIBS= -ldl -lc
-#Osuf=o
-#SOsuf=so
-#EXE_EXT=
-#LD = ld
-#LDFLAGS = -G -Bsymbolic -z text
-#LIBPREFIX = lib
-#OUT = -o $@
+CFLAGS := $(CFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS)
 
-FEATURES = $(PLATFORM_FEATURES) -DUSE_DL=1 -DUSE_MATH=1 -DUSE_ASCII_NAMES=1 -DDUMP_LAMBDAS=1
+$(LIBSTA): tr7.sta.o
+	$(AR) crs $@ $< 
 
-OBJS = tr7.$(Osuf)
+$(LIBSO): tr7.dyn.o
+	$(CC) -shared -o $@ $< $(SYSLIBS) -Wl,-soname,$(LIBSO)
 
-LIBTARGET = $(LIBPREFIX)tr7.$(SOsuf)
-STATICLIBTARGET = $(LIBPREFIX)tr7.$(LIBsuf)
+$(TR7I): tr7i.o $(LIBSTA)
+	$(CC) $(CFLAGS) -o $@ $^ -Wl,--gc-sections  $(SYSLIBS)
 
-#all: $(LIBTARGET) $(STATICLIBTARGET) tr7$(EXE_EXT)
-all: tr7$(EXE_EXT)
+tr7.sta.o: tr7.c tr7.h
+	$(CC) $(CFLAGS) -c -o $@ $< -ffunction-sections
 
-%.$(Osuf): %.c
-	$(CC) -I. -c $(DEBUG) $(FEATURES) $(DL_FLAGS) $<
+tr7.dyn.o: tr7.c tr7.h
+	$(CC) $(CFLAGS) -c -o $@ $< -fPIC
 
-$(LIBTARGET): $(OBJS)
-	$(LD) $(LDFLAGS) $(OUT) $(OBJS) $(SYS_LIBS)
-
-tr7$(EXE_EXT): $(OBJS)
-	$(CC) -o $@ $(DEBUG) $(OBJS) $(SYS_LIBS)
-
-$(STATICLIBTARGET): $(OBJS)
-	$(AR) $@ $(OBJS)
-
-$(OBJS): tr7.h
+tr7i.o: tr7i.c tr7.h
+	$(CC) $(CFLAGS) -c -o $@ $<
 
 clean:
-	$(RM) $(OBJS) $(LIBTARGET) $(STATICLIBTARGET) tr7$(EXE_EXT)
-	$(RM) tr7.ilk tr7.map tr7.pdb tr7.exp
-	$(RM) tr7.ilk tr7.map tr7.pdb tr7.lib tr7.exp
-	$(RM) *~
+	$(RM) *.o $(ALL)
 
-TAGS_SRCS = tr7.h tr7.c
 
 tags: TAGS
 	ctags -R .
 
-TAGS: $(TAGS_SRCS)
-	etags $(TAGS_SRCS)
+TAGS: tr7.h tr7.c tr7i.c
+	etags $^
 
