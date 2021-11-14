@@ -286,11 +286,17 @@ enum port_flag {
    port_binary = 256,     /* indicates that the port is binary (not textual) */
    port_ownbuf = 512      /* indicates that the port holds its buffer */
 };
-
-typedef struct port {
-   unsigned kind;
+/*
+* Definition of ports
+*
+* The same structure is used for file io,
+* for byte or character in-memory buffers
+*/
+typedef struct port port;
+struct port {
+   unsigned flags;        /* flags of the port */
 #if SHOW_ERROR_LINE
-   int curr_line;
+   int line;              /* current line number */
 #endif
    union {
       struct {
@@ -304,11 +310,8 @@ typedef struct port {
          char *start;     /* start of byte stream */
       } inmem;
    } rep;
-} port;
-
+};
 /*
-**************************************************************************
-*
 * Definition of memory segments
 */
 struct memseg {
@@ -381,7 +384,7 @@ struct tr7_scheme {
 
    tr7_t loadport;
    tr7_t loadenv;
-   tr7_uint_t loadflags;
+   unsigned loadflags;
 #define LOADF_SHOW_PROMPT        1
 #define LOADF_SHOW_RECKON        2
 #define LOADF_SHOW_RESULT        4
@@ -552,7 +555,7 @@ static int search_access_file(
 
    if (!found && TR7_IS_PORT(tsc->loadport)) {
       port *pt = portof(tsc->loadport);
-      if (pt && (pt->kind & port_file) && pt->rep.stdio.filename != NULL) {
+      if (pt && (pt->flags & port_file) && pt->rep.stdio.filename != NULL) {
          envpath = pt->rep.stdio.filename;
          for (len = strlen(envpath) ; len > 0 && envpath[len] != DIR_SEP_CHAR ; len--);
          if (len > 0)
@@ -3067,27 +3070,27 @@ void setimmutable(tr7_t t)
 
 static void port_rep_finalize(tr7_scheme_t tsc, port *pt)
 {
-   if (pt->kind & port_file) {
-      if (pt->kind & port_closeit)
+   if (pt->flags & port_file) {
+      if (pt->flags & port_closeit)
          fclose(pt->rep.stdio.file);
       if (pt->rep.stdio.filename)
          tsc->free(pt->rep.stdio.filename);
    }
-   else if (pt->kind & port_ownbuf)
+   else if (pt->flags & port_ownbuf)
       tsc->free(pt->rep.inmem.start);
 }
 
 static void port_rep_close(tr7_scheme_t tsc, port *pt, int flag)
 {
-   pt->kind &= ~flag;
-   if ((pt->kind & (port_input | port_output)) == 0) {
-      if (pt->kind & port_file) {
-         if (pt->kind & port_closeit)
+   pt->flags &= ~flag;
+   if ((pt->flags & (port_input | port_output)) == 0) {
+      if (pt->flags & port_file) {
+         if (pt->flags & port_closeit)
             fclose(pt->rep.stdio.file);
          if (pt->rep.stdio.filename)
             tsc->free(pt->rep.stdio.filename);
       }
-      pt->kind = port_free;
+      pt->flags = port_free;
    }
 }
 
@@ -3123,11 +3126,11 @@ static port *port_rep_for_file(tr7_scheme_t tsc, FILE * f, unsigned prop, const 
    }
    pt = (port *) tsc->malloc(sizeof *pt);
    if (pt != NULL) {
-      pt->kind = port_file | prop;
+      pt->flags = port_file | prop;
       pt->rep.stdio.file = f;
       pt->rep.stdio.filename = fn == NULL ? NULL :  store_buffer(tsc, fn, strlen(fn), 0);
 #if SHOW_ERROR_LINE
-      pt->curr_line = 1;
+      pt->line = 1;
 #endif
    }
    else if (prop & port_closeit)
@@ -3150,9 +3153,9 @@ static port *port_rep_from_string(tr7_scheme_t tsc, tr7_t string, char *start, c
    port *pt;
    pt = (port *) tsc->malloc(sizeof(port));
    if (pt)  {
-      pt->kind = port_string | port_input;
+      pt->flags = port_string | port_input;
 #if SHOW_ERROR_LINE
-      pt->curr_line = 1;
+      pt->line = 1;
 #endif
       pt->rep.inmem.item = string;
       pt->rep.inmem.start = start;
@@ -3167,9 +3170,9 @@ static port *port_rep_from_bytevector(tr7_scheme_t tsc, tr7_t bytevec)
    port *pt = (port *) tsc->malloc(sizeof(port));
    if (pt)  {
       tr7_buffer_t bv = TR7_TO_BYTEVECTOR(bytevec);
-      pt->kind = port_bytevector | port_input | port_binary;
+      pt->flags = port_bytevector | port_input | port_binary;
 #if SHOW_ERROR_LINE
-      pt->curr_line = 1;
+      pt->line = 1;
 #endif
       pt->rep.inmem.item = bytevec;
       pt->rep.inmem.start = bv->value;
@@ -3179,11 +3182,11 @@ static port *port_rep_from_bytevector(tr7_scheme_t tsc, tr7_t bytevec)
    return pt;
 }
 
-static void port_rep_init_scratch(tr7_scheme_t tsc, port *pt, char *start, int size, int kind)
+static void port_rep_init_scratch(tr7_scheme_t tsc, port *pt, char *start, int size, int flags)
 {
-   pt->kind = port_string | port_output | port_scratch;
+   pt->flags = flags;
 #if SHOW_ERROR_LINE
-   pt->curr_line = 1;
+   pt->line = 1;
 #endif
    pt->rep.inmem.item = TR7_NIL;
    pt->rep.inmem.start = start;
@@ -3222,10 +3225,10 @@ static int port_rep_realloc_scratch_size(tr7_scheme_t tsc, port * pt, size_t new
       pt->rep.inmem.start = str;
       pt->rep.inmem.end = str + new_size;
       pt->rep.inmem.curr = &str[pt->rep.inmem.curr - start];
-      if (pt->kind & port_ownbuf)
+      if (pt->flags & port_ownbuf)
          tsc->free(start);
       else
-         pt->kind |= port_ownbuf;
+         pt->flags |= port_ownbuf;
    }
    return 1;
 }
@@ -3238,7 +3241,7 @@ static int port_rep_realloc_scratch(tr7_scheme_t tsc, port * pt)
 
 static tr7_t port_rep_get_string(tr7_scheme_t tsc, port * pt)
 {
-   if ((pt->kind & (port_string | port_scratch)) == (port_string | port_scratch))
+   if ((pt->flags & (port_string | port_scratch)) == (port_string | port_scratch))
       return mk_counted_string(tsc, pt->rep.inmem.start,
                          pt->rep.inmem.curr - pt->rep.inmem.start);
    return TR7_FALSE;
@@ -3246,7 +3249,7 @@ static tr7_t port_rep_get_string(tr7_scheme_t tsc, port * pt)
 
 static tr7_t port_rep_get_bytevector(tr7_scheme_t tsc, port * pt)
 {
-   if ((pt->kind & (port_bytevector | port_scratch)) == (port_bytevector | port_scratch))
+   if ((pt->flags & (port_bytevector | port_scratch)) == (port_bytevector | port_scratch))
       return tr7_make_bytevector_copy(tsc, pt->rep.inmem.start,
                          pt->rep.inmem.curr - pt->rep.inmem.start);
    return TR7_FALSE;
@@ -3260,22 +3263,22 @@ static tr7_t port_rep_get_bytevector(tr7_scheme_t tsc, port * pt)
 
 int tr7_is_input_port(tr7_t p)
 {
-   return TR7_IS_PORT(p) && (portof(p)->kind & port_input);
+   return TR7_IS_PORT(p) && (portof(p)->flags & port_input);
 }
 
 int tr7_is_output_port(tr7_t p)
 {
-   return TR7_IS_PORT(p) && (portof(p)->kind & port_output);
+   return TR7_IS_PORT(p) && (portof(p)->flags & port_output);
 }
 
 int tr7_is_textual_port(tr7_t p)
 {
-   return TR7_IS_PORT(p) && !(portof(p)->kind & port_binary);
+   return TR7_IS_PORT(p) && !(portof(p)->flags & port_binary);
 }
 
 int tr7_is_binary_port(tr7_t p)
 {
-   return TR7_IS_PORT(p) && (portof(p)->kind & port_binary);
+   return TR7_IS_PORT(p) && (portof(p)->flags & port_binary);
 }
 
 static tr7_t mk_port(tr7_scheme_t tsc, port * p)
@@ -3353,14 +3356,14 @@ static tr7_t port_get_bytevector(tr7_scheme_t tsc, tr7_t p)
 * Routines for loading
 */
 
-static void load_set(tr7_scheme_t tsc, tr7_t port, tr7_uint_t loadflags, tr7_t loadenv)
+static void load_set(tr7_scheme_t tsc, tr7_t port, unsigned loadflags, tr7_t loadenv)
 {
    tsc->loadenv = loadenv;
    tsc->loadport = port;
    tsc->loadflags = loadflags;
 }
 
-static int load_enter(tr7_scheme_t tsc, tr7_t port, tr7_uint_t loadflags)
+static int load_enter(tr7_scheme_t tsc, tr7_t port, unsigned loadflags)
 {
    tr7_t e = TR7_CONS3(tsc, tsc->loadport, TR7_FROM_UINT(tsc->loadflags), tsc->loadenv);
    load_set(tsc, port, loadflags % LOADF_NESTING, e);
@@ -3369,7 +3372,7 @@ static int load_enter(tr7_scheme_t tsc, tr7_t port, tr7_uint_t loadflags)
 
 static int load_leave(tr7_scheme_t tsc)
 {
-   tr7_int_t loadflags;
+   unsigned loadflags;
    tr7_t p1, p2;
 
    p1 = tsc->loadenv;
@@ -3379,18 +3382,18 @@ static int load_leave(tr7_scheme_t tsc)
    if (!TR7_IS_PAIR(p2))
       return 0;
 
-   loadflags = TR7_TO_UINT(TR7_CAR(p2));
+   loadflags = (unsigned)TR7_TO_UINT(TR7_CAR(p2));
    load_set(tsc, TR7_CAR(p1), loadflags, TR7_CDR(p2));
    return 1;
 }
 
-static int load_enter_for_file(tr7_scheme_t tsc, FILE * f, const char *fn, tr7_uint_t loadflags)
+static int load_enter_for_file(tr7_scheme_t tsc, FILE * f, const char *fn, unsigned loadflags)
 {
    tr7_t p = port_for_file(tsc, f, fn, port_input);
    return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
 }
 
-static int load_enter_string(tr7_scheme_t tsc, char *start, char *end, tr7_uint_t loadflags)
+static int load_enter_string(tr7_scheme_t tsc, char *start, char *end, unsigned loadflags)
 {
    tr7_t p = port_from_string(tsc, TR7_NIL, start, end);
    return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
@@ -3399,7 +3402,7 @@ static int load_enter_string(tr7_scheme_t tsc, char *start, char *end, tr7_uint_
 static int load_enter_search(
    tr7_scheme_t tsc,
    const char *basename, int baselength,
-   const char *envar, tr7_uint_t loadflags)
+   const char *envar, unsigned loadflags)
 {
    char path[PATH_MAX + 1];
    int found = search_access_file(tsc,
@@ -3415,12 +3418,12 @@ static int load_enter_search_import(tr7_scheme_t tsc, const char *basename, int 
    return load_enter_search(tsc, basename, baselength, LIBPATHVAR, 0);
 }
 
-static int load_enter_search_load(tr7_scheme_t tsc, FILE * f, const char *fn, tr7_uint_t loadflags)
+static int load_enter_search_load(tr7_scheme_t tsc, FILE * f, const char *fn, unsigned loadflags)
 {
    return f == NULL ? load_enter_search(tsc, fn, 0, PATHVAR, loadflags) : load_enter_for_file(tsc, f, fn, loadflags);
 }
 
-static int load_enter_search_include(tr7_scheme_t tsc, const char *basename, tr7_uint_t loadflags)
+static int load_enter_search_include(tr7_scheme_t tsc, const char *basename, unsigned loadflags)
 {
    return load_enter_search(tsc, basename, 0, INCPATHVAR, loadflags);
 }
@@ -3434,13 +3437,13 @@ static int load_enter_search_include(tr7_scheme_t tsc, const char *basename, tr7
 static int inchar_port(tr7_scheme_t tsc, port *pt)
 {
    int c;
-   if (pt->kind & port_file) {
+   if (pt->flags & port_file) {
       c = fgetc(pt->rep.stdio.file);
       if (c == EOF)
-         pt->kind |= port_saw_EOF;
+         pt->flags |= port_saw_EOF;
    }
    else if (pt->rep.inmem.curr == pt->rep.inmem.end) {
-      pt->kind |= port_saw_EOF;
+      pt->flags |= port_saw_EOF;
       c = EOF;
    }
    else
@@ -3452,8 +3455,8 @@ static int inchar_port(tr7_scheme_t tsc, port *pt)
 static void backchar_port(tr7_scheme_t tsc, port *pt, int c)
 {
    if (c != EOF) {
-      pt->kind &= ~(unsigned)port_saw_EOF;
-      if (pt->kind & port_file)
+      pt->flags &= ~(unsigned)port_saw_EOF;
+      if (pt->flags & port_file)
          ungetc(c, pt->rep.stdio.file);
       else {
          if (pt->rep.inmem.curr != pt->rep.inmem.start) {
@@ -3471,12 +3474,12 @@ static void backchar_port(tr7_scheme_t tsc, port *pt, int c)
 
 static int putchars_port(tr7_scheme_t tsc, port *pt, const char *s, int len)
 {
-   if (pt->kind & port_file)
+   if (pt->flags & port_file)
       return len == (int)fwrite(s, 1, len, pt->rep.stdio.file);
 
    size_t size = (size_t)(pt->rep.inmem.end - pt->rep.inmem.curr);
    if (size < (size_t)len) {
-      if (!(pt->kind & port_scratch))
+      if (!(pt->flags & port_scratch))
          return 0;
       size = (size_t)(len + ((pt->rep.inmem.curr - pt->rep.inmem.start) << 1));
       if (!port_rep_realloc_scratch_size(tsc, pt, size))
@@ -3966,7 +3969,7 @@ mark_cell:
       goto mark_next;
 
    case TR7_HEAD_KIND_PORT:
-      if (portof(c)->kind & (port_string | port_bytevector))
+      if (portof(c)->flags & (port_string | port_bytevector))
          mark(tsc, portof(c)->rep.inmem.item);
       /*@fallthrough@*/
 
@@ -4503,7 +4506,7 @@ static int skip_directive_port(tr7_scheme_t tsc, port *pt)
       c = inchar_port(tsc, pt);
 #if SHOW_ERROR_LINE
    if (c == '\n')
-      pt->curr_line++;
+      pt->line++;
 #endif
 
    return c == EOF;
@@ -4537,7 +4540,7 @@ static int skip_block_comment_port(tr7_scheme_t tsc, port *pt)
       default:
 #if SHOW_ERROR_LINE
          if (c == '\n')
-            pt->curr_line++;
+            pt->line++;
 #endif
          state = 0;
          break;
@@ -4583,7 +4586,7 @@ static int read_token(tr7_scheme_t tsc, port *pt)
          return TOK_EOF;
       case '\n':
 #if SHOW_ERROR_LINE
-         pt->curr_line++;
+         pt->line++;
          /*@fallthrough@*/
 #endif
       case '\r':
@@ -4595,7 +4598,7 @@ static int read_token(tr7_scheme_t tsc, port *pt)
             if (c == EOF)
                return TOK_EOF;
 #if SHOW_ERROR_LINE
-         pt->curr_line++;
+         pt->line++;
 #endif
          break;
       case '(':
@@ -6517,8 +6520,8 @@ static tr7_t mk_error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
    /* make sure error is not in REPL */
    if (TR7_IS_PORT(tsc->loadport)) {
       port *pt = portof(tsc->loadport);
-      int ln = pt->curr_line;
-      const char *fname = pt->kind & port_file ? pt->rep.stdio.filename : NULL;
+      int ln = pt->line;
+      const char *fname = pt->flags & port_file ? pt->rep.stdio.filename : NULL;
 
       if (fname) {
          snprintf(sbuf, STRBUFFSIZE, "(%s : %i) %s", fname, ln, s);
@@ -10488,7 +10491,7 @@ static int opexe_input(tr7_scheme_t tsc, enum operation_code op)
       if (TR7_IS_PAIR(tsc->args))
          port = TR7_CAR(tsc->args);
       /* TODO: understand what is done here. contract? */
-      c = portof(port)->kind & port_string;
+      c = portof(port)->flags & port_string;
       return s_retbool(tsc, c);
 
    case OP_READ:
