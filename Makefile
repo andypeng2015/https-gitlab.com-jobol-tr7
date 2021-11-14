@@ -8,7 +8,7 @@ LIBSTA = libtr7.a
 LIBSO = libtr7.so.$(MAJOR)
 TR7I = tr7i
 
-ALL = $(LIBSTA) $(LIBSO) $(TR7I)
+ALL = $(LIBSTA) $(LIBSO) $(TR7I) tags
 
 all: $(ALL)
 
@@ -42,8 +42,8 @@ clean:
 	$(RM) *.o $(ALL)
 
 
-tags: TAGS
-	ctags -R .
+tags: tr7.h tr7.c tr7i.c
+	ctags $^
 
 TAGS: tr7.h tr7.c tr7i.c
 	etags $^
