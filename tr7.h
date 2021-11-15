@@ -407,7 +407,14 @@ typedef tr7_pair_t tr7_t;
 * Defining tr7_pair_t
 * -------------------
 *
-* Macros for manipulating pairs, tr7_t value wraps a pointer to a pair
+* A pair is a simple structure having 2 fields: car and cdr.
+*/
+struct tr7_pair {
+   tr7_t cdr;  /* the CDR, in first for speeding list-length */
+   tr7_t car;  /* the CAR, in second */
+};
+/*
+* Macros for manipulating pairs, tr7_t value wraps a pointer to a pair.
 *
 * TR7_IS_PAIR(t): returns a boolean true if the tr7 value t points a pair
 * TR7_TO_PAIR(t): returns the tr_pair_t (pointer to pair) of the tr7 value t
@@ -420,25 +427,29 @@ typedef tr7_pair_t tr7_t;
 #define TR7_AS_PAIR(t)    ((tr7_pair_t)TR7_AS_PTR(t,TR7_KIND_PAIR))
 #define TR7_FROM_PAIR(p)  TR7_FROM_PTR(p,TR7_KIND_PAIR)
 /*
-**************************************************************************
+* Level 1 helper macros for accessing pairs.
 *
-* Definition of pairs and helpers
+* !WARNING! This macros are not checking type of the tr7_t value.
+*
+* TR7_PAIR_CAR(p): returns the tr7_t car of the tr7_pair_t p
+* TR7_PAIR_CDR(p): returns the tr7_t cdr of the tr7_pair_t p
+* TR7_CAR(t): returns the tr7_t car of the tr7_t t
+* TR7_CDR(t): returns the tr7_t cdr of the tr7_t t
 */
-struct tr7_pair {
-   tr7_t cdr;
-   tr7_t car;
-};
 #define TR7_PAIR_CAR(p)  (p)->car
 #define TR7_PAIR_CDR(p)  (p)->cdr
-
 #define TR7_CAR(t)       TR7_PAIR_CAR(TR7_TO_PAIR(t))
 #define TR7_CDR(t)       TR7_PAIR_CDR(TR7_TO_PAIR(t))
-
+/*
+* Level 2 helpers
+*/
 #define TR7_CAAR(t)      TR7_CAR(TR7_CAR(t))
 #define TR7_CADR(t)      TR7_CAR(TR7_CDR(t))
 #define TR7_CDAR(t)      TR7_CDR(TR7_CAR(t))
 #define TR7_CDDR(t)      TR7_CDR(TR7_CDR(t))
-
+/*
+* Level 3 helpers
+*/
 #define TR7_CAAAR(t)     TR7_CAR(TR7_CAAR(t))
 #define TR7_CAADR(t)     TR7_CAR(TR7_CADR(t))
 #define TR7_CADAR(t)     TR7_CAR(TR7_CDAR(t))
@@ -447,7 +458,9 @@ struct tr7_pair {
 #define TR7_CDADR(t)     TR7_CDR(TR7_CADR(t))
 #define TR7_CDDAR(t)     TR7_CDR(TR7_CDAR(t))
 #define TR7_CDDDR(t)     TR7_CDR(TR7_CDDR(t))
-
+/*
+* Level 4 helpers
+*/
 #define TR7_CAAAAR(t)    TR7_CAR(TR7_CAAAR(t))
 #define TR7_CAAADR(t)    TR7_CAR(TR7_CAADR(t))
 #define TR7_CAADAR(t)    TR7_CAR(TR7_CADAR(t))
@@ -466,6 +479,8 @@ struct tr7_pair {
 #define TR7_CDDDDR(t)    TR7_CDR(TR7_CDDDR(t))
 /*
 *****************************************************************************
+* Defining tr7_cell_t
+* -------------------
 *
 * Macros for manipulating cells, tr7_t value wraps a pointer to a cell
 *

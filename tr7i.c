@@ -13,23 +13,12 @@
 #else
 #  include <unistd.h>
 #endif
-/*
-* get tr7.h
-*/
 #include "tr7.h"
-/* ========== Main ========== */
-
-#ifndef STANDALONE              /* If used as standalone interpreter */
-#define STANDALONE 1
-#endif
-
-#if STANDALONE
 
 #define INITVAR        "TR7INIT"
 #ifndef INITFILE
 #define INITFILE       "tr7-init.scm"
 #endif
-
 #define BANNER         "Tiny R7RS interpreter TR7 0.01\n"
 
 #if defined(__APPLE__) && !defined (OSX)
@@ -100,4 +89,9 @@ int main(int argc, char **argv)
    return retcode;
 }
 
-#endif
+/*
+Local variables:
+c-file-style: "k&r"
+End:
+vim: noai ts=3 sw=3 expandtab
+*/
