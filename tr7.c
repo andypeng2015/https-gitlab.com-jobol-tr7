@@ -5210,23 +5210,22 @@ static void print_item(tr7_scheme_t tsc, port *pt, int pflags, tr7_t item, tr7_t
          break;
 
       /* operator */
-      case TR7_TAG_VSP(TR7_VSP_OPERATOR):
+      case TR7_TAG_VSP(TR7_VSP_OPCODE):
          putstr_port(tsc, pt, "#<");
-         putstr_port(tsc, pt, opername(item));
-         putstr_port(tsc, pt, " PROCEDURE ");
-         print_int(tsc, pt, 10, TR7_TO_OPER(item));
+         if (TR7_IS_OPER(item)) {
+            /* operator */
+            putstr_port(tsc, pt, opername(item));
+            putstr_port(tsc, pt, " PROCEDURE ");
+            print_int(tsc, pt, 10, TR7_TO_OPER(item));
+         }
+         else {
+            /* syntax */
+            putstr_port(tsc, pt, syntaxname(item));
+            putstr_port(tsc, pt, " SYNTAX ");
+            print_int(tsc, pt, 10, TR7_TO_SYNTAX(item));
+         }
          putstr_port(tsc, pt, ">");
          return;
-
-      /* syntax */
-      case TR7_TAG_VSP(TR7_VSP_SYNTAX):
-         putstr_port(tsc, pt, "#<");
-         putstr_port(tsc, pt, syntaxname(item));
-         putstr_port(tsc, pt, " SYNTAX ");
-         print_int(tsc, pt, 10, TR7_TO_SYNTAX(item));
-         putstr_port(tsc, pt, ">");
-         return;
-
 
       /* character */
       case TR7_TAG_VSP(TR7_VSP_CHARACTER):

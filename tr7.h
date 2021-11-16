@@ -272,32 +272,30 @@ typedef tr7_pair_t tr7_t;
 * Defining specials
 * -----------------
 *
-* The kind "special" (TR7_KIND_SPECIAL) is subdivided in 8 sub kinds
+* The kind "special" (TR7_KIND_SPECIAL) is subdivided in 4 sub kinds
 * called "very special cases" and noted kind of VSP.
 *
 * VSP are used to encode booleans, eof, oper and chars
 *
-* The 8 VSP are defined by taking the 3 least significant bits of the
+* The 4 VSP are defined by taking the 2 least significant bits of the
 * value of specials.
 *
 * The idea is to implement the following schema:
 *
-*                   <- 26 or 58 bits ->  5   4   3   2   1   0
-*                  +---+---+ - - - - - +---+---+---+---+---+---+
-*  constants       |   |   |           | 0 | 0 | 0 |  SPECIAL  |
-*                  +---+---+ - - - - - +---+---+---+---+---+---+
-*  operators       |   |   |           | 0 | 0 | 1 |  SPECIAL  |
-*                  +---+---+ - - - - - +---+---+---+---+---+---+
-*  syntaxes        |   |   |           | 0 | 1 | 0 |  SPECIAL  |
-*                  +---+---+ - - - - - +---+---+---+---+---+---+
-*  characters      |   |   |           | 0 | 1 | 1 |  SPECIAL  |
-*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*                   <- 27 or 59 bits ->  4   3   2   1   0
+*                  +---+---+ - - - - - +---+---+---+---+---+
+*  constants       |   |   |           | 0 | 0 |  SPECIAL  |
+*                  +---+---+ - - - - - +---+---+---+---+---+
+*  characters      |   |   |           | 0 | 1 |  SPECIAL  |
+*                  +---+---+ - - - - - +---+---+---+---+---+
+*  opcodes         |   |   |           | 1 | 0 |  SPECIAL  |
+*                  +---+---+ - - - - - +---+---+---+---+---+
 *
-* To improve computing, the 6 lower bits of tr7_t items are treated
+* To improve computing, the 5 lower bits of tr7_t items are treated
 * altogether.
 */
-#define TR7_WIDTH_VSP     (3 + TR7_WIDTH_KIND)
-#define TR7_MASK_VSP      (070 | TR7_MASK_KIND)
+#define TR7_WIDTH_VSP     (2 + TR7_WIDTH_KIND)
+#define TR7_MASK_VSP      (030 | TR7_MASK_KIND)
 /*
 * Macros for manipulating very specials are:
 *
@@ -319,12 +317,8 @@ typedef tr7_pair_t tr7_t;
 */
 #define TR7_VSP_PREDEF       0    /* predefined constants */
 #define TR7_VSP_CHARACTER    1    /* character */
-#define TR7_VSP_OPERATOR     2    /* predefined operators */
-#define TR7_VSP_SYNTAX       3    /* predefined syntaxes */
-#define TR7_VSP_SPARE1       4    /* spare */
-#define TR7_VSP_SPARE2       5    /* spare */
-#define TR7_VSP_SPARE3       6    /* spare */
-#define TR7_VSP_SPARE4       7    /* spare */
+#define TR7_VSP_OPCODE       2    /* predefined opcodes */
+#define TR7_VSP_SPARE        3    /* spare */
 /*
 * The VSP kind VSP_PREDEF
 * -----------------------
@@ -373,8 +367,54 @@ typedef tr7_pair_t tr7_t;
 #define TR7_TO_CHAR(t)    (tr7_char_t)TR7_VSP_UVALUE(t)
 #define TR7_FROM_CHAR(c)  TR7_MAKE_VSP(TR7_VSP_CHARACTER,c)
 /*
-* The VSP kind VSP_OPERATOR
-* -------------------------
+* The VSP kind VSP_OPCODE
+* -----------------------
+*
+* It is used to encode internal operations and syntaxes.
+*
+* It uses the least significant bit of the remaining
+* value to dstinguish between operator and syntax.
+*
+* The idea is to implement the following schema:
+*
+*                   <- 26 or 58 bits ->  5   4   3   2   1   0
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  operators       |   |   |           | 0 | OPCOD |  SPECIAL  |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  syntaxes        |   |   |           | 1 | OPCOD |  SPECIAL  |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
+*
+* The wrapped value is unsigned.
+*
+* To improve computing, the 6 lower bits of tr7_t items are treated
+* altogether.
+*/
+#define TR7_WIDTH_OPCODE  (1 + TR7_WIDTH_VSP)
+#define TR7_MASK_OPCODE   (040 | TR7_MASK_VSP)
+/*
+* Macros for manipulating very special opcodes are:
+*
+* TR7_TAG_OPCODE(k): returns the VSP tag of the for the VSP kind k
+* TR7_OPCODE(t): returns the VSP tag of a tr7_t t
+* TR7_IS_OPCODE(k,t): returns true if the tr7_t t is an opcode of kind k
+* TR7_OPCODE(t): returns the signed value of a special opcode tr7_t t
+* TR7_OPCODE(t): returns the unsigned value of a special opcode tr7_t t
+* TR7_MAKE_OPCODE(k,v): returns a special tr7_t of kind k and value v
+*/
+#define TR7_TAG_OPCODE(k)    (((k) << TR7_WIDTH_VSP) | TR7_TAG_VSP(TR7_VSP_OPCODE))
+#define TR7_OPCODE_TAG(t)    (TR72I(t) & TR7_MASK_OPCODE)
+#define TR7_IS_OPCODE(k,t)   (TR7_OPCODE_TAG(t) == TR7_TAG_OPCODE(k))
+#define TR7_OPCODE_VALUE(t)  (TR72I(t) >> TR7_WIDTH_OPCODE)
+#define TR7_OPCODE_UVALUE(t) (TR72U(t) >> TR7_WIDTH_OPCODE)
+#define TR7_MAKE_OPCODE(k,v) I2TR7(((intptr_t)(v) << TR7_WIDTH_OPCODE) | (intptr_t)TR7_TAG_OPCODE(k))
+/*
+* Subtypes of opcodes:
+*/
+#define TR7_OPCODE_OPERATOR  0   /* for operators */
+#define TR7_OPCODE_SYNTAX    1   /* for syntaxes */
+/*
+* The sub-OPCODE, VSP_OPERATOR
+* ----------------------------
 *
 * It is used to encode operators. The wrapped value is unsigned.
 *
@@ -384,12 +424,12 @@ typedef tr7_pair_t tr7_t;
 * TR7_TO_OPER(t): returns the unsigned operator wrapped by tr7_t t
 * TR7_FROM_OPER(o): returns a tr7_t wrapping the operator o
 */
-#define TR7_IS_OPER(t)    TR7_IS_VSP(TR7_VSP_OPERATOR,t)
-#define TR7_TO_OPER(t)    ((unsigned)TR7_VSP_UVALUE(t))
-#define TR7_FROM_OPER(o)  TR7_MAKE_VSP(TR7_VSP_OPERATOR,o)
+#define TR7_IS_OPER(t)    TR7_IS_OPCODE(TR7_OPCODE_OPERATOR,t)
+#define TR7_TO_OPER(t)    ((unsigned)TR7_OPCODE_UVALUE(t))
+#define TR7_FROM_OPER(o)  TR7_MAKE_OPCODE(TR7_OPCODE_OPERATOR,o)
 /*
-* The VSP kind VSP_SYNTAX
-* -----------------------
+* The sub-OPCODE, VSP_SYNTAX
+* --------------------------
 *
 * It is used to encode syntaxes. The wrapped value is unsigned.
 *
@@ -399,9 +439,9 @@ typedef tr7_pair_t tr7_t;
 * TR7_TO_SYNTAX(t): returns the unsigned syntax wrapped by tr7_t t
 * TR7_FROM_SYNTAX(s): returns a tr7_t wrapping the syntax s
 */
-#define TR7_IS_SYNTAX(t)    TR7_IS_VSP(TR7_VSP_SYNTAX,t)
-#define TR7_TO_SYNTAX(t)    ((unsigned)TR7_VSP_UVALUE(t))
-#define TR7_FROM_SYNTAX(s)  TR7_MAKE_VSP(TR7_VSP_SYNTAX,s)
+#define TR7_IS_SYNTAX(t)    TR7_IS_OPCODE(TR7_OPCODE_SYNTAX,t)
+#define TR7_TO_SYNTAX(t)    ((unsigned)TR7_OPCODE_UVALUE(t))
+#define TR7_FROM_SYNTAX(s)  TR7_MAKE_OPCODE(TR7_OPCODE_SYNTAX,s)
 /*
 *****************************************************************************
 * Defining tr7_pair_t
@@ -482,53 +522,38 @@ struct tr7_pair {
 * Defining tr7_cell_t
 * -------------------
 *
+* Any cell starts with a head that fits an intptr_t to be compatible
+* in size and alignement with pointers being in the same heap.
+*/
+typedef intptr_t tr7_head_t;
+/*
+* Cell could have been a pointer to a tr7_head_t, it would be enought.
+* Though defining it with the union is safer and allows more cleaner
+* code.
+*/
+union tr7_cell {
+   tr7_head_t head;  /* common case, standard head of a cell */
+   tr7_cell_t link;  /* used by memory manager to link free cells */
+   tr7_t      ____; /* not used, here to ensure coherence of union */
+};
+/*
 * Macros for manipulating cells, tr7_t value wraps a pointer to a cell
 *
 * TR7_IS_CELL(t): returns a boolean true if the tr7 value t points a cell
 * TR7_TO_CELL(t): returns the tr_cell_t (pointer to cell) of the tr7 value t
 * TR7_AS_PAIR(t): returns the tr7_cell_t of the tr7 value t if of the kind
 *                 cell, or otherwise, if t isn't a cell, returns NULL
-* TR7_FROM_CELL(p): returns the tr7_t value for the pointer p
+* TR7_FROM_CELL(p): returns the tr7_t value for the tr7_cell_t c
 */
 #define TR7_IS_CELL(t)    TR7_IS_PTR_KIND(t,TR7_KIND_CELL)
 #define TR7_TO_CELL(t)    ((tr7_cell_t)TR7_TO_PTR(t,TR7_KIND_CELL))
 #define TR7_AS_CELL(t)    ((tr7_cell_t)TR7_AS_PTR(t,TR7_KIND_CELL))
-#define TR7_FROM_CELL(p)  TR7_FROM_PTR(p,TR7_KIND_CELL)
+#define TR7_FROM_CELL(c)  TR7_FROM_PTR(c,TR7_KIND_CELL)
 /*
 **************************************************************************
-*
-* Definition of head of cell
-*
-* Any cell starts with a head that fits an intptr_t to be compaible
-* in size and alignement with pointers being in the same heap.
 *
 * The 10 least significant bits are used to hold flags. The remaining
 * bits can be used to store any value.
-*/
-typedef intptr_t tr7_head_t;
-
-/*
-**************************************************************************
-*
-* Definition of cells. Cells are used in the head. Heap contains values:
-* the cells that can have many types. The more important cases are:
-*
-*   - head: identify the content
-*   - link: used for memory management
-*/
-union tr7_cell {
-
-   /* most common case */
-   tr7_head_t head;
-
-   /* for links */
-   tr7_cell_t link;
-
-   /* for item */
-   tr7_t item;
-};
-
-/*
 **************************************************************************
 *
 *
