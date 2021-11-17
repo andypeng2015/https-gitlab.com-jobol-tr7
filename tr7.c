@@ -318,26 +318,18 @@ struct port {
 *
 * A memory segment holds a fixed count of cells, the list of free
 * cells it has and 2 binary flags per cell.
-*
-* The first group of consecutive free cells is pointed by 'firstfree'
-* and its count is 'nsuccfrees'.
-* The other groups of successives free cells are linked together.
-* The head of the list is given by 'nextfrees'.
 */
-typedef struct freecells freecells_t;
 typedef struct memseg memseg_t;
 struct memseg {
    unsigned       count;      /* count of cells in the segment */
-   unsigned       nsuccfrees; /* count of successive free cells in head chunk */
-   tr7_cell_t     firstfree;  /* head of free cells in head chunk */
-   freecells_t   *nextfrees;  /* next chunk of free cells */
-   uint32_t      *final;      /* bit array of finalize flag */
-   uint32_t      *marked;     /* bit array for marking cells */
+   uint32_t      *final;      /* bit array of finalize flags */
+   uint32_t      *marked;     /* bit array for marked flags */
    union tr7_cell cells[];    /* cells of the memory segment */
 };
 /*
 * The list of successives free cells.
 */
+typedef struct freecells freecells_t;
 struct freecells {
    tr7_uint_t     count;      /* count of successive free cells */
    freecells_t   *next;       /* link to next item of the list */
@@ -366,9 +358,14 @@ struct tr7_scheme {
 /* hot items */
    tr7_t oblist;             /* tr7_t to symbol table */
 
-   int segment_count;
-   memseg_t *segments[ITEM_NSEGMENT];
-   size_t free_cells;        /* # of free items */
+   /* memory manager */
+   memseg_t     *memsegs[ITEM_NSEGMENT];
+   unsigned      nmemseg;    /* count of allocatedd memory segments */
+   unsigned      nsuccfrees; /* count of successive free cells in head chunk */
+   tr7_cell_t    firstfree;  /* head of free cells in head chunk */
+   size_t        free_cells; /* # of free items */
+   freecells_t  *freeshead;  /* head of list of free cells */
+   freecells_t  *freestail;  /* tail of list of free cells */
 
    unsigned gc_verbose: 1;   /* if gc_verbose is not zero, print gc status */
    unsigned no_memory: 1;    /* Whether mem. alloc. has failed */
@@ -3556,12 +3553,41 @@ static void init_stdports(tr7_scheme_t tsc)
 *
 */
 
+#define FREECELL_MIN_SUCC 2
+/* queue in free list count cells starting at head */
+static void freecells_queue(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
+{
+   if (count >= FREECELL_MIN_SUCC) {
+      freecells_t *fc = (freecells_t*)head;
+      fc->count = count;
+      fc->next = 0;
+      if (tsc->freestail)
+         tsc->freestail->next = fc;
+      else
+         tsc->freeshead = fc;
+      tsc->freestail = fc;
+   }
+}
+
+/* queue in free list count cells starting at head */
+static void freecells_dequeue(tr7_scheme_t tsc)
+{
+   freecells_t *fc = tsc->freeshead;
+   if (!fc)
+      tsc->nsuccfrees = 0;
+   else {
+      tsc->nsuccfrees = fc->count;
+      tsc->firstfree = (tr7_cell_t)fc;
+      tsc->freeshead = fc = fc->next;
+      if (!fc)
+         tsc->freestail = fc;
+   }
+}
+
 /* allocates a memseg of count items */
-static memseg_t *alloc_memseg(tr7_scheme_t tsc, unsigned count)
+static memseg_t *memseg_alloc(tr7_scheme_t tsc, unsigned count)
 {
    memseg_t *ms;
-   tr7_cell_t last;
-   tr7_cell_t p;
    size_t size;
    size_t nru32;
 
@@ -3578,95 +3604,97 @@ static memseg_t *alloc_memseg(tr7_scheme_t tsc, unsigned count)
 
    /* init bit fields */
    ms->count = count;
-   ms->firstfree = p = &ms->cells[0];
-   last = &p[count];
-   ms->marked = (uint32_t *)last--;
+   ms->marked = (uint32_t *)(&ms->cells[count]);
    ms->final = &ms->marked[nru32];
    memset(ms->final, 0, nru32 << 2);
-
-   /* init entries */
-   ms->nsuccfrees = count;
-   ms->nextfrees = NULL;
 
    /* end */
    return ms;
 }
 
 /* allocate 'n' new segments */
-static int alloc_cellseg(tr7_scheme_t tsc, int n)
+static int memseg_multi_alloc(tr7_scheme_t tsc, unsigned n)
 {
-   long i;
-   int k;
+   unsigned i, k;
    memseg_t *ms;
 
    for (k = 0; k < n; k++) {
-      if (tsc->segment_count >= ITEM_NSEGMENT)
+      if (tsc->nmemseg >= ITEM_NSEGMENT)
          return k;
-      ms = alloc_memseg(tsc, ITEM_SEGSIZE);
+      ms = memseg_alloc(tsc, ITEM_SEGSIZE);
       if (ms == 0)
          return k;
 
       /* keep segments sorted */
-      i = tsc->segment_count++;
-      while (i > 0 && tsc->segments[i - 1] > ms) {
-         tsc->segments[i] = tsc->segments[i - 1];
+      i = tsc->nmemseg++;
+      while (i > 0 && tsc->memsegs[i - 1] > ms) {
+         tsc->memsegs[i] = tsc->memsegs[i - 1];
          i = i - 1;
       }
-      tsc->segments[i] = ms;
+      tsc->memsegs[i] = ms;
+
       tsc->free_cells += ms->count;
+      freecells_queue(tsc, ms->cells, ms->count);
    }
    return n;
+}
+
+static memseg_t *search_memseg(tr7_scheme_t tsc, tr7_cell_t c)
+{
+   memseg_t *ms;
+   int low, up, iseg;
+
+   low = 0;
+   up = tsc->nmemseg;
+   while (low < up) {
+      iseg = (low + up) >> 1;
+      ms = tsc->memsegs[iseg];
+      if (ms->cells > c)
+         up = iseg;
+      else if (c >= &ms->cells[ms->count])
+         low = iseg + 1;
+      else
+         return ms;
+   }
+   return 0;
 }
 
 static tr7_cell_t find_consecutive_cells(tr7_scheme_t tsc, unsigned n, int final)
 {
    memseg_t *ms;
-   tr7_cell_t x;
-   freecells_t **pfc, *fc, *rfc;
-   unsigned c;
+   tr7_cell_t res;
+   freecells_t **pfc, *fc;
+   unsigned rnf; /* remaining number of successive free cells */
    unsigned i;
 
-   i = tsc->segment_count;
-   while (i > 0) {
-      ms = tsc->segments[--i];
-      if (ms->nsuccfrees >= n) {
-         x = ms->firstfree;
-         c = ms->nsuccfrees - n;
-      }
-      else {
-         pfc = &ms->nextfrees;
-         while ((fc = *pfc) != NULL && fc->count < n)
-            pfc = &fc->next;
-         if (fc == NULL)
-            continue;
-         c = (unsigned)fc->count - n;
-         rfc = (freecells_t*)ms->firstfree;
-         rfc->count = ms->nsuccfrees;
-         rfc->next = fc->next;
-         *pfc = rfc;
-         x = (tr7_cell_t)fc;
-      }
-      if (c > 1) /* NO_SINGLE_FREE_CELL */
-         ms->firstfree = &x[n];
-      else {
-         fc = ms->nextfrees;
-         ms->firstfree = (tr7_cell_t)fc;
-         if (ms->firstfree == NULL)
-            c = 0;
-         else {
-            ms->nextfrees = fc->next;
-            c = fc->count;
-         }
-      }
-      ms->nsuccfrees = c;
-      tsc->free_cells -= n;
-      if (final) {
-         i = (unsigned) (x - ms->cells);
-         ms->final[i >> 5] |= ((uint32_t) 1) << (i & 31);
-      }
-      return x;
+   if (tsc->nsuccfrees >= n) {
+      res = tsc->firstfree;
+      rnf = tsc->nsuccfrees - n;
    }
-   return NULL;
+   else {
+      pfc = &tsc->freeshead;
+      while ((fc = *pfc) && fc->count < n)
+         pfc = &fc->next;
+      if (!fc)
+         return 0;
+      freecells_queue(tsc, tsc->firstfree, tsc->nsuccfrees);
+      rnf = (unsigned)fc->count - n;
+      *pfc = fc->next;
+      res = (tr7_cell_t)fc;
+   }
+   if (rnf < FREECELL_MIN_SUCC)
+      freecells_dequeue(tsc);
+   else {
+      tsc->nsuccfrees = rnf;
+      tsc->firstfree = &res[n];
+   }
+   tsc->free_cells -= n;
+   if (final) {
+      ms = search_memseg(tsc, res);
+      i = (unsigned) (res - ms->cells);
+      ms->final[i >> 5] |= ((uint32_t) 1) << (i & 31);
+   }
+   return res;
 }
 
 /*
@@ -3701,7 +3729,7 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
       return x;
 
    /* If there still aren't, try getting more heap */
-   if (!alloc_cellseg(tsc, 1)) {
+   if (!memseg_multi_alloc(tsc, 1)) {
       tsc->no_memory = 1;
       return NULL;
    }
@@ -3725,49 +3753,33 @@ static tr7_pair_t get_pair(tr7_scheme_t tsc)
 #define NCELL_OF_PAIR         NCELL_OF_TYPE(struct tr7_pair)
 static tr7_pair_t find_one_pair(tr7_scheme_t tsc)
 {
-   memseg_t *ms;
-   tr7_cell_t x;
-   freecells_t **pfc, *fc, *rfc;
-   unsigned c;
-   unsigned i;
+   tr7_cell_t res;
+   freecells_t **pfc, *fc;
+   unsigned rnf; /* remaining number of successive free cells */
 
-   i = tsc->segment_count;
-   while (i > 0) {
-      ms = tsc->segments[--i];
-      if (ms->nsuccfrees >= NCELL_OF_PAIR) {
-         x = ms->firstfree;
-         c = ms->nsuccfrees - NCELL_OF_PAIR;
-      }
-      else {
-         pfc = &ms->nextfrees;
-         while ((fc = *pfc) != NULL && fc->count < NCELL_OF_PAIR)
-            pfc = &fc->next;
-         if (fc == NULL)
-            continue;
-         c = (unsigned)fc->count - NCELL_OF_PAIR;
-         rfc = (freecells_t*)ms->firstfree;
-         rfc->count = ms->nsuccfrees;
-         rfc->next = fc->next;
-         *pfc = rfc;
-         x = (tr7_cell_t)fc;
-      }
-      if (c > 1) /* NO_SINGLE_FREE_CELL */
-         ms->firstfree = &x[NCELL_OF_PAIR];
-      else {
-         fc = ms->nextfrees;
-         ms->firstfree = (tr7_cell_t)fc;
-         if (ms->firstfree == NULL)
-            c = 0;
-         else {
-            ms->nextfrees = fc->next;
-            c = fc->count;
-         }
-      }
-      ms->nsuccfrees = c;
-      tsc->free_cells -= NCELL_OF_PAIR;
-      return (tr7_pair_t)x;
+   if (tsc->nsuccfrees >= NCELL_OF_PAIR) {
+      res = tsc->firstfree;
+      rnf = tsc->nsuccfrees - NCELL_OF_PAIR;
    }
-   return NULL;
+   else {
+      pfc = &tsc->freeshead;
+      while ((fc = *pfc) && fc->count < NCELL_OF_PAIR)
+         pfc = &fc->next;
+      if (!fc)
+         return 0;
+      freecells_queue(tsc, tsc->firstfree, tsc->nsuccfrees);
+      rnf = (unsigned)fc->count - NCELL_OF_PAIR;
+      *pfc = fc->next;
+      res = (tr7_cell_t)fc;
+   }
+   if (rnf < FREECELL_MIN_SUCC)
+      freecells_dequeue(tsc);
+   else {
+      tsc->nsuccfrees = rnf;
+      tsc->firstfree = &res[NCELL_OF_PAIR];
+   }
+   tsc->free_cells -= NCELL_OF_PAIR;
+   return (tr7_pair_t)res;
 }
 
 /* optimized version of get_cells dedicated to single pair */
@@ -3799,7 +3811,7 @@ static tr7_pair_t get_pair(tr7_scheme_t tsc)
    }
 
    /* If there still aren't, try getting more heap */
-   if (!alloc_cellseg(tsc, 1)) {
+   if (!memseg_multi_alloc(tsc, 1)) {
       tsc->no_memory = 1;
       return NULL;
    }
@@ -3897,10 +3909,10 @@ static int setmarked(tr7_scheme_t tsc, tr7_cell_t c, int count)
    int i, n;
 
    low = 0;
-   up = tsc->segment_count;
+   up = tsc->nmemseg;
    while (low < up) {
       iseg = (low + up) >> 1;
-      ms = tsc->segments[iseg];
+      ms = tsc->memsegs[iseg];
       if (ms->cells > c)
          up = iseg;
       else if (c >= &ms->cells[ms->count])
@@ -4115,7 +4127,7 @@ mark_next:                    /* up.  Undo the link switching from steps E4 and 
 static void gc(tr7_scheme_t tsc)
 {
    memseg_t *ms;
-   freecells_t **pfc, *cfc;
+   freecells_t **pfc, *cfc, *lfc;
    tr7_cell_t c;
    unsigned i, j, ji, n, nfc;
    uint32_t wm, jm, wf;
@@ -4126,9 +4138,9 @@ static void gc(tr7_scheme_t tsc)
       log_str(tsc, "gc...");
 
    /* remove markers */
-   i = tsc->segment_count;
+   i = tsc->nmemseg;
    while (i > 0) {
-      ms = tsc->segments[--i];
+      ms = tsc->memsegs[--i];
       nru32 = (ms->count + 31) >> 5;    /* ((count + 31) / 32) */
       memset(ms->marked, 0, nru32 << 2);        /* nothing marked */
    }
@@ -4170,21 +4182,22 @@ static void gc(tr7_scheme_t tsc)
    /* free-list is kept sorted by address so as to maintain consecutive
       ranges, if possible, for use with vectors. Here we scan the cells
       (which are also kept sorted by address) to build the free-list.  */
-   i = tsc->segment_count;
+   pfc = &tsc->freeshead;
+   lfc = 0;
+   cfc = 0;
+   i = tsc->nmemseg;
    while (i > 0) {
-      ms = tsc->segments[--i];
+      ms = tsc->memsegs[--i];
       c = ms->cells;
-      pfc = &ms->nextfrees;
-      n = nfc = 0;
-      cfc = (freecells_t*)c;
-      for (j = n = ji = 0 ; j < ms->count ; ji++) {
+      for (j = n = nfc = ji = 0 ; j < ms->count ; ji++) {
          wm = ms->marked[ji];
          if (!~wm) {/* fully marked */
-            if (nfc > 1) {
+            if (nfc >= FREECELL_MIN_SUCC) {
                *pfc = cfc;
                cfc->count = nfc;
                n += nfc;
                pfc = &cfc->next;
+               lfc = cfc;
             }
             nfc = 0;
             j += 32;
@@ -4202,11 +4215,12 @@ static void gc(tr7_scheme_t tsc)
             else {
                for (jm = 1 ; jm && j < ms->count ; j++, jm <<= 1, c++) {
                   if (jm & wm) {
-                     if (nfc > 1) {
+                     if (nfc >= FREECELL_MIN_SUCC) {
                         *pfc = cfc;
                         cfc->count = nfc;
                         n += nfc;
                         pfc = &cfc->next;
+                        lfc = cfc;
                      }
                      nfc = 0;
                   }
@@ -4240,24 +4254,18 @@ static void gc(tr7_scheme_t tsc)
             ms->final[ji] = wf;
          }
       }
-      if (nfc > 1) {
+      if (nfc >= FREECELL_MIN_SUCC) {
          *pfc = cfc;
          cfc->count = nfc;
          n += nfc;
          pfc = &cfc->next;
-      }
-      *pfc = NULL;
-      if ((cfc = ms->nextfrees) != NULL) {
-         ms->nsuccfrees = (unsigned)cfc->count;
-         ms->nextfrees = cfc->next;
-         ms->firstfree = (tr7_cell_t)cfc;
-      }
-      else {
-         ms->nsuccfrees = 0;
-         ms->firstfree = NULL;
+         lfc = cfc;
       }
       tsc->free_cells += n;
    }
+   *pfc = NULL;
+   tsc->freestail = lfc;
+   freecells_dequeue(tsc);
 
    if (tsc->gc_verbose) {
 #if 0
@@ -4269,7 +4277,7 @@ static void gc(tr7_scheme_t tsc)
       snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld), %ld free now (%ld/%ld).\n",
                (tsc->free_cells - prev),
                (long) ((sizeof(union tr7_cell)) * (tsc->free_cells - prev)),
-               tsc->free_cells, (long) (tsc->free_cells * (long) sizeof(union tr7_cell)), (long) (tsc->segment_count * (long) sizeof(union tr7_cell) * ITEM_SEGSIZE)
+               tsc->free_cells, (long) (tsc->free_cells * (long) sizeof(union tr7_cell)), (long) (tsc->nmemseg * (long) sizeof(union tr7_cell) * ITEM_SEGSIZE)
           );
 #endif
       log_str(tsc, msg);
@@ -11413,7 +11421,7 @@ static int opexe_4(tr7_scheme_t tsc, enum operation_code op)
    case OP_NEWSEGMENT:         /* new-segment */
       if (!TR7_IS_PAIR(tsc->args) || !tr7_is_number(TR7_CAR(tsc->args)))
          return Error_0(tsc, "new-segment: argument must be a number");
-      alloc_cellseg(tsc, (int) ivalue(TR7_CAR(tsc->args)));
+      memseg_multi_alloc(tsc, (int) ivalue(TR7_CAR(tsc->args)));
       return s_return_true(tsc);
 
    case OP_OBLIST:             /* oblist */
@@ -11869,7 +11877,6 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    /* init sink */
    tsc->malloc = config->malloc;
    tsc->free = config->free;
-   tsc->segment_count = 0;
    tsc->_sink.car = TR7_NIL;
    tsc->_sink.cdr = TR7_NIL;
    tsc->free_cells = 0;
@@ -11907,7 +11914,12 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->datums = TR7_NIL;
    tsc->loadflags = 0;
 
-   if (alloc_cellseg(tsc, NSEGMENT_INITIAL) != NSEGMENT_INITIAL) {
+   tsc->nmemseg = 0;
+   tsc->nsuccfrees = 0;
+   tsc->firstfree = 0;
+   tsc->freeshead = 0;
+   tsc->freestail = 0;
+   if (memseg_multi_alloc(tsc, NSEGMENT_INITIAL) != NSEGMENT_INITIAL) {
       tsc->no_memory = 1;
       return 0;
    }
@@ -11943,7 +11955,7 @@ static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
 
 void scheme_deinit(tr7_scheme_t tsc)
 {
-   int i;
+   unsigned i;
 
    tsc->oblist = TR7_NIL;
    tsc->global_env = TR7_NIL;
@@ -11967,8 +11979,8 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->gc_verbose = 0;
    gc(tsc);
 
-   for (i = 0; i < tsc->segment_count; i++)
-      tsc->free(tsc->segments[i]);
+   for (i = 0; i < tsc->nmemseg; i++)
+      tsc->free(tsc->memsegs[i]);
 }
 
 static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
