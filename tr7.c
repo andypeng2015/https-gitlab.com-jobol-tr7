@@ -335,13 +335,10 @@ struct freecells {
    freecells_t   *next;       /* link to next item of the list */
 };
 /*
-**************************************************************************
-*
-* Definition of
+* Definition of tr7_scheme_t
+* --------------------------
 */
 struct tr7_scheme {
-
-/* We use 4 registers. */
    tr7_t args;               /* register for arguments of function */
    tr7_t envir;              /* stack register for current environment */
    tr7_t oper;               /* temporary operation when returning EXEC */
@@ -354,8 +351,6 @@ struct tr7_scheme {
 #endif
    tr7_t params;             /* head of parameters a-list */
    tr7_t errorid;            /* type id of the error */
-
-/* hot items */
    tr7_t oblist;             /* tr7_t to symbol table */
 
    /* memory manager */
@@ -367,6 +362,7 @@ struct tr7_scheme {
    freecells_t  *freeshead;  /* head of list of free cells */
    freecells_t  *freestail;  /* tail of list of free cells */
 
+   /* flags */
    unsigned gc_verbose: 1;   /* if gc_verbose is not zero, print gc status */
    unsigned no_memory: 1;    /* Whether mem. alloc. has failed */
    unsigned no_recent: 1;    /* set to avoid recent recording */
@@ -375,14 +371,15 @@ struct tr7_scheme {
    unsigned gc_resilience: 1;
 #endif
 
+   /* hot items */
    int recent_count;         /* count of recent pushed */
    tr7_t recents[NRECENTS];  /* the recents recorded */
 
-/* arrays for segments */
-   tr7_malloc_t malloc;
-   tr7_free_t free;
+   /* system memory allocator */
+   tr7_malloc_t  malloc;
+   tr7_free_t    free;
 
-/* return code */
+   /* return code */
    int retcode;
 
    struct tr7_pair _sink;
@@ -392,7 +389,7 @@ struct tr7_scheme {
    tr7_t features;           /* available features */
    tr7_t libraries;          /* available libraries */
 
-/* global pointers to special symbols */
+   /* parameter implementation of standard ports */
 #define IDX_STDIN  0
 #define IDX_STDOUT 1
 #define IDX_STDERR 2
@@ -410,16 +407,16 @@ struct tr7_scheme {
 #define LOADF_INTERACTIVE (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
 
    tr7_t datums;
-   int tok;
    char strbuff[STRBUFFSIZE];
 };
 
 /*
 **************************************************************************
+* SECTION DATA
+* -------------
 *
-* predefined symbols
+* table of predefined symbols
 */
-
 #define STRINGBUF(kind, string) {\
             .head = TR7_MAKE_HEAD(sizeof(string)-1,kind), \
             .value = string }
@@ -443,9 +440,10 @@ static const struct tr7_buffer predefined_symbols[] = {
 #define SYMBOL_IDX(CODE)  SYC_##CODE
 #define SYMBOL_AT(IDX)    TR7_FROM_SYMBOL(&predefined_symbols[IDX])
 #define SYMBOL(CODE)      SYMBOL_AT(SYMBOL_IDX(CODE))
-
 /*
 **************************************************************************
+* SECTION DECLARATION
+* -------------------
 *
 */
 
@@ -3167,7 +3165,7 @@ static port_t *port_rep_from_filename(tr7_scheme_t tsc, const char *fn, int prop
 static port_t *port_rep_from_string(tr7_scheme_t tsc, tr7_t string, char *start, char *end)
 {
    port_t *pt;
-   pt = (port_t *) tsc->malloc(sizeof(port_t));
+   pt = (port_t *)tsc->malloc(sizeof(port_t));
    if (pt)  {
       pt->flags = port_string | port_input;
 #if SHOW_ERROR_LINE
@@ -3183,7 +3181,7 @@ static port_t *port_rep_from_string(tr7_scheme_t tsc, tr7_t string, char *start,
 
 static port_t *port_rep_from_bytevector(tr7_scheme_t tsc, tr7_t bytevec)
 {
-   port_t *pt = (port_t *) tsc->malloc(sizeof(port_t));
+   port_t *pt = (port_t *)tsc->malloc(sizeof(port_t));
    if (pt)  {
       tr7_buffer_t bv = TR7_TO_BYTEVECTOR(bytevec);
       pt->flags = port_bytevector | port_input | port_binary;
@@ -11471,6 +11469,7 @@ static tr7_t solve_datums(tr7_t item, tr7_t datums)
 static int opexe_5(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x;
+   int tok;
    port_t *pt = portof(get_stdport(tsc, IDX_STDIN));
 
    switch (op) {
@@ -11480,9 +11479,9 @@ static int opexe_5(tr7_scheme_t tsc, enum operation_code op)
       /*@fallthrough@*/
 
    case OP_RDSEXPR:
-      tsc->tok = read_token(tsc, pt);
+      tok = read_token(tsc, pt);
 reeval:
-      switch (tsc->tok) {
+      switch (tok) {
       case TOK_EOF:
          return s_return_single(tsc, TR7_EOF);
 
@@ -11496,10 +11495,10 @@ reeval:
 
       case TOK_LPAREN:
 lparen:
-         tsc->tok = read_token(tsc, pt);
-         if (tsc->tok == TOK_RPAREN)
+         tok = read_token(tsc, pt);
+         if (tok == TOK_RPAREN)
             return s_return_nil(tsc);
-         if (tsc->tok == TOK_DOT)
+         if (tok == TOK_DOT)
             return Error_0(tsc, "syntax error: illegal dot expression");
          tsc->loadflags += LOADF_NESTING;
          s_save_nil(tsc, OP_RDLIST);
@@ -11510,12 +11509,12 @@ lparen:
          return s_goto(tsc, OP_RDSEXPR);
 
       case TOK_BQUOTE:
-         tsc->tok = read_token(tsc, pt);
-         if (tsc->tok == TOK_VEC) {
+         tok = read_token(tsc, pt);
+         if (tok == TOK_VEC) {
             s_save_nil(tsc, OP_RDQQUOTEVEC);
             goto lparen;
          }
-         if (tsc->tok == TOK_VEC_U8) {
+         if (tok == TOK_VEC_U8) {
             s_save_nil(tsc, OP_RDQQUOTEVEC_U8);
             goto lparen;
          }
@@ -11558,14 +11557,14 @@ lparen:
 
    case OP_RDLIST:
          tsc->args = tr7_cons(tsc, tsc->value, tsc->args);
-         tsc->tok = read_token(tsc, pt);
-         if (tsc->tok == TOK_EOF)
+         tok = read_token(tsc, pt);
+         if (tok == TOK_EOF)
             return s_return_single(tsc, TR7_EOF);
-         if (tsc->tok == TOK_RPAREN) {
+         if (tok == TOK_RPAREN) {
             tsc->loadflags -= LOADF_NESTING;
             return s_return_single(tsc, tr7_reverse_in_place(tsc->args, TR7_NIL));
          }
-         if (tsc->tok == TOK_DOT) {
+         if (tok == TOK_DOT) {
             s_save(tsc, OP_RDDOT, tsc->args);
             return s_goto(tsc, OP_RDSEXPR);
          }
