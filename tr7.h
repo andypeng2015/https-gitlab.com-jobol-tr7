@@ -898,9 +898,17 @@ struct tr7_vector {
    tr7_head_t head;
    tr7_t items[];
 };
+#define TR7_CELL_IS_VECTOR(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_VECTOR)
+#define TR7_CELL_TO_VECTOR(c)  ((tr7_vector_t)(c))
 #define TR7_IS_VECTOR(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_VECTOR)
 #define TR7_TO_VECTOR(t)       ((tr7_vector_t)TR7_TO_CELL(t))
+#define TR7_AS_VECTOR(t)       (TR7_IS_VECTOR(t) ? TR7_TO_VECTOR(t) : 0)
 #define TR7_FROM_VECTOR(v)     TR7_FROM_CELL(v)
+
+#define TR7_VECTOR_COUNT(v)    TR7_HEAD_UVALUE((v)->head)
+#define TR7_CELL_VECTOR_COUNT(c)    TR7_VECTOR_COUNT(TR7_CELL_TO_VECTOR(c))
+#define TR7_COUNT_VECTOR(t)    TR7_VECTOR_COUNT(TR7_TO_VECTOR(t))
+
 /*
 **************************************************************************
 *
@@ -912,12 +920,29 @@ struct tr7_record {
    tr7_head_t head;
    tr7_t items[];
 };
-#define TR7_RECORD_NUMBERS(r)  TR7_HEAD_UVALUE((r)->head)
 #define TR7_CELL_IS_RECORD(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_RECORD)
 #define TR7_CELL_TO_RECORD(c)  ((tr7_record_t)(c))
 #define TR7_IS_RECORD(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_RECORD)
 #define TR7_TO_RECORD(t)       ((tr7_record_t)TR7_TO_CELL(t))
+#define TR7_AS_RECORD(t)       (TR7_IS_RECORD(t) ? TR7_TO_RECORD(t) : 0)
 #define TR7_FROM_RECORD(r)     TR7_FROM_CELL(r)
+
+#define TR7_RECID_COUNT_WIDTH  8
+#define TR7_RECID_COUNT_MASK   ((1 << TR7_RECID_COUNT_WIDTH) - 1)
+#define TR7_RECID(order,count)  (((tr7_uint_t)(order) << TR7_RECID_COUNT_WIDTH) \
+                                | (tr7_uint_t)(count))
+#define TR7_RECID_COUNT(recid) ((recid) & TR7_RECID_COUNT_MASK)
+#define TR7_RECID_ORDER(recid) ((recid) >> TR7_RECID_COUNT_WIDTH)
+
+#define TR7_RECORD_RECID(r)    TR7_HEAD_UVALUE((r)->head)
+#define TR7_RECORD_COUNT(r)    TR7_RECID_COUNT(TR7_RECORD_RECID(r))
+#define TR7_RECORD_ORDER(r)    TR7_RECID_ORDER(TR7_RECORD_RECID(r))
+#define TR7_RECORD_ITEM(r,i)   (r)->items[i]
+
+#define TR7_CELL_RECORD_RECID(c)    TR7_RECORD_RECID(TR7_CELL_TO_RECORD(c))
+#define TR7_CELL_RECORD_COUNT(c)    TR7_RECORD_COUNT(TR7_CELL_TO_RECORD(c))
+#define TR7_CELL_RECORD_ORDER(c)    TR7_RECORD_INDEX(TR7_CELL_TO_RECORD(c))
+#define TR7_CELL_RECORD_ITEM(c,i)   TR7_RECORD_ITEM(TR7_CELL_TO_RECORD(c),i)
 /*
 **************************************************************************
 *

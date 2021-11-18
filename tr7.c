@@ -172,7 +172,7 @@
 *  ITEM_NSEGMENT              :    10 : Maximum count of segments
 *  ITEM_SEGSIZE               : 15000 : Count of cell per segment
 *  NSEGMENT_INITIAL           :     3 : Initial count of segment
-*  NRECENTS                   :    15 : Count of temporary protected cells
+*  NRECENTS                   :    30 : Count of temporary protected cells
 *  STRBUFFSIZE                :   256 : Size internal buffer
 *  SCRATCH_SIZE               :   256 : Default blcok size for scratch
 */
@@ -190,7 +190,7 @@
 #  define NSEGMENT_INITIAL ITEM_NSEGMENT
 #endif
 #ifndef NRECENTS
-#define NRECENTS 15
+#define NRECENTS 30
 #endif
 #ifndef STRBUFFSIZE
 #define STRBUFFSIZE 256
@@ -327,13 +327,16 @@ struct port {
    int line;              /* current line number */
 #endif
    union {
+      /* regular files */
       struct {
          FILE *file;      /* recorded filename if any */
          char *filename;  /* an utf8 encoded string */
       } stdio;
+
+      /* string/bytearray/scratch */
       struct {
          char *curr;      /* current position if the stream */
-         char *end; /* end of byte stream */
+         char *end;       /* end of byte stream */
          tr7_t item;      /* handle to string/bytearray for gc */
          char *start;     /* start of byte stream */
       } inmem;
@@ -399,7 +402,7 @@ struct tr7_scheme {
 #endif
 
    /* hot items */
-   int recent_count;         /* count of recent pushed */
+   unsigned recent_count;    /* count of recent pushed */
    tr7_t recents[NRECENTS];  /* the recents recorded */
 
    /* system memory allocator */
@@ -476,17 +479,16 @@ static const struct tr7_buffer predefined_symbols[] = {
 */
 
 
+
+
+
+
+
 #define NCELL_OF_SIZE(size)   (((size) + sizeof(union tr7_cell) - 1) / sizeof(union tr7_cell))
 #define NCELL_OF_TYPE(type)   NCELL_OF_SIZE(sizeof(type))
 #define NCELL_OF_PTR(ptr)     NCELL_OF_SIZE(sizeof(*(ptr)))
 
 #define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
-static void *get_cells(tr7_scheme_t tsc, unsigned n, int final);
-static tr7_pair_t get_pair(tr7_scheme_t tsc);
-
-static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last);
-static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last);
-static void gc(tr7_scheme_t tsc);
 
 static void Eval_Cycle(tr7_scheme_t tsc, enum operation_code op);
 
@@ -503,6 +505,648 @@ static void log_item_string(tr7_scheme_t tsc, tr7_t item);
 #define is_as_true(p)       (!TR7_IS_FALSE(p))
 
 #define portof(p)     (TR7_TO_PORT(p)->port)
+
+static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a);
+static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a);
+static void finalize_bytevector(tr7_scheme_t tsc, tr7_cell_t a);
+static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a);
+
+
+
+
+/*
+**************************************************************************
+* SECTION MEMORY
+* --------------
+*
+*/
+#define FREECELL_MIN_SUCC 2
+/* queue in free list count cells starting at head */
+static unsigned freecells_queue(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
+{
+   freecells_t *fc = (freecells_t*)head;
+   if (count < FREECELL_MIN_SUCC)
+      return 0;
+   if (tsc->freestail)
+      tsc->freestail->next = fc;
+   else
+      tsc->freeshead = fc;
+   tsc->freestail = fc;
+   fc->next = 0;
+   return fc->count = count;
+}
+
+/* queue in free list count cells starting at head */
+static void freecells_dequeue(tr7_scheme_t tsc)
+{
+   freecells_t *fc = tsc->freeshead;
+   if (!fc)
+      tsc->nsuccfrees = 0;
+   else {
+      tsc->nsuccfrees = fc->count;
+      tsc->firstfree = (tr7_cell_t)fc;
+      tsc->freeshead = fc = fc->next;
+      if (!fc)
+         tsc->freestail = fc;
+   }
+}
+
+/* ========== garbage collector ========== */
+
+static memseg_t *search_memseg(tr7_scheme_t tsc, tr7_cell_t c)
+{
+   memseg_t *ms;
+   unsigned low, up, iseg;
+
+   low = 0;
+   up = tsc->nmemseg;
+   while (low < up) {
+      iseg = (low + up) >> 1;
+      ms = tsc->memsegs[iseg];
+      if ((void*)ms->cells > (void*)c)
+         up = iseg;
+      else if ((void*)c >= (void*)ms->marked)
+         low = iseg + 1;
+      else
+         return ms;
+   }
+   return 0;
+}
+
+static int setmarked(tr7_scheme_t tsc, tr7_cell_t c, unsigned count)
+{
+   memseg_t *ms;
+   unsigned i, n;
+
+   ms = search_memseg(tsc, c);
+   if (ms) {
+      i = (unsigned) (c - ms->cells);
+      if (ms->marked[i >> 5] & (((uint32_t) 1) << (i & 31)))
+         return 1;
+      n = 32 - (i & 31);
+      if (n >= count)
+         ms->marked[i >> 5] |= ((((uint32_t) 1) << count) - 1) << (i & 31);
+      else {
+         ms->marked[i >> 5] |= ((((uint32_t) 1) << n) - 1) << (i & 31);
+         i += n;
+         count -= n;
+         while(count >= 32) {
+            ms->marked[i >> 5] = -1;
+            i += 32;
+            count -= 32;
+         }
+         if (count)
+            ms->marked[i >> 5] |= ((((uint32_t) 1) << count) - 1);
+      }
+   }
+   return 0;
+}
+
+/*--
+ *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
+ *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
+ *  for marking.
+ *  Note that for cells other than vector, the vector structure is used
+ *  to access the items of the cell and flag is used to record where
+ *  backchaining is done.
+ */
+static void mark(tr7_scheme_t tsc, tr7_t o)
+{
+   tr7_cell_t c;
+   tr7_pair_t p;
+   tr7_t a;
+   tr7_t t;
+   tr7_t x;
+   int extend, exmark;
+
+   a = o;
+   t = TR7_NIL;
+
+mark_a:
+   /* special NIL case */
+   if (TR7_IS_NIL(a))
+      goto mark_next;
+
+   /* inspect what to mark */
+   switch (TR7_KIND(a)) {
+   case TR7_KIND_PAIR:
+      goto mark_pair;
+
+   case TR7_KIND_CELL:
+      goto mark_cell;
+
+   case TR7_KIND_DOUBLE:
+      setmarked(tsc, (tr7_cell_t) TR7_TO_DOUBLE(a), NCELL_OF_TYPE(double));
+      goto mark_next;
+
+   case TR7_KIND_SPECIAL:
+   case TR7_KIND_EINT:
+   case TR7_KIND_OINT:
+   default:
+      break;
+   }
+   goto mark_next;
+
+mark_pair:
+   p = TR7_TO_PAIR(a);
+   if (setmarked(tsc, (tr7_cell_t) p, 2))
+      goto mark_next;
+
+   /* down car */
+   x = p->car;
+   p->car = t;
+   /* down */
+   t = I2TR7(TR72I(a) ^ TR7_MASK_PTR);    /* note that moved car */
+   a = x;
+   goto mark_a;
+
+mark_cell:
+   c = TR7_TO_CELL(a);
+   if (setmarked(tsc, (tr7_cell_t) c, 1))
+      goto mark_next;
+
+   switch (TR7_CELL_KIND(c)) {
+   default:
+      /* should not happen! */
+      /* ns of 0 */
+      goto mark_next;
+
+   case TR7_HEAD_KIND_PORT:
+      if (portof(c)->flags & (port_string | port_bytevector))
+         mark(tsc, portof(c)->rep.inmem.item);
+      /*@fallthrough@*/
+
+   case TR7_HEAD_KIND_STRING:
+   case TR7_HEAD_KIND_SYMBOL:
+   case TR7_HEAD_KIND_BYTEVECTOR:
+   case TR7_HEAD_KIND_FOREIGN:
+      extend = 1;
+      goto mark_cell_next;
+
+   case TR7_HEAD_KIND_CONTINUATION:
+      extend = 1;
+      goto mark_cell_items;
+
+   case TR7_HEAD_KIND_MACRO:
+   case TR7_HEAD_KIND_LAMBDA:
+   case TR7_HEAD_KIND_CASE_LAMBDA:
+   case TR7_HEAD_KIND_PROMISE:
+   case TR7_HEAD_KIND_PARAMETER:
+   case TR7_HEAD_KIND_PARAMSAVE:
+      extend = 2;
+      goto mark_cell_items;
+
+   case TR7_HEAD_KIND_GUARD:
+   case TR7_HEAD_KIND_STACK:
+      extend = 3;
+      goto mark_cell_items;
+
+   case TR7_HEAD_KIND_TRANSFORM:
+      extend = 4;
+      goto mark_cell_items;
+
+   case TR7_HEAD_KIND_ENVIRONMENT:
+      extend = 1 + TR7_HEAD_VALUE(c->head);
+      goto mark_cell_items;
+
+   case TR7_HEAD_KIND_VECTOR:
+      extend = TR7_CELL_VECTOR_COUNT(c);
+      goto mark_cell_items;
+
+   case TR7_HEAD_KIND_RECORD:
+      extend = TR7_CELL_RECORD_COUNT(c);
+      goto mark_cell_items;
+   }
+
+mark_cell_next:
+   setmarked(tsc, ((tr7_cell_t) c) + 1, extend);
+   goto mark_next;
+
+mark_cell_items:
+   if (extend == 0)
+      goto mark_next;
+   setmarked(tsc, ((tr7_cell_t) c) + 1, extend);
+   exmark = extend;
+   /* be partially recursive if too much items */
+   while (exmark > TR7_MAX_HEAD_MARKIDX + 1)
+      mark(tsc, ((tr7_vector_t)c)->items[--exmark]);
+
+   /* backtrack algo E */
+   exmark--;
+   TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), exmark);
+   x = ((tr7_vector_t)c)->items[exmark];
+   ((tr7_vector_t)c)->items[exmark] = t;
+   t = a;
+   a = x;
+   goto mark_a;
+
+mark_next:                    /* up.  Undo the link switching from steps E4 and E5. */
+   if (TR7_IS_NIL(t))
+      return;
+
+   if (!TR7_IS_PTR(t)) {
+      /* restore car and down cdr */
+      t = I2TR7(TR72I(t) ^ TR7_MASK_PTR); /* remove the mark */
+      p = TR7_TO_PAIR(t);
+      x = p->car;
+      p->car = a;
+      a = p->cdr;
+      p->cdr = x;
+      goto mark_a;
+   }
+
+   if (TR7_IS_PAIR(t)) {
+      p = TR7_TO_PAIR(t);
+      /* restore cdr */
+      x = p->cdr;
+      p->cdr = a;
+      /* up */
+      a = t;
+      t = x;
+      goto mark_next;
+   }
+
+   c = TR7_TO_CELL(t);
+   exmark = TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(c));
+   x = ((tr7_vector_t)c)->items[exmark];
+   ((tr7_vector_t)c)->items[exmark] = a;
+   if (exmark > 0) {
+      exmark--;
+      TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), exmark);
+      a = ((tr7_vector_t)c)->items[exmark];
+      ((tr7_vector_t)c)->items[exmark] = x;
+      goto mark_a;
+   }
+
+   a = t;
+   t = x;
+   goto mark_next;
+}
+
+/* garbage collection. parameter a is marked. */
+static void gc(tr7_scheme_t tsc)
+{
+   memseg_t *ms;
+   tr7_cell_t c, hc;
+   unsigned i, j, ji, n, nfc;
+   uint32_t wm, jm, wf;
+   size_t nru32;
+   long prev;
+
+   if (tsc->gc_verbose)
+      log_str(tsc, "gc...");
+
+   /* remove markers */
+   i = tsc->nmemseg;
+   while (i > 0) {
+      ms = tsc->memsegs[--i];
+      nru32 = (ms->count + 31) >> 5;    /* ((count + 31) / 32) */
+      memset(ms->marked, 0, nru32 << 2);        /* nothing marked */
+   }
+
+   /* mark system globals */
+   mark(tsc, tsc->oblist);
+   mark(tsc, tsc->global_env);
+   mark(tsc, tsc->types);
+   mark(tsc, tsc->libraries);
+
+   /* mark current registers */
+#if OPTIMIZE_NO_CALLCC
+   tsc->savestack = TR7_NIL;
+#endif
+   mark(tsc, tsc->args);
+   mark(tsc, tsc->envir);
+   mark(tsc, tsc->oper);
+   mark(tsc, tsc->dump);
+   mark(tsc, tsc->value);
+   mark(tsc, tsc->params);
+   mark(tsc, tsc->features);
+   mark(tsc, tsc->loadport);
+   mark(tsc, tsc->loadenv);
+   mark(tsc, tsc->datums);
+   for (i = 0; i < (int)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
+      mark(tsc, TR7_FROM_CELL(&tsc->stdports[i]));
+
+   /* Mark recent objects the interpreter doesn't know about yet. */
+   for (i = tsc->recent_count ; i ;)
+      mark(tsc, tsc->recents[--i]);
+   mark(tsc, tsc->_sink.car);
+   mark(tsc, tsc->_sink.cdr);
+   /* Mark any older stuff above nested C calls */
+   mark(tsc, tsc->c_nest);
+
+   /* garbage collect */
+   prev = tsc->free_cells;
+   tsc->free_cells = 0;
+   /* free-list is kept sorted by address so as to maintain consecutive
+      ranges, if possible, for use with vectors. Here we scan the cells
+      (which are also kept sorted by address) to build the free-list.  */
+   tsc->freeshead = tsc->freestail = 0;
+   i = tsc->nmemseg;
+   while (i > 0) {
+      ms = tsc->memsegs[--i];
+      c = hc = ms->cells;
+      for (j = n = nfc = ji = 0 ; j < ms->count ; ji++) {
+         wm = ms->marked[ji];
+         if (!~wm) {/* fully marked */
+            n += freecells_queue(tsc, hc, nfc);
+            nfc = 0;
+            j += 32;
+            c += 32;
+         }
+         else {
+            wf = ms->final[ji];
+            if (!(wm | wf)) {
+               if (!nfc)
+                  hc = c;
+               nfc += 32;
+               j += 32;
+               c += 32;
+            }
+            else {
+               for (jm = 1 ; jm && j < ms->count ; j++, jm <<= 1, c++) {
+                  if (jm & wm) {
+                     n += freecells_queue(tsc, hc, nfc);
+                     nfc = 0;
+                  }
+                  else {
+                     if (!nfc++)
+                        hc = c;
+                     if (wf & jm) {
+                        wf ^= jm;
+                        /* add cases here for finalizing */
+                        switch (TR7_CELL_KIND(c)) {
+                        case TR7_HEAD_KIND_STRING:
+                           finalize_string(tsc, c);
+                           break;
+                        case TR7_HEAD_KIND_SYMBOL:
+                           finalize_symbol(tsc, c);
+                           break;
+                        case TR7_HEAD_KIND_BYTEVECTOR:
+                           finalize_bytevector(tsc, c);
+                           break;
+                        case TR7_HEAD_KIND_PORT:
+                           finalize_port(tsc, c);
+                           break;
+                        default:
+                           break;
+                        }
+                     }
+                  }
+               }
+            }
+            /* update final flags */
+            ms->final[ji] = wf;
+         }
+      }
+      tsc->free_cells += n + freecells_queue(tsc, hc, nfc);
+   }
+   freecells_dequeue(tsc);
+
+   if (tsc->gc_verbose) {
+#if 0
+      char msg[80];
+      snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld).\n", (tsc->free_cells - prev), (long) ((sizeof(union tr7_cell)) * (tsc->free_cells - prev))
+          );
+#else
+      char msg[120];
+      snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld), %ld free now (%ld/%ld).\n",
+               (tsc->free_cells - prev),
+               (long) ((sizeof(union tr7_cell)) * (tsc->free_cells - prev)),
+               tsc->free_cells, (long) (tsc->free_cells * (long) sizeof(union tr7_cell)), (long) (tsc->nmemseg * (long) sizeof(union tr7_cell) * ITEM_SEGSIZE)
+          );
+#endif
+      log_str(tsc, msg);
+   }
+}
+
+/* allocate 'n' new segments */
+static int memseg_multi_alloc(tr7_scheme_t tsc, unsigned n)
+{
+   unsigned i, k, count = ITEM_SEGSIZE;
+   memseg_t *ms;
+   size_t size;
+   size_t nru32;
+
+   /* compute sizes */
+   nru32 = (count + 31) >> 5;   /* ((count + 31) / 32) */
+   size = sizeof(memseg_t);
+   size += nru32 << (2 + 1);    /* 2 * nru32 * sizeof(uint32_t) */
+   size += count * sizeof(union tr7_cell);
+
+   for (k = 0; k < n; k++) {
+      if (tsc->nmemseg >= ITEM_NSEGMENT)
+         return k;
+      ms = (memseg_t *) tsc->malloc(size);
+      if (ms == 0)
+         return k;
+
+      /* init fields */
+      ms->count = count;
+      ms->marked = (uint32_t *)(&ms->cells[count]);
+      ms->final = &ms->marked[nru32];
+      memset(ms->final, 0, nru32 << 2);
+
+      /* keep segments sorted */
+      i = tsc->nmemseg++;
+      while (i > 0 && tsc->memsegs[i - 1] > ms) {
+         tsc->memsegs[i] = tsc->memsegs[i - 1];
+         i = i - 1;
+      }
+      tsc->memsegs[i] = ms;
+
+      /* make it available */
+      tsc->free_cells += ms->count;
+      freecells_queue(tsc, ms->cells, ms->count);
+   }
+   return n;
+}
+
+static tr7_cell_t find_consecutive_cells(tr7_scheme_t tsc, unsigned n, int final)
+{
+   memseg_t *ms;
+   tr7_cell_t res;
+   freecells_t **pfc, *fc;
+   unsigned rnf; /* remaining number of successive free cells */
+   unsigned i;
+
+   if (tsc->nsuccfrees >= n) {
+      res = tsc->firstfree;
+      rnf = tsc->nsuccfrees - n;
+   }
+   else {
+      pfc = &tsc->freeshead;
+      while ((fc = *pfc) && fc->count < n)
+         pfc = &fc->next;
+      if (!fc)
+         return 0;
+      freecells_queue(tsc, tsc->firstfree, tsc->nsuccfrees);
+      rnf = (unsigned)fc->count - n;
+      *pfc = fc->next;
+      res = (tr7_cell_t)fc;
+   }
+   if (rnf < FREECELL_MIN_SUCC)
+      freecells_dequeue(tsc);
+   else {
+      tsc->nsuccfrees = rnf;
+      tsc->firstfree = &res[n];
+   }
+   tsc->free_cells -= n;
+   if (final) {
+      ms = search_memseg(tsc, res);
+      i = (unsigned) (res - ms->cells);
+      ms->final[i >> 5] |= ((uint32_t) 1) << (i & 31);
+   }
+   return res;
+}
+
+/*
+ * Allocation of n consecutive items in the heap of 'tsc'.
+ * Returns a pointer to the first item or NULL on memory depletion.
+ * The boolean 'final' tells to set of not the finalize bit for the
+ * allocated bloc.
+ */
+static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
+{
+   tr7_cell_t x;
+
+   if (tsc->no_memory)
+      return NULL;
+
+#if STRESS_GC_RESILIENCE
+   if (tsc->gc_resilience)
+      gc(tsc);
+#endif
+
+   /* Are there any cells available? */
+   if (n < tsc->free_cells) {
+      x = find_consecutive_cells(tsc, n, final);
+      if (x != NULL)
+         return x;
+   }
+
+   /* If not, try gc'ing some */
+   gc(tsc);
+   x = find_consecutive_cells(tsc, n, final);
+   if (x != NULL)
+      return x;
+
+   /* If there still aren't, try getting more heap */
+   if (!memseg_multi_alloc(tsc, 1)) {
+      tsc->no_memory = 1;
+      return NULL;
+   }
+
+   x = find_consecutive_cells(tsc, n, final);
+   if (x != NULL)
+      return x;
+
+   /* If all fail, report failure */
+   tsc->no_memory = 1;
+   return NULL;
+}
+
+#define NCELL_OF_PAIR         NCELL_OF_TYPE(struct tr7_pair)
+#if FAVOR_SMALL_CODE
+static tr7_pair_t get_pair(tr7_scheme_t tsc)
+{
+   tr7_pair_t pair = get_cells(tsc, NCELL_OF_PAIR, 0);
+   return pair;
+}
+#else
+static tr7_pair_t find_one_pair(tr7_scheme_t tsc)
+{
+   tr7_cell_t res;
+   freecells_t **pfc, *fc;
+   unsigned rnf; /* remaining number of successive free cells */
+
+   if (tsc->nsuccfrees >= NCELL_OF_PAIR) {
+      res = tsc->firstfree;
+      rnf = tsc->nsuccfrees - NCELL_OF_PAIR;
+   }
+   else {
+      pfc = &tsc->freeshead;
+      while ((fc = *pfc) && fc->count < NCELL_OF_PAIR)
+         pfc = &fc->next;
+      if (!fc)
+         return 0;
+      freecells_queue(tsc, tsc->firstfree, tsc->nsuccfrees);
+      rnf = (unsigned)fc->count - NCELL_OF_PAIR;
+      *pfc = fc->next;
+      res = (tr7_cell_t)fc;
+   }
+   if (rnf < FREECELL_MIN_SUCC)
+      freecells_dequeue(tsc);
+   else {
+      tsc->nsuccfrees = rnf;
+      tsc->firstfree = &res[NCELL_OF_PAIR];
+   }
+   tsc->free_cells -= NCELL_OF_PAIR;
+   return (tr7_pair_t)res;
+}
+
+/* optimized version of get_cells dedicated to single pair */
+static tr7_pair_t get_pair(tr7_scheme_t tsc)
+{
+   tr7_pair_t x;
+
+   if (tsc->no_memory)
+      return NULL;
+#if STRESS_GC_RESILIENCE
+   if (tsc->gc_resilience)
+      gc(tsc);
+#endif
+
+   /* Are there any cells available? */
+   x = find_one_pair(tsc);
+   return x ? x : get_cells(tsc, NCELL_OF_PAIR, 0);
+}
+#endif
+
+static void ok_to_freely_gc(tr7_scheme_t tsc)
+{
+   tsc->recent_count = 0;
+   tsc->_sink.car = tsc->_sink.cdr = TR7_NIL;
+}
+
+/* To retain recent allocs before interpreter knows about them - Tehom */
+static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
+{
+   if (!tsc->no_recent) {
+      unsigned i = tsc->recent_count++;
+      tsc->recents[i] = last;
+      if (tsc->recent_count == NRECENTS) {
+         //TODO log printf("RECENT OVERFLOW!!\n");
+         tr7_vector_t vec = get_cells(tsc, 1 + NRECENTS, 0);
+         if (vec != NULL) {
+            vec->head = TR7_MAKE_HEAD(NRECENTS, TR7_HEAD_KIND_VECTOR);
+            for(i = 0 ; i < NRECENTS ; i++)
+               vec->items[i] = tsc->recents[i];
+            tsc->recents[0] = TR7_FROM_VECTOR(vec);
+            tsc->recent_count = 1;
+         }
+         else {
+            /* older values are maybe already accessible to GC */
+            for(i = 0 ; i < NRECENTS - 1 ; i++)
+               tsc->recents[i] = tsc->recents[i + 1];
+            tsc->recent_count = NRECENTS - 1;
+         }
+      }
+   }
+   return last;
+}
+
+static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last)
+{
+   return push_recent_alloc(tsc, TR7_FROM_CELL(last));
+}
+
+/*
+**************************************************************************
+* SECTION 
+* --------------
+*
+*/
 /*
 **************************************************************************
 *
@@ -2335,9 +2979,6 @@ tr7_t tr7_command_line(tr7_scheme_t tsc)
 *
 */
 
-#define cellvectorlength(c)   TR7_HEAD_UVALUE(((tr7_vector_t)(c))->head)
-#define vectorlength(t)       cellvectorlength(TR7_TO_CELL(t))
-
 static tr7_t vector_elem(tr7_t vec, int ielem)
 {
    tr7_vector_t x = (tr7_vector_t)TR7_TO_CELL(vec);
@@ -2386,7 +3027,7 @@ static void oblist_add_one_predefined_symbol(tr7_scheme_t tsc, tr7_t symbol)
    tr7_t x;
 
    string = TR7_VALUE_SYMBOL(symbol);
-   location = hash_fn(string) % vectorlength(tsc->oblist);
+   location = hash_fn(string) % TR7_COUNT_VECTOR(tsc->oblist);
    x = vector_elem(tsc->oblist, location);
    set_vector_elem(tsc->oblist, location, tr7_cons(tsc, symbol, x));
 }
@@ -2408,7 +3049,7 @@ static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy
    int location;
    tr7_t x, h, s;
 
-   location = hash_fn(name) % vectorlength(tsc->oblist);
+   location = hash_fn(name) % TR7_COUNT_VECTOR(tsc->oblist);
    h = x = vector_elem(tsc->oblist, location);
    for ( ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
       s = TR7_CAR(x);
@@ -2436,7 +3077,7 @@ static tr7_t oblist_all_symbols(tr7_scheme_t tsc)
    tr7_t x;
    tr7_t ob_list = TR7_NIL;
 
-   for (i = 0; i < vectorlength(tsc->oblist); i++) {
+   for (i = 0; i < TR7_COUNT_VECTOR(tsc->oblist); i++) {
       for (x = vector_elem(tsc->oblist, i); !TR7_IS_NIL(x); x = TR7_CDR(x)) {
          ob_list = tr7_cons(tsc, TR7_CAR(x), ob_list);
       }
@@ -2825,52 +3466,22 @@ static tr7_t mk_promise(tr7_scheme_t tsc, int flags, tr7_t expr, tr7_t env)
 *
 */
 
-#define RECORD_COUNT_WIDTH    8
-#define RECORD_COUNT_MASK     ((1 << RECORD_COUNT_WIDTH) - 1)
-#define RECORD_ID_SHIFT       (RECORD_COUNT_WIDTH)
-
-#define RECNUMS_COUNT(n)       ((int)((n) & RECORD_COUNT_MASK))
-#define RECNUMS_FLAGS(n)       ((int)(((n) >> RECORD_FLAGS_SHIFT) & RECORD_FLAGS_MASK))
-#define RECNUMS_ID(n)          ((int)((n) >> RECORD_ID_SHIFT))
-#define MAKE_RECNUMS(id,count) ((tr7_uint_t)((tr7_uint_t)(id) << RECORD_ID_SHIFT) | (tr7_uint_t)(count))
-
-#define RECID_TO_RECNUMS(t)   TR7_TO_UINT(t)
-#define RECNUMS_TO_RECID(n)   TR7_FROM_UINT(n)
-
-#define RECORD_ITEM(t,i)        (TR7_TO_RECORD(t)->items[i])
-#define CELL_RECORD_COUNT(c)    RECNUMS_COUNT(TR7_RECORD_NUMBERS(TR7_CELL_TO_RECORD(c)))
-
-static tr7_record_t tr7_to_record_cond(tr7_t item)
+static tr7_record_t tr7_to_record_recid_cond(tr7_t item, tr7_t rid)
 {
-   if (TR7_IS_CELL(item)) {
-      tr7_cell_t cell = TR7_TO_CELL(item);
-      if (TR7_CELL_IS_KIND(cell, TR7_HEAD_KIND_RECORD))
-         return TR7_CELL_TO_RECORD(cell);
-   }
-   return 0;
+   tr7_record_t rec = TR7_AS_RECORD(item);
+   return (rec && TR7_RECORD_RECID(rec) == TR7_TO_UINT(rid)) ? rec : 0;
 }
 
-static tr7_record_t tr7_to_record_recnums_cond(tr7_t item, tr7_uint_t recnums)
+static tr7_t mk_record_instance(tr7_scheme_t tsc, tr7_t rid, tr7_t init)
 {
-   tr7_record_t rec = tr7_to_record_cond(item);
-   return (rec && TR7_RECORD_NUMBERS(rec) == recnums) ? rec : 0;
-}
-
-static tr7_record_t tr7_to_record_recid_cond(tr7_t item, tr7_t recid)
-{
-   return tr7_to_record_recnums_cond(item, RECID_TO_RECNUMS(recid));
-}
-
-static tr7_t mk_record_instance(tr7_scheme_t tsc, tr7_t recid, tr7_t init)
-{
-   tr7_uint_t recnums = RECID_TO_RECNUMS(recid);
-   int i, count = (int)RECNUMS_COUNT(recnums);
+   tr7_uint_t recid = TR7_TO_UINT(rid);
+   unsigned i, count = (unsigned)TR7_RECID_COUNT(recid);
    tr7_record_t rec = get_cells(tsc, 1 + count, 0);
    if (rec == NULL)
       return TR7_NIL;
 
    /* Record it as a record so that gc understands it. */
-   rec->head = TR7_MAKE_HEAD(recnums, TR7_HEAD_KIND_RECORD);
+   rec->head = TR7_MAKE_HEAD(recid, TR7_HEAD_KIND_RECORD);
    for (i = 0 ; i < count && TR7_IS_PAIR(init) ; i++, init = TR7_CDR(init))
       rec->items[i] = TR7_CAR(init);
    if (i < count || !TR7_IS_NIL(init))
@@ -2881,13 +3492,14 @@ static tr7_t mk_record_instance(tr7_scheme_t tsc, tr7_t recid, tr7_t init)
 
 static const char *record_typename(tr7_scheme_t tsc, tr7_t value)
 {
-   if (TR7_IS_RECORD(value)) {
-      tr7_uint_t recnums = TR7_RECORD_NUMBERS(TR7_TO_RECORD(value));
-      tr7_t recid = RECNUMS_TO_RECID(recnums);
+   tr7_record_t rec = TR7_AS_RECORD(value);
+   if (rec) {
+      tr7_uint_t recid = TR7_RECORD_RECID(rec);
+      tr7_t rid = TR7_FROM_UINT(recid);
       tr7_t it = tsc->types;
       while (TR7_IS_VECTOR(it)) {
          tr7_vector_t vec = TR7_TO_VECTOR(it);
-         if (recid == vec->items[0])
+         if (rid == vec->items[0])
             return symname(vec->items[2]);
          it = vec->items[1];
       }
@@ -2895,16 +3507,15 @@ static const char *record_typename(tr7_scheme_t tsc, tr7_t value)
    return "?";
 }
 
-static tr7_t mk_record_type(tr7_scheme_t tsc, int count, tr7_t name, tr7_t fields)
+static tr7_t mk_record_type(tr7_scheme_t tsc, unsigned count, tr7_t name, tr7_t fields)
 {
-   static int numrec = 0;
-   int id = ++numrec;
-   tr7_uint_t recnums = MAKE_RECNUMS(id,count);
-   tr7_t recid = RECNUMS_TO_RECID(recnums);
-   int idx;
+   static unsigned ordrec = 0;
+   unsigned idx, order = ++ordrec;
+   tr7_uint_t recid = TR7_RECID(order,count);
+   tr7_t rid = TR7_FROM_UINT(recid);
    tr7_vector_t vec = alloc_vector(tsc, count + 3);
    if (vec != NULL) {
-      vec->items[0] = recid;
+      vec->items[0] = rid;
       vec->items[1] = tsc->types;
       vec->items[2] = name;
       for (idx = 0 ; idx < count ; idx++)
@@ -2916,7 +3527,7 @@ static tr7_t mk_record_type(tr7_scheme_t tsc, int count, tr7_t name, tr7_t field
          }
       tsc->types = TR7_FROM_VECTOR(vec);
    }
-   return recid;
+   return rid;
 }
 
 static tr7_t mk_record_constructor(tr7_scheme_t tsc, tr7_t tid, tr7_t name)
@@ -3561,742 +4172,6 @@ static void init_stdports(tr7_scheme_t tsc)
    new_slot_in_env(tsc, SYMBOL(CURR_INPORT), TR7_FROM_CELL(&tsc->stdports[IDX_STDIN]));
    new_slot_in_env(tsc, SYMBOL(CURR_OUTPORT), TR7_FROM_CELL(&tsc->stdports[IDX_STDOUT]));
    new_slot_in_env(tsc, SYMBOL(CURR_ERRPORT), TR7_FROM_CELL(&tsc->stdports[IDX_STDERR]));
-}
-
-/*
-**************************************************************************
-*
-*/
-
-#define FREECELL_MIN_SUCC 2
-/* queue in free list count cells starting at head */
-static void freecells_queue(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
-{
-   if (count >= FREECELL_MIN_SUCC) {
-      freecells_t *fc = (freecells_t*)head;
-      fc->count = count;
-      fc->next = 0;
-      if (tsc->freestail)
-         tsc->freestail->next = fc;
-      else
-         tsc->freeshead = fc;
-      tsc->freestail = fc;
-   }
-}
-
-/* queue in free list count cells starting at head */
-static void freecells_dequeue(tr7_scheme_t tsc)
-{
-   freecells_t *fc = tsc->freeshead;
-   if (!fc)
-      tsc->nsuccfrees = 0;
-   else {
-      tsc->nsuccfrees = fc->count;
-      tsc->firstfree = (tr7_cell_t)fc;
-      tsc->freeshead = fc = fc->next;
-      if (!fc)
-         tsc->freestail = fc;
-   }
-}
-
-/* allocates a memseg of count items */
-static memseg_t *memseg_alloc(tr7_scheme_t tsc, unsigned count)
-{
-   memseg_t *ms;
-   size_t size;
-   size_t nru32;
-
-   /* compute sizes */
-   nru32 = (count + 31) >> 5;   /* ((count + 31) / 32) */
-   size = sizeof(memseg_t);
-   size += nru32 << (2 + 1);    /* 2 * nru32 * sizeof(uint32_t) */
-   size += count * sizeof(union tr7_cell);
-
-   /* allocates */
-   ms = (memseg_t *) tsc->malloc(size);
-   if (ms == 0)
-      return 0;
-
-   /* init bit fields */
-   ms->count = count;
-   ms->marked = (uint32_t *)(&ms->cells[count]);
-   ms->final = &ms->marked[nru32];
-   memset(ms->final, 0, nru32 << 2);
-
-   /* end */
-   return ms;
-}
-
-/* allocate 'n' new segments */
-static int memseg_multi_alloc(tr7_scheme_t tsc, unsigned n)
-{
-   unsigned i, k;
-   memseg_t *ms;
-
-   for (k = 0; k < n; k++) {
-      if (tsc->nmemseg >= ITEM_NSEGMENT)
-         return k;
-      ms = memseg_alloc(tsc, ITEM_SEGSIZE);
-      if (ms == 0)
-         return k;
-
-      /* keep segments sorted */
-      i = tsc->nmemseg++;
-      while (i > 0 && tsc->memsegs[i - 1] > ms) {
-         tsc->memsegs[i] = tsc->memsegs[i - 1];
-         i = i - 1;
-      }
-      tsc->memsegs[i] = ms;
-
-      tsc->free_cells += ms->count;
-      freecells_queue(tsc, ms->cells, ms->count);
-   }
-   return n;
-}
-
-static memseg_t *search_memseg(tr7_scheme_t tsc, tr7_cell_t c)
-{
-   memseg_t *ms;
-   int low, up, iseg;
-
-   low = 0;
-   up = tsc->nmemseg;
-   while (low < up) {
-      iseg = (low + up) >> 1;
-      ms = tsc->memsegs[iseg];
-      if (ms->cells > c)
-         up = iseg;
-      else if (c >= &ms->cells[ms->count])
-         low = iseg + 1;
-      else
-         return ms;
-   }
-   return 0;
-}
-
-static tr7_cell_t find_consecutive_cells(tr7_scheme_t tsc, unsigned n, int final)
-{
-   memseg_t *ms;
-   tr7_cell_t res;
-   freecells_t **pfc, *fc;
-   unsigned rnf; /* remaining number of successive free cells */
-   unsigned i;
-
-   if (tsc->nsuccfrees >= n) {
-      res = tsc->firstfree;
-      rnf = tsc->nsuccfrees - n;
-   }
-   else {
-      pfc = &tsc->freeshead;
-      while ((fc = *pfc) && fc->count < n)
-         pfc = &fc->next;
-      if (!fc)
-         return 0;
-      freecells_queue(tsc, tsc->firstfree, tsc->nsuccfrees);
-      rnf = (unsigned)fc->count - n;
-      *pfc = fc->next;
-      res = (tr7_cell_t)fc;
-   }
-   if (rnf < FREECELL_MIN_SUCC)
-      freecells_dequeue(tsc);
-   else {
-      tsc->nsuccfrees = rnf;
-      tsc->firstfree = &res[n];
-   }
-   tsc->free_cells -= n;
-   if (final) {
-      ms = search_memseg(tsc, res);
-      i = (unsigned) (res - ms->cells);
-      ms->final[i >> 5] |= ((uint32_t) 1) << (i & 31);
-   }
-   return res;
-}
-
-/*
- * Allocation of n consecutive items in the heap of 'tsc'.
- * Returns a pointer to the first item or NULL on memory depletion.
- * The boolean 'final' tells to set of not the finalize bit for the
- * allocated bloc.
- */
-static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
-{
-   tr7_cell_t x;
-
-   if (tsc->no_memory)
-      return NULL;
-
-#if STRESS_GC_RESILIENCE
-   if (tsc->gc_resilience)
-      gc(tsc);
-#endif
-
-   /* Are there any cells available? */
-   if (n < tsc->free_cells) {
-      x = find_consecutive_cells(tsc, n, final);
-      if (x != NULL)
-         return x;
-   }
-
-   /* If not, try gc'ing some */
-   gc(tsc);
-   x = find_consecutive_cells(tsc, n, final);
-   if (x != NULL)
-      return x;
-
-   /* If there still aren't, try getting more heap */
-   if (!memseg_multi_alloc(tsc, 1)) {
-      tsc->no_memory = 1;
-      return NULL;
-   }
-
-   x = find_consecutive_cells(tsc, n, final);
-   if (x != NULL)
-      return x;
-
-   /* If all fail, report failure */
-   tsc->no_memory = 1;
-   return NULL;
-}
-
-#if FAVOR_SMALL_CODE
-static tr7_pair_t get_pair(tr7_scheme_t tsc)
-{
-   tr7_pair_t pair = GET_CELLS(tsc, pair, 0);
-   return pair;
-}
-#else
-#define NCELL_OF_PAIR         NCELL_OF_TYPE(struct tr7_pair)
-static tr7_pair_t find_one_pair(tr7_scheme_t tsc)
-{
-   tr7_cell_t res;
-   freecells_t **pfc, *fc;
-   unsigned rnf; /* remaining number of successive free cells */
-
-   if (tsc->nsuccfrees >= NCELL_OF_PAIR) {
-      res = tsc->firstfree;
-      rnf = tsc->nsuccfrees - NCELL_OF_PAIR;
-   }
-   else {
-      pfc = &tsc->freeshead;
-      while ((fc = *pfc) && fc->count < NCELL_OF_PAIR)
-         pfc = &fc->next;
-      if (!fc)
-         return 0;
-      freecells_queue(tsc, tsc->firstfree, tsc->nsuccfrees);
-      rnf = (unsigned)fc->count - NCELL_OF_PAIR;
-      *pfc = fc->next;
-      res = (tr7_cell_t)fc;
-   }
-   if (rnf < FREECELL_MIN_SUCC)
-      freecells_dequeue(tsc);
-   else {
-      tsc->nsuccfrees = rnf;
-      tsc->firstfree = &res[NCELL_OF_PAIR];
-   }
-   tsc->free_cells -= NCELL_OF_PAIR;
-   return (tr7_pair_t)res;
-}
-
-/* optimized version of get_cells dedicated to single pair */
-static tr7_pair_t get_pair(tr7_scheme_t tsc)
-{
-   tr7_pair_t x;
-
-   if (tsc->no_memory)
-      return NULL;
-
-#if STRESS_GC_RESILIENCE
-   if (tsc->gc_resilience)
-      gc(tsc);
-#endif
-
-   /* Are there any cells available? */
-   if (tsc->free_cells > NCELL_OF_PAIR) {
-      x = find_one_pair(tsc);
-      if (x != NULL)
-         return x;
-   }
-
-   /* If not, try gc'ing some */
-   gc(tsc);
-   if (tsc->free_cells > NCELL_OF_PAIR) {
-      x = find_one_pair(tsc);
-      if (x != NULL)
-         return x;
-   }
-
-   /* If there still aren't, try getting more heap */
-   if (!memseg_multi_alloc(tsc, 1)) {
-      tsc->no_memory = 1;
-      return NULL;
-   }
-
-   x = find_one_pair(tsc);
-   if (x != NULL)
-      return x;
-
-   /* If all fail, report failure */
-   tsc->no_memory = 1;
-   return NULL;
-}
-#endif
-
-/* To retain recent allocs before interpreter knows about them -
-   Tehom */
-
-static int contains(tr7_t lst, tr7_t elem)
-{
-   return TR7EQ(lst, elem)
-       || (TR7_IS_PAIR(lst) && (contains(TR7_CAR(lst), elem) || contains(TR7_CDR(lst), elem)));
-}
-
-static void pack_recents(tr7_scheme_t tsc)
-{
-   int i, j;
-   tr7_t a, b;
-
-   i = tsc->recent_count;
-   while (i) {
-      a = tsc->recents[--i];
-      j = i;
-      while (j) {
-         b = tsc->recents[--j];
-         if (contains(b, a)) {
-            tsc->recents[i] = tsc->recents[--tsc->recent_count];
-            break;
-         }
-         if (contains(a, b)) {
-            tsc->recents[j] = a;
-            tsc->recents[i] = tsc->recents[--tsc->recent_count];
-            break;
-         }
-      }
-   }
-}
-
-static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last)
-{
-   return push_recent_alloc(tsc, TR7_FROM_CELL(last));
-}
-
-static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
-{
-   int i;
-
-   if (!tsc->no_recent) {
-      if (tsc->recent_count == NRECENTS)
-         pack_recents(tsc);
-      i = tsc->recent_count++;
-      if (i < NRECENTS)
-         tsc->recents[i] = last;
-      else {
-         fprintf(stderr, "\ntoo much recents: %d\n", tsc->recent_count);
-         tr7_pair_t holder;
-         tr7_t scdr = tsc->_sink.cdr;
-         tsc->_sink.cdr = last;
-         holder = GET_CELLS(tsc, holder, 0);
-         holder->car = last;
-         holder->cdr = TR7_NIL;
-         if (TR7_IS_NIL(scdr)) {
-            tsc->_sink.car = TR7_FROM_PAIR(holder);
-         }
-         else {
-            TR7_CDR(scdr) = TR7_FROM_PAIR(holder);
-         }
-         tsc->_sink.cdr = TR7_FROM_PAIR(holder);
-      }
-   }
-   return last;
-}
-
-static void ok_to_freely_gc(tr7_scheme_t tsc)
-{
-   tsc->recent_count = 0;
-   tsc->_sink.car = tsc->_sink.cdr = TR7_NIL;
-}
-
-/* ========== garbage collector ========== */
-
-static int setmarked(tr7_scheme_t tsc, tr7_cell_t c, int count)
-{
-   memseg_t *ms;
-   int low, up, iseg;
-   int i, n;
-
-   low = 0;
-   up = tsc->nmemseg;
-   while (low < up) {
-      iseg = (low + up) >> 1;
-      ms = tsc->memsegs[iseg];
-      if (ms->cells > c)
-         up = iseg;
-      else if (c >= &ms->cells[ms->count])
-         low = iseg + 1;
-      else {
-         i = (int) (c - ms->cells);
-         if (ms->marked[i >> 5] & (((uint32_t) 1) << (i & 31)))
-            return 1;
-         n = 32 - (i & 31);
-         if (n >= count)
-            ms->marked[i >> 5] |= ((((uint32_t) 1) << count) - 1) << (i & 31);
-         else {
-            ms->marked[i >> 5] |= ((((uint32_t) 1) << n) - 1) << (i & 31);
-            i += n;
-            count -= n;
-            while(count >= 32) {
-               ms->marked[i >> 5] = -1;
-               i += 32;
-               count -= 32;
-            }
-            if (count)
-               ms->marked[i >> 5] |= ((((uint32_t) 1) << count) - 1);
-         }
-         return 0;
-      }
-   }
-   return 0;
-}
-
-/*--
- *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
- *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
- *  for marking.
- *  Note that for cells other than vector, the vector structure is used
- *  to access the items of the cell and flag is used to record where
- *  backchaining is done.
- */
-static void mark(tr7_scheme_t tsc, tr7_t o)
-{
-   tr7_cell_t c;
-   tr7_pair_t p;
-   tr7_t a;
-   tr7_t t;
-   tr7_t x;
-   int extend, exmark;
-
-   a = o;
-   t = TR7_NIL;
-
-mark_a:
-   /* special NIL case */
-   if (TR7_IS_NIL(a))
-      goto mark_next;
-
-   /* inspect what to mark */
-   switch (TR7_KIND(a)) {
-   case TR7_KIND_PAIR:
-      goto mark_pair;
-
-   case TR7_KIND_CELL:
-      goto mark_cell;
-
-   case TR7_KIND_DOUBLE:
-      setmarked(tsc, (tr7_cell_t) TR7_TO_DOUBLE(a), NCELL_OF_TYPE(double));
-      goto mark_next;
-
-   case TR7_KIND_SPECIAL:
-   case TR7_KIND_EINT:
-   case TR7_KIND_OINT:
-   default:
-      break;
-   }
-   goto mark_next;
-
-mark_pair:
-   p = TR7_TO_PAIR(a);
-   if (setmarked(tsc, (tr7_cell_t) p, 2))
-      goto mark_next;
-
-   /* down car */
-   x = p->car;
-   p->car = t;
-   /* down */
-   t = I2TR7(TR72I(a) ^ TR7_MASK_PTR);    /* note that moved car */
-   a = x;
-   goto mark_a;
-
-mark_cell:
-   c = TR7_TO_CELL(a);
-   if (setmarked(tsc, (tr7_cell_t) c, 1))
-      goto mark_next;
-
-   switch (TR7_CELL_KIND(c)) {
-   default:
-      /* should not happen! */
-      /* ns of 0 */
-      goto mark_next;
-
-   case TR7_HEAD_KIND_PORT:
-      if (portof(c)->flags & (port_string | port_bytevector))
-         mark(tsc, portof(c)->rep.inmem.item);
-      /*@fallthrough@*/
-
-   case TR7_HEAD_KIND_STRING:
-   case TR7_HEAD_KIND_SYMBOL:
-   case TR7_HEAD_KIND_BYTEVECTOR:
-   case TR7_HEAD_KIND_FOREIGN:
-      extend = 1;
-      goto mark_cell_next;
-
-   case TR7_HEAD_KIND_CONTINUATION:
-      extend = 1;
-      goto mark_cell_items;
-
-   case TR7_HEAD_KIND_MACRO:
-   case TR7_HEAD_KIND_LAMBDA:
-   case TR7_HEAD_KIND_CASE_LAMBDA:
-   case TR7_HEAD_KIND_PROMISE:
-   case TR7_HEAD_KIND_PARAMETER:
-   case TR7_HEAD_KIND_PARAMSAVE:
-      extend = 2;
-      goto mark_cell_items;
-
-   case TR7_HEAD_KIND_GUARD:
-   case TR7_HEAD_KIND_STACK:
-      extend = 3;
-      goto mark_cell_items;
-
-   case TR7_HEAD_KIND_TRANSFORM:
-      extend = 4;
-      goto mark_cell_items;
-
-   case TR7_HEAD_KIND_ENVIRONMENT:
-      extend = 1 + TR7_HEAD_VALUE(c->head);
-      goto mark_cell_items;
-
-   case TR7_HEAD_KIND_VECTOR:
-      extend = cellvectorlength(c);
-      goto mark_cell_items;
-
-   case TR7_HEAD_KIND_RECORD:
-      extend = CELL_RECORD_COUNT(c);
-      goto mark_cell_items;
-   }
-
-mark_cell_next:
-   setmarked(tsc, ((tr7_cell_t) c) + 1, extend);
-   goto mark_next;
-
-mark_cell_items:
-   if (extend == 0)
-      goto mark_next;
-   setmarked(tsc, ((tr7_cell_t) c) + 1, extend);
-   exmark = extend;
-   /* be partially recursive if too much items */
-   while (exmark > TR7_MAX_HEAD_MARKIDX + 1)
-      mark(tsc, ((tr7_vector_t)c)->items[--exmark]);
-
-   /* backtrack algo E */
-   exmark--;
-   TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), exmark);
-   x = ((tr7_vector_t)c)->items[exmark];
-   ((tr7_vector_t)c)->items[exmark] = t;
-   t = a;
-   a = x;
-   goto mark_a;
-
-mark_next:                    /* up.  Undo the link switching from steps E4 and E5. */
-   if (TR7_IS_NIL(t))
-      return;
-
-   if (!TR7_IS_PTR(t)) {
-      /* restore car and down cdr */
-      t = I2TR7(TR72I(t) ^ TR7_MASK_PTR); /* remove the mark */
-      p = TR7_TO_PAIR(t);
-      x = p->car;
-      p->car = a;
-      a = p->cdr;
-      p->cdr = x;
-      goto mark_a;
-   }
-
-   if (TR7_IS_PAIR(t)) {
-      p = TR7_TO_PAIR(t);
-      /* restore cdr */
-      x = p->cdr;
-      p->cdr = a;
-      /* up */
-      a = t;
-      t = x;
-      goto mark_next;
-   }
-
-   c = TR7_TO_CELL(t);
-   exmark = TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(c));
-   x = ((tr7_vector_t)c)->items[exmark];
-   ((tr7_vector_t)c)->items[exmark] = a;
-   if (exmark > 0) {
-      exmark--;
-      TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), exmark);
-      a = ((tr7_vector_t)c)->items[exmark];
-      ((tr7_vector_t)c)->items[exmark] = x;
-      goto mark_a;
-   }
-
-   a = t;
-   t = x;
-   goto mark_next;
-}
-
-/* garbage collection. parameter a is marked. */
-static void gc(tr7_scheme_t tsc)
-{
-   memseg_t *ms;
-   freecells_t **pfc, *cfc, *lfc;
-   tr7_cell_t c;
-   unsigned i, j, ji, n, nfc;
-   uint32_t wm, jm, wf;
-   size_t nru32;
-   long prev;
-
-   if (tsc->gc_verbose)
-      log_str(tsc, "gc...");
-
-   /* remove markers */
-   i = tsc->nmemseg;
-   while (i > 0) {
-      ms = tsc->memsegs[--i];
-      nru32 = (ms->count + 31) >> 5;    /* ((count + 31) / 32) */
-      memset(ms->marked, 0, nru32 << 2);        /* nothing marked */
-   }
-
-   /* mark system globals */
-   mark(tsc, tsc->oblist);
-   mark(tsc, tsc->global_env);
-   mark(tsc, tsc->types);
-   mark(tsc, tsc->libraries);
-
-   /* mark current registers */
-#if OPTIMIZE_NO_CALLCC
-   tsc->savestack = TR7_NIL;
-#endif
-   mark(tsc, tsc->args);
-   mark(tsc, tsc->envir);
-   mark(tsc, tsc->oper);
-   mark(tsc, tsc->dump);
-   mark(tsc, tsc->value);
-   mark(tsc, tsc->params);
-   mark(tsc, tsc->features);
-   mark(tsc, tsc->loadport);
-   mark(tsc, tsc->loadenv);
-   mark(tsc, tsc->datums);
-   for (i = 0; i < (int)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
-      mark(tsc, TR7_FROM_CELL(&tsc->stdports[i]));
-
-   /* Mark recent objects the interpreter doesn't know about yet. */
-   for (i = tsc->recent_count ; i ;)
-      mark(tsc, tsc->recents[--i]);
-   mark(tsc, tsc->_sink.car);
-   mark(tsc, tsc->_sink.cdr);
-   /* Mark any older stuff above nested C calls */
-   mark(tsc, tsc->c_nest);
-
-   /* garbage collect */
-   prev = tsc->free_cells;
-   tsc->free_cells = 0;
-   /* free-list is kept sorted by address so as to maintain consecutive
-      ranges, if possible, for use with vectors. Here we scan the cells
-      (which are also kept sorted by address) to build the free-list.  */
-   pfc = &tsc->freeshead;
-   lfc = 0;
-   cfc = 0;
-   i = tsc->nmemseg;
-   while (i > 0) {
-      ms = tsc->memsegs[--i];
-      c = ms->cells;
-      for (j = n = nfc = ji = 0 ; j < ms->count ; ji++) {
-         wm = ms->marked[ji];
-         if (!~wm) {/* fully marked */
-            if (nfc >= FREECELL_MIN_SUCC) {
-               *pfc = cfc;
-               cfc->count = nfc;
-               n += nfc;
-               pfc = &cfc->next;
-               lfc = cfc;
-            }
-            nfc = 0;
-            j += 32;
-            c += 32;
-         }
-         else {
-            wf = ms->final[ji];
-            if (!(wm | wf)) {
-               if (!nfc)
-                  cfc = (freecells_t*)c;
-               nfc += 32;
-               j += 32;
-               c += 32;
-            }
-            else {
-               for (jm = 1 ; jm && j < ms->count ; j++, jm <<= 1, c++) {
-                  if (jm & wm) {
-                     if (nfc >= FREECELL_MIN_SUCC) {
-                        *pfc = cfc;
-                        cfc->count = nfc;
-                        n += nfc;
-                        pfc = &cfc->next;
-                        lfc = cfc;
-                     }
-                     nfc = 0;
-                  }
-                  else {
-                     if (!nfc++)
-                        cfc = (freecells_t*)c;
-                     if (wf & jm) {
-                        wf ^= jm;
-                        /* add cases here for finalizing */
-                        switch (TR7_CELL_KIND(c)) {
-                        case TR7_HEAD_KIND_STRING:
-                           finalize_string(tsc, c);
-                           break;
-                        case TR7_HEAD_KIND_SYMBOL:
-                           finalize_symbol(tsc, c);
-                           break;
-                        case TR7_HEAD_KIND_BYTEVECTOR:
-                           finalize_bytevector(tsc, c);
-                           break;
-                        case TR7_HEAD_KIND_PORT:
-                           finalize_port(tsc, c);
-                           break;
-                        default:
-                           break;
-                        }
-                     }
-                  }
-               }
-            }
-            /* update final flags */
-            ms->final[ji] = wf;
-         }
-      }
-      if (nfc >= FREECELL_MIN_SUCC) {
-         *pfc = cfc;
-         cfc->count = nfc;
-         n += nfc;
-         pfc = &cfc->next;
-         lfc = cfc;
-      }
-      tsc->free_cells += n;
-   }
-   *pfc = NULL;
-   tsc->freestail = lfc;
-   freecells_dequeue(tsc);
-
-   if (tsc->gc_verbose) {
-#if 0
-      char msg[80];
-      snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld).\n", (tsc->free_cells - prev), (long) ((sizeof(union tr7_cell)) * (tsc->free_cells - prev))
-          );
-#else
-      char msg[120];
-      snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld), %ld free now (%ld/%ld).\n",
-               (tsc->free_cells - prev),
-               (long) ((sizeof(union tr7_cell)) * (tsc->free_cells - prev)),
-               tsc->free_cells, (long) (tsc->free_cells * (long) sizeof(union tr7_cell)), (long) (tsc->nmemseg * (long) sizeof(union tr7_cell) * ITEM_SEGSIZE)
-          );
-#endif
-      log_str(tsc, msg);
-   }
 }
 
 /*
@@ -5575,10 +5450,9 @@ static int cellequal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
          return length == TR7_HEAD_UVALUE(headb)
             && !memcmp(((tr7_buffer_t)cella)->value, ((tr7_buffer_t)cellb)->value, length);
       case TR7_HEAD_KIND_RECORD:
-         length = TR7_HEAD_UVALUE(heada);
-         if (length != TR7_HEAD_UVALUE(headb))
+         if (heada != headb)
             return 0;
-         length &= ((1 << RECORD_COUNT_WIDTH) - 1);
+         length = TR7_CELL_RECORD_COUNT(cella);
          goto itemseq;
       case TR7_HEAD_KIND_VECTOR:
          length = TR7_HEAD_UVALUE(heada);
@@ -9666,13 +9540,13 @@ lsttovec:
       return s_return_single(tsc, vec);
 
    case OP_VECLEN:             /* vector-length */
-      return s_return_integer(tsc, vectorlength(TR7_CAR(tsc->args)));
+      return s_return_integer(tsc, TR7_COUNT_VECTOR(TR7_CAR(tsc->args)));
 
    case OP_VECREF:             /* vector-ref */
       x = tsc->args;
       vec = TR7_CAR(x);
       idx = (tr7_uint_t)ivalue(TR7_CADR(x));
-      if (idx >= vectorlength(vec))
+      if (idx >= TR7_COUNT_VECTOR(vec))
          return Error_1(tsc, "vector-ref: out of bounds:", TR7_CADR(x));
       return s_return_single(tsc, vector_elem(vec, idx));
 
@@ -9683,7 +9557,7 @@ lsttovec:
          return Error_0(tsc, "vector-set!: unable to alter immutable vector");
       x = TR7_CDR(x);
       idx = (tr7_uint_t)ivalue(TR7_CAR(x));
-      if (idx >= vectorlength(vec))
+      if (idx >= TR7_COUNT_VECTOR(vec))
          return Error_1(tsc, "vector-set!: out of bounds:", TR7_CAR(x));
       set_vector_elem(vec, idx, TR7_CADR(x));
       return s_return_single(tsc, vec);
@@ -9691,7 +9565,7 @@ lsttovec:
    case OP_VEC2LST:            /* vector->list */
       x = tsc->args;
       vec = TR7_CAR(x);
-      len = vectorlength(vec);
+      len = TR7_COUNT_VECTOR(vec);
       x = TR7_CDR(x);
       if (TR7_IS_NIL(x)) {
          idx = 0;
@@ -9721,7 +9595,7 @@ lsttovec:
    case OP_VEC2STR:            /* vector->string */
       x = tsc->args;
       vec = TR7_CAR(x);
-      len = vectorlength(vec);
+      len = TR7_COUNT_VECTOR(vec);
       x = TR7_CDR(x);
       if (TR7_IS_NIL(x)) {
          idx = 0;
@@ -9791,7 +9665,7 @@ lsttovec:
       x = TR7_CDR(x);
 docopy:
       vec = TR7_CAR(x);
-      len = vectorlength(vec);
+      len = TR7_COUNT_VECTOR(vec);
       x = TR7_CDR(x);
       if (TR7_IS_NIL(x)) {
          idx = 0;
@@ -9813,7 +9687,7 @@ docopy:
             return Error_0(tsc, "memory depletion");
       }
       else {
-         if (pos + (tr7_uint_t)(idx2 - idx) > vectorlength(destvec))
+         if (pos + (tr7_uint_t)(idx2 - idx) > TR7_COUNT_VECTOR(destvec))
             return Error_0(tsc, "vector-copy!: bound error");
       }
       /* TODO: memmove */
@@ -9836,12 +9710,12 @@ docopy:
          /* compute needed length for new vector */
          len = 0;
          for (x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x))
-            len += vectorlength(TR7_CAR(x));
+            len += TR7_COUNT_VECTOR(TR7_CAR(x));
          destvec = mk_vector(tsc, len, TR7_NIL);
          /* store the contents of the argument vectors into the new vector */
          for (pos = 0, x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x)) {
             vec = TR7_CAR(x);
-            len = vectorlength(vec);
+            len = TR7_COUNT_VECTOR(vec);
             for (idx = 0 ; idx < len ; idx++)
                set_vector_elem(destvec, pos++, vector_elem(vec, idx));
          }
@@ -9850,7 +9724,7 @@ docopy:
    case OP_VECFILL:            /* vector-fill! */
       x = tsc->args;
       vec = TR7_CAR(x);
-      len = vectorlength(vec);
+      len = TR7_COUNT_VECTOR(vec);
       x = TR7_CDR(x);
       k = TR7_CAR(x);
       x = TR7_CDR(x);
@@ -10201,7 +10075,7 @@ static int op_vecmap(tr7_scheme_t tsc, enum operation_code op)
       x = TR7_CAR(args);
       args = TR7_CDR(args);
       ml = tr7_cons(tsc, x, ml);
-      len = vectorlength(x);
+      len = TR7_COUNT_VECTOR(x);
       if (minlen < 0 || len < minlen)
          minlen = len;
    } while(TR7_IS_PAIR(args));
@@ -10300,7 +10174,7 @@ static int vecforeach_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
 
    for ( ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       vec = TR7_CAR(it);
-      if (idx >= (tr7_int_t)vectorlength(vec))
+      if (idx >= (tr7_int_t)TR7_COUNT_VECTOR(vec))
          return s_return(tsc);
       list = tr7_cons(tsc, vector_elem(vec, idx), list);
    }
