@@ -377,6 +377,7 @@ struct tr7_scheme {
 
    /* system memory allocator */
    tr7_malloc_t  malloc;
+   tr7_realloc_t realloc;
    tr7_free_t    free;
 
    /* return code */
@@ -11868,13 +11869,15 @@ void tr7_config_init_default(tr7_config_t *config)
 {
    config->main_dictionary_size = SYMBOL_DICTIONARY_SIZE;
    config->malloc = malloc;
+   config->realloc = realloc;
    config->free = free;
 }
 
-static int scheme_init_real(tr7_scheme_t tsc, tr7_config_t *config)
+static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
 {
    /* init sink */
    tsc->malloc = config->malloc;
+   tsc->realloc = config->realloc;
    tsc->free = config->free;
    tsc->_sink.car = TR7_NIL;
    tsc->_sink.cdr = TR7_NIL;
@@ -11982,29 +11985,23 @@ void scheme_deinit(tr7_scheme_t tsc)
       tsc->free(tsc->memsegs[i]);
 }
 
-static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
-{
-   tr7_config_t defconfig;
-   if (config == NULL) {
-      tr7_config_init_default(&defconfig);
-      config = &defconfig;
-   }
-   return scheme_init_real(tsc, config);
-}
-
 tr7_scheme_t tr7_scheme_create(tr7_config_t *config)
 {
    tr7_scheme_t tsc;
-   tr7_malloc_t fmalloc;
-   tr7_free_t ffree;
+   tr7_config_t cfg;
 
-   fmalloc = config == NULL || config->malloc == NULL ? malloc : config->malloc;
-   tsc = (tr7_scheme_t)fmalloc(sizeof(*tsc));
-   if (scheme_init(tsc, config))
+   if (!config)
+      tr7_config_init_default(&cfg);
+   else {
+      cfg = *config;
+      if (!cfg.malloc || !cfg.free || !cfg.main_dictionary_size)
+         return 0;
+   }
+   tsc = (tr7_scheme_t)cfg.malloc(sizeof(*tsc));
+   if (scheme_init(tsc, &cfg))
       return tsc;
-   ffree = config == NULL || config->free == NULL ? free : config->free;
-   ffree(tsc);
-   return NULL;
+   cfg.free(tsc);
+   return 0;
 }
 
 void tr7_scheme_destroy(tr7_scheme_t tsc)
