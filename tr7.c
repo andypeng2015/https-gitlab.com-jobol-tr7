@@ -88,6 +88,33 @@
 #define USE_SCHEME_WRITE 1
 #endif
 /*
+* environment variable names for PATH like search of files
+*/
+#ifndef PATHVAR
+#define PATHVAR        "TR7_PATH"       /* for load (and fallback) */
+#endif
+#ifndef LIBPATHVAR
+#define LIBPATHVAR     "TR7_LIB_PATH"    /* for import */
+#endif
+#ifndef INCPATHVAR
+#define INCPATHVAR     "TR7_INC_PATH"    /* for include */
+#endif
+#ifndef EXTPATHVAR
+#define EXTPATHVAR     "TR7_EXT_PATH"    /* for load extension */
+#endif
+#ifndef DIR_SEP_CHAR
+#define DIR_SEP_CHAR   '/'               /* directory separator */
+#endif
+#ifndef PATH_SEP_CHAR
+#define PATH_SEP_CHAR  ':'               /* item separator */
+#endif
+#ifndef LIB_SEP_CHAR
+#define LIB_SEP_CHAR   DIR_SEP_CHAR
+#endif
+#ifndef BASENAME_SIZE
+#define BASENAME_SIZE  200
+#endif
+/*
 * The macros below define tunable features:
 *
 *  Macro                       Def  Description
@@ -489,17 +516,6 @@ static void log_item_string(tr7_scheme_t tsc, tr7_t item);
 
 /* possible extensions when search a scheme file */
 static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
-
-/* environment variable names for PATH like search of files */
-#define PATHVAR        "TR7_PATH"       /* for load (and fallback) */
-#define LIBPATHVAR     "TR7_LIB_PATH"    /* for import */
-#define INCPATHVAR     "TR7_INC_PATH"    /* for include */
-#define EXTPATHVAR     "TR7_EXT_PATH"    /* for load extension */
-
-#define DIR_SEP_CHAR   '/'
-#define PATH_SEP_CHAR  ':'
-#define LIB_SEP_CHAR   DIR_SEP_CHAR
-#define BASENAME_SIZE  200
 
 /* locate a file based on a dirname of dirlength,
  * a basename of baselength and set of possible suffixes
