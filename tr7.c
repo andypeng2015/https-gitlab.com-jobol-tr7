@@ -959,27 +959,25 @@ static void collect_garbage(tr7_scheme_t tsc)
       log_str(tsc, msg);
    }
 }
-
-/* allocate 'n' new segments */
+/*
+* allocate 'n' new memory segments
+*/
 static int memseg_multi_alloc(tr7_scheme_t tsc, unsigned n)
 {
    unsigned i, k, count = ITEM_SEGSIZE;
-   memseg_t *ms;
-   size_t size;
-   size_t nru32;
 
    /* compute sizes */
-   nru32 = (count + 31) >> 5;   /* ((count + 31) / 32) */
-   size = sizeof(memseg_t);
+   size_t nru32 = (count + 31) >> 5;   /* ((count + 31) / 32) */
+   size_t size = sizeof(memseg_t);
    size += nru32 << (2 + 1);    /* 2 * nru32 * sizeof(uint32_t) */
    size += count * sizeof(union tr7_cell);
 
-   for (k = 0; k < n; k++) {
-      if (tsc->nmemseg >= ITEM_NSEGMENT)
-         return k;
-      ms = (memseg_t *) tsc->malloc(size);
+   /* iterated allocation */
+   for (k = 0; tsc->nmemseg < ITEM_NSEGMENT && k < n; k++) {
+      /* allocation */
+      memseg_t *ms = (memseg_t *) tsc->malloc(size);
       if (ms == 0)
-         return k;
+         break;
 
       /* init fields */
       ms->count = count;
@@ -999,9 +997,12 @@ static int memseg_multi_alloc(tr7_scheme_t tsc, unsigned n)
       tsc->free_cells += ms->count;
       freecells_queue(tsc, ms->cells, ms->count);
    }
-   return n;
+   return k;
 }
-
+/*
+* find 'n' consecutive cells and set its head final flag if 'final' is not nul
+* returns the head found or 0
+*/
 static tr7_cell_t find_consecutive_cells(tr7_scheme_t tsc, unsigned n, int final)
 {
    memseg_t *ms;
@@ -1039,13 +1040,12 @@ static tr7_cell_t find_consecutive_cells(tr7_scheme_t tsc, unsigned n, int final
    }
    return res;
 }
-
 /*
- * Allocation of n consecutive items in the heap of 'tsc'.
- * Returns a pointer to the first item or NULL on memory depletion.
- * The boolean 'final' tells to set of not the finalize bit for the
- * allocated bloc.
- */
+* Allocation of n consecutive items in the heap of 'tsc'.
+* Returns a pointer to the first item or NULL on memory depletion.
+* The boolean 'final' tells to set of not the finalize bit for the
+* allocated bloc.
+*/
 static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
 {
    tr7_cell_t x;
@@ -1142,13 +1142,37 @@ static tr7_pair_t get_pair(tr7_scheme_t tsc)
 }
 #endif
 
+
+/*
+**************************************************************************
+* SECTION RECENTS
+* ---------------
+*
+* To retain recent allocs before interpreter knows about them - Tehom
+*/
 static void ok_to_freely_gc(tr7_scheme_t tsc)
 {
    tsc->recent_count = 0;
    tsc->_sink.car = tsc->_sink.cdr = TR7_NIL;
 }
-
-/* To retain recent allocs before interpreter knows about them - Tehom */
+/*
+*/
+static tr7_t wrap_recent_allocs(tr7_scheme_t tsc)
+{
+   unsigned i, nrec = tsc->recent_count;
+   if (nrec) {
+      tr7_vector_t vec = get_cells(tsc, 1 + nrec, 0);
+      if (vec) {
+         vec->head = TR7_MAKE_HEAD(nrec, TR7_HEAD_KIND_VECTOR);
+         for(i = 0 ; i < nrec ; i++)
+            vec->items[i] = tsc->recents[i];
+         return TR7_FROM_VECTOR(vec);
+      }
+   }
+   return TR7_FALSE;
+}
+/*
+*/
 static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
 {
    if (!tsc->no_recent) {
@@ -1156,12 +1180,9 @@ static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
       tsc->recents[i] = last;
       if (tsc->recent_count == NRECENTS) {
          //TODO log printf("RECENT OVERFLOW!!\n");
-         tr7_vector_t vec = get_cells(tsc, 1 + NRECENTS, 0);
-         if (vec != NULL) {
-            vec->head = TR7_MAKE_HEAD(NRECENTS, TR7_HEAD_KIND_VECTOR);
-            for(i = 0 ; i < NRECENTS ; i++)
-               vec->items[i] = tsc->recents[i];
-            tsc->recents[0] = TR7_FROM_VECTOR(vec);
+         tr7_t repl = wrap_recent_allocs(tsc);
+         if (!TR7_IS_FALSE(repl)) {
+            tsc->recents[0] = repl;
             tsc->recent_count = 1;
          }
          else {
