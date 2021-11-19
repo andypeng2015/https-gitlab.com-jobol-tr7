@@ -413,7 +413,6 @@ struct tr7_scheme {
    /* return code */
    int retcode;
 
-   struct tr7_pair _sink;
    tr7_t global_env;         /* tr7_t to global environment */
    tr7_t c_nest;             /* stack for nested calls from C */
    tr7_t types;              /* the recorded types */
@@ -870,8 +869,6 @@ static void collect_garbage(tr7_scheme_t tsc)
    /* Mark recent objects the interpreter doesn't know about yet. */
    for (i = tsc->recent_count ; i ;)
       mark(tsc, tsc->recents[--i]);
-   mark(tsc, tsc->_sink.car);
-   mark(tsc, tsc->_sink.cdr);
    /* Mark any older stuff above nested C calls */
    mark(tsc, tsc->c_nest);
 
@@ -1153,7 +1150,6 @@ static tr7_pair_t get_pair(tr7_scheme_t tsc)
 static void ok_to_freely_gc(tr7_scheme_t tsc)
 {
    tsc->recent_count = 0;
-   tsc->_sink.car = tsc->_sink.cdr = TR7_NIL;
 }
 /*
 */
@@ -11828,8 +11824,6 @@ static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->malloc = config->malloc;
    tsc->realloc = config->realloc;
    tsc->free = config->free;
-   tsc->_sink.car = TR7_NIL;
-   tsc->_sink.cdr = TR7_NIL;
    tsc->free_cells = 0;
    tsc->no_memory = 0;
 #if STRESS_GC_RESILIENCE
@@ -12042,21 +12036,15 @@ void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, int coun
 
 void save_from_C_call(tr7_scheme_t tsc)
 {
-   int n;
-   tr7_t recents;
-   tr7_vector_t vec;
-
-   recents = tsc->_sink.car;
-   n = tsc->recent_count < NRECENTS ? tsc->recent_count : NRECENTS;
-   while (n)
-      recents = tr7_cons(tsc, tsc->recents[--n], recents);
-   vec = alloc_vector(tsc, 5);
+   tr7_t recents = wrap_recent_allocs(tsc);
+   tr7_vector_t vec = alloc_vector(tsc, 5);
    vec->items[1] = tsc->dump;
    vec->items[2] = tsc->envir;
    vec->items[3] = tsc->params;
    vec->items[4] = recents;
    vec->items[0] = tsc->c_nest;
    tsc->c_nest = TR7_FROM_VECTOR(vec);
+   tsc->recent_count = 0;
    /* Truncate the dump stack so TS will return here when done, not
       directly resume pre-C-call operations. */
    tsc->dump = TR7_NIL;
@@ -12069,10 +12057,9 @@ void restore_from_C_call(tr7_scheme_t tsc)
    tsc->envir = vec->items[2];
    tsc->params = vec->items[3];
    tr7_t recents = vec->items[4];
-   while (!TR7_IS_NIL(recents)) {
-      push_recent_alloc(tsc, TR7_CAR(recents));
-      recents = TR7_CDR(recents);
-   }
+   tsc->recent_count = 0;
+   if (!TR7_IS_FALSE(recents))
+      push_recent_alloc(tsc, recents);
    tsc->c_nest = vec->items[0];
 }
 
