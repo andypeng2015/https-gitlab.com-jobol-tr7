@@ -500,11 +500,6 @@ static void log_str(tr7_scheme_t tsc, const char *string);
 static void log_item(tr7_scheme_t tsc, tr7_t item);
 static void log_item_string(tr7_scheme_t tsc, tr7_t item);
 
-/* true or false value macro */
-/* () is #t in R5RS */
-#define is_as_false(p)      TR7_IS_FALSE(p)
-#define is_as_true(p)       (!TR7_IS_FALSE(p))
-
 #define portof(p)     (TR7_TO_PORT(p)->port)
 
 static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a);
@@ -7008,7 +7003,7 @@ static int op_if(tr7_scheme_t tsc, enum operation_code op)
 static int op_if_next(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t expr = tsc->args;
-   if (is_as_false(tsc->value)) {
+   if (TR7_IS_FALSE(tsc->value)) {
       expr = TR7_CDR(expr);
       if (TR7_IS_NIL(expr))
          return s_return(tsc);
@@ -7102,7 +7097,7 @@ static int op_cond(tr7_scheme_t tsc, enum operation_code op)
 static int op_cond_next(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t clauses = tsc->args;
-   if (is_as_false(tsc->value))
+   if (TR7_IS_FALSE(tsc->value))
       return do_cond(tsc, TR7_CDR(clauses));
    return do_begin_or_feed_to(tsc, TR7_CDAR(clauses));
 }
@@ -7162,7 +7157,7 @@ static int op_and(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'and' next */
 static int op_and_next(tr7_scheme_t tsc, enum operation_code op)
 {
-   if (is_as_false(tsc->value))
+   if (TR7_IS_FALSE(tsc->value))
       return s_return(tsc);
    return do_and(tsc, tsc->args);
 }
@@ -7184,7 +7179,7 @@ static int op_or(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'or' next */
 static int op_or_next(tr7_scheme_t tsc, enum operation_code op)
 {
-   if (is_as_true(tsc->value))
+   if (!TR7_IS_FALSE(tsc->value))
       return s_return(tsc);
    return do_or(tsc, tsc->args);
 }
@@ -7206,7 +7201,7 @@ static int op_when(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'when' next */
 static int op_when_next(tr7_scheme_t tsc, enum operation_code op)
 {
-   return is_as_true(tsc->value) ? s_begin(tsc, tsc->args) : s_return(tsc);
+   return TR7_IS_FALSE(tsc->value) ? s_return(tsc) : s_begin(tsc, tsc->args);
 }
 
 /* implement 'unless' */
@@ -7226,7 +7221,7 @@ static int op_unless(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'unless' next */
 static int op_unless_next(tr7_scheme_t tsc, enum operation_code op)
 {
-   return is_as_false(tsc->value) ? s_begin(tsc, tsc->args) : s_return(tsc);
+   return TR7_IS_FALSE(tsc->value) ? s_begin(tsc, tsc->args) : s_return(tsc);
 }
 
 /* ========== binding operations ========== */
@@ -7566,7 +7561,7 @@ static int do_guard_cond(tr7_scheme_t tsc, tr7_t clauses)
 static int op_guard_cond(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t clauses = tsc->args;
-   if (is_as_false(tsc->value))
+   if (TR7_IS_FALSE(tsc->value))
       return do_guard_cond(tsc, TR7_CDR(clauses));
    return do_begin_or_feed_to(tsc, TR7_CDAR(clauses));
 }
@@ -8528,7 +8523,7 @@ static int op_is_boolean(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'not' */
 static int op_not(tr7_scheme_t tsc, enum operation_code op)
 {
-      return s_retbool(tsc, is_as_false(TR7_CAR(tsc->args)));
+      return s_retbool(tsc, TR7_IS_FALSE(TR7_CAR(tsc->args)));
 }
 
 /* implement 'boolean=?' */
@@ -8828,7 +8823,7 @@ static int op_member_then(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t args = tsc->args;
    tr7_t list = TR7_CAR(args);
-   if (is_as_true(tsc->value))
+   if (!TR7_IS_FALSE(tsc->value))
       return s_return_single(tsc, list);
    TR7_CAR(args) = TR7_CDR(list);
    return member_test(tsc);
@@ -8904,7 +8899,7 @@ static int op_assoc_then(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t args = tsc->args;
    tr7_t list = TR7_CAR(args);
-   if (is_as_true(tsc->value))
+   if (!TR7_IS_FALSE(tsc->value))
       return s_return_single(tsc, TR7_CAR(list));
    TR7_CAR(args) = TR7_CDR(list);
    return assoc_test(tsc);
