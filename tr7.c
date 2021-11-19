@@ -734,6 +734,10 @@ mark_cell:
       exmark = 4;
       break;
 
+   case TR7_HEAD_KIND_DYNAWIND:
+      exmark = 5;
+      break;
+
    case TR7_HEAD_KIND_ENVIRONMENT:
       exmark = 1 + TR7_HEAD_VALUE(cell->head);
       break;
