@@ -504,18 +504,21 @@ static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a);
 static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a);
 static void finalize_bytevector(tr7_scheme_t tsc, tr7_cell_t a);
 static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a);
-
-
-
-
 /*
 **************************************************************************
 * SECTION MEMORY
 * --------------
 *
+* The below constants are:
+*
+* FREECELL_MIN_SUCC:  minimum count of successive pair when recording free cells
+* NCELL_OF_PAIR:      number of cells for a single pair
 */
-#define FREECELL_MIN_SUCC 2
-/* queue in free list count cells starting at head */
+#define FREECELL_MIN_SUCC     NCELL_OF_TYPE(freecells_t)
+#define NCELL_OF_PAIR         NCELL_OF_TYPE(struct tr7_pair)
+/*
+*  queue in free list 'count' successive cells starting at 'head'
+*/
 static unsigned freecells_queue(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
 {
    freecells_t *fc = (freecells_t*)head;
@@ -529,8 +532,9 @@ static unsigned freecells_queue(tr7_scheme_t tsc, tr7_cell_t head, unsigned coun
    fc->next = 0;
    return fc->count = count;
 }
-
-/* queue in free list count cells starting at head */
+/*
+* dequeue the head of free list
+*/
 static void freecells_dequeue(tr7_scheme_t tsc)
 {
    freecells_t *fc = tsc->freeshead;
@@ -544,19 +548,15 @@ static void freecells_dequeue(tr7_scheme_t tsc)
          tsc->freestail = fc;
    }
 }
-
-/* ========== garbage collector ========== */
-
+/*
+* searchs the memseg containing the cell 'c', return it or 0 when not found
+*/
 static memseg_t *search_memseg(tr7_scheme_t tsc, tr7_cell_t c)
 {
-   memseg_t *ms;
-   unsigned low, up, iseg;
-
-   low = 0;
-   up = tsc->nmemseg;
+   unsigned low = 0, up = tsc->nmemseg;
    while (low < up) {
-      iseg = (low + up) >> 1;
-      ms = tsc->memsegs[iseg];
+      unsigned iseg = (low + up) >> 1;
+      memseg_t *ms = tsc->memsegs[iseg];
       if ((void*)ms->cells > (void*)c)
          up = iseg;
       else if ((void*)c >= (void*)ms->marked)
@@ -564,38 +564,44 @@ static memseg_t *search_memseg(tr7_scheme_t tsc, tr7_cell_t c)
       else
          return ms;
    }
-   return 0;
+   return 0; /* not found */
 }
-
-static int setmarked(tr7_scheme_t tsc, tr7_cell_t c, unsigned count)
+/*
+* mark as used the 'count' successives cells starting at 'head'
+* returns 1 if already marked
+*/
+static int setmarked(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
 {
-   memseg_t *ms;
-   unsigned i, n;
-
-   ms = search_memseg(tsc, c);
+   memseg_t *ms = search_memseg(tsc, head);
    if (ms) {
-      i = (unsigned) (c - ms->cells);
-      if (ms->marked[i >> 5] & (((uint32_t) 1) << (i & 31)))
+      unsigned icell = (unsigned) (head - ms->cells);
+      unsigned imark = icell >> 5;
+      unsigned ibit  = icell & 31;
+      uint32_t bits  = ((uint32_t) 1) << ibit;
+
+      if (ms->marked[imark] & bits)
          return 1;
-      n = 32 - (i & 31);
-      if (n >= count)
-         ms->marked[i >> 5] |= ((((uint32_t) 1) << count) - 1) << (i & 31);
-      else {
-         ms->marked[i >> 5] |= ((((uint32_t) 1) << n) - 1) << (i & 31);
-         i += n;
-         count -= n;
-         while(count >= 32) {
-            ms->marked[i >> 5] = -1;
-            i += 32;
-            count -= 32;
-         }
-         if (count)
-            ms->marked[i >> 5] |= ((((uint32_t) 1) << count) - 1);
+
+      if (ibit) {
+         unsigned nbits = 32 - ibit > count ? count : 32 - ibit;
+         bits = ((((uint32_t) 1) << nbits) - 1) << ibit;
+         ms->marked[imark] |= bits;
+         count -= nbits;
+         if (!count)
+            return 0;
+         imark++;
+      }
+      while(count >= 32) {
+         ms->marked[imark++] = UINT32_MAX;
+         count -= 32;
+      }
+      if (count) {
+         bits = (((uint32_t) 1) << count) - 1;
+         ms->marked[imark] |= bits;
       }
    }
    return 0;
 }
-
 /*--
  *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
  *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
@@ -1040,7 +1046,6 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
    return NULL;
 }
 
-#define NCELL_OF_PAIR         NCELL_OF_TYPE(struct tr7_pair)
 #if FAVOR_SMALL_CODE
 static tr7_pair_t get_pair(tr7_scheme_t tsc)
 {
