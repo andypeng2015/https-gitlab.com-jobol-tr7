@@ -476,18 +476,19 @@ static const struct tr7_buffer predefined_symbols[] = {
 * SECTION DECLARATION
 * -------------------
 *
+* The macro below are used for computing the count of cell to be
+* allocated:
+*
+* NCELL_OF_SIZE(size): returns the count of cells needed for a given size in bytes
+* NCELL_OF_TYPE(type): returns the count of cells needed for a given C type
+* NCELL_OF_PTR(ptr):   returns the count of cells needed for data pointed by ptr
 */
-
-
-
-
-
-
-
 #define NCELL_OF_SIZE(size)   (((size) + sizeof(union tr7_cell) - 1) / sizeof(union tr7_cell))
 #define NCELL_OF_TYPE(type)   NCELL_OF_SIZE(sizeof(type))
 #define NCELL_OF_PTR(ptr)     NCELL_OF_SIZE(sizeof(*(ptr)))
-
+/*
+* This macro is a helper for allocating cells for a typed pointer ptr
+*/
 #define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
 
 static void Eval_Cycle(tr7_scheme_t tsc, enum operation_code op);
