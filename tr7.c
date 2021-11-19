@@ -1155,6 +1155,7 @@ static void ok_to_freely_gc(tr7_scheme_t tsc)
    tsc->recent_count = 0;
 }
 /*
+* returns an array holding the recent allocations
 */
 static tr7_t wrap_recent_allocs(tr7_scheme_t tsc)
 {
@@ -1171,6 +1172,7 @@ static tr7_t wrap_recent_allocs(tr7_scheme_t tsc)
    return TR7_FALSE;
 }
 /*
+* add 'last' to the list of recently allocated values and return it
 */
 static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
 {
@@ -1195,25 +1197,21 @@ static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
    return last;
 }
 /*
+* add any cell pointer 'last' to the list of recently allocated values
+* returns its tr7_t value
 */
 static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last)
 {
    return push_recent_alloc(tsc, TR7_FROM_CELL(last));
 }
-
 /*
 **************************************************************************
-* SECTION 
-* --------------
+* SECTION PAIRS
+* -------------
 *
 */
-/*
-**************************************************************************
-*
-*/
-
 /* get cons cells */
-tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t items[], tr7_t last)
+tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t cars[], tr7_t cdr)
 {
    tr7_t result;
    tr7_pair_t pairs;
@@ -1222,29 +1220,32 @@ tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t items[], tr7_t last)
    if (pairs != NULL) {
       result = TR7_FROM_PAIR(pairs);
       while (--count) {
-         pairs->car = items[0];
+         pairs->car = cars[0];
          pairs->cdr = TR7_FROM_PAIR(&pairs[1]);
-         items++;
+         cars++;
          pairs++;
       }
-      pairs->car = items[0];
-      pairs->cdr = last;
+      pairs->car = cars[0];
+      pairs->cdr = cdr;
       push_recent_alloc(tsc, result);
    }
    else if (count <= 1) {
       result = TR7_NIL;
    }
    else {
-      result = tr7_cons_n(tsc, count - (count >> 1), &items[count >> 1], last);
+      result = tr7_cons_n(tsc, count - (count >> 1), &cars[count >> 1], cdr);
       if (!TR7_IS_NIL(result))
-         result = tr7_cons_n(tsc, count >> 1, items, result);
+         result = tr7_cons_n(tsc, count >> 1, cars, result);
    }
    return result;
 }
 
 /* get new cons cell */
-tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b)
+tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t car, tr7_t cdr)
 {
+#if FAVOR_SMALL_CODE
+   return tr7_cons_n(tsc, 1, &car, cdr);
+#else
    tr7_t result;
    tr7_pair_t pair;
 
@@ -1252,11 +1253,12 @@ tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b)
    if (pair == NULL)
       result = TR7_NIL;
    else {
-      pair->car = a;
-      pair->cdr = b;
+      pair->car = car;
+      pair->cdr = cdr;
       result = push_recent_alloc(tsc, TR7_FROM_PAIR(pair));
    }
    return result;
+#endif
 }
 
 #define TR7_CONS3(tsc,a,b,c)            tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
