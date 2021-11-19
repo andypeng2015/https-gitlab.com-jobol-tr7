@@ -570,11 +570,24 @@ static memseg_t *search_memseg(tr7_scheme_t tsc, tr7_cell_t c)
 * mark as used the 'count' successives cells starting at 'head'
 * returns 1 if already marked
 */
-static int setmarked(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
+static int ismarked(tr7_scheme_t tsc, tr7_cell_t head, memseg_t **pms, unsigned *picell)
 {
-   memseg_t *ms = search_memseg(tsc, head);
+   memseg_t *ms = *pms = search_memseg(tsc, head);
+   if (!ms)
+      return 0;
+   unsigned icell = *picell = (unsigned) (head - ms->cells);
+   unsigned imark = icell >> 5;
+   unsigned ibit  = icell & 31;
+   uint32_t bits  = ((uint32_t) 1) << ibit;
+   return ms->marked[imark] & bits;
+}
+/*
+* mark as used the 'count' successives cells starting at 'icell'
+* returns 1 if already marked
+*/
+static int markmemseg(memseg_t *ms, unsigned icell, unsigned count)
+{
    if (ms) {
-      unsigned icell = (unsigned) (head - ms->cells);
       unsigned imark = icell >> 5;
       unsigned ibit  = icell & 31;
       uint32_t bits  = ((uint32_t) 1) << ibit;
@@ -602,6 +615,15 @@ static int setmarked(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
    }
    return 0;
 }
+/*
+* mark as used the 'count' successives cells starting at 'head'
+* returns 1 if already marked
+*/
+static int setmarked(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
+{
+   memseg_t *ms = search_memseg(tsc, head);
+   return ms ? markmemseg(ms, (unsigned)(head - ms->cells), count) : 0;
+}
 /*--
  *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
  *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
@@ -612,23 +634,26 @@ static int setmarked(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
  */
 static void mark(tr7_scheme_t tsc, tr7_t o)
 {
-   tr7_cell_t c;
-   tr7_pair_t p;
-   tr7_t a;
-   tr7_t t;
-   tr7_t x;
-   int extend, exmark;
+   tr7_cell_t cell;
+   tr7_pair_t pair;
+   tr7_t current;
+   tr7_t upper;
+   tr7_t tmp;
+   memseg_t *ms;
+   unsigned icell;
+   unsigned extend; /* full extend in count of cell of a cell */
+   unsigned exmark; /* extend of the cell after head to be marked */
 
-   a = o;
-   t = TR7_NIL;
+   current = o;
+   upper = TR7_NIL;
 
 mark_a:
    /* special NIL case */
-   if (TR7_IS_NIL(a))
+   if (TR7_IS_NIL(current))
       goto mark_next;
 
    /* inspect what to mark */
-   switch (TR7_KIND(a)) {
+   switch (TR7_KIND(current)) {
    case TR7_KIND_PAIR:
       goto mark_pair;
 
@@ -636,7 +661,7 @@ mark_a:
       goto mark_cell;
 
    case TR7_KIND_DOUBLE:
-      setmarked(tsc, (tr7_cell_t) TR7_TO_DOUBLE(a), NCELL_OF_TYPE(double));
+      setmarked(tsc, (tr7_cell_t)TR7_TO_DOUBLE(current), NCELL_OF_TYPE(double));
       goto mark_next;
 
    case TR7_KIND_SPECIAL:
@@ -648,44 +673,48 @@ mark_a:
    goto mark_next;
 
 mark_pair:
-   p = TR7_TO_PAIR(a);
-   if (setmarked(tsc, (tr7_cell_t) p, 2))
+   /* mark the pair */
+   pair = TR7_TO_PAIR(current);
+   if (setmarked(tsc, (tr7_cell_t) pair, NCELL_OF_PTR(pair)))
       goto mark_next;
 
    /* down car */
-   x = p->car;
-   p->car = t;
-   /* down */
-   t = I2TR7(TR72I(a) ^ TR7_MASK_PTR);    /* note that moved car */
-   a = x;
+   tmp = pair->car;
+   pair->car = upper;
+   upper = I2TR7(TR72I(current) ^ TR7_MASK_PTR);  /* remove the PTR mark to tell it's CAR */
+   current = tmp;
    goto mark_a;
 
 mark_cell:
-   c = TR7_TO_CELL(a);
-   if (setmarked(tsc, (tr7_cell_t) c, 1))
-      goto mark_next;
+   /* mark a cell */
+   cell = TR7_TO_CELL(current);
+   if (ismarked(tsc, cell, &ms, &icell))
+      goto mark_next; /* already marked */
 
-   switch (TR7_CELL_KIND(c)) {
+   switch (TR7_CELL_KIND(cell)) {
+   case TR7_HEAD_KIND_RATIONAL:
+   case TR7_HEAD_KIND_COMPLEX:
    default:
       /* should not happen! */
       /* ns of 0 */
       goto mark_next;
 
    case TR7_HEAD_KIND_PORT:
-      if (TR7_CELL_PORT__PORT_(c)->flags & (port_string | port_bytevector))
-         mark(tsc, TR7_CELL_PORT__PORT_(c)->rep.inmem.item);
+      if (TR7_CELL_PORT__PORT_(cell)->flags & (port_string | port_bytevector))
+         mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
       /*@fallthrough@*/
 
    case TR7_HEAD_KIND_STRING:
    case TR7_HEAD_KIND_SYMBOL:
    case TR7_HEAD_KIND_BYTEVECTOR:
    case TR7_HEAD_KIND_FOREIGN:
-      extend = 1;
+      exmark = 0;
+      extend = 2;
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_CONTINUATION:
-      extend = 1;
-      goto mark_cell_items;
+      exmark = 1;
+      break;
 
    case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_LAMBDA:
@@ -693,98 +722,105 @@ mark_cell:
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
    case TR7_HEAD_KIND_PARAMSAVE:
-      extend = 2;
-      goto mark_cell_items;
+      exmark = 2;
+      break;
 
    case TR7_HEAD_KIND_GUARD:
    case TR7_HEAD_KIND_STACK:
-      extend = 3;
-      goto mark_cell_items;
+      exmark = 3;
+      break;
 
    case TR7_HEAD_KIND_TRANSFORM:
-      extend = 4;
-      goto mark_cell_items;
+      exmark = 4;
+      break;
 
    case TR7_HEAD_KIND_ENVIRONMENT:
-      extend = 1 + TR7_HEAD_VALUE(c->head);
-      goto mark_cell_items;
+      exmark = 1 + TR7_HEAD_VALUE(cell->head);
+      break;
 
    case TR7_HEAD_KIND_VECTOR:
-      extend = TR7_CELL_VECTOR_COUNT(c);
-      goto mark_cell_items;
+      exmark = TR7_CELL_VECTOR_COUNT(cell);
+      break;
 
    case TR7_HEAD_KIND_RECORD:
-      extend = TR7_CELL_RECORD_COUNT(c);
-      goto mark_cell_items;
+      exmark = TR7_CELL_RECORD_COUNT(cell);
+      break;
    }
+   extend = 1 + exmark;
 
 mark_cell_next:
-   setmarked(tsc, ((tr7_cell_t) c) + 1, extend);
-   goto mark_next;
-
-mark_cell_items:
-   if (extend == 0)
+   markmemseg(ms, icell, extend);
+   if (exmark == 0)
       goto mark_next;
-   setmarked(tsc, ((tr7_cell_t) c) + 1, extend);
-   exmark = extend;
+
    /* be partially recursive if too much items */
    while (exmark > TR7_MAX_HEAD_MARKIDX + 1)
-      mark(tsc, ((tr7_vector_t)c)->items[--exmark]);
+      mark(tsc, ((tr7_vector_t)cell)->items[--exmark]);
 
    /* backtrack algo E */
    exmark--;
-   TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), exmark);
-   x = ((tr7_vector_t)c)->items[exmark];
-   ((tr7_vector_t)c)->items[exmark] = t;
-   t = a;
-   a = x;
+   TR7_CELL_HEAD(cell) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(cell), exmark);
+   tmp = ((tr7_vector_t)cell)->items[exmark];
+   ((tr7_vector_t)cell)->items[exmark] = upper;
+   upper = current;
+   current = tmp;
    goto mark_a;
 
 mark_next:                    /* up.  Undo the link switching from steps E4 and E5. */
-   if (TR7_IS_NIL(t))
-      return;
+   if (TR7_IS_NIL(upper))
+      return; /* terminated */
 
-   if (!TR7_IS_PTR(t)) {
+   if (!TR7_IS_PTR(upper)) {
       /* restore car and down cdr */
-      t = I2TR7(TR72I(t) ^ TR7_MASK_PTR); /* remove the mark */
-      p = TR7_TO_PAIR(t);
-      x = p->car;
-      p->car = a;
-      a = p->cdr;
-      p->cdr = x;
+      upper = I2TR7(TR72I(upper) ^ TR7_MASK_PTR); /* restore the PTR mark */
+      pair = TR7_TO_PAIR(upper);
+      /* stored upper moves from car to cdr while current is set to cdr */
+      tmp = pair->car;
+      pair->car = current;
+      current = pair->cdr;
+      pair->cdr = tmp;
+      /* mark the cdr */
       goto mark_a;
    }
 
-   if (TR7_IS_PAIR(t)) {
-      p = TR7_TO_PAIR(t);
+   if (TR7_IS_PAIR(upper)) {
+      pair = TR7_TO_PAIR(upper);
       /* restore cdr */
-      x = p->cdr;
-      p->cdr = a;
-      /* up */
-      a = t;
-      t = x;
+      tmp = pair->cdr;
+      pair->cdr = current;
+      /* move upper */
+      current = upper;
+      upper = tmp;
+      /* upper continue to mark */
       goto mark_next;
    }
 
-   c = TR7_TO_CELL(t);
-   exmark = TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(c));
-   x = ((tr7_vector_t)c)->items[exmark];
-   ((tr7_vector_t)c)->items[exmark] = a;
-   if (exmark > 0) {
-      exmark--;
-      TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), exmark);
-      a = ((tr7_vector_t)c)->items[exmark];
-      ((tr7_vector_t)c)->items[exmark] = x;
-      goto mark_a;
+   /* for sure it is a cell */
+   cell = TR7_TO_CELL(upper);
+   /* restore the item for current */
+   exmark = TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(cell));
+   tmp = ((tr7_vector_t)cell)->items[exmark];
+   ((tr7_vector_t)cell)->items[exmark] = current;
+   if (exmark == 0) {
+      /* move upper */
+      current = upper;
+      upper = tmp;
+      /* upper continue to mark */
+      goto mark_next;
    }
 
-   a = t;
-   t = x;
-   goto mark_next;
+   /* enter the previous sibling in the cell */
+   exmark--;
+   TR7_CELL_HEAD(cell) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(cell), exmark);
+   current = ((tr7_vector_t)cell)->items[exmark];
+   ((tr7_vector_t)cell)->items[exmark] = tmp;
+   /* mark sibling */
+   goto mark_a;
 }
-
-/* garbage collection. parameter a is marked. */
-static void gc(tr7_scheme_t tsc)
+/*
+* garbage collection. parameter a is marked.
+*/
+static void collect_garbage(tr7_scheme_t tsc)
 {
    memseg_t *ms;
    tr7_cell_t c, hc;
@@ -1015,7 +1051,7 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
 
 #if STRESS_GC_RESILIENCE
    if (tsc->gc_resilience)
-      gc(tsc);
+      collect_garbage(tsc);
 #endif
 
    /* Are there any cells available? */
@@ -1026,7 +1062,7 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
    }
 
    /* If not, try gc'ing some */
-   gc(tsc);
+   collect_garbage(tsc);
    x = find_consecutive_cells(tsc, n, final);
    if (x != NULL)
       return x;
@@ -1093,7 +1129,7 @@ static tr7_pair_t get_pair(tr7_scheme_t tsc)
       return NULL;
 #if STRESS_GC_RESILIENCE
    if (tsc->gc_resilience)
-      gc(tsc);
+      collect_garbage(tsc);
 #endif
 
    /* Are there any cells available? */
@@ -11167,7 +11203,7 @@ static int op_gc(tr7_scheme_t tsc, enum operation_code op)
    int was = tsc->gc_verbose;
    if (TR7_IS_PAIR(tsc->args))
       tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
-   gc(tsc);
+   collect_garbage(tsc);
    tsc->gc_verbose = was;
    return s_return_void(tsc);
 }
@@ -11867,7 +11903,7 @@ void scheme_deinit(tr7_scheme_t tsc)
    tsc->loadenv = TR7_NIL;
    tsc->datums = TR7_NIL;
    tsc->gc_verbose = 0;
-   gc(tsc);
+   collect_garbage(tsc);
 
    for (i = 0; i < tsc->nmemseg; i++)
       tsc->free(tsc->memsegs[i]);
