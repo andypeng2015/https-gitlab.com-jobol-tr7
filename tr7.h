@@ -690,17 +690,28 @@ struct tr7_buffer {
 
 /*
 **************************************************************************
-*
-* Definition of ports
+* Definition of tr7_port_t
+* ------------------------
 */
+struct _port_;
 typedef struct tr7_port *tr7_port_t;
 
 struct tr7_port {
    tr7_head_t head;
-   struct port *port;
+   struct _port_ *_port_;
 };
-#define TR7_IS_PORT(t)     TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_PORT)
-#define TR7_TO_PORT(t)     ((tr7_port_t)TR7_TO_CELL(t))
+#define TR7_CELL_IS_PORT(c)      TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_PORT)
+#define TR7_CELL_TO_PORT(c)      ((tr7_port_t)(c))
+#define TR7_CELL_AS_PORT(c)      (TR7_CELL_IS_PORT(c) ? TR7_CELL_TO_PORT(c) : 0)
+
+#define TR7_IS_PORT(t)           TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_PORT)
+#define TR7_TO_PORT(t)           ((tr7_port_t)TR7_TO_CELL(t))
+#define TR7_AS_PORT(t)           (TR7_IS_PORT(t) ? TR7_TO_PORT(t) : 0)
+#define TR7_FROM_PORT(p)         TR7_FROM_CELL(p)
+
+#define TR7_PORT__PORT_(p)       (p)->_port_
+#define TR7_CELL_PORT__PORT_(c)  TR7_PORT__PORT_(TR7_CELL_TO_PORT(c))
+#define TR7__PORT__PORT(c)       TR7_PORT__PORT_(TR7_TO_PORT(c))
 /*
 **************************************************************************
 *
