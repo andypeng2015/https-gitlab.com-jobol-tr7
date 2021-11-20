@@ -8905,129 +8905,124 @@ static int op_assoc_then(tr7_scheme_t tsc, enum operation_code op)
 /*================= (scheme cxr) ====================*/
 #if USE_SCHEME_CXR
 
-static int return_cxr(tr7_scheme_t tsc, tr7_t v)
-{
-   return TR7_IS_VOID(v) ? Error_0(tsc, "bad argument") : s_return_single(tsc, v);
-}
-
 static int op_caaar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_caaar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_caaar_or_void);
 }
 
 static int op_caadr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_caadr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_caadr_or_void);
 }
 
 static int op_cadar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cadar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cadar_or_void);
 }
 
 static int op_caddr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_caddr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_caddr_or_void);
 }
 
 static int op_cdaar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cdaar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cdaar_or_void);
 }
 
 static int op_cdadr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cdadr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cdadr_or_void);
 }
 
 static int op_cddar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cddar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cddar_or_void);
 }
 
 static int op_cdddr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cdddr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cdddr_or_void);
 }
 
 static int op_caaaar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_caaaar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_caaaar_or_void);
 }
 
 static int op_caaadr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_caaadr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_caaadr_or_void);
 }
 
 static int op_caadar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_caadar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_caadar_or_void);
 }
 
 static int op_caaddr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_caaddr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_caaddr_or_void);
 }
 
 static int op_cadaar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cadaar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cadaar_or_void);
 }
 
 static int op_cadadr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cadadr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cadadr_or_void);
 }
 
 static int op_caddar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_caddar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_caddar_or_void);
 }
 
 static int op_cadddr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cadddr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cadddr_or_void);
 }
 
 static int op_cdaaar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cdaaar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cdaaar_or_void);
 }
 
 static int op_cdaadr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cdaadr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cdaadr_or_void);
 }
 
 static int op_cdadar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cdadar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cdadar_or_void);
 }
 
 static int op_cdaddr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cdaddr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cdaddr_or_void);
 }
 
 static int op_cddaar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cddaar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cddaar_or_void);
 }
 
 static int op_cddadr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cddadr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cddadr_or_void);
 }
 
 static int op_cdddar(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cdddar_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cdddar_or_void);
 }
 
 static int op_cddddr(tr7_scheme_t tsc, enum operation_code op)
 {
-   return return_cxr(tsc, tr7_cddddr_or_void(TR7_CAR(tsc->args)));
+   return do_cxr(tsc, tr7_cddddr_or_void);
 }
 #endif
 /* ========== symbol operations ========== */
