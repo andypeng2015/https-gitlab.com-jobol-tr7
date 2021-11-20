@@ -204,7 +204,6 @@
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
 *  ASSUME_TAIL_CALL_OPT       : 1 : Allows naming ASCII control codes
-*  FAVOR_SMALL_CODE           : 0 : Allows to dump code of lambdas
 *  OPTIMIZE_NO_CALLCC         : 1 : Assumes that call/cc is rare
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
 *
@@ -215,12 +214,6 @@
 */
 #ifndef ASSUME_TAIL_CALL_OPT
 #define ASSUME_TAIL_CALL_OPT 1
-#endif
-/*
-* Tunes the function 'get_cons'
-*/
-#ifndef FAVOR_SMALL_CODE
-#define FAVOR_SMALL_CODE 0
 #endif
 /*
 * Should optimize case out of call/cc?
@@ -511,10 +504,8 @@ static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a);
 * The below constants are:
 *
 * FREECELL_MIN_SUCC:  minimum count of successive pair when recording free cells
-* NCELL_OF_PAIR:      number of cells for a single pair
 */
 #define FREECELL_MIN_SUCC     NCELL_OF_TYPE(freecells_t)
-#define NCELL_OF_PAIR         NCELL_OF_TYPE(struct tr7_pair)
 /*
 *  queue in free list 'count' successive cells starting at 'head'
 */
@@ -1086,61 +1077,20 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
 
 
 
-#if FAVOR_SMALL_CODE
-static tr7_pair_t get_pair(tr7_scheme_t tsc)
-{
-   tr7_pair_t pair = get_cells(tsc, NCELL_OF_PAIR, 0);
-   return pair;
-}
-#else
-static tr7_pair_t find_one_pair(tr7_scheme_t tsc)
-{
-   tr7_cell_t res;
-   freecells_t **pfc, *fc;
-   unsigned rnf; /* remaining number of successive free cells */
 
-   if (tsc->nsuccfrees >= NCELL_OF_PAIR) {
-      res = tsc->firstfree;
-      rnf = tsc->nsuccfrees - NCELL_OF_PAIR;
-   }
-   else {
-      pfc = &tsc->freeshead;
-      while ((fc = *pfc) && fc->count < NCELL_OF_PAIR)
-         pfc = &fc->next;
-      if (!fc)
-         return 0;
-      freecells_queue(tsc, tsc->firstfree, tsc->nsuccfrees);
-      rnf = (unsigned)fc->count - NCELL_OF_PAIR;
-      *pfc = fc->next;
-      res = (tr7_cell_t)fc;
-   }
-   if (rnf < FREECELL_MIN_SUCC)
-      freecells_dequeue(tsc);
-   else {
-      tsc->nsuccfrees = rnf;
-      tsc->firstfree = &res[NCELL_OF_PAIR];
-   }
-   tsc->free_cells -= NCELL_OF_PAIR;
-   return (tr7_pair_t)res;
-}
 
-/* optimized version of get_cells dedicated to single pair */
-static tr7_pair_t get_pair(tr7_scheme_t tsc)
-{
-   tr7_pair_t x;
 
-   if (tsc->no_memory)
-      return NULL;
-#if STRESS_GC_RESILIENCE
-   if (tsc->gc_resilience)
-      collect_garbage(tsc);
-#endif
 
-   /* Are there any cells available? */
-   x = find_one_pair(tsc);
-   return x ? x : get_cells(tsc, NCELL_OF_PAIR, 0);
-}
-#endif
+
+
+
+
+
+
+
+
+
+
 
 
 /*
@@ -1209,56 +1159,45 @@ static tr7_t push_recent_cell(tr7_scheme_t tsc, void *last)
 * SECTION PAIRS
 * -------------
 *
+* creation of count pairs linked together with the given cars and the given cdr
+* returns the head or TR7_NIL on failure
 */
-/* get cons cells */
 tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t cars[], tr7_t cdr)
 {
    tr7_t result;
    tr7_pair_t pairs;
-
-   pairs = get_cells(tsc, NCELL_OF_PTR(pairs) * count, 0);
-   if (pairs != NULL) {
+   unsigned npair, ncell = count * NCELL_OF_TYPE(struct tr7_pair);
+   if (ncell <= tsc->nsuccfrees) {
+      pairs = get_cells(tsc, ncell, 0);
       result = TR7_FROM_PAIR(pairs);
       while (--count) {
-         pairs->car = cars[0];
+         pairs->car = *cars++;
          pairs->cdr = TR7_FROM_PAIR(&pairs[1]);
-         cars++;
          pairs++;
       }
-      pairs->car = cars[0];
+      pairs->car = *cars;
       pairs->cdr = cdr;
-      push_recent_alloc(tsc, result);
+      return push_recent_alloc(tsc, result);
    }
-   else if (count <= 1) {
-      result = TR7_NIL;
-   }
-   else {
-      result = tr7_cons_n(tsc, count - (count >> 1), &cars[count >> 1], cdr);
-      if (!TR7_IS_NIL(result))
-         result = tr7_cons_n(tsc, count >> 1, cars, result);
-   }
-   return result;
+   if (!tsc->nsuccfrees && !tsc->no_memory)
+      collect_garbage(tsc);
+   npair = tsc->nsuccfrees / NCELL_OF_TYPE(struct tr7_pair);
+   npair = npair ? npair : 1;
+   result = tr7_cons_n(tsc, npair, &cars[count - npair], cdr);
+   return TR7_IS_NIL(result) ? result : tr7_cons_n(tsc, count - npair, cars, result);
 }
-
-/* get new cons cell */
+/*
+* get new pair with the given car and cdr
+* returns TR7_NIL on failure
+*/
 tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t car, tr7_t cdr)
 {
-#if FAVOR_SMALL_CODE
-   return tr7_cons_n(tsc, 1, &car, cdr);
-#else
-   tr7_t result;
-   tr7_pair_t pair;
-
-   pair = get_pair(tsc);
-   if (pair == NULL)
-      result = TR7_NIL;
-   else {
-      pair->car = car;
-      pair->cdr = cdr;
-      result = push_recent_alloc(tsc, TR7_FROM_PAIR(pair));
-   }
-   return result;
-#endif
+   tr7_pair_t pair = get_cells(tsc, NCELL_OF_TYPE(struct tr7_pair), 0);
+   if (!pair)
+      return TR7_NIL;
+   pair->car = car;
+   pair->cdr = cdr;
+   return push_recent_alloc(tsc, TR7_FROM_PAIR(pair));
 }
 
 #define TR7_CONS3(tsc,a,b,c)            tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
