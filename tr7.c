@@ -1200,28 +1200,6 @@ tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t car, tr7_t cdr)
    return push_recent_alloc(tsc, TR7_FROM_PAIR(pair));
 }
 
-#define TR7_CONS3(tsc,a,b,c)            tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
-#define TR7_CONS4(tsc,a,b,c,d)          tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
-#define TR7_CONS5(tsc,a,b,c,d,e)        tr7_cons_n(tsc,4,(tr7_t[4]){a,b,c,d},e)
-#define TR7_CONS6(tsc,a,b,c,d,e,f)      tr7_cons_n(tsc,5,(tr7_t[5]){a,b,c,d,e},f)
-#define TR7_CONS7(tsc,a,b,c,d,e,f,g)    tr7_cons_n(tsc,6,(tr7_t[6]){a,b,c,d,e,f},g)
-#define TR7_CONS8(tsc,a,b,c,d,e,f,g,h)  tr7_cons_n(tsc,7,(tr7_t[7]){a,b,c,d,e,f,g},h)
-/*
-**************************************************************************
-* SECTION LISTS
-* -------------
-*
-*/
-#define TR7_LIST1(tsc,a)                tr7_cons(tsc,a,TR7_NIL)
-#define TR7_LIST2(tsc,a,b)              TR7_CONS3(tsc,a,b,TR7_NIL)
-#define TR7_LIST3(tsc,a,b,c)            TR7_CONS4(tsc,a,b,c,TR7_NIL)
-#define TR7_LIST4(tsc,a,b,c,d)          TR7_CONS5(tsc,a,b,c,d,TR7_NIL)
-#define TR7_LIST5(tsc,a,b,c,d,e)        TR7_CONS6(tsc,a,b,c,d,e,TR7_NIL)
-#define TR7_LIST6(tsc,a,b,c,d,e,f)      TR7_CONS7(tsc,a,b,c,d,e,f,TR7_NIL)
-#define TR7_LIST7(tsc,a,b,c,d,e,f,g)    TR7_CONS8(tsc,a,b,c,d,e,f,g,TR7_NIL)
-
-/*****************************************************************************/
-
 tr7_t tr7_car_or_void(tr7_t t) { return TR7_IS_PAIR(t) ? TR7_CAR(t) : TR7_VOID; }
 tr7_t tr7_cdr_or_void(tr7_t t) { return TR7_IS_PAIR(t) ? TR7_CDR(t) : TR7_VOID; }
 
@@ -1256,7 +1234,13 @@ tr7_t tr7_cddadr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdadr_or_void(t))
 tr7_t tr7_cdddar_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cddar_or_void(t)); }
 tr7_t tr7_cddddr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdddr_or_void(t)); }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+* SECTION LISTS
+* -------------
+*
+*/
+
 /* Result is:
    proper list: length
    circular list: -1

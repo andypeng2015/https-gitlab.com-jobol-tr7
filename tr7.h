@@ -1069,7 +1069,12 @@ TR7_EXPORT tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args);
 TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
 TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
 
-extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
+
+
+
+
+
+
 
 
 
@@ -1084,17 +1089,31 @@ extern tr7_t mk_character(int c);
 extern tr7_t mk_C_func(tr7_scheme_t tsc, tr7_C_func_t f);
 extern tr7_t mk_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *cls);
 
-extern int putstr(tr7_scheme_t tsc, const char *s);
 
-extern int tr7_list_length(tr7_t a);
-extern tr7_t tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail);
-extern tr7_t tr7_reverse_in_place(tr7_t head, tr7_t tail);
-extern int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
-extern int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
-extern tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
-extern tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
-extern tr7_t tr7_assq(tr7_t x, tr7_t list);
-extern tr7_t tr7_memq(tr7_t x, tr7_t list);
+
+
+
+
+
+
+
+extern tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t cars[], tr7_t cdr);
+extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
+
+#define TR7_CONS3(tsc,a,b,c)            tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
+#define TR7_CONS4(tsc,a,b,c,d)          tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
+#define TR7_CONS5(tsc,a,b,c,d,e)        tr7_cons_n(tsc,4,(tr7_t[4]){a,b,c,d},e)
+#define TR7_CONS6(tsc,a,b,c,d,e,f)      tr7_cons_n(tsc,5,(tr7_t[5]){a,b,c,d,e},f)
+#define TR7_CONS7(tsc,a,b,c,d,e,f,g)    tr7_cons_n(tsc,6,(tr7_t[6]){a,b,c,d,e,f},g)
+#define TR7_CONS8(tsc,a,b,c,d,e,f,g,h)  tr7_cons_n(tsc,7,(tr7_t[7]){a,b,c,d,e,f,g},h)
+
+#define TR7_LIST1(tsc,a)                tr7_cons(tsc,a,TR7_NIL)
+#define TR7_LIST2(tsc,a,b)              TR7_CONS3(tsc,a,b,TR7_NIL)
+#define TR7_LIST3(tsc,a,b,c)            TR7_CONS4(tsc,a,b,c,TR7_NIL)
+#define TR7_LIST4(tsc,a,b,c,d)          TR7_CONS5(tsc,a,b,c,d,TR7_NIL)
+#define TR7_LIST5(tsc,a,b,c,d,e)        TR7_CONS6(tsc,a,b,c,d,e,TR7_NIL)
+#define TR7_LIST6(tsc,a,b,c,d,e,f)      TR7_CONS7(tsc,a,b,c,d,e,f,TR7_NIL)
+#define TR7_LIST7(tsc,a,b,c,d,e,f,g)    TR7_CONS8(tsc,a,b,c,d,e,f,g,TR7_NIL)
 
 extern tr7_t tr7_car_or_void(tr7_t t);
 extern tr7_t tr7_cdr_or_void(tr7_t t);
@@ -1133,6 +1152,16 @@ extern tr7_t tr7_cddddr_or_void(tr7_t t);
 extern int tr7_eq(tr7_t a, tr7_t b);
 extern int tr7_eqv(tr7_t a, tr7_t b);
 extern int tr7_equal(tr7_t a, tr7_t b);
+
+extern int        tr7_list_length(tr7_t a);
+extern tr7_t      tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail);
+extern tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
+extern int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
+extern int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
+extern tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
+extern tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
+extern tr7_t      tr7_assq(tr7_t x, tr7_t list);
+extern tr7_t      tr7_memq(tr7_t x, tr7_t list);
 
 
 extern int tr7_is_proc(tr7_t t);
