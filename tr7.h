@@ -662,7 +662,11 @@ struct tr7_buffer {
 #define TR7_BUFFER_LENGTH(b)    TR7_HEAD_UVALUE((b)->head)
 #define TR7_BUFFER_VALUE(b)     ((b)->value)
 
-#define TR7_TO_BUFFER(t)        ((tr7_buffer_t)TR7_TO_CELL(t))
+#define TR7_CELL_TO_BUFFER(c)        ((tr7_buffer_t)(c))
+#define TR7_CELL_VALUE_BUFFER(c)     TR7_BUFFER_VALUE(TR7_CELL_TO_BUFFER(c))
+#define TR7_CELL_LENGTH_BUFFER(c)    TR7_BUFFER_LENGTH(TR7_CELL_TO_BUFFER(c))
+
+#define TR7_TO_BUFFER(t)        TR7_CELL_TO_BUFFER(TR7_TO_CELL(t))
 #define TR7_FROM_BUFFER(b)      TR7_FROM_CELL(b)
 #define TR7_VALUE_BUFFER(t)     TR7_BUFFER_VALUE(TR7_TO_BUFFER(t))
 #define TR7_LENGTH_BUFFER(t)    TR7_BUFFER_LENGTH(TR7_TO_BUFFER(t))
@@ -1164,6 +1168,9 @@ extern tr7_t      tr7_assq(tr7_t x, tr7_t list);
 extern tr7_t      tr7_memq(tr7_t x, tr7_t list);
 
 
+extern tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const char *bytes, size_t len);
+extern tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, char byte, size_t len);
+extern tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len);
 extern int tr7_is_proc(tr7_t t);
 
 

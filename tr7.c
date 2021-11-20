@@ -18,8 +18,21 @@
 *   - FEATURING    Handles feature adapation, options of compiling
 *   - INCLUDING    Includes
 *   - TYPING       Global main types
+*   - DATA         Global variables
+*   - DECLARATION  Predeclaration of functions and macros
+*   - MEMORY       Memory management
+*   - RECENTS      Holding of recent allocations
+*   - PAIRS        Management of pairs
+*   - LISTS        Management of lists
+*   - BUFFERS      Management of buffers
+*   - BYTEVECTOR   Management of bytevectors
+*   - STRING       Management of strings
 */
 #ifndef ___OPER_
+/*************************************************************/
+#ifndef prompt           /* TODO: REMOVE ME */
+#define prompt "tr7> "   /* TODO: REMOVE ME */
+#endif                   /* TODO: REMOVE ME */
 /*************************************************************************
 * SECTION FEATURING
 * -----------------
@@ -479,6 +492,10 @@ static const struct tr7_buffer predefined_symbols[] = {
 #define NCELL_OF_TYPE(type)   NCELL_OF_SIZE(sizeof(type))
 #define NCELL_OF_PTR(ptr)     NCELL_OF_SIZE(sizeof(*(ptr)))
 /*
+* FREECELL_MIN_SUCC:   minimum count of successive pair when recording free cells
+*/
+#define FREECELL_MIN_SUCC     NCELL_OF_TYPE(freecells_t)
+/*
 * This macro is a helper for allocating cells for a typed pointer ptr
 */
 #define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
@@ -501,11 +518,39 @@ static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a);
 * SECTION MEMORY
 * --------------
 *
-* The below constants are:
-*
-* FREECELL_MIN_SUCC:  minimum count of successive pair when recording free cells
+* allocate 'len' bytes
 */
-#define FREECELL_MIN_SUCC     NCELL_OF_TYPE(freecells_t)
+static void *memalloc(tr7_scheme_t tsc, size_t len)
+{
+   return tsc->malloc(len);
+}
+/*
+* allocates 'len' bytes and copy to it len bytes of 'buf'
+*/
+static void *memalloc_copy(tr7_scheme_t tsc, const char *buf, size_t len)
+{
+   void *mem = memalloc(tsc, len);
+   if (mem)
+      memcpy(mem, buf, len);
+   return mem;
+}
+/*
+* allocates 'len' bytes and fill it with byte
+*/
+static void *memalloc_fill(tr7_scheme_t tsc, char fill, size_t len)
+{
+   void *mem = memalloc(tsc, len);
+   if (mem)
+      memset(mem, fill, len);
+   return mem;
+}
+/*
+* free the memory pointed by 'ptr'
+*/
+static void memfree(tr7_scheme_t tsc, void *ptr)
+{
+   tsc->free(ptr);
+}
 /*
 *  queue in free list 'count' successive cells starting at 'head'
 */
@@ -963,7 +1008,7 @@ static int memseg_multi_alloc(tr7_scheme_t tsc, unsigned n)
    /* iterated allocation */
    for (k = 0; tsc->nmemseg < ITEM_NSEGMENT && k < n; k++) {
       /* allocation */
-      memseg_t *ms = (memseg_t *) tsc->malloc(size);
+      memseg_t *ms = memalloc(tsc, size);
       if (ms == 0)
          break;
 
@@ -1073,26 +1118,6 @@ static void *get_cells(tr7_scheme_t tsc, unsigned n, int final)
    tsc->no_memory = 1;
    return NULL;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /*
 **************************************************************************
 * SECTION RECENTS
@@ -1199,15 +1224,21 @@ tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t car, tr7_t cdr)
    pair->cdr = cdr;
    return push_recent_alloc(tsc, TR7_FROM_PAIR(pair));
 }
-
+/*
+* CxR helpers of level 1
+*/
 tr7_t tr7_car_or_void(tr7_t t) { return TR7_IS_PAIR(t) ? TR7_CAR(t) : TR7_VOID; }
 tr7_t tr7_cdr_or_void(tr7_t t) { return TR7_IS_PAIR(t) ? TR7_CDR(t) : TR7_VOID; }
-
+/*
+* CxR helpers of level 2
+*/
 tr7_t tr7_caar_or_void(tr7_t t) { return tr7_car_or_void(tr7_car_or_void(t)); }
 tr7_t tr7_cadr_or_void(tr7_t t) { return tr7_car_or_void(tr7_cdr_or_void(t)); }
 tr7_t tr7_cdar_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_car_or_void(t)); }
 tr7_t tr7_cddr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdr_or_void(t)); }
-
+/*
+* CxR helpers of level 3
+*/
 tr7_t tr7_caaar_or_void(tr7_t t) { return tr7_car_or_void(tr7_caar_or_void(t)); }
 tr7_t tr7_caadr_or_void(tr7_t t) { return tr7_car_or_void(tr7_cadr_or_void(t)); }
 tr7_t tr7_cadar_or_void(tr7_t t) { return tr7_car_or_void(tr7_cdar_or_void(t)); }
@@ -1216,7 +1247,9 @@ tr7_t tr7_cdaar_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_caar_or_void(t)); 
 tr7_t tr7_cdadr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cadr_or_void(t)); }
 tr7_t tr7_cddar_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdar_or_void(t)); }
 tr7_t tr7_cdddr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cddr_or_void(t)); }
-
+/*
+* CxR helpers of level 4
+*/
 tr7_t tr7_caaaar_or_void(tr7_t t) { return tr7_car_or_void(tr7_caaar_or_void(t)); }
 tr7_t tr7_caaadr_or_void(tr7_t t) { return tr7_car_or_void(tr7_caadr_or_void(t)); }
 tr7_t tr7_caadar_or_void(tr7_t t) { return tr7_car_or_void(tr7_cadar_or_void(t)); }
@@ -1233,7 +1266,6 @@ tr7_t tr7_cddaar_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdaar_or_void(t))
 tr7_t tr7_cddadr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdadr_or_void(t)); }
 tr7_t tr7_cdddar_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cddar_or_void(t)); }
 tr7_t tr7_cddddr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdddr_or_void(t)); }
-
 /*
 **************************************************************************
 * SECTION LISTS
@@ -1558,10 +1590,174 @@ tr7_t tr7_meme(tr7_t x, tr7_t list)
 
 /*
 **************************************************************************
-* SECTION 
+* SECTION BUFFERS
+* ---------------
+*
+* Create a tr7_t holding a buffer of 'kind' pinting the buffer 'buf' of allocated 'len' bytes
+*/
+static tr7_t create_buffer(tr7_scheme_t tsc, char *buf, size_t len, unsigned kind, int final)
+{
+   tr7_buffer_t buffer = GET_CELLS(tsc, buffer, final);
+   if (!buffer) {
+      if (final)
+         tsc->free(buf);
+      return TR7_NIL;
+   }
+   buffer->head = TR7_MAKE_HEAD(len, kind);
+   buffer->value = buf;
+   return push_recent_cell(tsc, buffer);
+}
+/*
+**************************************************************************
+* SECTION BYTEVECTOR
+* ------------------
+*
+*/
+static tr7_t make_bytevector(tr7_scheme_t tsc, char *mem, size_t len)
+{
+   return mem ? create_buffer(tsc, mem, len, TR7_HEAD_KIND_BYTEVECTOR, 1) : TR7_NIL;
+}
+/*
+* get a new bytevector holding a copy of 'len' 'bytes'
+*/
+tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const char *bytes, size_t len)
+{
+   return make_bytevector(tsc, memalloc_copy(tsc, bytes, len), len);
+}
+/*
+* get a new bytevector holding a 'len' bytes set to 'byte'
+*/
+tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, char byte, size_t len)
+{
+   return make_bytevector(tsc, memalloc_fill(tsc, byte, len), len);
+}
+/*
+* get a new bytevector holding a 'len' bytes unintialized (unsafe)
+*/
+tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len)
+{
+   return make_bytevector(tsc, memalloc(tsc, len), len);
+}
+/*
+* finalize the buffer
+*/
+static void finalize_bytevector(tr7_scheme_t tsc, tr7_cell_t a)
+{
+   memfree(tsc, TR7_CELL_VALUE_BUFFER(a));
+}
+/*
+**************************************************************************
+* SECTION STRING
 * --------------
 *
 */
+/*
+**************************************************************************
+*
+* Management of strings, atoms and symbols
+*/
+
+#define cell_strvalue(c)   (((tr7_buffer_t)(c))->value)
+#define cell_symvalue(c)   (((tr7_buffer_t)(c))->value)
+#define cell_strlength(c)  (TR7_HEAD_UVALUE(((tr7_buffer_t)(c))->head))
+#define cell_symlength(c)  (TR7_HEAD_UVALUE(((tr7_buffer_t)(c))->head))
+#define strvalue(p)        cell_strvalue(TR7_TO_CELL(p))
+#define symvalue(p)        cell_symvalue(TR7_TO_CELL(p))
+#define strlength(p)       cell_strlength(TR7_TO_CELL(p))
+#define symlength(p)       cell_symlength(TR7_TO_CELL(p))
+
+/* copy/init a buffer of memory (TODO: adding a zero at end is not needed for
+ * true buffers) */
+static char *store_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int fill)
+{
+   char *q = memalloc(tsc, len);
+   if (q == 0) {
+      tsc->no_memory = 1;
+      return NULL;
+   }
+   if (len) {
+      if (buf != 0)
+         memcpy(q, buf, len);
+      else if (fill <= 255)
+         memset(q, fill, len);
+   }
+   q[len] = 0;
+   return q;
+}
+
+static tr7_buffer_t mk_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int fill, int kind)
+{
+   tr7_buffer_t buffer;
+   char *sptr;
+   int copy = fill >= 0;
+
+   if (!copy)
+      sptr = (char*)buf;
+   else {
+      sptr = store_buffer(tsc, buf, len, fill);
+      if (!sptr)
+         return NULL;
+   }
+   buffer = GET_CELLS(tsc, buffer, copy);
+   if (buffer == NULL) {
+      if (copy)
+         tsc->free(sptr);
+   }
+   else {
+      buffer->head = TR7_MAKE_HEAD(len, kind);
+      buffer->value = sptr;
+      push_recent_cell(tsc, buffer);
+   }
+   return buffer;
+}
+
+char *symname(tr7_t p)
+{
+   return symvalue(p);
+}
+
+tr7_t mk_counted_string_fill(tr7_scheme_t tsc, const char *str, size_t len, int fill)
+{
+   tr7_buffer_t buf = mk_buffer(tsc, str, len, fill, TR7_HEAD_KIND_STRING);
+   return buf ? TR7_FROM_CELL(buf) : TR7_NIL;
+}
+
+tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len)
+{
+   return mk_counted_string_fill(tsc, str, len, 0);
+}
+
+tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill)
+{
+   return mk_counted_string_fill(tsc, 0, len, fill);
+}
+
+/* get new string */
+tr7_t mk_string(tr7_scheme_t tsc, const char *str)
+{
+   return mk_counted_string_fill(tsc, str, strlen(str), 0);
+}
+
+/* returns the new symbol */
+static tr7_t mk_symbol(tr7_scheme_t tsc, const char *name, int copy)
+{
+   tr7_buffer_t buf = mk_buffer(tsc, name, strlen(name), -!copy, TR7_HEAD_KIND_SYMBOL);
+   return buf ? TR7_FROM_CELL(buf) : TR7_NIL;
+}
+
+static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a)
+{
+   tsc->free(cell_strvalue(a));
+}
+
+static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a)
+{
+   tsc->free(cell_symvalue(a));
+}
+
+
+
+
 /*
 **************************************************************************
 *
@@ -1782,6 +1978,20 @@ static int dl_load_ext(tr7_scheme_t tsc, const char *name)
 }
 
 #endif
+
+
+/*
+**************************************************************************
+* SECTION 
+* --------------
+*
+*/
+/*
+**************************************************************************
+* SECTION 
+* --------------
+*
+*/
 /*
 **************************************************************************
 *
@@ -1794,11 +2004,6 @@ static const char *fold(char low[STRBUFFSIZE], const char *p)
    low[i] = 0;
    return low;
 }
-
-/*************************************************************/
-#ifndef prompt
-#define prompt "tr7> "
-#endif
 
 
 /*
@@ -2793,148 +2998,6 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
       return 0;
    }
    return 0;
-}
-
-/*
-**************************************************************************
-*
-* Management of buffers
-*/
-
-/* copy/init a buffer of memory (TODO: adding a zero at end is not needed for
- * true buffers) */
-static char *store_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int fill)
-{
-   char *q;
-
-   q = (char *) tsc->malloc(len + 1);
-   if (q == 0) {
-      tsc->no_memory = 1;
-      return NULL;
-   }
-   if (len) {
-      if (buf != 0)
-         memcpy(q, buf, len);
-      else if (fill <= 255)
-         memset(q, fill, len);
-   }
-   q[len] = 0;
-   return q;
-}
-
-static tr7_buffer_t create_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int fill, int kind)
-{
-   tr7_buffer_t buffer;
-   char *sptr;
-   int copy = fill >= 0;
-
-   if (!copy)
-      sptr = (char*)buf;
-   else {
-      sptr = store_buffer(tsc, buf, len, fill);
-      if (!sptr)
-         return NULL;
-   }
-   buffer = GET_CELLS(tsc, buffer, copy);
-   if (buffer == NULL) {
-      if (copy)
-         tsc->free(sptr);
-   }
-   else {
-      buffer->head = TR7_MAKE_HEAD(len, kind);
-      buffer->value = sptr;
-      push_recent_cell(tsc, buffer);
-   }
-   return buffer;
-}
-
-/*
-**************************************************************************
-*
-* Management of strings, atoms and symbols
-*/
-
-#define cell_strvalue(c)   (((tr7_buffer_t)(c))->value)
-#define cell_symvalue(c)   (((tr7_buffer_t)(c))->value)
-#define cell_strlength(c)  (TR7_HEAD_UVALUE(((tr7_buffer_t)(c))->head))
-#define cell_symlength(c)  (TR7_HEAD_UVALUE(((tr7_buffer_t)(c))->head))
-#define strvalue(p)        cell_strvalue(TR7_TO_CELL(p))
-#define symvalue(p)        cell_symvalue(TR7_TO_CELL(p))
-#define strlength(p)       cell_strlength(TR7_TO_CELL(p))
-#define symlength(p)       cell_symlength(TR7_TO_CELL(p))
-
-char *symname(tr7_t p)
-{
-   return symvalue(p);
-}
-
-tr7_t mk_counted_string_fill(tr7_scheme_t tsc, const char *str, size_t len, int fill)
-{
-   tr7_buffer_t buf = create_buffer(tsc, str, len, fill, TR7_HEAD_KIND_STRING);
-   return buf ? TR7_FROM_CELL(buf) : TR7_NIL;
-}
-
-tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len)
-{
-   return mk_counted_string_fill(tsc, str, len, 0);
-}
-
-tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill)
-{
-   return mk_counted_string_fill(tsc, 0, len, fill);
-}
-
-/* get new string */
-tr7_t mk_string(tr7_scheme_t tsc, const char *str)
-{
-   return mk_counted_string_fill(tsc, str, strlen(str), 0);
-}
-
-/* returns the new symbol */
-static tr7_t mk_symbol(tr7_scheme_t tsc, const char *name, int copy)
-{
-   tr7_buffer_t buf = create_buffer(tsc, name, strlen(name), -!copy, TR7_HEAD_KIND_SYMBOL);
-   return buf ? TR7_FROM_CELL(buf) : TR7_NIL;
-}
-
-static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a)
-{
-   tsc->free(cell_strvalue(a));
-}
-
-static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a)
-{
-   tsc->free(cell_symvalue(a));
-}
-
-/*
-**************************************************************************
-*
-*/
-/* get a new bytevector */
-static tr7_buffer_t mk_bytevector_copy(tr7_scheme_t tsc, const char *bytes, size_t len)
-{
-   return create_buffer(tsc, bytes, len, 0, TR7_HEAD_KIND_BYTEVECTOR);
-}
-
-tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const char *bytes, size_t len)
-{
-   return TR7_FROM_BYTEVECTOR(mk_bytevector_copy(tsc, bytes, len));
-}
-
-static tr7_buffer_t mk_bytevector(tr7_scheme_t tsc, size_t len, int fill)
-{
-   return create_buffer(tsc, 0, len, fill, TR7_HEAD_KIND_BYTEVECTOR);
-}
-
-tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len, int fill)
-{
-   return TR7_FROM_BYTEVECTOR(mk_bytevector(tsc, len, fill));
-}
-
-static void finalize_bytevector(tr7_scheme_t tsc, tr7_cell_t a)
-{
-   tsc->free(TR7_TO_BUFFER(a)->value);
 }
 
 /*
@@ -9746,7 +9809,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
    int i;
    tr7_uint_t length, len;
    tr7_int_t iat, istart, iend, ilen, ival;
-   tr7_t k, x;
+   tr7_t k, x, res;
    tr7_buffer_t bvfrom, bvto;
    int listlen;
 
@@ -9758,9 +9821,10 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
       listlen = tr7_list_length(tsc->args);
       if (listlen < 0)
          return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
-      bvto = mk_bytevector(tsc, listlen, 256);
-      if (NULL == bvto)
+      res = tr7_make_bytevector(tsc, listlen);
+      if (TR7_IS_NIL(res))
          return Error_0(tsc, "memory depletion");
+      bvto = TR7_TO_BYTEVECTOR(res);
       for (x = tsc->args, i = 0; TR7_IS_PAIR(x); x = TR7_CDR(x), i++) {
          k = TR7_CAR(x);
          ival = TR7_IS_INT(k) ? TR7_TO_INT(k) : -1;
@@ -9768,7 +9832,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
             return Error_1(tsc, "wrong byte value", k);
          bvto->value[i] = (char)ival;
       }
-      return s_return_single(tsc, TR7_FROM_CELL(bvto));
+      return s_return_single(tsc, res);
 
    case OP_MKBYTEVEC:         /* make-bytevector */
       x = tsc->args;
@@ -9782,10 +9846,10 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
          if (ival < 0 || ival > 255)
             return Error_1(tsc, "wrong byte value", k);
       }
-      bvto = mk_bytevector(tsc, (size_t)ilen, (int)ival);
-      if (NULL == bvto)
+      res = tr7_make_bytevector_fill(tsc, (char) ival, (size_t)ilen);
+      if (TR7_IS_NIL(res))
          return Error_0(tsc, "memory depletion");
-      return s_return_single(tsc, TR7_FROM_CELL(bvto));
+      return s_return_single(tsc, res);
 
    case OP_BYTEVECLEN:        /* bytevector-length */
       bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(tsc->args));
@@ -9836,11 +9900,10 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
          }
       }
       length = (tr7_uint_t)(iend - istart);
-      bvto = mk_bytevector(tsc, length, 256);
-      if (NULL == bvto)
+      res = tr7_make_bytevector_copy(tsc,  &bvfrom->value[istart], length);
+      if (TR7_IS_NIL(res))
          return Error_0(tsc, "memory depletion");
-      memcpy(bvto->value, &bvfrom->value[istart], length);
-      return s_return_single(tsc, TR7_FROM_CELL(bvto));
+      return s_return_single(tsc, res);
 
    case OP_BYTEVECCOPYSET:    /* bytevector-copy! */
       x = tsc->args;
@@ -9882,9 +9945,10 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
          bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
          length += TR7_BUFFER_LENGTH(bvfrom);
       }
-      bvto = mk_bytevector(tsc, length, 256);
-      if (NULL == bvto)
+      res = tr7_make_bytevector(tsc, length);
+      if (TR7_IS_NIL(res))
          return Error_0(tsc, "memory depletion");
+      bvto = TR7_TO_BYTEVECTOR(res);
       length = 0;
       for (x = tsc->args; TR7_IS_PAIR(x); x = TR7_CDR(x)) {
          bvfrom = TR7_TO_BYTEVECTOR(TR7_CAR(x));
@@ -9892,7 +9956,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
          memcpy(&bvto->value[length], bvfrom->value, len);
          length += len;
       }
-      return s_return_single(tsc, TR7_FROM_CELL(bvto));
+      return s_return_single(tsc, res);
 
    case OP_BYTEVECSTRING:     /* utf8->string */
    case OP_STRINGBYTEVEC:     /* string->utf8 */
