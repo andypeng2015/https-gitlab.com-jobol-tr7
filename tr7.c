@@ -3842,7 +3842,7 @@ static port_t *port_rep_for_file(tr7_scheme_t tsc, FILE * f, unsigned prop, cons
          return NULL;
       prop |= port_closeit;
    }
-   pt = (port_t *) tsc->malloc(sizeof *pt);
+   pt = (port_t *) memalloc(tsc, sizeof *pt);
    if (pt != NULL) {
       pt->flags = port_file | prop;
       pt->rep.stdio.file = f;
