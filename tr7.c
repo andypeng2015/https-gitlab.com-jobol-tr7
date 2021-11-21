@@ -1274,42 +1274,34 @@ tr7_t tr7_cddddr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdddr_or_void(t))
 * SECTION LISTS
 * -------------
 *
-*/
-
-/* Result is:
-   proper list: length
-   circular list: -1
-   not even a pair: -2
-   dotted list: -2 minus length before dot
+* Compute the length of the list 'a'
+* Result is:
+*  proper list: length
+*  circular list: -1
+*  not even a pair: -2
+*  dotted list: -2 minus length before dot
 */
 int tr7_list_length(tr7_t a)
 {
    int i = 0;
-   tr7_t slow, fast;
-
-   slow = fast = a;
+   tr7_t slow = a, fast = a;
    for (;;) {
       if (TR7_IS_NIL(fast))
          return i;
       if (!TR7_IS_PAIR(fast))
          return -2 - i;
       fast = TR7_CDR(fast);
-      i++;
-      if ((i & 1) == 0) {
-         /* Safe because we would have already returned if `fast'
-            encountered a non-pair. */
+      if ((++i & 1) == 0) {
          slow = TR7_CDR(slow);
-         if (TR7EQ(fast, slow)) {
-            /* the fast tr7_t has looped back around and caught up
-               with the slow tr7_t, hence the structure is circular,
-               not of finite length, and therefore not a list */
-            return -1;
-         }
+         if (TR7EQ(fast, slow))
+            return -1; /* circular */
       }
    }
 }
-
-/* copy a that MUST be a pair. result in head+tail and return 1 if ok or 0 if improper list */
+/*
+* Copy 'a' that MUST be a pair.
+* Result in head+tail and return 1 if ok or 0 if improper list
+*/
 static int list_copy(tr7_scheme_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
 {
    int i = 0;
@@ -1358,8 +1350,9 @@ static int list_copy(tr7_scheme_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
    prev->cdr = cdr;
    return TR7_IS_NIL(cdr);
 }
-
-/* transform (a b ... x y) to (a b ... x . y) */
+/*
+* new list from transforming (a b ... x y) to (a b ... x . y)
+*/
 static tr7_t list_star(tr7_scheme_t tsc, tr7_t d)
 {
    tr7_t r, *prev = &r;
@@ -1372,16 +1365,18 @@ static tr7_t list_star(tr7_scheme_t tsc, tr7_t d)
    *prev = TR7_IS_PAIR(d) ? TR7_CAR(d) : d;
    return r;
 }
-
-/* reverse list 'head' and set 'tail' at its end -- produce new list */
+/*
+* reverse list 'head' and set 'tail' at its end -- produce new list
+*/
 tr7_t tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail)
 {
    for ( ; TR7_IS_PAIR(head) ; head = TR7_CDR(head))
       tail = tr7_cons(tsc, TR7_CAR(head), tail);
    return TR7_IS_NIL(head) ? tail : TR7_VOID;   /* signal an error if improper  list */
 }
-
-/* reverse list 'head' and set 'tail' at its end -- in-place */
+/*
+* reverse list 'head' and set 'tail' at its end -- in-place
+*/
 tr7_t tr7_reverse_in_place(tr7_t head, tr7_t tail)
 {
    while (TR7_IS_PAIR(head)) {
@@ -1392,8 +1387,9 @@ tr7_t tr7_reverse_in_place(tr7_t head, tr7_t tail)
    }
    return TR7_IS_NIL(head) ? tail : TR7_VOID;   /* signal an error if improper  list */
 }
-
-/*Get 'count' pairs of the 'list' in 'pairs' and return the found count */
+/*
+* Get, at max, 'count' pairs of the 'list' in 'pairs' and return the found count
+*/
 int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
 {
    tr7_pair_t p;
@@ -1404,8 +1400,9 @@ int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
    }
    return i;
 }
-
-/*Get 'count' cars of the 'list' in 'cars' and return the found count */
+/*
+* Get 'count' cars of the 'list' in 'cars' and return the found count
+*/
 int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr)
 {
    tr7_pair_t p;
@@ -1419,62 +1416,62 @@ int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr)
       *cdr = list;
    return i;
 }
+/*
+* Like scheme's assoc but returns a pair pointer or NULL
+*/
+tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t))
+{
+   int i = 0;
+   tr7_pair_t plist, pitem, slow;
 
-/* Like scheme's assq but returns a pair pointer or NULL */
+   slow = plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      pitem = TR7_AS_PAIR(plist->car);
+      if (pitem != NULL && eq(x, pitem->car))
+         return pitem;
+      plist = TR7_AS_PAIR(plist->cdr);
+      i ^= 1;
+      if (i == 0) {
+         slow = TR7_TO_PAIR(slow->cdr);
+         if (slow == plist)
+            break;
+      }
+   }
+   return NULL;
+}
+/*
+* Like scheme's assq but returns a pair pointer or NULL
+*/
 tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list)
 {
-   int i = 0;
-   tr7_pair_t plist, pitem, slow;
-
-   slow = plist = TR7_AS_PAIR(list);
-   while (plist != NULL) {
-      pitem = TR7_AS_PAIR(plist->car);
-      if (pitem != NULL && TR7EQ(x, pitem->car))
-         return pitem;
-      plist = TR7_AS_PAIR(plist->cdr);
-      i ^= 1;
-      if (i == 0) {
-         slow = TR7_TO_PAIR(slow->cdr);
-         if (slow == plist)
-            break;
-      }
-   }
-   return NULL;
+   return tr7_assoc_pair(x, list, tr7_eq);
 }
-
-/* Like scheme's assq but returns a pair pointer or NULL */
+/*
+* Like scheme's assv but returns a pair pointer or NULL
+*/
 tr7_pair_t tr7_assv_pair(tr7_t x, tr7_t list)
 {
-   int i = 0;
-   tr7_pair_t plist, pitem, slow;
-
-   slow = plist = TR7_AS_PAIR(list);
-   while (plist != NULL) {
-      pitem = TR7_AS_PAIR(plist->car);
-      if (pitem != NULL && tr7_eqv(x, pitem->car))
-         return pitem;
-      plist = TR7_AS_PAIR(plist->cdr);
-      i ^= 1;
-      if (i == 0) {
-         slow = TR7_TO_PAIR(slow->cdr);
-         if (slow == plist)
-            break;
-      }
-   }
-   return NULL;
+   return tr7_assoc_pair(x, list, tr7_eqv);
 }
-
-/* Like scheme's assoc for equal but returns a pair pointer or NULL */
+/*
+* Like scheme's assoc for equal but returns a pair pointer or NULL
+*/
 tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list)
 {
+   return tr7_assoc_pair(x, list, tr7_equal);
+}
+/*
+* Like scheme's member but returns a pair pointer or NULL
+*/
+tr7_pair_t tr7_member_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t))
+{
    int i = 0;
-   tr7_pair_t plist, pitem, slow;
+   tr7_pair_t plist, slow;
 
    slow = plist = TR7_AS_PAIR(list);
    while (plist != NULL) {
-      pitem = TR7_AS_PAIR(plist->car);
-      if (pitem != NULL && tr7_equal(x, pitem->car))
-         return pitem;
+      if (eq(x, plist->car))
+         return plist;
       plist = TR7_AS_PAIR(plist->cdr);
       i ^= 1;
       if (i == 0) {
@@ -1485,112 +1482,92 @@ tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list)
    }
    return NULL;
 }
-
-/* Like scheme's memq but returns a pair pointer or NULL */
+/*
+* Like scheme's memq but returns a pair pointer or NULL
+*/
 tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list)
 {
-   int i = 0;
-   tr7_pair_t plist, slow;
-
-   slow = plist = TR7_AS_PAIR(list);
-   while (plist != NULL) {
-      if (TR7EQ(x, plist->car))
-         return plist;
-      plist = TR7_AS_PAIR(plist->cdr);
-      i ^= 1;
-      if (i == 0) {
-         slow = TR7_TO_PAIR(slow->cdr);
-         if (slow == plist)
-            break;
-      }
-   }
-   return NULL;
+   return tr7_member_pair(x, list, tr7_eq);
 }
-
-/* Like scheme's memv but returns a pair pointer or NULL */
+/*
+* Like scheme's memv but returns a pair pointer or NULL
+*/
 tr7_pair_t tr7_memv_pair(tr7_t x, tr7_t list)
 {
-   int i = 0;
-   tr7_pair_t plist, slow;
-
-   slow = plist = TR7_AS_PAIR(list);
-   while (plist != NULL) {
-      if (tr7_eqv(x, plist->car))
-         return plist;
-      plist = TR7_AS_PAIR(plist->cdr);
-      i ^= 1;
-      if (i == 0) {
-         slow = TR7_TO_PAIR(slow->cdr);
-         if (slow == plist)
-            break;
-      }
-   }
-   return NULL;
+   return tr7_member_pair(x, list, tr7_eqv);
 }
-
-/* Like scheme's member for equal but returns a pair pointer or NULL */
+/*
+* Like scheme's member for equal but returns a pair pointer or NULL
+*/
 tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list)
 {
-   int i = 0;
-   tr7_pair_t plist, slow;
-
-   slow = plist = TR7_AS_PAIR(list);
-   while (plist != NULL) {
-      if (tr7_equal(x, plist->car))
-         return plist;
-      plist = TR7_AS_PAIR(plist->cdr);
-      i ^= 1;
-      if (i == 0) {
-         slow = TR7_TO_PAIR(slow->cdr);
-         if (slow == plist)
-            break;
-      }
-   }
-   return NULL;
+   return tr7_member_pair(x, list, tr7_equal);
 }
-
-/* Like scheme's assq */
+/*
+* Call the function 'fun' for searching 'x' in 'list'
+* Returns the result of TR7_FALE if not found
+*/
+static tr7_t wrap_pair_search(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t), tr7_pair_t (*fun)(tr7_t, tr7_t, int (*)(tr7_t, tr7_t)))
+{
+   tr7_pair_t pair = fun(x, list, eq);
+   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+}
+/*
+* Like scheme's assoc
+*/
+tr7_t tr7_assoc(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t))
+{
+   return wrap_pair_search(x,  list, eq, tr7_assoc_pair);
+}
+/*
+* Like scheme's assq
+*/
 tr7_t tr7_assq(tr7_t x, tr7_t list)
 {
-   tr7_pair_t pair = tr7_assq_pair(x, list);
-   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+   return tr7_assoc(x,  list, tr7_eq);
 }
-
-/* Like scheme's assv */
+/*
+* Like scheme's assv
+*/
 tr7_t tr7_assv(tr7_t x, tr7_t list)
 {
-   tr7_pair_t pair = tr7_assv_pair(x, list);
-   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+   return tr7_assoc(x,  list, tr7_eqv);
 }
-
-/* Like scheme's assoc but for equal */
+/*
+* Like scheme's assoc but for equal
+*/
 tr7_t tr7_asse(tr7_t x, tr7_t list)
 {
-   tr7_pair_t pair = tr7_asse_pair(x, list);
-   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+   return tr7_assoc(x,  list, tr7_equal);
 }
-
-/* Like scheme's memq */
+/*
+* Like scheme's member
+*/
+tr7_t tr7_member(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t))
+{
+   return wrap_pair_search(x,  list, eq, tr7_member_pair);
+}
+/*
+* Like scheme's memq
+*/
 tr7_t tr7_memq(tr7_t x, tr7_t list)
 {
-   tr7_pair_t pair = tr7_memq_pair(x, list);
-   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+   return tr7_member(x,  list, tr7_eq);
 }
-
-/* Like scheme's memv */
+/*
+* Like scheme's memv
+*/
 tr7_t tr7_memv(tr7_t x, tr7_t list)
 {
-   tr7_pair_t pair = tr7_memv_pair(x, list);
-   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+   return tr7_member(x,  list, tr7_eqv);
 }
-
-/* Like scheme's member but for equal */
+/*
+* Like scheme's member but for equal
+*/
 tr7_t tr7_meme(tr7_t x, tr7_t list)
 {
-   tr7_pair_t pair = tr7_meme_pair(x, list);
-   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
+   return tr7_member(x,  list, tr7_equal);
 }
-
 /*
 **************************************************************************
 * SECTION BUFFERS

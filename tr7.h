@@ -1162,10 +1162,26 @@ extern tr7_t      tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail);
 extern tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
 extern int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
 extern int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
+
+extern tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
 extern tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
+extern tr7_pair_t tr7_assv_pair(tr7_t x, tr7_t list);
+extern tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list);
+
+extern tr7_pair_t tr7_member_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
 extern tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
+extern tr7_pair_t tr7_memv_pair(tr7_t x, tr7_t list);
+extern tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list);
+
+extern tr7_t      tr7_assoc(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
 extern tr7_t      tr7_assq(tr7_t x, tr7_t list);
+extern tr7_t      tr7_assv(tr7_t x, tr7_t list);
+extern tr7_t      tr7_asse(tr7_t x, tr7_t list);
+
+extern tr7_t      tr7_member(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
 extern tr7_t      tr7_memq(tr7_t x, tr7_t list);
+extern tr7_t      tr7_memv(tr7_t x, tr7_t list);
+extern tr7_t      tr7_meme(tr7_t x, tr7_t list);
 
 
 extern tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const char *bytes, size_t len);
