@@ -1946,6 +1946,44 @@ tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wchar_t car, size_t ncars)
    mem[length] = 0;
    return make_string(tsc, mem, length, 1);
 }
+/*
+*/
+tr7_t tr7_make_string_copy(tr7_scheme_t tsc, const char *sutf8, size_t len)
+{
+   char *mem;
+
+   if (!len && sutf8)
+      len = strlen(sutf8);
+   else if (len && !sutf8[len - 1])
+      len--;
+   mem = memalloc_copy_length(tsc, sutf8, len + 1, len);
+   if (!mem)
+      return TR7_NIL;
+   mem[len] = 0;
+   return make_string(tsc, mem, len + 1, 1);
+}
+/*
+*/
+tr7_t tr7_make_string_static(tr7_scheme_t tsc, const char *sutf8, size_t len)
+{
+   if (!len && sutf8)
+      len = strlen(sutf8);
+   else if (len && !sutf8[len - 1])
+      len--;
+
+   return make_string(tsc, (void*)sutf8, len + 1, 0);
+}
+/*
+* get a new string holding a 'len' bytes unintialized (unsafe)
+*/
+tr7_t tr7_make_string(tr7_scheme_t tsc, size_t len)
+{
+   char *mem = memalloc(tsc, ++len);
+   if (!mem)
+      return TR7_NIL;
+   return make_string(tsc, mem, len, 1);
+}
+
 
 
 /* copy/init a buffer of memory (TODO: adding a zero at end is not needed for
