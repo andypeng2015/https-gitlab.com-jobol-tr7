@@ -24,9 +24,11 @@
 *   - RECENTS      Holding of recent allocations
 *   - PAIRS        Management of pairs
 *   - LISTS        Management of lists
+*   - CHARACTER    Management of characters
 *   - BUFFERS      Management of buffers
 *   - BYTEVECTOR   Management of bytevectors
 *   - STRING       Management of strings
+*   - SYMBOL       Management of symbols
 */
 #ifndef ___OPER_
 /*************************************************************/
@@ -1564,17 +1566,286 @@ tr7_t tr7_meme(tr7_t x, tr7_t list)
 }
 /*
 **************************************************************************
+* SECTION CHARACTER
+* -----------------
+*
+* is c alphabetic and ASCII?
+*/
+static int Cisalpha(wchar_t c)
+{
+   return isascii(c) && isalpha(c);
+}
+/*
+* is c digit and ASCII?
+*/
+static int Cisdigit(wchar_t c)
+{
+   return isascii(c) && isdigit(c);
+}
+/*
+* is c space and ASCII?
+*/
+static int Cisspace(wchar_t c)
+{
+   return isascii(c) && isspace(c);
+}
+/*
+* is c upper letter and ASCII?
+*/
+static int Cisupper(wchar_t c)
+{
+   return isascii(c) && isupper(c);
+}
+/*
+* is c lower letter and ASCII?
+*/
+static int Cislower(wchar_t c)
+{
+   return isascii(c) && islower(c);
+}
+/*
+* compare characters
+*/
+static int char_cmp(wchar_t a, wchar_t b)
+{
+   return a < b ? TR7_CMP_LESSER : a == b ? TR7_CMP_EQUAL : TR7_CMP_GREATER;
+}
+/*
+* compare characters, ignoring case
+*/
+static int char_cmp_ci(wchar_t a, wchar_t b)
+{
+   return char_cmp(toupper(a), toupper(b));
+}
+/*
+* handle utf8 internal encoding
+* even if not optimal in most cases, internal utf8 encoding was
+* chosen for its natural compatibility with english language
+*/
+static unsigned char_to_utf8(wchar_t car, uint8_t *utf8)
+{
+   if (car <= 0x7F) { /* 0xxxxxxx */
+      utf8[0] = (uint8_t)car;
+      return 1;
+   }
+   if (car <= 0x7FF) { /* 110xxxxx 10xxxxxx */
+      utf8[0] = (uint8_t)(192 + ((car >> 6) & 31));
+      utf8[1] = (uint8_t)(128 + (car & 63));
+      return 2;
+   }
+   if (car <= 0xFFFF) { /* 1110xxxx 10xxxxxx 10xxxxxx */
+      utf8[0] = (uint8_t)(224 + ((car >> 12) & 15));
+      utf8[1] = (uint8_t)(128 + ((car >> 6) & 63));
+      utf8[2] = (uint8_t)(128 + (car & 63));
+      return 3;
+   }
+   if (car <= 0x1FFFFF) { /* 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      utf8[0] = (uint8_t)(240 + ((car >> 18) & 7));
+      utf8[1] = (uint8_t)(128 + ((car >> 12) & 63));
+      utf8[2] = (uint8_t)(128 + ((car >> 6) & 63));
+      utf8[3] = (uint8_t)(128 + (car & 63));
+      return 4;
+   }
+   if (car <= 0x3FFFFFF) { /* 111110xx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      utf8[0] = (uint8_t)(248 + ((car >> 24) & 3));
+      utf8[1] = (uint8_t)(128 + ((car >> 18) & 63));
+      utf8[2] = (uint8_t)(128 + ((car >> 12) & 63));
+      utf8[3] = (uint8_t)(128 + ((car >> 6) & 63));
+      utf8[4] = (uint8_t)(128 + (car & 63));
+      return 5;
+   }
+   if (car <= 0x7FFFFFFF) { /* 1111110x 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      utf8[0] = (uint8_t)(252 + ((car >> 30) & 1));
+      utf8[1] = (uint8_t)(128 + ((car >> 24) & 63));
+      utf8[2] = (uint8_t)(128 + ((car >> 18) & 63));
+      utf8[3] = (uint8_t)(128 + ((car >> 12) & 63));
+      utf8[4] = (uint8_t)(128 + ((car >> 6) & 63));
+      utf8[5] = (uint8_t)(128 + (car & 63));
+      return 6;
+   }
+   return 0;
+}
+/*
+*/
+static unsigned utf8_to_char(const uint8_t *utf8, wchar_t *car)
+{
+   uint8_t x = utf8[0];
+   if (x < 128) { /* 0xxxxxxx */
+      *car = (wchar_t)x;
+      return 1;
+   }
+   if (x < 192) { /* 10xxxxxx */
+      return 0;
+   }
+   if (x < 224) { /* 110xxxxx 10xxxxxx */
+      *car = (((wchar_t)(x & 31)) << 6)
+           | ((wchar_t)(utf8[1] & 63));
+      return 2;
+   }
+   if (x < 240) { /* 1110xxxx 10xxxxxx 10xxxxxx */
+      *car = (((wchar_t)(x & 15)) << 12)
+           | (((wchar_t)(utf8[1] & 63)) << 6)
+           | ((wchar_t)(utf8[2] & 63));
+      return 3;
+   }
+   if (x < 248) { /* 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      *car = (((wchar_t)(x & 7)) << 18)
+           | (((wchar_t)(utf8[1] & 63)) << 12)
+           | (((wchar_t)(utf8[2] & 63)) << 6)
+           | ((wchar_t)(utf8[3] & 63));
+      return 4;
+   }
+   if (x < 252) { /* 111110xx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      *car = (((wchar_t)(x & 3)) << 24)
+           | (((wchar_t)(utf8[1] & 63)) << 18)
+           | (((wchar_t)(utf8[2] & 63)) << 12)
+           | (((wchar_t)(utf8[3] & 63)) << 6)
+           | ((wchar_t)(utf8[4] & 63));
+      return 5;
+   }
+   if (x < 254) { /* 1111110x 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
+      *car = (((wchar_t)(x & 1)) << 30)
+           | (((wchar_t)(utf8[1] & 63)) << 24)
+           | (((wchar_t)(utf8[2] & 63)) << 18)
+           | (((wchar_t)(utf8[3] & 63)) << 12)
+           | (((wchar_t)(utf8[4] & 63)) << 6)
+           | ((wchar_t)(utf8[5] & 63));
+      return 6;
+   }
+   return 0;
+}
+/*
+*/
+static unsigned char_length(wchar_t car)
+{
+   if (car <= 0x7F)
+      return 1;
+   if (car <= 0x7FF)
+      return 2;
+   if (car <= 0xFFFF)
+      return 3;
+   if (car <= 0x1FFFFF)
+      return 4;
+   if (car <= 0x3FFFFFF)
+      return 5;
+   if (car <= 0x7FFFFFFF)
+      return 6;
+   return 0;
+}
+/*
+*/
+static unsigned utf8_length(uint8_t utf8)
+{
+   if (utf8 < 128)
+      return 1;
+   if (utf8 < 192)
+      return 0;
+   if (utf8 < 224)
+      return 2;
+   if (utf8 < 240)
+      return 3;
+   if (utf8 < 248)
+      return 4;
+   if (utf8 < 252)
+      return 5;
+   if (utf8 < 254)
+      return 6;
+   return 0;
+}
+/*
+* Computes a hashing code for the key
+* the returned value is wrapped to be in the
+* interval 0 .. table_size - 1
+*
+* There is no case folding because the effect of the directive
+* #!fold-case is to translate to lowercases before hashing.
+*/
+static unsigned int hash_fn(const char *key)
+{
+   unsigned int hashed;
+   char c;
+
+   hashed = (unsigned)(c = *key);
+   if (c)
+      while((c = *++key))
+         hashed = (hashed << 5)
+                + (hashed >> (sizeof(unsigned int) * CHAR_BIT - 5))
+                + (unsigned int)c;
+   return hashed;
+}
+/*
+*/
+static const char *fold(char low[STRBUFFSIZE], const char *p)
+{
+   int i;
+   for (i = 0 ; p[i] && i < STRBUFFSIZE - 1 ; i++)
+      low[i] = tolower(p[i]);
+   low[i] = 0;
+   return low;
+}
+/*
+**************************************************************************
+*
+*/
+#define is_control_code(c)  ((c) == 127 || ((unsigned)(c)) < 32)
+#if USE_ASCII_NAMES
+static const char charnames[33][4] = {
+/* 0.. 7*/   "nul", "soh", "stx", "etx", "eot", "enq", "ack", "bel",
+/* 8..15*/   "bs",  "ht",  "lf",  "vt",  "ff",  "cr",  "so",  "si",
+/*16..23*/   "dle", "dc1", "dc2", "dc3", "dc4", "nak", "syn", "etb",
+/*24..31*/   "can", "em",  "sub", "esc", "fs",  "gs",  "rs",  "us",
+/*!127!!*/   "del"
+};
+
+/*
+ * Put in *'pc' the code for the character of given 'name'
+ * and return 1
+ * If 'name' is not for a known character, returns 0
+ */
+static int get_control_code(const char *name, wchar_t *pc)
+{
+   int i;
+   for (i = 0; i <= 32; i++) {
+      if (strcmp(name, charnames[i]) == 0) {
+         *pc = (wchar_t)(i == 32 ? 127 : i);
+         return 1;
+      }
+   }
+   return 0;
+}
+
+/*
+ * Return the name of the character or NULL is unknown
+ */
+static int get_control_name(char *buf, size_t size, wchar_t c)
+{
+   const char *name = charnames[c < 32 ? (int)(c & 31) : 32];
+   buf[0] = '#';
+   buf[1] = '\\';
+   buf[2] = name[0];
+   buf[3] = name[1];
+   buf[4] = name[2];
+   buf[5] = 0;
+   return 5 - !name[2];
+}
+#else
+#define get_control_code(name,pc)     (0)
+#define get_control_name(buf,size,c)  snprintf(buf,size,"#\\x%x",c)
+#endif
+
+/*
+**************************************************************************
 * SECTION BUFFERS
 * ---------------
 *
 * Create a tr7_t holding a buffer of 'kind' pinting the buffer 'buf' of allocated 'len' bytes
 */
-static tr7_t create_buffer(tr7_scheme_t tsc, char *buf, size_t len, unsigned kind, int final)
+static tr7_t create_buffer(tr7_scheme_t tsc, void *buf, size_t len, unsigned kind, int final)
 {
    tr7_buffer_t buffer = GET_CELLS(tsc, buffer, final);
    if (!buffer) {
       if (final)
-         tsc->free(buf);
+         memfree(tsc, buf);
       return TR7_NIL;
    }
    buffer->head = TR7_MAKE_HEAD(len, kind);
@@ -1630,6 +1901,26 @@ tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len)
 *
 * Management of strings, atoms and symbols
 */
+static tr7_t make_string(tr7_scheme_t tsc, char *mem, size_t len, int final)
+{
+   return mem ? create_buffer(tsc, mem, len, TR7_HEAD_KIND_STRING, final) : TR7_NIL;
+}
+/*
+*/
+tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wchar_t car, size_t ncars)
+{
+   uint8_t utf8[6];
+   unsigned clen = char_to_utf8(car, utf8);
+   size_t i, length = ncars * clen;
+   char *mem = memalloc(tsc, 1 + length);
+   if (!mem)
+      return TR7_NIL;
+   for (i = 0 ; i < length ; i += clen)
+      memcpy(&mem[i], utf8, clen);
+   mem[length] = 0;
+   return make_string(tsc, mem, length, 1);
+}
+
 
 /* copy/init a buffer of memory (TODO: adding a zero at end is not needed for
  * true buffers) */
@@ -1676,11 +1967,6 @@ static tr7_buffer_t mk_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int
    return buffer;
 }
 
-const char *tr7_symbol_name(tr7_t p)
-{
-   return TR7_VALUE_SYMBOL(p);
-}
-
 tr7_t mk_counted_string_fill(tr7_scheme_t tsc, const char *str, size_t len, int fill)
 {
    tr7_buffer_t buf = mk_buffer(tsc, str, len, fill, TR7_HEAD_KIND_STRING);
@@ -1703,11 +1989,22 @@ tr7_t mk_string(tr7_scheme_t tsc, const char *str)
    return mk_counted_string_fill(tsc, str, strlen(str), 0);
 }
 
+/*
+**************************************************************************
+* SECTION SYMBOL
+* --------------
+*
+*/
 /* returns the new symbol */
 static tr7_t mk_symbol(tr7_scheme_t tsc, const char *name, int copy)
 {
    tr7_buffer_t buf = mk_buffer(tsc, name, strlen(name), -!copy, TR7_HEAD_KIND_SYMBOL);
    return buf ? TR7_FROM_CELL(buf) : TR7_NIL;
+}
+
+const char *tr7_symbol_name(tr7_t p)
+{
+   return TR7_VALUE_SYMBOL(p);
 }
 
 
@@ -1941,247 +2238,6 @@ static int dl_load_ext(tr7_scheme_t tsc, const char *name)
 * --------------
 *
 */
-/*
-**************************************************************************
-* SECTION 
-* --------------
-*
-*/
-/*
-**************************************************************************
-*
-*/
-static const char *fold(char low[STRBUFFSIZE], const char *p)
-{
-   int i;
-   for (i = 0 ; p[i] && i < STRBUFFSIZE - 1 ; i++)
-      low[i] = tolower(p[i]);
-   low[i] = 0;
-   return low;
-}
-
-
-/*
-**************************************************************************
-*
-*/
-/*
- * Computes a hashing code for the key
- * the returned value is wrapped to be in the
- * interval 0 .. table_size - 1
- *
- * There is no case folding because the effect of the directive
- * #!fold-case is to translate to lowercases before hashing.
- */
-static unsigned int hash_fn(const char *key)
-{
-   unsigned int hashed;
-   char c;
-
-   hashed = (unsigned)(c = *key);
-   if (c)
-      while((c = *++key))
-         hashed = (hashed << 5)
-                + (hashed >> (sizeof(unsigned int) * CHAR_BIT - 5))
-                + (unsigned int)c;
-   return hashed;
-}
-
-/*
-**************************************************************************
-* handle utf8 internal encoding
-* even if not optimal in most cases, internal utf8 encoding was
-* chosen for its natural compatibility with english language
-*/
-
-static int char_to_utf8(wchar_t car, uint8_t *utf8)
-{
-   if (car <= 0x7F) { /* 0xxxxxxx */
-      utf8[0] = (uint8_t)car;
-      return 1;
-   }
-   if (car <= 0x7FF) { /* 110xxxxx 10xxxxxx */
-      utf8[0] = (uint8_t)(192 + ((car >> 6) & 31));
-      utf8[1] = (uint8_t)(128 + (car & 63));
-      return 2;
-   }
-   if (car <= 0xFFFF) { /* 1110xxxx 10xxxxxx 10xxxxxx */
-      utf8[0] = (uint8_t)(224 + ((car >> 12) & 15));
-      utf8[1] = (uint8_t)(128 + ((car >> 6) & 63));
-      utf8[2] = (uint8_t)(128 + (car & 63));
-      return 3;
-   }
-   if (car <= 0x1FFFFF) { /* 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      utf8[0] = (uint8_t)(240 + ((car >> 18) & 7));
-      utf8[1] = (uint8_t)(128 + ((car >> 12) & 63));
-      utf8[2] = (uint8_t)(128 + ((car >> 6) & 63));
-      utf8[3] = (uint8_t)(128 + (car & 63));
-      return 4;
-   }
-   if (car <= 0x3FFFFFF) { /* 111110xx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      utf8[0] = (uint8_t)(248 + ((car >> 24) & 3));
-      utf8[1] = (uint8_t)(128 + ((car >> 18) & 63));
-      utf8[2] = (uint8_t)(128 + ((car >> 12) & 63));
-      utf8[3] = (uint8_t)(128 + ((car >> 6) & 63));
-      utf8[4] = (uint8_t)(128 + (car & 63));
-      return 5;
-   }
-   if (car <= 0x7FFFFFFF) { /* 1111110x 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      utf8[0] = (uint8_t)(252 + ((car >> 30) & 1));
-      utf8[1] = (uint8_t)(128 + ((car >> 24) & 63));
-      utf8[2] = (uint8_t)(128 + ((car >> 18) & 63));
-      utf8[3] = (uint8_t)(128 + ((car >> 12) & 63));
-      utf8[4] = (uint8_t)(128 + ((car >> 6) & 63));
-      utf8[5] = (uint8_t)(128 + (car & 63));
-      return 6;
-   }
-   return 0;
-}
-
-static int utf8_to_char(const uint8_t *utf8, wchar_t *car)
-{
-   uint8_t x = utf8[0];
-   if (x < 128) { /* 0xxxxxxx */
-      *car = (wchar_t)x;
-      return 1;
-   }
-   if (x < 192) { /* 10xxxxxx */
-      return 0;
-   }
-   if (x < 224) { /* 110xxxxx 10xxxxxx */
-      *car = (((wchar_t)(x & 31)) << 6)
-           | ((wchar_t)(utf8[1] & 63));
-      return 2;
-   }
-   if (x < 240) { /* 1110xxxx 10xxxxxx 10xxxxxx */
-      *car = (((wchar_t)(x & 15)) << 12)
-           | (((wchar_t)(utf8[1] & 63)) << 6)
-           | ((wchar_t)(utf8[2] & 63));
-      return 3;
-   }
-   if (x < 248) { /* 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      *car = (((wchar_t)(x & 7)) << 18)
-           | (((wchar_t)(utf8[1] & 63)) << 12)
-           | (((wchar_t)(utf8[2] & 63)) << 6)
-           | ((wchar_t)(utf8[3] & 63));
-      return 4;
-   }
-   if (x < 252) { /* 111110xx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      *car = (((wchar_t)(x & 3)) << 24)
-           | (((wchar_t)(utf8[1] & 63)) << 18)
-           | (((wchar_t)(utf8[2] & 63)) << 12)
-           | (((wchar_t)(utf8[3] & 63)) << 6)
-           | ((wchar_t)(utf8[4] & 63));
-      return 5;
-   }
-   if (x < 254) { /* 1111110x 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      *car = (((wchar_t)(x & 1)) << 30)
-           | (((wchar_t)(utf8[1] & 63)) << 24)
-           | (((wchar_t)(utf8[2] & 63)) << 18)
-           | (((wchar_t)(utf8[3] & 63)) << 12)
-           | (((wchar_t)(utf8[4] & 63)) << 6)
-           | ((wchar_t)(utf8[5] & 63));
-      return 6;
-   }
-   return 0;
-}
-
-/*
-**************************************************************************
-* Characters
-*/
-
-/* is c alphabetic and ASCII? */
-static int Cisalpha(wchar_t c)
-{
-   return isascii(c) && isalpha(c);
-}
-
-/* is c digit and ASCII? */
-static int Cisdigit(wchar_t c)
-{
-   return isascii(c) && isdigit(c);
-}
-
-/* is c space and ASCII? */
-static int Cisspace(wchar_t c)
-{
-   return isascii(c) && isspace(c);
-}
-
-/* is c upper letter and ASCII? */
-static int Cisupper(wchar_t c)
-{
-   return isascii(c) && isupper(c);
-}
-
-/* is c lower letter and ASCII? */
-static int Cislower(wchar_t c)
-{
-   return isascii(c) && islower(c);
-}
-
-/* compare characters */
-static int char_cmp(wchar_t a, wchar_t b)
-{
-   return a < b ? TR7_CMP_LESSER : a == b ? TR7_CMP_EQUAL : TR7_CMP_GREATER;
-}
-
-static int char_cmp_ci(wchar_t a, wchar_t b)
-{
-   return char_cmp(toupper(a), toupper(b));
-}
-
-/*
-**************************************************************************
-*
-*/
-#define is_control_code(c)  ((c) == 127 || ((unsigned)(c)) < 32)
-#if USE_ASCII_NAMES
-static const char charnames[33][4] = {
-/* 0.. 7*/   "nul", "soh", "stx", "etx", "eot", "enq", "ack", "bel",
-/* 8..15*/   "bs",  "ht",  "lf",  "vt",  "ff",  "cr",  "so",  "si",
-/*16..23*/   "dle", "dc1", "dc2", "dc3", "dc4", "nak", "syn", "etb",
-/*24..31*/   "can", "em",  "sub", "esc", "fs",  "gs",  "rs",  "us",
-/*!127!!*/   "del"
-};
-
-/*
- * Put in *'pc' the code for the character of given 'name'
- * and return 1
- * If 'name' is not for a known character, returns 0
- */
-static int get_control_code(const char *name, wchar_t *pc)
-{
-   int i;
-   for (i = 0; i <= 32; i++) {
-      if (strcmp(name, charnames[i]) == 0) {
-         *pc = (wchar_t)(i == 32 ? 127 : i);
-         return 1;
-      }
-   }
-   return 0;
-}
-
-/*
- * Return the name of the character or NULL is unknown
- */
-static int get_control_name(char *buf, size_t size, wchar_t c)
-{
-   const char *name = charnames[c < 32 ? (int)(c & 31) : 32];
-   buf[0] = '#';
-   buf[1] = '\\';
-   buf[2] = name[0];
-   buf[3] = name[1];
-   buf[4] = name[2];
-   buf[5] = 0;
-   return 5 - !name[2];
-}
-#else
-#define get_control_code(name,pc)     (0)
-#define get_control_name(buf,size,c)  snprintf(buf,size,"#\\x%x",c)
-#endif
-
 /*
 **************************************************************************
 *
