@@ -1866,7 +1866,7 @@ void tr7_set_immutable(tr7_t t)
 *
 * Create a tr7_t holding a buffer of 'kind' pinting the buffer 'buf' of allocated 'len' bytes
 */
-static tr7_t create_buffer(tr7_scheme_t tsc, void *buf, size_t len, unsigned kind, int final)
+static tr7_t create_buffer(tr7_scheme_t tsc, void *buf, size_t len, int final, unsigned kind)
 {
    tr7_buffer_t buffer = GET_CELLS(tsc, buffer, final);
    if (!buffer) {
@@ -1893,7 +1893,7 @@ static void finalize_buffer(tr7_scheme_t tsc, tr7_cell_t a)
 */
 static tr7_t make_bytevector(tr7_scheme_t tsc, char *mem, size_t len)
 {
-   return mem ? create_buffer(tsc, mem, len, TR7_HEAD_KIND_BYTEVECTOR, 1) : TR7_NIL;
+   return mem ? create_buffer(tsc, mem, len, 1, TR7_HEAD_KIND_BYTEVECTOR) : TR7_NIL;
 }
 /*
 * get a new bytevector holding a copy of 'len' 'bytes'
@@ -1929,7 +1929,7 @@ tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len)
 */
 static tr7_t make_string(tr7_scheme_t tsc, char *mem, size_t len, int final)
 {
-   return mem ? create_buffer(tsc, mem, len, TR7_HEAD_KIND_STRING, final) : TR7_NIL;
+   return create_buffer(tsc, mem, len, final, TR7_HEAD_KIND_STRING);
 }
 /*
 */
