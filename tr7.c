@@ -25,6 +25,7 @@
 *   - PAIRS        Management of pairs
 *   - LISTS        Management of lists
 *   - CHARACTER    Management of characters
+*   - IMMUTABLE    Immutable flag for cells
 *   - BUFFERS      Management of buffers
 *   - BYTEVECTOR   Management of bytevectors
 *   - STRING       Management of strings
@@ -1842,6 +1843,24 @@ static int get_control_name(char *buf, size_t size, wchar_t c)
 
 /*
 **************************************************************************
+* SECTION IMMUTABLE
+* -----------------
+*
+* TODO change that
+*/
+int tr7_is_immutable(tr7_t t)
+{
+   return TR7_IS_CELL(t) && TR7_IS_IMMUTABLE_CELL_HEAD(t);
+}
+/*
+*/
+void tr7_set_immutable(tr7_t t)
+{
+   if (TR7_IS_CELL(t))
+      TR7_SET_IMMUTABLE_CELL_HEAD(t);
+}
+/*
+**************************************************************************
 * SECTION BUFFERS
 * ---------------
 *
@@ -3452,25 +3471,23 @@ static tr7_t mk_continuation(tr7_scheme_t tsc, tr7_t dump)
 #if OPTIMIZE_NO_CALLCC
    tr7_t d;
    tr7_cell_t c;
-   tr7_stack_t s;
-   tr7_int_t op;
+   tr7_uint_t op;
 
    d = dump;
    while (!TR7_IS_NIL(d)) {
       c = TR7_TO_CELL(d);
       d = TR7_CELL_TO_DUMPABLE(c)->dump;
       if (TR7_CELL_IS_STACK(c)) {
-         s = TR7_CELL_TO_STACK(c);
-         if (TR7_HEAD_IS_IMMUTABLE(s->head))
+         if (TR7_CELL_IS_IMMUTABLE_HEAD(c))
             break;
-         op = TR7_HEAD_VALUE(s->head);
+         op = TR7_CELL_UVALUE_HEAD(c);
          switch(op) {
          case OP_E1ARGS_NOCC: op = OP_E1ARGS; break;
          case OP_E2ARGS_NOCC: op = OP_E2ARGS; break;
          case OP_LET1_NOCC: op = OP_LET1; break;
          default: break;
          }
-         s->head = TR7_HEAD_SET_IMMUTABLE(TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK));
+         TR7_CELL_HEAD(c) = TR7_HEAD_SET_IMMUTABLE(TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK));
       }
    }
 #endif
@@ -3762,22 +3779,6 @@ static tr7_t mk_transform(tr7_scheme_t tsc, tr7_t name, tr7_t ellipsis, tr7_t li
    t->env = envir;
 
    return push_recent_cell(tsc, t);
-}
-
-/*
-**************************************************************************
-* TODO change that
-*/
-
-int is_immutable(tr7_t t)
-{
-   return TR7_IS_CELL(t) && TR7_HEAD_IS_IMMUTABLE(TR7_HEAD(t));
-}
-
-void setimmutable(tr7_t t)
-{
-   if (TR7_IS_CELL(t))
-      TR7_HEAD(t) = TR7_HEAD_SET_IMMUTABLE(TR7_HEAD(t));
 }
 
 /*
@@ -7093,7 +7094,7 @@ static int op_if_next(tr7_scheme_t tsc, enum operation_code op)
 static int op_set(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t expr = tsc->args;
-   if (is_immutable(TR7_CAR(expr)))
+   if (tr7_is_immutable(TR7_CAR(expr)))
       return Error_1(tsc, "set!: unable to alter immutable variable", TR7_CAR(expr));
    s_save(tsc, OP_SET_NEXT, TR7_CAR(expr));
    return s_reckon(tsc, TR7_CADR(expr));
@@ -8645,7 +8646,7 @@ static int op_cdr(tr7_scheme_t tsc, enum operation_code op)
 static int op_set_car(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x = TR7_CAR(tsc->args);
-   if (is_immutable(x))
+   if (tr7_is_immutable(x))
       return Error_0(tsc, "set-car!: unable to alter immutable pair");
    TR7_CAR(x) = TR7_CADR(tsc->args);
    return s_return_single(tsc, x);
@@ -8655,7 +8656,7 @@ static int op_set_car(tr7_scheme_t tsc, enum operation_code op)
 static int op_set_cdr(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x = TR7_CAR(tsc->args);
-   if (is_immutable(x))
+   if (tr7_is_immutable(x))
       return Error_0(tsc, "set-car!: unable to alter immutable pair");
    TR7_CDR(x) = TR7_CADR(tsc->args);
    return s_return_single(tsc, x);
@@ -9138,7 +9139,7 @@ static int op_str2sym(tr7_scheme_t tsc, enum operation_code op)
 static int op_sym2str(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x = mk_string(tsc, tr7_symbol_name(TR7_CAR(tsc->args)));
-   setimmutable(x);
+   tr7_set_immutable(x);
    return s_return_single(tsc, x);
 }
 
@@ -9343,7 +9344,7 @@ static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
          return s_return_single(tsc, TR7_FROM_CHAR(((unsigned char *) str)[index]));
 
    case OP_STRSET:             /* string-set! */
-         if (is_immutable(TR7_CAR(tsc->args)))
+         if (tr7_is_immutable(TR7_CAR(tsc->args)))
             return Error_1(tsc, "string-set!: unable to alter immutable string:", TR7_CAR(tsc->args));
          str = TR7_VALUE_STRING(TR7_CAR(tsc->args));
          index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
@@ -9622,7 +9623,7 @@ lsttovec:
    case OP_VECSET:             /* vector-set! */
       x = tsc->args;
       vec = TR7_CAR(x);
-      if (is_immutable(vec))
+      if (tr7_is_immutable(vec))
          return Error_0(tsc, "vector-set!: unable to alter immutable vector");
       x = TR7_CDR(x);
       idx = (tr7_uint_t)ivalue(TR7_CAR(x));

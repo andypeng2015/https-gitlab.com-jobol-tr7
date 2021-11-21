@@ -519,7 +519,7 @@ struct tr7_pair {
 #define TR7_CDDDDR(t)    TR7_CDR(TR7_CDDDR(t))
 /*
 *****************************************************************************
-* Defining tr7_cell_t
+* Defining tr7_head_t
 * -------------------
 *
 * Any cell starts with a head that fits an intptr_t to be compatible
@@ -527,38 +527,16 @@ struct tr7_pair {
 */
 typedef intptr_t tr7_head_t;
 /*
-* Cell could have been a pointer to a tr7_head_t, it would be enought.
-* Though defining it with the union is safer and allows more cleaner
-* code.
+* The 8 least significant bits are used to hold flags.
+* The remaining bits can be used to store any value.
+*
+* The idea is to implement the following schema:
+*
+*      <- 24 or 56 bits ->  7   6   5   4   3   2   1   0
+*     +---+---+ - - - - - +---+---+---+---+---+---+---+---+
+*     |   V A L U E       |MUT|MARKIDX|    K I N D        |
+*     +---+---+ - - - - - +---+---+---+---+---+---+---+---+
 */
-union tr7_cell {
-   tr7_head_t head;  /* common case, standard head of a cell */
-   tr7_cell_t link;  /* used by memory manager to link free cells */
-   tr7_t      ____; /* not used, here to ensure coherence of union */
-};
-/*
-* Macros for manipulating cells, tr7_t value wraps a pointer to a cell
-*
-* TR7_IS_CELL(t): returns a boolean true if the tr7 value t points a cell
-* TR7_TO_CELL(t): returns the tr_cell_t (pointer to cell) of the tr7 value t
-* TR7_AS_PAIR(t): returns the tr7_cell_t of the tr7 value t if of the kind
-*                 cell, or otherwise, if t isn't a cell, returns NULL
-* TR7_FROM_CELL(p): returns the tr7_t value for the tr7_cell_t c
-*/
-#define TR7_IS_CELL(t)    TR7_IS_PTR_KIND(t,TR7_KIND_CELL)
-#define TR7_TO_CELL(t)    ((tr7_cell_t)TR7_TO_PTR(t,TR7_KIND_CELL))
-#define TR7_AS_CELL(t)    ((tr7_cell_t)TR7_AS_PTR(t,TR7_KIND_CELL))
-#define TR7_FROM_CELL(c)  TR7_FROM_PTR(c,TR7_KIND_CELL)
-/*
-**************************************************************************
-*
-* The 10 least significant bits are used to hold flags. The remaining
-* bits can be used to store any value.
-**************************************************************************
-*
-*
-*/
-
 #define TR7_SHIFT_HEAD_KIND        0
 #define TR7_WIDTH_HEAD_KIND        5
 #define TR7_MASK_HEAD_KIND         0037
@@ -589,7 +567,63 @@ union tr7_cell {
 #define TR7_HEAD_SET_VALUE(h,v)    (((v) << TR7_WIDTH_HEAD_FLAGS) | TR7_HEAD_FLAGS(h))
 
 #define TR7_MAKE_HEAD(v,f)         (((v) << TR7_WIDTH_HEAD_FLAGS) | (f))
+/*
+*****************************************************************************
+* Defining tr7_cell_t
+* -------------------
+*
+* Cell could have been a pointer to a tr7_head_t, it would be enought.
+* Though defining it with the union is safer and allows more cleaner
+* code.
+*/
+union tr7_cell {
+   tr7_head_t head;  /* common case, standard head of a cell */
+   tr7_cell_t link;  /* used by memory manager to link free cells */
+   tr7_t      ____; /* not used, here to ensure coherence of union */
+};
+/*
+* Macros for manipulating cells, tr7_t value wraps a pointer to a cell
+*
+* TR7_IS_CELL(t): returns a boolean true if the tr7 value t points a cell
+* TR7_TO_CELL(t): returns the tr_cell_t (pointer to cell) of the tr7 value t
+* TR7_AS_PAIR(t): returns the tr7_cell_t of the tr7 value t if of the kind
+*                 cell, or otherwise, if t isn't a cell, returns NULL
+* TR7_FROM_CELL(p): returns the tr7_t value for the tr7_cell_t c
+*/
+#define TR7_IS_CELL(t)         TR7_IS_PTR_KIND(t,TR7_KIND_CELL)
+#define TR7_TO_CELL(t)         ((tr7_cell_t)TR7_TO_PTR(t,TR7_KIND_CELL))
+#define TR7_AS_CELL(t)         ((tr7_cell_t)TR7_AS_PTR(t,TR7_KIND_CELL))
+#define TR7_FROM_CELL(c)       TR7_FROM_PTR(c,TR7_KIND_CELL)
+/*
+*/
+#define TR7_CELL_HEAD(c)       ((c)->head)
+#define TR7_CELL_KIND(c)       TR7_HEAD_KIND(TR7_CELL_HEAD(c))
+#define TR7_CELL_IS_KIND(c,k)  (TR7_CELL_KIND(c) == (k))
 
+#define TR7_CELL_MARKIDX_HEAD(c) TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(c))
+#define TR7_CELL_SET_MARKIDX_HEAD(c, v) (TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), v))
+
+#define TR7_CELL_IS_IMMUTABLE_HEAD(c) TR7_HEAD_IS_IMMUTABLE(TR7_CELL_HEAD(c))
+#define TR7_CELL_SET_IMMUTABLE_HEAD(c) (TR7_CELL_HEAD(c) = TR7_HEAD_SET_IMMUTABLE(TR7_CELL_HEAD(c)))
+
+#define TR7_CELL_FLAGS_HEAD(c)          TR7_HEAD_FLAGS(TR7_CELL_HEAD(c))
+#define TR7_CELL_VALUE_HEAD(c)          TR7_HEAD_VALUE(TR7_CELL_HEAD(c))
+#define TR7_CELL_UVALUE_HEAD(c)         TR7_HEAD_UVALUE(TR7_CELL_HEAD(c))
+/*
+*/
+#define TR7_HEAD_CELL(t)       TR7_CELL_HEAD(TR7_TO_CELL(t))
+#define TR7_KIND_CELL_HEAD(t)  TR7_CELL_KIND(TR7_TO_CELL(t))
+#define TR7_IS_CELL_KIND(t,k)  (TR7_IS_CELL(t) && (TR7_CELL_IS_KIND(TR7_TO_CELL(t), (k))))
+
+#define TR7_MARKIDX_CELL_HEAD(t)        TR7_CELL_MARKIDX_HEAD(TR7_TO_CELL(t))
+#define TR7_SET_MARKIDX_CELL_HEAD(t, v) TR7_CELL_SET_MARKIDX_HEAD(TR7_TO_CELL(t))
+
+#define TR7_IS_IMMUTABLE_CELL_HEAD(t)   TR7_CELL_IS_IMMUTABLE_HEAD(TR7_TO_CELL(t))
+#define TR7_SET_IMMUTABLE_CELL_HEAD(t)  TR7_CELL_SET_IMMUTABLE_HEAD(TR7_TO_CELL(t))
+
+#define TR7_FLAGS_CELL_HEAD(t)          TR7_CELL_FLAGS_HEAD(TR7_TO_CELL(t))
+#define TR7_VALUE_CELL_HEAD(t)          TR7_CELL_VALUE_HEAD(TR7_TO_CELL(t))
+#define TR7_UVALUE_CELL_HEAD(t)         TR7_CELL_UVALUE_HEAD(TR7_TO_CELL(t))
 /*
 **************************************************************************
 *
@@ -632,19 +666,6 @@ union tr7_cell {
 #define TR7_HEAD_KIND_BIGINT        22  /* reserved */
 
 
-/*
-**************************************************************************
-*
-* Macros for cell operations
-*/
-#define TR7_CELL_HEAD(c)       ((c)->head)
-#define TR7_CELL_KIND(c)       TR7_HEAD_KIND(TR7_CELL_HEAD(c))
-#define TR7_CELL_IS_KIND(c,k)  (TR7_CELL_KIND(c) == (k))
-
-#define TR7_IS_CELL_KIND(t,k) \
-            (TR7_IS_CELL(t) && (TR7_CELL_IS_KIND(TR7_TO_CELL(t), (k))))
-
-#define TR7_HEAD(t)       TR7_CELL_HEAD(TR7_TO_CELL(t))
 /*
 **************************************************************************
 *
@@ -1250,8 +1271,8 @@ int is_proc(tr7_t p);
 tr7_t closure_code(tr7_t p);
 tr7_t closure_env(tr7_t p);
 
-int is_immutable(tr7_t p);
-void setimmutable(tr7_t p);
+int tr7_is_immutable(tr7_t p);
+void tr7_set_immutable(tr7_t p);
 
 /*
 **************************************************************************
