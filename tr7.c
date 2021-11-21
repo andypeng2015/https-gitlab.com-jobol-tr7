@@ -1631,15 +1631,6 @@ tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len)
 * Management of strings, atoms and symbols
 */
 
-#define cell_strvalue(c)   (((tr7_buffer_t)(c))->value)
-#define cell_symvalue(c)   (((tr7_buffer_t)(c))->value)
-#define cell_strlength(c)  (TR7_HEAD_UVALUE(((tr7_buffer_t)(c))->head))
-#define cell_symlength(c)  (TR7_HEAD_UVALUE(((tr7_buffer_t)(c))->head))
-#define strvalue(p)        cell_strvalue(TR7_TO_CELL(p))
-#define symvalue(p)        cell_symvalue(TR7_TO_CELL(p))
-#define strlength(p)       cell_strlength(TR7_TO_CELL(p))
-#define symlength(p)       cell_symlength(TR7_TO_CELL(p))
-
 /* copy/init a buffer of memory (TODO: adding a zero at end is not needed for
  * true buffers) */
 static char *store_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int fill)
@@ -1685,9 +1676,9 @@ static tr7_buffer_t mk_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int
    return buffer;
 }
 
-char *symname(tr7_t p)
+const char *tr7_symbol_name(tr7_t p)
 {
-   return symvalue(p);
+   return TR7_VALUE_SYMBOL(p);
 }
 
 tr7_t mk_counted_string_fill(tr7_scheme_t tsc, const char *str, size_t len, int fill)
@@ -3074,7 +3065,7 @@ static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy
    h = x = vector_elem(tsc->oblist, location);
    for ( ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
       s = TR7_CAR(x);
-      if (strcmp(name, symname(s)) == 0)
+      if (strcmp(name, tr7_symbol_name(s)) == 0)
          return s;
    }
    if (!create)
@@ -3521,7 +3512,7 @@ static const char *record_typename(tr7_scheme_t tsc, tr7_t value)
       while (TR7_IS_VECTOR(it)) {
          tr7_vector_t vec = TR7_TO_VECTOR(it);
          if (rid == vec->items[0])
-            return symname(vec->items[2]);
+            return tr7_symbol_name(vec->items[2]);
          it = vec->items[1];
       }
    }
@@ -3690,7 +3681,7 @@ end:
 *
 */
 
-#define transform_name(t) symname(TR7_CAR(TR7_TO_TRANSFORM(t)->literals))
+#define transform_name(t) tr7_symbol_name(TR7_CAR(TR7_TO_TRANSFORM(t)->literals))
 
 static tr7_t mk_transform(tr7_scheme_t tsc, tr7_t name, tr7_t ellipsis, tr7_t literals, tr7_t rules, tr7_t envir)
 {
@@ -5221,8 +5212,8 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
       /* strings */
       case TR7_HEAD_KIND_STRING:
-         str = cell_strvalue(cell);
-         lenstr = cell_strlength(cell);
+         str = TR7_CELL_VALUE_STRING(cell);
+         lenstr = TR7_CELL_LENGTH_STRING(cell);
          if (pflags)
             print_esc_string(tsc, pt, str, lenstr, '"');
          else
@@ -5231,8 +5222,8 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
       /* symbols */
       case TR7_HEAD_KIND_SYMBOL:
-         str = cell_symvalue(cell);
-         lenstr = cell_symlength(cell);
+         str = TR7_CELL_VALUE_SYMBOL(cell);
+         lenstr = TR7_CELL_LENGTH_SYMBOL(cell);
          if (!is_simple_symbol(str))
             print_esc_string(tsc, pt, str, lenstr, '|');
          else
@@ -5557,7 +5548,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    if (!TR7_IS_NIL(trfspec) || !TR7_IS_PAIR(rules))
       goto error;
    x = TR7_CAR(rules);
-   if (!TR7_IS_SYMBOL(x) || strcmp(symname(x), "syntax-rules"))     /* TODO: adjust/optimize */
+   if (!TR7_IS_SYMBOL(x) || strcmp(tr7_symbol_name(x), "syntax-rules"))     /* TODO: adjust/optimize */
       goto error;
 
    /* get the ellipsis and the literals */
@@ -5822,7 +5813,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
          match = tr7_assq(template, trf->locals);
          if (TR7_IS_FALSE(match)) {
             /* create a local symbol for the given name */
-            x = mk_symbol(trf->tsc, symvalue(template), 1);
+            x = mk_symbol(trf->tsc, TR7_VALUE_SYMBOL(template), 1);
             match = tr7_cons(trf->tsc, template, x);
             trf->locals = tr7_cons(trf->tsc, match, trf->locals);
          }
@@ -8344,7 +8335,7 @@ static int op_str2num(tr7_scheme_t tsc, enum operation_code op)
    tr7_t r;
    long long iv;
    tr7_int_t pf = 0;
-   char *ep, *s = strvalue(TR7_CAR(tsc->args));
+   char *ep, *s = TR7_VALUE_STRING(TR7_CAR(tsc->args));
    if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
       pf = ivalue(TR7_CADR(tsc->args));
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
@@ -9077,13 +9068,13 @@ static int op_is_symbol_eq(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'string->symbol' */
 static int op_str2sym(tr7_scheme_t tsc, enum operation_code op)
 {
-   return s_return_single(tsc, get_symbol(tsc, strvalue(TR7_CAR(tsc->args)), 1));
+   return s_return_single(tsc, get_symbol(tsc, TR7_VALUE_STRING(TR7_CAR(tsc->args)), 1));
 }
 
 /* implement 'symbol->string' */
 static int op_sym2str(tr7_scheme_t tsc, enum operation_code op)
 {
-   tr7_t x = mk_string(tsc, symname(TR7_CAR(tsc->args)));
+   tr7_t x = mk_string(tsc, tr7_symbol_name(TR7_CAR(tsc->args)));
    setimmutable(x);
    return s_return_single(tsc, x);
 }
@@ -9278,12 +9269,12 @@ static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
          goto lis2str;
 
    case OP_STRLEN:             /* string-length */
-      return s_return_integer(tsc, strlength(TR7_CAR(tsc->args)));
+      return s_return_integer(tsc, TR7_LENGTH_STRING(TR7_CAR(tsc->args)));
 
    case OP_STRREF:             /* string-ref */
-         str = strvalue(TR7_CAR(tsc->args));
+         str = TR7_VALUE_STRING(TR7_CAR(tsc->args));
          index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
-         if (index >= strlength(TR7_CAR(tsc->args)))
+         if (index >= TR7_LENGTH_STRING(TR7_CAR(tsc->args)))
             return Error_1(tsc, "string-ref: out of bounds:", TR7_CADR(tsc->args));
 
          return s_return_single(tsc, TR7_FROM_CHAR(((unsigned char *) str)[index]));
@@ -9291,9 +9282,9 @@ static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
    case OP_STRSET:             /* string-set! */
          if (is_immutable(TR7_CAR(tsc->args)))
             return Error_1(tsc, "string-set!: unable to alter immutable string:", TR7_CAR(tsc->args));
-         str = strvalue(TR7_CAR(tsc->args));
+         str = TR7_VALUE_STRING(TR7_CAR(tsc->args));
          index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
-         if (index >= strlength(TR7_CAR(tsc->args)))
+         if (index >= TR7_LENGTH_STRING(TR7_CAR(tsc->args)))
             return Error_1(tsc, "string-set!: out of bounds:", TR7_CADR(tsc->args));
          car = TR7_TO_CHAR(TR7_CADDR(tsc->args));
          str[index] = (char) car;
@@ -9305,11 +9296,11 @@ cmpcs:
       cmpfun = char_cmp;
 cmploop:
       x = tsc->args;
-      str = strvalue(TR7_CAR(x));
-      len = strlength(TR7_CAR(x));
+      str = TR7_VALUE_STRING(TR7_CAR(x));
+      len = TR7_LENGTH_STRING(TR7_CAR(x));
       for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         str2 = strvalue(TR7_CAR(x));
-         len2 = strlength(TR7_CAR(x));
+         str2 = TR7_VALUE_STRING(TR7_CAR(x));
+         len2 = TR7_LENGTH_STRING(TR7_CAR(x));
          index2 = len < len2 ? len : len2;
          index = 0;
          for (;;) {
@@ -9351,12 +9342,12 @@ cmploop:
          /* compute needed length for new string */
          len = 0;
          for (x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x))
-            len += strlength(TR7_CAR(x));
+            len += TR7_LENGTH_STRING(TR7_CAR(x));
          deststr = mk_empty_string(tsc, len, 256);
          /* store the contents of the argument strings into the new string */
-         for (x = tsc->args, str = strvalue(deststr); ; ) {
-            len = strlength(TR7_CAR(x));
-            memcpy(str, strvalue(TR7_CAR(x)), len);
+         for (x = tsc->args, str = TR7_VALUE_STRING(deststr); ; ) {
+            len = TR7_LENGTH_STRING(TR7_CAR(x));
+            memcpy(str, TR7_VALUE_STRING(TR7_CAR(x)), len);
             x = TR7_CDR(x);
             if (TR7_IS_NIL(x))
                break;
@@ -9366,8 +9357,8 @@ cmploop:
 
    case OP_STR2LST:            /* string->list */
          x = tsc->args;
-         str = strvalue(TR7_CAR(x));
-         len = strlength(TR7_CAR(x));
+         str = TR7_VALUE_STRING(TR7_CAR(x));
+         len = TR7_LENGTH_STRING(TR7_CAR(x));
          x = TR7_CDR(x);
          if (TR7_IS_NIL(x)) {
             index = 0;
@@ -9398,7 +9389,7 @@ lis2str:
             return Error_0(tsc, "list->string: improper list");
          len = (tr7_uint_t)c;
          deststr = mk_empty_string(tsc, len, 256);
-         str = strvalue(deststr);
+         str = TR7_VALUE_STRING(deststr);
          for (index = 0; index < len ; index++, x = TR7_CDR(x)) {
             if (!TR7_IS_CHAR(TR7_CAR(x)))
                return Error_1(tsc, "list->string: expected char but got ", TR7_CAR(x));
@@ -9421,8 +9412,8 @@ lis2str:
          pos = (tr7_uint_t)ivalue(TR7_CAR(x));
          x = TR7_CDR(x);
 docopy:
-         str = strvalue(TR7_CAR(x));
-         len = strlength(TR7_CAR(x));
+         str = TR7_VALUE_STRING(TR7_CAR(x));
+         len = TR7_LENGTH_STRING(TR7_CAR(x));
          x = TR7_CDR(x);
          if (TR7_IS_NIL(x)) {
             index = 0;
@@ -9442,9 +9433,9 @@ docopy:
          if (!deststr)
             deststr = mk_counted_string_fill(tsc, str + index, len, 0);
          else {
-            if (pos + len > strlength(deststr))
+            if (pos + len > TR7_LENGTH_STRING(deststr))
                return Error_0(tsc, "string-copy!: bound error");
-            memmove(strvalue(deststr) + pos, str + index, len);
+            memmove(TR7_VALUE_STRING(deststr) + pos, str + index, len);
          }
          return s_return_single(tsc, deststr);
 
@@ -9454,7 +9445,7 @@ docopy:
          x = TR7_CDR(x);
          car = TR7_TO_CHAR(TR7_CAR(x));
          x = TR7_CDR(x);
-         len = strlength(deststr);
+         len = TR7_LENGTH_STRING(deststr);
          if (TR7_IS_NIL(x)) {
             index = 0;
             index2 = len;
@@ -9470,7 +9461,7 @@ docopy:
                return Error_0(tsc, "string-fill!: bound error");
          }
          if (index < index2)
-            memset(strvalue(deststr) + index, (char)car, index2 - index);
+            memset(TR7_VALUE_STRING(deststr) + index, (char)car, index2 - index);
          return s_return_single(tsc, deststr);
 
    /* char library */
@@ -9505,12 +9496,12 @@ cmpci:
       cvtfun = tolower;
 chgcase:
       x = tsc->args;
-      str = strvalue(TR7_CAR(x));
-      len = strlength(TR7_CAR(x));
+      str = TR7_VALUE_STRING(TR7_CAR(x));
+      len = TR7_LENGTH_STRING(TR7_CAR(x));
       deststr = mk_counted_string_fill(tsc, 0, len, 256);
       if (TR7_IS_STRING(deststr))
          for (index = 0 ; index < len ; index++)
-            strvalue(deststr)[index] = cvtfun(str[index]);
+            TR7_VALUE_STRING(deststr)[index] = cvtfun(str[index]);
       return s_return_single(tsc, deststr);
 
    default:
@@ -9629,7 +9620,7 @@ lsttovec:
       k = mk_empty_string(tsc, (tr7_uint_t)(idx2 - idx), 256);
       if (TR7_IS_NIL(k))
          return Error_0(tsc, "memory depletion");
-      str = strvalue(k);
+      str = TR7_VALUE_STRING(k);
       while (idx < idx2) {
          x = vector_elem(vec, --idx2);
          if (!TR7_IS_CHAR(x))
@@ -9640,8 +9631,8 @@ lsttovec:
 
    case OP_STR2VEC:            /* string->vector */
       x = tsc->args;
-      str = strvalue(TR7_CAR(x));
-      len = strlength(TR7_CAR(x));
+      str = TR7_VALUE_STRING(TR7_CAR(x));
+      len = TR7_LENGTH_STRING(TR7_CAR(x));
       x = TR7_CDR(x);
       if (TR7_IS_NIL(x)) {
          idx = 0;
@@ -10019,7 +10010,7 @@ static int strmap_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
 
    for (it = TR7_CDR(it) ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       str = TR7_CAR(it);
-      list = tr7_cons(tsc, TR7_FROM_CHAR(strvalue(str)[idx]), list);
+      list = tr7_cons(tsc, TR7_FROM_CHAR(TR7_VALUE_STRING(str)[idx]), list);
    }
    s_save(tsc, OP_STRMAP_THEN, tsc->args);
    return s_exec(tsc, it, list);
@@ -10038,7 +10029,7 @@ static int op_strmap(tr7_scheme_t tsc, enum operation_code op)
       x = TR7_CAR(args);
       args = TR7_CDR(args);
       ml = tr7_cons(tsc, x, ml);
-      len = strlength(x);
+      len = TR7_LENGTH_STRING(x);
       if (minlen < 0 || len < minlen)
          minlen = len;
    } while(TR7_IS_PAIR(args));
@@ -10057,7 +10048,7 @@ static int op_strmap_then(tr7_scheme_t tsc, enum operation_code op)
    idx = TR7_TO_INT(TR7_CAR(args));
    if (!TR7_IS_CHAR(tsc->value))
       return Error_0(tsc, "character expected as result of string-map proc");
-   strvalue(str)[idx++] = (char)TR7_TO_CHAR(tsc->value);
+   TR7_VALUE_STRING(str)[idx++] = (char)TR7_TO_CHAR(tsc->value);
    TR7_CAR(args) = TR7_FROM_INT(idx);
    return strmap_aux(tsc, idx, TR7_CDR(args));
 }
@@ -10151,9 +10142,9 @@ static int strforeach_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
 
    for ( ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       str = TR7_CAR(it);
-      if (idx >= (tr7_int_t)strlength(str))
+      if (idx >= (tr7_int_t)TR7_LENGTH_STRING(str))
          return s_return(tsc);
-      list = tr7_cons(tsc, TR7_FROM_CHAR(strvalue(str)[idx]), list);
+      list = tr7_cons(tsc, TR7_FROM_CHAR(TR7_VALUE_STRING(str)[idx]), list);
    }
    s_save(tsc, OP_STRFOREACH_THEN, tsc->args);
    return s_exec(tsc, it, list);
@@ -10251,7 +10242,7 @@ static int do_call_with_port(tr7_scheme_t tsc, tr7_t port, tr7_t proc)
 /* helper for open file operations */
 static tr7_t do_open_file_arg(tr7_scheme_t tsc, int prop)
 {
-   return port_from_filename(tsc, strvalue(TR7_CAR(tsc->args)), prop);
+   return port_from_filename(tsc, TR7_VALUE_STRING(TR7_CAR(tsc->args)), prop);
 }
 
 /* implementation of 'call-with-port' */
@@ -10349,7 +10340,7 @@ static int op_close_output_port(tr7_scheme_t tsc, enum operation_code op)
 static int op_open_input_string(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t string = TR7_CAR(tsc->args);
-   tr7_t p = port_from_string(tsc, string, strvalue(string), NULL);
+   tr7_t p = port_from_string(tsc, string, TR7_VALUE_STRING(string), NULL);
    return s_return_single(tsc, p);
 }
 
@@ -10619,7 +10610,7 @@ static int op_load(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
-   const char *base = strvalue(y);
+   const char *base = TR7_VALUE_STRING(y);
    if (!load_enter_search_load(tsc, NULL, base, 0))
       return Error_1(tsc, "unable to open", y);
    x = TR7_CDR(x);
@@ -10630,14 +10621,14 @@ static int op_load(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'file-exists?' */
 static int op_file_exists(tr7_scheme_t tsc, enum operation_code op)
 {
-   const char *filename = strvalue(TR7_CAR(tsc->args));
+   const char *filename = TR7_VALUE_STRING(TR7_CAR(tsc->args));
    return s_retbool(tsc, access(filename, F_OK) == 0);
 }
 
 /* implement 'delete-file' */
 static int op_delete_file(tr7_scheme_t tsc, enum operation_code op)
 {
-   const char *filename = strvalue(TR7_CAR(tsc->args));
+   const char *filename = TR7_VALUE_STRING(TR7_CAR(tsc->args));
    if (unlink(filename) < 0) /* TODO: file-error */
       return Error_1(tsc, "can't delete", TR7_CAR(tsc->args));
    return s_return_true(tsc);
@@ -10650,7 +10641,7 @@ static int op_include(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
-   const char *base = strvalue(y);
+   const char *base = TR7_VALUE_STRING(y);
    if (tsc->loadflags & LOADF_SHOW_LOAD) {
       log_str(tsc, "Loading ");
       log_str(tsc, base);
@@ -10790,7 +10781,7 @@ static int import_prefix_cb(void *closure, tr7_t sym, tr7_t val)
 {
    tr7_t nsym;
    struct import_prefix_s *s = (struct import_prefix_s*)closure;
-   const char *post = symname(sym);
+   const char *post = tr7_symbol_name(sym);
    if (strlen(post) + s->offset >= sizeof s->buffer)
       return Error_1(s->tsc, "prefixed too long", sym);
    strcpy(&s->buffer[s->offset], post);
@@ -10811,7 +10802,7 @@ static int op_import_prefix(tr7_scheme_t tsc, enum operation_code op)
       return Error_1(tsc, "invalid prefix", pre);
 
    pre = TR7_CAR(pre);
-   prestr = symname(pre);
+   prestr = tr7_symbol_name(pre);
 
    s.tsc = tsc;
    s.envir = mk_environment(tsc, TR7_NIL, 1);
@@ -11337,7 +11328,7 @@ static int opexe_4(tr7_scheme_t tsc, enum operation_code op)
 
    case OP_LOADEXT:            /* load-extension */
 #if USE_DL
-      if (!dl_load_ext(tsc, strvalue(TR7_CAR(tsc->args))))
+      if (!dl_load_ext(tsc, TR7_VALUE_STRING(TR7_CAR(tsc->args))))
          return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
       return s_return_void(tsc);
 #else
