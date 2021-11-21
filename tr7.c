@@ -1204,8 +1204,11 @@ tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t cars[], tr7_t cdr)
       pairs->cdr = cdr;
       return push_recent_alloc(tsc, result);
    }
-   if (!tsc->nsuccfrees && !tsc->no_memory)
+   if (!tsc->nsuccfrees && !tsc->no_memory) {
       collect_garbage(tsc);
+      if (tsc->free_cells < NCELL_OF_TYPE(struct tr7_pair))
+         return TR7_NIL;
+   }
    npair = tsc->nsuccfrees / NCELL_OF_TYPE(struct tr7_pair);
    npair = npair ? npair : 1;
    result = tr7_cons_n(tsc, npair, &cars[count - npair], cdr);
