@@ -11584,7 +11584,7 @@ lparen:
       return s_return_single(tsc, TR7_LIST2(tsc, SYMBOL(QUASIQUOTE), tsc->value));
 
    case OP_RDQQUOTEVEC:
-      return s_return_single(tsc, TR7_LIST3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "vector", 0), TR7_LIST2(tsc, SYMBOL(QUASIQUOTE), tsc->value)));
+      return s_return_single(tsc, TR7_LIST3(tsc, SYMBOL(APPLY), SYMBOL(VECTOR), TR7_LIST2(tsc, SYMBOL(QUASIQUOTE), tsc->value)));
 
    case OP_RDUNQUOTE:
       return s_return_single(tsc, TR7_LIST2(tsc, SYMBOL(UNQUOTE), tsc->value));
@@ -11601,7 +11601,7 @@ lparen:
       return s_goto(tsc, OP_BYTEVECTOR);
 
    case OP_RDQQUOTEVEC_U8:
-      return s_return_single(tsc, TR7_LIST3(tsc, get_symbol(tsc, "apply", 0), get_symbol(tsc, "bytevector", 0), TR7_LIST2(tsc, SYMBOL(QUASIQUOTE), tsc->value)));
+      return s_return_single(tsc, TR7_LIST3(tsc, SYMBOL(APPLY), SYMBOL(BYTEVECTOR), TR7_LIST2(tsc, SYMBOL(QUASIQUOTE), tsc->value)));
 
    case OP_DATUMSET:
       tr7_assq_pair(tsc->args, tsc->datums)->cdr = tsc->value;
