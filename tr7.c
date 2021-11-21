@@ -509,9 +509,7 @@ static void log_str(tr7_scheme_t tsc, const char *string);
 static void log_item(tr7_scheme_t tsc, tr7_t item);
 static void log_item_string(tr7_scheme_t tsc, tr7_t item);
 
-static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a);
-static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a);
-static void finalize_bytevector(tr7_scheme_t tsc, tr7_cell_t a);
+static void finalize_buffer(tr7_scheme_t tsc, tr7_cell_t a);
 static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a);
 /*
 **************************************************************************
@@ -950,13 +948,9 @@ static void collect_garbage(tr7_scheme_t tsc)
                         /* add cases here for finalizing */
                         switch (TR7_CELL_KIND(c)) {
                         case TR7_HEAD_KIND_STRING:
-                           finalize_string(tsc, c);
-                           break;
                         case TR7_HEAD_KIND_SYMBOL:
-                           finalize_symbol(tsc, c);
-                           break;
                         case TR7_HEAD_KIND_BYTEVECTOR:
-                           finalize_bytevector(tsc, c);
+                           finalize_buffer(tsc, c);
                            break;
                         case TR7_HEAD_KIND_PORT:
                            finalize_port(tsc, c);
@@ -1588,6 +1582,13 @@ static tr7_t create_buffer(tr7_scheme_t tsc, char *buf, size_t len, unsigned kin
    return push_recent_cell(tsc, buffer);
 }
 /*
+* finalize the buffer
+*/
+static void finalize_buffer(tr7_scheme_t tsc, tr7_cell_t a)
+{
+   memfree(tsc, TR7_CELL_VALUE_BUFFER(a));
+}
+/*
 **************************************************************************
 * SECTION BYTEVECTOR
 * ------------------
@@ -1617,13 +1618,6 @@ tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, char byte, size_t len)
 tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len)
 {
    return make_bytevector(tsc, memalloc(tsc, len), len);
-}
-/*
-* finalize the buffer
-*/
-static void finalize_bytevector(tr7_scheme_t tsc, tr7_cell_t a)
-{
-   memfree(tsc, TR7_CELL_VALUE_BUFFER(a));
 }
 /*
 **************************************************************************
@@ -1723,16 +1717,6 @@ static tr7_t mk_symbol(tr7_scheme_t tsc, const char *name, int copy)
 {
    tr7_buffer_t buf = mk_buffer(tsc, name, strlen(name), -!copy, TR7_HEAD_KIND_SYMBOL);
    return buf ? TR7_FROM_CELL(buf) : TR7_NIL;
-}
-
-static void finalize_string(tr7_scheme_t tsc, tr7_cell_t a)
-{
-   tsc->free(cell_strvalue(a));
-}
-
-static void finalize_symbol(tr7_scheme_t tsc, tr7_cell_t a)
-{
-   tsc->free(cell_symvalue(a));
 }
 
 
