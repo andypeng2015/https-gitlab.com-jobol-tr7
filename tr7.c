@@ -525,19 +525,26 @@ static void *memalloc(tr7_scheme_t tsc, size_t len)
    return tsc->malloc(len);
 }
 /*
+* allocates 'alen' bytes and copy to it 'clen' first bytes of 'buf' (alen >= clen)
+*/
+static void *memalloc_copy_length(tr7_scheme_t tsc, const void *buf, size_t alen, size_t clen)
+{
+   void *mem = memalloc(tsc, alen);
+   if (mem)
+      memcpy(mem, buf, clen);
+   return mem;
+}
+/*
 * allocates 'len' bytes and copy to it len bytes of 'buf'
 */
-static void *memalloc_copy(tr7_scheme_t tsc, const char *buf, size_t len)
+static void *memalloc_copy(tr7_scheme_t tsc, const void *buf, size_t len)
 {
-   void *mem = memalloc(tsc, len);
-   if (mem)
-      memcpy(mem, buf, len);
-   return mem;
+   return memalloc_copy_length(tsc, buf, len, len);
 }
 /*
 * allocates 'len' bytes and fill it with byte
 */
-static void *memalloc_fill(tr7_scheme_t tsc, char fill, size_t len)
+static void *memalloc_fill(tr7_scheme_t tsc, int fill, size_t len)
 {
    void *mem = memalloc(tsc, len);
    if (mem)
