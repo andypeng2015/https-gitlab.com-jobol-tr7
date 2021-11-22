@@ -2054,9 +2054,9 @@ tr7_t tr7_make_symbol_static(tr7_scheme_t tsc, const char *sutf8)
 }
 /*
 */
-const char *tr7_symbol_name(tr7_t p)
+const char *tr7_symbol_name(tr7_t symbol)
 {
-   return TR7_VALUE_SYMBOL(p);
+   return TR7_VALUE_SYMBOL(symbol);
 }
 /*
 **************************************************************************
@@ -3182,7 +3182,7 @@ static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy
 }
 
 /* get new symbol */
-tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy)
+tr7_t tr7_get_symbol(tr7_scheme_t tsc, const char *name, int copy)
 {
    return oblist_get(tsc, name, 1, copy);
 }
@@ -4317,18 +4317,18 @@ static tr7_t mk_atom(tr7_scheme_t tsc, const char *q)
          c = *p++;
       }
       if (!isdigit(c)) {
-         return get_symbol(tsc, q, 1);
+         return tr7_get_symbol(tsc, q, 1);
       }
    }
    else if (c == '.') {
       has_dec_point = 1;
       c = *p++;
       if (!isdigit(c)) {
-         return get_symbol(tsc, q, 1);
+         return tr7_get_symbol(tsc, q, 1);
       }
    }
    else if (!isdigit(c)) {
-      return get_symbol(tsc, q, 1);
+      return tr7_get_symbol(tsc, q, 1);
    }
 
    for (; (c = *p) != 0; ++p) {
@@ -4349,7 +4349,7 @@ static tr7_t mk_atom(tr7_scheme_t tsc, const char *q)
                }
             }
          }
-         return get_symbol(tsc, q, 1);
+         return tr7_get_symbol(tsc, q, 1);
       }
    }
    if (has_dec_point)
@@ -4668,7 +4668,7 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
          if (c == '"')
             tsc->value = tr7_make_string_copy_length(tsc, tsc->strbuff, idx);
          else
-            tsc->value = get_symbol(tsc, tsc->strbuff, 1);
+            tsc->value = tr7_get_symbol(tsc, tsc->strbuff, 1);
          return TOK_VALUE;
       case '#':
          c = inchar_port(tsc, pt);
@@ -9154,7 +9154,7 @@ static int op_is_symbol_eq(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'string->symbol' */
 static int op_str2sym(tr7_scheme_t tsc, enum operation_code op)
 {
-   return s_return_single(tsc, get_symbol(tsc, TR7_VALUE_STRING(TR7_CAR(tsc->args)), 1));
+   return s_return_single(tsc, tr7_get_symbol(tsc, TR7_VALUE_STRING(TR7_CAR(tsc->args)), 1));
 }
 
 /* implement 'symbol->string' */
@@ -10896,7 +10896,7 @@ static int import_prefix_cb(void *closure, tr7_t sym, tr7_t val)
    if (strlen(post) + s->offset >= sizeof s->buffer)
       return Error_1(s->tsc, "prefixed too long", sym);
    strcpy(&s->buffer[s->offset], post);
-   nsym = get_symbol(s->tsc, s->buffer, 1);
+   nsym = tr7_get_symbol(s->tsc, s->buffer, 1);
    environment_set(s->tsc, nsym, val, s->envir, 1);
    return 0;
 }
@@ -11863,7 +11863,7 @@ static void init_features(tr7_scheme_t tsc)
    unsigned n = sizeof feature_list / sizeof *feature_list;
    tsc->features = TR7_NIL;
    while (n)
-      tsc->features = tr7_cons(tsc, get_symbol(tsc, feature_list[--n], 0), tsc->features);
+      tsc->features = tr7_cons(tsc, tr7_get_symbol(tsc, feature_list[--n], 0), tsc->features);
 }
 
 /* ========== Initialization of internals ========== */
@@ -12082,12 +12082,12 @@ void scheme_define(tr7_scheme_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
 
 void tr7_register_C_func(tr7_scheme_t tsc, const char *name, tr7_C_func_t f)
 {
-   scheme_define(tsc, tsc->global_env, get_symbol(tsc, name, 1), mk_C_func(tsc, f));
+   scheme_define(tsc, tsc->global_env, tr7_get_symbol(tsc, name, 1), mk_C_func(tsc, f));
 }
 
 void tr7_register_C_func_cls(tr7_scheme_t tsc, const char *name, tr7_C_func_cls_t f, void *cls)
 {
-   scheme_define(tsc, tsc->global_env, get_symbol(tsc, name, 1), mk_C_func_cls(tsc, f, cls));
+   scheme_define(tsc, tsc->global_env, tr7_get_symbol(tsc, name, 1), mk_C_func_cls(tsc, f, cls));
 }
 
 void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, int count)
@@ -12157,7 +12157,7 @@ tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj)
 
 tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 {
-   return scheme_eval(tsc, tr7_cons(tsc, get_symbol(tsc, procname, 1), TR7_NIL));
+   return scheme_eval(tsc, tr7_cons(tsc, tr7_get_symbol(tsc, procname, 1), TR7_NIL));
 }
 
 #else /* ___OPER_ */

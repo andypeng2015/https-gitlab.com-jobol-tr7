@@ -1257,12 +1257,9 @@ extern tr7_t tr7_make_symbol_copy_length(tr7_scheme_t tsc, const char *sutf8, si
 extern tr7_t tr7_make_symbol_copy(tr7_scheme_t tsc, const char *sutf8);
 extern tr7_t tr7_make_symbol_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
 extern tr7_t tr7_make_symbol_static(tr7_scheme_t tsc, const char *sutf8);
-extern const char *tr7_symbol_name(tr7_t p);
+extern const char *tr7_symbol_name(tr7_t symbol);
 
-extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy);
-extern tr7_t mk_string(tr7_scheme_t tsc, const char *str);
-extern tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len);
-extern tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill);
+extern tr7_t tr7_get_symbol(tr7_scheme_t tsc, const char *name, int copy);
 
 
 extern int tr7_is_proc(tr7_t t);
