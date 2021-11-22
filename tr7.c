@@ -528,11 +528,13 @@ static void *memalloc(tr7_scheme_t tsc, size_t len)
 /*
 * allocates 'alen' bytes and copy to it 'clen' first bytes of 'buf' (alen >= clen)
 */
-static void *memalloc_copy_length(tr7_scheme_t tsc, const void *buf, size_t alen, size_t clen)
+static void *memalloc_copy_stringz(tr7_scheme_t tsc, const void *buf, size_t len)
 {
-   void *mem = memalloc(tsc, alen);
-   if (mem)
-      memcpy(mem, buf, clen);
+   void *mem = memalloc(tsc, len + 1);
+   if (mem) {
+      memcpy(mem, buf, len);
+      ((char*)mem)[len] = 0;
+   }
    return mem;
 }
 /*
@@ -540,7 +542,10 @@ static void *memalloc_copy_length(tr7_scheme_t tsc, const void *buf, size_t alen
 */
 static void *memalloc_copy(tr7_scheme_t tsc, const void *buf, size_t len)
 {
-   return memalloc_copy_length(tsc, buf, len, len);
+   void *mem = memalloc(tsc, len);
+   if (mem)
+      memcpy(mem, buf, len);
+   return mem;
 }
 /*
 * allocates 'len' bytes and fill it with byte
@@ -1921,15 +1926,11 @@ tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len)
 * SECTION STRING
 * --------------
 *
+* Management of strings
 */
-/*
-**************************************************************************
-*
-* Management of strings, atoms and symbols
-*/
-static tr7_t make_string(tr7_scheme_t tsc, char *mem, size_t len, int final)
+static tr7_t make_string(tr7_scheme_t tsc, char *mem, size_t length, int final)
 {
-   return create_buffer(tsc, mem, len, final, TR7_HEAD_KIND_STRING);
+   return create_buffer(tsc, mem, length, final, TR7_HEAD_KIND_STRING);
 }
 /*
 */
@@ -1948,132 +1949,81 @@ tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wchar_t car, size_t ncars)
 }
 /*
 */
-tr7_t tr7_make_string_copy(tr7_scheme_t tsc, const char *sutf8, size_t len)
+tr7_t tr7_make_string_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length)
 {
-   char *mem;
-
-   if (!len && sutf8)
-      len = strlen(sutf8);
-   else if (len && !sutf8[len - 1])
-      len--;
-   mem = memalloc_copy_length(tsc, sutf8, len + 1, len);
-   if (!mem)
-      return TR7_NIL;
-   mem[len] = 0;
-   return make_string(tsc, mem, len + 1, 1);
+   void *mem = memalloc_copy_stringz(tsc, sutf8, length);
+   return mem ? make_string(tsc, mem, length, 1) : TR7_NIL;
 }
 /*
 */
-tr7_t tr7_make_string_static(tr7_scheme_t tsc, const char *sutf8, size_t len)
+tr7_t tr7_make_string_copy(tr7_scheme_t tsc, const char *sutf8)
 {
-   if (!len && sutf8)
-      len = strlen(sutf8);
-   else if (len && !sutf8[len - 1])
-      len--;
-
-   return make_string(tsc, (void*)sutf8, len + 1, 0);
+   return tr7_make_string_copy_length(tsc, sutf8, strlen(sutf8));
+}
+/*
+*/
+tr7_t tr7_make_string_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length)
+{
+   return make_string(tsc, (void*)sutf8, length, 0);
+}
+/*
+*/
+tr7_t tr7_make_string_static(tr7_scheme_t tsc, const char *sutf8)
+{
+   return tr7_make_string_static_length(tsc, sutf8, strlen(sutf8));
 }
 /*
 * get a new string holding a 'len' bytes unintialized (unsafe)
 */
-tr7_t tr7_make_string(tr7_scheme_t tsc, size_t len)
+tr7_t tr7_make_string(tr7_scheme_t tsc, size_t length)
 {
-   char *mem = memalloc(tsc, ++len);
+   char *mem = memalloc(tsc, length + 1);
    if (!mem)
       return TR7_NIL;
-   return make_string(tsc, mem, len, 1);
+   return make_string(tsc, mem, length, 1);
 }
-
-
-
-/* copy/init a buffer of memory (TODO: adding a zero at end is not needed for
- * true buffers) */
-static char *store_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int fill)
-{
-   char *q = memalloc(tsc, len);
-   if (q == 0) {
-      tsc->no_memory = 1;
-      return NULL;
-   }
-   if (len) {
-      if (buf != 0)
-         memcpy(q, buf, len);
-      else if (fill <= 255)
-         memset(q, fill, len);
-   }
-   q[len] = 0;
-   return q;
-}
-
-static tr7_buffer_t mk_buffer(tr7_scheme_t tsc, const char *buf, size_t len, int fill, int kind)
-{
-   tr7_buffer_t buffer;
-   char *sptr;
-   int copy = fill >= 0;
-
-   if (!copy)
-      sptr = (char*)buf;
-   else {
-      sptr = store_buffer(tsc, buf, len, fill);
-      if (!sptr)
-         return NULL;
-   }
-   buffer = GET_CELLS(tsc, buffer, copy);
-   if (buffer == NULL) {
-      if (copy)
-         tsc->free(sptr);
-   }
-   else {
-      buffer->head = TR7_MAKE_HEAD(len, kind);
-      buffer->value = sptr;
-      push_recent_cell(tsc, buffer);
-   }
-   return buffer;
-}
-
-tr7_t mk_counted_string_fill(tr7_scheme_t tsc, const char *str, size_t len, int fill)
-{
-   tr7_buffer_t buf = mk_buffer(tsc, str, len, fill, TR7_HEAD_KIND_STRING);
-   return buf ? TR7_FROM_CELL(buf) : TR7_NIL;
-}
-
-tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len)
-{
-   return mk_counted_string_fill(tsc, str, len, 0);
-}
-
-tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill)
-{
-   return mk_counted_string_fill(tsc, 0, len, fill);
-}
-
-/* get new string */
-tr7_t mk_string(tr7_scheme_t tsc, const char *str)
-{
-   return mk_counted_string_fill(tsc, str, strlen(str), 0);
-}
-
 /*
 **************************************************************************
 * SECTION SYMBOL
 * --------------
 *
+* Management of strings, atoms and symbols
 */
-/* returns the new symbol */
-static tr7_t mk_symbol(tr7_scheme_t tsc, const char *name, int copy)
+static tr7_t make_symbol(tr7_scheme_t tsc, char *mem, size_t length, int final)
 {
-   tr7_buffer_t buf = mk_buffer(tsc, name, strlen(name), -!copy, TR7_HEAD_KIND_SYMBOL);
-   return buf ? TR7_FROM_CELL(buf) : TR7_NIL;
+   return create_buffer(tsc, mem, length, final, TR7_HEAD_KIND_SYMBOL);
 }
-
+/*
+*/
+tr7_t tr7_make_symbol_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length)
+{
+   void *mem = memalloc_copy_stringz(tsc, sutf8, length);
+   return mem ? make_symbol(tsc, mem, length, 1) : TR7_NIL;
+}
+/*
+*/
+tr7_t tr7_make_symbol_copy(tr7_scheme_t tsc, const char *sutf8)
+{
+   return tr7_make_symbol_copy_length(tsc, sutf8, strlen(sutf8));
+}
+/*
+*/
+tr7_t tr7_make_symbol_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length)
+{
+   return make_symbol(tsc, (void*)sutf8, length, 0);
+}
+/*
+*/
+tr7_t tr7_make_symbol_static(tr7_scheme_t tsc, const char *sutf8)
+{
+   return tr7_make_symbol_static_length(tsc, sutf8, strlen(sutf8));
+}
+/*
+*/
 const char *tr7_symbol_name(tr7_t p)
 {
    return TR7_VALUE_SYMBOL(p);
 }
-
-
-
-
 /*
 **************************************************************************
 *
@@ -3098,7 +3048,7 @@ tr7_t tr7_command_line(tr7_scheme_t tsc)
       prev = &result;
       while (*argv) {
          /* TODO: avoid copy and make immutable */
-         item = mk_string(tsc, *argv++);
+         item = tr7_make_string_copy(tsc, *argv++);
          *prev = tr7_cons(tsc, item, TR7_NIL);
          prev = &TR7_CDR(*prev);
       }
@@ -3191,7 +3141,7 @@ static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy
    if (!create)
       s = TR7_NIL;
    else {
-      s = mk_symbol(tsc, name, copy);
+      s = (copy ? tr7_make_symbol_copy : tr7_make_symbol_static)(tsc, name);
       set_vector_elem(tsc->oblist, location, tr7_cons(tsc, s, h));
    }
    return s;
@@ -3884,7 +3834,7 @@ static port_t *port_rep_for_file(tr7_scheme_t tsc, FILE * f, unsigned prop, cons
    if (pt != NULL) {
       pt->flags = port_file | prop;
       pt->rep.stdio.file = f;
-      pt->rep.stdio.filename = fn == NULL ? NULL :  store_buffer(tsc, fn, strlen(fn), 0);
+      pt->rep.stdio.filename = fn == NULL ? NULL :  memalloc_copy_stringz(tsc, fn, strlen(fn));
 #if SHOW_ERROR_LINE
       pt->line = 1;
 #endif
@@ -3998,7 +3948,7 @@ static int port_rep_realloc_scratch(tr7_scheme_t tsc, port_t * pt)
 static tr7_t port_rep_get_string(tr7_scheme_t tsc, port_t * pt)
 {
    if ((pt->flags & (port_string | port_scratch)) == (port_string | port_scratch))
-      return mk_counted_string(tsc, pt->rep.inmem.start,
+      return tr7_make_string_copy_length(tsc, pt->rep.inmem.start,
                          pt->rep.inmem.curr - pt->rep.inmem.start);
    return TR7_FALSE;
 }
@@ -4682,7 +4632,7 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
          if (idx < 0)
             return TOK_ERROR;
          if (c == '"')
-            tsc->value = mk_counted_string(tsc, tsc->strbuff, idx);
+            tsc->value = tr7_make_string_copy_length(tsc, tsc->strbuff, idx);
          else
             tsc->value = get_symbol(tsc, tsc->strbuff, 1);
          return TOK_VALUE;
@@ -5915,7 +5865,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
          match = tr7_assq(template, trf->locals);
          if (TR7_IS_FALSE(match)) {
             /* create a local symbol for the given name */
-            x = mk_symbol(trf->tsc, TR7_VALUE_SYMBOL(template), 1);
+            x = tr7_make_symbol_copy(trf->tsc, TR7_VALUE_SYMBOL(template));
             match = tr7_cons(trf->tsc, template, x);
             trf->locals = tr7_cons(trf->tsc, match, trf->locals);
          }
@@ -6589,7 +6539,7 @@ static tr7_t mk_error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
       }
    }
 #endif
-   t = mk_string(tsc, str);
+   t = tr7_make_string_copy(tsc, str);
 
    return mk_error_instance(tsc, t, a);
 }
@@ -8428,7 +8378,7 @@ static int op_num2str(tr7_scheme_t tsc, enum operation_code op)
          return Error_1(tsc, "number->string: bad radix", TR7_CADR(tsc->args));
    }
    len = format_number(tsc, buf, sizeof buf, (int)pf, x);
-   return s_return_single(tsc, mk_counted_string(tsc, buf, len));
+   return s_return_single(tsc, tr7_make_string_copy_length(tsc, buf, len));
 }
 
 /* implement 'string->number' */
@@ -9176,7 +9126,7 @@ static int op_str2sym(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'symbol->string' */
 static int op_sym2str(tr7_scheme_t tsc, enum operation_code op)
 {
-   tr7_t x = mk_string(tsc, tr7_symbol_name(TR7_CAR(tsc->args)));
+   tr7_t x = tr7_make_string_copy(tsc, tr7_symbol_name(TR7_CAR(tsc->args)));
    tr7_set_immutable(x);
    return s_return_single(tsc, x);
 }
@@ -9364,7 +9314,7 @@ static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
          car = ' ';
          if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
             car = TR7_TO_CHAR(TR7_CADR(tsc->args));
-         return s_return_single(tsc, mk_empty_string(tsc, len, (char)car));
+         return s_return_single(tsc, tr7_make_string_fill(tsc, (wchar_t)car, len));
 
    case OP_STRING:             /* string */
          x = tsc->args;
@@ -9445,7 +9395,7 @@ cmploop:
          len = 0;
          for (x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x))
             len += TR7_LENGTH_STRING(TR7_CAR(x));
-         deststr = mk_empty_string(tsc, len, 256);
+         deststr = tr7_make_string(tsc, len);
          /* store the contents of the argument strings into the new string */
          for (x = tsc->args, str = TR7_VALUE_STRING(deststr); ; ) {
             len = TR7_LENGTH_STRING(TR7_CAR(x));
@@ -9490,7 +9440,7 @@ lis2str:
          if (c < 0)
             return Error_0(tsc, "list->string: improper list");
          len = (tr7_uint_t)c;
-         deststr = mk_empty_string(tsc, len, 256);
+         deststr = tr7_make_string(tsc, len);
          str = TR7_VALUE_STRING(deststr);
          for (index = 0; index < len ; index++, x = TR7_CDR(x)) {
             if (!TR7_IS_CHAR(TR7_CAR(x)))
@@ -9533,7 +9483,7 @@ docopy:
             return Error_0(tsc, "string-copy: bound error");
          len = index2 - index;
          if (!deststr)
-            deststr = mk_counted_string_fill(tsc, str + index, len, 0);
+            deststr = tr7_make_string_copy_length(tsc, str + index, len);
          else {
             if (pos + len > TR7_LENGTH_STRING(deststr))
                return Error_0(tsc, "string-copy!: bound error");
@@ -9600,7 +9550,7 @@ chgcase:
       x = tsc->args;
       str = TR7_VALUE_STRING(TR7_CAR(x));
       len = TR7_LENGTH_STRING(TR7_CAR(x));
-      deststr = mk_counted_string_fill(tsc, 0, len, 256);
+      deststr = tr7_make_string(tsc, len);
       if (TR7_IS_STRING(deststr))
          for (index = 0 ; index < len ; index++)
             TR7_VALUE_STRING(deststr)[index] = cvtfun(str[index]);
@@ -9719,7 +9669,7 @@ lsttovec:
       }
       if (idx > len || idx2 > len || idx > idx2)
          return Error_0(tsc, "vector->string: bound error");
-      k = mk_empty_string(tsc, (tr7_uint_t)(idx2 - idx), 256);
+      k = tr7_make_string(tsc, (tr7_uint_t)(idx2 - idx));
       if (TR7_IS_NIL(k))
          return Error_0(tsc, "memory depletion");
       str = TR7_VALUE_STRING(k);
@@ -10136,7 +10086,7 @@ static int op_strmap(tr7_scheme_t tsc, enum operation_code op)
          minlen = len;
    } while(TR7_IS_PAIR(args));
    ml = tr7_cons(tsc, TR7_FROM_INT(minlen), ml);
-   str = mk_empty_string(tsc, minlen, 256);
+   str = tr7_make_string(tsc, minlen);
    tsc->args = TR7_CONS3(tsc, str, TR7_FROM_INT(0), ml);
    return strmap_aux(tsc, 0, ml);
 }
@@ -10654,7 +10604,7 @@ static int opexe_process_context(tr7_scheme_t tsc, enum operation_code op)
       if (str == NULL)
          x = TR7_FALSE;
       else
-         x = mk_string(tsc, str);
+         x = tr7_make_string_copy(tsc, str);
       return s_return_single(tsc, x);
 
    case OP_GETENVVARS:  /* get-environment-variables */
@@ -10665,11 +10615,11 @@ static int opexe_process_context(tr7_scheme_t tsc, enum operation_code op)
          while (*argv) {
             str = strchr(*argv, '=');
             if (str == NULL) {
-               y = mk_string(tsc, *argv);
-               z = mk_string(tsc, "");
+               y = tr7_make_string_copy(tsc, *argv);
+               z = tr7_make_string_copy(tsc, "");
             } else {
-               y = mk_counted_string(tsc, *argv, (int)(str - *argv));
-               z = mk_string(tsc, &str[1]);
+               y = tr7_make_string_copy_length(tsc, *argv, (int)(str - *argv));
+               z = tr7_make_string_copy(tsc, &str[1]);
             }
             x = tr7_cons(tsc, tr7_cons(tsc, y, z), x);
             argv++;

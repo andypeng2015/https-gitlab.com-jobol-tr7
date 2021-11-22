@@ -1137,11 +1137,8 @@ TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t v
 
 extern tr7_t mk_integer(tr7_scheme_t tsc, long num);
 extern tr7_t mk_double(tr7_scheme_t tsc, double num);
-extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy);
 extern tr7_t gensym(tr7_scheme_t tsc);
-extern tr7_t mk_string(tr7_scheme_t tsc, const char *str);
-extern tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len);
-extern tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill);
+
 extern tr7_t mk_character(int c);
 extern tr7_t mk_C_func(tr7_scheme_t tsc, tr7_C_func_t f);
 extern tr7_t mk_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *cls);
@@ -1240,6 +1237,27 @@ extern tr7_t      tr7_meme(tr7_t x, tr7_t list);
 extern tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const char *bytes, size_t len);
 extern tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, char byte, size_t len);
 extern tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len);
+
+
+extern tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wchar_t car, size_t ncars);
+extern tr7_t tr7_make_string_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
+extern tr7_t tr7_make_string_copy(tr7_scheme_t tsc, const char *sutf8);
+extern tr7_t tr7_make_string_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
+extern tr7_t tr7_make_string_static(tr7_scheme_t tsc, const char *sutf8);
+extern tr7_t tr7_make_string(tr7_scheme_t tsc, size_t length);
+
+extern tr7_t tr7_make_symbol_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
+extern tr7_t tr7_make_symbol_copy(tr7_scheme_t tsc, const char *sutf8);
+extern tr7_t tr7_make_symbol_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
+extern tr7_t tr7_make_symbol_static(tr7_scheme_t tsc, const char *sutf8);
+extern const char *tr7_symbol_name(tr7_t p);
+
+extern tr7_t get_symbol(tr7_scheme_t tsc, const char *name, int copy);
+extern tr7_t mk_string(tr7_scheme_t tsc, const char *str);
+extern tr7_t mk_counted_string(tr7_scheme_t tsc, const char *str, size_t len);
+extern tr7_t mk_empty_string(tr7_scheme_t tsc, size_t len, int fill);
+
+
 extern int tr7_is_proc(tr7_t t);
 
 
@@ -1262,7 +1280,6 @@ int charvalue(tr7_t p);
 /*int is_port(tr7_t p);*/
 
 /*int is_symbol(tr7_t p);*/
-extern const char *tr7_symbol_name(tr7_t t);
 int hasprop(tr7_t p);
 
 int is_syntax(tr7_t p);
