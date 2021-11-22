@@ -1983,6 +1983,40 @@ tr7_t tr7_make_string(tr7_scheme_t tsc, size_t length)
    return make_string(tsc, mem, length, 1);
 }
 /*
+* check if 'item' is a string
+*/
+int tr7_is_string(tr7_t item)
+{
+   return TR7_IS_STRING(item);
+}
+/*
+*/
+const char *tr7_string_buffer(tr7_t string)
+{
+   return TR7_VALUE_STRING(string);
+}
+/*
+*/
+size_t tr7_string_size(tr7_t string)
+{
+   return TR7_LENGTH_STRING(string);
+}
+/*
+* get length (in chars) of 'string'
+*/
+unsigned tr7_string_length(tr7_t string)
+{
+   const uint8_t *str = (uint8_t*)TR7_VALUE_STRING(string);
+   unsigned nb, nchars = 0, index = 0, length = TR7_LENGTH_STRING(string);
+   while (index < length) {
+      nchars++;
+      nb = utf8_length(str[index]);
+      if (!nb) break;
+      index += nb;
+   }
+   return nchars;
+}
+/*
 **************************************************************************
 * SECTION SYMBOL
 * --------------
@@ -9298,7 +9332,7 @@ static int op_char_digit_value(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'string?' */
 static int op_is_string(tr7_scheme_t tsc, enum operation_code op)
 {
-   return s_retbool(tsc, TR7_IS_STRING(TR7_CAR(tsc->args)));
+   return s_retbool(tsc, tr7_is_string(TR7_CAR(tsc->args)));
 }
 
 /* implement 'make-string' */
@@ -9345,6 +9379,14 @@ static int op_list_to_string(tr7_scheme_t tsc, enum operation_code op)
    return do_list_to_string(tsc, TR7_CAR(tsc->args));
 }
 
+/* implement 'string-length' */
+static int op_string_length(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_return_integer(tsc, tr7_string_length(TR7_CAR(tsc->args)));
+}
+
+
+
 static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x, deststr, l;
@@ -9356,9 +9398,6 @@ static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
    int (*cvtfun)(int);
 
    switch (op) {
-
-   case OP_STRLEN:             /* string-length */
-      return s_return_integer(tsc, TR7_LENGTH_STRING(TR7_CAR(tsc->args)));
 
    case OP_STRREF:             /* string-ref */
          str = TR7_VALUE_STRING(TR7_CAR(tsc->args));
@@ -12488,7 +12527,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_is_string, "string?", 1, 1, TST_ANY, STRINGP)
    _PROC___(op_make_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, MKSTRING)
    _PROC___(op_string, "string", 0, INF_ARG, TST_CHAR, STRING)
-   _PROC___(opexe_string, "string-length", 1, 1, TST_STRING, STRLEN)
+   _PROC___(op_string_length, "string-length", 1, 1, TST_STRING, STRLEN)
    _PROC___(opexe_string, "string-ref", 2, 2, TST_STRING TST_NATURAL, STRREF)
    _PROC___(opexe_string, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, STRSET)
    _PROC___(opexe_string, "string=?", 2, INF_ARG, TST_STRING, STRING_EQP)
