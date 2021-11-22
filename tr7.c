@@ -9295,6 +9295,56 @@ static int op_char_digit_value(tr7_scheme_t tsc, enum operation_code op)
 #endif
 /* ========== string operations ========== */
 
+/* implement 'string?' */
+static int op_is_string(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_retbool(tsc, TR7_IS_STRING(TR7_CAR(tsc->args)));
+}
+
+/* implement 'make-string' */
+static int op_make_string(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_uint_t len = (tr7_uint_t)ivalue(TR7_CAR(tsc->args));
+   wchar_t car = ' ';
+   if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
+      car = TR7_TO_CHAR(TR7_CADR(tsc->args));
+   return s_return_single(tsc, tr7_make_string_fill(tsc, car, len));
+}
+
+/* transform a list of chars to a string */
+static int do_list_to_string(tr7_scheme_t tsc, tr7_t lst)
+{
+   char *str;
+   tr7_t it, res;
+   unsigned len, index;
+   if (tr7_list_length(lst) < 0)
+      return Error_0(tsc, "list->string: improper list");
+   for (len = 0, it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      if (!TR7_IS_CHAR(TR7_CAR(it)))
+         return Error_1(tsc, "list->string: expected char but got ", TR7_CAR(lst));
+      len += char_length(TR7_TO_CHAR(TR7_CAR(it)));
+   }
+   res = tr7_make_string(tsc, len);
+   if (!TR7_IS_NIL(res)) {
+      str = TR7_VALUE_STRING(res);
+      for (index = 0, it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it))
+         index += char_to_utf8(TR7_TO_CHAR(TR7_CAR(it)), (uint8_t*)&str[index]);
+   }
+   return s_return_single(tsc, res);
+}
+
+/* implement 'string' */
+static int op_string(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_list_to_string(tsc, tsc->args);
+}
+
+/* implement 'list->string' */
+static int op_list_to_string(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_list_to_string(tsc, TR7_CAR(tsc->args));
+}
+
 static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x, deststr, l;
@@ -9306,19 +9356,6 @@ static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
    int (*cvtfun)(int);
 
    switch (op) {
-   case OP_STRINGP:            /* string? */
-      return s_retbool(tsc, TR7_IS_STRING(TR7_CAR(tsc->args)));
-
-   case OP_MKSTRING:           /* make-string */
-         len = (tr7_uint_t)ivalue(TR7_CAR(tsc->args));
-         car = ' ';
-         if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
-            car = TR7_TO_CHAR(TR7_CADR(tsc->args));
-         return s_return_single(tsc, tr7_make_string_fill(tsc, (wchar_t)car, len));
-
-   case OP_STRING:             /* string */
-         x = tsc->args;
-         goto lis2str;
 
    case OP_STRLEN:             /* string-length */
       return s_return_integer(tsc, TR7_LENGTH_STRING(TR7_CAR(tsc->args)));
@@ -9432,23 +9469,6 @@ cmploop:
             l = tr7_cons(tsc, TR7_FROM_CHAR(car), l);
          }
          return s_return_single(tsc, l);
-
-   case OP_LST2STR:            /* list->string */
-         x = TR7_CAR(tsc->args);
-lis2str:
-         c = tr7_list_length(x);
-         if (c < 0)
-            return Error_0(tsc, "list->string: improper list");
-         len = (tr7_uint_t)c;
-         deststr = tr7_make_string(tsc, len);
-         str = TR7_VALUE_STRING(deststr);
-         for (index = 0; index < len ; index++, x = TR7_CDR(x)) {
-            if (!TR7_IS_CHAR(TR7_CAR(x)))
-               return Error_1(tsc, "list->string: expected char but got ", TR7_CAR(x));
-            car = TR7_TO_CHAR(TR7_CAR(x));
-            str[index] = (char) car;
-         }
-         return s_return_single(tsc, deststr);
 
    case OP_SUBSTR:             /* substring */
    case OP_STRCPY:             /* string-copy */
@@ -12465,9 +12485,9 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_char_downcase, "char-foldcase", 1, 1, TST_CHAR, CHARFOLD) /*TODO: ALIAS?*/
 #endif
 /*================= string ====================*/
-   _PROC___(opexe_string, "string?", 1, 1, TST_ANY, STRINGP)
-   _PROC___(opexe_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, MKSTRING)
-   _PROC___(opexe_string, "string", 0, INF_ARG, TST_CHAR, STRING)
+   _PROC___(op_is_string, "string?", 1, 1, TST_ANY, STRINGP)
+   _PROC___(op_make_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, MKSTRING)
+   _PROC___(op_string, "string", 0, INF_ARG, TST_CHAR, STRING)
    _PROC___(opexe_string, "string-length", 1, 1, TST_STRING, STRLEN)
    _PROC___(opexe_string, "string-ref", 2, 2, TST_STRING TST_NATURAL, STRREF)
    _PROC___(opexe_string, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, STRSET)
@@ -12478,7 +12498,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(opexe_string, "string>=?", 2, INF_ARG, TST_STRING, STRING_GEP)
    _PROC___(opexe_string, "string-append", 0, INF_ARG, TST_STRING, STRAPPEND)
    _PROC___(opexe_string, "string->list", 1, 3, TST_STRING TST_NATURAL TST_NATURAL, STR2LST)
-   _PROC___(opexe_string, "list->string", 1, 1, TST_LIST, LST2STR)
+   _PROC___(op_list_to_string, "list->string", 1, 1, TST_LIST, LST2STR)
    _PROC___(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, SUBSTR)
    _PROC___(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, STRCPY)
    _PROC___(opexe_string, "string-copy!", 3, 5, TST_STRING TST_NATURAL TST_STRING TST_NATURAL, STRCPYSET)
