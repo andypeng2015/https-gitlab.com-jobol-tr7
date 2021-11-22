@@ -1234,8 +1234,8 @@ extern tr7_t      tr7_memv(tr7_t x, tr7_t list);
 extern tr7_t      tr7_meme(tr7_t x, tr7_t list);
 
 
-extern tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const char *bytes, size_t len);
-extern tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, char byte, size_t len);
+extern tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const uint8_t *bytes, size_t len);
+extern tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, uint8_t byte, size_t len);
 extern tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len);
 extern int tr7_is_string(tr7_t item);
 extern const char *tr7_string_buffer(tr7_t string);

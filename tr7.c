@@ -550,7 +550,7 @@ static void *memalloc_copy(tr7_scheme_t tsc, const void *buf, size_t len)
 /*
 * allocates 'len' bytes and fill it with byte
 */
-static void *memalloc_fill(tr7_scheme_t tsc, int fill, size_t len)
+static void *memalloc_fill(tr7_scheme_t tsc, uint8_t fill, size_t len)
 {
    void *mem = memalloc(tsc, len);
    if (mem)
@@ -1896,21 +1896,21 @@ static void finalize_buffer(tr7_scheme_t tsc, tr7_cell_t a)
 * ------------------
 *
 */
-static tr7_t make_bytevector(tr7_scheme_t tsc, char *mem, size_t len)
+static tr7_t make_bytevector(tr7_scheme_t tsc, uint8_t *mem, size_t len)
 {
    return mem ? create_buffer(tsc, mem, len, 1, TR7_HEAD_KIND_BYTEVECTOR) : TR7_NIL;
 }
 /*
 * get a new bytevector holding a copy of 'len' 'bytes'
 */
-tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const char *bytes, size_t len)
+tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const uint8_t *bytes, size_t len)
 {
    return make_bytevector(tsc, memalloc_copy(tsc, bytes, len), len);
 }
 /*
 * get a new bytevector holding a 'len' bytes set to 'byte'
 */
-tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, char byte, size_t len)
+tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, uint8_t byte, size_t len)
 {
    return make_bytevector(tsc, memalloc_fill(tsc, byte, len), len);
 }
@@ -3990,7 +3990,7 @@ static tr7_t port_rep_get_string(tr7_scheme_t tsc, port_t * pt)
 static tr7_t port_rep_get_bytevector(tr7_scheme_t tsc, port_t * pt)
 {
    if ((pt->flags & (port_bytevector | port_scratch)) == (port_bytevector | port_scratch))
-      return tr7_make_bytevector_copy(tsc, pt->rep.inmem.start,
+      return tr7_make_bytevector_copy(tsc, (uint8_t*)pt->rep.inmem.start,
                          pt->rep.inmem.curr - pt->rep.inmem.start);
    return TR7_FALSE;
 }
@@ -9966,7 +9966,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
          }
       }
       length = (tr7_uint_t)(iend - istart);
-      res = tr7_make_bytevector_copy(tsc,  &bvfrom->value[istart], length);
+      res = tr7_make_bytevector_copy(tsc,  (uint8_t*)&bvfrom->value[istart], length);
       if (TR7_IS_NIL(res))
          return Error_0(tsc, "memory depletion");
       return s_return_single(tsc, res);
