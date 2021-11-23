@@ -5112,18 +5112,17 @@ static void print_esc_string(tr7_scheme_t tsc, port_t *pt, const char *p, int le
    putchar_port(tsc, pt, (char)delim);
 }
 
-static void print_character(tr7_scheme_t tsc, port_t *pt, int pflags, int car)
+static void print_character(tr7_scheme_t tsc, port_t *pt, int pflags, wchar_t car)
 {
-   char buf[3];
+   char buf[10];
    const char *str;
    int lenstr;
-   char c = (char)car;
    if (!pflags) {
-      str = &c;
-      lenstr = 1;
+      str = buf;
+      lenstr = char_to_utf8(car, (uint8_t*)buf);
    }
    else {
-      switch (c) {
+      switch (car) {
       case ' ':
          str = "#\\space";
          lenstr = 7;
@@ -5162,13 +5161,12 @@ static void print_character(tr7_scheme_t tsc, port_t *pt, int pflags, int car)
          break;
       default:
          str = buf;
-         if (is_control_code(c))
-            lenstr = get_control_name(buf, sizeof buf, c);
+         if (is_control_code(car))
+            lenstr = get_control_name(buf, sizeof buf, car);
          else {
             buf[0] = '#';
             buf[1] = '\\';
-            buf[2] = c;
-            lenstr = 3;
+            lenstr = 2 + char_to_utf8(car, (uint8_t*)&buf[2]);
          }
          break;
       }
