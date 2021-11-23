@@ -1766,6 +1766,21 @@ static unsigned utf8_length(uint8_t utf8)
    return 0;
 }
 /*
+*/
+static ssize_t utf8_offset_pos(const uint8_t *sutf8, size_t length, size_t pos)
+{
+   size_t nb, index = 0;
+   while (pos--) {
+      if (index >= length)
+         return -1;
+      nb = utf8_length(sutf8[index]);
+      if (!nb)
+         return -1;
+      index += nb;
+   }
+   return (ssize_t)index;
+}
+/*
 * Computes a hashing code for the key
 * the returned value is wrapped to be in the
 * interval 0 .. table_size - 1
@@ -2004,17 +2019,72 @@ size_t tr7_string_size(tr7_t string)
 /*
 * get length (in chars) of 'string'
 */
-unsigned tr7_string_length(tr7_t string)
+size_t tr7_string_length(tr7_t string)
 {
    const uint8_t *str = (uint8_t*)TR7_VALUE_STRING(string);
    unsigned nb, nchars = 0, index = 0, length = TR7_LENGTH_STRING(string);
    while (index < length) {
       nchars++;
       nb = utf8_length(str[index]);
-      if (!nb) break;
+      if (!nb)
+         break;
       index += nb;
    }
    return nchars;
+}
+/*
+*/
+wchar_t tr7_string_ref(tr7_t string, size_t pos)
+{
+   wchar_t car;
+   const uint8_t *str = (uint8_t*)TR7_VALUE_STRING(string);
+   size_t length = TR7_LENGTH_STRING(string);
+   ssize_t offset = utf8_offset_pos(str, length, pos);
+   if (offset >= 0 && utf8_to_char(&str[offset], &car))
+      return car;
+   return (wchar_t)WEOF;
+}
+/*
+*/
+int tr7_string_set(tr7_scheme_t tsc, tr7_t string, size_t pos, wchar_t car)
+{
+   unsigned nbef, naft, dif;
+   uint8_t *cpy, *str = (uint8_t*)TR7_VALUE_STRING(string);
+   size_t length = TR7_LENGTH_STRING(string);
+   ssize_t offset = utf8_offset_pos(str, length, pos);
+   if (offset < 0)
+      return 0;
+   nbef = utf8_length(str[offset]);
+   naft = char_length(car);
+   if (naft <= nbef) {
+      char_to_utf8(car, &str[offset]);
+      if (naft < nbef) {
+         dif = nbef - naft;
+         TR7_SET_LENGTH_STRING(string, length - dif);
+         str += offset + naft;
+         length -= offset + naft;
+         while(length) {
+            *str = str[dif];
+            str++;
+            length--;
+         }
+         *str = 0;
+      }
+   }
+   else {
+      dif = naft - nbef;
+      cpy = memalloc(tsc, length + dif + 1);
+      if (!cpy)
+         return 1;
+      TR7_SET_LENGTH_STRING(string, length + dif);
+      TR7_VALUE_STRING(string) = (char*)cpy;
+      memcpy(cpy, str, offset);
+      memcpy(&cpy[offset+naft], &str[offset+nbef], length - offset - nbef + 1);
+      memfree(tsc, str);
+      str = cpy;
+      char_to_utf8(car, &str[offset]);
+   }
+   return 1;
 }
 /*
 **************************************************************************
@@ -9385,7 +9455,27 @@ static int op_string_length(tr7_scheme_t tsc, enum operation_code op)
    return s_return_integer(tsc, tr7_string_length(TR7_CAR(tsc->args)));
 }
 
+/* implement 'string-ref' */
+static int op_string_ref(tr7_scheme_t tsc, enum operation_code op)
+{
+   wchar_t car = tr7_string_ref(TR7_CAR(tsc->args), (size_t)ivalue(TR7_CADR(tsc->args)));
+   if (car == (wchar_t)WEOF)
+      return Error_1(tsc, "string-ref: out of bounds:", TR7_CADR(tsc->args));
+   return s_return_single(tsc, TR7_FROM_CHAR(car));
+}
 
+/* implement 'string-set!' */
+static int op_string_set(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t string = TR7_CAR(tsc->args);
+   size_t index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
+   wchar_t car = TR7_TO_CHAR(TR7_CADDR(tsc->args));
+   if (tr7_is_immutable(string))
+      return Error_1(tsc, "string-set!: unable to alter immutable string:", TR7_CAR(tsc->args));
+   if (!tr7_string_set(tsc, string, index, car))
+      return Error_1(tsc, "string-set!: out of bounds:", TR7_CADR(tsc->args));
+   return s_return_void(tsc);
+}
 
 static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
 {
@@ -9398,25 +9488,6 @@ static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
    int (*cvtfun)(int);
 
    switch (op) {
-
-   case OP_STRREF:             /* string-ref */
-         str = TR7_VALUE_STRING(TR7_CAR(tsc->args));
-         index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
-         if (index >= TR7_LENGTH_STRING(TR7_CAR(tsc->args)))
-            return Error_1(tsc, "string-ref: out of bounds:", TR7_CADR(tsc->args));
-
-         return s_return_single(tsc, TR7_FROM_CHAR(((unsigned char *) str)[index]));
-
-   case OP_STRSET:             /* string-set! */
-         if (tr7_is_immutable(TR7_CAR(tsc->args)))
-            return Error_1(tsc, "string-set!: unable to alter immutable string:", TR7_CAR(tsc->args));
-         str = TR7_VALUE_STRING(TR7_CAR(tsc->args));
-         index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
-         if (index >= TR7_LENGTH_STRING(TR7_CAR(tsc->args)))
-            return Error_1(tsc, "string-set!: out of bounds:", TR7_CADR(tsc->args));
-         car = TR7_TO_CHAR(TR7_CADDR(tsc->args));
-         str[index] = (char) car;
-         return s_return_void(tsc);
 
    case OP_STRING_EQP:         /* string=? */
       cmp = TR7_CMP_EQUAL;
@@ -12528,8 +12599,8 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_make_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, MKSTRING)
    _PROC___(op_string, "string", 0, INF_ARG, TST_CHAR, STRING)
    _PROC___(op_string_length, "string-length", 1, 1, TST_STRING, STRLEN)
-   _PROC___(opexe_string, "string-ref", 2, 2, TST_STRING TST_NATURAL, STRREF)
-   _PROC___(opexe_string, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, STRSET)
+   _PROC___(op_string_ref, "string-ref", 2, 2, TST_STRING TST_NATURAL, STRREF)
+   _PROC___(op_string_set, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, STRSET)
    _PROC___(opexe_string, "string=?", 2, INF_ARG, TST_STRING, STRING_EQP)
    _PROC___(opexe_string, "string<?", 2, INF_ARG, TST_STRING, STRING_LTP)
    _PROC___(opexe_string, "string>?", 2, INF_ARG, TST_STRING, STRING_GTP)

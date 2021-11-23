@@ -565,6 +565,7 @@ typedef intptr_t tr7_head_t;
 #define TR7_HEAD_VALUE(h)          (((tr7_int_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
 #define TR7_HEAD_UVALUE(h)         (((tr7_uint_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
 #define TR7_HEAD_SET_VALUE(h,v)    (((v) << TR7_WIDTH_HEAD_FLAGS) | TR7_HEAD_FLAGS(h))
+#define TR7_HEAD_SET_UVALUE(h,v)   (((v) << TR7_WIDTH_HEAD_FLAGS) | TR7_HEAD_FLAGS(h))
 
 #define TR7_MAKE_HEAD(v,f)         (((v) << TR7_WIDTH_HEAD_FLAGS) | (f))
 /*
@@ -609,6 +610,8 @@ union tr7_cell {
 #define TR7_CELL_FLAGS_HEAD(c)          TR7_HEAD_FLAGS(TR7_CELL_HEAD(c))
 #define TR7_CELL_VALUE_HEAD(c)          TR7_HEAD_VALUE(TR7_CELL_HEAD(c))
 #define TR7_CELL_UVALUE_HEAD(c)         TR7_HEAD_UVALUE(TR7_CELL_HEAD(c))
+#define TR7_CELL_SET_VALUE_HEAD(c,v)    (TR7_CELL_HEAD(c) = TR7_HEAD_SET_VALUE(TR7_CELL_HEAD(c)),v))
+#define TR7_CELL_SET_UVALUE_HEAD(c,v)   (TR7_CELL_HEAD(c) = TR7_HEAD_SET_UVALUE(TR7_CELL_HEAD(c)),v))
 /*
 */
 #define TR7_HEAD_CELL(t)       TR7_CELL_HEAD(TR7_TO_CELL(t))
@@ -680,20 +683,20 @@ struct tr7_buffer {
    char *value;
 };
 
-#define TR7_BUFFER_LENGTH(b)    TR7_HEAD_UVALUE((b)->head)
-#define TR7_BUFFER_VALUE(b)     ((b)->value)
+#define TR7_BUFFER_HEAD(b)          (b)->head
+#define TR7_BUFFER_VALUE(b)         ((b)->value)
+#define TR7_BUFFER_LENGTH(b)        TR7_HEAD_UVALUE(TR7_BUFFER_HEAD(b))
+#define TR7_BUFFER_SET_LENGTH(b,v)  (TR7_BUFFER_HEAD(b) = TR7_HEAD_SET_UVALUE(TR7_BUFFER_HEAD(b),v))
 
-#define TR7_CELL_TO_BUFFER(c)        ((tr7_buffer_t)(c))
-#define TR7_CELL_VALUE_BUFFER(c)     TR7_BUFFER_VALUE(TR7_CELL_TO_BUFFER(c))
-#define TR7_CELL_LENGTH_BUFFER(c)    TR7_BUFFER_LENGTH(TR7_CELL_TO_BUFFER(c))
+#define TR7_CELL_TO_BUFFER(c)       ((tr7_buffer_t)(c))
+#define TR7_CELL_VALUE_BUFFER(c)    TR7_BUFFER_VALUE(TR7_CELL_TO_BUFFER(c))
+#define TR7_CELL_LENGTH_BUFFER(c)   TR7_BUFFER_LENGTH(TR7_CELL_TO_BUFFER(c))
 
-#define TR7_TO_BUFFER(t)        TR7_CELL_TO_BUFFER(TR7_TO_CELL(t))
-#define TR7_FROM_BUFFER(b)      TR7_FROM_CELL(b)
-#define TR7_VALUE_BUFFER(t)     TR7_BUFFER_VALUE(TR7_TO_BUFFER(t))
-#define TR7_LENGTH_BUFFER(t)    TR7_BUFFER_LENGTH(TR7_TO_BUFFER(t))
-
-
-
+#define TR7_TO_BUFFER(t)            TR7_CELL_TO_BUFFER(TR7_TO_CELL(t))
+#define TR7_FROM_BUFFER(b)          TR7_FROM_CELL(b)
+#define TR7_VALUE_BUFFER(t)         TR7_BUFFER_VALUE(TR7_TO_BUFFER(t))
+#define TR7_LENGTH_BUFFER(t)        TR7_BUFFER_LENGTH(TR7_TO_BUFFER(t))
+#define TR7_SET_LENGTH_BUFFER(t,v)  TR7_BUFFER_SET_LENGTH(TR7_TO_BUFFER(t),v)
 
 #define TR7_BYTEVECTOR_LENGTH(b) TR7_BUFFER_LENGTH(b)
 #define TR7_BYTEVECTOR_VALUE(b)  TR7_BUFFER_VALUE(b)
@@ -713,20 +716,22 @@ struct tr7_buffer {
 
 
 
-#define TR7_STRING_LENGTH(s)    TR7_BUFFER_LENGTH(s)
-#define TR7_STRING_VALUE(s)     TR7_BUFFER_VALUE(s)
+#define TR7_STRING_LENGTH(s)        TR7_BUFFER_LENGTH(s)
+#define TR7_STRING_VALUE(s)         TR7_BUFFER_VALUE(s)
+#define TR7_STRING_SET_LENGTH(s,v)  TR7_BUFFER_SET_LENGTH(s,v)
 
-#define TR7_CELL_IS_STRING(c)     TR7_CELL_IS_KIND(c, TR7_HEAD_KIND_BYTEVECTOR)
-#define TR7_CELL_TO_STRING(c)     TR7_CELL_TO_BUFFER(c)
-#define TR7_CELL_VALUE_STRING(c)  TR7_STRING_VALUE(TR7_CELL_TO_STRING(c))
-#define TR7_CELL_LENGTH_STRING(c) TR7_STRING_LENGTH(TR7_CELL_TO_STRING(c))
+#define TR7_CELL_IS_STRING(c)       TR7_CELL_IS_KIND(c, TR7_HEAD_KIND_BYTEVECTOR)
+#define TR7_CELL_TO_STRING(c)       TR7_CELL_TO_BUFFER(c)
+#define TR7_CELL_VALUE_STRING(c)    TR7_STRING_VALUE(TR7_CELL_TO_STRING(c))
+#define TR7_CELL_LENGTH_STRING(c)   TR7_STRING_LENGTH(TR7_CELL_TO_STRING(c))
 
-#define TR7_IS_STRING(t)        TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_STRING)
-#define TR7_TO_STRING(t)        TR7_TO_BUFFER(t)
-#define TR7_AS_STRING(t)        (TR7_IS_STRING(t) ? TR7_TO_STRING(t) : 0)
-#define TR7_FROM_STRING(s)      TR7_FROM_BUFFER(s)
-#define TR7_VALUE_STRING(t)     TR7_STRING_VALUE(TR7_TO_STRING(t))
-#define TR7_LENGTH_STRING(t)    TR7_STRING_LENGTH(TR7_TO_STRING(t))
+#define TR7_IS_STRING(t)            TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_STRING)
+#define TR7_TO_STRING(t)            TR7_TO_BUFFER(t)
+#define TR7_AS_STRING(t)            (TR7_IS_STRING(t) ? TR7_TO_STRING(t) : 0)
+#define TR7_FROM_STRING(s)          TR7_FROM_BUFFER(s)
+#define TR7_VALUE_STRING(t)         TR7_STRING_VALUE(TR7_TO_STRING(t))
+#define TR7_LENGTH_STRING(t)        TR7_STRING_LENGTH(TR7_TO_STRING(t))
+#define TR7_SET_LENGTH_STRING(t,v)  TR7_STRING_SET_LENGTH(TR7_TO_STRING(t),v)
 
 
 #define TR7_SYMBOL_LENGTH(s)    TR7_BUFFER_LENGTH(s)
@@ -1237,10 +1242,6 @@ extern tr7_t      tr7_meme(tr7_t x, tr7_t list);
 extern tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const uint8_t *bytes, size_t len);
 extern tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, uint8_t byte, size_t len);
 extern tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len);
-extern int tr7_is_string(tr7_t item);
-extern const char *tr7_string_buffer(tr7_t string);
-extern unsigned tr7_string_length(tr7_t string);
-
 
 extern tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wchar_t car, size_t ncars);
 extern tr7_t tr7_make_string_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
@@ -1251,7 +1252,8 @@ extern tr7_t tr7_make_string(tr7_scheme_t tsc, size_t length);
 extern int tr7_is_string(tr7_t item);
 extern const char *tr7_string_buffer(tr7_t string);
 extern size_t tr7_string_size(tr7_t string);
-extern unsigned tr7_string_length(tr7_t string);
+extern size_t tr7_string_length(tr7_t string);
+extern wchar_t tr7_string_ref(tr7_t string, size_t pos);
 
 extern tr7_t tr7_make_symbol_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
 extern tr7_t tr7_make_symbol_copy(tr7_scheme_t tsc, const char *sutf8);
