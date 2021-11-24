@@ -5,6 +5,7 @@
 #include <ctype.h>
 #include <time.h>
 #include <wchar.h>
+#include <locale.h>
 #if USE_MATH
 #  include <math.h>
 #endif
@@ -40,6 +41,8 @@ int main(int argc, char **argv)
    int retcode;
    int isfile = 1;
 
+   setlocale(LC_ALL, "");
+   setlocale(LC_NUMERIC, "C");
    if (argc == 2 && strcmp(argv[1], "-?") == 0) {
       printf("Usage: %s -?\n", argv[0]);
       printf("or:    %s [<file1> <file2> ...]\n", argv[0]);
@@ -58,8 +61,7 @@ int main(int argc, char **argv)
    }
    tr7_set_standard_ports(tsc);
    tr7_set_argv(argv);
-   if (argc == 1)
-      printf(BANNER);
+   //if (argc == 1) printf(BANNER); REMOVE BECAUSE CONFLICTING
    tr7_load_file(tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
    if (argc == 1)
       tr7_load_file(tsc, stdin, "<stdin>");

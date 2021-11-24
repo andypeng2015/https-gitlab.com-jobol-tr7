@@ -17,6 +17,7 @@
 *
 *   - FEATURING    Handles feature adapation, options of compiling
 *   - INCLUDING    Includes
+*   - CONSTANTS    Declaration of constants
 *   - TYPING       Global main types
 *   - DATA         Global variables
 *   - DECLARATION  Predeclaration of functions and macros
@@ -282,6 +283,13 @@
 */
 #include "tr7.h"
 /*************************************************************************
+* SECTION CONSTANTS
+* -----------------
+* 
+* this macro defines the length of a buffer receiving utf8 encoding of a char
+*/
+#define UTF8BUFFSIZE 6
+/*************************************************************************
 * SECTION TYPING
 * --------------
 *
@@ -355,7 +363,7 @@ struct _port_ {
       } inmem;
    } rep;
    struct {
-      wchar_t stack[UNREAD_COUNT];
+      wint_t stack[UNREAD_COUNT];
       uint8_t count;
    } unread;
 };
@@ -454,6 +462,7 @@ struct tr7_scheme {
 #define LOADF_INTERACTIVE (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
 
    tr7_t datums;
+   unsigned strbufflen;
    char strbuff[STRBUFFSIZE];
 };
 
@@ -1592,58 +1601,58 @@ tr7_t tr7_meme(tr7_t x, tr7_t list)
 *
 * is c alphabetic and ASCII?
 */
-static int Cisalpha(wchar_t c)
+static int Cisalpha(wint_t c)
 {
    return isascii(c) && isalpha(c);
 }
 /*
 * is c digit and ASCII?
 */
-static int Cisdigit(wchar_t c)
+static int Cisdigit(wint_t c)
 {
    return isascii(c) && isdigit(c);
 }
 /*
 * is c space and ASCII?
 */
-static int Cisspace(wchar_t c)
+static int Cisspace(wint_t c)
 {
    return isascii(c) && isspace(c);
 }
 /*
 * is c upper letter and ASCII?
 */
-static int Cisupper(wchar_t c)
+static int Cisupper(wint_t c)
 {
    return isascii(c) && isupper(c);
 }
 /*
 * is c lower letter and ASCII?
 */
-static int Cislower(wchar_t c)
+static int Cislower(wint_t c)
 {
    return isascii(c) && islower(c);
 }
 /*
 * compare characters
 */
-static int char_cmp(wchar_t a, wchar_t b)
+static int char_cmp(wint_t a, wint_t b)
 {
    return a < b ? TR7_CMP_LESSER : a == b ? TR7_CMP_EQUAL : TR7_CMP_GREATER;
 }
 /*
 * compare characters, ignoring case
 */
-static int char_cmp_ci(wchar_t a, wchar_t b)
+static int char_cmp_ci(wint_t a, wint_t b)
 {
-   return char_cmp(toupper(a), toupper(b));
+   return char_cmp(towupper(a), towupper(b));
 }
 /*
 * handle utf8 internal encoding
 * even if not optimal in most cases, internal utf8 encoding was
 * chosen for its natural compatibility with english language
 */
-static unsigned char_to_utf8(wchar_t car, uint8_t *utf8)
+static unsigned char_to_utf8(wint_t car, uint8_t *utf8)
 {
    if (car <= 0x7F) { /* 0xxxxxxx */
       utf8[0] = (uint8_t)car;
@@ -1688,56 +1697,56 @@ static unsigned char_to_utf8(wchar_t car, uint8_t *utf8)
 }
 /*
 */
-static unsigned utf8_to_char(const uint8_t *utf8, wchar_t *car)
+static unsigned utf8_to_char(const uint8_t *utf8, wint_t *car)
 {
    uint8_t x = utf8[0];
    if (x < 128) { /* 0xxxxxxx */
-      *car = (wchar_t)x;
+      *car = (wint_t)x;
       return 1;
    }
    if (x < 192) { /* 10xxxxxx */
       return 0;
    }
    if (x < 224) { /* 110xxxxx 10xxxxxx */
-      *car = (((wchar_t)(x & 31)) << 6)
-           | ((wchar_t)(utf8[1] & 63));
+      *car = (((wint_t)(x & 31)) << 6)
+           | ((wint_t)(utf8[1] & 63));
       return 2;
    }
    if (x < 240) { /* 1110xxxx 10xxxxxx 10xxxxxx */
-      *car = (((wchar_t)(x & 15)) << 12)
-           | (((wchar_t)(utf8[1] & 63)) << 6)
-           | ((wchar_t)(utf8[2] & 63));
+      *car = (((wint_t)(x & 15)) << 12)
+           | (((wint_t)(utf8[1] & 63)) << 6)
+           | ((wint_t)(utf8[2] & 63));
       return 3;
    }
    if (x < 248) { /* 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      *car = (((wchar_t)(x & 7)) << 18)
-           | (((wchar_t)(utf8[1] & 63)) << 12)
-           | (((wchar_t)(utf8[2] & 63)) << 6)
-           | ((wchar_t)(utf8[3] & 63));
+      *car = (((wint_t)(x & 7)) << 18)
+           | (((wint_t)(utf8[1] & 63)) << 12)
+           | (((wint_t)(utf8[2] & 63)) << 6)
+           | ((wint_t)(utf8[3] & 63));
       return 4;
    }
    if (x < 252) { /* 111110xx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      *car = (((wchar_t)(x & 3)) << 24)
-           | (((wchar_t)(utf8[1] & 63)) << 18)
-           | (((wchar_t)(utf8[2] & 63)) << 12)
-           | (((wchar_t)(utf8[3] & 63)) << 6)
-           | ((wchar_t)(utf8[4] & 63));
+      *car = (((wint_t)(x & 3)) << 24)
+           | (((wint_t)(utf8[1] & 63)) << 18)
+           | (((wint_t)(utf8[2] & 63)) << 12)
+           | (((wint_t)(utf8[3] & 63)) << 6)
+           | ((wint_t)(utf8[4] & 63));
       return 5;
    }
    if (x < 254) { /* 1111110x 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      *car = (((wchar_t)(x & 1)) << 30)
-           | (((wchar_t)(utf8[1] & 63)) << 24)
-           | (((wchar_t)(utf8[2] & 63)) << 18)
-           | (((wchar_t)(utf8[3] & 63)) << 12)
-           | (((wchar_t)(utf8[4] & 63)) << 6)
-           | ((wchar_t)(utf8[5] & 63));
+      *car = (((wint_t)(x & 1)) << 30)
+           | (((wint_t)(utf8[1] & 63)) << 24)
+           | (((wint_t)(utf8[2] & 63)) << 18)
+           | (((wint_t)(utf8[3] & 63)) << 12)
+           | (((wint_t)(utf8[4] & 63)) << 6)
+           | ((wint_t)(utf8[5] & 63));
       return 6;
    }
    return 0;
 }
 /*
 */
-static unsigned char_length(wchar_t car)
+static unsigned char_length(wint_t car)
 {
    if (car <= 0x7F)
       return 1;
@@ -1815,7 +1824,7 @@ static const char *fold(char low[STRBUFFSIZE], const char *p)
 {
    int i;
    for (i = 0 ; p[i] && i < STRBUFFSIZE - 1 ; i++)
-      low[i] = tolower(p[i]);
+      low[i] = towlower(p[i]);
    low[i] = 0;
    return low;
 }
@@ -1838,12 +1847,12 @@ static const char charnames[33][4] = {
  * and return 1
  * If 'name' is not for a known character, returns 0
  */
-static int get_control_code(const char *name, wchar_t *pc)
+static int get_control_code(const char *name, wint_t *pc)
 {
    int i;
    for (i = 0; i <= 32; i++) {
       if (strcmp(name, charnames[i]) == 0) {
-         *pc = (wchar_t)(i == 32 ? 127 : i);
+         *pc = (wint_t)(i == 32 ? 127 : i);
          return 1;
       }
    }
@@ -1853,7 +1862,7 @@ static int get_control_code(const char *name, wchar_t *pc)
 /*
  * Return the name of the character or NULL is unknown
  */
-static int get_control_name(char *buf, size_t size, wchar_t c)
+static int get_control_name(char *buf, size_t size, wint_t c)
 {
    const char *name = charnames[c < 32 ? (int)(c & 31) : 32];
    buf[0] = '#';
@@ -1957,7 +1966,7 @@ static tr7_t make_string(tr7_scheme_t tsc, char *mem, size_t length, int final)
 }
 /*
 */
-tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wchar_t car, size_t ncars)
+tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wint_t car, size_t ncars)
 {
    uint8_t utf8[6];
    unsigned clen = char_to_utf8(car, utf8);
@@ -2042,19 +2051,19 @@ size_t tr7_string_length(tr7_t string)
 }
 /*
 */
-wchar_t tr7_string_ref(tr7_t string, size_t pos)
+wint_t tr7_string_ref(tr7_t string, size_t pos)
 {
-   wchar_t car;
+   wint_t car;
    const uint8_t *str = (uint8_t*)TR7_VALUE_STRING(string);
    size_t length = TR7_LENGTH_STRING(string);
    ssize_t offset = utf8_offset_pos(str, length, pos);
    if (offset >= 0 && utf8_to_char(&str[offset], &car))
       return car;
-   return (wchar_t)WEOF;
+   return (wint_t)WEOF;
 }
 /*
 */
-int tr7_string_set(tr7_scheme_t tsc, tr7_t string, size_t pos, wchar_t car)
+int tr7_string_set(tr7_scheme_t tsc, tr7_t string, size_t pos, wint_t car)
 {
    unsigned nbef, naft, dif;
    uint8_t *cpy, *str = (uint8_t*)TR7_VALUE_STRING(string);
@@ -4243,29 +4252,29 @@ static int load_enter_search_include(tr7_scheme_t tsc, const char *basename, uns
 * Routines for reading
 */
 
-static wchar_t port_read_char(tr7_scheme_t tsc, port_t *pt)
+static wint_t port_read_char(tr7_scheme_t tsc, port_t *pt)
 {
-   wchar_t car;
+   wint_t car;
    if (pt->unread.count)
       car = pt->unread.stack[--pt->unread.count];
    else if (pt->flags & port_file) {
-      car = fgetc(pt->rep.stdio.file);
-      if (car == EOF)
+      car = fgetwc(pt->rep.stdio.file);
+      if (car == WEOF)
          pt->flags |= port_saw_EOF;
    }
-   else if (pt->rep.inmem.curr == pt->rep.inmem.end) {
+   else if (pt->rep.inmem.curr >= pt->rep.inmem.end) {
       pt->flags |= port_saw_EOF;
-      car = EOF;
+      car = WEOF;
    }
    else
-      car = *pt->rep.inmem.curr++;
+      pt->rep.inmem.curr += utf8_to_char((uint8_t*)pt->rep.inmem.curr, &car);
    return car;
 }
 
 /* back character to input buffer */
-static void port_unread_char(tr7_scheme_t tsc, port_t *pt, wchar_t car)
+static void port_unread_char(tr7_scheme_t tsc, port_t *pt, wint_t car)
 {
-   if (car != EOF) {
+   if (car != WEOF) {
       pt->flags &= ~(unsigned)port_saw_EOF;
       pt->unread.stack[pt->unread.count++] = car;
    }
@@ -4284,33 +4293,59 @@ static int port_has_char(tr7_scheme_t tsc, port_t *pt)
 * Routines for writing
 */
 
-static int putchars_port(tr7_scheme_t tsc, port_t *pt, const char *s, int len)
-{
-   if (pt->flags & port_file)
-      return len == (int)fwrite(s, 1, len, pt->rep.stdio.file);
+static int port_write_utf8_length(tr7_scheme_t tsc, port_t *pt, const char *s, unsigned len);
 
-   size_t size = (size_t)(pt->rep.inmem.end - pt->rep.inmem.curr);
-   if (size < (size_t)len) {
-      if (!(pt->flags & port_scratch))
-         return 0;
-      size = (size_t)(len + ((pt->rep.inmem.curr - pt->rep.inmem.start) << 1));
-      if (!port_rep_realloc_scratch_size(tsc, pt, size))
-         return 0;
+static int port_write_chars_length(tr7_scheme_t tsc, port_t *pt, const wint_t *s, unsigned len)
+{
+   uint8_t buffer[UTF8BUFFSIZE];
+   unsigned idx;
+   if (pt->flags & port_file) {
+      for (idx = 0 ; idx < len ; idx++)
+         if (fputwc(s[idx], pt->rep.stdio.file) == WEOF)
+            return 0;
    }
-   memcpy(pt->rep.inmem.curr, s, (size_t)len);
-   pt->rep.inmem.curr += len;
+   else {
+      for (idx = 0 ; idx < len ; idx++)
+         if (!port_write_utf8_length(tsc, pt, (char*)buffer, char_to_utf8(s[idx], buffer)))
+            return 0;
+   }
    return 1;
 }
 
-int putchar_port(tr7_scheme_t tsc, port_t *pt, int c)
+int port_write_char(tr7_scheme_t tsc, port_t *pt, wint_t c)
 {
-   char x = (char)c; /* TODO UNICODE & SINGLE CHAR OPT? */
-   return putchars_port(tsc, pt, &x, 1);
+   return port_write_chars_length(tsc, pt, &c, 1);
 }
 
-int putstr_port(tr7_scheme_t tsc, port_t *pt, const char *s)
+static int port_write_utf8_length(tr7_scheme_t tsc, port_t *pt, const char *s, unsigned len)
 {
-   return putchars_port(tsc, pt, s, strlen(s));
+   if (pt->flags & port_file) {
+      wint_t car;
+      unsigned idx;
+      for (idx = 0 ; idx < len ; ) {
+         idx += utf8_to_char((uint8_t*)&s[idx], &car);
+         if (!port_write_char(tsc, pt, car))
+            return 0;
+      }
+   }
+   else {
+      size_t size = (size_t)(pt->rep.inmem.end - pt->rep.inmem.curr);
+      if (size < (size_t)len) {
+         if (!(pt->flags & port_scratch))
+            return 0;
+         size = (size_t)(len + ((pt->rep.inmem.curr - pt->rep.inmem.start) << 1));
+         if (!port_rep_realloc_scratch_size(tsc, pt, size))
+            return 0;
+      }
+      memcpy(pt->rep.inmem.curr, s, (size_t)len);
+      pt->rep.inmem.curr += len;
+   }
+   return 1;
+}
+
+int port_write_utf8(tr7_scheme_t tsc, port_t *pt, const char *s)
+{
+   return port_write_utf8_length(tsc, pt, s, (unsigned)strlen(s));
 }
 
 /*
@@ -4463,122 +4498,114 @@ static tr7_t mk_sharp_const(tr7_scheme_t tsc, const char *name)
       return (mk_integer(tsc, x));
    }
    else if (*name == '\\') {    /* #\w (character) */
-      int c = 0;
-      if (name[1] == 0)
-         return TR7_NIL;
-      if (name[2] == 0) {
-         c = name[1];
-      }
-      else if (strcmp(name + 1, "space") == 0) {
-         c = ' ';
-      }
-      else if (strcmp(name + 1, "newline") == 0) {
-         c = '\n';
-      }
-      else if (strcmp(name + 1, "return") == 0) {
-         c = '\r';
-      }
-      else if (strcmp(name + 1, "tab") == 0) {
-         c = '\t';
-      }
-      else if (strcmp(name + 1, "alarm") == 0) {
-         c = '\x07';
-      }
-      else if (strcmp(name + 1, "backspace") == 0) {
-         c = '\x08';
-      }
-      else if (strcmp(name + 1, "delete") == 0) {
-         c = '\x7f';
-      }
-      else if (strcmp(name + 1, "escape") == 0) {
-         c = '\x1b';
-      }
-      else if (strcmp(name + 1, "null") == 0) {
-         c = 0;
-      }
-      else if (name[1] == 'x' && name[2] != 0) {
-         if (sscanf(name + 2, "%x", &c) != 1 || c < 0 || c > UCHAR_MAX)
+      wint_t c;
+      name++;
+      if (name[utf8_to_char((uint8_t*)name, &c)]) {
+         if (strcmp(name, "space") == 0)
+            c = ' ';
+         else if (strcmp(name, "newline") == 0)
+            c = '\n';
+         else if (strcmp(name, "return") == 0)
+            c = '\r';
+         else if (strcmp(name, "tab") == 0)
+            c = '\t';
+         else if (strcmp(name, "alarm") == 0)
+            c = '\x07';
+         else if (strcmp(name, "backspace") == 0)
+            c = '\x08';
+         else if (strcmp(name, "delete") == 0)
+            c = '\x7f';
+         else if (strcmp(name, "escape") == 0)
+            c = '\x1b';
+         else if (strcmp(name, "null") == 0)
+            c = 0;
+         else if (name[0] == 'x' && name[1] != 0) {
+            if (sscanf(name + 1, "%x", &c) != 1 || c > UCHAR_MAX)
+               return TR7_NIL;
+         }
+         else if (!get_control_code(name, &c))
             return TR7_NIL;
-      }
-      else if (!get_control_code(name + 1, &c)) {
-         return TR7_NIL;
       }
       return TR7_FROM_CHAR(c);
    }
    return TR7_NIL;
 }
-
 /*
 **************************************************************************
 *
 */
-/* read string like expression (")xxx...xxx" or (|)xxx...xxx| */
-static int read_str_like_exp_port(tr7_scheme_t tsc, port_t *pt, char term)
+static void strbuff_start(tr7_scheme_t tsc)
 {
-   int c, num = 0;
-   char *p = tsc->strbuff;
-   enum { st_ok, st_bsl, st_hex } state = st_ok;
+   tsc->strbufflen = 0;
+}
 
+static int strbuff_stop(tr7_scheme_t tsc)
+{
+   if (tsc->strbufflen == STRBUFFSIZE)
+      return 0;
+   tsc->strbuff[tsc->strbufflen] = 0;
+   return 1;
+}
+
+static int strbuff_add(tr7_scheme_t tsc, wint_t car)
+{
+   unsigned plen = tsc->strbufflen;
+   unsigned nlen = plen + char_to_utf8(car, (uint8_t*)&tsc->strbuff[plen]);
+   if (nlen > STRBUFFSIZE - UTF8BUFFSIZE)
+      return 0;
+   tsc->strbufflen = nlen;
+   return 1;
+}
+
+/* read string like expression (")xxx...xxx" or (|)xxx...xxx| */
+static int read_str_like_exp_port(tr7_scheme_t tsc, port_t *pt, wint_t term)
+{
+   wint_t car;
+   int num;
+
+   strbuff_start(tsc);
    for (;;) {
-      c = port_read_char(tsc, pt);
-      if (c == EOF || p >= &tsc->strbuff[sizeof(tsc->strbuff)]) {
-         return -1;
-      }
-      switch (state) {
-      case st_ok:
-         switch (c) {
-         case '\\':
-            state = st_bsl;
-            break;
+      car = port_read_char(tsc, pt);
+      if (car == WEOF)
+         return 0;
+      if (car == term)
+         return strbuff_stop(tsc);
+      if (car == '\\') {
+         car = port_read_char(tsc, pt);
+         if (car == WEOF)
+            return 0;
+         switch (car) {
          default:
-            if (c == term) {
-               *p = 0;
-               return (int)(p - tsc->strbuff);
-            }
-            *p++ = c;
-            break;
-         }
-         break;
-      case st_bsl:
-         switch (c) {
-         case 'x':
-         case 'X':
-            state = st_hex;
-            num = 0;
             break;
          case 'n':
-            *p++ = '\n';
-            state = st_ok;
+            car = '\n';
             break;
          case 't':
-            *p++ = '\t';
-            state = st_ok;
+            car = '\t';
             break;
          case 'r':
-            *p++ = '\r';
-            state = st_ok;
+            car = '\r';
             break;
-         default:
-            *p++ = c;
-            state = st_ok;
+         case 'x':
+         case 'X':
+            num = 0;
+            do {
+               car = port_read_char(tsc, pt);
+               if (car <= '9' && car >= '0')
+                  num = (num << 4) + car - '0';
+               else if (car <= 'F' && car >= 'A')
+                  num = (num << 4) + car - 'A' + 10;
+               else if (car <= 'f' && car >= 'a')
+                  num = (num << 4) + car - 'a' + 10;
+               else if (car != ';')
+                  return 0;
+            } while(car != ';');
+            car = (wint_t)num;
             break;
          }
-         break;
-      case st_hex:
-         if (c <= '9' && c >= '0')
-            num = (num << 4) + c - '0';
-         else if (c <= 'F' && c >= 'A')
-            num = (num << 4) + c - 'A' + 10;
-         else if (c <= 'f' && c >= 'a')
-            num = (num << 4) + c - 'a' + 10;
-         else if (c != ';')
-            return -1;
-         else {
-            *p++ = (char)num; /* TODO: check */
-            state = st_ok;
-         }
-         break;
       }
+      if (!strbuff_add(tsc, car))
+         return 0;
    }
 }
 
@@ -4589,27 +4616,27 @@ static int read_str_like_exp_port(tr7_scheme_t tsc, port_t *pt, char term)
  */
 static int skip_directive_port(tr7_scheme_t tsc, port_t *pt)
 {
-   int c;
+   wint_t car;
 
    static const char nfc[] = "no-fold-case";
    static const char *directives[] = { nfc, &nfc[3] };
 #define NDIRECTIVES ((int)(sizeof directives / sizeof *directives))
    int idirs[NDIRECTIVES] = { 0, 0 };
    int i, rdirs = NDIRECTIVES;
-   c = port_read_char(tsc, pt);
-   while (rdirs && !isspace(c) && c != '\n' && c != EOF) {
+   car = port_read_char(tsc, pt);
+   while (rdirs && !isspace(car) && car != '\n' && car != WEOF) {
       for (i = 0 ; i < NDIRECTIVES ; i++)
          if (idirs[i] >= 0) {
-            if (c == directives[i][idirs[i]])
+            if (car == (wint_t)directives[i][idirs[i]])
                idirs[i]++;
             else {
                idirs[i] = -1;
                rdirs--;
             }
          }
-      c = port_read_char(tsc, pt);
+      car = port_read_char(tsc, pt);
    }
-   if (rdirs == 1 && (isspace(c) || c == '\n' || c == EOF)) {
+   if (rdirs == 1 && (isspace(car) || car == '\n' || car == WEOF)) {
       for (i = 0 ; i < NDIRECTIVES && idirs[i] < 0 ; i++);
       if (0 == directives[i][idirs[i]]) {
          /* simple choice at the moment: fold-case or not */
@@ -4621,27 +4648,28 @@ static int skip_directive_port(tr7_scheme_t tsc, port_t *pt)
    }
 #undef NDIRECTIVES
 
-   while (c != '\n' && c != EOF)
-      c = port_read_char(tsc, pt);
+   while (car != '\n' && car != WEOF)
+      car = port_read_char(tsc, pt);
 #if SHOW_ERROR_LINE
-   if (c == '\n')
+   if (car == '\n')
       pt->line++;
 #endif
 
-   return c == EOF;
+   return car == WEOF;
 }
 
 static int skip_block_comment_port(tr7_scheme_t tsc, port_t *pt)
 {
-   int c, state = 0, nest = 1;
+   wint_t car;
+   int state = 0, nest = 1;
    for(;;) {
-      c = port_read_char(tsc, pt);
-      switch (c) {
-      case EOF:
+      car = port_read_char(tsc, pt);
+      switch (car) {
+      case WEOF:
          return 1;
       case '|':
          if (state != '#')
-            state = c;
+            state = car;
          else {
             nest++;
             state = 0;
@@ -4649,7 +4677,7 @@ static int skip_block_comment_port(tr7_scheme_t tsc, port_t *pt)
          break;
       case '#':
          if (state != '|')
-            state = c;
+            state = car;
          else {
             if (0 == --nest)
                return 0;
@@ -4658,7 +4686,7 @@ static int skip_block_comment_port(tr7_scheme_t tsc, port_t *pt)
          break;
       default:
 #if SHOW_ERROR_LINE
-         if (c == '\n')
+         if (car == '\n')
             pt->line++;
 #endif
          state = 0;
@@ -4667,11 +4695,11 @@ static int skip_block_comment_port(tr7_scheme_t tsc, port_t *pt)
    }
 }
 
-/* check c is in chars */
-static int is_one_of(char *s, wchar_t c)
+/* check car is in chars */
+static int is_one_of(char *s, wint_t car)
 {
-   if (c == EOF) return 1;
-   while (*s && (wchar_t)*s != c) s++;
+   if (car == WEOF) return 1;
+   while (*s && (wint_t)*s != car) s++;
    return *s != 0;
 }
 
@@ -4697,11 +4725,12 @@ static int is_one_of(char *s, wchar_t c)
 /* get token */
 static int read_token(tr7_scheme_t tsc, port_t *pt)
 {
-   int c, idx;
+   wint_t car;
+   int idx;
    for(;;) {
-      c = port_read_char(tsc, pt);
-      switch (c) {
-      case EOF:
+      car = port_read_char(tsc, pt);
+      switch (car) {
+      case WEOF:
          return TOK_EOF;
       case '\n':
 #if SHOW_ERROR_LINE
@@ -4713,8 +4742,8 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
       case ' ':
          break;
       case ';':
-         while ((c = port_read_char(tsc, pt)) != '\n')
-            if (c == EOF)
+         while ((car = port_read_char(tsc, pt)) != '\n')
+            if (car == WEOF)
                return TOK_EOF;
 #if SHOW_ERROR_LINE
          pt->line++;
@@ -4729,23 +4758,22 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
       case '`':
          return TOK_BQUOTE;
       case ',':
-         if ((c = port_read_char(tsc, pt)) == '@')
+         if ((car = port_read_char(tsc, pt)) == '@')
             return TOK_ATMARK;
-         port_unread_char(tsc, pt, c);
+         port_unread_char(tsc, pt, car);
          return TOK_COMMA;
       case '|':
       case '"':
-         idx = read_str_like_exp_port(tsc, pt, c);
-         if (idx < 0)
+         if (!read_str_like_exp_port(tsc, pt, car))
             return TOK_ERROR;
-         if (c == '"')
-            tsc->value = tr7_make_string_copy_length(tsc, tsc->strbuff, idx);
+         if (car == '"')
+            tsc->value = tr7_make_string_copy_length(tsc, tsc->strbuff, tsc->strbufflen);
          else
             tsc->value = tr7_get_symbol(tsc, tsc->strbuff, 1);
          return TOK_VALUE;
       case '#':
-         c = port_read_char(tsc, pt);
-         switch (c) {
+         car = port_read_char(tsc, pt);
+         switch (car) {
          case '(':
             return TOK_VEC;
          case '|':
@@ -4757,15 +4785,15 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
                return TOK_EOF;
             break;
          case 'u':
-            c = port_read_char(tsc, pt);
-            if (c == '8') {
-               c = port_read_char(tsc, pt);
-               if (c == '(')
+            car = port_read_char(tsc, pt);
+            if (car == '8') {
+               car = port_read_char(tsc, pt);
+               if (car == '(')
                   return TOK_VEC_U8;
-               port_unread_char(tsc, pt, c);
-               c = '8';
+               port_unread_char(tsc, pt, car);
+               car = '8';
             }
-            port_unread_char(tsc, pt, c);
+            port_unread_char(tsc, pt, car);
             port_unread_char(tsc, pt, 'u');
             return TOK_SHARP;
          case 't':
@@ -4775,60 +4803,61 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
          case 'x':
          case 'b':
          case '\\':
-            for (idx = 0 ; !is_one_of(DELIMITERS, c) ; idx++) {
-               if (idx >= (int)sizeof(tsc->strbuff))
+            strbuff_start(tsc);
+            while (car != WEOF && !is_one_of(DELIMITERS, car)) {
+               if (!strbuff_add(tsc, car))
                   return TOK_ERROR;
-               tsc->strbuff[idx] = c;
-               c = port_read_char(tsc, pt);
+               car = port_read_char(tsc, pt);
             }
-            if (tsc->strbuff[0] == '\\' && idx == 1)
-               tsc->strbuff[idx++] = c;
-            else
-               port_unread_char(tsc, pt, c);
-            tsc->strbuff[idx] = 0;
+            if (tsc->strbuff[0] != '\\' || tsc->strbufflen != 1)
+               port_unread_char(tsc, pt, car);
+            else if (car == WEOF || !strbuff_add(tsc, car))
+               return TOK_ERROR;
+            if (!strbuff_stop(tsc))
+               return TOK_ERROR;
             tsc->value = mk_sharp_const(tsc, tsc->strbuff);
             return TR7_IS_NIL(tsc->value) ? TOK_ERROR : TOK_VALUE;
          default:
-            if (c < '0' || c > '9') {
-               port_unread_char(tsc, pt, c);
+            if (car < '0' || car > '9') {
+               port_unread_char(tsc, pt, car);
                return TOK_SHARP;
             }
-            idx = (int)(c - '0');
+            idx = (int)(car - '0');
             for(;;) {
-               c = port_read_char(tsc, pt);
-               if (c >= '0' && c <= '9')
-                  idx = 10 * idx + (int)(c - '0');
-               else if (c != '=' && c != '#')
+               car = port_read_char(tsc, pt);
+               if (car >= '0' && car <= '9')
+                  idx = 10 * idx + (int)(car - '0');
+               else if (car != '=' && car != '#')
                   return TOK_ERROR;
-               else if (c == '=' || c == '#') {
+               else if (car == '=' || car == '#') {
                   tsc->value = TR7_FROM_INT(idx);
-                  return c == '=' ? TOK_DATSET : TOK_DATREF;
+                  return car == '=' ? TOK_DATSET : TOK_DATREF;
                }
             }
          }
          break;
       case '.':
-         c = port_read_char(tsc, pt);
-         if (is_one_of(" \n\t", c))
+         car = port_read_char(tsc, pt);
+         if (is_one_of(" \n\t", car))
             return TOK_DOT;
-         port_unread_char(tsc, pt, c);
-         c = '.';
+         port_unread_char(tsc, pt, car);
+         car = '.';
          /*@fallthrough@*/
       default:
-         for (idx = 0 ; !is_one_of(DELIMITERS, c) ; idx++) {
-            if (idx >= (int)sizeof(tsc->strbuff))
+         strbuff_start(tsc);
+         while (car != WEOF && !is_one_of(DELIMITERS, car)) {
+            if (!strbuff_add(tsc, car))
                return TOK_ERROR;
-            tsc->strbuff[idx] = c;
-            c = port_read_char(tsc, pt);
+            car = port_read_char(tsc, pt);
          }
-         port_unread_char(tsc, pt, c);
-         tsc->strbuff[idx] = 0;
+         port_unread_char(tsc, pt, car);
+         if (!strbuff_stop(tsc))
+            return TOK_ERROR;
          tsc->value = mk_atom(tsc, tsc->strbuff);
          return TOK_VALUE;
       }
    }
 }
-
 /*
 **************************************************************************
 * Basic number formatting to be improved if needed (avoid copy, big nums)
@@ -5063,7 +5092,7 @@ static void print_esc_string(tr7_scheme_t tsc, port_t *pt, const char *p, int le
    unsigned char c;
 
    buf[0] = '\\';
-   putchar_port(tsc, pt, (char)delim);
+   port_write_char(tsc, pt, (char)delim);
    while (len) {
       n = i = 0;
       while(i < len && n == 0) {
@@ -5104,18 +5133,18 @@ static void print_esc_string(tr7_scheme_t tsc, port_t *pt, const char *p, int le
          }
       }
       if (i)
-         putchars_port(tsc, pt, p, i);
+         port_write_utf8_length(tsc, pt, p, i);
       if (n) {
-         putchars_port(tsc, pt, buf, n);
+         port_write_utf8_length(tsc, pt, buf, n);
          i++;
       }
       p += i;
       len -= i;
    }
-   putchar_port(tsc, pt, (char)delim);
+   port_write_char(tsc, pt, (char)delim);
 }
 
-static void print_character(tr7_scheme_t tsc, port_t *pt, int pflags, wchar_t car)
+static void print_character(tr7_scheme_t tsc, port_t *pt, int pflags, wint_t car)
 {
    char buf[10];
    const char *str;
@@ -5174,7 +5203,7 @@ static void print_character(tr7_scheme_t tsc, port_t *pt, int pflags, wchar_t ca
          break;
       }
    }
-   putchars_port(tsc, pt, str, lenstr);
+   port_write_utf8_length(tsc, pt, str, lenstr);
 }
 
 static void print_int(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_int_t num)
@@ -5183,7 +5212,7 @@ static void print_int(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_int_t num)
    int lenstr;
 
    lenstr = format_int(tsc, buf, sizeof buf, pflags, num);
-   putchars_port(tsc, pt, buf, lenstr);
+   port_write_utf8_length(tsc, pt, buf, lenstr);
 }
 
 static void print_double(tr7_scheme_t tsc, port_t *pt, int pflags, double num)
@@ -5192,7 +5221,7 @@ static void print_double(tr7_scheme_t tsc, port_t *pt, int pflags, double num)
    int lenstr;
 
    lenstr = format_double(tsc, buf, sizeof buf, pflags, num);
-   putchars_port(tsc, pt, buf, lenstr);
+   port_write_utf8_length(tsc, pt, buf, lenstr);
 }
 
 static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
@@ -5200,13 +5229,13 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 static void print_vector(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_vector_t vector, tr7_t anchors)
 {
    tr7_uint_t idx, cnt = TR7_HEAD_UVALUE(vector->head); /* TODO: MACRO */
-   putchars_port(tsc, pt, "#(", 2);
+   port_write_utf8_length(tsc, pt, "#(", 2);
    for(idx = 0 ; idx < cnt ; idx++) {
       if (idx)
-         putchars_port(tsc, pt, " ", 1);
+         port_write_utf8_length(tsc, pt, " ", 1);
       print_item(tsc, pt, pflags, vector->items[idx], anchors);
    }
-   putchars_port(tsc, pt, ")", 1);
+   port_write_utf8_length(tsc, pt, ")", 1);
 }
 
 static void print_bytevector(tr7_scheme_t tsc, port_t *pt, tr7_buffer_t bytevector)
@@ -5214,7 +5243,7 @@ static void print_bytevector(tr7_scheme_t tsc, port_t *pt, tr7_buffer_t bytevect
    int off = 1, val, cnt;
    char buf[4], *ptr = bytevector->value;
    char *end = ptr + TR7_BUFFER_LENGTH(bytevector);
-   putchars_port(tsc, pt, "#u8(", 4);
+   port_write_utf8_length(tsc, pt, "#u8(", 4);
    buf[0] = ' ';
    for(; ptr != end; off = 0) {
       val = (int)(unsigned char)*ptr++;
@@ -5233,9 +5262,9 @@ static void print_bytevector(tr7_scheme_t tsc, port_t *pt, tr7_buffer_t bytevect
          buf[1] = (char)('0' + val);
          cnt = 2;
       }
-      putchars_port(tsc, pt, &buf[off], cnt - off);
+      port_write_utf8_length(tsc, pt, &buf[off], cnt - off);
    }
-   putchars_port(tsc, pt, ")", 1);
+   port_write_utf8_length(tsc, pt, ")", 1);
 }
 
 static int print_anchor(tr7_scheme_t tsc, port_t *pt, tr7_t item, tr7_t anchors)
@@ -5253,7 +5282,7 @@ static int print_anchor(tr7_scheme_t tsc, port_t *pt, tr7_t item, tr7_t anchors)
             TR7_CDAR(anchors) = TR7_FROM_INT(idx);
             buf[len + 1] = '=';
          }
-         putchars_port(tsc, pt, buf, len + 2);
+         port_write_utf8_length(tsc, pt, buf, len + 2);
          return num;
       }
       anchors = TR7_CDR(anchors);
@@ -5269,7 +5298,7 @@ static void print_pair(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_pair_t head
 
 #define PRINT_ABBREV(sym, bref, len) \
    if (TR7EQ(car, SYMBOL(sym)) && TR7_IS_PAIR(cdr) && TR7_IS_NIL(TR7_CDR(cdr))) { \
-      putchars_port(tsc, pt, bref, len); \
+      port_write_utf8_length(tsc, pt, bref, len); \
       return print_item(tsc, pt, pflags, TR7_CAR(cdr), anchors); \
    }
    PRINT_ABBREV(QUOTE, "'", 1)
@@ -5278,19 +5307,19 @@ static void print_pair(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_pair_t head
    PRINT_ABBREV(UNQUOTE_SPLICING, ",@", 2)
 #undef PRINT_ABBREV
 
-   putchars_port(tsc, pt, "(", 1);
+   port_write_utf8_length(tsc, pt, "(", 1);
    print_item(tsc, pt, pflags, car, anchors);
    while (TR7_IS_PAIR(cdr) && !tr7_assq_pair(cdr, anchors)) {
       car = TR7_CAR(cdr);
       cdr = TR7_CDR(cdr);
-      putchars_port(tsc, pt, " ", 1);
+      port_write_utf8_length(tsc, pt, " ", 1);
       print_item(tsc, pt, pflags, car, anchors);
    }
    if (!TR7_IS_NIL(cdr)) {
-      putchars_port(tsc, pt, " . ", 3);
+      port_write_utf8_length(tsc, pt, " . ", 3);
       print_item(tsc, pt, pflags, cdr, anchors);
    }
-   putchars_port(tsc, pt, ")", 1);
+   port_write_utf8_length(tsc, pt, ")", 1);
 }
 
 static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors)
@@ -5328,20 +5357,20 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
       /* operator */
       case TR7_TAG_VSP(TR7_VSP_OPCODE):
-         putstr_port(tsc, pt, "#<");
+         port_write_utf8(tsc, pt, "#<");
          if (TR7_IS_OPER(item)) {
             /* operator */
-            putstr_port(tsc, pt, opername(item));
-            putstr_port(tsc, pt, " PROCEDURE ");
+            port_write_utf8(tsc, pt, opername(item));
+            port_write_utf8(tsc, pt, " PROCEDURE ");
             print_int(tsc, pt, 10, TR7_TO_OPER(item));
          }
          else {
             /* syntax */
-            putstr_port(tsc, pt, syntaxname(item));
-            putstr_port(tsc, pt, " SYNTAX ");
+            port_write_utf8(tsc, pt, syntaxname(item));
+            port_write_utf8(tsc, pt, " SYNTAX ");
             print_int(tsc, pt, 10, TR7_TO_SYNTAX(item));
          }
-         putstr_port(tsc, pt, ">");
+         port_write_utf8(tsc, pt, ">");
          return;
 
       /* character */
@@ -5374,7 +5403,7 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          if (pflags)
             print_esc_string(tsc, pt, str, lenstr, '"');
          else
-            putchars_port(tsc, pt, str, lenstr);
+            port_write_utf8_length(tsc, pt, str, lenstr);
          return;
 
       /* symbols */
@@ -5384,7 +5413,7 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          if (!is_simple_symbol(str))
             print_esc_string(tsc, pt, str, lenstr, '|');
          else
-            putchars_port(tsc, pt, str, lenstr);
+            port_write_utf8_length(tsc, pt, str, lenstr);
          return;
 
       /* bytevector */
@@ -5397,9 +5426,9 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
 
       case TR7_HEAD_KIND_FOREIGN:
-         putstr_port(tsc, pt, "#<FOREIGN PROCEDURE ");
+         port_write_utf8(tsc, pt, "#<FOREIGN PROCEDURE ");
          print_int(tsc, pt, 16, (intptr_t)((tr7_ff_t)cell)->func.cls0);
-         putstr_port(tsc, pt, ">");
+         port_write_utf8(tsc, pt, ">");
          return;
 
       case TR7_HEAD_KIND_CONTINUATION:
@@ -5418,9 +5447,9 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
       case TR7_HEAD_KIND_LAMBDA:
 #if DUMP_LAMBDAS
-         putstr_port(tsc, pt, "#<LAMBDA ");
+         port_write_utf8(tsc, pt, "#<LAMBDA ");
          print_item(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr, anchors);
-         putstr_port(tsc, pt, ">");
+         port_write_utf8(tsc, pt, ">");
          return;
 #else
          str = "#<LAMBDA>";
@@ -5449,9 +5478,9 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
 
       case TR7_HEAD_KIND_TRANSFORM:
-         putstr_port(tsc, pt, "#<TRANSFORM ");
-         putstr_port(tsc, pt, transform_name(item));
-         putstr_port(tsc, pt, ">");
+         port_write_utf8(tsc, pt, "#<TRANSFORM ");
+         port_write_utf8(tsc, pt, transform_name(item));
+         port_write_utf8(tsc, pt, ">");
          return;
 
       case TR7_HEAD_KIND_DYNAWIND:
@@ -5462,9 +5491,9 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
 
       case TR7_HEAD_KIND_RECORD:
-         putstr_port(tsc, pt, "#<RECORD ");
-         putstr_port(tsc, pt, record_typename(tsc, item));
-         putstr_port(tsc, pt, ">");
+         port_write_utf8(tsc, pt, "#<RECORD ");
+         port_write_utf8(tsc, pt, record_typename(tsc, item));
+         port_write_utf8(tsc, pt, ">");
          return;
 
       case TR7_HEAD_KIND_VECTOR:
@@ -5482,7 +5511,7 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
    default:
       break;
    }
-   putstr_port(tsc, pt, str);
+   port_write_utf8(tsc, pt, str);
 }
 
 #define PRTFLG_ESCAPE   1
@@ -5505,7 +5534,7 @@ static void do_print(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t obj)
 int out_str(tr7_scheme_t tsc, const char *s)
 {
    port_t *pt = TR7__PORT__PORT(get_stdport(tsc,IDX_STDOUT));
-   return putstr_port(tsc, pt, s);
+   return port_write_utf8(tsc, pt, s);
 }
 
 static void out_item(tr7_scheme_t tsc, tr7_t item)
@@ -5517,7 +5546,7 @@ static void out_item(tr7_scheme_t tsc, tr7_t item)
 static void log_str(tr7_scheme_t tsc, const char *string)
 {
    port_t *pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDERR));
-   putstr_port(tsc, pt, string);
+   port_write_utf8(tsc, pt, string);
 }
 
 static void log_item(tr7_scheme_t tsc, tr7_t item)
@@ -9244,7 +9273,7 @@ static int op_is_char(tr7_scheme_t tsc, enum operation_code op)
    return s_retbool(tsc, TR7_IS_CHAR(TR7_CAR(tsc->args)));
 }
 
-static int do_char_cmp_fun(tr7_scheme_t tsc, int cmpmsk, int (*cmpfun)(int,int))
+static int do_char_cmp_fun(tr7_scheme_t tsc, int cmpmsk, int (*cmpfun)(wint_t,wint_t))
 {
    tr7_t x = tsc->args;
    int oc, c = (int)TR7_TO_CHAR(TR7_CAR(x));
@@ -9377,7 +9406,7 @@ static int op_char_is_lower(tr7_scheme_t tsc, enum operation_code op)
 static int op_char_upcase(tr7_scheme_t tsc, enum operation_code op)
 {
    int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-   c = toupper(c);
+   c = towupper(c);
    return s_return_single(tsc, TR7_FROM_CHAR(c));
 }
 
@@ -9385,7 +9414,7 @@ static int op_char_upcase(tr7_scheme_t tsc, enum operation_code op)
 static int op_char_downcase(tr7_scheme_t tsc, enum operation_code op)
 {
    int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-   c = tolower(c);
+   c = towlower(c);
    return s_return_single(tsc, TR7_FROM_CHAR(c));
 }
 
@@ -9410,7 +9439,7 @@ static int op_is_string(tr7_scheme_t tsc, enum operation_code op)
 static int op_make_string(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_uint_t len = (tr7_uint_t)ivalue(TR7_CAR(tsc->args));
-   wchar_t car = ' ';
+   wint_t car = ' ';
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       car = TR7_TO_CHAR(TR7_CADR(tsc->args));
    return s_return_single(tsc, tr7_make_string_fill(tsc, car, len));
@@ -9459,8 +9488,8 @@ static int op_string_length(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'string-ref' */
 static int op_string_ref(tr7_scheme_t tsc, enum operation_code op)
 {
-   wchar_t car = tr7_string_ref(TR7_CAR(tsc->args), (size_t)ivalue(TR7_CADR(tsc->args)));
-   if (car == (wchar_t)WEOF)
+   wint_t car = tr7_string_ref(TR7_CAR(tsc->args), (size_t)ivalue(TR7_CADR(tsc->args)));
+   if (car == (wint_t)WEOF)
       return Error_1(tsc, "string-ref: out of bounds:", TR7_CADR(tsc->args));
    return s_return_single(tsc, TR7_FROM_CHAR(car));
 }
@@ -9470,7 +9499,7 @@ static int op_string_set(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t string = TR7_CAR(tsc->args);
    size_t index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
-   wchar_t car = TR7_TO_CHAR(TR7_CADDR(tsc->args));
+   wint_t car = TR7_TO_CHAR(TR7_CADDR(tsc->args));
    if (tr7_is_immutable(string))
       return Error_1(tsc, "string-set!: unable to alter immutable string:", TR7_CAR(tsc->args));
    if (!tr7_string_set(tsc, string, index, car))
@@ -9485,8 +9514,8 @@ static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
    tr7_int_t car;
    tr7_uint_t len, len2, index, index2, pos;
    int c, cmp;
-   int (*cmpfun)(int,int);
-   int (*cvtfun)(int);
+   int (*cmpfun)(wint_t,wint_t);
+   wint_t (*cvtfun)(wint_t);
 
    switch (op) {
 
@@ -9671,12 +9700,12 @@ cmpci:
       goto cmpci;
 
    case OP_STRUP:              /* string-upcase */
-      cvtfun = toupper;
+      cvtfun = towupper;
       goto chgcase;
 
    case OP_STRDOWN:            /* string-downcase */
    case OP_STRFOLD:            /* string-foldcase */
-      cvtfun = tolower;
+      cvtfun = towlower;
 chgcase:
       x = tsc->args;
       str = TR7_VALUE_STRING(TR7_CAR(x));
@@ -10612,8 +10641,8 @@ static port_t *get_optional_outport(tr7_scheme_t tsc, tr7_t args)
 static int op_read_char(tr7_scheme_t tsc, enum operation_code op)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
-   wchar_t car = port_read_char(tsc, pt);
-   if (car == EOF)
+   wint_t car = port_read_char(tsc, pt);
+   if (car == WEOF)
       return s_return_single(tsc, TR7_EOF);
    return s_return_single(tsc, TR7_FROM_CHAR(car));
 }
@@ -10622,8 +10651,8 @@ static int op_read_char(tr7_scheme_t tsc, enum operation_code op)
 static int op_peek_char(tr7_scheme_t tsc, enum operation_code op)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
-   wchar_t car = port_read_char(tsc, pt);
-   if (car == EOF)
+   wint_t car = port_read_char(tsc, pt);
+   if (car == WEOF)
       return s_return_single(tsc, TR7_EOF);
    port_unread_char(tsc, pt, car);
    return s_return_single(tsc, TR7_FROM_CHAR(car));
@@ -10718,7 +10747,7 @@ static int opexe_output(tr7_scheme_t tsc, enum operation_code op)
    case OP_NEWLINE:            /* newline */
       x = tsc->args;
       y = TR7_IS_PAIR(x) ? TR7_CAR(x) : get_stdport(tsc,IDX_STDOUT);
-      putstr_port(tsc, TR7__PORT__PORT(y), "\n");
+      port_write_utf8(tsc, TR7__PORT__PORT(y), "\n");
       return s_return_true(tsc);
 
    default:

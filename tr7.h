@@ -32,7 +32,7 @@ typedef union  tr7_cell *tr7_cell_t;
 typedef double          *tr7_double_t;
 typedef intptr_t         tr7_int_t;
 typedef uintptr_t        tr7_uint_t;
-typedef wchar_t          tr7_char_t;
+typedef wint_t          tr7_char_t;
 /*
 *****************************************************************************
 * Defining tr7_t
@@ -1243,7 +1243,7 @@ extern tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const uint8_t *bytes, si
 extern tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, uint8_t byte, size_t len);
 extern tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len);
 
-extern tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wchar_t car, size_t ncars);
+extern tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wint_t car, size_t ncars);
 extern tr7_t tr7_make_string_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
 extern tr7_t tr7_make_string_copy(tr7_scheme_t tsc, const char *sutf8);
 extern tr7_t tr7_make_string_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
@@ -1253,7 +1253,7 @@ extern int tr7_is_string(tr7_t item);
 extern const char *tr7_string_buffer(tr7_t string);
 extern size_t tr7_string_size(tr7_t string);
 extern size_t tr7_string_length(tr7_t string);
-extern wchar_t tr7_string_ref(tr7_t string, size_t pos);
+extern wint_t tr7_string_ref(tr7_t string, size_t pos);
 
 extern tr7_t tr7_make_symbol_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
 extern tr7_t tr7_make_symbol_copy(tr7_scheme_t tsc, const char *sutf8);
