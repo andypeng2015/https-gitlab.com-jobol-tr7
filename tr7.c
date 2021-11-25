@@ -4280,11 +4280,46 @@ static void port_unread_char(tr7_scheme_t tsc, port_t *pt, wint_t car)
    }
 }
 
-/* back character to input buffer */
+/* check if a char is ready */
 static int port_has_char(tr7_scheme_t tsc, port_t *pt)
 {
    /* TODO improve */
    return pt->unread.count || (pt->flags & (port_saw_EOF | port_string));
+}
+
+static int port_read_byte(tr7_scheme_t tsc, port_t *pt)
+{
+   int byte;
+   if (pt->unread.count)
+      byte = (int)pt->unread.stack[--pt->unread.count];
+   else if (pt->flags & port_file) {
+      byte = fgetc(pt->rep.stdio.file);
+      if (byte == EOF)
+         pt->flags |= port_saw_EOF;
+   }
+   else if (pt->rep.inmem.curr >= pt->rep.inmem.end) {
+      pt->flags |= port_saw_EOF;
+      byte = EOF;
+   }
+   else
+      byte = (int)(unsigned char)*pt->rep.inmem.curr++;
+   return byte;
+}
+
+/* back character to input buffer */
+static void port_unread_byte(tr7_scheme_t tsc, port_t *pt, int byte)
+{
+   if (byte != EOF) {
+      pt->flags &= ~(unsigned)port_saw_EOF;
+      pt->unread.stack[pt->unread.count++] = (wint_t)byte;
+   }
+}
+
+/*  */
+static int port_has_byte(tr7_scheme_t tsc, port_t *pt)
+{
+   /* TODO improve */
+   return pt->unread.count || (pt->flags & (port_saw_EOF | port_bytevector));
 }
 
 /*
@@ -4346,6 +4381,27 @@ static int port_write_utf8_length(tr7_scheme_t tsc, port_t *pt, const char *s, u
 int port_write_utf8(tr7_scheme_t tsc, port_t *pt, const char *s)
 {
    return port_write_utf8_length(tsc, pt, s, (unsigned)strlen(s));
+}
+
+static int port_write_bytes(tr7_scheme_t tsc, port_t *pt, const char *bytes, unsigned len)
+{
+   if (pt->flags & port_file) {
+      if (fwrite(bytes, 1, len, pt->rep.stdio.file) != len)
+            return 0;
+   }
+   else {
+      size_t size = (size_t)(pt->rep.inmem.end - pt->rep.inmem.curr);
+      if (size < (size_t)len) {
+         if (!(pt->flags & port_scratch))
+            return 0;
+         size = (size_t)(len + ((pt->rep.inmem.curr - pt->rep.inmem.start) << 1));
+         if (!port_rep_realloc_scratch_size(tsc, pt, size))
+            return 0;
+      }
+      memcpy(pt->rep.inmem.curr, bytes, len);
+      pt->rep.inmem.curr += len;
+   }
+   return 1;
 }
 
 /*
@@ -10621,7 +10677,7 @@ static int op_open_binary_output_file(tr7_scheme_t tsc, enum operation_code op)
 
 static port_t *get_optional_port(tr7_scheme_t tsc, tr7_t args, int index)
 {
-   tr7_t port = TR7_IS_PAIR(tsc->args) ? TR7_CAR(tsc->args) : get_stdport(tsc, index);
+   tr7_t port = TR7_IS_PAIR(args) ? TR7_CAR(args) : get_stdport(tsc, index);
    return TR7__PORT__PORT(port);
 }
 
@@ -10676,6 +10732,35 @@ static int op_is_char_ready(tr7_scheme_t tsc, enum operation_code op)
    return s_retbool(tsc, ready);
 }
 
+/* implementation of 'read-u8' */
+static int op_read_u8(tr7_scheme_t tsc, enum operation_code op)
+{
+   port_t *pt = get_optional_inport(tsc, tsc->args);
+   int byte = port_read_byte(tsc, pt);
+   if (byte == EOF)
+      return s_return_single(tsc, TR7_EOF);
+   return s_return_single(tsc, TR7_FROM_INT(byte));
+}
+
+/* implementation of 'peek-u8' */
+static int op_peek_u8(tr7_scheme_t tsc, enum operation_code op)
+{
+   port_t *pt = get_optional_inport(tsc, tsc->args);
+   int byte = port_read_byte(tsc, pt);
+   if (byte == EOF)
+      return s_return_single(tsc, TR7_EOF);
+   port_unread_byte(tsc, pt, byte);
+   return s_return_single(tsc, TR7_FROM_INT(byte));
+}
+
+/* implementation of 'u8-ready?' */
+static int op_is_u8_ready(tr7_scheme_t tsc, enum operation_code op)
+{
+   port_t *pt = get_optional_inport(tsc, tsc->args);
+   int ready = port_has_byte(tsc, pt);
+   return s_retbool(tsc, ready);
+}
+
 static int opexe_input(tr7_scheme_t tsc, enum operation_code op)
 {
    if (tsc->loadflags >= LOADF_NESTING) {
@@ -10699,36 +10784,37 @@ static int opexe_input(tr7_scheme_t tsc, enum operation_code op)
 
 static int do_write(tr7_scheme_t tsc, int pflags)
 {
-   tr7_t x, obj, port;
-
-   x = tsc->args;
-   obj = TR7_CAR(x);
-   x = TR7_CDR(x);
-   port = TR7_IS_PAIR(x) ? TR7_CAR(x) : get_stdport(tsc, IDX_STDOUT);
-   do_print(tsc, TR7__PORT__PORT(port), pflags, obj);
+   tr7_t obj = TR7_CAR(tsc->args);
+   port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
+   do_print(tsc, pt, pflags, obj);
    return s_return_void(tsc);
 }
 
+/* implementation of 'write' */
 static int op_write(tr7_scheme_t tsc, enum operation_code op)
 {
    return do_write(tsc, PRTFLG_LOOPS | PRTFLG_ESCAPE);
 }
 
+/* implementation of 'write-simple' */
 static int op_write_simple(tr7_scheme_t tsc, enum operation_code op)
 {
    return do_write(tsc, PRTFLG_ESCAPE);
 }
 
+/* implementation of 'write-shared' */
 static int op_write_shared(tr7_scheme_t tsc, enum operation_code op)
 {
    return do_write(tsc, PRTFLG_SHAREDS | PRTFLG_ESCAPE);
 }
 
+/* implementation of 'display' */
 static int op_display(tr7_scheme_t tsc, enum operation_code op)
 {
    return do_write(tsc, PRTFLG_LOOPS);
 }
 
+/* implementation of 'write-char' */
 static int op_write_char(tr7_scheme_t tsc, enum operation_code op)
 {
    wint_t car = TR7_TO_CHAR(TR7_CAR(tsc->args));
@@ -10737,10 +10823,20 @@ static int op_write_char(tr7_scheme_t tsc, enum operation_code op)
    return s_return_void(tsc);
 }
 
+/* implementation of 'newline' */
 static int op_write_newline(tr7_scheme_t tsc, enum operation_code op)
 {
    port_t *pt = get_optional_outport(tsc, tsc->args);
    port_write_char(tsc, pt, '\n');
+   return s_return_void(tsc);
+}
+
+/* implementation of 'write-u8' */
+static int op_write_u8(tr7_scheme_t tsc, enum operation_code op)
+{
+   char byte = (char)TR7_TO_INT(TR7_CAR(tsc->args));
+   port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
+   port_write_bytes(tsc, pt, &byte, 1);
    return s_return_void(tsc);
 }
 
@@ -12783,9 +12879,9 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_eof_object, "eof-object", 0, 0, 0, EOFOBJ)
    _PROC___(op_is_char_ready, "char-ready?", 0, 1, TST_INPORT, CHAR_READY)
 /*   _PROC___(opexe_input, "read-string", 1, 2, TST_NATURAL TST_INPORT, READ_STRING) */
-/*   _PROC___(opexe_input, "read-u8", 0, 1, TST_INPORT, READ_BYTE) */
-/*   _PROC___(opexe_input, "peek-u8", 0, 1, TST_INPORT, PEEK_BYTE) */
-/*   _PROC___(opexe_input, "u8-ready?", 0, 1, TST_INPORT, BYTE_READY) */
+   _PROC___(op_read_u8, "read-u8", 0, 1, TST_INPORT, READ_BYTE)
+   _PROC___(op_peek_u8, "peek-u8", 0, 1, TST_INPORT, PEEK_BYTE)
+   _PROC___(op_is_u8_ready, "u8-ready?", 0, 1, TST_INPORT, BYTE_READY)
 /*   _PROC___(opexe_input, "read-bytevector", 1, 2, TST_NATURAL TST_INPORT, READ_BYTEVEC) */
 /*   _PROC___(opexe_input, "read-bytevector!", 1, 4, TST_BYTEVEC TST_INPORT TST_NATURAL, READ_BYTEVEC_SET) */
 
@@ -12796,7 +12892,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_write_char, "write-char", 1, 2, TST_CHAR TST_OUTPORT, WRITE_CHAR)
    _PROC___(op_write_newline, "newline", 0, 1, TST_OUTPORT, NEWLINE)
 /*   _PROC___(opexe_output, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, WRITE_STRING) */
-/*   _PROC___(opexe_output, "write-u8", 1, 2, TST_NATURAL TST_OUTPORT, WRITE_U8) */
+   _PROC___(op_write_u8, "write-u8", 1, 2, TST_NATURAL TST_OUTPORT, WRITE_U8)
 /*   _PROC___(opexe_output, "write-bytevector", 1, 4, TST_BYTEVEC TST_OUTPORT TST_NATURAL, WRITE_BYTEVEC) */
 /*   _PROC___(opexe_output, "flush-output-port", 0, 1, TST_OUTPORT, FLUSH_OUTPORT) */
 
