@@ -5144,64 +5144,58 @@ static void print_esc_string(tr7_scheme_t tsc, port_t *pt, const char *p, int le
    port_write_char(tsc, pt, (char)delim);
 }
 
-static void print_character(tr7_scheme_t tsc, port_t *pt, int pflags, wint_t car)
+static void write_character(tr7_scheme_t tsc, port_t *pt, wint_t car)
 {
-   char buf[10];
+   char buf[UTF8BUFFSIZE + 2];
    const char *str;
    int lenstr;
-   if (!pflags) {
+   switch (car) {
+   case ' ':
+      str = "#\\space";
+      lenstr = 7;
+      break;
+   case '\n':
+      str = "#\\newline";
+      lenstr = 9;
+      break;
+   case '\r':
+      str = "#\\return";
+      lenstr = 8;
+      break;
+   case '\t':
+      str = "#\\tab";
+      lenstr = 5;
+      break;
+   case '\x07':
+      str = "#\\alarm";
+      lenstr = 7;
+      break;
+   case '\x08':
+      str = "#\\backspace";
+      lenstr = 11;
+      break;
+   case '\x7f':
+      str = "#\\delete";
+      lenstr = 8;
+      break;
+   case '\x1b':
+      str = "#\\escape";
+      lenstr = 8;
+      break;
+   case 0:
+      str = "#\\null";
+      lenstr = 6;
+      break;
+   default:
       str = buf;
-      lenstr = char_to_utf8(car, (uint8_t*)buf);
-   }
-   else {
-      switch (car) {
-      case ' ':
-         str = "#\\space";
-         lenstr = 7;
-         break;
-      case '\n':
-         str = "#\\newline";
-         lenstr = 9;
-         break;
-      case '\r':
-         str = "#\\return";
-         lenstr = 8;
-         break;
-      case '\t':
-         str = "#\\tab";
-         lenstr = 5;
-         break;
-      case '\x07':
-         str = "#\\alarm";
-         lenstr = 7;
-         break;
-      case '\x08':
-         str = "#\\backspace";
-         lenstr = 11;
-         break;
-      case '\x7f':
-         str = "#\\delete";
-         lenstr = 8;
-         break;
-      case '\x1b':
-         str = "#\\escape";
-         lenstr = 8;
-         break;
-      case 0:
-         str = "#\\null";
-         lenstr = 6;
-         break;
-      default:
-         str = buf;
-         if (is_control_code(car))
-            lenstr = get_control_name(buf, sizeof buf, car);
-         else {
-            buf[0] = '#';
-            buf[1] = '\\';
-            lenstr = 2 + char_to_utf8(car, (uint8_t*)&buf[2]);
-         }
-         break;
+      if (is_control_code(car))
+         lenstr = get_control_name(buf, sizeof buf, car);
+      else {
+         buf[0] = '#';
+         buf[1] = '\\';
+         lenstr = 2 + char_to_utf8(car, (uint8_t*)&buf[2]);
       }
+      break;
    }
    port_write_utf8_length(tsc, pt, str, lenstr);
 }
@@ -5375,7 +5369,11 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
       /* character */
       case TR7_TAG_VSP(TR7_VSP_CHARACTER):
-         return print_character(tsc, pt, pflags, TR7_TO_CHAR(item));
+         if (pflags)
+            write_character(tsc, pt, TR7_TO_CHAR(item));
+         else
+            port_write_char(tsc, pt, TR7_TO_CHAR(item));
+         return;
 
       default:
          break;
