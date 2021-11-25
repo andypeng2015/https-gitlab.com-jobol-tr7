@@ -247,7 +247,6 @@ tr7> (let ((param0 (make-parameter 10)) (param1 (make-parameter 10)) (param2 (ma
 (151 151 151)
 (10010111 227 97)
 (151 151 151)
-#t
 tr7> (guard (condition ((assq 'a condition) => cdr) ((assq 'b condition))) (raise (list (cons 'a 42))))
 42
 tr7> (eqv? (delay 1) 1)
@@ -1288,7 +1287,6 @@ tr7> (let ((rec '#1=("a" b c . #1#)) (sha '(("a" b) (5 3) (5 3) ("a" b) (("a" b)
 (("a" b) (5 3) (5 3) ("a" b) (("a" b) (5 3)))
 #1=(a b c . #1#)
 ((a b) (5 3) (5 3) (a b) ((a b) (5 3)))
-#t
 tr7> (file-exists? "invalidfile")
 #f
 tr7> (with-output-to-file "invalidfile" (lambda () (write "hello world") (display #\newline)))

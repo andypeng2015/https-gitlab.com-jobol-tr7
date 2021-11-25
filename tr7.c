@@ -10731,30 +10731,19 @@ static int op_display(tr7_scheme_t tsc, enum operation_code op)
    return do_write(tsc, PRTFLG_LOOPS);
 }
 
-static int opexe_output(tr7_scheme_t tsc, enum operation_code op)
+static int op_write_char(tr7_scheme_t tsc, enum operation_code op)
 {
-   tr7_t x, y, z;
+   wint_t car = TR7_TO_CHAR(TR7_CAR(tsc->args));
+   port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
+   port_write_char(tsc, pt, car);
+   return s_return_void(tsc);
+}
 
-   switch (op) {
-
-   case OP_WRITE_CHAR:         /* write-char */
-      x = tsc->args;
-      z = TR7_CDR(x);
-      y = TR7_IS_PAIR(z) ? TR7_CAR(z) : get_stdport(tsc,IDX_STDOUT);
-      print_item(tsc, TR7__PORT__PORT(y), op == OP_WRITE, TR7_CAR(x), TR7_NIL);
-      return s_return_void(tsc);
-
-   case OP_NEWLINE:            /* newline */
-      x = tsc->args;
-      y = TR7_IS_PAIR(x) ? TR7_CAR(x) : get_stdport(tsc,IDX_STDOUT);
-      port_write_utf8(tsc, TR7__PORT__PORT(y), "\n");
-      return s_return_true(tsc);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-
-   }
+static int op_write_newline(tr7_scheme_t tsc, enum operation_code op)
+{
+   port_t *pt = get_optional_outport(tsc, tsc->args);
+   port_write_char(tsc, pt, '\n');
+   return s_return_void(tsc);
 }
 
 static int opexe_process_context(tr7_scheme_t tsc, enum operation_code op)
@@ -12806,8 +12795,8 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(opexe_input, "read", 0, 1, TST_INPORT, READ)
 
 /*================= output ====================*/
-   _PROC___(opexe_output, "write-char", 1, 2, TST_CHAR TST_OUTPORT, WRITE_CHAR)
-   _PROC___(opexe_output, "newline", 0, 1, TST_OUTPORT, NEWLINE)
+   _PROC___(op_write_char, "write-char", 1, 2, TST_CHAR TST_OUTPORT, WRITE_CHAR)
+   _PROC___(op_write_newline, "newline", 0, 1, TST_OUTPORT, NEWLINE)
 /*   _PROC___(opexe_output, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, WRITE_STRING) */
 /*   _PROC___(opexe_output, "write-u8", 1, 2, TST_NATURAL TST_OUTPORT, WRITE_U8) */
 /*   _PROC___(opexe_output, "write-bytevector", 1, 4, TST_BYTEVEC TST_OUTPORT TST_NATURAL, WRITE_BYTEVEC) */
