@@ -285,7 +285,7 @@
 /*************************************************************************
 * SECTION CONSTANTS
 * -----------------
-* 
+*
 * this macro defines the length of a buffer receiving utf8 encoding of a char
 */
 #define UTF8BUFFSIZE 6
@@ -2369,7 +2369,7 @@ static int dl_load_ext(tr7_scheme_t tsc, const char *name)
 
 /*
 **************************************************************************
-* SECTION 
+* SECTION
 * --------------
 *
 */
@@ -10808,12 +10808,11 @@ static int op_write_u8(tr7_scheme_t tsc, enum operation_code op)
    port_write_bytes(tsc, pt, &byte, 1);
    return s_return_void(tsc);
 }
-
 /*
 **************************************************************************
 * SECTION PROCESS_CONTEXT
 * -----------------------
-* 
+*
 *
 */
 #if !USE_SCHEME_PROCESS_CONTEXT
@@ -10916,8 +10915,14 @@ static int op_get_env_vars(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, res);
 }
 #endif
-
-/*================= time  library ====================*/
+/*
+**************************************************************************
+* SECTION TIME
+* ------------
+*
+*
+*/
+#if USE_SCHEME_TIME
 
 /* implement 'current-second' */
 static int op_current_second(tr7_scheme_t tsc, enum operation_code op)
@@ -10940,6 +10945,7 @@ static int op_jiffies_per_second(tr7_scheme_t tsc, enum operation_code op)
 {
    return s_return_integer(tsc, 1);
 }
+#endif
 
 /* implement 'load' */
 static int op_load(tr7_scheme_t tsc, enum operation_code op)
@@ -12917,14 +12923,14 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_write_simple, "write-simple", 1, 2, TST_ANY TST_OUTPORT, WRITE_SIMPLE)
    _PROC___(op_display, "display", 1, 2, TST_ANY TST_OUTPORT, DISPLAY)
 
-/*================= load ====================*/
+/*================= (scheme load) ====================*/
    _PROC___(op_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, LOAD)
 
-/*================= file ====================*/
+/*================= (scheme file) ====================*/
    _PROC___(op_file_exists, "file-exists?", 1, 1, TST_STRING, FILE_EXISTS_P)
    _PROC___(op_delete_file, "delete-file", 1, 1, TST_STRING, DELETE_FILE)
 
-/*================= process-context ====================*/
+/*================= (scheme process-context) ====================*/
 #if USE_SCHEME_PROCESS_CONTEXT
    _PROC___(op_command_line, "command-line", 0, 0, 0, CMDLINE)
    _PROC___(op_exit, "exit", 0, 1, 0, EXIT)
@@ -12933,10 +12939,12 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_get_env_vars, "get-environment-variables", 0, 0, 0, GETENVVARS)
 #endif
 
-/*================= time ====================*/
+/*================= (scheme time) ====================*/
+#if USE_SCHEME_TIME
    _PROC___(op_current_second, "current-second", 0, 0, 0, CURRENT_SECOND)
    _PROC___(op_current_jiffy, "current-jiffy", 0, 0, 0, CURRENT_JIFFY)
    _PROC___(op_jiffies_per_second, "jiffies-per-second", 0, 0, 0, JIFFIES_PER_SECOND)
+#endif
 
 /*================= feature ====================*/
    _PROC___(op_features, "features", 0, 0, 0, FEATURES)
