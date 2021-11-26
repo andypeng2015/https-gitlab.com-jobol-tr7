@@ -9441,7 +9441,6 @@ static int op_string_set(tr7_scheme_t tsc, enum operation_code op)
 static int do_string_cmp(tr7_scheme_t tsc, int cmp, int (*cmpfun)(wint_t,wint_t))
 {
    int c;
-   unsigned nb, nb2;
    wint_t car, car2;
    tr7_t x = tsc->args;
    const char *str2, *str = TR7_VALUE_STRING(TR7_CAR(x));
@@ -9506,6 +9505,27 @@ static int op_string_ge(tr7_scheme_t tsc, enum operation_code op)
    return do_string_compare(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
 
+/* implement 'string-append' */
+static int op_string_append(tr7_scheme_t tsc, enum operation_code op)
+{
+   char *str;
+   tr7_t x, r;
+   tr7_uint_t len;
+   /* compute needed length for new string */
+   for (len = 0, x = tsc->args; TR7_IS_PAIR(x); x = TR7_CDR(x))
+      len += TR7_LENGTH_STRING(TR7_CAR(x));
+   /* allocate the result */
+   r = tr7_make_string(tsc, len);
+   if (TR7_IS_STRING(r)) {
+      for (x = tsc->args, str = TR7_VALUE_STRING(r) ; TR7_IS_PAIR(x); x = TR7_CDR(x)) {
+         len = TR7_LENGTH_STRING(TR7_CAR(x));
+         memcpy(str, TR7_VALUE_STRING(TR7_CAR(x)), len);
+         str += len;
+      }
+   }
+   return s_return_single(tsc, r);
+}
+
 /* implement '' */
 static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
 {
@@ -9515,23 +9535,6 @@ static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
    tr7_uint_t len, index, index2, pos;
 
    switch (op) {
-
-   case OP_STRAPPEND:          /* string-append */
-         /* compute needed length for new string */
-         len = 0;
-         for (x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x))
-            len += TR7_LENGTH_STRING(TR7_CAR(x));
-         deststr = tr7_make_string(tsc, len);
-         /* store the contents of the argument strings into the new string */
-         for (x = tsc->args, str = TR7_VALUE_STRING(deststr); ; ) {
-            len = TR7_LENGTH_STRING(TR7_CAR(x));
-            memcpy(str, TR7_VALUE_STRING(TR7_CAR(x)), len);
-            x = TR7_CDR(x);
-            if (TR7_IS_NIL(x))
-               break;
-            str += len;
-         }
-         return s_return_single(tsc, deststr);
 
    case OP_STR2LST:            /* string->list */
          x = tsc->args;
@@ -12797,7 +12800,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_string_gt, "string>?", 2, INF_ARG, TST_STRING, STRING_GTP)
    _PROC___(op_string_le, "string<=?", 2, INF_ARG, TST_STRING, STRING_LEP)
    _PROC___(op_string_ge, "string>=?", 2, INF_ARG, TST_STRING, STRING_GEP)
-   _PROC___(opexe_string, "string-append", 0, INF_ARG, TST_STRING, STRAPPEND)
+   _PROC___(op_string_append, "string-append", 0, INF_ARG, TST_STRING, STRAPPEND)
    _PROC___(opexe_string, "string->list", 1, 3, TST_STRING TST_NATURAL TST_NATURAL, STR2LST)
    _PROC___(op_list_to_string, "list->string", 1, 1, TST_LIST, LST2STR)
    _PROC___(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, SUBSTR)
