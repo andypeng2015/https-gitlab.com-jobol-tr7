@@ -1,0 +1,12 @@
+(display "tr7i version 0.1\n")
+(let repl ()
+  (display "tr7i> ")
+  (let ((expr (read)))
+    (unless (eof-object? expr)
+        (guard (e
+            ((error-object? e) (display "error: ") (display (error-object-message e)))
+            (#t (display "unknow exception")))
+          (write-shared (eval expr)))
+        (newline)
+        (repl))))
+(newline)
