@@ -16,9 +16,10 @@ PFLAGS = -std=c99 -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-switch -Wno-unused-parameter  # -Wno-unused-function
 OFLAGS = -g -O0
 FFLAGS = -DDUMP_LAMBDAS=1
+EFLAGS = 
 SYSLIBS = -ldl -lm
 
-CFLAGS := $(CFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS)
+CFLAGS := $(CFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS)
 
 $(LIBSTA): tr7.sta.o
 	$(AR) crs $@ $< 

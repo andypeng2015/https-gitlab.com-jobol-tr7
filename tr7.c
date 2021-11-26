@@ -3150,37 +3150,6 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 **************************************************************************
 *
 */
-extern char **environ;
-static char **memo_argv = NULL;
-
-void tr7_set_argv(char **argv)
-{
-   memo_argv = argv;
-}
-
-tr7_t tr7_command_line(tr7_scheme_t tsc)
-{
-   tr7_t result, *prev, item;
-   char **argv;
-
-   result = TR7_NIL;
-   argv = memo_argv;
-   if (argv) {
-      prev = &result;
-      while (*argv) {
-         /* TODO: avoid copy and make immutable */
-         item = tr7_make_string_copy(tsc, *argv++);
-         *prev = tr7_cons(tsc, item, TR7_NIL);
-         prev = &TR7_CDR(*prev);
-      }
-   }
-   return result;
-}
-
-/*
-**************************************************************************
-*
-*/
 
 static tr7_t vector_elem(tr7_t vec, int ielem)
 {
@@ -10840,25 +10809,56 @@ static int op_write_u8(tr7_scheme_t tsc, enum operation_code op)
    return s_return_void(tsc);
 }
 
-static int opexe_process_context(tr7_scheme_t tsc, enum operation_code op)
+/*
+**************************************************************************
+* SECTION PROCESS_CONTEXT
+* -----------------------
+* 
+*
+*/
+#if !USE_SCHEME_PROCESS_CONTEXT
+void tr7_set_argv(char **argv) {}
+tr7_t tr7_command_line(tr7_scheme_t tsc) { return TR7_NIL; }
+#else
+extern char **environ;
+static char **memo_argv = NULL;
+
+void tr7_set_argv(char **argv)
 {
-   tr7_t x, y, z;
-   char *str, **argv;
-   int rc;
+   memo_argv = argv;
+}
 
-   switch (op) {
+tr7_t tr7_command_line(tr7_scheme_t tsc)
+{
+   tr7_t result, *prev, item;
+   char **argv;
 
-   case OP_CMDLINE:     /* command-line */
-      x = tr7_command_line(tsc);
-      return s_return_single(tsc, x);
+   result = TR7_NIL;
+   argv = memo_argv;
+   if (argv) {
+      prev = &result;
+      while (*argv) {
+         /* TODO: avoid copy and make immutable */
+         item = tr7_make_string_copy(tsc, *argv++);
+         *prev = tr7_cons(tsc, item, TR7_NIL);
+         prev = &TR7_CDR(*prev);
+      }
+   }
+   return result;
+}
 
-   case OP_EXIT:         /* exit */
-      /* TODO unwind afters */
+/* implementation of 'command-line' */
+static int op_command_line(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_return_single(tsc, tr7_command_line(tsc));
+}
 
-   case OP_EMERGEXIT:    /* emergency-exit */
-      rc = EXIT_SUCCESS;
+/* realization of exits */
+static int do_exit(tr7_scheme_t tsc, int urge)
+{
+      int rc = EXIT_SUCCESS;
       if (TR7_IS_PAIR(tsc->args)) {
-         x = TR7_CAR(tsc->args);
+         tr7_t x = TR7_CAR(tsc->args);
          if (!TR7_IS_TRUE(x)) {
             if (TR7_IS_INT(x))
                rc = (int)TR7_TO_INT(x);
@@ -10866,43 +10866,56 @@ static int opexe_process_context(tr7_scheme_t tsc, enum operation_code op)
                rc = EXIT_FAILURE;
          }
       }
-      exit(rc);
-      return Error_0(tsc, "exit failed?");
-
-   case OP_GETENVVAR:   /* get-environment-variable */
-      /* TODO: avoid copy and make immutable */
-      str = getenv(TR7_VALUE_STRING(TR7_CAR(tsc->args)));
-      if (str == NULL)
-         x = TR7_FALSE;
-      else
-         x = tr7_make_string_copy(tsc, str);
-      return s_return_single(tsc, x);
-
-   case OP_GETENVVARS:  /* get-environment-variables */
-      /* TODO: avoid copy and make immutable */
-      x = TR7_NIL;
-      argv = environ;
-      if (argv) {
-         while (*argv) {
-            str = strchr(*argv, '=');
-            if (str == NULL) {
-               y = tr7_make_string_copy(tsc, *argv);
-               z = tr7_make_string_copy(tsc, "");
-            } else {
-               y = tr7_make_string_copy_length(tsc, *argv, (int)(str - *argv));
-               z = tr7_make_string_copy(tsc, &str[1]);
-            }
-            x = tr7_cons(tsc, tr7_cons(tsc, y, z), x);
-            argv++;
-         }
+      if (urge)
+         _exit(rc);
+      else {
+         /* TODO unwind afters */
+         exit(rc);
       }
-      return s_return_single(tsc, x);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
+      return Error_0(tsc, "exit failed?");
 }
+
+/* implementation of 'exit' */
+static int op_exit(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_exit(tsc, 0);
+}
+
+/* implementation of 'emergency-exit' */
+static int op_emergency_exit(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_exit(tsc, 1);
+}
+
+/* implementation of 'get-environment-variable' */
+static int op_get_env_var(tr7_scheme_t tsc, enum operation_code op)
+{
+   /* TODO: avoid copy and make immutable */
+   char *str = getenv(TR7_VALUE_STRING(TR7_CAR(tsc->args)));
+   tr7_t val = str ? tr7_make_string_copy(tsc, str) : TR7_FALSE;
+   return s_return_single(tsc, val);
+}
+
+/* implementation of 'get-environment-variables' */
+static int op_get_env_vars(tr7_scheme_t tsc, enum operation_code op)
+{
+   /* TODO: avoid copy and make immutable */
+   tr7_t tn, tv, res = TR7_NIL;
+   char **it, *name, *val;
+   for (it = environ; it && (name = *it) ; it++) {
+      val = strchr(*it, '=');
+      if (val == NULL) {
+         tn = tr7_make_string_copy(tsc, *it);
+         tv = tr7_make_string_copy(tsc, "");
+      } else {
+         tn = tr7_make_string_copy_length(tsc, *it, (unsigned)(val - *it));
+         tv = tr7_make_string_copy(tsc, &val[1]);
+      }
+      res = tr7_cons(tsc, tr7_cons(tsc, tn, tv), res);
+   }
+   return s_return_single(tsc, res);
+}
+#endif
 
 /*================= time  library ====================*/
 
@@ -12756,6 +12769,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(opexe_string, "string-fill!", 2, 4, TST_STRING TST_CHAR TST_NATURAL, STRFILL)
 
    /* char library */
+#if USE_SCHEME_CHAR
    _PROC___(opexe_string, "string-ci=?", 2, INF_ARG, TST_STRING, STRINGCI_EQP)
    _PROC___(opexe_string, "string-ci<?", 2, INF_ARG, TST_STRING, STRINGCI_LTP)
    _PROC___(opexe_string, "string-ci>?", 2, INF_ARG, TST_STRING, STRINGCI_GTP)
@@ -12764,6 +12778,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(opexe_string, "string-upcase", 1, 1, TST_STRING, STRUP)
    _PROC___(opexe_string, "string-downcase", 1, 1, TST_STRING, STRDOWN)
    _PROC___(opexe_string, "string-foldcase", 1, 1, TST_STRING, STRFOLD)
+#endif
 
 /*================= vector ====================*/
    _PROC___(opexe_vector, "vector?", 1, 1, TST_ANY, VECTORP)
@@ -12910,11 +12925,13 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_delete_file, "delete-file", 1, 1, TST_STRING, DELETE_FILE)
 
 /*================= process-context ====================*/
-   _PROC___(opexe_process_context, "command-line", 0, 0, 0, CMDLINE)
-   _PROC___(opexe_process_context, "exit", 0, 1, 0, EXIT)
-   _PROC___(opexe_process_context, "emergency-exit", 0, 1, 0, EMERGEXIT)
-   _PROC___(opexe_process_context, "get-environment-variable", 1, 1, TST_STRING, GETENVVAR)
-   _PROC___(opexe_process_context, "get-environment-variables", 0, 0, 0, GETENVVARS)
+#if USE_SCHEME_PROCESS_CONTEXT
+   _PROC___(op_command_line, "command-line", 0, 0, 0, CMDLINE)
+   _PROC___(op_exit, "exit", 0, 1, 0, EXIT)
+   _PROC___(op_emergency_exit, "emergency-exit", 0, 1, 0, EMERGEXIT)
+   _PROC___(op_get_env_var, "get-environment-variable", 1, 1, TST_STRING, GETENVVAR)
+   _PROC___(op_get_env_vars, "get-environment-variables", 0, 0, 0, GETENVVARS)
+#endif
 
 /*================= time ====================*/
    _PROC___(op_current_second, "current-second", 0, 0, 0, CURRENT_SECOND)
