@@ -9358,98 +9358,6 @@ static int op_int2char(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, TR7_FROM_CHAR(c));
 }
 
-/*================= (scheme char) ====================*/
-#if USE_SCHEME_CHAR
-static int do_char_cmp_ci(tr7_scheme_t tsc, int cmpmsk)
-{
-   return do_char_cmp_fun(tsc, cmpmsk, char_cmp_ci);
-}
-
-/* implement 'char-ci=?' */
-static int op_char_eq_ci(tr7_scheme_t tsc, enum operation_code op)
-{
-   return do_char_cmp_ci(tsc, TR7_CMP_EQUAL);
-}
-
-/* implement 'char-ci<?' */
-static int op_char_lt_ci(tr7_scheme_t tsc, enum operation_code op)
-{
-   return do_char_cmp_ci(tsc, TR7_CMP_LESSER);
-}
-
-/* implement 'char-ci>?' */
-static int op_char_gt_ci(tr7_scheme_t tsc, enum operation_code op)
-{
-   return do_char_cmp_ci(tsc, TR7_CMP_GREATER);
-}
-
-/* implement 'char-ci<=?' */
-static int op_char_le_ci(tr7_scheme_t tsc, enum operation_code op)
-{
-   return do_char_cmp_ci(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
-}
-
-/* implement 'char-ci>=?' */
-static int op_char_ge_ci(tr7_scheme_t tsc, enum operation_code op)
-{
-   return do_char_cmp_ci(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
-}
-
-/* implement 'char-alphabetic?' */
-static int op_char_is_alpha(tr7_scheme_t tsc, enum operation_code op)
-{
-   return s_retbool(tsc, Cisalpha((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-}
-
-/* implement 'char-numeric?' */
-static int op_char_is_num(tr7_scheme_t tsc, enum operation_code op)
-{
-   return s_retbool(tsc, Cisdigit((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-}
-
-/* implement 'char-whitespace?' */
-static int op_char_is_space(tr7_scheme_t tsc, enum operation_code op)
-{
-   return s_retbool(tsc, Cisspace((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-}
-
-/* implement 'char-upper-case?' */
-static int op_char_is_upper(tr7_scheme_t tsc, enum operation_code op)
-{
-   return s_retbool(tsc, Cisupper((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-}
-
-/* implement 'char-lower-case?' */
-static int op_char_is_lower(tr7_scheme_t tsc, enum operation_code op)
-{
-   return s_retbool(tsc, Cislower((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
-}
-
-/* implement 'char-upcase' */
-static int op_char_upcase(tr7_scheme_t tsc, enum operation_code op)
-{
-   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-   c = towupper(c);
-   return s_return_single(tsc, TR7_FROM_CHAR(c));
-}
-
-/* implement 'char-downcase' and 'char-foldcase' */
-static int op_char_downcase(tr7_scheme_t tsc, enum operation_code op)
-{
-   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-   c = towlower(c);
-   return s_return_single(tsc, TR7_FROM_CHAR(c));
-}
-
-/* implement 'digit-value' */
-static int op_char_digit_value(tr7_scheme_t tsc, enum operation_code op)
-{
-   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-   if (!Cisdigit(c))
-      return s_return_false(tsc);
-   return s_return_integer(tsc, (int)(c - '0'));
-}
-#endif
 /* ========== string operations ========== */
 
 /* implement 'string?' */
@@ -9530,65 +9438,83 @@ static int op_string_set(tr7_scheme_t tsc, enum operation_code op)
    return s_return_void(tsc);
 }
 
+static int do_string_cmp(tr7_scheme_t tsc, int cmp, int (*cmpfun)(wint_t,wint_t))
+{
+   int c;
+   unsigned nb, nb2;
+   wint_t car, car2;
+   tr7_t x = tsc->args;
+   const char *str2, *str = TR7_VALUE_STRING(TR7_CAR(x));
+   tr7_uint_t idx, idx2, len2, len = TR7_LENGTH_STRING(TR7_CAR(x));
+   for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
+      str2 = TR7_VALUE_STRING(TR7_CAR(x));
+      len2 = TR7_LENGTH_STRING(TR7_CAR(x));
+      for (idx = idx2 = 0; ; ) {
+         if (idx >= len)
+            c = idx2 >= len2 ? TR7_CMP_EQUAL : TR7_CMP_LESSER;
+         else if (idx2 >= len2)
+            c = TR7_CMP_LESSER;
+         else {
+            idx += utf8_to_char((uint8_t*)&str[idx], &car);
+            idx2 += utf8_to_char((uint8_t*)&str2[idx2], &car2);
+            c = cmpfun(car, car2);
+            if (c == TR7_CMP_EQUAL)
+               continue;
+         }
+         break;
+      }
+      if (!(c & cmp))
+         return s_return_false(tsc);
+      str = str2;
+      len = len2;
+   }
+   return s_return_true(tsc);
+}
+
+static int do_string_compare(tr7_scheme_t tsc, int cmp)
+{
+      return do_string_cmp(tsc, cmp, char_cmp);
+}
+
+/* implement 'string=?' */
+static int op_string_eq(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_string_compare(tsc, TR7_CMP_EQUAL);
+}
+
+/* implement 'string<?' */
+static int op_string_lt(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_string_compare(tsc, TR7_CMP_LESSER);
+}
+
+/* implement 'string>?' */
+static int op_string_gt(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_string_compare(tsc, TR7_CMP_GREATER);
+}
+
+/* implement 'string<=?' */
+static int op_string_le(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_string_compare(tsc, TR7_CMP_LESSER |TR7_CMP_EQUAL);
+}
+
+/* implement 'string>=?' */
+static int op_string_ge(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_string_compare(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
+}
+
 static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x, deststr, l;
-   char *str, *str2;
+   char *str;
    tr7_int_t car;
-   tr7_uint_t len, len2, index, index2, pos;
-   int c, cmp;
-   int (*cmpfun)(wint_t,wint_t);
+   tr7_uint_t len, index, index2, pos;
    wint_t (*cvtfun)(wint_t);
 
    switch (op) {
-
-   case OP_STRING_EQP:         /* string=? */
-      cmp = TR7_CMP_EQUAL;
-cmpcs:
-      cmpfun = char_cmp;
-cmploop:
-      x = tsc->args;
-      str = TR7_VALUE_STRING(TR7_CAR(x));
-      len = TR7_LENGTH_STRING(TR7_CAR(x));
-      for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-         str2 = TR7_VALUE_STRING(TR7_CAR(x));
-         len2 = TR7_LENGTH_STRING(TR7_CAR(x));
-         index2 = len < len2 ? len : len2;
-         index = 0;
-         for (;;) {
-            if (index < index2) {
-               c = cmpfun(str[index], str2[index]);
-               if (c != TR7_CMP_EQUAL)
-                  break;
-               index++;
-            }
-            else {
-               c = len < len2 ? TR7_CMP_LESSER : len == len2 ? TR7_CMP_EQUAL : TR7_CMP_GREATER;
-               break;
-            }
-         }
-         if (!(c & cmp))
-            return s_return_false(tsc);
-         str = str2;
-         len = len2;
-      }
-      return s_return_true(tsc);
-
-   case OP_STRING_LTP:         /* string<? */
-      cmp = TR7_CMP_LESSER;
-      goto cmpcs;
-
-   case OP_STRING_GTP:         /* string>? */
-      cmp = TR7_CMP_GREATER;
-      goto cmpcs;
-
-   case OP_STRING_LEP:         /* string<=? */
-      cmp = TR7_CMP_LESSER | TR7_CMP_EQUAL;
-      goto cmpcs;
-
-   case OP_STRING_GEP:         /* string>=? */
-      cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
-      goto cmpcs;
 
    case OP_STRAPPEND:          /* string-append */
          /* compute needed length for new string */
@@ -9700,28 +9626,6 @@ docopy:
          return s_return_single(tsc, deststr);
 
    /* char library */
-   case OP_STRINGCI_EQP:       /* string-ci=? */
-      cmp = TR7_CMP_EQUAL;
-cmpci:
-      cmpfun = char_cmp_ci;
-      goto cmploop;
-
-   case OP_STRINGCI_LTP:       /* string-ci<? */
-      cmp = TR7_CMP_LESSER;
-      goto cmpci;
-
-   case OP_STRINGCI_GTP:       /* string-ci>? */
-      cmp = TR7_CMP_GREATER;
-      goto cmpci;
-
-   case OP_STRINGCI_LEP:       /* string-ci<=? */
-      cmp = TR7_CMP_LESSER | TR7_CMP_EQUAL;
-      goto cmpci;
-
-   case OP_STRINGCI_GEP:       /* string-ci>=? */
-      cmp = TR7_CMP_GREATER | TR7_CMP_EQUAL;
-      goto cmpci;
-
    case OP_STRUP:              /* string-upcase */
       cvtfun = towupper;
       goto chgcase;
@@ -9744,6 +9648,135 @@ chgcase:
       return Error_0(tsc, tsc->strbuff);
    }
 }
+
+/*================= (scheme char) ====================*/
+#if USE_SCHEME_CHAR
+static int do_char_cmp_ci(tr7_scheme_t tsc, int cmpmsk)
+{
+   return do_char_cmp_fun(tsc, cmpmsk, char_cmp_ci);
+}
+
+/* implement 'char-ci=?' */
+static int op_char_eq_ci(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_char_cmp_ci(tsc, TR7_CMP_EQUAL);
+}
+
+/* implement 'char-ci<?' */
+static int op_char_lt_ci(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_char_cmp_ci(tsc, TR7_CMP_LESSER);
+}
+
+/* implement 'char-ci>?' */
+static int op_char_gt_ci(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_char_cmp_ci(tsc, TR7_CMP_GREATER);
+}
+
+/* implement 'char-ci<=?' */
+static int op_char_le_ci(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_char_cmp_ci(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
+}
+
+/* implement 'char-ci>=?' */
+static int op_char_ge_ci(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_char_cmp_ci(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
+}
+
+/* implement 'char-alphabetic?' */
+static int op_char_is_alpha(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_retbool(tsc, Cisalpha((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+}
+
+/* implement 'char-numeric?' */
+static int op_char_is_num(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_retbool(tsc, Cisdigit((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+}
+
+/* implement 'char-whitespace?' */
+static int op_char_is_space(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_retbool(tsc, Cisspace((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+}
+
+/* implement 'char-upper-case?' */
+static int op_char_is_upper(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_retbool(tsc, Cisupper((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+}
+
+/* implement 'char-lower-case?' */
+static int op_char_is_lower(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_retbool(tsc, Cislower((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+}
+
+/* implement 'char-upcase' */
+static int op_char_upcase(tr7_scheme_t tsc, enum operation_code op)
+{
+   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   c = towupper(c);
+   return s_return_single(tsc, TR7_FROM_CHAR(c));
+}
+
+/* implement 'char-downcase' and 'char-foldcase' */
+static int op_char_downcase(tr7_scheme_t tsc, enum operation_code op)
+{
+   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   c = towlower(c);
+   return s_return_single(tsc, TR7_FROM_CHAR(c));
+}
+
+/* implement 'digit-value' */
+static int op_char_digit_value(tr7_scheme_t tsc, enum operation_code op)
+{
+   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   if (!Cisdigit(c))
+      return s_return_false(tsc);
+   return s_return_integer(tsc, (int)(c - '0'));
+}
+
+static int do_string_compare_ci(tr7_scheme_t tsc, int cmp)
+{
+      return do_string_cmp(tsc, cmp, char_cmp_ci);
+}
+
+/* implement 'string-ci=?' */
+static int op_string_eq_ci(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_string_compare_ci(tsc, TR7_CMP_EQUAL);
+}
+
+/* implement 'string-ci<?' */
+static int op_string_lt_ci(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_string_compare_ci(tsc, TR7_CMP_LESSER);
+}
+
+/* implement 'string-ci>?' */
+static int op_string_gt_ci(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_string_compare_ci(tsc, TR7_CMP_GREATER);
+}
+
+/* implement 'string-ci<=?' */
+static int op_string_le_ci(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_string_compare_ci(tsc, TR7_CMP_LESSER |TR7_CMP_EQUAL);
+}
+
+/* implement 'string-ci>=?' */
+static int op_string_ge_ci(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_string_compare_ci(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
+}
+
+#endif
 
 static int opexe_vector(tr7_scheme_t tsc, enum operation_code op)
 {
@@ -12737,8 +12770,30 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_char2int, "char->integer", 1, 1, TST_CHAR, CHAR2INT)
    _PROC___(op_int2char, "integer->char", 1, 1, TST_NATURAL, INT2CHAR)
 
+/*================= string ====================*/
+   _PROC___(op_is_string, "string?", 1, 1, TST_ANY, STRINGP)
+   _PROC___(op_make_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, MKSTRING)
+   _PROC___(op_string, "string", 0, INF_ARG, TST_CHAR, STRING)
+   _PROC___(op_string_length, "string-length", 1, 1, TST_STRING, STRLEN)
+   _PROC___(op_string_ref, "string-ref", 2, 2, TST_STRING TST_NATURAL, STRREF)
+   _PROC___(op_string_set, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, STRSET)
+   _PROC___(op_string_eq, "string=?", 2, INF_ARG, TST_STRING, STRING_EQP)
+   _PROC___(op_string_lt, "string<?", 2, INF_ARG, TST_STRING, STRING_LTP)
+   _PROC___(op_string_gt, "string>?", 2, INF_ARG, TST_STRING, STRING_GTP)
+   _PROC___(op_string_le, "string<=?", 2, INF_ARG, TST_STRING, STRING_LEP)
+   _PROC___(op_string_ge, "string>=?", 2, INF_ARG, TST_STRING, STRING_GEP)
+   _PROC___(opexe_string, "string-append", 0, INF_ARG, TST_STRING, STRAPPEND)
+   _PROC___(opexe_string, "string->list", 1, 3, TST_STRING TST_NATURAL TST_NATURAL, STR2LST)
+   _PROC___(op_list_to_string, "list->string", 1, 1, TST_LIST, LST2STR)
+   _PROC___(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, SUBSTR)
+   _PROC___(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, STRCPY)
+   _PROC___(opexe_string, "string-copy!", 3, 5, TST_STRING TST_NATURAL TST_STRING TST_NATURAL, STRCPYSET)
+   _PROC___(opexe_string, "string-fill!", 2, 4, TST_STRING TST_CHAR TST_NATURAL, STRFILL)
+
+   /* char library */
 /*================= (scheme char) ====================*/
 #if USE_SCHEME_CHAR
+   /* char */
    _PROC___(op_char_eq_ci, "char-ci=?", 2, INF_ARG, TST_CHAR, CHARCIEQP)
    _PROC___(op_char_lt_ci, "char-ci<?", 2, INF_ARG, TST_CHAR, CHARCILTP)
    _PROC___(op_char_gt_ci, "char-ci>?", 2, INF_ARG, TST_CHAR, CHARCIGTP)
@@ -12753,34 +12808,12 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_char_upcase, "char-upcase", 1, 1, TST_CHAR, CHARUP)
    _PROC___(op_char_downcase, "char-downcase", 1, 1, TST_CHAR, CHARDOWN)
    _PROC___(op_char_downcase, "char-foldcase", 1, 1, TST_CHAR, CHARFOLD) /*TODO: ALIAS?*/
-#endif
-/*================= string ====================*/
-   _PROC___(op_is_string, "string?", 1, 1, TST_ANY, STRINGP)
-   _PROC___(op_make_string, "make-string", 1, 2, TST_NATURAL TST_CHAR, MKSTRING)
-   _PROC___(op_string, "string", 0, INF_ARG, TST_CHAR, STRING)
-   _PROC___(op_string_length, "string-length", 1, 1, TST_STRING, STRLEN)
-   _PROC___(op_string_ref, "string-ref", 2, 2, TST_STRING TST_NATURAL, STRREF)
-   _PROC___(op_string_set, "string-set!", 3, 3, TST_STRING TST_NATURAL TST_CHAR, STRSET)
-   _PROC___(opexe_string, "string=?", 2, INF_ARG, TST_STRING, STRING_EQP)
-   _PROC___(opexe_string, "string<?", 2, INF_ARG, TST_STRING, STRING_LTP)
-   _PROC___(opexe_string, "string>?", 2, INF_ARG, TST_STRING, STRING_GTP)
-   _PROC___(opexe_string, "string<=?", 2, INF_ARG, TST_STRING, STRING_LEP)
-   _PROC___(opexe_string, "string>=?", 2, INF_ARG, TST_STRING, STRING_GEP)
-   _PROC___(opexe_string, "string-append", 0, INF_ARG, TST_STRING, STRAPPEND)
-   _PROC___(opexe_string, "string->list", 1, 3, TST_STRING TST_NATURAL TST_NATURAL, STR2LST)
-   _PROC___(op_list_to_string, "list->string", 1, 1, TST_LIST, LST2STR)
-   _PROC___(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, SUBSTR)
-   _PROC___(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, STRCPY)
-   _PROC___(opexe_string, "string-copy!", 3, 5, TST_STRING TST_NATURAL TST_STRING TST_NATURAL, STRCPYSET)
-   _PROC___(opexe_string, "string-fill!", 2, 4, TST_STRING TST_CHAR TST_NATURAL, STRFILL)
-
-   /* char library */
-#if USE_SCHEME_CHAR
-   _PROC___(opexe_string, "string-ci=?", 2, INF_ARG, TST_STRING, STRINGCI_EQP)
-   _PROC___(opexe_string, "string-ci<?", 2, INF_ARG, TST_STRING, STRINGCI_LTP)
-   _PROC___(opexe_string, "string-ci>?", 2, INF_ARG, TST_STRING, STRINGCI_GTP)
-   _PROC___(opexe_string, "string-ci<=?", 2, INF_ARG, TST_STRING, STRINGCI_LEP)
-   _PROC___(opexe_string, "string-ci>=?", 2, INF_ARG, TST_STRING, STRINGCI_GEP)
+   /* string */
+   _PROC___(op_string_eq_ci, "string-ci=?", 2, INF_ARG, TST_STRING, STRINGCI_EQP)
+   _PROC___(op_string_lt_ci, "string-ci<?", 2, INF_ARG, TST_STRING, STRINGCI_LTP)
+   _PROC___(op_string_gt_ci, "string-ci>?", 2, INF_ARG, TST_STRING, STRINGCI_GTP)
+   _PROC___(op_string_le_ci, "string-ci<=?", 2, INF_ARG, TST_STRING, STRINGCI_LEP)
+   _PROC___(op_string_ge_ci, "string-ci>=?", 2, INF_ARG, TST_STRING, STRINGCI_GEP)
    _PROC___(opexe_string, "string-upcase", 1, 1, TST_STRING, STRUP)
    _PROC___(opexe_string, "string-downcase", 1, 1, TST_STRING, STRDOWN)
    _PROC___(opexe_string, "string-foldcase", 1, 1, TST_STRING, STRFOLD)
