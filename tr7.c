@@ -9506,13 +9506,13 @@ static int op_string_ge(tr7_scheme_t tsc, enum operation_code op)
    return do_string_compare(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
 
+/* implement '' */
 static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x, deststr, l;
    char *str;
    tr7_int_t car;
    tr7_uint_t len, index, index2, pos;
-   wint_t (*cvtfun)(wint_t);
 
    switch (op) {
 
@@ -9624,24 +9624,6 @@ docopy:
          if (index < index2)
             memset(TR7_VALUE_STRING(deststr) + index, (char)car, index2 - index);
          return s_return_single(tsc, deststr);
-
-   /* char library */
-   case OP_STRUP:              /* string-upcase */
-      cvtfun = towupper;
-      goto chgcase;
-
-   case OP_STRDOWN:            /* string-downcase */
-   case OP_STRFOLD:            /* string-foldcase */
-      cvtfun = towlower;
-chgcase:
-      x = tsc->args;
-      str = TR7_VALUE_STRING(TR7_CAR(x));
-      len = TR7_LENGTH_STRING(TR7_CAR(x));
-      deststr = tr7_make_string(tsc, len);
-      if (TR7_IS_STRING(deststr))
-         for (index = 0 ; index < len ; index++)
-            TR7_VALUE_STRING(deststr)[index] = cvtfun(str[index]);
-      return s_return_single(tsc, deststr);
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -9776,6 +9758,39 @@ static int op_string_ge_ci(tr7_scheme_t tsc, enum operation_code op)
    return do_string_compare_ci(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
 
+static int do_change_case(tr7_scheme_t tsc, wint_t (*cvtfun)(wint_t))
+{
+   char *rstr;
+   wint_t car;
+   tr7_t r, x = TR7_CAR(tsc->args);
+   const char *str = TR7_VALUE_STRING(x);
+   size_t index, len2, len = TR7_LENGTH_STRING(x);
+   for (len2 = 0, index = 0 ; index < len ;) {
+      index += utf8_to_char((uint8_t*)&str[index], &car);
+      len2 += char_length(cvtfun(car));
+   }
+   r = tr7_make_string(tsc, len2);
+   if (TR7_IS_STRING(r)) {
+      rstr = TR7_VALUE_STRING(r);
+      for (index = 0 ; index < len ; ) {
+         index += utf8_to_char((uint8_t*)&str[index], &car);
+         rstr += char_to_utf8(cvtfun(car), (uint8_t*)rstr);
+      }
+   }
+   return s_return_single(tsc, r);
+}
+
+/* implement 'string-upcase' */
+static int op_string_upcase(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_change_case(tsc, towupper);
+}
+
+/* implement 'string-downcase' and 'string-foldcase' */
+static int op_string_downcase(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_change_case(tsc, towlower);
+}
 #endif
 
 static int opexe_vector(tr7_scheme_t tsc, enum operation_code op)
@@ -12814,9 +12829,9 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_string_gt_ci, "string-ci>?", 2, INF_ARG, TST_STRING, STRINGCI_GTP)
    _PROC___(op_string_le_ci, "string-ci<=?", 2, INF_ARG, TST_STRING, STRINGCI_LEP)
    _PROC___(op_string_ge_ci, "string-ci>=?", 2, INF_ARG, TST_STRING, STRINGCI_GEP)
-   _PROC___(opexe_string, "string-upcase", 1, 1, TST_STRING, STRUP)
-   _PROC___(opexe_string, "string-downcase", 1, 1, TST_STRING, STRDOWN)
-   _PROC___(opexe_string, "string-foldcase", 1, 1, TST_STRING, STRFOLD)
+   _PROC___(op_string_upcase, "string-upcase", 1, 1, TST_STRING, STRUP)
+   _PROC___(op_string_downcase, "string-downcase", 1, 1, TST_STRING, STRDOWN)
+   _PROC___(op_string_downcase, "string-foldcase", 1, 1, TST_STRING, STRFOLD)
 #endif
 
 /*================= vector ====================*/
