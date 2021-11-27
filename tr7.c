@@ -9526,41 +9526,67 @@ static int op_string_append(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, r);
 }
 
+/* implement 'string->list' */
+static int op_string_to_list(tr7_scheme_t tsc, enum operation_code op)
+{
+   ssize_t ssz;
+   wint_t car;
+   tr7_t *l, r, x;
+   char *str;
+   tr7_uint_t len, index, index2, offset, offset2;
+
+   /* get string */
+   x = tsc->args;
+   str = TR7_VALUE_STRING(TR7_CAR(x));
+   len = TR7_LENGTH_STRING(TR7_CAR(x));
+   /* get bounds */
+   x = TR7_CDR(x);
+   if (!TR7_IS_PAIR(x)) {
+      offset = 0;
+      offset2 = len;
+   }
+   else {
+      index = (tr7_uint_t)ivalue(TR7_CAR(x));
+      ssz = utf8_offset_pos((uint8_t*)str, len, index);
+      if (ssz < 0)
+         goto bound_error;
+      offset = (tr7_uint_t)ssz;
+      x = TR7_CDR(x);
+      if (!TR7_IS_PAIR(x))
+         offset2 = len;
+      else {
+         index2 = (tr7_uint_t)ivalue(TR7_CAR(x));
+         if (index2 < index)
+            goto bound_error;
+         ssz = utf8_offset_pos((uint8_t*)&str[offset], len - offset, index2 - index);
+         if (ssz < 0)
+            goto bound_error;
+         offset2 = offset + (tr7_uint_t)ssz;
+      }
+   }
+   /* make list */
+   r = TR7_NIL;
+   l = &r;
+   while(offset < offset2) {
+      offset += utf8_to_char((uint8_t*)&str[offset], &car);
+      *l = x = tr7_cons(tsc, TR7_FROM_CHAR(car), TR7_NIL);
+      l = &TR7_CDR(x);
+   }
+   return s_return_single(tsc, r);
+
+bound_error:
+   return Error_0(tsc, "string->list: bound error");
+}
+
 /* implement '' */
 static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
 {
-   tr7_t x, deststr, l;
+   tr7_t x, deststr;
    char *str;
    tr7_int_t car;
    tr7_uint_t len, index, index2, pos;
 
    switch (op) {
-
-   case OP_STR2LST:            /* string->list */
-         x = tsc->args;
-         str = TR7_VALUE_STRING(TR7_CAR(x));
-         len = TR7_LENGTH_STRING(TR7_CAR(x));
-         x = TR7_CDR(x);
-         if (TR7_IS_NIL(x)) {
-            index = 0;
-            index2 = len;
-         }
-         else {
-            index = (tr7_uint_t)ivalue(TR7_CAR(x));
-            x = TR7_CDR(x);
-            if (TR7_IS_NIL(x))
-               index2 = len;
-            else
-               index2 = (tr7_uint_t)ivalue(TR7_CAR(x));
-         }
-         if (index > len || index2 > len || index > index2)
-            return Error_0(tsc, "string->list: bound error");
-         l = TR7_NIL;
-         while(index < index2) {
-            car = (unsigned char)str[--index2];
-            l = tr7_cons(tsc, TR7_FROM_CHAR(car), l);
-         }
-         return s_return_single(tsc, l);
 
    case OP_SUBSTR:             /* substring */
    case OP_STRCPY:             /* string-copy */
@@ -12801,7 +12827,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_string_le, "string<=?", 2, INF_ARG, TST_STRING, STRING_LEP)
    _PROC___(op_string_ge, "string>=?", 2, INF_ARG, TST_STRING, STRING_GEP)
    _PROC___(op_string_append, "string-append", 0, INF_ARG, TST_STRING, STRAPPEND)
-   _PROC___(opexe_string, "string->list", 1, 3, TST_STRING TST_NATURAL TST_NATURAL, STR2LST)
+   _PROC___(op_string_to_list, "string->list", 1, 3, TST_STRING TST_NATURAL TST_NATURAL, STR2LST)
    _PROC___(op_list_to_string, "list->string", 1, 1, TST_LIST, LST2STR)
    _PROC___(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, SUBSTR)
    _PROC___(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, STRCPY)
