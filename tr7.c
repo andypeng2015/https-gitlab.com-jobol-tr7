@@ -2034,20 +2034,28 @@ size_t tr7_string_size(tr7_t string)
    return TR7_LENGTH_STRING(string);
 }
 /*
-* get length (in chars) of 'string'
 */
-size_t tr7_string_length(tr7_t string)
+static size_t string_nchars(const char *str, size_t length)
 {
-   const uint8_t *str = (uint8_t*)TR7_VALUE_STRING(string);
-   unsigned nb, nchars = 0, index = 0, length = TR7_LENGTH_STRING(string);
+   unsigned nb;
+   size_t nchars = 0, index = 0;
    while (index < length) {
       nchars++;
-      nb = utf8_length(str[index]);
+      nb = utf8_length((uint8_t)str[index]);
       if (!nb)
          break;
       index += nb;
    }
    return nchars;
+}
+/*
+* get length (in chars) of 'string'
+*/
+size_t tr7_string_length(tr7_t string)
+{
+   const char *str = TR7_VALUE_STRING(string);
+   size_t length = TR7_LENGTH_STRING(string);
+   return string_nchars(str, length);
 }
 /*
 */
@@ -2092,7 +2100,7 @@ int tr7_string_set(tr7_scheme_t tsc, tr7_t string, size_t pos, wint_t car)
       dif = naft - nbef;
       cpy = memalloc(tsc, length + dif + 1);
       if (!cpy)
-         return 1;
+         return 0;
       TR7_SET_LENGTH_STRING(string, length + dif);
       TR7_VALUE_STRING(string) = (char*)cpy;
       memcpy(cpy, str, offset);
@@ -9526,49 +9534,91 @@ static int op_string_append(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, r);
 }
 
+
+
+
+static int get_start_end(tr7_t args, tr7_int_t indexes[2])
+{
+   if (!TR7_IS_PAIR(args))
+      return 0;
+
+   indexes[0] = ivalue(TR7_CAR(args));
+   if (indexes[0] < 0)
+      return -1;
+   args = TR7_CDR(args);
+   if (!TR7_IS_PAIR(args))
+      return 1;
+
+   indexes[1] = ivalue(TR7_CAR(args));
+   if (indexes[1] < indexes[0])
+      return -1;
+   return 2;
+}
+
+struct substring_desc {
+   char *string;
+   tr7_uint_t length;
+   tr7_int_t indexes[2];
+   tr7_int_t offsets[2];
+};
+
+static int make_substring_desc(tr7_t args, struct substring_desc *subd, tr7_t string)
+{
+   int n;
+   ssize_t ssz;
+   tr7_uint_t len;
+
+   /* get string */
+   subd->string = TR7_VALUE_STRING(string);
+   subd->length = len = TR7_LENGTH_STRING(string);
+
+   /* get bounds */
+   n = get_start_end(args, subd->indexes);
+   if (n < 0)
+      return 0;
+   if (n == 0) {
+      subd->indexes[0] = 0;
+      subd->offsets[0] = 0;
+   }
+   else {
+      ssz = utf8_offset_pos((uint8_t*)subd->string, len, (tr7_uint_t)subd->indexes[0]);
+      if (ssz < 0)
+         return 0;
+      subd->offsets[0] = ssz;
+   }
+   if (n <= 1) {
+      subd->indexes[1] = subd->indexes[0] + string_nchars(&subd->string[subd->indexes[0]], len - subd->indexes[0]);
+      subd->offsets[1] = len;
+   }
+   else {
+      ssz = utf8_offset_pos((uint8_t*)&subd->string[subd->offsets[0]], len - subd->offsets[0], (tr7_uint_t)(subd->indexes[1] - subd->indexes[0]));
+      if (ssz < 0)
+         return 0;
+      subd->offsets[1] = subd->offsets[0] + ssz;
+   }
+   return 1;
+}
+
+static int get_substring_desc(tr7_t args, struct substring_desc *subd)
+{
+   return make_substring_desc(TR7_CDR(args), subd, TR7_CAR(args));
+}
+
 /* implement 'string->list' */
 static int op_string_to_list(tr7_scheme_t tsc, enum operation_code op)
 {
-   ssize_t ssz;
    wint_t car;
    tr7_t *l, r, x;
-   char *str;
-   tr7_uint_t len, index, index2, offset, offset2;
+   struct substring_desc subd;
 
-   /* get string */
-   x = tsc->args;
-   str = TR7_VALUE_STRING(TR7_CAR(x));
-   len = TR7_LENGTH_STRING(TR7_CAR(x));
-   /* get bounds */
-   x = TR7_CDR(x);
-   if (!TR7_IS_PAIR(x)) {
-      offset = 0;
-      offset2 = len;
-   }
-   else {
-      index = (tr7_uint_t)ivalue(TR7_CAR(x));
-      ssz = utf8_offset_pos((uint8_t*)str, len, index);
-      if (ssz < 0)
-         goto bound_error;
-      offset = (tr7_uint_t)ssz;
-      x = TR7_CDR(x);
-      if (!TR7_IS_PAIR(x))
-         offset2 = len;
-      else {
-         index2 = (tr7_uint_t)ivalue(TR7_CAR(x));
-         if (index2 < index)
-            goto bound_error;
-         ssz = utf8_offset_pos((uint8_t*)&str[offset], len - offset, index2 - index);
-         if (ssz < 0)
-            goto bound_error;
-         offset2 = offset + (tr7_uint_t)ssz;
-      }
-   }
+   if (!get_substring_desc(tsc->args, &subd))
+      goto bound_error;
+
    /* make list */
    r = TR7_NIL;
    l = &r;
-   while(offset < offset2) {
-      offset += utf8_to_char((uint8_t*)&str[offset], &car);
+   while(subd.offsets[0] < subd.offsets[1]) {
+      subd.offsets[0] += utf8_to_char((uint8_t*)&subd.string[subd.offsets[0]], &car);
       *l = x = tr7_cons(tsc, TR7_FROM_CHAR(car), TR7_NIL);
       l = &TR7_CDR(x);
    }
@@ -9578,86 +9628,132 @@ bound_error:
    return Error_0(tsc, "string->list: bound error");
 }
 
-/* implement '' */
-static int opexe_string(tr7_scheme_t tsc, enum operation_code op)
+/* implement 'substring' and 'string-copy' */
+static int op_string_copy(tr7_scheme_t tsc, enum operation_code op)
 {
-   tr7_t x, deststr;
-   char *str;
-   tr7_int_t car;
-   tr7_uint_t len, index, index2, pos;
+   struct substring_desc subd;
+   if (!get_substring_desc(tsc->args, &subd))
+      return Error_0(tsc, "string-copy: bound error");
+   return s_return_single(tsc, tr7_make_string_copy_length(tsc, &subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]));
+}
 
-   switch (op) {
+/* implement 'string-copy!' */
+static int op_string_copy_to(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t args, to;
+   char *str, *cpy;
+   ssize_t ssz;
+   size_t at, len, start, stop, slen, dlen;
+   struct substring_desc subd;
 
-   case OP_SUBSTR:             /* substring */
-   case OP_STRCPY:             /* string-copy */
-         x = tsc->args;
-         deststr = 0;
-         pos = 0;
-         goto docopy;
+   /* get destination data */
+   args = tsc->args;
+   to = TR7_CAR(args);
+   str = TR7_VALUE_STRING(to);
+   len = TR7_LENGTH_STRING(to);
+   args = TR7_CDR(args);
+   at = ivalue(TR7_CAR(args));
+   ssz = utf8_offset_pos((uint8_t*)str, len, at);
+   if (ssz < 0)
+      goto bound_error;
 
-   case OP_STRCPYSET:          /* string-copy! */
-         x = tsc->args;
-         deststr = TR7_CAR(x);
-         x = TR7_CDR(x);
-         pos = (tr7_uint_t)ivalue(TR7_CAR(x));
-         x = TR7_CDR(x);
-docopy:
-         str = TR7_VALUE_STRING(TR7_CAR(x));
-         len = TR7_LENGTH_STRING(TR7_CAR(x));
-         x = TR7_CDR(x);
-         if (TR7_IS_NIL(x)) {
-            index = 0;
-            index2 = len;
-         }
-         else {
-            index = (tr7_uint_t)ivalue(TR7_CAR(x));
-            x = TR7_CDR(x);
-            if (TR7_IS_NIL(x))
-               index2 = len;
-            else
-               index2 = (tr7_uint_t)ivalue(TR7_CAR(x));
-         }
-         if (index > len || index2 > len || index > index2)
-            return Error_0(tsc, "string-copy: bound error");
-         len = index2 - index;
-         if (!deststr)
-            deststr = tr7_make_string_copy_length(tsc, str + index, len);
-         else {
-            if (pos + len > TR7_LENGTH_STRING(deststr))
-               return Error_0(tsc, "string-copy!: bound error");
-            memmove(TR7_VALUE_STRING(deststr) + pos, str + index, len);
-         }
-         return s_return_single(tsc, deststr);
+   /* get source data */
+   if (!get_substring_desc(TR7_CDR(args), &subd))
+      goto bound_error;
 
-   case OP_STRFILL:            /* string-fill! */
-         x = tsc->args;
-         deststr = TR7_CAR(x);
-         x = TR7_CDR(x);
-         car = TR7_TO_CHAR(TR7_CAR(x));
-         x = TR7_CDR(x);
-         len = TR7_LENGTH_STRING(deststr);
-         if (TR7_IS_NIL(x)) {
-            index = 0;
-            index2 = len;
-         }
-         else {
-            index = (tr7_uint_t)ivalue(TR7_CAR(x));
-            x = TR7_CDR(x);
-            if (TR7_IS_NIL(x))
-               index2 = len;
-            else
-               index2 = (tr7_uint_t)ivalue(TR7_CAR(x));
-            if (index > len || index2 > len || index > index2)
-               return Error_0(tsc, "string-fill!: bound error");
-         }
-         if (index < index2)
-            memset(TR7_VALUE_STRING(deststr) + index, (char)car, index2 - index);
-         return s_return_single(tsc, deststr);
+   /* replaced destination length */
+   start = (size_t)ssz;
+   ssz = utf8_offset_pos((uint8_t*)&str[start], len - start, subd.indexes[1] - subd.indexes[0]);
+   if (ssz < 0)
+      goto bound_error;
+   dlen = (size_t)ssz;
+   stop = start + dlen;
 
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
+   /* copy */
+   slen = subd.offsets[1] - subd.offsets[0];
+   if (dlen >= slen) {
+      /* replaced length greater than replacement's one */
+      memcpy(&str[start], &subd.string[subd.offsets[0]], slen);
+      if (dlen > slen) {
+         memmove(&str[start + slen], &str[start + dlen], len - stop);
+         TR7_SET_LENGTH_STRING(to, len + slen - dlen);
+      }
    }
+   else {
+      cpy = memalloc(tsc, len + slen - dlen + 1);
+      if (!cpy)
+         return Error_0(tsc, "string-copy!: out of memory");
+      TR7_SET_LENGTH_STRING(to, len + slen - dlen);
+      cpy[len + slen - dlen] = 0;
+      TR7_VALUE_STRING(to) = (char*)cpy;
+      memcpy(cpy, str, start);
+      memcpy(&cpy[start], &subd.string[subd.offsets[0]], slen);
+      memcpy(&cpy[start + slen], &str[start + dlen], len - stop);
+      memfree(tsc, str);
+   }
+   return s_return_single(tsc, to);
+
+bound_error:
+   return Error_0(tsc, "string-copy!: bound error");
+}
+
+/* implement 'string-fill!' */
+static int op_string_fill(tr7_scheme_t tsc, enum operation_code op)
+{
+   char buf[UTF8BUFFSIZE];
+   wint_t car;
+   tr7_t args, to;
+   char *cpy;
+   size_t szc, nlen, olen, nc;
+   struct substring_desc subd;
+
+   /* get parameters */
+   args = tsc->args;
+   to = TR7_CAR(args);
+   args = TR7_CDR(args);
+   car = TR7_TO_CHAR(TR7_CAR(args));
+   if (!make_substring_desc(TR7_CDR(args), &subd, to))
+      goto bound_error;
+
+   /* lengths */
+   szc = char_to_utf8(car, (uint8_t*)buf);
+   nc = subd.indexes[1] - subd.indexes[0];
+   nlen = szc * nc;
+   olen = subd.offsets[1] - subd.offsets[0];
+
+   /* set */
+   if (olen >= nlen) {
+      /* replaced length greater than replacement's one */
+      while(nc) {
+         memcpy(&subd.string[subd.offsets[0]], buf, szc);
+         subd.offsets[0] += szc;
+         nc--;
+      }
+      if (olen > nlen) {
+         memmove(&subd.string[subd.offsets[0]], &subd.string[subd.offsets[1]], subd.length - subd.offsets[1]);
+         TR7_SET_LENGTH_STRING(to, subd.length + nlen - olen);
+      }
+   }
+   else {
+      cpy = memalloc(tsc, subd.length + nlen - olen + 1);
+      if (!cpy)
+         return Error_0(tsc, "string-copy!: out of memory");
+      TR7_SET_LENGTH_STRING(to, subd.length + nlen - olen);
+      cpy[subd.length + nlen - olen] = 0;
+      TR7_VALUE_STRING(to) = (char*)cpy;
+      memcpy(cpy, subd.string, subd.offsets[0]);
+      while(nc) {
+         memcpy(&cpy[subd.offsets[0]], buf, szc);
+         subd.offsets[0] += szc;
+         nc--;
+      }
+      memcpy(&cpy[subd.offsets[0]], &subd.string[subd.offsets[1]], subd.length - subd.offsets[1]);
+      memfree(tsc, subd.string);
+   }
+   return s_return_single(tsc, to);
+
+bound_error:
+   return Error_0(tsc, "string-fill!: bound error");
 }
 
 /*================= (scheme char) ====================*/
@@ -12829,10 +12925,10 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_string_append, "string-append", 0, INF_ARG, TST_STRING, STRAPPEND)
    _PROC___(op_string_to_list, "string->list", 1, 3, TST_STRING TST_NATURAL TST_NATURAL, STR2LST)
    _PROC___(op_list_to_string, "list->string", 1, 1, TST_LIST, LST2STR)
-   _PROC___(opexe_string, "substring", 3, 3, TST_STRING TST_NATURAL, SUBSTR)
-   _PROC___(opexe_string, "string-copy", 1, 3, TST_STRING TST_NATURAL, STRCPY)
-   _PROC___(opexe_string, "string-copy!", 3, 5, TST_STRING TST_NATURAL TST_STRING TST_NATURAL, STRCPYSET)
-   _PROC___(opexe_string, "string-fill!", 2, 4, TST_STRING TST_CHAR TST_NATURAL, STRFILL)
+   _PROC___(op_string_copy, "substring", 3, 3, TST_STRING TST_NATURAL, SUBSTR)
+   _PROC___(op_string_copy, "string-copy", 1, 3, TST_STRING TST_NATURAL, STRCPY)
+   _PROC___(op_string_copy_to, "string-copy!", 3, 5, TST_STRING TST_NATURAL TST_STRING TST_NATURAL, STRCPYSET)
+   _PROC___(op_string_fill, "string-fill!", 2, 4, TST_STRING TST_CHAR TST_NATURAL, STRFILL)
 
    /* char library */
 /*================= (scheme char) ====================*/
