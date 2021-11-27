@@ -3,10 +3,15 @@
   (display "tr7i> ")
   (let ((expr (read)))
     (unless (eof-object? expr)
-        (guard (e
-            ((error-object? e) (display "error: ") (display (error-object-message e)))
-            (#t (display "unknow exception")))
-          (write-shared (eval expr)))
-        (newline)
-        (repl))))
+       (let-values (((ok item) (guard (e (#t (values #f e)))
+                                   (values #t (eval expr)))))
+          (if ok
+            (write-shared item)
+            (if (error-object? item)
+              (begin
+                (display "error: ")
+                (display (error-object-message item)))
+              (display "catched unknow exception")))
+          (newline)
+          (repl)))))
 (newline)

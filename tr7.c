@@ -6494,19 +6494,13 @@ static int s_begin(tr7_scheme_t tsc, tr7_t exprs)
 static tr7_guard_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
 {
    tr7_cell_t x;
-   tr7_guard_t g;
 
    /* skip stack until guard */
    while (!TR7_IS_NIL(dump)) {
       x = TR7_TO_CELL(dump);
       switch(TR7_CELL_KIND(x)) {
       case TR7_HEAD_KIND_GUARD:
-         g = TR7_CELL_TO_GUARD(x);
-         if (!TR7_IS_NIL(g->expr))
-            return g;
-         /* re-guard */
-         dump = g->env;
-         break;
+         return TR7_CELL_TO_GUARD(x);
       case TR7_HEAD_KIND_PARAMSAVE:
          tsc->params = TR7_CELL_TO_PARAMSAVE(x)->params;
          /*@fallthrough@*/
@@ -6518,28 +6512,19 @@ static tr7_guard_t s_get_guard(tr7_scheme_t tsc, tr7_t dump)
    return NULL;
 }
 
-static void s_guard(tr7_scheme_t tsc, tr7_t expr, int handler)
+static void s_guard_kind(tr7_scheme_t tsc, tr7_t expr, unsigned kind, tr7_t env)
 {
    tr7_guard_t g = GET_CELLS(tsc, g, 0);
-   g->head = TR7_MAKE_HEAD(handler, TR7_HEAD_KIND_GUARD);
+   g->head = TR7_MAKE_HEAD(kind, TR7_HEAD_KIND_GUARD);
    g->dump = tsc->dump;
    g->expr = expr;
-   g->env = tsc->envir;
+   g->env = env;
    tsc->dump = TR7_FROM_GUARD(g);
 }
 
-static void s_reguard(tr7_scheme_t tsc, tr7_guard_t guard)
+static void s_guard(tr7_scheme_t tsc, tr7_t expr, unsigned kind)
 {
-   tr7_guard_t re, g = GET_CELLS(tsc, g, 0);
-
-   g->head = TR7_HEAD_KIND_GUARD;
-
-   /* what was the guard of previous */
-   re = s_get_guard(tsc, guard->dump);
-   g->dump = tsc->dump;
-   g->expr = TR7_NIL;
-   g->env = re == NULL ? TR7_NIL : re->dump;
-   tsc->dump = TR7_FROM_GUARD(g);
+   s_guard_kind(tsc, expr, kind, tsc->envir);
 }
 
 /* ========== Evaluation Cycle: handling dynamic wind ========== */
@@ -7764,14 +7749,12 @@ static int op_guard(tr7_scheme_t tsc, enum operation_code op)
       tr7_t guard = TR7_CAR(expr);
       tr7_t body = TR7_CDR(expr);
       if (TR7_IS_PAIR(guard) && TR7_IS_SYMBOL(TR7_CAR(guard)) && TR7_IS_PAIR(body)) {
-         s_guard(tsc, guard, 0);
+         s_guard(tsc, guard, TR7_GUARD_KIND_GUARD);
          return do_begin(tsc, body);
       }
    }
    return Error_1(tsc, "invalid guard:", expr);
 }
-
-static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable);
 
 static int do_guard_cond(tr7_scheme_t tsc, tr7_t clauses)
 {
@@ -7790,6 +7773,8 @@ static int op_guard_cond(tr7_scheme_t tsc, enum operation_code op)
    tr7_t clauses = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
       return do_guard_cond(tsc, TR7_CDR(clauses));
+   tr7_guard_t guard = s_get_guard(tsc, tsc->dump);
+   tsc->dump = guard->expr;
    return do_begin_or_feed_to(tsc, TR7_CDAR(clauses));
 }
 
@@ -7798,52 +7783,62 @@ static int op_with_exception_handler(tr7_scheme_t tsc, enum operation_code op)
    tr7_t expr = tsc->args;
    tr7_t handler = TR7_CAR(expr);
    tr7_t thunk = TR7_CADR(expr);
-   s_guard(tsc, handler, 1);
+   s_guard(tsc, handler, TR7_GUARD_KIND_HANDLER);
    return s_exec_0(tsc, thunk);
 }
 
 static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
 {
-   int handler;
+   unsigned gkind;
    tr7_t expr;
 
-
+   /* retrieves the current guard */
    tr7_guard_t guard = s_get_guard(tsc, tsc->dump);
-   if (guard == NULL) {
-      tr7_record_t err = tr7_to_record_recid_cond(errobj, tsc->errorid);
-      if (err != NULL) {
-         log_str(tsc, "Error: ");
-         log_item_string(tsc, err->items[0]);
-         if (!TR7_IS_NIL(err->items[1])) {
-            log_str(tsc, " ");
-            log_item(tsc, err->items[1]);
-         }
-      }
+   while(guard != NULL) {
+      /* inspect the found guard */
+      gkind = TR7_HEAD_UVALUE(guard->head);
+      if (gkind & TR7_GUARD_KIND_REPEAT)
+         guard = s_get_guard(tsc, guard->env);
       else {
-         log_str(tsc, "Exception: ");
-         log_item(tsc, errobj);
+         s_guard_kind(tsc, TR7_FROM_GUARD(guard), TR7_GUARD_KIND_REPEAT, guard->dump);
+         tsc->envir = mk_environment(tsc, guard->env, 1);
+
+         if (gkind & TR7_GUARD_KIND_HANDLER) {
+            if (!continuable)
+               s_save(tsc, OP_RERAISE, errobj);
+            return s_exec_1(tsc, guard->expr, errobj);
+         }
+
+         expr = guard->expr;
+         new_slot_in_env(tsc, TR7_CAR(expr), errobj);
+         return do_guard_cond(tsc, TR7_CDR(expr));
       }
-      log_str(tsc, "\n");
-      tsc->retcode = -1;
-      /* TODO hum? env? params? Exit? */
-      tsc->dump = TR7_NIL;
-      tsc->envir = tsc->global_env;
-      tsc->params = TR7_NIL;
-      return s_goto(tsc, OP_T0LVL); /* EXIT? */
    }
 
-   handler = TR7_HEAD_VALUE(guard->head);
-   tsc->envir = mk_environment(tsc, guard->env, 1);
-   s_reguard(tsc, guard);
-   if (handler && !continuable)
-      s_save(tsc, OP_RERAISE, errobj);
-
-   expr = guard->expr;
-   if (handler)
-      return s_exec_1(tsc, expr, errobj);
-
-   new_slot_in_env(tsc, TR7_CAR(expr), errobj);
-   return do_guard_cond(tsc, TR7_CDR(expr));
+   /* no guard found, print the error */
+   /* TODO TODO TODO TODO */
+   /* TODO TODO TODO TODO */
+   tr7_record_t err = tr7_to_record_recid_cond(errobj, tsc->errorid);
+   if (err != NULL) {
+      log_str(tsc, "Error: ");
+      log_item_string(tsc, err->items[0]);
+      if (!TR7_IS_NIL(err->items[1])) {
+         log_str(tsc, " ");
+         log_item(tsc, err->items[1]);
+      }
+   }
+   else {
+      log_str(tsc, "Exception: ");
+      log_item(tsc, errobj);
+   }
+   log_str(tsc, "\n");
+   /* TODO TODO TODO TODO */
+   /* TODO hum? env? params? Exit? */
+   tsc->retcode = -1;
+   tsc->dump = TR7_NIL;
+   tsc->envir = tsc->global_env;
+   tsc->params = TR7_NIL;
+   return s_goto(tsc, OP_T0LVL); /* EXIT? */
 }
 
 /* implement 'raise' */
