@@ -141,7 +141,6 @@
 *  SHOW_OPCODES               : 1 : Allows to show names of opcodes
 *  USE_ASCII_NAMES            : 1 : Allows naming ASCII control codes
 *  USE_DL                     : 1 : Allows use of loading shared library modules
-*  USE_ERROR_HOOK             : 1 : Enable hooking errors with *error-hook*
 *  USE_MATH                   : 1 : Allows use of functions of math.h
 *  USE_NO_FEATURES            : 0 : Removes all features (as setting each to 0)
 *  USE_TRACING                : 1 : Allows to trace execution (for debugging)
@@ -161,9 +160,6 @@
 #ifndef USE_DL
 #define USE_DL 1
 #endif
-#ifndef USE_ERROR_HOOK
-#define USE_ERROR_HOOK 1
-#endif
 #ifndef USE_MATH
 #define USE_MATH 1
 #endif
@@ -177,7 +173,6 @@
 #  undef SHOW_OPCODES
 #  undef USE_ASCII_NAMES
 #  undef USE_DL
-#  undef USE_ERROR_HOOK
 #  undef USE_MATH
 #  undef USE_TRACING
 #endif
@@ -7812,14 +7807,6 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
    int handler;
    tr7_t expr;
 
-#if USE_ERROR_HOOK
-   tr7_t x;
-   if (environment_get(tsc->envir, SYMBOL(ERROR_HOOK), &x)) {
-      tsc->args = TR7_LIST2(tsc, x, errobj);
-      tsc->op = (int) OP_RECKON;
-      return Cycle_Error;
-   }
-#endif
 
    tr7_guard_t guard = s_get_guard(tsc, tsc->dump);
    if (guard == NULL) {
@@ -12589,9 +12576,6 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _SYMBOL_("include-library-declarations", INCLUDE_LIDCL)
    _SYMBOL_("*compile-hook*", COMPILE_HOOK)
    _SYMBOL_("*sharp-hook*", SHARP_HOOK)
-#if USE_ERROR_HOOK
-   _SYMBOL_("*error-hook*", ERROR_HOOK)
-#endif
 
 /*
 **************************************************************************
