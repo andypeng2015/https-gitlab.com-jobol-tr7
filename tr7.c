@@ -9910,255 +9910,298 @@ static int op_string_downcase(tr7_scheme_t tsc, enum operation_code op)
    return do_change_case(tsc, towlower);
 }
 #endif
-
-static int opexe_vector(tr7_scheme_t tsc, enum operation_code op)
+/*************************************************************************
+* SECTION OP_VECTOR
+* -----------------
+*
+* implement 'vector?'
+*/
+static int op_is_vector(tr7_scheme_t tsc, enum operation_code op)
 {
-   int i;
-   tr7_uint_t len, idx, idx2, pos;
-   tr7_t l, k, x, vec, destvec;
-   char *str;
-
-   switch (op) {
-   case OP_VECTORP:            /* vector? */
-      return s_retbool(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
-
-   case OP_VECTOR:             /* vector */
-      x = tsc->args;
-lsttovec:
-      i = tr7_list_length(x);
-      if (i < 0)
-         return Error_1(tsc, "vector: not a proper list:", tsc->args);
-      len = (tr7_uint_t)i;
-      vec = mk_vector(tsc, len, TR7_NIL);
-      if (TR7_IS_NIL(vec))
-         return Error_0(tsc, "memory depletion");
-      for (idx = 0; idx < len ; x = TR7_CDR(x))
-         set_vector_elem(vec, idx++, TR7_CAR(x));
-      return s_return_single(tsc, vec);
-
-   case OP_MKVECTOR:           /* make-vector */
-      x = tsc->args;
-      len = (tr7_uint_t)ivalue(TR7_CAR(x));
-      x = TR7_CDR(x);
-      k = TR7_IS_NIL(x) ? TR7_NIL : TR7_CAR(x);
-      vec = mk_vector(tsc, len, k);
-      if (TR7_IS_NIL(vec))
-         return Error_0(tsc, "memory depletion");
-      return s_return_single(tsc, vec);
-
-   case OP_VECLEN:             /* vector-length */
-      return s_return_integer(tsc, TR7_COUNT_VECTOR(TR7_CAR(tsc->args)));
-
-   case OP_VECREF:             /* vector-ref */
-      x = tsc->args;
-      vec = TR7_CAR(x);
-      idx = (tr7_uint_t)ivalue(TR7_CADR(x));
-      if (idx >= TR7_COUNT_VECTOR(vec))
-         return Error_1(tsc, "vector-ref: out of bounds:", TR7_CADR(x));
-      return s_return_single(tsc, vector_elem(vec, idx));
-
-   case OP_VECSET:             /* vector-set! */
-      x = tsc->args;
-      vec = TR7_CAR(x);
-      if (tr7_is_immutable(vec))
-         return Error_0(tsc, "vector-set!: unable to alter immutable vector");
-      x = TR7_CDR(x);
-      idx = (tr7_uint_t)ivalue(TR7_CAR(x));
-      if (idx >= TR7_COUNT_VECTOR(vec))
-         return Error_1(tsc, "vector-set!: out of bounds:", TR7_CAR(x));
-      set_vector_elem(vec, idx, TR7_CADR(x));
-      return s_return_single(tsc, vec);
-
-   case OP_VEC2LST:            /* vector->list */
-      x = tsc->args;
-      vec = TR7_CAR(x);
-      len = TR7_COUNT_VECTOR(vec);
-      x = TR7_CDR(x);
-      if (TR7_IS_NIL(x)) {
-         idx = 0;
-         idx2 = len;
-      }
-      else {
-         idx = (tr7_uint_t)ivalue(TR7_CAR(x));
-         x = TR7_CDR(x);
-         if (TR7_IS_NIL(x))
-            idx2 = len;
-         else
-            idx2 = (tr7_uint_t)ivalue(TR7_CAR(x));
-      }
-      if (idx > len || idx2 > len || idx > idx2)
-         return Error_0(tsc, "vector->list: bound error");
-      l = TR7_NIL;
-      while(idx < idx2) {
-         k = vector_elem(vec, --idx2);
-         l = tr7_cons(tsc, k, l);
-      }
-      return s_return_single(tsc, l);
-
-   case OP_LST2VEC:            /* list->vector */
-      x = TR7_CAR(tsc->args);
-      goto lsttovec;
-
-   case OP_VEC2STR:            /* vector->string */
-      x = tsc->args;
-      vec = TR7_CAR(x);
-      len = TR7_COUNT_VECTOR(vec);
-      x = TR7_CDR(x);
-      if (TR7_IS_NIL(x)) {
-         idx = 0;
-         idx2 = len;
-      }
-      else {
-         idx = (tr7_uint_t)ivalue(TR7_CAR(x));
-         x = TR7_CDR(x);
-         if (TR7_IS_NIL(x))
-            idx2 = len;
-         else
-            idx2 = (tr7_uint_t)ivalue(TR7_CAR(x));
-      }
-      if (idx > len || idx2 > len || idx > idx2)
-         return Error_0(tsc, "vector->string: bound error");
-      k = tr7_make_string(tsc, (tr7_uint_t)(idx2 - idx));
-      if (TR7_IS_NIL(k))
-         return Error_0(tsc, "memory depletion");
-      str = TR7_VALUE_STRING(k);
-      while (idx < idx2) {
-         x = vector_elem(vec, --idx2);
-         if (!TR7_IS_CHAR(x))
-            return Error_1(tsc, "vector->string: expected char but got ", TR7_CAR(x));
-         str[idx2 - idx] = (char)TR7_TO_CHAR(x);
-      }
-      return s_return_single(tsc, k);
-
-   case OP_STR2VEC:            /* string->vector */
-      x = tsc->args;
-      str = TR7_VALUE_STRING(TR7_CAR(x));
-      len = TR7_LENGTH_STRING(TR7_CAR(x));
-      x = TR7_CDR(x);
-      if (TR7_IS_NIL(x)) {
-         idx = 0;
-         idx2 = len;
-      }
-      else {
-         idx = (tr7_uint_t)ivalue(TR7_CAR(x));
-         x = TR7_CDR(x);
-         if (TR7_IS_NIL(x))
-            idx2 = len;
-         else
-            idx2 = (tr7_uint_t)ivalue(TR7_CAR(x));
-      }
-      if (idx > len || idx2 > len || idx > idx2)
-         return Error_0(tsc, "string->list: bound error");
-      vec = mk_vector(tsc, (tr7_uint_t)(idx2 - idx), TR7_NIL);
-      if (TR7_IS_NIL(vec))
-         return Error_0(tsc, "memory depletion");
-      while (idx < idx2) {
-         x = TR7_FROM_CHAR(str[--idx2]);
-         set_vector_elem(vec, idx2 - idx, x);
-      }
-      return s_return_single(tsc, vec);
-
-   case OP_VECCPY:             /* vector-copy */
-      x = tsc->args;
-      destvec = 0;
-      pos = 0;
-      goto docopy;
-
-   case OP_VECCPYSET:          /* vector-copy! */
-      x = tsc->args;
-      destvec = TR7_CAR(x);
-      x = TR7_CDR(x);
-      pos = (tr7_uint_t)ivalue(TR7_CAR(x));
-      x = TR7_CDR(x);
-docopy:
-      vec = TR7_CAR(x);
-      len = TR7_COUNT_VECTOR(vec);
-      x = TR7_CDR(x);
-      if (TR7_IS_NIL(x)) {
-         idx = 0;
-         idx2 = len;
-      }
-      else {
-         idx = (tr7_uint_t)ivalue(TR7_CAR(x));
-         x = TR7_CDR(x);
-         if (TR7_IS_NIL(x))
-            idx2 = len;
-         else
-            idx2 = (tr7_uint_t)ivalue(TR7_CAR(x));
-         if (idx > len || idx2 > len || idx > idx2)
-            return Error_0(tsc, "vector-copy: bound error");
-      }
-      if (!destvec) {
-         destvec = mk_vector(tsc, (tr7_uint_t)(idx2 - idx), TR7_NIL);
-         if (TR7_IS_NIL(destvec))
-            return Error_0(tsc, "memory depletion");
-      }
-      else {
-         if (pos + (tr7_uint_t)(idx2 - idx) > TR7_COUNT_VECTOR(destvec))
-            return Error_0(tsc, "vector-copy!: bound error");
-      }
-      /* TODO: memmove */
-      if (pos < idx) {
-         while (idx < idx2) {
-            x = vector_elem(vec, idx++);
-            set_vector_elem(destvec, pos++, x);
-         }
-      }
-      else {
-         pos += idx2 - idx;
-         while (idx < idx2) {
-            x = vector_elem(vec, --idx2);
-            set_vector_elem(destvec, --pos, x);
-         }
-      }
-      return s_return_single(tsc, destvec);
-
-   case OP_VECAPPEND:          /* vector-append */
-         /* compute needed length for new vector */
-         len = 0;
-         for (x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x))
-            len += TR7_COUNT_VECTOR(TR7_CAR(x));
-         destvec = mk_vector(tsc, len, TR7_NIL);
-         /* store the contents of the argument vectors into the new vector */
-         for (pos = 0, x = tsc->args; !TR7_IS_NIL(x); x = TR7_CDR(x)) {
-            vec = TR7_CAR(x);
-            len = TR7_COUNT_VECTOR(vec);
-            for (idx = 0 ; idx < len ; idx++)
-               set_vector_elem(destvec, pos++, vector_elem(vec, idx));
-         }
-         return s_return_single(tsc, destvec);
-
-   case OP_VECFILL:            /* vector-fill! */
-      x = tsc->args;
-      vec = TR7_CAR(x);
-      len = TR7_COUNT_VECTOR(vec);
-      x = TR7_CDR(x);
-      k = TR7_CAR(x);
-      x = TR7_CDR(x);
-      if (TR7_IS_NIL(x)) {
-         idx = 0;
-         idx2 = len;
-      }
-      else {
-         idx = (tr7_uint_t)ivalue(TR7_CAR(x));
-         x = TR7_CDR(x);
-         if (TR7_IS_NIL(x))
-            idx2 = len;
-         else
-            idx2 = (tr7_uint_t)ivalue(TR7_CAR(x));
-         if (idx > len || idx2 > len || idx > idx2)
-            return Error_0(tsc, "vector-fill!: bound error");
-      }
-      while (idx < idx2)
-         set_vector_elem(vec, idx++, k);
-      return s_return_single(tsc, vec);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
+   return s_retbool(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
+}
+/*  */
+static int do_list_to_vector(tr7_scheme_t tsc, tr7_t list)
+{
+   tr7_t vec;
+   tr7_uint_t len, idx;
+   int i = tr7_list_length(list);
+   if (i < 0)
+      return Error_1(tsc, "vector: not a proper list:", tsc->args);
+   len = (tr7_uint_t)i;
+   vec = mk_vector(tsc, len, TR7_NIL);
+   if (TR7_IS_NIL(vec))
+      return Error_0(tsc, "memory depletion");
+   for (idx = 0; idx < len ; list = TR7_CDR(list))
+      set_vector_elem(vec, idx++, TR7_CAR(list));
+   return s_return_single(tsc, vec);
+}
+/*
+* implement 'vector'
+*/
+static int op_vector(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_list_to_vector(tsc, tsc->args);
+}
+/*
+* implement 'list->vector'
+*/
+static int op_list_to_vector(tr7_scheme_t tsc, enum operation_code op)
+{
+   return do_list_to_vector(tsc, TR7_CAR(tsc->args));
+}
+/*
+* implement 'make-vector'
+*/
+static int op_make_vector(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t item, vec, args = tsc->args;
+   tr7_uint_t len = (tr7_uint_t)ivalue(TR7_CAR(args));
+   args = TR7_CDR(args);
+   item = TR7_IS_PAIR(args) ? TR7_CAR(args) : TR7_NIL;
+   vec = mk_vector(tsc, len, item);
+   if (TR7_IS_NIL(vec))
+      return Error_0(tsc, "memory depletion");
+   return s_return_single(tsc, vec);
+}
+/*
+* implement 'vector-length'
+*/
+static int op_vector_length(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_return_integer(tsc, TR7_COUNT_VECTOR(TR7_CAR(tsc->args)));
+}
+/*
+* implement 'vector-ref'
+*/
+static int op_vector_ref(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t args = tsc->args;
+   tr7_t vec = TR7_CAR(args);
+   tr7_uint_t idx = (tr7_uint_t)ivalue(TR7_CADR(args));
+   if (idx >= TR7_COUNT_VECTOR(vec))
+      return Error_1(tsc, "vector-ref: out of bounds:", TR7_CADR(args));
+   return s_return_single(tsc, vector_elem(vec, idx));
 }
 
+/* implement 'vector-set!' */
+static int op_vector_set(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t args = tsc->args;
+   tr7_t vec = TR7_CAR(args);
+   args = TR7_CDR(args);
+   tr7_uint_t idx = (tr7_uint_t)ivalue(TR7_CAR(args));
+   if (tr7_is_immutable(vec))
+      return Error_0(tsc, "vector-set!: unable to alter immutable vector");
+   if (idx >= TR7_COUNT_VECTOR(vec))
+      return Error_1(tsc, "vector-set!: out of bounds:", TR7_CAR(args));
+   set_vector_elem(vec, idx, TR7_CADR(args));
+   return s_return_single(tsc, vec);
+}
+
+struct subvector_desc {
+   tr7_t *items;
+   tr7_uint_t length;
+   tr7_int_t indexes[2];
+};
+
+static int make_subvector_desc(tr7_t args, struct subvector_desc *subd, tr7_t vector)
+{
+   int n;
+   tr7_vector_t vec = TR7_TO_VECTOR(vector);
+
+   subd->items = vec->items;
+   subd->length = TR7_VECTOR_COUNT(vec);
+
+   /* get bounds */
+   n = get_start_end(args, subd->indexes);
+   if (n < 0)
+      return 0;
+   if (n == 0)
+      subd->indexes[0] = 0;
+   else if (subd->indexes[0] < 0 || (tr7_uint_t)subd->indexes[0] > subd->length)
+      return 0;
+   if (n <= 1)
+      subd->indexes[1] = (tr7_int_t)subd->length;
+   else if (subd->indexes[1] < subd->indexes[0] || (tr7_uint_t)subd->indexes[1] > subd->length)
+      return 0;
+   return 1;
+}
+
+static int get_subvector_desc(tr7_t args, struct subvector_desc *subd)
+{
+   return make_subvector_desc(TR7_CDR(args), subd, TR7_CAR(args));
+}
+
+
+/* implement 'vector->list' */
+static int op_vector_to_list(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t l = TR7_NIL;
+   struct subvector_desc subd;
+
+   if (!get_subvector_desc(tsc->args, &subd))
+      return Error_0(tsc, "vector->list: bound error");
+
+   while(subd.indexes[0] < subd.indexes[1])
+      l = tr7_cons(tsc, subd.items[--subd.indexes[1]], l);
+   return s_return_single(tsc, l);
+}
+
+/* implement 'vector->string' */
+static int op_vector_to_string(tr7_scheme_t tsc, enum operation_code op)
+{
+   struct subvector_desc subd;
+   tr7_t res, car;
+   tr7_int_t idx, len;
+   char *str;
+
+   if (!get_subvector_desc(tsc->args, &subd))
+      return Error_0(tsc, "vector->string: bound error");
+
+   for (len = 0, idx = subd.indexes[0] ; idx < subd.indexes[1] ; idx++) {
+      car = subd.items[idx];
+      if (!TR7_IS_CHAR(car))
+         return Error_1(tsc, "vector->string: expected char but got ", car);
+      len += char_length(TR7_TO_CHAR(car));
+   }
+
+   res = tr7_make_string(tsc, len);
+   if (TR7_IS_NIL(res))
+      return Error_0(tsc, "memory depletion");
+
+   str = TR7_VALUE_STRING(res);
+   for (len = 0, idx = subd.indexes[0] ; idx < subd.indexes[1] ; idx++) {
+      car = subd.items[idx];
+      len += char_to_utf8(TR7_TO_CHAR(car), (uint8_t*)&str[len]);
+   }
+   return s_return_single(tsc, res);
+}
+
+/* implement 'vector-copy' */
+static int op_vector_copy(tr7_scheme_t tsc, enum operation_code op)
+{
+   struct subvector_desc subd;
+   tr7_vector_t vec;
+   tr7_t res;
+
+   if (!get_subvector_desc(tsc->args, &subd))
+      return Error_0(tsc, "vector-copy: bound error");
+
+   vec = alloc_vector(tsc, subd.indexes[1] - subd.indexes[0]);
+   if (!vec)
+      return Error_0(tsc, "memory depletion");
+
+   memcpy(vec->items, &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof *vec->items);
+
+   res = push_recent_cell(tsc, vec);
+   return s_return_single(tsc, res);
+}
+
+/* implement 'vector-copy!' */
+static int op_vector_copy_to(tr7_scheme_t tsc, enum operation_code op)
+{
+   struct subvector_desc subd;
+   tr7_vector_t vecto;
+   tr7_t args, to;
+   tr7_int_t at;
+
+   /* get destination data */
+   args = tsc->args;
+   to = TR7_CAR(args);
+   vecto = TR7_TO_VECTOR(to);
+   args = TR7_CDR(args);
+   at = ivalue(TR7_CAR(args));
+
+   /* get source data */
+   if (!get_subvector_desc(TR7_CDR(args), &subd)
+     || at < 0
+     || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_VECTOR_COUNT(vecto))
+      return Error_0(tsc, "vector-copy!: bound error");
+
+   memmove(&vecto->items[at], &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof *vecto->items);
+
+   return s_return_single(tsc, to);
+}
+
+/* implement 'vector-fill!' */
+static int op_vector_fill(tr7_scheme_t tsc, enum operation_code op)
+{
+   struct subvector_desc subd;
+   tr7_t args, vec, fill;
+
+   args = tsc->args;
+   vec = TR7_CAR(args);
+   args = TR7_CDR(args);
+   fill = TR7_CAR(args);
+   if (!make_subvector_desc(TR7_CDR(args), &subd, vec))
+      return Error_0(tsc, "vector-fill!: bound error");
+
+   while (subd.indexes[0] < subd.indexes[1])
+      subd.items[subd.indexes[0]++] = fill;
+
+   return s_return_single(tsc, vec);
+}
+
+/* implement 'vector-append' */
+static int op_vector_append(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_vector_t vec, from;
+   tr7_t args, res;
+   tr7_int_t pos, len;
+
+   /* compute needed length for new vector */
+   len = 0;
+   for (len = 0, args = tsc->args; TR7_IS_PAIR(args); args = TR7_CDR(args))
+      len += TR7_COUNT_VECTOR(TR7_CAR(args));
+
+   /* allocate */
+   vec = alloc_vector(tsc, len);
+   if (!vec)
+      return Error_0(tsc, "memory depletion");
+
+   /* store the contents of the argument vectors into the new vector */
+   for (pos = 0, args = tsc->args; TR7_IS_PAIR(args); args = TR7_CDR(args)) {
+      from = TR7_TO_VECTOR(TR7_CAR(args));
+      len = TR7_VECTOR_COUNT(from);
+      memcpy(&vec->items[pos], from->items, len * sizeof *vec->items);
+      pos += len;
+   }
+   res = push_recent_cell(tsc, vec);
+   return s_return_single(tsc, res);
+}
+
+/* implement 'string->vector' */
+static int op_string_to_vector(tr7_scheme_t tsc, enum operation_code op)
+{
+   wint_t car;
+   tr7_vector_t vec;
+   struct substring_desc subd;
+   tr7_int_t idx;
+   tr7_t res;
+
+   if (!get_substring_desc(tsc->args, &subd))
+      return Error_0(tsc, "string->vector: bound error");
+
+   /* allocate */
+   vec = alloc_vector(tsc, subd.indexes[1] - subd.indexes[0]);
+   if (!vec)
+      return Error_0(tsc, "memory depletion");
+
+   idx = 0;
+   while(subd.offsets[0] < subd.offsets[1]) {
+      subd.offsets[0] += utf8_to_char((uint8_t*)&subd.string[subd.offsets[0]], &car);
+      vec->items[idx++] = TR7_FROM_CHAR(car);
+   }
+
+   res = push_recent_cell(tsc, vec);
+   return s_return_single(tsc, res);
+}
+
+/*************************************************************************
+* SECTION OP_BYTEVECTOR
+* ---------------------
+*/
 static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
 {
    char c;
@@ -12950,20 +12993,20 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 #endif
 
 /*================= vector ====================*/
-   _PROC___(opexe_vector, "vector?", 1, 1, TST_ANY, VECTORP)
-   _PROC___(opexe_vector, "make-vector", 1, 2, TST_NATURAL TST_ANY, MKVECTOR)
-   _PROC___(opexe_vector, "vector", 0, INF_ARG, 0, VECTOR)
-   _PROC___(opexe_vector, "vector-length", 1, 1, TST_VECTOR, VECLEN)
-   _PROC___(opexe_vector, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, VECREF)
-   _PROC___(opexe_vector, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, VECSET)
-   _PROC___(opexe_vector, "vector->list", 1, 3, TST_VECTOR TST_NATURAL, VEC2LST)
-   _PROC___(opexe_vector, "list->vector", 1, 1, TST_LIST, LST2VEC)
-   _PROC___(opexe_vector, "vector->string", 1, 3, TST_VECTOR TST_NATURAL, VEC2STR)
-   _PROC___(opexe_vector, "string->vector", 1, 3, TST_STRING TST_NATURAL, STR2VEC)
-   _PROC___(opexe_vector, "vector-copy", 1, 3, TST_VECTOR TST_NATURAL, VECCPY)
-   _PROC___(opexe_vector, "vector-copy!", 3, 5, TST_VECTOR TST_NATURAL TST_VECTOR TST_NATURAL, VECCPYSET)
-   _PROC___(opexe_vector, "vector-append", 1, INF_ARG, TST_VECTOR, VECAPPEND)
-   _PROC___(opexe_vector, "vector-fill!", 2, 4, TST_VECTOR TST_ANY TST_NATURAL, VECFILL)
+   _PROC___(op_is_vector, "vector?", 1, 1, TST_ANY, VECTORP)
+   _PROC___(op_make_vector, "make-vector", 1, 2, TST_NATURAL TST_ANY, MKVECTOR)
+   _PROC___(op_vector, "vector", 0, INF_ARG, 0, VECTOR)
+   _PROC___(op_vector_length, "vector-length", 1, 1, TST_VECTOR, VECLEN)
+   _PROC___(op_vector_ref, "vector-ref", 2, 2, TST_VECTOR TST_NATURAL, VECREF)
+   _PROC___(op_vector_set, "vector-set!", 3, 3, TST_VECTOR TST_NATURAL TST_ANY, VECSET)
+   _PROC___(op_vector_to_list, "vector->list", 1, 3, TST_VECTOR TST_NATURAL, VEC2LST)
+   _PROC___(op_list_to_vector, "list->vector", 1, 1, TST_LIST, LST2VEC)
+   _PROC___(op_vector_to_string, "vector->string", 1, 3, TST_VECTOR TST_NATURAL, VEC2STR)
+   _PROC___(op_string_to_vector, "string->vector", 1, 3, TST_STRING TST_NATURAL, STR2VEC)
+   _PROC___(op_vector_copy, "vector-copy", 1, 3, TST_VECTOR TST_NATURAL, VECCPY)
+   _PROC___(op_vector_copy_to, "vector-copy!", 3, 5, TST_VECTOR TST_NATURAL TST_VECTOR TST_NATURAL, VECCPYSET)
+   _PROC___(op_vector_append, "vector-append", 1, INF_ARG, TST_VECTOR, VECAPPEND)
+   _PROC___(op_vector_fill, "vector-fill!", 2, 4, TST_VECTOR TST_ANY TST_NATURAL, VECFILL)
 
 /*================= bytevector ====================*/
    _PROC___(opexe_bytevector, "bytevector?", 1, 1, TST_ANY, BYTEVECP)
