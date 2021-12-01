@@ -52,6 +52,7 @@ int main(int argc, char **argv)
       printf("Use - as filename for stdin.\n");
       return 0;
    }
+   setvbuf(stdin, NULL, _IONBF, 0);
    setvbuf(stdout, NULL, _IOLBF, 0);
    setvbuf(stderr, NULL, _IOLBF, 0);
    tsc = tr7_scheme_create(NULL);
