@@ -9348,6 +9348,10 @@ static int op_int2char(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, TR7_FROM_CHAR(c));
 }
 
+/*************************************************************************
+* SECTION OP_STRING
+* -----------------
+*/
 /* ========== string operations ========== */
 
 /* implement 'string?' */
@@ -9518,7 +9522,10 @@ static int op_string_append(tr7_scheme_t tsc, enum operation_code op)
 
 
 
-
+/*
+* gets zero, one or two indexes from args
+* returns the count of indexes gotten
+*/
 static int get_start_end(tr7_t args, tr7_int_t indexes[2])
 {
    if (!TR7_IS_PAIR(args))
@@ -9738,6 +9745,10 @@ bound_error:
    return Error_0(tsc, "string-fill!: bound error");
 }
 
+/*************************************************************************
+* SECTION OP_SCHEME_CHAR
+* ----------------------
+*/
 /*================= (scheme char) ====================*/
 #if USE_SCHEME_CHAR
 static int do_char_cmp_ci(tr7_scheme_t tsc, int cmpmsk)
@@ -12771,9 +12782,9 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 
    _PROC___(op_int_sqrt, "exact-integer-sqrt", 1, 1, TST_NUMBER, EXACT_SQRT)
 
-/*   _PROC___(opexe_number, "numerator", 1, 1, TST_NUMBER, NUMERATOR) */
-/*   _PROC___(opexe_number, "denominator", 1, 1, TST_NUMBER, DENOMINATOR) */
-/*   _PROC___(opexe_number, "rationalize", 2, 2, TST_NUMBER, RATIONALIZE) */
+/*   _PROC___(op_numerator, "numerator", 1, 1, TST_NUMBER, NUMERATOR) */
+/*   _PROC___(op_denominator, "denominator", 1, 1, TST_NUMBER, DENOMINATOR) */
+/*   _PROC___(op_rationalize, "rationalize", 2, 2, TST_NUMBER, RATIONALIZE) */
 
 #if USE_MATH
    _PROC___(op_floor, "floor", 1, 1, TST_NUMBER, FLOOR)
@@ -12803,12 +12814,12 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 #endif
 
    /* complex library */
-/*   _PROC___(opexe_number, "make-rectangular", 2, 2, TST_NUMBER, CPLX_MKREC) */
-/*   _PROC___(opexe_number, "make-polar", 2, 2, TST_NUMBER, CPLX_MKPOL) */
-/*   _PROC___(opexe_number, "real-part", 1, 1, TST_NUMBER, CPLX_REAL) */
-/*   _PROC___(opexe_number, "imag-part", 1, 1, TST_NUMBER, CPLX_IMAG) */
-/*   _PROC___(opexe_number, "magnitude", 1, 1, TST_NUMBER, CPLX_MAGN) */
-/*   _PROC___(opexe_number, "angle", 1, 1, TST_NUMBER, CPLX_ANGLE) */
+/*   _PROC___(op_make_rectangular, "make-rectangular", 2, 2, TST_NUMBER, CPLX_MKREC) */
+/*   _PROC___(op_make_polar, "make-polar", 2, 2, TST_NUMBER, CPLX_MKPOL) */
+/*   _PROC___(op_real_part, "real-part", 1, 1, TST_NUMBER, CPLX_REAL) */
+/*   _PROC___(op_imag_part, "imag-part", 1, 1, TST_NUMBER, CPLX_IMAG) */
+/*   _PROC___(op_magnitude, "magnitude", 1, 1, TST_NUMBER, CPLX_MAGN) */
+/*   _PROC___(op_angle, "angle", 1, 1, TST_NUMBER, CPLX_ANGLE) */
 
 /*================= boolean ====================*/
    _PROC___(op_is_boolean, "boolean?", 1, 1, 0, BOOLP)
