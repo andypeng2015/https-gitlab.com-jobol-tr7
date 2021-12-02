@@ -460,7 +460,6 @@ struct tr7_scheme {
    unsigned strbufflen;
    char strbuff[STRBUFFSIZE];
 };
-
 /*
 **************************************************************************
 * SECTION DATA
@@ -686,14 +685,14 @@ static int setmarked(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
    memseg_t *ms = search_memseg(tsc, head);
    return ms ? markmemseg(ms, (unsigned)(head - ms->cells), count) : 0;
 }
-/*--
- *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
- *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
- *  for marking.
- *  Note that for cells other than vector, the vector structure is used
- *  to access the items of the cell and flag is used to record where
- *  backchaining is done.
- */
+/*
+*  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
+*  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
+*  for marking.
+*  Note that for cells other than vector, the vector structure is used
+*  to access the items of the cell and flag is used to record where
+*  backchaining is done.
+*/
 static void mark(tr7_scheme_t tsc, tr7_t o)
 {
    tr7_cell_t cell;
@@ -10935,6 +10934,35 @@ static int op_peek_char(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, TR7_FROM_CHAR(car));
 }
 
+/* implementation of 'read-line' */
+static int op_read_line(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t res;
+   wint_t car;
+   int cr = 0;
+   port_t *pt = get_optional_inport(tsc, tsc->args);
+
+   strbuff_start(tsc);
+   for(;;) {
+      car = port_read_char(tsc, pt);
+      if (car == WEOF || car == '\n') {
+         if (!strbuff_stop(tsc))
+            break;
+         res = tr7_make_string_copy_length(tsc, tsc->strbuff, tsc->strbufflen);
+         if (TR7_IS_NIL(res))
+            return error_out_of_memory(tsc);
+         return s_return_single(tsc, res);
+      }
+      if (cr && !strbuff_add(tsc, '\r'))
+         break;
+      if (car == '\r')
+         cr = 1;
+      else if (!strbuff_add(tsc, car))
+         break;
+   }
+   return Error_0(tsc, "line too long");
+}
+
 /* implementation of 'eof-object?' */
 static int op_is_eof_object(tr7_scheme_t tsc, enum operation_code op)
 {
@@ -13149,7 +13177,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 /*================= input ====================*/
    _PROC___(op_read_char, "read-char", 0, 1, TST_INPORT, READ_CHAR)
    _PROC___(op_peek_char, "peek-char", 0, 1, TST_INPORT, PEEK_CHAR)
-/*   _PROC___(opexe_input, "read-line", 0, 1, TST_INPORT, READ_LINE) */
+   _PROC___(op_read_line, "read-line", 0, 1, TST_INPORT, READ_LINE)
    _PROC___(op_is_eof_object, "eof-object?", 1, 1, 0, EOFOBJP)
    _PROC___(op_eof_object, "eof-object", 0, 0, 0, EOFOBJ)
    _PROC___(op_is_char_ready, "char-ready?", 0, 1, TST_INPORT, CHAR_READY)
