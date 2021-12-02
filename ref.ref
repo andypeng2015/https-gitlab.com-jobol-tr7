@@ -3,7 +3,7 @@
 (tr7-show-prompt #t)
 #f
 tr7> TOTO
-Error: (ref.scm : 9) eval: unbound variable: TOTO
+Error: (ref.scm : 9) OP_T1LVL: unbound variable: TOTO
 tr7> (define |two words| "due parole")
 |two words|
 tr7> |two words|
@@ -15,13 +15,13 @@ fact
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (ref.scm : 26) eval: unbound variable: FACT
+Error: (ref.scm : 26) OP_T1LVL: unbound variable: FACT
 tr7> (fact 5)
 120
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (ref.scm : 31) eval: unbound variable: FACT
+Error: (ref.scm : 31) OP_T1LVL: unbound variable: FACT
 tr7> (fact 5)
 120
 tr7> (let ((x (list 'a 'b 'c))) (set-cdr! (cddr x) x) x)
@@ -839,7 +839,7 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (ref.scm : 853) improper list-copy argument
+Error: (ref.scm : 853) list-copy: invalid argument: (#1=(a b a b . #1#))
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1303,5 +1303,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 882 items were recovered (7056), 40630 free now (325040/360000).
+gc...done: 891 items were recovered (7128), 40630 free now (325040/360000).
 tr7> 

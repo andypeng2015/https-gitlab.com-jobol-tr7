@@ -517,6 +517,7 @@ static const struct tr7_buffer predefined_symbols[] = {
 
 static void Eval_Cycle(tr7_scheme_t tsc, enum operation_code op);
 
+static const char *get_opname(tr7_uint_t index, const char *defname);
 static const char *opername(tr7_t x);
 static const char *syntaxname(tr7_t x);
 
@@ -526,6 +527,7 @@ static void log_item_string(tr7_scheme_t tsc, tr7_t item);
 
 static void finalize_buffer(tr7_scheme_t tsc, tr7_cell_t a);
 static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a);
+
 /*
 **************************************************************************
 * SECTION MEMORY
@@ -6666,12 +6668,12 @@ static tr7_t mk_error_instance(tr7_scheme_t tsc, tr7_t msg, tr7_t irritants)
 
 static tr7_t mk_error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
 {
-   const char *str = s;
+   char sbuf[STRBUFFSIZE];
+   const char *str = s, *opn = get_opname(tsc->op, NULL);
+   int sts, offset = 0;
    tr7_t t;
 
 #if SHOW_ERROR_LINE
-   char sbuf[STRBUFFSIZE];
-
    /* make sure error is not in REPL */
    if (TR7_IS_PORT(tsc->loadport)) {
       port_t *pt = TR7__PORT__PORT(tsc->loadport);
@@ -6679,11 +6681,23 @@ static tr7_t mk_error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
       const char *fname = pt->flags & port_file ? pt->rep.stdio.filename : NULL;
 
       if (fname) {
-         snprintf(sbuf, STRBUFFSIZE, "(%s : %i) %s", fname, ln, s);
-         str = (const char *) sbuf;
+         sts = snprintf(sbuf, sizeof sbuf, "(%s : %i) ", fname, ln);
+         if (sts > 0 && sts < (int)sizeof sbuf)
+            offset = sts;
       }
    }
 #endif
+   if (opn) {
+      sts = snprintf(&sbuf[offset], (sizeof sbuf) - offset, "%s: ", opn);
+      if (sts > 0 && offset + sts < (int)sizeof sbuf)
+            offset += sts;
+   }
+   if (offset) {
+      sts = snprintf(&sbuf[offset], (sizeof sbuf) - offset, "%s", str);
+      if (sts > 0 && offset + sts < (int)sizeof sbuf)
+            str = sbuf;
+   }
+
    t = tr7_make_string_copy(tsc, str);
 
    return mk_error_instance(tsc, t, a);
@@ -6699,6 +6713,37 @@ static int Error_0(tr7_scheme_t tsc, const char *s)
 {
    return Error_1(tsc, s, TR7_NIL);
 }
+
+static int error_out_of_memory(tr7_scheme_t tsc)
+{
+   return Error_0(tsc, "out of memory");
+}
+
+static int error_out_of_bound(tr7_scheme_t tsc)
+{
+   return Error_1(tsc, "out of bound", tsc->args);
+}
+
+static int error_invalid_argument(tr7_scheme_t tsc)
+{
+   return Error_1(tsc, "invalid argument", tsc->args);
+}
+
+static int error_unbound(tr7_scheme_t tsc, tr7_t varname)
+{
+   return Error_1(tsc, "unbound variable", varname);
+}
+
+static int error_immutable(tr7_scheme_t tsc)
+{
+   return Error_0(tsc, "can not set immutable");
+}
+
+static int error_division_by_zero(tr7_scheme_t tsc)
+{
+   return Error_0(tsc, "division by zero");
+}
+
 
 #define Error_unavailable_feature(tsc, feat) Error_0(tsc, "unavailable feature (" feat "=0)")
 #define Error_not_yet_implemented(tsc) Error_0(tsc, "not yet implemented")
@@ -6925,7 +6970,7 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
       /* symbol */
       if (environment_get(tsc->envir, expr, &value))
          return s_return_single(tsc, value);
-      return Error_1(tsc, "eval: unbound variable:", expr);
+      return error_unbound(tsc, expr);
    }
    /* pair */
    head = TR7_CAR(expr);
@@ -6937,7 +6982,7 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
       }
 #endif
       if (!environment_get(tsc->envir, head, &value))
-         return Error_1(tsc, "eval: unbound variable:", head);
+         return error_unbound(tsc, head);
 #if USE_TRACING
       if (tsc->tracing) {
          log_str(tsc, "\nReturns: ");
@@ -7238,7 +7283,7 @@ static int op_set(tr7_scheme_t tsc, enum operation_code op)
 static int op_set_next(tr7_scheme_t tsc, enum operation_code op)
 {
    if (!environment_set(tsc, tsc->args, tsc->value, tsc->envir, 0))
-      return Error_1(tsc, "set!: unbound variable:", tsc->args);
+      return error_unbound(tsc, tsc->args);
    return s_return(tsc);
 
 }
@@ -7823,7 +7868,7 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
       log_str(tsc, "Error: ");
       log_item_string(tsc, err->items[0]);
       if (!TR7_IS_NIL(err->items[1])) {
-         log_str(tsc, " ");
+         log_str(tsc, ": ");
          log_item(tsc, err->items[1]);
       }
    }
@@ -8398,7 +8443,7 @@ static int op_div(tr7_scheme_t tsc, enum operation_code op)
    }
    for (; !TR7_IS_NIL(x); x = TR7_CDR(x)) {
       if (!tr7_num_div(&n, TR7_CAR(x)))
-         return Error_0(tsc, "division by zero");
+         return error_division_by_zero(tsc);
    }
    return s_return_single(tsc, tr7_num_get(tsc, &n));
 }
@@ -8425,7 +8470,7 @@ static int op_floor_div(tr7_scheme_t tsc, enum operation_code op)
    tr7_t x = tsc->args;
    tr7_num_set(&n, TR7_CAR(x));
    if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
-      return Error_0(tsc, "division by zero");
+      return error_division_by_zero(tsc);
    x = TR7_LIST2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
    return s_return_values(tsc, x);
 }
@@ -8437,7 +8482,7 @@ static int op_floor_quotient(tr7_scheme_t tsc, enum operation_code op)
    tr7_t x = tsc->args;
    tr7_num_set(&n, TR7_CAR(x));
    if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
-      return Error_0(tsc, "division by zero");
+      return error_division_by_zero(tsc);
    return s_return_single(tsc, tr7_num_get(tsc, &n));
 }
 
@@ -8448,7 +8493,7 @@ static int op_floor_rem(tr7_scheme_t tsc, enum operation_code op)
    tr7_t x = tsc->args;
    tr7_num_set(&n, TR7_CAR(x));
    if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
-      return Error_0(tsc, "division by zero");
+      return error_division_by_zero(tsc);
    return s_return_single(tsc, tr7_num_get(tsc, &nn));
 }
 
@@ -8459,7 +8504,7 @@ static int op_truncate_div(tr7_scheme_t tsc, enum operation_code op)
    tr7_t x = tsc->args;
    tr7_num_set(&n, TR7_CAR(x));
    if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
-      return Error_0(tsc, "division by zero");
+      return error_division_by_zero(tsc);
    x = TR7_LIST2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
    return s_return_values(tsc, x);
 }
@@ -8471,7 +8516,7 @@ static int op_truncate_quotient(tr7_scheme_t tsc, enum operation_code op)
    tr7_t x = tsc->args;
    tr7_num_set(&n, TR7_CAR(x));
    if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
-      return Error_0(tsc, "division by zero");
+      return error_division_by_zero(tsc);
    return s_return_single(tsc, tr7_num_get(tsc, &n));
 }
 
@@ -8482,7 +8527,7 @@ static int op_truncate_rem(tr7_scheme_t tsc, enum operation_code op)
    tr7_t x = tsc->args;
    tr7_num_set(&n, TR7_CAR(x));
    if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
-      return Error_0(tsc, "division by zero");
+      return error_division_by_zero(tsc);
    return s_return_single(tsc, tr7_num_get(tsc, &nn));
 }
 
@@ -8782,7 +8827,7 @@ static int op_set_car(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (tr7_is_immutable(x))
-      return Error_0(tsc, "set-car!: unable to alter immutable pair");
+      return error_immutable(tsc);
    TR7_CAR(x) = TR7_CADR(tsc->args);
    return s_return_single(tsc, x);
 }
@@ -8792,7 +8837,7 @@ static int op_set_cdr(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (tr7_is_immutable(x))
-      return Error_0(tsc, "set-car!: unable to alter immutable pair");
+      return error_immutable(tsc);
    TR7_CDR(x) = TR7_CADR(tsc->args);
    return s_return_single(tsc, x);
 }
@@ -8801,7 +8846,7 @@ static int do_cxr(tr7_scheme_t tsc, tr7_t (*cxr)(tr7_t))
 {
    tr7_t v = cxr(TR7_CAR(tsc->args));
    if (TR7_IS_VOID(v))
-      return Error_0(tsc, "bad cxr argument");
+      return error_invalid_argument(tsc);
    return s_return_single(tsc, v);
 }
 
@@ -8864,7 +8909,7 @@ static int op_length(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_int_t n = (tr7_int_t)tr7_list_length(TR7_CAR(tsc->args));
    if (n < 0)
-      return Error_1(tsc, "length: not a list:", TR7_CAR(tsc->args));
+      return error_invalid_argument(tsc);
    return s_return_integer(tsc, n);
 }
 
@@ -8881,7 +8926,7 @@ static int op_append(tr7_scheme_t tsc, enum operation_code op)
    while (!TR7_IS_NIL(TR7_CDR(x))) {
       v = tr7_reverse(tsc, TR7_CAR(x), v);
       if (TR7_IS_VOID(v))
-         return Error_0(tsc, "non-list argument to append");
+         return error_invalid_argument(tsc);
       x = TR7_CDR(x);
    }
    return s_return_single(tsc, tr7_reverse_in_place(v, TR7_CAR(x))); /* TODO: avoid reversing */
@@ -8902,7 +8947,7 @@ static int op_list_tail(tr7_scheme_t tsc, enum operation_code op)
    tr7_int_t n = TR7_TO_INT(TR7_CADR(x));
    for ( ; n > 0 ; n--, v = TR7_CDR(v))
       if (!TR7_IS_PAIR(v))
-         return Error_0(tsc, "invalid list-tail arguments");
+         return error_invalid_argument(tsc);
    return s_return_single(tsc, v);
 }
 
@@ -8914,9 +8959,9 @@ static int op_list_ref(tr7_scheme_t tsc, enum operation_code op)
    tr7_t v = TR7_CAR(x);
    for (n = TR7_TO_INT(TR7_CADR(x)) ; n > 0 ; n--, v = TR7_CDR(v))
       if (!TR7_IS_PAIR(v))
-         return Error_0(tsc, "invalid list-ref arguments");
+         return error_invalid_argument(tsc);
    if (!TR7_IS_PAIR(v))
-      return Error_0(tsc, "invalid list-ref arguments");
+      return error_invalid_argument(tsc);
    return s_return_single(tsc, TR7_CAR(v));
 }
 
@@ -8929,9 +8974,9 @@ static int op_list_set(tr7_scheme_t tsc, enum operation_code op)
    x = TR7_CDR(x);
    for (n = TR7_TO_INT(TR7_CAR(x)) ; n > 0 ; n--, v = TR7_CDR(v))
       if (!TR7_IS_PAIR(v))
-         return Error_0(tsc, "invalid list-set! arguments");
+         return error_invalid_argument(tsc);
    if (!TR7_IS_PAIR(v))
-      return Error_0(tsc, "invalid list-set! arguments");
+      return error_invalid_argument(tsc);
    TR7_CAR(v) = TR7_CADR(x);
    return s_return_void(tsc);
 }
@@ -8943,7 +8988,7 @@ static int op_list_copy(tr7_scheme_t tsc, enum operation_code op)
    if (!TR7_IS_PAIR(x))
       return s_return_single(tsc, x);
    if (!list_copy(tsc, x, &v, &x))
-      return Error_0(tsc, "improper list-copy argument");
+      return error_invalid_argument(tsc);
    return s_return_single(tsc, v);
 }
 
@@ -9415,7 +9460,7 @@ static int op_string_ref(tr7_scheme_t tsc, enum operation_code op)
 {
    wint_t car = tr7_string_ref(TR7_CAR(tsc->args), (size_t)ivalue(TR7_CADR(tsc->args)));
    if (car == (wint_t)WEOF)
-      return Error_1(tsc, "string-ref: out of bounds:", TR7_CADR(tsc->args));
+      return error_out_of_bound(tsc);
    return s_return_single(tsc, TR7_FROM_CHAR(car));
 }
 
@@ -9426,9 +9471,9 @@ static int op_string_set(tr7_scheme_t tsc, enum operation_code op)
    size_t index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
    wint_t car = TR7_TO_CHAR(TR7_CADDR(tsc->args));
    if (tr7_is_immutable(string))
-      return Error_1(tsc, "string-set!: unable to alter immutable string:", TR7_CAR(tsc->args));
+      return error_immutable(tsc);
    if (!tr7_string_set(tsc, string, index, car))
-      return Error_1(tsc, "string-set!: out of bounds:", TR7_CADR(tsc->args));
+      return error_out_of_bound(tsc);
    return s_return_void(tsc);
 }
 
@@ -9614,7 +9659,7 @@ static int op_string_to_list(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, r);
 
 bound_error:
-   return Error_0(tsc, "string->list: bound error");
+   return error_out_of_bound(tsc);
 }
 
 /* implement 'substring' and 'string-copy' */
@@ -9622,7 +9667,7 @@ static int op_string_copy(tr7_scheme_t tsc, enum operation_code op)
 {
    struct substring_desc subd;
    if (!get_substring_desc(tsc->args, &subd))
-      return Error_0(tsc, "string-copy: bound error");
+      return error_out_of_bound(tsc);
    return s_return_single(tsc, tr7_make_string_copy_length(tsc, &subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]));
 }
 
@@ -9671,7 +9716,7 @@ static int op_string_copy_to(tr7_scheme_t tsc, enum operation_code op)
    else {
       cpy = memalloc(tsc, len + slen - dlen + 1);
       if (!cpy)
-         return Error_0(tsc, "string-copy!: out of memory");
+         return error_out_of_memory(tsc);
       TR7_SET_LENGTH_STRING(to, len + slen - dlen);
       cpy[len + slen - dlen] = 0;
       TR7_VALUE_STRING(to) = (char*)cpy;
@@ -9683,7 +9728,7 @@ static int op_string_copy_to(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, to);
 
 bound_error:
-   return Error_0(tsc, "string-copy!: bound error");
+   return error_out_of_bound(tsc);
 }
 
 /* implement 'string-fill!' */
@@ -9726,7 +9771,7 @@ static int op_string_fill(tr7_scheme_t tsc, enum operation_code op)
    else {
       cpy = memalloc(tsc, subd.length + nlen - olen + 1);
       if (!cpy)
-         return Error_0(tsc, "string-copy!: out of memory");
+         return error_out_of_memory(tsc);
       TR7_SET_LENGTH_STRING(to, subd.length + nlen - olen);
       cpy[subd.length + nlen - olen] = 0;
       TR7_VALUE_STRING(to) = (char*)cpy;
@@ -9742,7 +9787,7 @@ static int op_string_fill(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, to);
 
 bound_error:
-   return Error_0(tsc, "string-fill!: bound error");
+   return error_out_of_bound(tsc);
 }
 
 /*************************************************************************
@@ -9931,7 +9976,7 @@ static int do_list_to_vector(tr7_scheme_t tsc, tr7_t list)
    len = (tr7_uint_t)i;
    vec = mk_vector(tsc, len, TR7_NIL);
    if (TR7_IS_NIL(vec))
-      return Error_0(tsc, "memory depletion");
+      return error_out_of_memory(tsc);
    for (idx = 0; idx < len ; list = TR7_CDR(list))
       set_vector_elem(vec, idx++, TR7_CAR(list));
    return s_return_single(tsc, vec);
@@ -9961,7 +10006,7 @@ static int op_make_vector(tr7_scheme_t tsc, enum operation_code op)
    item = TR7_IS_PAIR(args) ? TR7_CAR(args) : TR7_NIL;
    vec = mk_vector(tsc, len, item);
    if (TR7_IS_NIL(vec))
-      return Error_0(tsc, "memory depletion");
+      return error_out_of_memory(tsc);
    return s_return_single(tsc, vec);
 }
 /*
@@ -9980,7 +10025,7 @@ static int op_vector_ref(tr7_scheme_t tsc, enum operation_code op)
    tr7_t vec = TR7_CAR(args);
    tr7_uint_t idx = (tr7_uint_t)ivalue(TR7_CADR(args));
    if (idx >= TR7_COUNT_VECTOR(vec))
-      return Error_1(tsc, "vector-ref: out of bounds:", TR7_CADR(args));
+      return error_out_of_bound(tsc);
    return s_return_single(tsc, vector_elem(vec, idx));
 }
 
@@ -9994,7 +10039,7 @@ static int op_vector_set(tr7_scheme_t tsc, enum operation_code op)
    if (tr7_is_immutable(vec))
       return Error_0(tsc, "vector-set!: unable to alter immutable vector");
    if (idx >= TR7_COUNT_VECTOR(vec))
-      return Error_1(tsc, "vector-set!: out of bounds:", TR7_CAR(args));
+      return error_out_of_bound(tsc);
    set_vector_elem(vec, idx, TR7_CADR(args));
    return s_return_single(tsc, vec);
 }
@@ -10041,7 +10086,7 @@ static int op_vector_to_list(tr7_scheme_t tsc, enum operation_code op)
    struct subvector_desc subd;
 
    if (!get_subvector_desc(tsc->args, &subd))
-      return Error_0(tsc, "vector->list: bound error");
+      return error_out_of_bound(tsc);
 
    while(subd.indexes[0] < subd.indexes[1])
       l = tr7_cons(tsc, subd.items[--subd.indexes[1]], l);
@@ -10057,7 +10102,7 @@ static int op_vector_to_string(tr7_scheme_t tsc, enum operation_code op)
    char *str;
 
    if (!get_subvector_desc(tsc->args, &subd))
-      return Error_0(tsc, "vector->string: bound error");
+      return error_out_of_bound(tsc);
 
    for (len = 0, idx = subd.indexes[0] ; idx < subd.indexes[1] ; idx++) {
       car = subd.items[idx];
@@ -10068,7 +10113,7 @@ static int op_vector_to_string(tr7_scheme_t tsc, enum operation_code op)
 
    res = tr7_make_string(tsc, len);
    if (TR7_IS_NIL(res))
-      return Error_0(tsc, "memory depletion");
+      return error_out_of_memory(tsc);
 
    str = TR7_VALUE_STRING(res);
    for (len = 0, idx = subd.indexes[0] ; idx < subd.indexes[1] ; idx++) {
@@ -10086,11 +10131,11 @@ static int op_vector_copy(tr7_scheme_t tsc, enum operation_code op)
    tr7_t res;
 
    if (!get_subvector_desc(tsc->args, &subd))
-      return Error_0(tsc, "vector-copy: bound error");
+      return error_out_of_bound(tsc);
 
    vec = alloc_vector(tsc, subd.indexes[1] - subd.indexes[0]);
    if (!vec)
-      return Error_0(tsc, "memory depletion");
+      return error_out_of_memory(tsc);
 
    memcpy(vec->items, &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof *vec->items);
 
@@ -10117,7 +10162,7 @@ static int op_vector_copy_to(tr7_scheme_t tsc, enum operation_code op)
    if (!get_subvector_desc(TR7_CDR(args), &subd)
      || at < 0
      || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_VECTOR_COUNT(vecto))
-      return Error_0(tsc, "vector-copy!: bound error");
+      return error_out_of_bound(tsc);
 
    memmove(&vecto->items[at], &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof *vecto->items);
 
@@ -10135,7 +10180,7 @@ static int op_vector_fill(tr7_scheme_t tsc, enum operation_code op)
    args = TR7_CDR(args);
    fill = TR7_CAR(args);
    if (!make_subvector_desc(TR7_CDR(args), &subd, vec))
-      return Error_0(tsc, "vector-fill!: bound error");
+      return error_out_of_bound(tsc);
 
    while (subd.indexes[0] < subd.indexes[1])
       subd.items[subd.indexes[0]++] = fill;
@@ -10158,7 +10203,7 @@ static int op_vector_append(tr7_scheme_t tsc, enum operation_code op)
    /* allocate */
    vec = alloc_vector(tsc, len);
    if (!vec)
-      return Error_0(tsc, "memory depletion");
+      return error_out_of_memory(tsc);
 
    /* store the contents of the argument vectors into the new vector */
    for (pos = 0, args = tsc->args; TR7_IS_PAIR(args); args = TR7_CDR(args)) {
@@ -10181,12 +10226,12 @@ static int op_string_to_vector(tr7_scheme_t tsc, enum operation_code op)
    tr7_t res;
 
    if (!get_substring_desc(tsc->args, &subd))
-      return Error_0(tsc, "string->vector: bound error");
+      return error_out_of_bound(tsc);
 
    /* allocate */
    vec = alloc_vector(tsc, subd.indexes[1] - subd.indexes[0]);
    if (!vec)
-      return Error_0(tsc, "memory depletion");
+      return error_out_of_memory(tsc);
 
    idx = 0;
    while(subd.offsets[0] < subd.offsets[1]) {
@@ -10222,7 +10267,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
          return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
       res = tr7_make_bytevector(tsc, listlen);
       if (TR7_IS_NIL(res))
-         return Error_0(tsc, "memory depletion");
+         return error_out_of_memory(tsc);
       bvto = TR7_TO_BYTEVECTOR(res);
       for (x = tsc->args, i = 0; TR7_IS_PAIR(x); x = TR7_CDR(x), i++) {
          k = TR7_CAR(x);
@@ -10247,7 +10292,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
       }
       res = tr7_make_bytevector_fill(tsc, (char) ival, (size_t)ilen);
       if (TR7_IS_NIL(res))
-         return Error_0(tsc, "memory depletion");
+         return error_out_of_memory(tsc);
       return s_return_single(tsc, res);
 
    case OP_BYTEVECLEN:        /* bytevector-length */
@@ -10301,7 +10346,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
       length = (tr7_uint_t)(iend - istart);
       res = tr7_make_bytevector_copy(tsc,  (uint8_t*)&bvfrom->value[istart], length);
       if (TR7_IS_NIL(res))
-         return Error_0(tsc, "memory depletion");
+         return error_out_of_memory(tsc);
       return s_return_single(tsc, res);
 
    case OP_BYTEVECCOPYSET:    /* bytevector-copy! */
@@ -10346,7 +10391,7 @@ static int opexe_bytevector(tr7_scheme_t tsc, enum operation_code op)
       }
       res = tr7_make_bytevector(tsc, length);
       if (TR7_IS_NIL(res))
-         return Error_0(tsc, "memory depletion");
+         return error_out_of_memory(tsc);
       bvto = TR7_TO_BYTEVECTOR(res);
       length = 0;
       for (x = tsc->args; TR7_IS_PAIR(x); x = TR7_CDR(x)) {
@@ -11866,8 +11911,6 @@ static int opexe_4(tr7_scheme_t tsc, enum operation_code op)
 {
    switch (op) {
    case OP_NEWSEGMENT:         /* new-segment */
-      if (!TR7_IS_PAIR(tsc->args) || !tr7_is_number(TR7_CAR(tsc->args)))
-         return Error_0(tsc, "new-segment: argument must be a number");
       memseg_multi_alloc(tsc, (int) ivalue(TR7_CAR(tsc->args)));
       return s_return_true(tsc);
 
@@ -12171,10 +12214,15 @@ static op_code_info dispatch_table[] = {
 
 #undef OPNAME
 
-static const char *opname(tr7_uint_t index)
+static const char *get_opname(tr7_uint_t index, const char *defname)
 {
    op_code_info *ifo = &dispatch_table[index];
-   return ifo->hassymbol ? predefined_symbols[ifo->symbolidx].value : "ILLEGAL!";
+   return ifo->hassymbol ? predefined_symbols[ifo->symbolidx].value : defname;
+}
+
+static const char *opname(tr7_uint_t index)
+{
+   return get_opname(index, "ILLEGAL!");
 }
 
 static const char *opername(tr7_t x)
@@ -12237,11 +12285,11 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum operation_code op)
          n = tr7_list_length(arglist);
          /* Check number of arguments */
          if (n < pcd->min_arity) {
-            snprintf(msg, STRBUFFSIZE, "%s: needs%s %d argument(s)", opname(tsc->op), pcd->min_arity == pcd->max_arity ? "" : " at least", pcd->min_arity);
+            snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)", pcd->min_arity == pcd->max_arity ? "" : " at least", pcd->min_arity);
             ok = 0;
          }
          else if (n > pcd->max_arity) {
-            snprintf(msg, STRBUFFSIZE, "%s: needs%s %d argument(s)", opname(tsc->op), pcd->min_arity == pcd->max_arity ? "" : " at most", pcd->max_arity);
+            snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)", pcd->min_arity == pcd->max_arity ? "" : " at most", pcd->max_arity);
             ok = 0;
          }
          else {
@@ -12254,7 +12302,7 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum operation_code op)
                do {
                   arg = TR7_CAR(arglist);
                   if (!tests_array[j].fct(arg)) {
-                     snprintf(msg, STRBUFFSIZE, "%s: argument %d must be: %s", opname(tsc->op), i + 1, tests_array[j].kind);
+                     snprintf(msg, STRBUFFSIZE, "argument %d must be: %s", i + 1, tests_array[j].kind);
                      ok = 0;
                      break;
                   }
