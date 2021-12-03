@@ -4586,6 +4586,17 @@ static int strbuff_add(tr7_scheme_t tsc, wint_t car)
    return 1;
 }
 
+static const char *strbuff_head(tr7_scheme_t tsc)
+{
+   return tsc->strbuff;
+}
+
+static unsigned strbuff_length(tr7_scheme_t tsc)
+{
+   return tsc->strbufflen;
+}
+
+
 /* read string like expression (")xxx...xxx" or (|)xxx...xxx| */
 static int read_str_like_exp_port(tr7_scheme_t tsc, port_t *pt, wint_t term)
 {
@@ -4796,9 +4807,9 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
          if (!read_str_like_exp_port(tsc, pt, car))
             return TOK_ERROR;
          if (car == '"')
-            tsc->value = tr7_make_string_copy_length(tsc, tsc->strbuff, tsc->strbufflen);
+            tsc->value = tr7_make_string_copy_length(tsc, strbuff_head(tsc), strbuff_length(tsc));
          else
-            tsc->value = tr7_get_symbol(tsc, tsc->strbuff, 1);
+            tsc->value = tr7_get_symbol(tsc, strbuff_head(tsc), 1);
          return TOK_VALUE;
       case '#':
          car = port_read_char(tsc, pt);
@@ -4838,13 +4849,13 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
                   return TOK_ERROR;
                car = port_read_char(tsc, pt);
             }
-            if (tsc->strbuff[0] != '\\' || tsc->strbufflen != 1)
+            if (strbuff_head(tsc)[0] != '\\' || strbuff_length(tsc) != 1)
                port_unread_char(tsc, pt, car);
             else if (car == WEOF || !strbuff_add(tsc, car))
                return TOK_ERROR;
             if (!strbuff_stop(tsc))
                return TOK_ERROR;
-            tsc->value = mk_sharp_const(tsc, tsc->strbuff);
+            tsc->value = mk_sharp_const(tsc, strbuff_head(tsc));
             return TR7_IS_NIL(tsc->value) ? TOK_ERROR : TOK_VALUE;
          default:
             if (car < '0' || car > '9') {
@@ -4882,7 +4893,7 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
          port_unread_char(tsc, pt, car);
          if (!strbuff_stop(tsc))
             return TOK_ERROR;
-         tsc->value = mk_atom(tsc, tsc->strbuff);
+         tsc->value = mk_atom(tsc, strbuff_head(tsc));
          return TOK_VALUE;
       }
    }
@@ -10948,7 +10959,7 @@ static int op_read_line(tr7_scheme_t tsc, enum operation_code op)
       if (car == WEOF || car == '\n') {
          if (!strbuff_stop(tsc))
             break;
-         res = tr7_make_string_copy_length(tsc, tsc->strbuff, tsc->strbufflen);
+         res = tr7_make_string_copy_length(tsc, strbuff_head(tsc), strbuff_length(tsc));
          if (TR7_IS_NIL(res))
             return error_out_of_memory(tsc);
          return s_return_single(tsc, res);
