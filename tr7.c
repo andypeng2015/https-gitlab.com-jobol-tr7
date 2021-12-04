@@ -6768,6 +6768,10 @@ static int error_division_by_zero(tr7_scheme_t tsc)
    return Error_0(tsc, "division by zero");
 }
 
+static int s_return_single_alloc(tr7_scheme_t tsc, tr7_t value)
+{
+   return TR7_IS_NIL(value) ? error_out_of_memory(tsc) : s_return_single(tsc, value);
+}
 
 #define Error_unavailable_feature(tsc, feat) Error_0(tsc, "unavailable feature (" feat "=0)")
 #define Error_not_yet_implemented(tsc) Error_0(tsc, "not yet implemented")
@@ -9436,7 +9440,7 @@ static int op_make_string(tr7_scheme_t tsc, enum operation_code op)
    wint_t car = ' ';
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       car = TR7_TO_CHAR(TR7_CADR(tsc->args));
-   return s_return_single(tsc, tr7_make_string_fill(tsc, car, len));
+   return s_return_single_alloc(tsc, tr7_make_string_fill(tsc, car, len));
 }
 
 /* transform a list of chars to a string */
@@ -9689,10 +9693,12 @@ bound_error:
 /* implement 'substring' and 'string-copy' */
 static int op_string_copy(tr7_scheme_t tsc, enum operation_code op)
 {
+   tr7_t res;
    struct substring_desc subd;
    if (!get_substring_desc(tsc->args, &subd))
       return error_out_of_bound(tsc);
-   return s_return_single(tsc, tr7_make_string_copy_length(tsc, &subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]));
+   res = tr7_make_string_copy_length(tsc, &subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
+   return s_return_single_alloc(tsc, res);
 }
 
 /* implement 'string-copy!' */
@@ -10295,9 +10301,7 @@ static int op_make_bytevector(tr7_scheme_t tsc, enum operation_code op)
    args = TR7_CDR(args);
    i = TR7_IS_PAIR(args) ? (int)ivalue(TR7_CAR(args)) : 0;
    vec = tr7_make_bytevector_fill(tsc, (char) i, len);
-   if (TR7_IS_NIL(vec))
-      return error_out_of_memory(tsc);
-   return s_return_single(tsc, vec);
+   return s_return_single_alloc(tsc, vec);
 }
 /*
 * implement 'bytevector'
@@ -10396,10 +10400,7 @@ static int op_bytevector_copy(tr7_scheme_t tsc, enum operation_code op)
       return error_out_of_bound(tsc);
 
    res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.items[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
-   if (TR7_IS_NIL(res))
-      return error_out_of_memory(tsc);
-
-   return s_return_single(tsc, res);
+   return s_return_single_alloc(tsc, res);
 }
 
 /* implement 'bytevector-copy!' */
@@ -10489,10 +10490,7 @@ static int op_utf8_to_string(tr7_scheme_t tsc, enum operation_code op)
       return error_invalid_argument(tsc);
 
    res = tr7_make_string_copy_length(tsc, &subd.items[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
-   if (TR7_IS_NIL(res))
-      return error_out_of_memory(tsc);
-
-   return s_return_single(tsc, res);
+   return s_return_single_alloc(tsc, res);
 }
 
 /* implement 'string->utf8' */
