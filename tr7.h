@@ -989,12 +989,15 @@ struct tr7_vector {
 #define TR7_FROM_VECTOR(v)          TR7_FROM_CELL(v)
 
 #define TR7_VECTOR_COUNT(v)         TR7_HEAD_UVALUE((v)->head)
-#define TR7_VECTOR_ITEM(v,i)        (v)->items[i]
+#define TR7_VECTOR_ITEMS(v)         ((v)->items)
+#define TR7_VECTOR_ITEM(v,i)        (TR7_VECTOR_ITEMS(v)[i])
 
 #define TR7_CELL_VECTOR_COUNT(c)    TR7_VECTOR_COUNT(TR7_CELL_TO_VECTOR(c))
+#define TR7_CELL_VECTOR_ITEMS(c)    TR7_VECTOR_ITEMS(TR7_CELL_TO_VECTOR(c))
 #define TR7_CELL_VECTOR_ITEM(c,i)   TR7_VECTOR_ITEM(TR7_CELL_TO_VECTOR(c),i)
 
 #define TR7_COUNT_VECTOR(t)         TR7_VECTOR_COUNT(TR7_TO_VECTOR(t))
+#define TR7_ITEMS_VECTOR(t)         TR7_VECTOR_ITEMS(TR7_TO_VECTOR(t))
 #define TR7_ITEM_VECTOR(t,i)        TR7_VECTOR_ITEM(TR7_TO_VECTOR(t),i)
 /*
 **************************************************************************

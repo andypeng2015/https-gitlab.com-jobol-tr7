@@ -2165,6 +2165,60 @@ const char *tr7_symbol_name(tr7_t symbol)
 }
 /*
 **************************************************************************
+* SECTION VECTOR
+* --------------
+*
+*/
+static tr7_t alloc_vector(tr7_scheme_t tsc, int len)
+{
+   tr7_vector_t vec = get_cells(tsc, 1 + len, 0);
+   if (vec == NULL)
+      return TR7_NIL;
+   vec->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_VECTOR);
+   return push_recent_cell(tsc, vec);
+}
+
+/*
+*/
+tr7_t tr7_make_vector_copy(tr7_scheme_t tsc, tr7_t *items, size_t len)
+{
+   tr7_t res = alloc_vector(tsc, len);
+   if (!TR7_IS_NIL(res)) {
+      tr7_t *to = TR7_ITEMS_VECTOR(res);
+      memcpy(to, items, len * sizeof *to);
+   }
+   return res;
+}
+/*
+*/
+tr7_t tr7_make_vector_fill(tr7_scheme_t tsc, tr7_t value, size_t len)
+{
+   tr7_t res = alloc_vector(tsc, len);
+   if (!TR7_IS_NIL(res)) {
+      tr7_t *to = TR7_ITEMS_VECTOR(res);
+      while(len--)
+         *to++ = value;
+   }
+   return res;
+}
+/*
+*/
+tr7_t tr7_make_vector(tr7_scheme_t tsc, size_t len)
+{
+   return alloc_vector(tsc, len);
+}
+tr7_t tr7_vector_ref(tr7_t vec, int ielem)
+{
+   return TR7_ITEM_VECTOR(vec, ielem);
+}
+
+tr7_t tr7_vector_set(tr7_t vec, int ielem, tr7_t a)
+{
+   return TR7_ITEM_VECTOR(vec, ielem) = a;
+}
+
+/*
+**************************************************************************
 *
 * File search
 */
@@ -3169,45 +3223,9 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 *
 */
 
-static tr7_t vector_elem(tr7_t vec, int ielem)
-{
-   tr7_vector_t x = (tr7_vector_t)TR7_TO_CELL(vec);
-   return x->items[ielem];
-}
-
-static tr7_t set_vector_elem(tr7_t vec, int ielem, tr7_t a)
-{
-   tr7_vector_t x = (tr7_vector_t)TR7_TO_CELL(vec);
-   return x->items[ielem] = a;
-}
-
-static tr7_vector_t alloc_vector(tr7_scheme_t tsc, int len)
-{
-   tr7_vector_t vec = get_cells(tsc, 1 + len, 0);
-   if (vec != NULL)
-      vec->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_VECTOR);
-   return vec;
-}
-
-static tr7_t mk_vector(tr7_scheme_t tsc, int len, tr7_t init)
-{
-   int i;
-   tr7_vector_t vec = alloc_vector(tsc, len);
-   if (vec == NULL)
-      return TR7_NIL;
-   for(i = 0 ; i < len ; i++)
-      vec->items[i] = init;
-   return push_recent_cell(tsc, vec);
-}
-
-/*
-**************************************************************************
-*
-*/
-
 static tr7_t oblist_initial_value(tr7_scheme_t tsc, int size)
 {
-   return mk_vector(tsc, size, TR7_NIL);
+   return tr7_make_vector_fill(tsc, TR7_NIL, size);
 }
 
 static void oblist_add_one_predefined_symbol(tr7_scheme_t tsc, tr7_t symbol)
@@ -3218,8 +3236,8 @@ static void oblist_add_one_predefined_symbol(tr7_scheme_t tsc, tr7_t symbol)
 
    string = TR7_CONTENT_SYMBOL(symbol);
    location = hash_fn(string) % TR7_COUNT_VECTOR(tsc->oblist);
-   x = vector_elem(tsc->oblist, location);
-   set_vector_elem(tsc->oblist, location, tr7_cons(tsc, symbol, x));
+   x = TR7_ITEM_VECTOR(tsc->oblist, location);
+   TR7_ITEM_VECTOR(tsc->oblist, location) = tr7_cons(tsc, symbol, x);
 }
 
 /* init the list of predefined symbols */
@@ -3240,7 +3258,7 @@ static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy
    tr7_t x, h, s;
 
    location = hash_fn(name) % TR7_COUNT_VECTOR(tsc->oblist);
-   h = x = vector_elem(tsc->oblist, location);
+   h = x = TR7_ITEM_VECTOR(tsc->oblist, location);
    for ( ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
       s = TR7_CAR(x);
       if (strcmp(name, tr7_symbol_name(s)) == 0)
@@ -3250,7 +3268,7 @@ static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy
       s = TR7_NIL;
    else {
       s = (copy ? tr7_make_symbol_copy : tr7_make_symbol_static)(tsc, name);
-      set_vector_elem(tsc->oblist, location, tr7_cons(tsc, s, h));
+      TR7_ITEM_VECTOR(tsc->oblist, location) = tr7_cons(tsc, s, h);
    }
    return s;
 }
@@ -3268,7 +3286,7 @@ static tr7_t oblist_all_symbols(tr7_scheme_t tsc)
    tr7_t ob_list = TR7_NIL;
 
    for (i = 0; i < TR7_COUNT_VECTOR(tsc->oblist); i++) {
-      for (x = vector_elem(tsc->oblist, i); !TR7_IS_NIL(x); x = TR7_CDR(x)) {
+      for (x = TR7_ITEM_VECTOR(tsc->oblist, i); !TR7_IS_NIL(x); x = TR7_CDR(x)) {
          ob_list = tr7_cons(tsc, TR7_CAR(x), ob_list);
       }
    }
@@ -3701,19 +3719,20 @@ static tr7_t mk_record_type(tr7_scheme_t tsc, unsigned count, tr7_t name, tr7_t 
    unsigned idx, order = ++ordrec;
    tr7_uint_t recid = TR7_RECID(order,count);
    tr7_t rid = TR7_FROM_UINT(recid);
-   tr7_vector_t vec = alloc_vector(tsc, count + 3);
-   if (vec != NULL) {
-      vec->items[0] = rid;
-      vec->items[1] = tsc->types;
-      vec->items[2] = name;
+   tr7_t vec = tr7_make_vector(tsc, count + 3);
+   if (!TR7_IS_NIL(vec)) {
+      tr7_t *items = TR7_ITEMS_VECTOR(vec);
+      items[0] = rid;
+      items[1] = tsc->types;
+      items[2] = name;
       for (idx = 0 ; idx < count ; idx++)
          if (!TR7_IS_PAIR(fields))
-            vec->items[3+idx] = TR7_FALSE;
+            items[3+idx] = TR7_FALSE;
          else {
-            vec->items[3+idx] = TR7_CAR(fields);
+            items[3+idx] = TR7_CAR(fields);
             fields = TR7_CDR(fields);
          }
-      tsc->types = TR7_FROM_VECTOR(vec);
+      tsc->types = vec;
    }
    return rid;
 }
@@ -9998,17 +10017,18 @@ static int op_is_vector(tr7_scheme_t tsc, enum operation_code op)
 /*  */
 static int do_list_to_vector(tr7_scheme_t tsc, tr7_t list)
 {
-   tr7_t vec;
+   tr7_t vec, *items;
    tr7_uint_t len, idx;
    int i = tr7_list_length(list);
    if (i < 0)
       return Error_1(tsc, "vector: not a proper list:", tsc->args);
    len = (tr7_uint_t)i;
-   vec = mk_vector(tsc, len, TR7_NIL);
+   vec = tr7_make_vector(tsc, len);
    if (TR7_IS_NIL(vec))
       return error_out_of_memory(tsc);
+   items = TR7_ITEMS_VECTOR(vec);
    for (idx = 0; idx < len ; list = TR7_CDR(list))
-      set_vector_elem(vec, idx++, TR7_CAR(list));
+      items[idx++] = TR7_CAR(list);
    return s_return_single(tsc, vec);
 }
 /*
@@ -10034,10 +10054,8 @@ static int op_make_vector(tr7_scheme_t tsc, enum operation_code op)
    tr7_uint_t len = (tr7_uint_t)ivalue(TR7_CAR(args));
    args = TR7_CDR(args);
    item = TR7_IS_PAIR(args) ? TR7_CAR(args) : TR7_NIL;
-   vec = mk_vector(tsc, len, item);
-   if (TR7_IS_NIL(vec))
-      return error_out_of_memory(tsc);
-   return s_return_single(tsc, vec);
+   vec = tr7_make_vector_fill(tsc, item, len);
+   return s_return_single_alloc(tsc, vec);
 }
 /*
 * implement 'vector-length'
@@ -10056,7 +10074,7 @@ static int op_vector_ref(tr7_scheme_t tsc, enum operation_code op)
    tr7_uint_t idx = (tr7_uint_t)ivalue(TR7_CADR(args));
    if (idx >= TR7_COUNT_VECTOR(vec))
       return error_out_of_bound(tsc);
-   return s_return_single(tsc, vector_elem(vec, idx));
+   return s_return_single(tsc, TR7_ITEM_VECTOR(vec, idx));
 }
 
 /* implement 'vector-set!' */
@@ -10070,7 +10088,7 @@ static int op_vector_set(tr7_scheme_t tsc, enum operation_code op)
       return error_immutable(tsc);
    if (idx >= TR7_COUNT_VECTOR(vec))
       return error_out_of_bound(tsc);
-   set_vector_elem(vec, idx, TR7_CADR(args));
+   TR7_ITEM_VECTOR(vec, idx) = TR7_CADR(args);
    return s_return_single(tsc, vec);
 }
 
@@ -10157,20 +10175,13 @@ static int op_vector_to_string(tr7_scheme_t tsc, enum operation_code op)
 static int op_vector_copy(tr7_scheme_t tsc, enum operation_code op)
 {
    struct subvector_desc subd;
-   tr7_vector_t vec;
    tr7_t res;
 
    if (!get_subvector_desc(tsc->args, &subd))
       return error_out_of_bound(tsc);
 
-   vec = alloc_vector(tsc, subd.indexes[1] - subd.indexes[0]);
-   if (!vec)
-      return error_out_of_memory(tsc);
-
-   memcpy(vec->items, &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof *vec->items);
-
-   res = push_recent_cell(tsc, vec);
-   return s_return_single(tsc, res);
+   res = tr7_make_vector_copy(tsc, &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]));
+   return s_return_single_alloc(tsc, res);
 }
 
 /* implement 'vector-copy!' */
@@ -10221,9 +10232,9 @@ static int op_vector_fill(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'vector-append' */
 static int op_vector_append(tr7_scheme_t tsc, enum operation_code op)
 {
-   tr7_vector_t vec, from;
+   tr7_t *to, *from;
    tr7_t args, res;
-   tr7_int_t pos, len;
+   tr7_int_t len;
 
    /* compute needed length for new vector */
    len = 0;
@@ -10231,18 +10242,18 @@ static int op_vector_append(tr7_scheme_t tsc, enum operation_code op)
       len += TR7_COUNT_VECTOR(TR7_CAR(args));
 
    /* allocate */
-   vec = alloc_vector(tsc, len);
-   if (!vec)
+   res = tr7_make_vector(tsc, len);
+   if (TR7_IS_NIL(res))
       return error_out_of_memory(tsc);
 
    /* store the contents of the argument vectors into the new vector */
-   for (pos = 0, args = tsc->args; TR7_IS_PAIR(args); args = TR7_CDR(args)) {
-      from = TR7_TO_VECTOR(TR7_CAR(args));
-      len = TR7_VECTOR_COUNT(from);
-      memcpy(&vec->items[pos], from->items, len * sizeof *vec->items);
-      pos += len;
+   to = TR7_ITEMS_VECTOR(res);
+   for (args = tsc->args; TR7_IS_PAIR(args); args = TR7_CDR(args)) {
+      from = TR7_ITEMS_VECTOR(TR7_CAR(args));
+      len = TR7_COUNT_VECTOR(TR7_CAR(args));
+      memcpy(to, from, len * sizeof *to);
+      to += len;
    }
-   res = push_recent_cell(tsc, vec);
    return s_return_single(tsc, res);
 }
 
@@ -10250,26 +10261,23 @@ static int op_vector_append(tr7_scheme_t tsc, enum operation_code op)
 static int op_string_to_vector(tr7_scheme_t tsc, enum operation_code op)
 {
    wint_t car;
-   tr7_vector_t vec;
    struct substring_desc subd;
-   tr7_int_t idx;
-   tr7_t res;
+   tr7_t res, *items;
 
    if (!get_substring_desc(tsc->args, &subd))
       return error_out_of_bound(tsc);
 
    /* allocate */
-   vec = alloc_vector(tsc, subd.indexes[1] - subd.indexes[0]);
-   if (!vec)
+   res = tr7_make_vector(tsc, subd.indexes[1] - subd.indexes[0]);
+   if (TR7_IS_NIL(res))
       return error_out_of_memory(tsc);
 
-   idx = 0;
+   items = TR7_ITEMS_VECTOR(res);
    while(subd.offsets[0] < subd.offsets[1]) {
       subd.offsets[0] += utf8_to_char((uint8_t*)&subd.string[subd.offsets[0]], &car);
-      vec->items[idx++] = TR7_FROM_CHAR(car);
+      *items++ = TR7_FROM_CHAR(car);
    }
 
-   res = push_recent_cell(tsc, vec);
    return s_return_single(tsc, res);
 }
 
@@ -10655,7 +10663,7 @@ static int vecmap_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
 
    for (it = TR7_CDR(it) ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       vec = TR7_CAR(it);
-      list = tr7_cons(tsc, vector_elem(vec, idx), list);
+      list = tr7_cons(tsc, TR7_ITEM_VECTOR(vec, idx), list);
    }
    s_save(tsc, OP_VECMAP_THEN, tsc->args);
    return s_exec(tsc, it, list);
@@ -10679,7 +10687,7 @@ static int op_vecmap(tr7_scheme_t tsc, enum operation_code op)
          minlen = len;
    } while(TR7_IS_PAIR(args));
    ml = tr7_cons(tsc, TR7_FROM_INT(minlen), ml);
-   vec = mk_vector(tsc, minlen, TR7_VOID);
+   vec = tr7_make_vector_fill(tsc, TR7_VOID, minlen);
    tsc->args = TR7_CONS3(tsc, vec, TR7_FROM_INT(0), ml);
    return vecmap_aux(tsc, 0, ml);
 }
@@ -10691,7 +10699,7 @@ static int op_vecmap_then(tr7_scheme_t tsc, enum operation_code op)
    tr7_t vec = TR7_CAR(args);
    args = TR7_CDR(args);
    idx = TR7_TO_INT(TR7_CAR(args));
-   set_vector_elem(vec, idx++, tsc->value);
+   TR7_ITEM_VECTOR(vec, idx++) = tsc->value;
    TR7_CAR(args) = TR7_FROM_INT(idx);
    return vecmap_aux(tsc, idx, TR7_CDR(args));
 }
@@ -10775,7 +10783,7 @@ static int vecforeach_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
       vec = TR7_CAR(it);
       if (idx >= (tr7_int_t)TR7_COUNT_VECTOR(vec))
          return s_return(tsc);
-      list = tr7_cons(tsc, vector_elem(vec, idx), list);
+      list = tr7_cons(tsc, TR7_ITEM_VECTOR(vec, idx), list);
    }
    s_save(tsc, OP_VECFOREACH_THEN, tsc->args);
    return s_exec(tsc, it, list);
@@ -12723,13 +12731,14 @@ void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, int coun
 void save_from_C_call(tr7_scheme_t tsc)
 {
    tr7_t recents = wrap_recent_allocs(tsc);
-   tr7_vector_t vec = alloc_vector(tsc, 5);
+   tr7_t v = tr7_make_vector(tsc, 5);
+   tr7_vector_t vec = TR7_TO_VECTOR(v);
    vec->items[1] = tsc->dump;
    vec->items[2] = tsc->envir;
    vec->items[3] = tsc->params;
    vec->items[4] = recents;
    vec->items[0] = tsc->c_nest;
-   tsc->c_nest = TR7_FROM_VECTOR(vec);
+   tsc->c_nest = v;
    tsc->recent_count = 0;
    /* Truncate the dump stack so TS will return here when done, not
       directly resume pre-C-call operations. */
