@@ -469,7 +469,7 @@ struct tr7_scheme {
 */
 #define STRINGBUF(kind, string) {\
             .head = TR7_MAKE_HEAD(sizeof(string)-1,kind), \
-            .value = string }
+            .content = string }
 
 #define PRDFSYM(symbol)  STRINGBUF(TR7_HEAD_KIND_SYMBOL, symbol)
 
@@ -1922,7 +1922,7 @@ static tr7_t create_buffer(tr7_scheme_t tsc, void *buf, size_t len, int final, u
       return TR7_NIL;
    }
    buffer->head = TR7_MAKE_HEAD(len, kind);
-   buffer->value = buf;
+   buffer->content = buf;
    return push_recent_cell(tsc, buffer);
 }
 /*
@@ -1930,7 +1930,7 @@ static tr7_t create_buffer(tr7_scheme_t tsc, void *buf, size_t len, int final, u
 */
 static void finalize_buffer(tr7_scheme_t tsc, tr7_cell_t a)
 {
-   memfree(tsc, TR7_CELL_VALUE_BUFFER(a));
+   memfree(tsc, TR7_CELL_CONTENT_BUFFER(a));
 }
 /*
 **************************************************************************
@@ -2035,7 +2035,7 @@ int tr7_is_string(tr7_t item)
 */
 const char *tr7_string_buffer(tr7_t string)
 {
-   return TR7_VALUE_STRING(string);
+   return TR7_CONTENT_STRING(string);
 }
 /*
 */
@@ -2063,7 +2063,7 @@ static size_t string_nchars(const char *str, size_t length)
 */
 size_t tr7_string_length(tr7_t string)
 {
-   const char *str = TR7_VALUE_STRING(string);
+   const char *str = TR7_CONTENT_STRING(string);
    size_t length = TR7_LENGTH_STRING(string);
    return string_nchars(str, length);
 }
@@ -2072,7 +2072,7 @@ size_t tr7_string_length(tr7_t string)
 wint_t tr7_string_ref(tr7_t string, size_t pos)
 {
    wint_t car;
-   const uint8_t *str = (uint8_t*)TR7_VALUE_STRING(string);
+   const uint8_t *str = (uint8_t*)TR7_CONTENT_STRING(string);
    size_t length = TR7_LENGTH_STRING(string);
    ssize_t offset = utf8_offset_pos(str, length, pos);
    if (offset >= 0 && utf8_to_char(&str[offset], &car))
@@ -2084,7 +2084,7 @@ wint_t tr7_string_ref(tr7_t string, size_t pos)
 int tr7_string_set(tr7_scheme_t tsc, tr7_t string, size_t pos, wint_t car)
 {
    unsigned nbef, naft, dif;
-   uint8_t *cpy, *str = (uint8_t*)TR7_VALUE_STRING(string);
+   uint8_t *cpy, *str = (uint8_t*)TR7_CONTENT_STRING(string);
    size_t length = TR7_LENGTH_STRING(string);
    ssize_t offset = utf8_offset_pos(str, length, pos);
    if (offset < 0)
@@ -2112,7 +2112,7 @@ int tr7_string_set(tr7_scheme_t tsc, tr7_t string, size_t pos, wint_t car)
       if (!cpy)
          return 0;
       TR7_SET_LENGTH_STRING(string, length + dif);
-      TR7_VALUE_STRING(string) = (char*)cpy;
+      TR7_CONTENT_STRING(string) = (char*)cpy;
       memcpy(cpy, str, offset);
       memcpy(&cpy[offset+naft], &str[offset+nbef], length - offset - nbef + 1);
       memfree(tsc, str);
@@ -2161,7 +2161,7 @@ tr7_t tr7_make_symbol_static(tr7_scheme_t tsc, const char *sutf8)
 */
 const char *tr7_symbol_name(tr7_t symbol)
 {
-   return TR7_VALUE_SYMBOL(symbol);
+   return TR7_CONTENT_SYMBOL(symbol);
 }
 /*
 **************************************************************************
@@ -3216,7 +3216,7 @@ static void oblist_add_one_predefined_symbol(tr7_scheme_t tsc, tr7_t symbol)
    int location;
    tr7_t x;
 
-   string = TR7_VALUE_SYMBOL(symbol);
+   string = TR7_CONTENT_SYMBOL(symbol);
    location = hash_fn(string) % TR7_COUNT_VECTOR(tsc->oblist);
    x = vector_elem(tsc->oblist, location);
    set_vector_elem(tsc->oblist, location, tr7_cons(tsc, symbol, x));
@@ -3228,7 +3228,7 @@ static void oblist_add_predefined_symbols(tr7_scheme_t tsc)
    int i, n = sizeof predefined_symbols / sizeof *predefined_symbols;
    for(i = 0 ; i < n ; i++) {
 #if SHOW_OPCODES
-      if (memcmp(predefined_symbols[i].value, OPCODE_PREFIX, strlen(OPCODE_PREFIX)))
+      if (memcmp(predefined_symbols[i].content, OPCODE_PREFIX, strlen(OPCODE_PREFIX)))
 #endif
          oblist_add_one_predefined_symbol(tsc, TR7_FROM_SYMBOL(&predefined_symbols[i]));
    }
@@ -3989,7 +3989,7 @@ static port_t *port_rep_from_bytevector(tr7_scheme_t tsc, tr7_t bytevec)
    port_t *pt = (port_t*)memalloc(tsc, sizeof(port_t));
    if (pt) {
       tr7_buffer_t bv = TR7_TO_BYTEVECTOR(bytevec);
-      port_rep_init(pt, bytevec, bv->value, &bv->value[TR7_BUFFER_LENGTH(bv)],
+      port_rep_init(pt, bytevec, bv->content, &bv->content[TR7_BUFFER_LENGTH(bv)],
                    port_bytevector | port_input | port_binary);
    }
    return pt;
@@ -5289,7 +5289,7 @@ static void print_vector(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_vector_t 
 static void print_bytevector(tr7_scheme_t tsc, port_t *pt, tr7_buffer_t bytevector)
 {
    int off = 1, val, cnt;
-   char buf[4], *ptr = bytevector->value;
+   char buf[4], *ptr = bytevector->content;
    char *end = ptr + TR7_BUFFER_LENGTH(bytevector);
    port_write_utf8_length(tsc, pt, "#u8(", 4);
    buf[0] = ' ';
@@ -5450,7 +5450,7 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
       /* strings */
       case TR7_HEAD_KIND_STRING:
-         str = TR7_CELL_VALUE_STRING(cell);
+         str = TR7_CELL_CONTENT_STRING(cell);
          lenstr = TR7_CELL_LENGTH_STRING(cell);
          if (pflags)
             print_esc_string(tsc, pt, str, lenstr, '"');
@@ -5460,7 +5460,7 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
       /* symbols */
       case TR7_HEAD_KIND_SYMBOL:
-         str = TR7_CELL_VALUE_SYMBOL(cell);
+         str = TR7_CELL_CONTENT_SYMBOL(cell);
          lenstr = TR7_CELL_LENGTH_SYMBOL(cell);
          if (!is_simple_symbol(str))
             print_esc_string(tsc, pt, str, lenstr, '|');
@@ -5697,7 +5697,7 @@ static int cellequal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
       case TR7_HEAD_KIND_BYTEVECTOR:
          length = TR7_HEAD_UVALUE(heada);
          return length == TR7_HEAD_UVALUE(headb)
-            && !memcmp(((tr7_buffer_t)cella)->value, ((tr7_buffer_t)cellb)->value, length);
+            && !memcmp(((tr7_buffer_t)cella)->content, ((tr7_buffer_t)cellb)->content, length);
       case TR7_HEAD_KIND_RECORD:
          if (heada != headb)
             return 0;
@@ -6051,7 +6051,7 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
          match = tr7_assq(template, trf->locals);
          if (TR7_IS_FALSE(match)) {
             /* create a local symbol for the given name */
-            x = tr7_make_symbol_copy(trf->tsc, TR7_VALUE_SYMBOL(template));
+            x = tr7_make_symbol_copy(trf->tsc, TR7_CONTENT_SYMBOL(template));
             match = tr7_cons(trf->tsc, template, x);
             trf->locals = tr7_cons(trf->tsc, match, trf->locals);
          }
@@ -6272,7 +6272,7 @@ static int get_libname(tr7_t libname, char buffer[], int size)
       /* get the car, should be a symbol or a non negative integer */
       x = TR7_CAR(libname);
       if (TR7_IS_SYMBOL(x))
-         ptr = TR7_VALUE_SYMBOL(x);
+         ptr = TR7_CONTENT_SYMBOL(x);
       else {
          sprintf(bufint, "%lld", (long long)TR7_TO_INT(x));
          ptr = bufint;
@@ -8607,7 +8607,7 @@ static int op_str2num(tr7_scheme_t tsc, enum operation_code op)
    tr7_t r;
    long long iv;
    tr7_int_t pf = 0;
-   char *ep, *s = TR7_VALUE_STRING(TR7_CAR(tsc->args));
+   char *ep, *s = TR7_CONTENT_STRING(TR7_CAR(tsc->args));
    if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
       pf = ivalue(TR7_CADR(tsc->args));
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
@@ -9340,7 +9340,7 @@ static int op_is_symbol_eq(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'string->symbol' */
 static int op_str2sym(tr7_scheme_t tsc, enum operation_code op)
 {
-   return s_return_single(tsc, tr7_get_symbol(tsc, TR7_VALUE_STRING(TR7_CAR(tsc->args)), 1));
+   return s_return_single(tsc, tr7_get_symbol(tsc, TR7_CONTENT_STRING(TR7_CAR(tsc->args)), 1));
 }
 
 /* implement 'symbol->string' */
@@ -9458,7 +9458,7 @@ static int do_list_to_string(tr7_scheme_t tsc, tr7_t lst)
    }
    res = tr7_make_string(tsc, len);
    if (!TR7_IS_NIL(res)) {
-      str = TR7_VALUE_STRING(res);
+      str = TR7_CONTENT_STRING(res);
       for (index = 0, it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it))
          index += char_to_utf8(TR7_TO_CHAR(TR7_CAR(it)), (uint8_t*)&str[index]);
    }
@@ -9510,10 +9510,10 @@ static int do_string_cmp(tr7_scheme_t tsc, int cmp, int (*cmpfun)(wint_t,wint_t)
    int c;
    wint_t car, car2;
    tr7_t x = tsc->args;
-   const char *str2, *str = TR7_VALUE_STRING(TR7_CAR(x));
+   const char *str2, *str = TR7_CONTENT_STRING(TR7_CAR(x));
    tr7_uint_t idx, idx2, len2, len = TR7_LENGTH_STRING(TR7_CAR(x));
    for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-      str2 = TR7_VALUE_STRING(TR7_CAR(x));
+      str2 = TR7_CONTENT_STRING(TR7_CAR(x));
       len2 = TR7_LENGTH_STRING(TR7_CAR(x));
       for (idx = idx2 = 0; ; ) {
          if (idx >= len)
@@ -9584,9 +9584,9 @@ static int op_string_append(tr7_scheme_t tsc, enum operation_code op)
    /* allocate the result */
    r = tr7_make_string(tsc, len);
    if (TR7_IS_STRING(r)) {
-      for (x = tsc->args, str = TR7_VALUE_STRING(r) ; TR7_IS_PAIR(x); x = TR7_CDR(x)) {
+      for (x = tsc->args, str = TR7_CONTENT_STRING(r) ; TR7_IS_PAIR(x); x = TR7_CDR(x)) {
          len = TR7_LENGTH_STRING(TR7_CAR(x));
-         memcpy(str, TR7_VALUE_STRING(TR7_CAR(x)), len);
+         memcpy(str, TR7_CONTENT_STRING(TR7_CAR(x)), len);
          str += len;
       }
    }
@@ -9631,7 +9631,7 @@ static int make_substring_desc(tr7_t args, struct substring_desc *subd, tr7_t st
    tr7_uint_t len;
 
    /* get string */
-   subd->string = TR7_VALUE_STRING(string);
+   subd->string = TR7_CONTENT_STRING(string);
    subd->length = len = TR7_LENGTH_STRING(string);
 
    /* get bounds */
@@ -9713,7 +9713,7 @@ static int op_string_copy_to(tr7_scheme_t tsc, enum operation_code op)
    /* get destination data */
    args = tsc->args;
    to = TR7_CAR(args);
-   str = TR7_VALUE_STRING(to);
+   str = TR7_CONTENT_STRING(to);
    len = TR7_LENGTH_STRING(to);
    args = TR7_CDR(args);
    at = ivalue(TR7_CAR(args));
@@ -9749,7 +9749,7 @@ static int op_string_copy_to(tr7_scheme_t tsc, enum operation_code op)
          return error_out_of_memory(tsc);
       TR7_SET_LENGTH_STRING(to, len + slen - dlen);
       cpy[len + slen - dlen] = 0;
-      TR7_VALUE_STRING(to) = (char*)cpy;
+      TR7_CONTENT_STRING(to) = (char*)cpy;
       memcpy(cpy, str, start);
       memcpy(&cpy[start], &subd.string[subd.offsets[0]], slen);
       memcpy(&cpy[start + slen], &str[start + dlen], len - stop);
@@ -9804,7 +9804,7 @@ static int op_string_fill(tr7_scheme_t tsc, enum operation_code op)
          return error_out_of_memory(tsc);
       TR7_SET_LENGTH_STRING(to, subd.length + nlen - olen);
       cpy[subd.length + nlen - olen] = 0;
-      TR7_VALUE_STRING(to) = (char*)cpy;
+      TR7_CONTENT_STRING(to) = (char*)cpy;
       memcpy(cpy, subd.string, subd.offsets[0]);
       while(nc) {
          memcpy(&cpy[subd.offsets[0]], buf, szc);
@@ -9956,7 +9956,7 @@ static int do_change_case(tr7_scheme_t tsc, wint_t (*cvtfun)(wint_t))
    char *rstr;
    wint_t car;
    tr7_t r, x = TR7_CAR(tsc->args);
-   const char *str = TR7_VALUE_STRING(x);
+   const char *str = TR7_CONTENT_STRING(x);
    size_t index, len2, len = TR7_LENGTH_STRING(x);
    for (len2 = 0, index = 0 ; index < len ;) {
       index += utf8_to_char((uint8_t*)&str[index], &car);
@@ -9964,7 +9964,7 @@ static int do_change_case(tr7_scheme_t tsc, wint_t (*cvtfun)(wint_t))
    }
    r = tr7_make_string(tsc, len2);
    if (TR7_IS_STRING(r)) {
-      rstr = TR7_VALUE_STRING(r);
+      rstr = TR7_CONTENT_STRING(r);
       for (index = 0 ; index < len ; ) {
          index += utf8_to_char((uint8_t*)&str[index], &car);
          rstr += char_to_utf8(cvtfun(car), (uint8_t*)rstr);
@@ -10145,7 +10145,7 @@ static int op_vector_to_string(tr7_scheme_t tsc, enum operation_code op)
    if (TR7_IS_NIL(res))
       return error_out_of_memory(tsc);
 
-   str = TR7_VALUE_STRING(res);
+   str = TR7_CONTENT_STRING(res);
    for (len = 0, idx = subd.indexes[0] ; idx < subd.indexes[1] ; idx++) {
       car = subd.items[idx];
       len += char_to_utf8(TR7_TO_CHAR(car), (uint8_t*)&str[len]);
@@ -10323,7 +10323,7 @@ static int op_bytevector(tr7_scheme_t tsc, enum operation_code op)
       ival = TR7_IS_INT(item) ? TR7_TO_INT(item) : -1;
       if (ival < 0 || ival > 255)
          return Error_1(tsc, "wrong byte value", item);
-      bv->value[i++] = (char)ival;
+      bv->content[i++] = (char)ival;
    }
    return s_return_single(tsc, res);
 }
@@ -10337,7 +10337,7 @@ static int op_bytevector_u8_ref(tr7_scheme_t tsc, enum operation_code op)
    tr7_uint_t idx = (tr7_uint_t)ivalue(TR7_CADR(args));
    if (idx >= TR7_BYTEVECTOR_LENGTH(bv))
       return error_out_of_bound(tsc);
-   return s_return_single(tsc, TR7_FROM_INT(bv->value[idx]));
+   return s_return_single(tsc, TR7_FROM_INT(bv->content[idx]));
 }
 
 /* implement 'bytevector-u8-set!' */
@@ -10352,7 +10352,7 @@ static int op_bytevector_u8_set(tr7_scheme_t tsc, enum operation_code op)
       return error_immutable(tsc);
    if (idx >= TR7_BYTEVECTOR_LENGTH(bv))
       return error_out_of_bound(tsc);
-   bv->value[idx] = (char)ivalue(TR7_CADR(args));
+   bv->content[idx] = (char)ivalue(TR7_CADR(args));
    return s_return_single(tsc, vec);
 }
 
@@ -10367,7 +10367,7 @@ static int make_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd, 
    int n;
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(bytevector);
 
-   subd->items = bv->value;
+   subd->items = bv->content;
    subd->length = TR7_BYTEVECTOR_LENGTH(bv);
 
    /* get bounds */
@@ -10424,7 +10424,7 @@ static int op_bytevector_copy_to(tr7_scheme_t tsc, enum operation_code op)
      || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_BYTEVECTOR_LENGTH(vecto))
       return error_out_of_bound(tsc);
 
-   memmove(&vecto->value[at], &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof(char));
+   memmove(&vecto->content[at], &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof(char));
 
    return s_return_single(tsc, to);
 }
@@ -10470,7 +10470,7 @@ static int op_bytevector_append(tr7_scheme_t tsc, enum operation_code op)
    for (pos = 0, args = tsc->args; TR7_IS_PAIR(args); args = TR7_CDR(args)) {
       from = TR7_TO_BYTEVECTOR(TR7_CAR(args));
       len = TR7_BYTEVECTOR_LENGTH(from);
-      memcpy(&vec->value[pos], from->value, len * sizeof(char));
+      memcpy(&vec->content[pos], from->content, len * sizeof(char));
       pos += len;
    }
    return s_return_single(tsc, res);
@@ -10602,7 +10602,7 @@ static int strmap_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
 
    for (it = TR7_CDR(it) ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       str = TR7_CAR(it);
-      list = tr7_cons(tsc, TR7_FROM_CHAR(TR7_VALUE_STRING(str)[idx]), list);
+      list = tr7_cons(tsc, TR7_FROM_CHAR(TR7_CONTENT_STRING(str)[idx]), list);
    }
    s_save(tsc, OP_STRMAP_THEN, tsc->args);
    return s_exec(tsc, it, list);
@@ -10640,7 +10640,7 @@ static int op_strmap_then(tr7_scheme_t tsc, enum operation_code op)
    idx = TR7_TO_INT(TR7_CAR(args));
    if (!TR7_IS_CHAR(tsc->value))
       return Error_0(tsc, "character expected as result of string-map proc");
-   TR7_VALUE_STRING(str)[idx++] = (char)TR7_TO_CHAR(tsc->value);
+   TR7_CONTENT_STRING(str)[idx++] = (char)TR7_TO_CHAR(tsc->value);
    TR7_CAR(args) = TR7_FROM_INT(idx);
    return strmap_aux(tsc, idx, TR7_CDR(args));
 }
@@ -10736,7 +10736,7 @@ static int strforeach_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
       str = TR7_CAR(it);
       if (idx >= (tr7_int_t)TR7_LENGTH_STRING(str))
          return s_return(tsc);
-      list = tr7_cons(tsc, TR7_FROM_CHAR(TR7_VALUE_STRING(str)[idx]), list);
+      list = tr7_cons(tsc, TR7_FROM_CHAR(TR7_CONTENT_STRING(str)[idx]), list);
    }
    s_save(tsc, OP_STRFOREACH_THEN, tsc->args);
    return s_exec(tsc, it, list);
@@ -10834,7 +10834,7 @@ static int do_call_with_port(tr7_scheme_t tsc, tr7_t port, tr7_t proc)
 /* helper for open file operations */
 static tr7_t do_open_file_arg(tr7_scheme_t tsc, int prop)
 {
-   return port_from_filename(tsc, TR7_VALUE_STRING(TR7_CAR(tsc->args)), prop);
+   return port_from_filename(tsc, TR7_CONTENT_STRING(TR7_CAR(tsc->args)), prop);
 }
 
 /* implementation of 'call-with-port' */
@@ -10932,7 +10932,7 @@ static int op_close_output_port(tr7_scheme_t tsc, enum operation_code op)
 static int op_open_input_string(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t string = TR7_CAR(tsc->args);
-   tr7_t p = port_from_string(tsc, string, TR7_VALUE_STRING(string), NULL);
+   tr7_t p = port_from_string(tsc, string, TR7_CONTENT_STRING(string), NULL);
    return s_return_single(tsc, p);
 }
 
@@ -11276,7 +11276,7 @@ static int op_emergency_exit(tr7_scheme_t tsc, enum operation_code op)
 static int op_get_env_var(tr7_scheme_t tsc, enum operation_code op)
 {
    /* TODO: avoid copy and make immutable */
-   char *str = getenv(TR7_VALUE_STRING(TR7_CAR(tsc->args)));
+   char *str = getenv(TR7_CONTENT_STRING(TR7_CAR(tsc->args)));
    tr7_t val = str ? tr7_make_string_copy(tsc, str) : TR7_FALSE;
    return s_return_single(tsc, val);
 }
@@ -11338,7 +11338,7 @@ static int op_load(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
-   const char *base = TR7_VALUE_STRING(y);
+   const char *base = TR7_CONTENT_STRING(y);
    if (!load_enter_search_load(tsc, NULL, base, 0))
       return Error_1(tsc, "unable to open", y);
    x = TR7_CDR(x);
@@ -11349,14 +11349,14 @@ static int op_load(tr7_scheme_t tsc, enum operation_code op)
 /* implement 'file-exists?' */
 static int op_file_exists(tr7_scheme_t tsc, enum operation_code op)
 {
-   const char *filename = TR7_VALUE_STRING(TR7_CAR(tsc->args));
+   const char *filename = TR7_CONTENT_STRING(TR7_CAR(tsc->args));
    return s_return_boolean(tsc, access(filename, F_OK) == 0);
 }
 
 /* implement 'delete-file' */
 static int op_delete_file(tr7_scheme_t tsc, enum operation_code op)
 {
-   const char *filename = TR7_VALUE_STRING(TR7_CAR(tsc->args));
+   const char *filename = TR7_CONTENT_STRING(TR7_CAR(tsc->args));
    if (unlink(filename) < 0) /* TODO: file-error */
       return Error_1(tsc, "can't delete", TR7_CAR(tsc->args));
    return s_return_true(tsc);
@@ -11369,7 +11369,7 @@ static int op_include(tr7_scheme_t tsc, enum operation_code op)
 {
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
-   const char *base = TR7_VALUE_STRING(y);
+   const char *base = TR7_CONTENT_STRING(y);
    if (tsc->loadflags & LOADF_SHOW_LOAD) {
       log_str(tsc, "Loading ");
       log_str(tsc, base);
@@ -12054,7 +12054,7 @@ static int opexe_4(tr7_scheme_t tsc, enum operation_code op)
 
    case OP_LOADEXT:            /* load-extension */
 #if USE_DL
-      if (!dl_load_ext(tsc, TR7_VALUE_STRING(TR7_CAR(tsc->args))))
+      if (!dl_load_ext(tsc, TR7_CONTENT_STRING(TR7_CAR(tsc->args))))
          return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
       return s_return_void(tsc);
 #else
@@ -12352,7 +12352,7 @@ static op_code_info dispatch_table[] = {
 static const char *get_opname(tr7_uint_t index, const char *defname)
 {
    op_code_info *ifo = &dispatch_table[index];
-   return ifo->hassymbol ? predefined_symbols[ifo->symbolidx].value : defname;
+   return ifo->hassymbol ? predefined_symbols[ifo->symbolidx].content : defname;
 }
 
 static const char *opname(tr7_uint_t index)
