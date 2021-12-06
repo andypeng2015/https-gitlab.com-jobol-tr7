@@ -11176,11 +11176,34 @@ static int op_read_bytevector(tr7_scheme_t tsc, enum operation_code op)
       return error_out_of_memory(tsc);
    content = TR7_CONTENT_BYTEVECTOR(res);
    nread = port_read_bytes(tsc, pt, content, len);
-   if (nread < len) {
-      nread = nread < 0 ? 0 : nread;
+   if (nread == EOF)
+      return s_return_single(tsc, TR7_EOF);
+   if (nread < len)
       TR7_SET_LENGTH_BYTEVECTOR(res, nread);
-   }
    return s_return_single(tsc, res);
+}
+
+/* implementation of 'read-bytevector!' */
+static int op_read_bytevector_to(tr7_scheme_t tsc, enum operation_code op)
+{
+   port_t *pt;
+   struct subbytevector_desc subd;
+   tr7_t args, bv;
+   tr7_int_t nread;
+
+   args = tsc->args;
+   bv = TR7_CAR(args);
+   args = TR7_CDR(args);
+   pt = get_optional_inport(tsc, args);
+   if (!TR7_IS_NIL(args))
+      args = TR7_CDR(args);
+   if (!make_subbytevector_desc(args, &subd, bv))
+      return error_out_of_bound(tsc);
+
+   nread = port_read_bytes(tsc, pt, &subd.items[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
+   if (nread == EOF)
+      return s_return_single(tsc, TR7_EOF);
+   return s_return_single(tsc, TR7_FROM_INT(nread));
 }
 
 static int opexe_input(tr7_scheme_t tsc, enum operation_code op)
@@ -13269,7 +13292,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_bytevector_copy, "bytevector-copy", 1, 3, TST_BYTEVEC TST_NATURAL, BYTEVECCOPY)
    _PROC___(op_bytevector_copy_to, "bytevector-copy!", 3, 5, TST_BYTEVEC TST_NATURAL TST_BYTEVEC TST_NATURAL, BYTEVECCOPYSET)
    _PROC___(op_bytevector_append, "bytevector-append", 1, INF_ARG, TST_BYTEVEC, BYTEVECAPPEND)
-   _PROC___(op_bytevector_fill, "bytevector-fill!", 2, 4, TST_BYTEVEC TST_BYTE TST_NATURAL, BYTEVECFILL) // NOT IN R7RS */
+   _PROC___(op_bytevector_fill, "bytevector-fill!", 2, 4, TST_BYTEVEC TST_BYTE TST_NATURAL, BYTEVECFILL)
    _PROC___(op_utf8_to_string, "utf8->string", 1, 3, TST_BYTEVEC TST_NATURAL, BYTEVECSTRING)
    _PROC___(op_string_to_utf8, "string->utf8", 1, 3, TST_STRING TST_NATURAL, STRINGBYTEVEC)
 
@@ -13361,7 +13384,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_peek_u8, "peek-u8", 0, 1, TST_INPORT, PEEK_BYTE)
    _PROC___(op_is_u8_ready, "u8-ready?", 0, 1, TST_INPORT, BYTE_READY)
    _PROC___(op_read_bytevector, "read-bytevector", 1, 2, TST_NATURAL TST_INPORT, READ_BYTEVEC)
-/*   _PROC___(opexe_input, "read-bytevector!", 1, 4, TST_BYTEVEC TST_INPORT TST_NATURAL, READ_BYTEVEC_SET) */
+   _PROC___(op_read_bytevector_to, "read-bytevector!", 1, 4, TST_BYTEVEC TST_INPORT TST_NATURAL, READ_BYTEVEC_SET)
 
    /* read library */
    _PROC___(opexe_input, "read", 0, 1, TST_INPORT, READ)
