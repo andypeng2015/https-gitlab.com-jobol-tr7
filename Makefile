@@ -42,7 +42,6 @@ tr7i.o: tr7i.c tr7.h
 clean:
 	$(RM) *.o $(ALL)
 
-
 tags: tr7.h tr7.c tr7i.c
 	ctags $^
 

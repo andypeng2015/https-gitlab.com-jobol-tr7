@@ -69,7 +69,7 @@
 #define USE_SCHEME_CHAR 1
 #endif
 #ifndef USE_SCHEME_COMPLEX
-#define USE_SCHEME_COMPLEX 1
+#define USE_SCHEME_COMPLEX 0
 #endif
 #ifndef USE_SCHEME_CXR
 #define USE_SCHEME_CXR 1
@@ -145,14 +145,14 @@
 *  USE_NO_FEATURES            : 0 : Removes all features (as setting each to 0)
 *  USE_TRACING                : 1 : Allows to trace execution (for debugging)
 */
+#ifndef DUMP_LAMBDAS
+#define DUMP_LAMBDAS 0
+#endif
 #ifndef SHOW_ERROR_LINE
 #define SHOW_ERROR_LINE 1
 #endif
 #ifndef SHOW_OPCODES
 #define SHOW_OPCODES 1
-#endif
-#ifndef DUMP_LAMBDAS
-#define DUMP_LAMBDAS 0
 #endif
 #ifndef USE_ASCII_NAMES
 #define USE_ASCII_NAMES 1
