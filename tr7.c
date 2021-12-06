@@ -4293,23 +4293,42 @@ static int port_has_char(tr7_scheme_t tsc, port_t *pt)
    return pt->unread.count || (pt->flags & (port_saw_EOF | port_string));
 }
 
+static int port_read_bytes(tr7_scheme_t tsc, port_t *pt, char *buffer, unsigned length)
+{
+   unsigned nread = 0;
+   size_t sz;
+
+   while (pt->unread.count && nread < length)
+      buffer[nread++] = (int)(unsigned char)pt->unread.stack[--pt->unread.count];
+
+   if (nread < length) {
+      if (pt->flags & port_file) {
+         sz = (unsigned)fread(&buffer[nread], 1, length - nread, pt->rep.stdio.file);
+         if (sz > 0)
+            nread += (unsigned)sz;
+         else
+            pt->flags |= port_saw_EOF;
+      }
+      else {
+         sz = pt->rep.inmem.end - pt->rep.inmem.curr;
+         if (sz == 0)
+            pt->flags |= port_saw_EOF;
+         else {
+            if (sz < length)
+               length = (unsigned)sz;
+            memcpy(&buffer[nread], pt->rep.inmem.curr, length);
+            pt->rep.inmem.curr += length;
+         }
+      }
+   }
+   return nread || !(pt->flags & port_saw_EOF) ? (int)nread : EOF;
+}
+
 static int port_read_byte(tr7_scheme_t tsc, port_t *pt)
 {
-   int byte;
-   if (pt->unread.count)
-      byte = (int)pt->unread.stack[--pt->unread.count];
-   else if (pt->flags & port_file) {
-      byte = fgetc(pt->rep.stdio.file);
-      if (byte == EOF)
-         pt->flags |= port_saw_EOF;
-   }
-   else if (pt->rep.inmem.curr >= pt->rep.inmem.end) {
-      pt->flags |= port_saw_EOF;
-      byte = EOF;
-   }
-   else
-      byte = (int)(unsigned char)*pt->rep.inmem.curr++;
-   return byte;
+   char byte;
+   int res = port_read_bytes(tsc, pt, &byte, 1);
+   return res == 1 ? (int)(unsigned char)byte : EOF;
 }
 
 /* back character to input buffer */
@@ -4633,7 +4652,6 @@ static tr7_t strbuff_string(tr7_scheme_t tsc)
 {
    return tr7_make_string_copy_length(tsc, strbuff_head(tsc), strbuff_length(tsc));
 }
-
 
 /* read string like expression (")xxx...xxx" or (|)xxx...xxx| */
 static int read_str_like_exp_port(tr7_scheme_t tsc, port_t *pt, wint_t term)
@@ -11146,6 +11164,25 @@ static int op_is_u8_ready(tr7_scheme_t tsc, enum operation_code op)
    return s_return_boolean(tsc, ready);
 }
 
+/* implementation of 'read-bytevector' */
+static int op_read_bytevector(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t res;
+   char *content;
+   tr7_int_t nread, len = ivalue(TR7_CAR(tsc->args));
+   port_t *pt = get_optional_inport(tsc, TR7_CDR(tsc->args));
+   res = tr7_make_bytevector(tsc, len);
+   if (TR7_IS_NIL(res))
+      return error_out_of_memory(tsc);
+   content = TR7_CONTENT_BYTEVECTOR(res);
+   nread = port_read_bytes(tsc, pt, content, len);
+   if (nread < len) {
+      nread = nread < 0 ? 0 : nread;
+      TR7_SET_LENGTH_BYTEVECTOR(res, nread);
+   }
+   return s_return_single(tsc, res);
+}
+
 static int opexe_input(tr7_scheme_t tsc, enum operation_code op)
 {
    if (tsc->loadflags >= LOADF_NESTING) {
@@ -13323,7 +13360,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_read_u8, "read-u8", 0, 1, TST_INPORT, READ_BYTE)
    _PROC___(op_peek_u8, "peek-u8", 0, 1, TST_INPORT, PEEK_BYTE)
    _PROC___(op_is_u8_ready, "u8-ready?", 0, 1, TST_INPORT, BYTE_READY)
-/*   _PROC___(opexe_input, "read-bytevector", 1, 2, TST_NATURAL TST_INPORT, READ_BYTEVEC) */
+   _PROC___(op_read_bytevector, "read-bytevector", 1, 2, TST_NATURAL TST_INPORT, READ_BYTEVEC)
 /*   _PROC___(opexe_input, "read-bytevector!", 1, 4, TST_BYTEVEC TST_INPORT TST_NATURAL, READ_BYTEVEC_SET) */
 
    /* read library */
