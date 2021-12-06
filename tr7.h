@@ -1048,8 +1048,9 @@ typedef struct tr7_vector *tr7_record_t;
 * Definition of foreign functions
 */
 typedef struct tr7_scheme *tr7_scheme_t;
-typedef tr7_t (*tr7_C_func_t)(tr7_scheme_t , tr7_t);
-typedef tr7_t (*tr7_C_func_cls_t)(tr7_scheme_t , tr7_t, void*);
+
+typedef tr7_t (*tr7_C_func_t)(tr7_scheme_t, tr7_t);
+typedef tr7_t (*tr7_C_func_cls_t)(tr7_scheme_t, tr7_t, void*);
 
 typedef struct tr7_ff *tr7_ff_t;
 
@@ -1138,16 +1139,12 @@ TR7_EXPORT void tr7_set_error_port_string(tr7_scheme_t tsc, char *start, char *e
 
 TR7_EXPORT int tr7_load_file(tr7_scheme_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT void tr7_load_string(tr7_scheme_t tsc, const char *cmd);
+
+
 TR7_EXPORT tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname);
 TR7_EXPORT tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args);
 TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
 TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
-
-
-
-
-
-
 
 
 

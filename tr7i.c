@@ -6,14 +6,15 @@
 #include <time.h>
 #include <wchar.h>
 #include <locale.h>
-#if USE_MATH
-#  include <math.h>
-#endif
+#include <signal.h>
 #ifdef WIN32
 #  define snprintf _snprintf
 #else
 #  include <unistd.h>
+#  include <termios.h>
+#  include <sys/ioctl.h>
 #endif
+
 #include "tr7.h"
 
 #define INITVAR        "TR7INIT"
@@ -21,6 +22,127 @@
 #define INITFILE       "tr7-init.scm"
 #endif
 #define BANNER         "Tiny R7RS interpreter TR7 0.01\n"
+
+
+
+
+static int memo_is_tty = 0;
+static int memo_nrow = 0;
+static int memo_ncol = 0;
+
+
+static tr7_t is_tty(tr7_scheme_t tsc, tr7_t args)
+{
+   return memo_is_tty ? TR7_TRUE : TR7_FALSE;
+}
+
+static tr7_t tty_size(tr7_scheme_t tsc, tr7_t args)
+{
+   return tr7_cons(tsc, mk_integer(tsc, memo_nrow), mk_integer(tsc, memo_ncol));
+}
+
+#if defined(_WIN32)
+
+static void get_tty_size()
+{
+   HANDLE handle;
+   CONSOLE_SCREEN_BUFFER_INFO info;
+
+   handle = (HANDLE)_get_osfhandle(0);
+   if (GetConsoleScreenBufferInfo(handle, &info)) {
+      memo_nrow = ws.ws_row;
+      memo_ncol = ws.ws_col;
+   }
+}
+
+/* Windows 10 built-in VT100 emulation */
+#define __ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
+#define __ENABLE_VIRTUAL_TERMINAL_INPUT 0x0200
+
+static void set_tty_raw()
+{
+   HANDLE handle;
+
+   handle = (HANDLE)_get_osfhandle(0);
+   SetConsoleMode(handle, ENABLE_WINDOW_INPUT | __ENABLE_VIRTUAL_TERMINAL_INPUT);
+   handle = (HANDLE)_get_osfhandle(1); /* corresponding output */
+   SetConsoleMode(handle, ENABLE_PROCESSED_OUTPUT | ENABLE_WRAP_AT_EOL_OUTPUT | __ENABLE_VIRTUAL_TERMINAL_PROCESSING);
+}
+
+#else
+
+static void get_tty_size()
+{
+   struct winsize ws;
+   if (ioctl(0, TIOCGWINSZ, &ws) == 0 && ws.ws_col >= 4 && ws.ws_row >= 4) {
+      memo_nrow = ws.ws_row;
+      memo_ncol = ws.ws_col;
+   }
+}
+
+static struct termios oldtty;
+
+static void term_exit(void)
+{
+    tcsetattr(0, TCSANOW, &oldtty);
+}
+
+/* XXX: should add a way to go back to normal mode */
+static void set_tty_raw()
+{
+    struct termios tty;
+    
+    memset(&tty, 0, sizeof(tty));
+    tcgetattr(0, &tty);
+    oldtty = tty;
+
+    tty.c_iflag &= ~(IGNBRK|BRKINT|PARMRK|ISTRIP
+                          |INLCR|IGNCR|ICRNL|IXON);
+    tty.c_oflag |= OPOST;
+    tty.c_lflag &= ~(ECHO|ECHONL|ICANON|IEXTEN);
+    tty.c_cflag &= ~(CSIZE|PARENB);
+    tty.c_cflag |= CS8;
+    tty.c_cc[VMIN] = 1;
+    tty.c_cc[VTIME] = 0;
+
+    tcsetattr(0, TCSANOW, &tty);
+
+    atexit(term_exit);
+}
+
+#endif /* !_WIN32 */
+
+static void on_sigint(int sig)
+{
+   exit(0); /* TODO: send a ^C */
+}
+
+static void on_sigwinch(int sig)
+{
+   get_tty_size();
+}
+
+static void init(tr7_scheme_t tsc)
+{
+   struct sigaction sa;
+   memo_is_tty = isatty(0) > 0 && isatty(1) > 0;
+   tr7_register_C_func(tsc, "tty?", is_tty);
+   tr7_register_C_func(tsc, "tty-size", tty_size);
+   if (memo_is_tty) {
+      setvbuf(stdin, NULL, _IONBF, 0);
+//      set_tty_raw();
+      get_tty_size();
+      memset(&sa, 0, sizeof sa);
+      sa.sa_flags = SA_RESTART;
+      sa.sa_handler = on_sigint;
+      sigaction(SIGINT, &sa, 0);
+      sa.sa_handler = on_sigwinch;
+      sigaction(SIGWINCH, &sa, 0);
+   }
+}
+
+
+
 
 #if defined(__APPLE__) && !defined (OSX)
 static int MacTS_main(int argc, char **argv);
@@ -52,7 +174,7 @@ int main(int argc, char **argv)
       printf("Use - as filename for stdin.\n");
       return 0;
    }
-   setvbuf(stdin, NULL, _IONBF, 0);
+   setvbuf(stdin, NULL, _IOLBF, 0);
    setvbuf(stdout, NULL, _IOLBF, 0);
    setvbuf(stderr, NULL, _IOLBF, 0);
    tsc = tr7_scheme_create(NULL);
@@ -62,7 +184,8 @@ int main(int argc, char **argv)
    }
    tr7_set_standard_ports(tsc);
    tr7_set_argv(argv);
-   //if (argc == 1) printf(BANNER); REMOVE BECAUSE CONFLICTING
+   init(tsc);
+   if (argc == 1) printf(BANNER);
    tr7_load_file(tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
    if (argc == 1)
       tr7_load_file(tsc, stdin, "<stdin>");

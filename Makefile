@@ -12,7 +12,7 @@ ALL = $(LIBSTA) $(LIBSO) $(TR7I) tags
 
 all: $(ALL)
 
-PFLAGS = -std=c99 -fno-asynchronous-unwind-tables -fomit-frame-pointer
+PFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-switch -Wno-unused-parameter  # -Wno-unused-function
 OFLAGS = -g -O0
 FFLAGS = -DDUMP_LAMBDAS=1
