@@ -8091,7 +8091,7 @@ static int op_make_promise(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, x);
 }
 #endif
-/*================= opexe macro (4.3) ====================*/
+/*================= macro (4.3) ====================*/
 
 /* implement 'let-syntax' & 'letrec-syntax' */
 static int op_let_syntax(tr7_scheme_t tsc, enum operation_code op)
@@ -10541,10 +10541,6 @@ static int op_string_to_utf8(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, res);
 }
 
-
-
-
-
 /* implement 'procedure?' */
 static int op_procedure_p(tr7_scheme_t tsc, enum operation_code op)
 {
@@ -10835,24 +10831,6 @@ static int op_vecforeach_then(tr7_scheme_t tsc, enum operation_code op)
    idx = TR7_TO_INT(TR7_CAR(args)) + 1;
    TR7_CAR(args) = TR7_FROM_INT(idx);
    return vecforeach_aux(tsc, idx, TR7_CDR(args));
-}
-
-static int opexe_eval(tr7_scheme_t tsc, enum operation_code op)
-{
-   switch (op) {
-
-   case OP_EVAL:              /* eval */
-      if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
-         tsc->envir = TR7_CADR(tsc->args);
-      return s_reckon(tsc, TR7_CAR(tsc->args));
-
-   case OP_INT_ENV:            /* interaction-environment */
-      return s_return_single(tsc, tsc->global_env);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
 }
 
 /* helper for calling with a port */
@@ -11998,92 +11976,73 @@ static int op_define_library(tr7_scheme_t tsc, enum operation_code op)
    return op_define_library_inner(tsc, OP_DEFLIB_INNER);
 }
 
-/* operation 'tr7-tracing' */
-static int op_tracing(tr7_scheme_t tsc, enum operation_code op)
+/* implement 'eval' */
+static int op_eval(tr7_scheme_t tsc, enum operation_code op)
 {
-#if USE_TRACING
-   tr7_t x = mk_integer(tsc, tsc->tracing);
-   tsc->tracing = 0 != ivalue(TR7_CAR(tsc->args));
-   return s_return_single(tsc, x);
-#else
-   return Error_unavailable_feature(tsc, "USE_TRACING");
-#endif
+   if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
+      tsc->envir = TR7_CADR(tsc->args);
+   return s_reckon(tsc, TR7_CAR(tsc->args));
 }
 
-/* operation 'tr7-gc' */
-static int op_gc(tr7_scheme_t tsc, enum operation_code op)
+/* implement 'interaction-environment' */
+static int op_interaction_environment(tr7_scheme_t tsc, enum operation_code op)
 {
-   int was = tsc->gc_verbose;
-   if (TR7_IS_PAIR(tsc->args))
-      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
-   collect_garbage(tsc);
-   tsc->gc_verbose = was;
+   return s_return_single(tsc, tsc->global_env);
+}
+
+/* implement 'environment' */
+static int op_environment(tr7_scheme_t tsc, enum operation_code op)
+{
+   s_save(tsc, OP_CURR_ENV, TR7_NIL);
+   tsc->envir = mk_environment(tsc, TR7_NIL, 1);
+   return s_goto(tsc, OP_IMPORT);
+}
+
+/* operation 'environment?' */
+static int op_is_environment(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_return_boolean(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
+}
+
+/* operation 'defined?' */
+static int op_is_defined(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t x, env = TR7_IS_NIL(TR7_CDR(tsc->args)) ? tsc->envir : TR7_CADR(tsc->args);
+   return s_return_boolean(tsc, environment_get(env, TR7_CAR(tsc->args), &x));
+}
+
+/* operation 'new-segment' */
+static int op_new_segment(tr7_scheme_t tsc, enum operation_code op)
+{
+   memseg_multi_alloc(tsc, (int) ivalue(TR7_CAR(tsc->args)));
+   return s_return_true(tsc);
+}
+
+/* operation 'oblist' */
+static int op_oblist(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_return_single(tsc, oblist_all_symbols(tsc));
+}
+
+/* operation 'current-environment' */
+static int op_current_environment(tr7_scheme_t tsc, enum operation_code op)
+{
+   return s_return_single(tsc, tsc->envir);
+}
+
+#if USE_DL
+/* operation 'load-extension' */
+static int op_load_extension(tr7_scheme_t tsc, enum operation_code op)
+{
+   if (!dl_load_ext(tsc, TR7_CONTENT_STRING(TR7_CAR(tsc->args))))
+      return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
    return s_return_void(tsc);
 }
-
-/* operation 'tr7-gc-verbose' */
-static int op_gc_verbose(tr7_scheme_t tsc, enum operation_code op)
-{
-   int was = tsc->gc_verbose;
-   if (TR7_IS_PAIR(tsc->args))
-      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
-   return s_return_boolean(tsc, was);
-}
-
-/* implement show */
-static int exe_show(tr7_scheme_t tsc, tr7_uint_t flag)
-{
-   int was = tsc->loadflags & flag;
-   if (TR7_IS_PAIR(tsc->args)) {
-      if (TR7_IS_FALSE(TR7_CAR(tsc->args)))
-         tsc->loadflags &= ~flag;
-      else
-         tsc->loadflags |= flag;
-   }
-   return s_return_boolean(tsc, was);
-}
-
-/* operation 'tr7-show-prompt */
-static int op_show_prompt(tr7_scheme_t tsc, enum operation_code op)
-{
-   return exe_show(tsc, LOADF_SHOW_PROMPT);
-}
-
-/* operation 'tr7-show-reckon */
-static int op_show_reckon(tr7_scheme_t tsc, enum operation_code op)
-{
-   return exe_show(tsc, LOADF_SHOW_RECKON);
-}
-
-/* operation 'tr7-show-result */
-static int op_show_result(tr7_scheme_t tsc, enum operation_code op)
-{
-   return exe_show(tsc, LOADF_SHOW_RESULT);
-}
-
-/* apply tr7-environment->list */
-struct env2list_s {
-   tr7_scheme_t tsc;
-   tr7_t list;
-};
-static int env2list_cb(void *closure, tr7_t sym, tr7_t val)
-{
-   struct env2list_s *s = (struct env2list_s*)closure;
-   s->list = tr7_cons(s->tsc, sym, s->list);
-   return 0;
-}
-static int op_environment_list(tr7_scheme_t tsc, enum operation_code op)
-{
-   struct env2list_s s;
-   s.tsc = tsc;
-   s.list = TR7_NIL;
-   environment_enumerate(TR7_IS_NIL(tsc->args) ? tsc->envir : TR7_CAR(tsc->args), env2list_cb, &s);
-   return s_return_single(tsc, s.list);
-}
+#endif
 
 static int opexe_0(tr7_scheme_t tsc, enum operation_code op)
 {
-   tr7_t x, y;
+   tr7_t x;
 
    switch (op) {
    case OP_T0LVL:              /* top level */
@@ -12131,47 +12090,6 @@ static int opexe_0(tr7_scheme_t tsc, enum operation_code op)
          }
       }
       return s_return(tsc);
-
-   case OP_DEFP:               /* defined? */
-      if (TR7_IS_NIL(TR7_CDR(tsc->args)))
-         y = tsc->envir;
-      else
-         y = TR7_CADR(tsc->args);
-      return s_return_boolean(tsc, environment_get(y, TR7_CAR(tsc->args), &x));
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
-/* operation 'environment?' */
-static int op_envp(tr7_scheme_t tsc, enum operation_code op)
-{
-   return s_return_boolean(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
-}
-
-static int opexe_4(tr7_scheme_t tsc, enum operation_code op)
-{
-   switch (op) {
-   case OP_NEWSEGMENT:         /* new-segment */
-      memseg_multi_alloc(tsc, (int) ivalue(TR7_CAR(tsc->args)));
-      return s_return_true(tsc);
-
-   case OP_OBLIST:             /* oblist */
-      return s_return_single(tsc, oblist_all_symbols(tsc));
-
-   case OP_CURR_ENV:           /* current-environment */
-      return s_return_single(tsc, tsc->envir);
-
-   case OP_LOADEXT:            /* load-extension */
-#if USE_DL
-      if (!dl_load_ext(tsc, TR7_CONTENT_STRING(TR7_CAR(tsc->args))))
-         return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
-      return s_return_void(tsc);
-#else
-      return Error_unavailable_feature(tsc, "USE_DL");
-#endif
 
    default:
       snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
@@ -12371,6 +12289,89 @@ lparen:
       return Error_0(tsc, tsc->strbuff);
 
    }
+}
+
+/* operation 'tr7-tracing' */
+static int op_tracing(tr7_scheme_t tsc, enum operation_code op)
+{
+#if USE_TRACING
+   tr7_t x = mk_integer(tsc, tsc->tracing);
+   tsc->tracing = 0 != ivalue(TR7_CAR(tsc->args));
+   return s_return_single(tsc, x);
+#else
+   return Error_unavailable_feature(tsc, "USE_TRACING");
+#endif
+}
+
+/* operation 'tr7-gc' */
+static int op_gc(tr7_scheme_t tsc, enum operation_code op)
+{
+   int was = tsc->gc_verbose;
+   if (TR7_IS_PAIR(tsc->args))
+      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
+   collect_garbage(tsc);
+   tsc->gc_verbose = was;
+   return s_return_void(tsc);
+}
+
+/* operation 'tr7-gc-verbose' */
+static int op_gc_verbose(tr7_scheme_t tsc, enum operation_code op)
+{
+   int was = tsc->gc_verbose;
+   if (TR7_IS_PAIR(tsc->args))
+      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
+   return s_return_boolean(tsc, was);
+}
+
+/* implement show */
+static int exe_show(tr7_scheme_t tsc, tr7_uint_t flag)
+{
+   int was = tsc->loadflags & flag;
+   if (TR7_IS_PAIR(tsc->args)) {
+      if (TR7_IS_FALSE(TR7_CAR(tsc->args)))
+         tsc->loadflags &= ~flag;
+      else
+         tsc->loadflags |= flag;
+   }
+   return s_return_boolean(tsc, was);
+}
+
+/* operation 'tr7-show-prompt */
+static int op_show_prompt(tr7_scheme_t tsc, enum operation_code op)
+{
+   return exe_show(tsc, LOADF_SHOW_PROMPT);
+}
+
+/* operation 'tr7-show-reckon */
+static int op_show_reckon(tr7_scheme_t tsc, enum operation_code op)
+{
+   return exe_show(tsc, LOADF_SHOW_RECKON);
+}
+
+/* operation 'tr7-show-result */
+static int op_show_result(tr7_scheme_t tsc, enum operation_code op)
+{
+   return exe_show(tsc, LOADF_SHOW_RESULT);
+}
+
+/* apply tr7-environment->list */
+struct env2list_s {
+   tr7_scheme_t tsc;
+   tr7_t list;
+};
+static int env2list_cb(void *closure, tr7_t sym, tr7_t val)
+{
+   struct env2list_s *s = (struct env2list_s*)closure;
+   s->list = tr7_cons(s->tsc, sym, s->list);
+   return 0;
+}
+static int op_environment_list(tr7_scheme_t tsc, enum operation_code op)
+{
+   struct env2list_s s;
+   s.tsc = tsc;
+   s.list = TR7_NIL;
+   environment_enumerate(TR7_IS_NIL(tsc->args) ? tsc->envir : TR7_CAR(tsc->args), env2list_cb, &s);
+   return s_return_single(tsc, s.list);
 }
 
 /*****************************************************************************/
@@ -13364,15 +13365,15 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_error_pred, "error-object?", 1, 1, 0, ERROROBJP)
    _PROC___(op_error_msg, "error-object-message", 1, 1, TST_ERROBJ, ERRORMSG)
    _PROC___(op_error_irritants, "error-object-irritants", 1, 1, TST_ERROBJ, ERRORIRRIT)
-/*   _PROC___(opexe_exception, "read-error?", 1, 1, 0, READERRP) */
-/*   _PROC___(opexe_exception, "file-error?", 1, 1, 0, FILEERRP) */
+/*   _PROC___(op_is_read_error, "read-error?", 1, 1, 0, READERRP) */
+/*   _PROC___(op_is_file_error, "file-error?", 1, 1, 0, FILEERRP) */
 
 /*================= eval ====================*/
-/*   _PROC___(opexe_eval, "environment", 0, INF_ARG, 0, ENV) */
-   _PROC___(opexe_eval, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, EVAL)
-/*   _PROC___(opexe_eval, "scheme-report-environment", 1, 1, TST_NATURAL, SCH_ENV) */
-/*   _PROC___(opexe_eval, "null-environment", 1, 1, TST_NATURAL, NUL_ENV) */
-   _PROC___(opexe_eval, "interaction-environment", 0, 0, 0, INT_ENV)
+   _PROC___(op_environment, "environment", 0, INF_ARG, 0, ENV)
+   _PROC___(op_eval, "eval", 1, 2, TST_ANY TST_ENVIRONMENT, EVAL)
+/*   _PROC___(op_schreportenv, "scheme-report-environment", 1, 1, TST_NATURAL, SCH_ENV) */
+/*   _PROC___(op_nullenv, "null-environment", 1, 1, TST_NATURAL, NUL_ENV) */
+   _PROC___(op_interaction_environment, "interaction-environment", 0, 0, 0, INT_ENV)
 
 /*================= port ====================*/
    _PROC___(op_call_with_port, "call-with-port", 2, 2, TST_PORT TST_PROC, CALLWPORT)
@@ -13469,29 +13470,20 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 /*================= feature ====================*/
    _PROC___(op_features, "features", 0, 0, 0, FEATURES)
 
-/*================= specific ====================*/
-   _PROC___(op_tracing, "tr7-tracing", 1, 1, TST_NATURAL, TRACING)
-   _PROC___(op_gc, "tr7-gc", 0, 1, 0, GC)
-   _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, 0, GCVERB)
-   _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, 0, SHOW_PROMPT)
-   _PROC___(op_show_reckon, "tr7-show-reckon", 0, 1, 0, SHOW_RECKON)
-   _PROC___(op_show_result, "tr7-show-result", 0, 1, 0, SHOW_RESULT)
-   _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TST_ENVIRONMENT, ENVIRONMENT_LIST)
+/*================= not standard ====================*/
+   _PROC___(op_is_environment, "environment?", 1, 1, TST_ANY, ENVP)
+   _PROC___(op_is_defined, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, DEFP)
+   _PROC___(op_new_segment, "new-segment", 0, 1, TST_NUMBER, NEWSEGMENT)
+   _PROC___(op_oblist, "oblist", 0, 0, 0, OBLIST)
+   _PROC___(op_current_environment, "current-environment", 0, 0, 0, CURR_ENV)
+#if USE_DL
+   _PROC___(op_load_extension, "load-extension", 1, 1, TST_STRING, LOADEXT)
+#endif
 
 /*================= opexe 0 ====================*/
    ___OPER_(opexe_0, 0, 0, 0, 0, T0LVL)
    ___OPER_(opexe_0, 0, 0, 0, 0, T1LVL)
    ___OPER_(opexe_0, 0, 0, 0, 0, VALUEPRINT)
-   _PROC___(opexe_0, "defined?", 1, 2, TST_SYMBOL TST_ENVIRONMENT, DEFP)
-
-/*================= not standard ====================*/
-   _PROC___(op_envp, "environment?", 1, 1, TST_ANY, ENVP)
-
-/*================= opexe 4 ====================*/
-   _PROC___(opexe_4, "new-segment", 0, 1, TST_NUMBER, NEWSEGMENT)
-   _PROC___(opexe_4, "oblist", 0, 0, 0, OBLIST)
-   _PROC___(opexe_4, "current-environment", 0, 0, 0, CURR_ENV)
-   _PROC___(opexe_4, "load-extension", 1, 1, TST_STRING, LOADEXT)
 
 /*================= opexe 5 ====================*/
    ___OPER_(opexe_5, 0, 0, 0, 0, READ_INTERNAL)
@@ -13508,6 +13500,15 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    ___OPER_(opexe_5, 0, 0, 0, 0, RDQQUOTEVEC_U8)
    ___OPER_(opexe_5, 0, 0, 0, 0, DATUMSET)
    ___OPER_(opexe_5, 0, 0, 0, 0, DATUM)
+
+/*================= specific ====================*/
+   _PROC___(op_tracing, "tr7-tracing", 1, 1, TST_NATURAL, TRACING)
+   _PROC___(op_gc, "tr7-gc", 0, 1, 0, GC)
+   _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, 0, GCVERB)
+   _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, 0, SHOW_PROMPT)
+   _PROC___(op_show_reckon, "tr7-show-reckon", 0, 1, 0, SHOW_RECKON)
+   _PROC___(op_show_result, "tr7-show-result", 0, 1, 0, SHOW_RESULT)
+   _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TST_ENVIRONMENT, ENVIRONMENT_LIST)
 
 /*================= tuning ====================*/
 #ifdef TR7_OPCODES_EXT
