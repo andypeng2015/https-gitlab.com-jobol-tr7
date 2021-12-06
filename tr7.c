@@ -2126,7 +2126,7 @@ int tr7_string_set(tr7_scheme_t tsc, tr7_t string, size_t pos, wint_t car)
 * SECTION SYMBOL
 * --------------
 *
-* Management of strings, atoms and symbols
+* Management of symbols
 */
 static tr7_t make_symbol(tr7_scheme_t tsc, char *mem, size_t length, int final)
 {
@@ -4629,6 +4629,11 @@ static unsigned strbuff_length(tr7_scheme_t tsc)
    return tsc->strbufflen;
 }
 
+static tr7_t strbuff_string(tr7_scheme_t tsc)
+{
+   return tr7_make_string_copy_length(tsc, strbuff_head(tsc), strbuff_length(tsc));
+}
+
 
 /* read string like expression (")xxx...xxx" or (|)xxx...xxx| */
 static int read_str_like_exp_port(tr7_scheme_t tsc, port_t *pt, wint_t term)
@@ -4840,7 +4845,7 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
          if (!read_str_like_exp_port(tsc, pt, car))
             return TOK_ERROR;
          if (car == '"')
-            tsc->value = tr7_make_string_copy_length(tsc, strbuff_head(tsc), strbuff_length(tsc));
+            tsc->value = strbuff_string(tsc);
          else
             tsc->value = tr7_get_symbol(tsc, strbuff_head(tsc), 1);
          return TOK_VALUE;
@@ -11060,10 +11065,8 @@ static int op_read_line(tr7_scheme_t tsc, enum operation_code op)
       if (car == WEOF || car == '\n') {
          if (!strbuff_stop(tsc))
             break;
-         res = tr7_make_string_copy_length(tsc, strbuff_head(tsc), strbuff_length(tsc));
-         if (TR7_IS_NIL(res))
-            return error_out_of_memory(tsc);
-         return s_return_single(tsc, res);
+         res = strbuff_string(tsc);
+         return s_return_single_alloc(tsc, res);
       }
       if (cr && !strbuff_add(tsc, '\r'))
          break;
@@ -11093,6 +11096,25 @@ static int op_is_char_ready(tr7_scheme_t tsc, enum operation_code op)
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int ready = port_has_char(tsc, pt);
    return s_return_boolean(tsc, ready);
+}
+
+/* implementation of 'read-string' */
+static int op_read_string(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t res;
+   wint_t car;
+   tr7_int_t idx, len = ivalue(TR7_CAR(tsc->args));
+   port_t *pt = get_optional_inport(tsc, TR7_CDR(tsc->args));
+   strbuff_start(tsc);
+   for (idx = 0 ; idx < len ; idx++) {
+      car = port_read_char(tsc, pt);
+      if (car == WEOF)
+         break;
+      if (!strbuff_add(tsc, car))
+         return error_out_of_memory(tsc);
+   }
+   res = strbuff_string(tsc);
+   return s_return_single_alloc(tsc, res);
 }
 
 /* implementation of 'read-u8' */
@@ -13297,7 +13319,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_is_eof_object, "eof-object?", 1, 1, 0, EOFOBJP)
    _PROC___(op_eof_object, "eof-object", 0, 0, 0, EOFOBJ)
    _PROC___(op_is_char_ready, "char-ready?", 0, 1, TST_INPORT, CHAR_READY)
-/*   _PROC___(opexe_input, "read-string", 1, 2, TST_NATURAL TST_INPORT, READ_STRING) */
+   _PROC___(op_read_string, "read-string", 1, 2, TST_NATURAL TST_INPORT, READ_STRING)
    _PROC___(op_read_u8, "read-u8", 0, 1, TST_INPORT, READ_BYTE)
    _PROC___(op_peek_u8, "peek-u8", 0, 1, TST_INPORT, PEEK_BYTE)
    _PROC___(op_is_u8_ready, "u8-ready?", 0, 1, TST_INPORT, BYTE_READY)
