@@ -4355,6 +4355,12 @@ static int port_has_byte(tr7_scheme_t tsc, port_t *pt)
 
 static int port_write_utf8_length(tr7_scheme_t tsc, port_t *pt, const char *s, unsigned len);
 
+static void port_flush(tr7_scheme_t tsc, port_t *pt)
+{
+   if (pt->flags & port_file)
+      fflush(pt->rep.stdio.file);
+}
+
 static int port_write_chars_length(tr7_scheme_t tsc, port_t *pt, const wint_t *s, unsigned len)
 {
    uint8_t buffer[UTF8BUFFSIZE];
@@ -9819,7 +9825,7 @@ static int op_string_fill(tr7_scheme_t tsc, enum operation_code op)
    args = TR7_CDR(args);
    car = TR7_TO_CHAR(TR7_CAR(args));
    if (!make_substring_desc(TR7_CDR(args), &subd, to))
-      goto bound_error;
+      return error_out_of_bound(tsc);
 
    /* lengths */
    szc = char_to_utf8(car, (uint8_t*)buf);
@@ -9857,9 +9863,6 @@ static int op_string_fill(tr7_scheme_t tsc, enum operation_code op)
       memfree(tsc, subd.string);
    }
    return s_return_single(tsc, to);
-
-bound_error:
-   return error_out_of_bound(tsc);
 }
 
 /*************************************************************************
@@ -11255,12 +11258,54 @@ static int op_write_newline(tr7_scheme_t tsc, enum operation_code op)
    return s_return_void(tsc);
 }
 
+/* implementation of 'write-string' */
+static int op_write_string(tr7_scheme_t tsc, enum operation_code op)
+{
+   struct substring_desc subd;
+   tr7_t args = tsc->args;
+   tr7_t str = TR7_CAR(args);
+   port_t *pt;
+   args = TR7_CDR(args);
+   pt = get_optional_outport(tsc, args);
+   if (!TR7_IS_NIL(args))
+      args = TR7_CDR(args);
+   if (!make_substring_desc(args, &subd, str))
+      return error_out_of_bound(tsc);
+   port_write_utf8_length(tsc, pt, &subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
+   return s_return_void(tsc);
+}
+
 /* implementation of 'write-u8' */
 static int op_write_u8(tr7_scheme_t tsc, enum operation_code op)
 {
    char byte = (char)TR7_TO_INT(TR7_CAR(tsc->args));
    port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
    port_write_bytes(tsc, pt, &byte, 1);
+   return s_return_void(tsc);
+}
+
+/* implementation of 'write-bytevector' */
+static int op_write_bytevector(tr7_scheme_t tsc, enum operation_code op)
+{
+   struct subbytevector_desc subd;
+   tr7_t args = tsc->args;
+   tr7_t str = TR7_CAR(args);
+   port_t *pt;
+   args = TR7_CDR(args);
+   pt = get_optional_outport(tsc, args);
+   if (!TR7_IS_NIL(args))
+      args = TR7_CDR(args);
+   if (!make_subbytevector_desc(args, &subd, str))
+      return error_out_of_bound(tsc);
+   port_write_bytes(tsc, pt, &subd.items[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
+   return s_return_void(tsc);
+}
+
+/* implementation of 'flush-output-port' */
+static int op_flush_output_port(tr7_scheme_t tsc, enum operation_code op)
+{
+   port_t *pt = get_optional_outport(tsc, tsc->args);
+   port_flush(tsc, pt);
    return s_return_void(tsc);
 }
 /*
@@ -13384,10 +13429,10 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 /*================= output ====================*/
    _PROC___(op_write_char, "write-char", 1, 2, TST_CHAR TST_OUTPORT, WRITE_CHAR)
    _PROC___(op_write_newline, "newline", 0, 1, TST_OUTPORT, NEWLINE)
-/*   _PROC___(opexe_output, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, WRITE_STRING) */
+   _PROC___(op_write_string, "write-string", 1, 4, TST_STRING TST_OUTPORT TST_NATURAL, WRITE_STRING)
    _PROC___(op_write_u8, "write-u8", 1, 2, TST_NATURAL TST_OUTPORT, WRITE_U8)
-/*   _PROC___(opexe_output, "write-bytevector", 1, 4, TST_BYTEVEC TST_OUTPORT TST_NATURAL, WRITE_BYTEVEC) */
-/*   _PROC___(opexe_output, "flush-output-port", 0, 1, TST_OUTPORT, FLUSH_OUTPORT) */
+   _PROC___(op_write_bytevector, "write-bytevector", 1, 4, TST_BYTEVEC TST_OUTPORT TST_NATURAL, WRITE_BYTEVEC)
+   _PROC___(op_flush_output_port, "flush-output-port", 0, 1, TST_OUTPORT, FLUSH_OUTPORT)
 
    /* write library */
    _PROC___(op_write, "write", 1, 2, TST_ANY TST_OUTPORT, WRITE)
