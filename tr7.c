@@ -11206,27 +11206,6 @@ static int op_read_bytevector_to(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, TR7_FROM_INT(nread));
 }
 
-static int opexe_input(tr7_scheme_t tsc, enum operation_code op)
-{
-   if (tsc->loadflags >= LOADF_NESTING) {
-      int n = tsc->loadflags / LOADF_NESTING;
-      tsc->loadflags &= LOADF_NESTING - 1;
-      tsc->retcode = -1;
-      return Error_1(tsc, "unmatched parentheses:", mk_integer(tsc, n));
-   }
-
-   switch (op) {
-   case OP_READ:
-      if (TR7_IS_PAIR(tsc->args))
-         push_stdport(tsc, TR7_CAR(tsc->args), IDX_STDIN);
-      return s_goto(tsc, OP_READ_INTERNAL);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-   }
-}
-
 static int do_write(tr7_scheme_t tsc, int pflags)
 {
    tr7_t obj = TR7_CAR(tsc->args);
@@ -12178,6 +12157,22 @@ static tr7_t solve_datums(tr7_t item, tr7_t datums)
    }
    return item;
 }
+
+#if USE_SCHEME_READ
+static int op_read(tr7_scheme_t tsc, enum operation_code op)
+{
+   if (tsc->loadflags >= LOADF_NESTING) {
+      int n = tsc->loadflags / LOADF_NESTING;
+      tsc->loadflags &= LOADF_NESTING - 1;
+      tsc->retcode = -1;
+      return Error_1(tsc, "unmatched parentheses:", mk_integer(tsc, n));
+   }
+
+   if (TR7_IS_PAIR(tsc->args))
+      push_stdport(tsc, TR7_CAR(tsc->args), IDX_STDIN);
+   return s_goto(tsc, OP_READ_INTERNAL);
+}
+#endif
 
 /* TODO: split and optimize */
 static int opexe_5(tr7_scheme_t tsc, enum operation_code op)
@@ -13386,9 +13381,6 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_read_bytevector, "read-bytevector", 1, 2, TST_NATURAL TST_INPORT, READ_BYTEVEC)
    _PROC___(op_read_bytevector_to, "read-bytevector!", 1, 4, TST_BYTEVEC TST_INPORT TST_NATURAL, READ_BYTEVEC_SET)
 
-   /* read library */
-   _PROC___(opexe_input, "read", 0, 1, TST_INPORT, READ)
-
 /*================= output ====================*/
    _PROC___(op_write_char, "write-char", 1, 2, TST_CHAR TST_OUTPORT, WRITE_CHAR)
    _PROC___(op_write_newline, "newline", 0, 1, TST_OUTPORT, NEWLINE)
@@ -13402,6 +13394,11 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_write_shared, "write-shared", 1, 2, TST_ANY TST_OUTPORT, WRITE_SHARED)
    _PROC___(op_write_simple, "write-simple", 1, 2, TST_ANY TST_OUTPORT, WRITE_SIMPLE)
    _PROC___(op_display, "display", 1, 2, TST_ANY TST_OUTPORT, DISPLAY)
+
+/*================= (scheme read) ====================*/
+#if USE_SCHEME_READ
+   _PROC___(op_read, "read", 0, 1, TST_INPORT, READ)
+#endif
 
 /*================= (scheme load) ====================*/
    _PROC___(op_load, "load", 1, 2, TST_STRING TST_ENVIRONMENT, LOAD)
