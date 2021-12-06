@@ -804,11 +804,11 @@ mark_cell:
       break;
 
    case TR7_HEAD_KIND_VECTOR:
-      exmark = TR7_CELL_VECTOR_COUNT(cell);
+      exmark = TR7_CELL_VECTOR_LENGTH(cell);
       break;
 
    case TR7_HEAD_KIND_RECORD:
-      exmark = TR7_CELL_RECORD_COUNT(cell);
+      exmark = TR7_CELL_RECORD_LENGTH(cell);
       break;
    }
    extend = 1 + exmark;
@@ -3235,7 +3235,7 @@ static void oblist_add_one_predefined_symbol(tr7_scheme_t tsc, tr7_t symbol)
    tr7_t x;
 
    string = TR7_CONTENT_SYMBOL(symbol);
-   location = hash_fn(string) % TR7_COUNT_VECTOR(tsc->oblist);
+   location = hash_fn(string) % TR7_LENGTH_VECTOR(tsc->oblist);
    x = TR7_ITEM_VECTOR(tsc->oblist, location);
    TR7_ITEM_VECTOR(tsc->oblist, location) = tr7_cons(tsc, symbol, x);
 }
@@ -3257,7 +3257,7 @@ static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy
    int location;
    tr7_t x, h, s;
 
-   location = hash_fn(name) % TR7_COUNT_VECTOR(tsc->oblist);
+   location = hash_fn(name) % TR7_LENGTH_VECTOR(tsc->oblist);
    h = x = TR7_ITEM_VECTOR(tsc->oblist, location);
    for ( ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
       s = TR7_CAR(x);
@@ -3285,7 +3285,7 @@ static tr7_t oblist_all_symbols(tr7_scheme_t tsc)
    tr7_t x;
    tr7_t ob_list = TR7_NIL;
 
-   for (i = 0; i < TR7_COUNT_VECTOR(tsc->oblist); i++) {
+   for (i = 0; i < TR7_LENGTH_VECTOR(tsc->oblist); i++) {
       for (x = TR7_ITEM_VECTOR(tsc->oblist, i); !TR7_IS_NIL(x); x = TR7_CDR(x)) {
          ob_list = tr7_cons(tsc, TR7_CAR(x), ob_list);
       }
@@ -3681,7 +3681,7 @@ static tr7_record_t tr7_to_record_recid_cond(tr7_t item, tr7_t rid)
 static tr7_t mk_record_instance(tr7_scheme_t tsc, tr7_t rid, tr7_t init)
 {
    tr7_uint_t recid = TR7_TO_UINT(rid);
-   unsigned i, count = (unsigned)TR7_RECID_COUNT(recid);
+   unsigned i, count = (unsigned)TR7_RECID_LENGTH(recid);
    tr7_record_t rec = get_cells(tsc, 1 + count, 0);
    if (rec == NULL)
       return TR7_NIL;
@@ -5720,7 +5720,7 @@ static int cellequal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
       case TR7_HEAD_KIND_RECORD:
          if (heada != headb)
             return 0;
-         length = TR7_CELL_RECORD_COUNT(cella);
+         length = TR7_CELL_RECORD_LENGTH(cella);
          goto itemseq;
       case TR7_HEAD_KIND_VECTOR:
          length = TR7_HEAD_UVALUE(heada);
@@ -10062,7 +10062,7 @@ static int op_make_vector(tr7_scheme_t tsc, enum operation_code op)
 */
 static int op_vector_length(tr7_scheme_t tsc, enum operation_code op)
 {
-   return s_return_integer(tsc, TR7_COUNT_VECTOR(TR7_CAR(tsc->args)));
+   return s_return_integer(tsc, TR7_LENGTH_VECTOR(TR7_CAR(tsc->args)));
 }
 /*
 * implement 'vector-ref'
@@ -10072,7 +10072,7 @@ static int op_vector_ref(tr7_scheme_t tsc, enum operation_code op)
    tr7_t args = tsc->args;
    tr7_t vec = TR7_CAR(args);
    tr7_uint_t idx = (tr7_uint_t)ivalue(TR7_CADR(args));
-   if (idx >= TR7_COUNT_VECTOR(vec))
+   if (idx >= TR7_LENGTH_VECTOR(vec))
       return error_out_of_bound(tsc);
    return s_return_single(tsc, TR7_ITEM_VECTOR(vec, idx));
 }
@@ -10086,7 +10086,7 @@ static int op_vector_set(tr7_scheme_t tsc, enum operation_code op)
    tr7_uint_t idx = (tr7_uint_t)ivalue(TR7_CAR(args));
    if (tr7_is_immutable(vec))
       return error_immutable(tsc);
-   if (idx >= TR7_COUNT_VECTOR(vec))
+   if (idx >= TR7_LENGTH_VECTOR(vec))
       return error_out_of_bound(tsc);
    TR7_ITEM_VECTOR(vec, idx) = TR7_CADR(args);
    return s_return_single(tsc, vec);
@@ -10104,7 +10104,7 @@ static int make_subvector_desc(tr7_t args, struct subvector_desc *subd, tr7_t ve
    tr7_vector_t vec = TR7_TO_VECTOR(vector);
 
    subd->items = vec->items;
-   subd->length = TR7_VECTOR_COUNT(vec);
+   subd->length = TR7_VECTOR_LENGTH(vec);
 
    /* get bounds */
    n = get_start_end(args, subd->indexes);
@@ -10202,7 +10202,7 @@ static int op_vector_copy_to(tr7_scheme_t tsc, enum operation_code op)
    /* get source data */
    if (!get_subvector_desc(TR7_CDR(args), &subd)
      || at < 0
-     || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_VECTOR_COUNT(vecto))
+     || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_VECTOR_LENGTH(vecto))
       return error_out_of_bound(tsc);
 
    memmove(&vecto->items[at], &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof *vecto->items);
@@ -10239,7 +10239,7 @@ static int op_vector_append(tr7_scheme_t tsc, enum operation_code op)
    /* compute needed length for new vector */
    len = 0;
    for (len = 0, args = tsc->args; TR7_IS_PAIR(args); args = TR7_CDR(args))
-      len += TR7_COUNT_VECTOR(TR7_CAR(args));
+      len += TR7_LENGTH_VECTOR(TR7_CAR(args));
 
    /* allocate */
    res = tr7_make_vector(tsc, len);
@@ -10250,7 +10250,7 @@ static int op_vector_append(tr7_scheme_t tsc, enum operation_code op)
    to = TR7_ITEMS_VECTOR(res);
    for (args = tsc->args; TR7_IS_PAIR(args); args = TR7_CDR(args)) {
       from = TR7_ITEMS_VECTOR(TR7_CAR(args));
-      len = TR7_COUNT_VECTOR(TR7_CAR(args));
+      len = TR7_LENGTH_VECTOR(TR7_CAR(args));
       memcpy(to, from, len * sizeof *to);
       to += len;
    }
@@ -10682,7 +10682,7 @@ static int op_vecmap(tr7_scheme_t tsc, enum operation_code op)
       x = TR7_CAR(args);
       args = TR7_CDR(args);
       ml = tr7_cons(tsc, x, ml);
-      len = TR7_COUNT_VECTOR(x);
+      len = TR7_LENGTH_VECTOR(x);
       if (minlen < 0 || len < minlen)
          minlen = len;
    } while(TR7_IS_PAIR(args));
@@ -10781,7 +10781,7 @@ static int vecforeach_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
 
    for ( ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       vec = TR7_CAR(it);
-      if (idx >= (tr7_int_t)TR7_COUNT_VECTOR(vec))
+      if (idx >= (tr7_int_t)TR7_LENGTH_VECTOR(vec))
          return s_return(tsc);
       list = tr7_cons(tsc, TR7_ITEM_VECTOR(vec, idx), list);
    }
