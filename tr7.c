@@ -9641,8 +9641,6 @@ static int op_string_append(tr7_scheme_t tsc, enum operation_code op)
    return s_return_single(tsc, r);
 }
 
-
-
 /*
 * gets zero, one or two indexes from args
 * returns the count of indexes gotten
@@ -10391,7 +10389,7 @@ static int op_bytevector_u8_set(tr7_scheme_t tsc, enum operation_code op)
 }
 
 struct subbytevector_desc {
-   char *items;
+   char *content;
    tr7_uint_t length;
    tr7_int_t indexes[2];
 };
@@ -10401,7 +10399,7 @@ static int make_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd, 
    int n;
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(bytevector);
 
-   subd->items = bv->content;
+   subd->content = bv->content;
    subd->length = TR7_BYTEVECTOR_LENGTH(bv);
 
    /* get bounds */
@@ -10433,7 +10431,7 @@ static int op_bytevector_copy(tr7_scheme_t tsc, enum operation_code op)
    if (!get_subbytevector_desc(tsc->args, &subd))
       return error_out_of_bound(tsc);
 
-   res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.items[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
+   res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return s_return_single_alloc(tsc, res);
 }
 
@@ -10458,7 +10456,7 @@ static int op_bytevector_copy_to(tr7_scheme_t tsc, enum operation_code op)
      || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_BYTEVECTOR_LENGTH(vecto))
       return error_out_of_bound(tsc);
 
-   memmove(&vecto->content[at], &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof(char));
+   memmove(&vecto->content[at], &subd.content[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof(char));
 
    return s_return_single(tsc, to);
 }
@@ -10477,7 +10475,7 @@ static int op_bytevector_fill(tr7_scheme_t tsc, enum operation_code op)
    if (!make_subbytevector_desc(TR7_CDR(args), &subd, vec))
       return error_out_of_bound(tsc);
 
-   memset(&subd.items[subd.indexes[0]], fill, subd.indexes[1] - subd.indexes[0]);
+   memset(&subd.content[subd.indexes[0]], fill, subd.indexes[1] - subd.indexes[0]);
 
    return s_return_single(tsc, vec);
 }
@@ -10520,10 +10518,10 @@ static int op_utf8_to_string(tr7_scheme_t tsc, enum operation_code op)
    if (!get_subbytevector_desc(tsc->args, &subd))
       return error_out_of_bound(tsc);
 
-   if (!utf8_is_valid((uint8_t*)&subd.items[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]))
+   if (!utf8_is_valid((uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]))
       return error_invalid_argument(tsc);
 
-   res = tr7_make_string_copy_length(tsc, &subd.items[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
+   res = tr7_make_string_copy_length(tsc, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return s_return_single_alloc(tsc, res);
 }
 
@@ -11203,7 +11201,7 @@ static int op_read_bytevector_to(tr7_scheme_t tsc, enum operation_code op)
    if (!make_subbytevector_desc(args, &subd, bv))
       return error_out_of_bound(tsc);
 
-   nread = port_read_bytes(tsc, pt, &subd.items[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
+   nread = port_read_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    if (nread == EOF)
       return s_return_single(tsc, TR7_EOF);
    return s_return_single(tsc, TR7_FROM_INT(nread));
@@ -11297,7 +11295,7 @@ static int op_write_bytevector(tr7_scheme_t tsc, enum operation_code op)
       args = TR7_CDR(args);
    if (!make_subbytevector_desc(args, &subd, str))
       return error_out_of_bound(tsc);
-   port_write_bytes(tsc, pt, &subd.items[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
+   port_write_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return s_return_void(tsc);
 }
 
