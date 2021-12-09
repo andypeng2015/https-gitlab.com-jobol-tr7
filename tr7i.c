@@ -99,6 +99,7 @@ static void set_tty_raw()
     tty.c_iflag &= ~(IGNBRK|BRKINT|PARMRK|ISTRIP
                           |INLCR|IGNCR|ICRNL|IXON);
     tty.c_oflag |= OPOST;
+    tty.c_lflag &= ~(ICANON|IEXTEN);
     tty.c_lflag &= ~(ECHO|ECHONL|ICANON|IEXTEN);
     tty.c_cflag &= ~(CSIZE|PARENB);
     tty.c_cflag |= CS8;
@@ -185,7 +186,7 @@ int main(int argc, char **argv)
    tr7_set_standard_ports(tsc);
    tr7_set_argv(argv);
    init(tsc);
-   if (argc == 1) printf(BANNER);
+//   if (argc == 1) printf(BANNER);
    tr7_load_file(tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
    if (argc == 1)
       tr7_load_file(tsc, stdin, "<stdin>");
