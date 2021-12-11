@@ -4797,14 +4797,6 @@ static int skip_block_comment_port(tr7_scheme_t tsc, port_t *pt)
    }
 }
 
-/* check car is in chars */
-static int is_one_of(char *s, wint_t car)
-{
-   if (car == WEOF) return 1;
-   while (*s && (wint_t)*s != car) s++;
-   return *s != 0;
-}
-
 #define TOK_EOF     (-1)
 #define TOK_LPAREN  0
 #define TOK_RPAREN  1
@@ -4823,6 +4815,25 @@ static int is_one_of(char *s, wint_t car)
 #define TOK_DATREF  14
 
 #define DELIMITERS  "()\";\f\t\v\n\r "
+
+static int is_a_delimiter(wint_t car)
+{
+   switch (car) {
+   case '(':
+   case ')':
+   case '"':
+   case ';':
+   case '\f':
+   case '\t':
+   case '\v':
+   case '\n':
+   case '\r':
+   case ' ':
+      return 1;
+   default:
+      return 0;
+   }
+}
 
 /* get token */
 static int read_token(tr7_scheme_t tsc, port_t *pt)
@@ -4906,7 +4917,7 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
          case 'b':
          case '\\':
             strbuff_start(tsc);
-            while (car != WEOF && !is_one_of(DELIMITERS, car)) {
+            while (car != WEOF && !is_a_delimiter(car)) {
                if (!strbuff_add(tsc, car))
                   return TOK_ERROR;
                car = port_read_char(tsc, pt);
@@ -4938,23 +4949,18 @@ static int read_token(tr7_scheme_t tsc, port_t *pt)
             }
          }
          break;
-      case '.':
-         car = port_read_char(tsc, pt);
-         if (is_one_of(" \n\t", car))
-            return TOK_DOT;
-         port_unread_char(tsc, pt, car);
-         car = '.';
-         /*@fallthrough@*/
       default:
          strbuff_start(tsc);
-         while (car != WEOF && !is_one_of(DELIMITERS, car)) {
+         do {
             if (!strbuff_add(tsc, car))
                return TOK_ERROR;
             car = port_read_char(tsc, pt);
-         }
+         } while (car != WEOF && !is_a_delimiter(car));
          port_unread_char(tsc, pt, car);
          if (!strbuff_stop(tsc))
             return TOK_ERROR;
+         if (strbuff_length(tsc) == 1 && *strbuff_head(tsc) == '.')
+            return TOK_DOT;
          tsc->value = mk_atom(tsc, strbuff_head(tsc));
          return TOK_VALUE;
       }
