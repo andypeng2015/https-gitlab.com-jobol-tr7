@@ -648,31 +648,29 @@ static int ismarked(tr7_scheme_t tsc, tr7_cell_t head, memseg_t **pms, unsigned 
 */
 static int markmemseg(memseg_t *ms, unsigned icell, unsigned count)
 {
-   if (ms) {
-      unsigned imark = icell >> 5;
-      unsigned ibit  = icell & 31;
-      uint32_t bits  = ((uint32_t) 1) << ibit;
+   unsigned imark = icell >> 5;
+   unsigned ibit  = icell & 31;
+   uint32_t bits  = ((uint32_t) 1) << ibit;
 
-      if (ms->marked[imark] & bits)
-         return 1;
+   if (ms->marked[imark] & bits)
+      return 1;
 
-      if (ibit) {
-         unsigned nbits = 32 - ibit > count ? count : 32 - ibit;
-         bits = ((((uint32_t) 1) << nbits) - 1) << ibit;
-         ms->marked[imark] |= bits;
-         count -= nbits;
-         if (!count)
-            return 0;
-         imark++;
-      }
-      while(count >= 32) {
-         ms->marked[imark++] = UINT32_MAX;
-         count -= 32;
-      }
-      if (count) {
-         bits = (((uint32_t) 1) << count) - 1;
-         ms->marked[imark] |= bits;
-      }
+   if (ibit) {
+      unsigned nbits = 32 - ibit > count ? count : 32 - ibit;
+      bits = ((((uint32_t) 1) << nbits) - 1) << ibit;
+      ms->marked[imark] |= bits;
+      count -= nbits;
+      if (!count)
+         return 0;
+      imark++;
+   }
+   while(count >= 32) {
+      ms->marked[imark++] = UINT32_MAX;
+      count -= 32;
+   }
+   if (count) {
+      bits = (((uint32_t) 1) << count) - 1;
+      ms->marked[imark] |= bits;
    }
    return 0;
 }
@@ -701,7 +699,7 @@ static void mark(tr7_scheme_t tsc, tr7_t o)
    tr7_t upper;
    tr7_t tmp;
    memseg_t *ms;
-   unsigned icell;
+   unsigned icell = 0;
    unsigned extend; /* full extend in count of cell of a cell */
    unsigned exmark; /* extend of the cell after head to be marked */
 
@@ -814,7 +812,8 @@ mark_cell:
    extend = 1 + exmark;
 
 mark_cell_next:
-   markmemseg(ms, icell, extend);
+   if (ms)
+      markmemseg(ms, icell, extend);
    if (exmark == 0)
       goto mark_next;
 
