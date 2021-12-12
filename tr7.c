@@ -5638,7 +5638,7 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
       case TR7_HEAD_KIND_BIGINT:
          break;
 
-      default: /*TODO*/ break;
+      default: /*TODO*/
          break;
       }
       break;
@@ -12504,7 +12504,7 @@ static int op_gc_verbose(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement show */
-static int exe_show(tr7_scheme_t tsc, tr7_uint_t flag)
+static int do_show(tr7_scheme_t tsc, tr7_uint_t flag)
 {
    int was = tsc->loadflags & flag;
    if (TR7_IS_PAIR(tsc->args)) {
@@ -12519,19 +12519,19 @@ static int exe_show(tr7_scheme_t tsc, tr7_uint_t flag)
 /* operation 'tr7-show-prompt */
 static int op_show_prompt(tr7_scheme_t tsc, enum operation_code op)
 {
-   return exe_show(tsc, LOADF_SHOW_PROMPT);
+   return do_show(tsc, LOADF_SHOW_PROMPT);
 }
 
 /* operation 'tr7-show-reckon */
 static int op_show_reckon(tr7_scheme_t tsc, enum operation_code op)
 {
-   return exe_show(tsc, LOADF_SHOW_RECKON);
+   return do_show(tsc, LOADF_SHOW_RECKON);
 }
 
 /* operation 'tr7-show-result */
 static int op_show_result(tr7_scheme_t tsc, enum operation_code op)
 {
-   return exe_show(tsc, LOADF_SHOW_RESULT);
+   return do_show(tsc, LOADF_SHOW_RESULT);
 }
 
 /* apply tr7-environment->list */
@@ -12852,7 +12852,6 @@ static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->oblist = TR7_NIL;
    tsc->c_nest = TR7_NIL;
    tsc->datums = TR7_NIL;
-   tsc->loadflags = 0;
 
    tsc->nmemseg = 0;
    tsc->nsuccfrees = 0;
