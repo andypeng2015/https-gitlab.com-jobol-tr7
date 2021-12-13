@@ -71,7 +71,11 @@
             (if (error-object? item)
               (begin
                 (display "error: ")
-                (display (error-object-message item)))
+                (display (error-object-message item))
+                (if (not (null? (error-object-irritants item)))
+                  (begin
+                    (display " ")
+                    (display (error-object-irritants item)))))
               (display "catched unknow exception")))
           (newline)
           (repl)))))
