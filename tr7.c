@@ -7955,6 +7955,11 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
       gkind = TR7_HEAD_UVALUE(guard->head);
       if (gkind & TR7_GUARD_KIND_REPEAT)
          guard = s_get_guard(tsc, guard->env);
+      else if (gkind & TR7_GUARD_KIND_ROOT) {
+         tsc->envir = guard->env;
+         tsc->dump = guard->dump;
+         return s_exec_1(tsc, guard->expr, errobj);
+      }
       else {
          s_guard_kind(tsc, TR7_FROM_GUARD(guard), TR7_GUARD_KIND_REPEAT, guard->dump);
          tsc->envir = mk_environment(tsc, guard->env, 1);
@@ -7970,31 +7975,8 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
          return do_guard_cond(tsc, TR7_CDR(expr));
       }
    }
-
-   /* no guard found, print the error */
-   /* TODO TODO TODO TODO */
-   /* TODO TODO TODO TODO */
-   tr7_record_t err = tr7_to_record_recid_cond(errobj, tsc->errorid);
-   if (err != NULL) {
-      log_str(tsc, "Error: ");
-      log_item_string(tsc, err->items[0]);
-      if (!TR7_IS_NIL(err->items[1])) {
-         log_str(tsc, ": ");
-         log_item(tsc, err->items[1]);
-      }
-   }
-   else {
-      log_str(tsc, "Exception: ");
-      log_item(tsc, errobj);
-   }
-   log_str(tsc, "\n");
-   /* TODO TODO TODO TODO */
-   /* TODO hum? env? params? Exit? */
-   tsc->retcode = -1;
-   tsc->dump = TR7_NIL;
-   tsc->envir = tsc->global_env;
-   tsc->params = TR7_NIL;
-   return s_goto(tsc, OP_T0LVL); /* EXIT? */
+   tsc->value = errobj;
+   return Cycle_Exit;
 }
 
 /* implement 'raise' */
@@ -12422,6 +12404,8 @@ static int opexe_0(tr7_scheme_t tsc, enum operation_code op)
          out_str(tsc, prompt);
       }
 
+      s_guard_kind(tsc, TR7_FROM_OPER(OP_GUARD_ROOT), TR7_GUARD_KIND_ROOT, tsc->dump);
+
       /* Set up another iteration of REPL */
       tsc->loadflags &= LOADF_NESTING - 1;
       s_save_nil(tsc, OP_T1LVL);
@@ -12456,6 +12440,31 @@ static int opexe_0(tr7_scheme_t tsc, enum operation_code op)
          }
       }
       return s_return(tsc);
+
+   case OP_GUARD_ROOT:
+      /* no guard found, print the error */
+      /* TODO TODO TODO TODO */
+      /* TODO TODO TODO TODO */
+      x = tsc->args;
+      x = TR7_IS_PAIR(x) ? TR7_CAR(x) : x;
+      tr7_record_t err = tr7_to_record_recid_cond(x, tsc->errorid);
+      if (err != NULL) {
+         log_str(tsc, "Error: ");
+         log_item_string(tsc, err->items[0]);
+         if (!TR7_IS_NIL(err->items[1])) {
+            log_str(tsc, ": ");
+            log_item(tsc, err->items[1]);
+         }
+      }
+      else {
+         log_str(tsc, "Exception: ");
+         log_item(tsc, x);
+      }
+      log_str(tsc, "\n");
+      /* TODO TODO TODO TODO */
+      /* TODO hum? env? params? Exit? */
+      tsc->retcode = -1;
+      return s_goto(tsc, OP_T0LVL); /* EXIT? */
 
    case OP_READ_INTERNAL:      /* internal read */
       pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDIN));
@@ -13666,6 +13675,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    ___OPER_(opexe_0, 0, 0, 0, 0, T1LVL)
    ___OPER_(opexe_0, 0, 0, 0, 0, VALUEPRINT)
    ___OPER_(opexe_0, 0, 0, 0, 0, READ_INTERNAL)
+   ___OPER_(opexe_0, 0, 0, 0, 0, GUARD_ROOT)
 
 /*================= opexe 5 ====================*/
    ___OPER_(op_sharp, 0, 0, 0, 0, SHARP)
