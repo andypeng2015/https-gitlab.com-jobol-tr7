@@ -41,6 +41,15 @@ static tr7_t tty_size(tr7_scheme_t tsc, tr7_t args)
    return tr7_cons(tsc, mk_integer(tsc, memo_nrow), mk_integer(tsc, memo_ncol));
 }
 
+static tr7_t shell(tr7_scheme_t tsc, tr7_t args[])
+{
+   if (!TR7_IS_STRING(args[0]))
+      return TR7_FALSE;
+   if (system(TR7_CONTENT_STRING(args[0])) == 0)
+      return TR7_TRUE;
+   return TR7_FALSE;
+}
+
 #if defined(_WIN32)
 
 static void get_tty_size()
@@ -129,6 +138,7 @@ static void init(tr7_scheme_t tsc)
    memo_is_tty = isatty(0) > 0 && isatty(1) > 0;
    tr7_register_C_func(tsc, "tty?", is_tty);
    tr7_register_C_func(tsc, "tty-size", tty_size);
+   tr7_register_C_proc(tsc, "shell", 1, shell);
    if (memo_is_tty) {
       setvbuf(stdin, NULL, _IONBF, 0);
 //      set_tty_raw();
