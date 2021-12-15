@@ -3498,25 +3498,81 @@ static void bind_letitem(tr7_scheme_t tsc, tr7_t def, tr7_t value)
 **************************************************************************
 *
 */
+#define MAX_ARGS TR7_MIN_PROC_NARGS
 
-tr7_t mk_C_func(tr7_scheme_t tsc, tr7_C_func_t f)
+static tr7_t make_ff(tr7_scheme_t tsc, unsigned kind, int nargs, void *fun, void *closure)
 {
    tr7_ff_t x = GET_CELLS(tsc, x, 0);
-
-   x->head = TR7_FF_HEAD_CLS0;
-   x->func.cls0 = f;
-   x->closure = 0;
+   if (!x)
+      return TR7_NIL;
+   x->head = TR7_MAKE_FF_HEAD(nargs, kind);
+   x->func.func0 = (tr7_C_func_t)fun;
+   x->closure = closure;
    return push_recent_cell(tsc, x);
 }
 
-tr7_t mk_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *cls)
+static int s_return_single(tr7_scheme_t tsc, tr7_t a);
+static int exec_ff(tr7_scheme_t tsc, tr7_t args, tr7_ff_t ff)
 {
-   tr7_ff_t x = GET_CELLS(tsc, x, 0);
+   tr7_t r, array[MAX_ARGS];
+   int i, n, k = TR7_FF_KIND(ff);
 
-   x->head = TR7_FF_HEAD_CLS1;
-   x->func.cls1 = f;
-   x->closure = cls;
-   return push_recent_cell(tsc, x);
+   switch (k) {
+   case TR7_FF_KIND_FUNC0:
+      r = ff->func.func0(tsc, args);
+      break;
+   case TR7_FF_KIND_FUNC1:
+      r = ff->func.func1(tsc, args, ff->closure);
+      break;
+   case TR7_FF_KIND_PROC0:
+   case TR7_FF_KIND_PROC1:
+      n = TR7_FF_NARGS(ff);
+      if (n > 0) {
+         for (i = 0 ; i < n ; i++)
+            if (!TR7_IS_PAIR(args))
+               array[i] = TR7_FALSE;
+            else {
+               array[i] = TR7_CAR(args);
+               args = TR7_CDR(args);
+            }
+      }
+      else if (n < 0) {
+         for (i = 0, n = -1 - n ; i < n ; i++)
+            if (!TR7_IS_PAIR(args))
+               array[i] = TR7_FALSE;
+            else {
+               array[i] = TR7_CAR(args);
+               args = TR7_CDR(args);
+            }
+         array[i] = TR7_IS_PAIR(args) || TR7_IS_NIL(args) ? args : TR7_FALSE;
+      }
+      if (k == TR7_FF_KIND_PROC0)
+         r = ff->func.proc0(tsc, array);
+      else
+         r = ff->func.proc1(tsc, array, ff->closure);
+      break;
+   }
+   return s_return_single(tsc, r);
+}
+
+tr7_t tr7_make_C_func(tr7_scheme_t tsc, tr7_C_func_t f)
+{
+   return make_ff(tsc, TR7_FF_KIND_FUNC0, 0, f, 0);
+}
+
+tr7_t tr7_make_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *closure)
+{
+   return make_ff(tsc, TR7_FF_KIND_FUNC1, 0, f, closure);
+}
+
+tr7_t tr7_make_C_proc(tr7_scheme_t tsc, int nargs, tr7_C_proc_t f)
+{
+   return make_ff(tsc, TR7_FF_KIND_PROC0, nargs, f, 0);
+}
+
+tr7_t tr7_make_C_proc_cls(tr7_scheme_t tsc, int nargs, tr7_C_proc_cls_t f, void *closure)
+{
+   return make_ff(tsc, TR7_FF_KIND_PROC1, nargs, f, closure);
 }
 
 /*
@@ -5562,7 +5618,7 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
       case TR7_HEAD_KIND_FOREIGN:
          port_write_utf8(tsc, pt, "#<FOREIGN PROCEDURE ");
-         print_int(tsc, pt, 16, (intptr_t)((tr7_ff_t)cell)->func.cls0);
+         print_int(tsc, pt, 16, (intptr_t)((tr7_ff_t)cell)->func.func0);
          port_write_utf8(tsc, pt, ">");
          return;
 
@@ -6934,16 +6990,8 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
    }
 
    /* FOREIGN FUNCTION ? */
-   if (TR7_IS_FF(oper)) {
-      tr7_ff_t ff = TR7_TO_FF(oper);
-      /* Keep nested calls from GC'ing the arglist */
-      push_recent_alloc(tsc, args);
-      if (ff->head == TR7_FF_HEAD_CLS0)
-         x = ff->func.cls0(tsc, args);
-      else
-         x = ff->func.cls1(tsc, args, ff->closure);
-      return s_return_single(tsc, x);
-   }
+   if (TR7_IS_FF(oper))
+      return exec_ff(tsc, args,  TR7_TO_FF(oper));
 
    /* CONTINUATION ? */
    if (TR7_IS_CONTINUATION(oper)) {
@@ -13022,19 +13070,34 @@ void scheme_define(tr7_scheme_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
 
 void tr7_register_C_func(tr7_scheme_t tsc, const char *name, tr7_C_func_t f)
 {
-   scheme_define(tsc, tsc->global_env, tr7_get_symbol(tsc, name, 1), mk_C_func(tsc, f));
+   scheme_define(tsc, tsc->global_env, tr7_get_symbol(tsc, name, 1), tr7_make_C_func(tsc, f));
 }
 
 void tr7_register_C_func_cls(tr7_scheme_t tsc, const char *name, tr7_C_func_cls_t f, void *cls)
 {
-   scheme_define(tsc, tsc->global_env, tr7_get_symbol(tsc, name, 1), mk_C_func_cls(tsc, f, cls));
+   scheme_define(tsc, tsc->global_env, tr7_get_symbol(tsc, name, 1), tr7_make_C_func_cls(tsc, f, cls));
 }
 
-void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, int count)
+void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, unsigned count)
 {
-   int i;
-   for (i = 0; i < count; i++)
+   for (unsigned i = 0; i < count; i++)
       tr7_register_C_func(tsc, list[i].name, list[i].func);
+}
+
+void tr7_register_C_proc(tr7_scheme_t tsc, const char *name, int nargs, tr7_C_proc_t f)
+{
+   scheme_define(tsc, tsc->global_env, tr7_get_symbol(tsc, name, 1), tr7_make_C_proc(tsc, nargs, f));
+}
+
+void tr7_register_C_proc_cls(tr7_scheme_t tsc, const char *name, int nargs, tr7_C_proc_cls_t f, void *cls)
+{
+   scheme_define(tsc, tsc->global_env, tr7_get_symbol(tsc, name, 1), tr7_make_C_proc_cls(tsc, nargs, f, cls));
+}
+
+void tr7_register_C_proc_list(tr7_scheme_t tsc, tr7_C_proc_list_t list, unsigned count)
+{
+   for (unsigned i = 0; i < count; i++)
+      tr7_register_C_proc(tsc, list[i].name, list[i].nargs, list[i].proc);
 }
 
 void save_from_C_call(tr7_scheme_t tsc)

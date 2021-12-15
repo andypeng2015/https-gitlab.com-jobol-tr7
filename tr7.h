@@ -5,7 +5,7 @@
 *
 * This header comes with tr7, a tiny TR7 interpreter.
 *
-* C++ programmer MUST include that file in an extern "C" { ... } section!
+* C++ programmer MUST include that file in an TR7_EXPORT "C" { ... } section!
 */
 #ifndef _TR7_H
 #define _TR7_H
@@ -120,6 +120,17 @@ typedef tr7_pair_t tr7_t;
 #define TR7_KIND_SPARE2    007 /* spare value */
 /*
 * The idea is to implement the following schema:
+*
+* Basic dichotomy:
+*
+*                   <--- 31 or 63 upper bits ---->   0
+*                  +---+---+ - - - - - +---+---+---+---+
+*  pointer         |   |   |           |   |   |   | 0 |
+*                  +---+---+ - - - - - +---+---+---+---+
+*  not pointer     |   |   |           |   |   |   | 1 |
+*                  +---+---+ - - - - - +---+---+---+---+
+*
+* The basic dichotomy is then refined as below:
 *
 * Wrapped pointers:
 *
@@ -482,6 +493,8 @@ struct tr7_pair {
 #define TR7_CDR(t)       TR7_PAIR_CDR(TR7_TO_PAIR(t))
 /*
 * Level 2 helpers
+*
+* !WARNING! This macros are not checking type of the tr7_t value.
 */
 #define TR7_CAAR(t)      TR7_CAR(TR7_CAR(t))
 #define TR7_CADR(t)      TR7_CAR(TR7_CDR(t))
@@ -489,6 +502,8 @@ struct tr7_pair {
 #define TR7_CDDR(t)      TR7_CDR(TR7_CDR(t))
 /*
 * Level 3 helpers
+*
+* !WARNING! This macros are not checking type of the tr7_t value.
 */
 #define TR7_CAAAR(t)     TR7_CAR(TR7_CAAR(t))
 #define TR7_CAADR(t)     TR7_CAR(TR7_CADR(t))
@@ -500,6 +515,8 @@ struct tr7_pair {
 #define TR7_CDDDR(t)     TR7_CDR(TR7_CDDR(t))
 /*
 * Level 4 helpers
+*
+* !WARNING! This macros are not checking type of the tr7_t value.
 */
 #define TR7_CAAAAR(t)    TR7_CAR(TR7_CAAAR(t))
 #define TR7_CAAADR(t)    TR7_CAR(TR7_CAADR(t))
@@ -580,7 +597,7 @@ typedef intptr_t tr7_head_t;
 union tr7_cell {
    tr7_head_t head;  /* common case, standard head of a cell */
    tr7_cell_t link;  /* used by memory manager to link free cells */
-   tr7_t      ____; /* not used, here to ensure coherence of union */
+   tr7_t      ____; /* not used, here to ensure condidzncy of union */
 };
 /*
 * Macros for manipulating cells, tr7_t value wraps a pointer to a cell
@@ -610,8 +627,8 @@ union tr7_cell {
 #define TR7_CELL_FLAGS_HEAD(c)          TR7_HEAD_FLAGS(TR7_CELL_HEAD(c))
 #define TR7_CELL_VALUE_HEAD(c)          TR7_HEAD_VALUE(TR7_CELL_HEAD(c))
 #define TR7_CELL_UVALUE_HEAD(c)         TR7_HEAD_UVALUE(TR7_CELL_HEAD(c))
-#define TR7_CELL_SET_VALUE_HEAD(c,v)    (TR7_CELL_HEAD(c) = TR7_HEAD_SET_VALUE(TR7_CELL_HEAD(c)),v))
-#define TR7_CELL_SET_UVALUE_HEAD(c,v)   (TR7_CELL_HEAD(c) = TR7_HEAD_SET_UVALUE(TR7_CELL_HEAD(c)),v))
+#define TR7_CELL_SET_VALUE_HEAD(c,v)    (TR7_CELL_HEAD(c) = TR7_HEAD_SET_VALUE(TR7_CELL_HEAD(c),v))
+#define TR7_CELL_SET_UVALUE_HEAD(c,v)   (TR7_CELL_HEAD(c) = TR7_HEAD_SET_UVALUE(TR7_CELL_HEAD(c),v))
 /*
 */
 #define TR7_HEAD_CELL(t)       TR7_CELL_HEAD(TR7_TO_CELL(t))
@@ -633,8 +650,9 @@ union tr7_cell {
 *
 */
 #define TR7_HEAD_KIND_NONE           0
-
-   /* size 2 */
+/*
+* size 2
+*/
 #define TR7_HEAD_KIND_STRING         1
 #define TR7_HEAD_KIND_SYMBOL         2
 #define TR7_HEAD_KIND_BYTEVECTOR     3
@@ -643,32 +661,35 @@ union tr7_cell {
 #define TR7_HEAD_KIND_CONTINUATION   6
 #define TR7_HEAD_KIND_RATIONAL       7  /* reserved */
 #define TR7_HEAD_KIND_COMPLEX        8  /* reserved */
-
-   /* size 3 */
+/*
+* size 3
+*/
 #define TR7_HEAD_KIND_MACRO          9
 #define TR7_HEAD_KIND_LAMBDA        10
 #define TR7_HEAD_KIND_CASE_LAMBDA   11
 #define TR7_HEAD_KIND_PROMISE       12
 #define TR7_HEAD_KIND_PARAMETER     13
 #define TR7_HEAD_KIND_PARAMSAVE     14
-
-   /* size 4 */
+/*
+* size 4
+*/
 #define TR7_HEAD_KIND_GUARD         15
 #define TR7_HEAD_KIND_STACK         16
-
-   /* size 5 */
+/*
+* size 5
+*/
 #define TR7_HEAD_KIND_TRANSFORM     17
-
-   /* size 6 */
+/*
+* size 6
+*/
 #define TR7_HEAD_KIND_DYNAWIND      18
-
-   /* size ... */
+/*
+* size ...
+*/
 #define TR7_HEAD_KIND_ENVIRONMENT   19
 #define TR7_HEAD_KIND_RECORD        20
 #define TR7_HEAD_KIND_VECTOR        21
 #define TR7_HEAD_KIND_BIGINT        22  /* reserved */
-
-
 /*
 **************************************************************************
 *
@@ -1025,7 +1046,7 @@ typedef struct tr7_vector *tr7_record_t;
 #define TR7_RECID_LENGTH_MASK       ((1 << TR7_RECID_LENGTH_WIDTH) - 1)
 #define TR7_RECID(order,count)      (((tr7_uint_t)(order) << TR7_RECID_LENGTH_WIDTH) \
                                     | (tr7_uint_t)(count))
-#define TR7_RECID_LENGTH(recid)      ((recid) & TR7_RECID_LENGTH_MASK)
+#define TR7_RECID_LENGTH(recid)     ((recid) & TR7_RECID_LENGTH_MASK)
 #define TR7_RECID_ORDER(recid)      ((recid) >> TR7_RECID_LENGTH_WIDTH)
 
 #define TR7_RECORD_RECID(r)         TR7_HEAD_UVALUE((r)->head)
@@ -1044,29 +1065,50 @@ typedef struct tr7_vector *tr7_record_t;
 #define TR7_ITEM_RECORD(t,i)        TR7_RECORD_ITEM(TR7_TO_RECORD(t),i)
 /*
 **************************************************************************
-*
-* Definition of foreign functions
+* Defining of foreign functions
+* ------------------------------
 */
 typedef struct tr7_scheme *tr7_scheme_t;
 
 typedef tr7_t (*tr7_C_func_t)(tr7_scheme_t, tr7_t);
 typedef tr7_t (*tr7_C_func_cls_t)(tr7_scheme_t, tr7_t, void*);
+typedef tr7_t (*tr7_C_proc_t)(tr7_scheme_t, tr7_t*);
+typedef tr7_t (*tr7_C_proc_cls_t)(tr7_scheme_t, tr7_t*, void*);
 
 typedef struct tr7_ff *tr7_ff_t;
 
 struct tr7_ff {
    tr7_head_t head;
    union {
-      tr7_C_func_t     cls0;
-      tr7_C_func_cls_t cls1;
+      tr7_C_func_t     func0;
+      tr7_C_func_cls_t func1;
+      tr7_C_proc_t     proc0;
+      tr7_C_proc_cls_t proc1;
    } func;
    void *closure;
 };
 #define TR7_IS_FF(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_FOREIGN)
 #define TR7_TO_FF(t)       ((tr7_ff_t)TR7_TO_CELL(t))
-#define TR7_FF_HEAD_CLS0   TR7_MAKE_HEAD(0,TR7_HEAD_KIND_FOREIGN)
-#define TR7_FF_HEAD_CLS1   TR7_MAKE_HEAD(1,TR7_HEAD_KIND_FOREIGN)
+#define TR7_FROM_FF(f)     TR7_TO_CELL(f)
 
+#define TR7_FF_KIND_FUNC0  0
+#define TR7_FF_KIND_FUNC1  1
+#define TR7_FF_KIND_PROC0  2
+#define TR7_FF_KIND_PROC1  3
+#define TR7_FF_KIND_WIDTH  2
+#define TR7_FF_KIND_MASK   ((1 << TR7_FF_KIND_WIDTH) - 1)
+
+#define TR7_MAKE_FF_HEAD(n,k)  TR7_MAKE_HEAD((((n) << TR7_FF_KIND_WIDTH) | (k)), TR7_HEAD_KIND_FOREIGN)
+#define TR7_FF_KIND(f)         (TR7_HEAD_VALUE((f)->head) & TR7_FF_KIND_MASK)
+#define TR7_FF_NARGS(f)        (TR7_HEAD_VALUE((f)->head) >> TR7_FF_KIND_WIDTH)
+
+#define TR7_CELL_IS_FF(c)      TR7_CELL_IS_KIND(c, TR7_HEAD_KIND_FOREIGN)
+#define TR7_CELL_TO_FF(c)      ((tr7_ff_t)(c))
+#define TR7_CELL_FF_KIND(c)    TR7_FF_KIND(TR7_CELL_TO_FF(c))
+#define TR7_CELL_FF_NARGS(c)   TR7_FF_NARGS(TR7_CELL_TO_FF(c))
+
+#define TR7_KIND_FF(t)         TR7_FF_KIND(TR7_TO_FF(t))
+#define TR7_NARGS_FF(t)        TR7_FF_NARGS(TR7_TO_FF(t))
 /*
 *****************************************************************************
 */
@@ -1115,12 +1157,6 @@ struct tr7_config
 };
 
 
-typedef struct {
-   const char *name;
-   tr7_C_func_t func;
-} *tr7_C_func_list_t;
-
-
 
 TR7_EXPORT void         tr7_config_init_default(tr7_config_t *config);
 TR7_EXPORT tr7_scheme_t tr7_scheme_create(tr7_config_t *config);
@@ -1149,13 +1185,11 @@ TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t v
 
 
 
-extern tr7_t mk_integer(tr7_scheme_t tsc, long num);
-extern tr7_t mk_double(tr7_scheme_t tsc, double num);
-extern tr7_t gensym(tr7_scheme_t tsc);
+TR7_EXPORT tr7_t mk_integer(tr7_scheme_t tsc, long num);
+TR7_EXPORT tr7_t mk_double(tr7_scheme_t tsc, double num);
+TR7_EXPORT tr7_t gensym(tr7_scheme_t tsc);
 
-extern tr7_t mk_character(int c);
-extern tr7_t mk_C_func(tr7_scheme_t tsc, tr7_C_func_t f);
-extern tr7_t mk_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *cls);
+TR7_EXPORT tr7_t mk_character(int c);
 
 
 
@@ -1163,10 +1197,8 @@ extern tr7_t mk_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *cls);
 
 
 
-
-
-extern tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t cars[], tr7_t cdr);
-extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
+TR7_EXPORT tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t cars[], tr7_t cdr);
+TR7_EXPORT tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
 
 #define TR7_CONS3(tsc,a,b,c)            tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
 #define TR7_CONS4(tsc,a,b,c,d)          tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
@@ -1183,105 +1215,134 @@ extern tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
 #define TR7_LIST6(tsc,a,b,c,d,e,f)      TR7_CONS7(tsc,a,b,c,d,e,f,TR7_NIL)
 #define TR7_LIST7(tsc,a,b,c,d,e,f,g)    TR7_CONS8(tsc,a,b,c,d,e,f,g,TR7_NIL)
 
-extern tr7_t tr7_car_or_void(tr7_t t);
-extern tr7_t tr7_cdr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_car_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdr_or_void(tr7_t t);
 
-extern tr7_t tr7_caar_or_void(tr7_t t);
-extern tr7_t tr7_cadr_or_void(tr7_t t);
-extern tr7_t tr7_cdar_or_void(tr7_t t);
-extern tr7_t tr7_cddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cddr_or_void(tr7_t t);
 
-extern tr7_t tr7_caaar_or_void(tr7_t t);
-extern tr7_t tr7_caadr_or_void(tr7_t t);
-extern tr7_t tr7_cadar_or_void(tr7_t t);
-extern tr7_t tr7_caddr_or_void(tr7_t t);
-extern tr7_t tr7_cdaar_or_void(tr7_t t);
-extern tr7_t tr7_cdadr_or_void(tr7_t t);
-extern tr7_t tr7_cddar_or_void(tr7_t t);
-extern tr7_t tr7_cdddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cadar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cddar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdddr_or_void(tr7_t t);
 
-extern tr7_t tr7_caaaar_or_void(tr7_t t);
-extern tr7_t tr7_caaadr_or_void(tr7_t t);
-extern tr7_t tr7_caadar_or_void(tr7_t t);
-extern tr7_t tr7_caaddr_or_void(tr7_t t);
-extern tr7_t tr7_cadaar_or_void(tr7_t t);
-extern tr7_t tr7_cadadr_or_void(tr7_t t);
-extern tr7_t tr7_caddar_or_void(tr7_t t);
-extern tr7_t tr7_cadddr_or_void(tr7_t t);
-extern tr7_t tr7_cdaaar_or_void(tr7_t t);
-extern tr7_t tr7_cdaadr_or_void(tr7_t t);
-extern tr7_t tr7_cdadar_or_void(tr7_t t);
-extern tr7_t tr7_cdaddr_or_void(tr7_t t);
-extern tr7_t tr7_cddaar_or_void(tr7_t t);
-extern tr7_t tr7_cddadr_or_void(tr7_t t);
-extern tr7_t tr7_cdddar_or_void(tr7_t t);
-extern tr7_t tr7_cddddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caaaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caaadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caadar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caaddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cadaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cadadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caddar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cadddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdaaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdaadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdadar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdaddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cddaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cddadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdddar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cddddr_or_void(tr7_t t);
 
-extern int tr7_eq(tr7_t a, tr7_t b);
-extern int tr7_eqv(tr7_t a, tr7_t b);
-extern int tr7_equal(tr7_t a, tr7_t b);
+TR7_EXPORT int tr7_eq(tr7_t a, tr7_t b);
+TR7_EXPORT int tr7_eqv(tr7_t a, tr7_t b);
+TR7_EXPORT int tr7_equal(tr7_t a, tr7_t b);
 
-extern int        tr7_list_length(tr7_t a);
-extern tr7_t      tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail);
-extern tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
-extern int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
-extern int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
+TR7_EXPORT int        tr7_list_length(tr7_t a);
+TR7_EXPORT tr7_t      tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail);
+TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
+TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
+TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
 
-extern tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
-extern tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
-extern tr7_pair_t tr7_assv_pair(tr7_t x, tr7_t list);
-extern tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
+TR7_EXPORT tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_assv_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list);
 
-extern tr7_pair_t tr7_member_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
-extern tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
-extern tr7_pair_t tr7_memv_pair(tr7_t x, tr7_t list);
-extern tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_member_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
+TR7_EXPORT tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_memv_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list);
 
-extern tr7_t      tr7_assoc(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
-extern tr7_t      tr7_assq(tr7_t x, tr7_t list);
-extern tr7_t      tr7_assv(tr7_t x, tr7_t list);
-extern tr7_t      tr7_asse(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_t      tr7_assoc(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
+TR7_EXPORT tr7_t      tr7_assq(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_t      tr7_assv(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_t      tr7_asse(tr7_t x, tr7_t list);
 
-extern tr7_t      tr7_member(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
-extern tr7_t      tr7_memq(tr7_t x, tr7_t list);
-extern tr7_t      tr7_memv(tr7_t x, tr7_t list);
-extern tr7_t      tr7_meme(tr7_t x, tr7_t list);
-
-
-extern tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const uint8_t *bytes, size_t len);
-extern tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, uint8_t byte, size_t len);
-extern tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len);
-
-extern tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wint_t car, size_t ncars);
-extern tr7_t tr7_make_string_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
-extern tr7_t tr7_make_string_copy(tr7_scheme_t tsc, const char *sutf8);
-extern tr7_t tr7_make_string_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
-extern tr7_t tr7_make_string_static(tr7_scheme_t tsc, const char *sutf8);
-extern tr7_t tr7_make_string(tr7_scheme_t tsc, size_t length);
-extern int tr7_is_string(tr7_t item);
-extern const char *tr7_string_buffer(tr7_t string);
-extern size_t tr7_string_size(tr7_t string);
-extern size_t tr7_string_length(tr7_t string);
-extern wint_t tr7_string_ref(tr7_t string, size_t pos);
-
-extern tr7_t tr7_make_symbol_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
-extern tr7_t tr7_make_symbol_copy(tr7_scheme_t tsc, const char *sutf8);
-extern tr7_t tr7_make_symbol_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
-extern tr7_t tr7_make_symbol_static(tr7_scheme_t tsc, const char *sutf8);
-extern const char *tr7_symbol_name(tr7_t symbol);
-
-extern tr7_t tr7_get_symbol(tr7_scheme_t tsc, const char *name, int copy);
+TR7_EXPORT tr7_t      tr7_member(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
+TR7_EXPORT tr7_t      tr7_memq(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_t      tr7_memv(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_t      tr7_meme(tr7_t x, tr7_t list);
 
 
-extern int tr7_is_proc(tr7_t t);
+TR7_EXPORT tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const uint8_t *bytes, size_t len);
+TR7_EXPORT tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, uint8_t byte, size_t len);
+TR7_EXPORT tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len);
+
+TR7_EXPORT tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wint_t car, size_t ncars);
+TR7_EXPORT tr7_t tr7_make_string_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_string_copy(tr7_scheme_t tsc, const char *sutf8);
+TR7_EXPORT tr7_t tr7_make_string_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_string_static(tr7_scheme_t tsc, const char *sutf8);
+TR7_EXPORT tr7_t tr7_make_string(tr7_scheme_t tsc, size_t length);
+TR7_EXPORT int tr7_is_string(tr7_t item);
+TR7_EXPORT const char *tr7_string_buffer(tr7_t string);
+TR7_EXPORT size_t tr7_string_size(tr7_t string);
+TR7_EXPORT size_t tr7_string_length(tr7_t string);
+TR7_EXPORT wint_t tr7_string_ref(tr7_t string, size_t pos);
+
+TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_symbol_copy(tr7_scheme_t tsc, const char *sutf8);
+TR7_EXPORT tr7_t tr7_make_symbol_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_symbol_static(tr7_scheme_t tsc, const char *sutf8);
+TR7_EXPORT const char *tr7_symbol_name(tr7_t symbol);
+
+TR7_EXPORT tr7_t tr7_get_symbol(tr7_scheme_t tsc, const char *name, int copy);
+
+
+TR7_EXPORT int tr7_is_proc(tr7_t t);
 
 
 
-void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, int n);
-void tr7_register_C_func(tr7_scheme_t tsc, const char *name, tr7_C_func_t f);
-void tr7_register_C_func_cls(tr7_scheme_t tsc, const char *name, tr7_C_func_cls_t f, void *cls);
+/*
+* defining functions
+*/
+typedef struct tr7_C_func_list *tr7_C_func_list_t;
+typedef struct tr7_C_proc_list *tr7_C_proc_list_t;
+
+struct tr7_C_func_list
+{
+   const char *name;
+   tr7_C_func_t func;
+};
+
+struct tr7_C_proc_list
+{
+   int nargs;
+   const char *name;
+   tr7_C_proc_t proc;
+};
+
+#define TR7_MIN_PROC_NARGS 8
 
 
+TR7_EXPORT void tr7_register_C_func_list(tr7_scheme_t tsc, tr7_C_func_list_t list, unsigned n);
+TR7_EXPORT void tr7_register_C_func(tr7_scheme_t tsc, const char *name, tr7_C_func_t f);
+TR7_EXPORT void tr7_register_C_func_cls(tr7_scheme_t tsc, const char *name, tr7_C_func_cls_t f, void *closure);
+
+TR7_EXPORT void tr7_register_C_proc_list(tr7_scheme_t tsc, tr7_C_proc_list_t list, unsigned n);
+TR7_EXPORT void tr7_register_C_proc(tr7_scheme_t tsc, const char *name, int nargs, tr7_C_proc_t f);
+TR7_EXPORT void tr7_register_C_proc_cls(tr7_scheme_t tsc, const char *name, int nargs, tr7_C_proc_cls_t f, void *closure);
+
+TR7_EXPORT tr7_t tr7_make_C_func(tr7_scheme_t tsc, tr7_C_func_t f);
+TR7_EXPORT tr7_t tr7_make_C_func_cls(tr7_scheme_t tsc, tr7_C_func_cls_t f, void *closure);
+TR7_EXPORT tr7_t tr7_make_C_proc(tr7_scheme_t tsc, int nargs, tr7_C_proc_t f);
+TR7_EXPORT tr7_t tr7_make_C_proc_cls(tr7_scheme_t tsc, int nargs, tr7_C_proc_cls_t f, void *closure);
 
 
 int is_number(tr7_t p);
