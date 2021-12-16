@@ -12407,100 +12407,108 @@ static int op_read(tr7_scheme_t tsc, enum operation_code op)
 }
 #endif
 
-
-static int opexe_0(tr7_scheme_t tsc, enum operation_code op)
+/* implement internal read */
+static int op_read_internal(tr7_scheme_t tsc, enum operation_code op)
 {
-   tr7_t x;
    int sts;
    port_t *pt;
 
+   pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDIN));
+   sts = do_read_with_datum(tsc, pt);
+   if (sts < 0)
+      return Error_1(tsc, "read error", TR7_FROM_INT(-sts));
+   return s_return_single(tsc, tsc->value);
+}
 
-   switch (op) {
-   case OP_T0LVL:              /* top level */
-      /* If interactive, be nice to user. */
-      if (tsc->loadflags & LOADF_SHOW_PROMPT) {
-         tsc->envir = tsc->global_env;
-         tsc->dump = TR7_NIL;
+/* implement repl, part read */
+static int op_repl_read(tr7_scheme_t tsc, enum operation_code op)
+{
+
+   /* If interactive, be nice to user. */
+   if (tsc->loadflags & LOADF_SHOW_PROMPT) {
+      tsc->envir = tsc->global_env;
+      tsc->dump = TR7_NIL;
 #if OPTIMIZE_NO_CALLCC
-         tsc->savestack = TR7_NIL;
+      tsc->savestack = TR7_NIL;
 #endif
-         out_str(tsc, prompt);
-      }
+      out_str(tsc, prompt);
+   }
 
-      s_guard_kind(tsc, TR7_FROM_OPER(OP_GUARD_ROOT), TR7_GUARD_KIND_ROOT, tsc->dump);
+   s_guard_kind(tsc, TR7_FROM_OPER(OP_GUARD_ROOT), TR7_GUARD_KIND_ROOT, tsc->dump);
 
-      /* Set up another iteration of REPL */
-      tsc->loadflags &= LOADF_NESTING - 1;
-      s_save_nil(tsc, OP_T1LVL);
-      push_stdport(tsc, tsc->loadport, IDX_STDIN);
-      return s_goto(tsc, OP_READ_INTERNAL);
+   /* Set up another iteration of REPL */
+   tsc->loadflags &= LOADF_NESTING - 1;
+   s_save_nil(tsc, OP_T1LVL);
+   push_stdport(tsc, tsc->loadport, IDX_STDIN);
+   return s_goto(tsc, OP_READ_INTERNAL);
+}
 
-   case OP_T1LVL:              /* top level */
-      x = tsc->value;
-      /* If we reached the end of file, this loop is done. */
-      if (TR7_IS_EOF(x)) {
-         load_leave(tsc);
-         return s_return(tsc);
-      }
-      if (tsc->loadflags & LOADF_SHOW_RECKON) {
-         out_item(tsc, x);
+/* implement repl, part eval */
+static int op_repl_eval(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t x;
+
+   x = tsc->value;
+   /* If we reached the end of file, this loop is done. */
+   if (TR7_IS_EOF(x)) {
+      load_leave(tsc);
+      return s_return(tsc);
+   }
+   if (tsc->loadflags & LOADF_SHOW_RECKON) {
+      out_item(tsc, x);
+      out_str(tsc, "\n");
+   }
+   s_save_nil(tsc, OP_T0LVL);
+   s_save_nil(tsc, OP_VALUEPRINT);
+   return s_reckon(tsc, x);
+}
+
+/* implement repl, part print */
+static int op_repl_print(tr7_scheme_t tsc, enum operation_code op)
+{
+
+   /* OP_VALUEPRINT is always pushed, because when changing from
+      non-interactive to interactive mode, it needs to be
+      already on the stack */
+   if (!TR7_IS_VOID(tsc->value)) {
+      if (tsc->tracing)
+         log_str(tsc, "\nGives: ");
+      if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
+         out_item(tsc, tsc->value);
          out_str(tsc, "\n");
       }
-      s_save_nil(tsc, OP_T0LVL);
-      s_save_nil(tsc, OP_VALUEPRINT);
-      return s_reckon(tsc, x);
-
-   case OP_VALUEPRINT:         /* print evaluation result */
-      /* OP_VALUEPRINT is always pushed, because when changing from
-         non-interactive to interactive mode, it needs to be
-         already on the stack */
-      if (!TR7_IS_VOID(tsc->value)) {
-         if (tsc->tracing)
-            log_str(tsc, "\nGives: ");
-         if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
-            out_item(tsc, tsc->value);
-            out_str(tsc, "\n");
-         }
-      }
-      return s_return(tsc);
-
-   case OP_GUARD_ROOT:
-      /* no guard found, print the error */
-      /* TODO TODO TODO TODO */
-      /* TODO TODO TODO TODO */
-      x = tsc->args;
-      x = TR7_IS_PAIR(x) ? TR7_CAR(x) : x;
-      tr7_record_t err = tr7_to_record_recid_cond(x, tsc->errorid);
-      if (err != NULL) {
-         log_str(tsc, "Error: ");
-         log_item_string(tsc, err->items[0]);
-         if (!TR7_IS_NIL(err->items[1])) {
-            log_str(tsc, ": ");
-            log_item(tsc, err->items[1]);
-         }
-      }
-      else {
-         log_str(tsc, "Exception: ");
-         log_item(tsc, x);
-      }
-      log_str(tsc, "\n");
-      /* TODO TODO TODO TODO */
-      /* TODO hum? env? params? Exit? */
-      tsc->retcode = -1;
-      return s_goto(tsc, OP_T0LVL); /* EXIT? */
-
-   case OP_READ_INTERNAL:      /* internal read */
-      pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDIN));
-      sts = do_read_with_datum(tsc, pt);
-      if (sts < 0)
-         return Error_1(tsc, "read error", TR7_FROM_INT(-sts));
-      return s_return_single(tsc, tsc->value);
-
-   default:
-      snprintf(tsc->strbuff, STRBUFFSIZE, "%d: illegal operator", tsc->op);
-      return Error_0(tsc, tsc->strbuff);
-
    }
+   return s_return(tsc);
+}
+
+/* implement repl, part guard */
+static int op_repl_guard(tr7_scheme_t tsc, enum operation_code op)
+{
+   tr7_t x;
+
+   /* no guard found, print the error */
+   /* TODO TODO TODO TODO */
+   /* TODO TODO TODO TODO */
+   x = tsc->args;
+   x = TR7_IS_PAIR(x) ? TR7_CAR(x) : x;
+   tr7_record_t err = tr7_to_record_recid_cond(x, tsc->errorid);
+   if (err != NULL) {
+      log_str(tsc, "Error: ");
+      log_item_string(tsc, err->items[0]);
+      if (!TR7_IS_NIL(err->items[1])) {
+         log_str(tsc, ": ");
+         log_item(tsc, err->items[1]);
+      }
+   }
+   else {
+      log_str(tsc, "Exception: ");
+      log_item(tsc, x);
+   }
+   log_str(tsc, "\n");
+   /* TODO TODO TODO TODO */
+   /* TODO hum? env? params? Exit? */
+   tsc->retcode = -1;
+   return s_goto(tsc, OP_T0LVL); /* EXIT? */
 }
 
 /* operation 'tr7-tracing' */
@@ -13705,15 +13713,9 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
 #endif
 
-/*================= opexe 0 ====================*/
-   ___OPER_(opexe_0, 0, 0, 0, 0, T0LVL)
-   ___OPER_(opexe_0, 0, 0, 0, 0, T1LVL)
-   ___OPER_(opexe_0, 0, 0, 0, 0, VALUEPRINT)
-   ___OPER_(opexe_0, 0, 0, 0, 0, READ_INTERNAL)
-   ___OPER_(opexe_0, 0, 0, 0, 0, GUARD_ROOT)
-
-/*================= opexe 5 ====================*/
+/*================= internal ====================*/
    ___OPER_(op_sharp, 0, 0, 0, 0, SHARP)
+   ___OPER_(op_read_internal, 0, 0, 0, 0, READ_INTERNAL)
 
 /*================= specific ====================*/
    _PROC___(op_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
@@ -13723,6 +13725,12 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_show_reckon, "tr7-show-reckon", 0, 1, 0, SHOW_RECKON)
    _PROC___(op_show_result, "tr7-show-result", 0, 1, 0, SHOW_RESULT)
    _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
+
+/*================= repl ====================*/
+   ___OPER_(op_repl_read, 0, 0, 0, 0, T0LVL)
+   ___OPER_(op_repl_eval, 0, 0, 0, 0, T1LVL)
+   ___OPER_(op_repl_print, 0, 0, 0, 0, VALUEPRINT)
+   ___OPER_(op_repl_guard, 0, 0, 0, 0, GUARD_ROOT)
 
 /*================= tuning ====================*/
 #ifdef TR7_OPCODES_EXT
