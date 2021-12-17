@@ -7136,31 +7136,31 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
 }
 
 /* implement OP_EXEC */
-static int op_exec(tr7_scheme_t tsc, enum operation_code op)
+static int op_exec(tr7_scheme_t tsc)
 {
    return do_exec2(tsc, tsc->oper, tsc->args);
 }
 
 /* implement OP_THUNK */
-static int op_thunk(tr7_scheme_t tsc, enum operation_code op)
+static int op_thunk(tr7_scheme_t tsc)
 {
    return do_exec2(tsc, tsc->args, TR7_NIL);
 }
 
 /* implement OP_RECKON (was EVAL) */
-static int op_reckon(tr7_scheme_t tsc, enum operation_code op)
+static int op_reckon(tr7_scheme_t tsc)
 {
    return do_reckon(tsc, tsc->args);
 }
 
 /* implement OP_E0ARGS: reckon action */
-static int op_e0args(tr7_scheme_t tsc, enum operation_code op)
+static int op_e0args(tr7_scheme_t tsc)
 {
    return do_e0args(tsc, tsc->value, tsc->args);
 }
 
 /* implement OP_E1ARGS: reckon arguments */
-static int op_e1args(tr7_scheme_t tsc, enum operation_code op)
+static int op_e1args(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t todo = TR7_CAR(args);
@@ -7169,14 +7169,14 @@ static int op_e1args(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement OP_E2ARGS: reckon arguments end */
-static int op_e2args(tr7_scheme_t tsc, enum operation_code op)
+static int op_e2args(tr7_scheme_t tsc)
 {
    return do_e2args(tsc, tsc->args, tsc->value);
 }
 
 #if OPTIMIZE_NO_CALLCC
 /* implement OP_E1ARGS_NOCC: reckon arguments */
-static int op_e1args_nocc(tr7_scheme_t tsc, enum operation_code op)
+static int op_e1args_nocc(tr7_scheme_t tsc)
 {
    tr7_t done = tsc->args;
    tr7_t todo = TR7_CAR(done);
@@ -7186,7 +7186,7 @@ static int op_e1args_nocc(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement OP_E2ARGS_NOCC: reckon arguments end */
-static int op_e2args_nocc(tr7_scheme_t tsc, enum operation_code op)
+static int op_e2args_nocc(tr7_scheme_t tsc)
 {
    return do_e2args_nocc(tsc, tsc->args, tsc->value);
 }
@@ -7195,7 +7195,7 @@ static int op_e2args_nocc(tr7_scheme_t tsc, enum operation_code op)
 /* ========== Evaluation Cycle ========== */
 
 /* implement 'quote' */
-static int op_quote(tr7_scheme_t tsc, enum operation_code op)
+static int op_quote(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, TR7_CAR(tsc->args));
 }
@@ -7258,45 +7258,45 @@ static int do_qq(tr7_scheme_t tsc, int depth, tr7_t item, tr7_t value)
 }
 
 /* implement 'quasiquote' */
-static int op_quasiquote(tr7_scheme_t tsc, enum operation_code op)
+static int op_quasiquote(tr7_scheme_t tsc)
 {
    return do_quasiquote(tsc, 0, TR7_CAR(tsc->args));
 }
 
 /* implement 'quasiquote' depth 0 */
-static int op_qq_0(tr7_scheme_t tsc, enum operation_code op)
+static int op_qq_0(tr7_scheme_t tsc)
 {
    return do_qq(tsc, 0, tsc->args, tsc->value);
 }
 
 /* implement 'quasiquote' depth 1 */
-static int op_qq_1(tr7_scheme_t tsc, enum operation_code op)
+static int op_qq_1(tr7_scheme_t tsc)
 {
    return do_qq(tsc, 1, tsc->args, tsc->value);
 }
 
 /* implement 'quasiquote' depth 2 */
-static int op_qq_2(tr7_scheme_t tsc, enum operation_code op)
+static int op_qq_2(tr7_scheme_t tsc)
 {
    return do_qq(tsc, 2, tsc->args, tsc->value);
 }
 
 /* implement 'quasiquote' depth n */
-static int op_qq_n(tr7_scheme_t tsc, enum operation_code op)
+static int op_qq_n(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    return do_qq(tsc, TR7_TO_INT(TR7_CAR(args)), TR7_CDR(args), tsc->value);
 }
 
 /* implement 'quasiquote' append */
-static int op_qq_append(tr7_scheme_t tsc, enum operation_code op)
+static int op_qq_append(tr7_scheme_t tsc)
 {
    s_save(tsc, OP_QQ_APPEND_NEXT, tsc->value);
    return s_reckon(tsc, tsc->args);
 }
 
 /* implement 'quasiquote' append next */
-static int op_qq_append_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_qq_append_next(tr7_scheme_t tsc)
 {
    /* TODO: optimize */
    tr7_t rev = tr7_reverse(tsc, tsc->value, TR7_NIL);
@@ -7305,14 +7305,14 @@ static int op_qq_append_next(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'quasiquote' cons */
-static int op_qq_cons(tr7_scheme_t tsc, enum operation_code op)
+static int op_qq_cons(tr7_scheme_t tsc)
 {
    tr7_t value = tr7_cons(tsc, tsc->args, tsc->value);
    return s_return_single(tsc, value);
 }
 
 /* implement 'quasiquote' consif */
-static int op_qq_consif(tr7_scheme_t tsc, enum operation_code op)
+static int op_qq_consif(tr7_scheme_t tsc)
 {
    tr7_t value, args = tsc->args;
    if (TR7EQ(TR7_CDR(args), tsc->value))
@@ -7329,7 +7329,7 @@ static int do_lambda(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
 }
 
 /* implement 'lambda' */
-static int op_lambda(tr7_scheme_t tsc, enum operation_code op)
+static int op_lambda(tr7_scheme_t tsc)
 {
    tr7_t x, expr = tsc->args, env = tsc->envir;
    if (!environment_get(env, SYMBOL(COMPILE_HOOK), &x))
@@ -7340,7 +7340,7 @@ static int op_lambda(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'lambda' next */
-static int op_lambda_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_lambda_next(tr7_scheme_t tsc)
 {
    return do_lambda(tsc, tsc->value, tsc->envir);
 }
@@ -7354,7 +7354,7 @@ static int do_case_lambda(tr7_scheme_t tsc, tr7_t expr, tr7_t env)
 }
 
 /* implement 'case-lambda' */
-static int op_case_lambda(tr7_scheme_t tsc, enum operation_code op)
+static int op_case_lambda(tr7_scheme_t tsc)
 {
    tr7_t x, expr = tsc->args, env = tsc->envir;
    if (!environment_get(env, SYMBOL(COMPILE_HOOK), &x))
@@ -7365,7 +7365,7 @@ static int op_case_lambda(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'case-lambda' next */
-static int op_case_lambda_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_case_lambda_next(tr7_scheme_t tsc)
 {
    tr7_t x, expr = tsc->args, env = tsc->envir;
    tr7_t next = TR7_CAR(expr);
@@ -7378,7 +7378,7 @@ static int op_case_lambda_next(tr7_scheme_t tsc, enum operation_code op)
 #endif
 
 /* implement 'if' */
-static int op_if(tr7_scheme_t tsc, enum operation_code op)
+static int op_if(tr7_scheme_t tsc)
 {
    tr7_t next, expr = tsc->args;
    if (!TR7_IS_PAIR(expr))
@@ -7391,7 +7391,7 @@ static int op_if(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'if' next */
-static int op_if_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_if_next(tr7_scheme_t tsc)
 {
    tr7_t expr = tsc->args;
    if (TR7_IS_FALSE(tsc->value)) {
@@ -7403,7 +7403,7 @@ static int op_if_next(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'set!' */
-static int op_set(tr7_scheme_t tsc, enum operation_code op)
+static int op_set(tr7_scheme_t tsc)
 {
    tr7_t expr = tsc->args;
    if (tr7_is_immutable(TR7_CAR(expr)))
@@ -7414,7 +7414,7 @@ static int op_set(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'set!' next */
-static int op_set_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_set_next(tr7_scheme_t tsc)
 {
    if (!environment_set(tsc, tsc->args, tsc->value, tsc->envir, 0))
       return error_unbound(tsc, tsc->args);
@@ -7423,7 +7423,7 @@ static int op_set_next(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'begin' */
-static int op_begin(tr7_scheme_t tsc, enum operation_code op)
+static int op_begin(tr7_scheme_t tsc)
 {
    return do_begin(tsc, tsc->args);
 }
@@ -7444,19 +7444,19 @@ static int do_cond(tr7_scheme_t tsc, tr7_t clauses)
 }
 
 /* calls returned value with given args */
-static int op_xapply(tr7_scheme_t tsc, enum operation_code op)
+static int op_xapply(tr7_scheme_t tsc)
 {
    return s_exec(tsc, tsc->value, tsc->args);
 }
 
 /* evaluate returned value */
-static int op_xreckon(tr7_scheme_t tsc, enum operation_code op)
+static int op_xreckon(tr7_scheme_t tsc)
 {
    return s_reckon(tsc, tsc->value);
 }
 
 /* calls returned value with given args */
-static int op_xreturn(tr7_scheme_t tsc, enum operation_code op)
+static int op_xreturn(tr7_scheme_t tsc)
 {
    return do_xreturn(tsc, tsc->args);
 }
@@ -7479,13 +7479,13 @@ static int do_begin_or_feed_to(tr7_scheme_t tsc, tr7_t exprs)
 }
 
 /* implement 'cond' */
-static int op_cond(tr7_scheme_t tsc, enum operation_code op)
+static int op_cond(tr7_scheme_t tsc)
 {
    return do_cond(tsc, tsc->args);
 }
 
 /* implement 'cond' next */
-static int op_cond_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_cond_next(tr7_scheme_t tsc)
 {
    tr7_t clauses = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
@@ -7494,14 +7494,14 @@ static int op_cond_next(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'case' */
-static int op_case(tr7_scheme_t tsc, enum operation_code op)
+static int op_case(tr7_scheme_t tsc)
 {
    s_save(tsc, OP_CASE_NEXT, TR7_CDR(tsc->args));
    return s_reckon(tsc, TR7_CAR(tsc->args));
 }
 
 /* implement 'case' next */
-static int op_case_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_case_next(tr7_scheme_t tsc)
 {
    tr7_t cl, datums, clauses = tsc->args;
    for (; TR7_IS_PAIR(clauses) ; clauses = TR7_CDR(clauses)) {
@@ -7538,7 +7538,7 @@ static int do_and(tr7_scheme_t tsc, tr7_t exprs)
 }
 
 /* implement 'and' */
-static int op_and(tr7_scheme_t tsc, enum operation_code op)
+static int op_and(tr7_scheme_t tsc)
 {
    if (TR7_IS_NIL(tsc->args))
       return s_return_true(tsc);
@@ -7546,7 +7546,7 @@ static int op_and(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'and' next */
-static int op_and_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_and_next(tr7_scheme_t tsc)
 {
    if (TR7_IS_FALSE(tsc->value))
       return s_return(tsc);
@@ -7560,7 +7560,7 @@ static int do_or(tr7_scheme_t tsc, tr7_t exprs)
 }
 
 /* implement 'or' */
-static int op_or(tr7_scheme_t tsc, enum operation_code op)
+static int op_or(tr7_scheme_t tsc)
 {
    if (TR7_IS_NIL(tsc->args))
       return s_return_false(tsc);
@@ -7568,7 +7568,7 @@ static int op_or(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'or' next */
-static int op_or_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_or_next(tr7_scheme_t tsc)
 {
    if (!TR7_IS_FALSE(tsc->value))
       return s_return(tsc);
@@ -7576,7 +7576,7 @@ static int op_or_next(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'when' */
-static int op_when(tr7_scheme_t tsc, enum operation_code op)
+static int op_when(tr7_scheme_t tsc)
 {
    tr7_t test, exprs = tsc->args;
    if (!TR7_IS_PAIR(exprs))
@@ -7590,13 +7590,13 @@ static int op_when(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'when' next */
-static int op_when_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_when_next(tr7_scheme_t tsc)
 {
    return TR7_IS_FALSE(tsc->value) ? s_return(tsc) : s_begin(tsc, tsc->args);
 }
 
 /* implement 'unless' */
-static int op_unless(tr7_scheme_t tsc, enum operation_code op)
+static int op_unless(tr7_scheme_t tsc)
 {
    tr7_t test, exprs = tsc->args;
    if (!TR7_IS_PAIR(exprs))
@@ -7610,7 +7610,7 @@ static int op_unless(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'unless' next */
-static int op_unless_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_unless_next(tr7_scheme_t tsc)
 {
    return TR7_IS_FALSE(tsc->value) ? s_begin(tsc, tsc->args) : s_return(tsc);
 }
@@ -7628,7 +7628,7 @@ static int do_let_nocc(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
    return s_return_single(tsc, tr7_reverse_in_place(done, TR7_NIL));
 }
 
-static int op_let1_nocc(tr7_scheme_t tsc, enum operation_code op)
+static int op_let1_nocc(tr7_scheme_t tsc)
 {
    tr7_t done = tsc->args;
    tr7_t todo = TR7_CAR(done);
@@ -7647,7 +7647,7 @@ static int do_let(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
    return s_return_single(tsc, tr7_reverse(tsc, done, TR7_NIL));
 }
 
-static int op_let1(tr7_scheme_t tsc, enum operation_code op)
+static int op_let1(tr7_scheme_t tsc)
 {
    tr7_t done = tsc->args;
    tr7_t todo = TR7_CAR(done);
@@ -7656,21 +7656,21 @@ static int op_let1(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'let', 'letrec', 'let-values' */
-static int op_let(tr7_scheme_t tsc, enum operation_code op)
+static int op_let(tr7_scheme_t tsc)
 {
    tr7_t expr = tsc->args;
    tr7_t env = mk_environment(tsc, tsc->envir, 1);
-   if (op != OP_LET0 || !TR7_IS_PAIR(expr) || !TR7_IS_SYMBOL(TR7_CAR(expr)))
+   if (tsc->op != OP_LET0 || !TR7_IS_PAIR(expr) || !TR7_IS_SYMBOL(TR7_CAR(expr)))
       s_push(tsc, OP_LET2, expr, env);
    else {
       /* named let, section 4.2.4 */
       s_push(tsc, OP_LET3, expr, env);
       expr = TR7_CDR(expr);
    }
-   if (!is_binding_spec_ok(expr, op == OP_LET0VAL))
+   if (!is_binding_spec_ok(expr, tsc->op == OP_LET0VAL))
       return Error_1(tsc, "Bad syntax of binding:", expr);
    expr = TR7_CAR(expr);
-   if (op == OP_LET0REC) {
+   if (tsc->op == OP_LET0REC) {
       tsc->envir = env;
       predeclare_binding_rec(tsc, expr, env);
    }
@@ -7681,7 +7681,7 @@ static int op_let(tr7_scheme_t tsc, enum operation_code op)
 #endif
 }
 
-static int op_let2(tr7_scheme_t tsc, enum operation_code op)
+static int op_let2(tr7_scheme_t tsc)
 {
    tr7_t values = tsc->value;
    tr7_t expr = tsc->args;
@@ -7694,7 +7694,7 @@ static int op_let2(tr7_scheme_t tsc, enum operation_code op)
    return s_begin(tsc, TR7_CDR(expr));
 }
 
-static int op_let3(tr7_scheme_t tsc, enum operation_code op)
+static int op_let3(tr7_scheme_t tsc)
 {
    tr7_t lambda, binds;
    tr7_t names = TR7_NIL;
@@ -7726,18 +7726,18 @@ static int do_let1star(tr7_scheme_t tsc, tr7_t binds)
 }
 
 /* implement 'let*', 'letrec*', 'let-values*' */
-static int op_letstar(tr7_scheme_t tsc, enum operation_code op)
+static int op_letstar(tr7_scheme_t tsc)
 {
    tr7_t env, binds, expr = tsc->args;
 
-   if (!is_binding_spec_ok(expr, op == OP_LET0STARVAL))
+   if (!is_binding_spec_ok(expr, tsc->op == OP_LET0STARVAL))
       return Error_1(tsc, "Bad syntax of binding:", expr);
 
    binds = TR7_CAR(expr);
    expr = TR7_CDR(expr);
    env = mk_environment(tsc, tsc->envir, 1);
    s_push(tsc, OP_BEGIN, expr, env);
-   if (op == OP_LET0STARREC && TR7_IS_NIL(binds)) {
+   if (tsc->op == OP_LET0STARREC && TR7_IS_NIL(binds)) {
       tsc->envir = env;
       predeclare_binding_rec(tsc, binds, env);
    }
@@ -7745,7 +7745,7 @@ static int op_letstar(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* let* (calculate parameters) */
-static int op_let1star(tr7_scheme_t tsc, enum operation_code op)
+static int op_let1star(tr7_scheme_t tsc)
 {
    tr7_t expr = tsc->args;
    bind_letitem(tsc, TR7_CAR(expr), tsc->value);
@@ -7755,7 +7755,7 @@ static int op_let1star(tr7_scheme_t tsc, enum operation_code op)
 /* ========== parameter operations ========== */
 
 /* implement 'make-parameter' */
-static int op_mkparam(tr7_scheme_t tsc, enum operation_code op)
+static int op_mkparam(tr7_scheme_t tsc)
 {
    tr7_t args, param, ini, cvt;
 
@@ -7775,13 +7775,13 @@ static int op_mkparam(tr7_scheme_t tsc, enum operation_code op)
    return s_exec_1(tsc, cvt, ini);
 }
 
-static int op_mkparamcvt(tr7_scheme_t tsc, enum operation_code op)
+static int op_mkparamcvt(tr7_scheme_t tsc)
 {
    TR7_TO_PARAMETER(tsc->args)->value = tsc->value;
    return s_return_single(tsc, tsc->args);
 }
 
-static int op_paramcvt(tr7_scheme_t tsc, enum operation_code op)
+static int op_paramcvt(tr7_scheme_t tsc)
 {
    parameter_set(tsc, tsc->args, tsc->value);
    return s_return(tsc);
@@ -7808,7 +7808,7 @@ static int do_param(tr7_scheme_t tsc, tr7_t list_params)
 }
 
 /* implement 'parameterize' */
-static int op_param0(tr7_scheme_t tsc, enum operation_code op)
+static int op_param0(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t params = TR7_CAR(args); /* list of params */
@@ -7827,12 +7827,12 @@ static int op_param0(tr7_scheme_t tsc, enum operation_code op)
    return do_param(tsc, params);
 }
 
-static int op_param1(tr7_scheme_t tsc, enum operation_code op)
+static int op_param1(tr7_scheme_t tsc)
 {
    return do_param(tsc, tsc->args);
 }
 
-static int op_param2(tr7_scheme_t tsc, enum operation_code op)
+static int op_param2(tr7_scheme_t tsc)
 {
    tr7_t param = tsc->value;
    tsc->params = tr7_cons(tsc, tr7_cons(tsc, param, TR7_NIL), tsc->params);
@@ -7912,7 +7912,7 @@ error:
    return TR7_NIL;
 }
 
-static int op_do(tr7_scheme_t tsc, enum operation_code op)
+static int op_do(tr7_scheme_t tsc)
 {
    tr7_t t = trf_do(tsc, tsc->args);
    return TR7_IS_NIL(t) ? Cycle_Error : s_reckon(tsc, t);
@@ -7921,7 +7921,7 @@ static int op_do(tr7_scheme_t tsc, enum operation_code op)
 /* ========== exception operations ========== */
 
 /* implement 'guard' */
-static int op_guard(tr7_scheme_t tsc, enum operation_code op)
+static int op_guard(tr7_scheme_t tsc)
 {
    tr7_t expr = tsc->args;
    if (TR7_IS_PAIR(expr)) {
@@ -7947,7 +7947,7 @@ static int do_guard_cond(tr7_scheme_t tsc, tr7_t clauses)
    return do_raise(tsc, TR7_FALSE, 1); /* TODO: FALSE? tsc->value */
 }
 
-static int op_guard_cond(tr7_scheme_t tsc, enum operation_code op)
+static int op_guard_cond(tr7_scheme_t tsc)
 {
    tr7_t clauses = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
@@ -7957,7 +7957,7 @@ static int op_guard_cond(tr7_scheme_t tsc, enum operation_code op)
    return do_begin_or_feed_to(tsc, TR7_CDAR(clauses));
 }
 
-static int op_with_exception_handler(tr7_scheme_t tsc, enum operation_code op)
+static int op_with_exception_handler(tr7_scheme_t tsc)
 {
    tr7_t expr = tsc->args;
    tr7_t handler = TR7_CAR(expr);
@@ -8003,50 +8003,50 @@ static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable)
 }
 
 /* implement 'raise' */
-static int op_raise(tr7_scheme_t tsc, enum operation_code op)
+static int op_raise(tr7_scheme_t tsc)
 {
    return do_raise(tsc, TR7_CAR(tsc->args), 0);
 }
 
 /* implement 'raise-continuable' */
-static int op_raise_continuable(tr7_scheme_t tsc, enum operation_code op)
+static int op_raise_continuable(tr7_scheme_t tsc)
 {
    return do_raise(tsc, TR7_CAR(tsc->args), 1);
 }
 
 /* implement OP_RERAISE */
-static int op_reraise(tr7_scheme_t tsc, enum operation_code op)
+static int op_reraise(tr7_scheme_t tsc)
 {
    return do_raise(tsc, tsc->args, 0);
 }
 
 /* implement 'error' */
-static int op_error(tr7_scheme_t tsc, enum operation_code op)
+static int op_error(tr7_scheme_t tsc)
 {
    tr7_t err = mk_error_instance(tsc, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
    return do_raise(tsc, err, 0);
 }
 
 /* implement 'error-object?' */
-static int op_error_pred(tr7_scheme_t tsc, enum operation_code op)
+static int op_error_pred(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_error(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'error-object-message' */
-static int op_error_msg(tr7_scheme_t tsc, enum operation_code op)
+static int op_error_msg(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tr7_error_message(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'error-object-irritants' */
-static int op_error_irritants(tr7_scheme_t tsc, enum operation_code op)
+static int op_error_irritants(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tr7_error_irritants(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'dynamic-wind' */
-static int op_dynamic_wind(tr7_scheme_t tsc, enum operation_code op)
+static int op_dynamic_wind(tr7_scheme_t tsc)
 {
    tr7_t cars[3];
    tr7_get_list_cars(tsc->args, 3, cars, NULL);
@@ -8058,21 +8058,21 @@ static int op_dynamic_wind(tr7_scheme_t tsc, enum operation_code op)
 /*================= (scheme lazy) ====================*/
 #if USE_SCHEME_LAZY
 /* implement 'delay' */
-static int op_delay(tr7_scheme_t tsc, enum operation_code op)
+static int op_delay(tr7_scheme_t tsc)
 {
    tr7_t x = mk_promise(tsc, 0, tsc->args, tsc->envir);
    return s_return_single(tsc, x);
 }
 
 /* implement 'delay-force' */
-static int op_delay_force(tr7_scheme_t tsc, enum operation_code op)
+static int op_delay_force(tr7_scheme_t tsc)
 {
    tr7_t x = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, tsc->args, tsc->envir);
    return s_return_single(tsc, x);
 }
 
 /* implement 'promise?' */
-static int op_is_promise(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_promise(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_PROMISE(TR7_CAR(tsc->args)));
 }
@@ -8088,7 +8088,7 @@ static int do_force(tr7_scheme_t tsc, tr7_t promise)
 
 
 /* implement 'force' */
-static int op_force(tr7_scheme_t tsc, enum operation_code op)
+static int op_force(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (!TR7_IS_PROMISE(x))
@@ -8099,14 +8099,14 @@ static int op_force(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'force' next */
-static int op_save_forced(tr7_scheme_t tsc, enum operation_code op)
+static int op_save_forced(tr7_scheme_t tsc)
 {
    tr7_promise_set_value(tsc->args, tsc->value);
    return s_return(tsc);
 }
 
 /* implement 'delay-force' next */
-static int op_force_delayed(tr7_scheme_t tsc, enum operation_code op)
+static int op_force_delayed(tr7_scheme_t tsc)
 {
    tr7_t y = tsc->args;
    tr7_t x = tsc->value;
@@ -8123,7 +8123,7 @@ static int op_force_delayed(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'make-promise' */
-static int op_make_promise(tr7_scheme_t tsc, enum operation_code op)
+static int op_make_promise(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (!TR7_IS_PROMISE(x))
@@ -8134,7 +8134,7 @@ static int op_make_promise(tr7_scheme_t tsc, enum operation_code op)
 /*================= macro (4.3) ====================*/
 
 /* implement 'let-syntax' & 'letrec-syntax' */
-static int op_let_syntax(tr7_scheme_t tsc, enum operation_code op)
+static int op_let_syntax(tr7_scheme_t tsc)
 {
    tr7_t x, y, env;
 
@@ -8144,7 +8144,7 @@ static int op_let_syntax(tr7_scheme_t tsc, enum operation_code op)
       return Error_1(tsc, "Bad syntax of binding:", x);
    y = TR7_CDR(x);
    x = TR7_CAR(x);
-   if (op == OP_LET0SYNREC) {
+   if (tsc->op == OP_LET0SYNREC) {
       tsc->envir = env;
       predeclare_binding_rec(tsc, x, env);
    }
@@ -8187,33 +8187,33 @@ static int do_define_or_macro(tr7_scheme_t tsc, enum operation_code nextop)
 }
 
 /* implement 'define' */
-static int op_define(tr7_scheme_t tsc, enum operation_code op)
+static int op_define(tr7_scheme_t tsc)
 {
    return do_define_or_macro(tsc, OP_DEFINE_NEXT);
 }
 
 /* implement 'define' next */
-static int op_define_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_define_next(tr7_scheme_t tsc)
 {
    new_slot_in_env(tsc, tsc->args, tsc->value);
    return s_return_single(tsc, tsc->args);
 }
 
 /* implement 'macro' */
-static int op_macro(tr7_scheme_t tsc, enum operation_code op)
+static int op_macro(tr7_scheme_t tsc)
 {
    return do_define_or_macro(tsc, OP_MACRO_NEXT);
 }
 
 /* implement 'macro' next */
-static int op_macro_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_macro_next(tr7_scheme_t tsc)
 {
    new_slot_in_env(tsc, tsc->args, mk_macro(tsc, tsc->value));
    return s_return_single(tsc, tsc->args);
 }
 
 /* implement 'define-values' */
-static int op_defval(tr7_scheme_t tsc, enum operation_code op)
+static int op_defval(tr7_scheme_t tsc)
 {
    tr7_t x, y;
 
@@ -8231,14 +8231,14 @@ static int op_defval(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'define-values' next */
-static int op_defval_next(tr7_scheme_t tsc, enum operation_code op)
+static int op_defval_next(tr7_scheme_t tsc)
 {
    bind_list(tsc, tsc->args, tsc->value);
    return s_return_single(tsc, tsc->args);
 }
 
 /* implement 'define-syntax' */
-static int op_define_syntax(tr7_scheme_t tsc, enum operation_code op)
+static int op_define_syntax(tr7_scheme_t tsc)
 {
    if (!declare_transform(tsc, tsc->envir, tsc->args))
       return Error_1(tsc, "bad transformer spec", tsc->args);
@@ -8248,7 +8248,7 @@ static int op_define_syntax(tr7_scheme_t tsc, enum operation_code op)
 /*================= record type ====================*/
 
 /* implement 'define-record-type' */
-static int op_define_record_type(tr7_scheme_t tsc, enum operation_code op)
+static int op_define_record_type(tr7_scheme_t tsc)
 {
    if (!define_record_type(tsc, tsc->args))
       return Error_0(tsc, "error type definition");
@@ -8256,7 +8256,7 @@ static int op_define_record_type(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement record-type predicate (OP_TYPP TYPE TARGET) */
-static int op_is_type(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_type(tr7_scheme_t tsc)
 {
    tr7_t recid = TR7_CAR(tsc->args);
    tr7_t target = TR7_CADR(tsc->args);
@@ -8264,7 +8264,7 @@ static int op_is_type(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement record-type constructor (OP_TYPCON TYPE VALUES...) */
-static int op_type_constructor(tr7_scheme_t tsc, enum operation_code op)
+static int op_type_constructor(tr7_scheme_t tsc)
 {
    tr7_t recid = TR7_CAR(tsc->args);
    tr7_t values = TR7_CDR(tsc->args);
@@ -8275,7 +8275,7 @@ static int op_type_constructor(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement record-type accessor (OP_TYPACC TYPE INDEX TARGET) */
-static int op_type_accessor(tr7_scheme_t tsc, enum operation_code op)
+static int op_type_accessor(tr7_scheme_t tsc)
 {
    tr7_record_t rec;
    tr7_t index, target = tsc->args;
@@ -8290,7 +8290,7 @@ static int op_type_accessor(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement record-type modifier (OP_TYPMOD TYPE INDEX TARGET VALUE) */
-static int op_type_modifier(tr7_scheme_t tsc, enum operation_code op)
+static int op_type_modifier(tr7_scheme_t tsc)
 {
    tr7_record_t rec;
    tr7_t index, target, value = tsc->args;
@@ -8310,19 +8310,19 @@ static int op_type_modifier(tr7_scheme_t tsc, enum operation_code op)
 /* ========== equivalence operations ========== */
 
 /* implement 'eq?' */
-static int op_eq(tr7_scheme_t tsc, enum operation_code op)
+static int op_eq(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7EQ(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
 
 /* implement 'eqv?' */
-static int op_eqv(tr7_scheme_t tsc, enum operation_code op)
+static int op_eqv(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_eqv(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
 
 /* implement 'equal?' */
-static int op_equal(tr7_scheme_t tsc, enum operation_code op)
+static int op_equal(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_equal(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
@@ -8330,73 +8330,73 @@ static int op_equal(tr7_scheme_t tsc, enum operation_code op)
 /* ========== number operations ========== */
 
 /* implement 'number?' */
-static int op_is_number(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_number(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_number(TR7_CAR(tsc->args)));
 }
 
 /* implement 'integer?' */
-static int op_is_integer(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_integer(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
 }
 
 /* implement 'real?' */
-static int op_is_real(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_real(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_number(TR7_CAR(tsc->args)));      /* All numbers are real */
 }
 
 /* implement 'complex?' */
-static int op_is_complex(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_complex(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_number(TR7_CAR(tsc->args)));
 }
 
 /* implement 'rational?' */
-static int op_is_rational(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_rational(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
 }
 
 /* implement 'exact?' */
-static int op_is_exact(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_exact(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_exact(TR7_CAR(tsc->args)));
 }
 
 /* implement 'inexact?' */
-static int op_is_inexact(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_inexact(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, !tr7_is_exact(TR7_CAR(tsc->args)));
 }
 
 /* implement 'exact-integer?' */
-static int op_is_exact_int(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_exact_int(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_exact_integer(TR7_CAR(tsc->args)));
 }
 
 /* implement 'finite?' */
-static int op_is_finite(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_finite(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_finite(TR7_CAR(tsc->args)));
 }
 
 /* implement 'infinite?' */
-static int op_is_infinite(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_infinite(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_infinite(TR7_CAR(tsc->args)));
 }
 
 /* implement 'nan?' */
-static int op_is_nan(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_nan(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_NaN(TR7_CAR(tsc->args)));
 }
 
 /* implement 'zero?' */
-static int op_is_zero(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_zero(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x))
@@ -8405,7 +8405,7 @@ static int op_is_zero(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'positive?' */
-static int op_is_positive(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_positive(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x))
@@ -8414,7 +8414,7 @@ static int op_is_positive(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'negative?' */
-static int op_is_negative(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_negative(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x))
@@ -8423,14 +8423,14 @@ static int op_is_negative(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'odd?' */
-static int op_is_odd(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_odd(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_boolean(tsc, 0 != (TR7_TO_INT(x) & 1));
 }
 
 /* implement 'even?' */
-static int op_is_even(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_even(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_boolean(tsc, 0 == (TR7_TO_INT(x) & 1));
@@ -8453,31 +8453,31 @@ static int do_number_compare(tr7_scheme_t tsc, int comp)
 }
 
 /* implement '=' */
-static int op_number_eq(tr7_scheme_t tsc, enum operation_code op)
+static int op_number_eq(tr7_scheme_t tsc)
 {
    return do_number_compare(tsc, TR7_CMP_EQUAL);
 }
 
 /* implement '<' */
-static int op_number_lt(tr7_scheme_t tsc, enum operation_code op)
+static int op_number_lt(tr7_scheme_t tsc)
 {
    return do_number_compare(tsc, TR7_CMP_LESSER);
 }
 
 /* implement '>' */
-static int op_number_gt(tr7_scheme_t tsc, enum operation_code op)
+static int op_number_gt(tr7_scheme_t tsc)
 {
    return do_number_compare(tsc, TR7_CMP_GREATER);
 }
 
 /* implement '<=' */
-static int op_number_le(tr7_scheme_t tsc, enum operation_code op)
+static int op_number_le(tr7_scheme_t tsc)
 {
    return do_number_compare(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
 }
 
 /* implement '>=' */
-static int op_number_ge(tr7_scheme_t tsc, enum operation_code op)
+static int op_number_ge(tr7_scheme_t tsc)
 {
    return do_number_compare(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
@@ -8493,19 +8493,19 @@ static int do_max_min(tr7_scheme_t tsc, void (*func)(tr7_num_t*, tr7_t))
 }
 
 /* implement 'max' */
-static int op_max(tr7_scheme_t tsc, enum operation_code op)
+static int op_max(tr7_scheme_t tsc)
 {
    return do_max_min(tsc, tr7_num_max);
 }
 
 /* implement 'min' */
-static int op_min(tr7_scheme_t tsc, enum operation_code op)
+static int op_min(tr7_scheme_t tsc)
 {
    return do_max_min(tsc, tr7_num_min);
 }
 
 /* implement '+' */
-static int op_add(tr7_scheme_t tsc, enum operation_code op)
+static int op_add(tr7_scheme_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -8518,7 +8518,7 @@ static int op_add(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement '-' */
-static int op_sub(tr7_scheme_t tsc, enum operation_code op)
+static int op_sub(tr7_scheme_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -8534,7 +8534,7 @@ static int op_sub(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement '*' */
-static int op_mul(tr7_scheme_t tsc, enum operation_code op)
+static int op_mul(tr7_scheme_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -8547,7 +8547,7 @@ static int op_mul(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement '/' */
-static int op_div(tr7_scheme_t tsc, enum operation_code op)
+static int op_div(tr7_scheme_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -8565,7 +8565,7 @@ static int op_div(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'abs' */
-static int op_abs(tr7_scheme_t tsc, enum operation_code op)
+static int op_abs(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x)) {
@@ -8580,7 +8580,7 @@ static int op_abs(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'floor/' */
-static int op_floor_div(tr7_scheme_t tsc, enum operation_code op)
+static int op_floor_div(tr7_scheme_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -8592,7 +8592,7 @@ static int op_floor_div(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'floor-quotient' */
-static int op_floor_quotient(tr7_scheme_t tsc, enum operation_code op)
+static int op_floor_quotient(tr7_scheme_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -8603,7 +8603,7 @@ static int op_floor_quotient(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'floor-remainder' / 'modulo' */
-static int op_floor_rem(tr7_scheme_t tsc, enum operation_code op)
+static int op_floor_rem(tr7_scheme_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -8614,7 +8614,7 @@ static int op_floor_rem(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'truncate/' */
-static int op_truncate_div(tr7_scheme_t tsc, enum operation_code op)
+static int op_truncate_div(tr7_scheme_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -8626,7 +8626,7 @@ static int op_truncate_div(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'truncate-quotient' / 'quotient' */
-static int op_truncate_quotient(tr7_scheme_t tsc, enum operation_code op)
+static int op_truncate_quotient(tr7_scheme_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -8637,7 +8637,7 @@ static int op_truncate_quotient(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'truncate-remainder' / 'remainder' */
-static int op_truncate_rem(tr7_scheme_t tsc, enum operation_code op)
+static int op_truncate_rem(tr7_scheme_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -8648,7 +8648,7 @@ static int op_truncate_rem(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'gcd' */
-static int op_gcd(tr7_scheme_t tsc, enum operation_code op)
+static int op_gcd(tr7_scheme_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -8661,7 +8661,7 @@ static int op_gcd(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'lcm' */
-static int op_lcm(tr7_scheme_t tsc, enum operation_code op)
+static int op_lcm(tr7_scheme_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -8674,7 +8674,7 @@ static int op_lcm(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'number->string' */
-static int op_num2str(tr7_scheme_t tsc, enum operation_code op)
+static int op_num2str(tr7_scheme_t tsc)
 {
    char buf[140]; /* enough for 128 bits */
    int len;
@@ -8690,7 +8690,7 @@ static int op_num2str(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'string->number' */
-static int op_str2num(tr7_scheme_t tsc, enum operation_code op)
+static int op_str2num(tr7_scheme_t tsc)
 {
    tr7_t r;
    long long iv;
@@ -8715,7 +8715,7 @@ static int op_str2num(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'exact-integer-sqrt' */
-static int op_int_sqrt(tr7_scheme_t tsc, enum operation_code op)
+static int op_int_sqrt(tr7_scheme_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -8726,7 +8726,7 @@ static int op_int_sqrt(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'square' */
-static int op_square(tr7_scheme_t tsc, enum operation_code op)
+static int op_square(tr7_scheme_t tsc)
 {
    tr7_num_t n;
    tr7_t x = TR7_CAR(tsc->args);
@@ -8738,7 +8738,7 @@ static int op_square(tr7_scheme_t tsc, enum operation_code op)
 #if USE_MATH
 
 /* implement 'exact' */
-static int op_exact(tr7_scheme_t tsc, enum operation_code op)
+static int op_exact(tr7_scheme_t tsc)
 {
    double dd;
    tr7_t x = TR7_CAR(tsc->args);
@@ -8754,7 +8754,7 @@ static int op_exact(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'inexact' */
-static int op_inexact(tr7_scheme_t tsc, enum operation_code op)
+static int op_inexact(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x))
@@ -8763,56 +8763,56 @@ static int op_inexact(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'exp' */
-static int op_exp(tr7_scheme_t tsc, enum operation_code op)
+static int op_exp(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, exp(rvalue(x)));
 }
 
 /* implement 'log' */
-static int op_log(tr7_scheme_t tsc, enum operation_code op)
+static int op_log(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, log(rvalue(x)));
 }
 
 /* implement 'sin' */
-static int op_sin(tr7_scheme_t tsc, enum operation_code op)
+static int op_sin(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, sin(rvalue(x)));
 }
 
 /* implement 'cos' */
-static int op_cos(tr7_scheme_t tsc, enum operation_code op)
+static int op_cos(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, cos(rvalue(x)));
 }
 
 /* implement 'tan' */
-static int op_tan(tr7_scheme_t tsc, enum operation_code op)
+static int op_tan(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, tan(rvalue(x)));
 }
 
 /* implement 'asin' */
-static int op_asin(tr7_scheme_t tsc, enum operation_code op)
+static int op_asin(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, asin(rvalue(x)));
 }
 
 /* implement 'acos' */
-static int op_acos(tr7_scheme_t tsc, enum operation_code op)
+static int op_acos(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, acos(rvalue(x)));
 }
 
 /* implement 'atan' */
-static int op_atan(tr7_scheme_t tsc, enum operation_code op)
+static int op_atan(tr7_scheme_t tsc)
 {
    double dd;
    tr7_t x = tsc->args;
@@ -8824,14 +8824,14 @@ static int op_atan(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'sqrt' */
-static int op_sqrt(tr7_scheme_t tsc, enum operation_code op)
+static int op_sqrt(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, sqrt(rvalue(x)));
 }
 
 /* implement 'expt' */
-static int op_expt(tr7_scheme_t tsc, enum operation_code op)
+static int op_expt(tr7_scheme_t tsc)
 {
    double result;
    int real_result = 1;
@@ -8858,21 +8858,21 @@ static int op_expt(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'floor' */
-static int op_floor(tr7_scheme_t tsc, enum operation_code op)
+static int op_floor(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, floor(rvalue(x)));
 }
 
 /* implement 'ceiling' */
-static int op_ceiling(tr7_scheme_t tsc, enum operation_code op)
+static int op_ceiling(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, ceil(rvalue(x)));
 }
 
 /* implement 'truncate' */
-static int op_truncate(tr7_scheme_t tsc, enum operation_code op)
+static int op_truncate(tr7_scheme_t tsc)
 {
    double r = rvalue(TR7_CAR(tsc->args));
    r = r > 0 ? floor(r) : ceil(r);
@@ -8880,7 +8880,7 @@ static int op_truncate(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'round' */
-static int op_round(tr7_scheme_t tsc, enum operation_code op)
+static int op_round(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x))
@@ -8890,19 +8890,19 @@ static int op_round(tr7_scheme_t tsc, enum operation_code op)
 #endif
 
 /* implement 'boolean?' */
-static int op_is_boolean(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_boolean(tr7_scheme_t tsc)
 {
       return s_return_boolean(tsc, TR7_IS_BOOLEAN(TR7_CAR(tsc->args)));
 }
 
 /* implement 'not' */
-static int op_not(tr7_scheme_t tsc, enum operation_code op)
+static int op_not(tr7_scheme_t tsc)
 {
       return s_return_boolean(tsc, TR7_IS_FALSE(TR7_CAR(tsc->args)));
 }
 
 /* implement 'boolean=?' */
-static int op_boolean_eq(tr7_scheme_t tsc, enum operation_code op)
+static int op_boolean_eq(tr7_scheme_t tsc)
 {
    tr7_t x = tsc->args;
    tr7_t v = TR7_CAR(x);
@@ -8915,31 +8915,31 @@ static int op_boolean_eq(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'pair?' */
-static int op_is_pair(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_pair(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_PAIR(TR7_CAR(tsc->args)));
 }
 
 /* implement 'cons' */
-static int op_cons(tr7_scheme_t tsc, enum operation_code op)
+static int op_cons(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tr7_cons(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
 
 /* implement 'car' */
-static int op_car(tr7_scheme_t tsc, enum operation_code op)
+static int op_car(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, TR7_CAAR(tsc->args));
 }
 
 /* implement 'cdr' */
-static int op_cdr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cdr(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, TR7_CDAR(tsc->args));
 }
 
 /* implement 'set-car!' */
-static int op_set_car(tr7_scheme_t tsc, enum operation_code op)
+static int op_set_car(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (tr7_is_immutable(x))
@@ -8949,7 +8949,7 @@ static int op_set_car(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'set-cdr!' */
-static int op_set_cdr(tr7_scheme_t tsc, enum operation_code op)
+static int op_set_cdr(tr7_scheme_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (tr7_is_immutable(x))
@@ -8967,43 +8967,43 @@ static int do_cxr(tr7_scheme_t tsc, tr7_t (*cxr)(tr7_t))
 }
 
 /* implement 'caar' */
-static int op_caar(tr7_scheme_t tsc, enum operation_code op)
+static int op_caar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_caar_or_void);
 }
 
 /* implement 'cadr' */
-static int op_cadr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cadr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cadr_or_void);
 }
 
 /* implement 'cdar' */
-static int op_cdar(tr7_scheme_t tsc, enum operation_code op)
+static int op_cdar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cdar_or_void);
 }
 
 /* implement 'cddr' */
-static int op_cddr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cddr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cddr_or_void);
 }
 
 /* implement 'null?' */
-static int op_is_null(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_null(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_NIL(TR7_CAR(tsc->args)));
 }
 
 /* implement 'list?' */
-static int op_is_list(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_list(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_list_length(TR7_CAR(tsc->args)) >= 0);
 }
 
 /* implement 'make-list' */
-static int op_make_list(tr7_scheme_t tsc, enum operation_code op)
+static int op_make_list(tr7_scheme_t tsc)
 {
    tr7_t v, x = tsc->args;
    tr7_int_t n = TR7_TO_INT(TR7_CAR(x));
@@ -9015,13 +9015,13 @@ static int op_make_list(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'list' */
-static int op_list(tr7_scheme_t tsc, enum operation_code op)
+static int op_list(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tsc->args);
 }
 
 /* implement 'length' */
-static int op_length(tr7_scheme_t tsc, enum operation_code op)
+static int op_length(tr7_scheme_t tsc)
 {
    tr7_int_t n = (tr7_int_t)tr7_list_length(TR7_CAR(tsc->args));
    if (n < 0)
@@ -9030,7 +9030,7 @@ static int op_length(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'append' */
-static int op_append(tr7_scheme_t tsc, enum operation_code op)
+static int op_append(tr7_scheme_t tsc)
 {
    tr7_t v = TR7_NIL;
    tr7_t x = tsc->args;
@@ -9049,14 +9049,14 @@ static int op_append(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'reverse' */
-static int op_reverse(tr7_scheme_t tsc, enum operation_code op)
+static int op_reverse(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tr7_reverse(tsc, TR7_CAR(tsc->args), TR7_NIL));
 
 }
 
 /* implement 'list-tail' */
-static int op_list_tail(tr7_scheme_t tsc, enum operation_code op)
+static int op_list_tail(tr7_scheme_t tsc)
 {
    tr7_t x = tsc->args;
    tr7_t v = TR7_CAR(x);
@@ -9068,7 +9068,7 @@ static int op_list_tail(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'list-ref' */
-static int op_list_ref(tr7_scheme_t tsc, enum operation_code op)
+static int op_list_ref(tr7_scheme_t tsc)
 {
    tr7_int_t n;
    tr7_t x = tsc->args;
@@ -9082,7 +9082,7 @@ static int op_list_ref(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'list-set!' */
-static int op_list_set(tr7_scheme_t tsc, enum operation_code op)
+static int op_list_set(tr7_scheme_t tsc)
 {
    tr7_int_t n;
    tr7_t x = tsc->args;
@@ -9098,7 +9098,7 @@ static int op_list_set(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'list-copy' */
-static int op_list_copy(tr7_scheme_t tsc, enum operation_code op)
+static int op_list_copy(tr7_scheme_t tsc)
 {
    tr7_t v, x = TR7_CAR(tsc->args);
    if (!TR7_IS_PAIR(x))
@@ -9135,14 +9135,14 @@ static int op_list_copy(tr7_scheme_t tsc, enum operation_code op)
 
 
 /* implement 'memq' */
-static int op_memq(tr7_scheme_t tsc, enum operation_code op)
+static int op_memq(tr7_scheme_t tsc)
 {
    tr7_t x = tsc->args;
    return s_return_single(tsc, tr7_memq(TR7_CAR(x), TR7_CADR(x)));
 }
 
 /* implement 'memv' */
-static int op_memv(tr7_scheme_t tsc, enum operation_code op)
+static int op_memv(tr7_scheme_t tsc)
 {
    tr7_t x = tsc->args;
    return s_return_single(tsc, tr7_memv(TR7_CAR(x), TR7_CADR(x)));
@@ -9172,7 +9172,7 @@ static int member_test(tr7_scheme_t tsc)
 }
 
 /* implement 'member' */
-static int op_member(tr7_scheme_t tsc, enum operation_code op)
+static int op_member(tr7_scheme_t tsc)
 {
    tr7_t item, list, cmp, res, x = tsc->args;
    item = TR7_CAR(x);
@@ -9194,7 +9194,7 @@ static int op_member(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* helper to implement 'member' */
-static int op_member_then(tr7_scheme_t tsc, enum operation_code op)
+static int op_member_then(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t list = TR7_CAR(args);
@@ -9205,14 +9205,14 @@ static int op_member_then(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'assq' */
-static int op_assq(tr7_scheme_t tsc, enum operation_code op)
+static int op_assq(tr7_scheme_t tsc)
 {
    tr7_t x = tsc->args;
    return s_return_single(tsc, tr7_assq(TR7_CAR(x), TR7_CADR(x)));
 }
 
 /* implement 'assv' */
-static int op_assv(tr7_scheme_t tsc, enum operation_code op)
+static int op_assv(tr7_scheme_t tsc)
 {
    tr7_t x = tsc->args;
    return s_return_single(tsc, tr7_assv(TR7_CAR(x), TR7_CADR(x)));
@@ -9248,7 +9248,7 @@ static int assoc_test(tr7_scheme_t tsc)
 }
 
 /* implement 'assoc' */
-static int op_assoc(tr7_scheme_t tsc, enum operation_code op)
+static int op_assoc(tr7_scheme_t tsc)
 {
    tr7_t item, list, cmp, res, x = tsc->args;
    item = TR7_CAR(x);
@@ -9270,7 +9270,7 @@ static int op_assoc(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* helper to implement 'assoc' */
-static int op_assoc_then(tr7_scheme_t tsc, enum operation_code op)
+static int op_assoc_then(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t list = TR7_CAR(args);
@@ -9283,122 +9283,122 @@ static int op_assoc_then(tr7_scheme_t tsc, enum operation_code op)
 /*================= (scheme cxr) ====================*/
 #if USE_SCHEME_CXR
 
-static int op_caaar(tr7_scheme_t tsc, enum operation_code op)
+static int op_caaar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_caaar_or_void);
 }
 
-static int op_caadr(tr7_scheme_t tsc, enum operation_code op)
+static int op_caadr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_caadr_or_void);
 }
 
-static int op_cadar(tr7_scheme_t tsc, enum operation_code op)
+static int op_cadar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cadar_or_void);
 }
 
-static int op_caddr(tr7_scheme_t tsc, enum operation_code op)
+static int op_caddr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_caddr_or_void);
 }
 
-static int op_cdaar(tr7_scheme_t tsc, enum operation_code op)
+static int op_cdaar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cdaar_or_void);
 }
 
-static int op_cdadr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cdadr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cdadr_or_void);
 }
 
-static int op_cddar(tr7_scheme_t tsc, enum operation_code op)
+static int op_cddar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cddar_or_void);
 }
 
-static int op_cdddr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cdddr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cdddr_or_void);
 }
 
-static int op_caaaar(tr7_scheme_t tsc, enum operation_code op)
+static int op_caaaar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_caaaar_or_void);
 }
 
-static int op_caaadr(tr7_scheme_t tsc, enum operation_code op)
+static int op_caaadr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_caaadr_or_void);
 }
 
-static int op_caadar(tr7_scheme_t tsc, enum operation_code op)
+static int op_caadar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_caadar_or_void);
 }
 
-static int op_caaddr(tr7_scheme_t tsc, enum operation_code op)
+static int op_caaddr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_caaddr_or_void);
 }
 
-static int op_cadaar(tr7_scheme_t tsc, enum operation_code op)
+static int op_cadaar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cadaar_or_void);
 }
 
-static int op_cadadr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cadadr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cadadr_or_void);
 }
 
-static int op_caddar(tr7_scheme_t tsc, enum operation_code op)
+static int op_caddar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_caddar_or_void);
 }
 
-static int op_cadddr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cadddr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cadddr_or_void);
 }
 
-static int op_cdaaar(tr7_scheme_t tsc, enum operation_code op)
+static int op_cdaaar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cdaaar_or_void);
 }
 
-static int op_cdaadr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cdaadr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cdaadr_or_void);
 }
 
-static int op_cdadar(tr7_scheme_t tsc, enum operation_code op)
+static int op_cdadar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cdadar_or_void);
 }
 
-static int op_cdaddr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cdaddr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cdaddr_or_void);
 }
 
-static int op_cddaar(tr7_scheme_t tsc, enum operation_code op)
+static int op_cddaar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cddaar_or_void);
 }
 
-static int op_cddadr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cddadr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cddadr_or_void);
 }
 
-static int op_cdddar(tr7_scheme_t tsc, enum operation_code op)
+static int op_cdddar(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cdddar_or_void);
 }
 
-static int op_cddddr(tr7_scheme_t tsc, enum operation_code op)
+static int op_cddddr(tr7_scheme_t tsc)
 {
    return do_cxr(tsc, tr7_cddddr_or_void);
 }
@@ -9406,13 +9406,13 @@ static int op_cddddr(tr7_scheme_t tsc, enum operation_code op)
 /* ========== symbol operations ========== */
 
 /* implement 'symbol?' */
-static int op_is_symbol(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_symbol(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_SYMBOL(TR7_CAR(tsc->args)));
 }
 
 /* implement 'symbol=?' */
-static int op_is_symbol_eq(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_symbol_eq(tr7_scheme_t tsc)
 {
    tr7_t x = tsc->args;
    tr7_t v = TR7_CAR(x);
@@ -9426,13 +9426,13 @@ static int op_is_symbol_eq(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'string->symbol' */
-static int op_str2sym(tr7_scheme_t tsc, enum operation_code op)
+static int op_str2sym(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tr7_get_symbol(tsc, TR7_CONTENT_STRING(TR7_CAR(tsc->args)), 1));
 }
 
 /* implement 'symbol->string' */
-static int op_sym2str(tr7_scheme_t tsc, enum operation_code op)
+static int op_sym2str(tr7_scheme_t tsc)
 {
    tr7_t x = tr7_make_string_copy(tsc, tr7_symbol_name(TR7_CAR(tsc->args)));
    tr7_set_immutable(x);
@@ -9442,7 +9442,7 @@ static int op_sym2str(tr7_scheme_t tsc, enum operation_code op)
 /* ========== char operations ========== */
 
 /* implement 'char?' */
-static int op_is_char(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_char(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_CHAR(TR7_CAR(tsc->args)));
 }
@@ -9466,44 +9466,44 @@ static int do_char_cmp(tr7_scheme_t tsc, int cmpmsk)
 }
 
 /* implement 'char=?' */
-static int op_char_eq(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_eq(tr7_scheme_t tsc)
 {
    return do_char_cmp(tsc, TR7_CMP_EQUAL);
 }
 
 /* implement 'char<?' */
-static int op_char_lt(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_lt(tr7_scheme_t tsc)
 {
    return do_char_cmp(tsc, TR7_CMP_LESSER);
 }
 
 /* implement 'char>?' */
-static int op_char_gt(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_gt(tr7_scheme_t tsc)
 {
    return do_char_cmp(tsc, TR7_CMP_GREATER);
 }
 
 /* implement 'char<=?' */
-static int op_char_le(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_le(tr7_scheme_t tsc)
 {
    return do_char_cmp(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char>=?' */
-static int op_char_ge(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_ge(tr7_scheme_t tsc)
 {
    return do_char_cmp(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char->integer' */
-static int op_char2int(tr7_scheme_t tsc, enum operation_code op)
+static int op_char2int(tr7_scheme_t tsc)
 {
    int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
    return s_return_integer(tsc, c);
 }
 
 /* implement 'integer->char' */
-static int op_int2char(tr7_scheme_t tsc, enum operation_code op)
+static int op_int2char(tr7_scheme_t tsc)
 {
    int c = ivalue(TR7_CAR(tsc->args));
    return s_return_single(tsc, TR7_FROM_CHAR(c));
@@ -9516,13 +9516,13 @@ static int op_int2char(tr7_scheme_t tsc, enum operation_code op)
 /* ========== string operations ========== */
 
 /* implement 'string?' */
-static int op_is_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_string(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_string(TR7_CAR(tsc->args)));
 }
 
 /* implement 'make-string' */
-static int op_make_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_make_string(tr7_scheme_t tsc)
 {
    tr7_uint_t len = (tr7_uint_t)ivalue(TR7_CAR(tsc->args));
    wint_t car = ' ';
@@ -9554,25 +9554,25 @@ static int do_list_to_string(tr7_scheme_t tsc, tr7_t lst)
 }
 
 /* implement 'string' */
-static int op_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_string(tr7_scheme_t tsc)
 {
    return do_list_to_string(tsc, tsc->args);
 }
 
 /* implement 'list->string' */
-static int op_list_to_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_list_to_string(tr7_scheme_t tsc)
 {
    return do_list_to_string(tsc, TR7_CAR(tsc->args));
 }
 
 /* implement 'string-length' */
-static int op_string_length(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_length(tr7_scheme_t tsc)
 {
    return s_return_integer(tsc, tr7_string_length(TR7_CAR(tsc->args)));
 }
 
 /* implement 'string-ref' */
-static int op_string_ref(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_ref(tr7_scheme_t tsc)
 {
    wint_t car = tr7_string_ref(TR7_CAR(tsc->args), (size_t)ivalue(TR7_CADR(tsc->args)));
    if (car == (wint_t)WEOF)
@@ -9581,7 +9581,7 @@ static int op_string_ref(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'string-set!' */
-static int op_string_set(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_set(tr7_scheme_t tsc)
 {
    tr7_t string = TR7_CAR(tsc->args);
    size_t index = (tr7_uint_t)ivalue(TR7_CADR(tsc->args));
@@ -9631,37 +9631,37 @@ static int do_string_compare(tr7_scheme_t tsc, int cmp)
 }
 
 /* implement 'string=?' */
-static int op_string_eq(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_eq(tr7_scheme_t tsc)
 {
    return do_string_compare(tsc, TR7_CMP_EQUAL);
 }
 
 /* implement 'string<?' */
-static int op_string_lt(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_lt(tr7_scheme_t tsc)
 {
    return do_string_compare(tsc, TR7_CMP_LESSER);
 }
 
 /* implement 'string>?' */
-static int op_string_gt(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_gt(tr7_scheme_t tsc)
 {
    return do_string_compare(tsc, TR7_CMP_GREATER);
 }
 
 /* implement 'string<=?' */
-static int op_string_le(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_le(tr7_scheme_t tsc)
 {
    return do_string_compare(tsc, TR7_CMP_LESSER |TR7_CMP_EQUAL);
 }
 
 /* implement 'string>=?' */
-static int op_string_ge(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_ge(tr7_scheme_t tsc)
 {
    return do_string_compare(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
 
 /* implement 'string-append' */
-static int op_string_append(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_append(tr7_scheme_t tsc)
 {
    char *str;
    tr7_t x, r;
@@ -9753,7 +9753,7 @@ static int get_substring_desc(tr7_t args, struct substring_desc *subd)
 }
 
 /* implement 'string->list' */
-static int op_string_to_list(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_to_list(tr7_scheme_t tsc)
 {
    wint_t car;
    tr7_t *l, r, x;
@@ -9777,7 +9777,7 @@ bound_error:
 }
 
 /* implement 'substring' and 'string-copy' */
-static int op_string_copy(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_copy(tr7_scheme_t tsc)
 {
    tr7_t res;
    struct substring_desc subd;
@@ -9788,7 +9788,7 @@ static int op_string_copy(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'string-copy!' */
-static int op_string_copy_to(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_copy_to(tr7_scheme_t tsc)
 {
    tr7_t args, to;
    char *str, *cpy;
@@ -9848,7 +9848,7 @@ bound_error:
 }
 
 /* implement 'string-fill!' */
-static int op_string_fill(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_fill(tr7_scheme_t tsc)
 {
    char buf[UTF8BUFFSIZE];
    wint_t car;
@@ -9915,67 +9915,67 @@ static int do_char_cmp_ci(tr7_scheme_t tsc, int cmpmsk)
 }
 
 /* implement 'char-ci=?' */
-static int op_char_eq_ci(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_eq_ci(tr7_scheme_t tsc)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_EQUAL);
 }
 
 /* implement 'char-ci<?' */
-static int op_char_lt_ci(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_lt_ci(tr7_scheme_t tsc)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_LESSER);
 }
 
 /* implement 'char-ci>?' */
-static int op_char_gt_ci(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_gt_ci(tr7_scheme_t tsc)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_GREATER);
 }
 
 /* implement 'char-ci<=?' */
-static int op_char_le_ci(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_le_ci(tr7_scheme_t tsc)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char-ci>=?' */
-static int op_char_ge_ci(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_ge_ci(tr7_scheme_t tsc)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char-alphabetic?' */
-static int op_char_is_alpha(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_is_alpha(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, Cisalpha((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-numeric?' */
-static int op_char_is_num(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_is_num(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, Cisdigit((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-whitespace?' */
-static int op_char_is_space(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_is_space(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, Cisspace((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-upper-case?' */
-static int op_char_is_upper(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_is_upper(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, Cisupper((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-lower-case?' */
-static int op_char_is_lower(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_is_lower(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, Cislower((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-upcase' */
-static int op_char_upcase(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_upcase(tr7_scheme_t tsc)
 {
    int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
    c = towupper(c);
@@ -9983,7 +9983,7 @@ static int op_char_upcase(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'char-downcase' and 'char-foldcase' */
-static int op_char_downcase(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_downcase(tr7_scheme_t tsc)
 {
    int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
    c = towlower(c);
@@ -9991,7 +9991,7 @@ static int op_char_downcase(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'digit-value' */
-static int op_char_digit_value(tr7_scheme_t tsc, enum operation_code op)
+static int op_char_digit_value(tr7_scheme_t tsc)
 {
    int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
    if (!Cisdigit(c))
@@ -10005,31 +10005,31 @@ static int do_string_compare_ci(tr7_scheme_t tsc, int cmp)
 }
 
 /* implement 'string-ci=?' */
-static int op_string_eq_ci(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_eq_ci(tr7_scheme_t tsc)
 {
    return do_string_compare_ci(tsc, TR7_CMP_EQUAL);
 }
 
 /* implement 'string-ci<?' */
-static int op_string_lt_ci(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_lt_ci(tr7_scheme_t tsc)
 {
    return do_string_compare_ci(tsc, TR7_CMP_LESSER);
 }
 
 /* implement 'string-ci>?' */
-static int op_string_gt_ci(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_gt_ci(tr7_scheme_t tsc)
 {
    return do_string_compare_ci(tsc, TR7_CMP_GREATER);
 }
 
 /* implement 'string-ci<=?' */
-static int op_string_le_ci(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_le_ci(tr7_scheme_t tsc)
 {
    return do_string_compare_ci(tsc, TR7_CMP_LESSER |TR7_CMP_EQUAL);
 }
 
 /* implement 'string-ci>=?' */
-static int op_string_ge_ci(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_ge_ci(tr7_scheme_t tsc)
 {
    return do_string_compare_ci(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
@@ -10057,13 +10057,13 @@ static int do_change_case(tr7_scheme_t tsc, wint_t (*cvtfun)(wint_t))
 }
 
 /* implement 'string-upcase' */
-static int op_string_upcase(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_upcase(tr7_scheme_t tsc)
 {
    return do_change_case(tsc, towupper);
 }
 
 /* implement 'string-downcase' and 'string-foldcase' */
-static int op_string_downcase(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_downcase(tr7_scheme_t tsc)
 {
    return do_change_case(tsc, towlower);
 }
@@ -10074,7 +10074,7 @@ static int op_string_downcase(tr7_scheme_t tsc, enum operation_code op)
 *
 * implement 'vector?'
 */
-static int op_is_vector(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_vector(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
 }
@@ -10108,21 +10108,21 @@ static int do_list_to_vector(tr7_scheme_t tsc, tr7_t list)
 /*
 * implement 'vector'
 */
-static int op_vector(tr7_scheme_t tsc, enum operation_code op)
+static int op_vector(tr7_scheme_t tsc)
 {
    return do_list_to_vector(tsc, tsc->args);
 }
 /*
 * implement 'list->vector'
 */
-static int op_list_to_vector(tr7_scheme_t tsc, enum operation_code op)
+static int op_list_to_vector(tr7_scheme_t tsc)
 {
    return do_list_to_vector(tsc, TR7_CAR(tsc->args));
 }
 /*
 * implement 'make-vector'
 */
-static int op_make_vector(tr7_scheme_t tsc, enum operation_code op)
+static int op_make_vector(tr7_scheme_t tsc)
 {
    tr7_t item, vec, args = tsc->args;
    tr7_uint_t len = (tr7_uint_t)ivalue(TR7_CAR(args));
@@ -10134,14 +10134,14 @@ static int op_make_vector(tr7_scheme_t tsc, enum operation_code op)
 /*
 * implement 'vector-length'
 */
-static int op_vector_length(tr7_scheme_t tsc, enum operation_code op)
+static int op_vector_length(tr7_scheme_t tsc)
 {
    return s_return_integer(tsc, TR7_LENGTH_VECTOR(TR7_CAR(tsc->args)));
 }
 /*
 * implement 'vector-ref'
 */
-static int op_vector_ref(tr7_scheme_t tsc, enum operation_code op)
+static int op_vector_ref(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t vec = TR7_CAR(args);
@@ -10152,7 +10152,7 @@ static int op_vector_ref(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'vector-set!' */
-static int op_vector_set(tr7_scheme_t tsc, enum operation_code op)
+static int op_vector_set(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t vec = TR7_CAR(args);
@@ -10202,7 +10202,7 @@ static int get_subvector_desc(tr7_t args, struct subvector_desc *subd)
 
 
 /* implement 'vector->list' */
-static int op_vector_to_list(tr7_scheme_t tsc, enum operation_code op)
+static int op_vector_to_list(tr7_scheme_t tsc)
 {
    tr7_t l = TR7_NIL;
    struct subvector_desc subd;
@@ -10216,7 +10216,7 @@ static int op_vector_to_list(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'vector->string' */
-static int op_vector_to_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_vector_to_string(tr7_scheme_t tsc)
 {
    struct subvector_desc subd;
    tr7_t res, car;
@@ -10246,7 +10246,7 @@ static int op_vector_to_string(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'vector-copy' */
-static int op_vector_copy(tr7_scheme_t tsc, enum operation_code op)
+static int op_vector_copy(tr7_scheme_t tsc)
 {
    struct subvector_desc subd;
    tr7_t res;
@@ -10259,7 +10259,7 @@ static int op_vector_copy(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'vector-copy!' */
-static int op_vector_copy_to(tr7_scheme_t tsc, enum operation_code op)
+static int op_vector_copy_to(tr7_scheme_t tsc)
 {
    struct subvector_desc subd;
    tr7_vector_t vecto;
@@ -10285,7 +10285,7 @@ static int op_vector_copy_to(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'vector-fill!' */
-static int op_vector_fill(tr7_scheme_t tsc, enum operation_code op)
+static int op_vector_fill(tr7_scheme_t tsc)
 {
    struct subvector_desc subd;
    tr7_t args, vec, fill;
@@ -10304,7 +10304,7 @@ static int op_vector_fill(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'vector-append' */
-static int op_vector_append(tr7_scheme_t tsc, enum operation_code op)
+static int op_vector_append(tr7_scheme_t tsc)
 {
    tr7_t *to, *from;
    tr7_t args, res;
@@ -10332,7 +10332,7 @@ static int op_vector_append(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'string->vector' */
-static int op_string_to_vector(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_to_vector(tr7_scheme_t tsc)
 {
    wint_t car;
    struct substring_desc subd;
@@ -10360,13 +10360,13 @@ static int op_string_to_vector(tr7_scheme_t tsc, enum operation_code op)
 * ---------------------
 */
 /* implement 'bytevector?' */
-static int op_is_bytevector(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_bytevector(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_BYTEVECTOR(TR7_CAR(tsc->args)));
 }
 
 /* implement 'bytevector-length' */
-static int op_bytevector_length(tr7_scheme_t tsc, enum operation_code op)
+static int op_bytevector_length(tr7_scheme_t tsc)
 {
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(TR7_CAR(tsc->args));
    tr7_uint_t length = TR7_BUFFER_LENGTH(bv);
@@ -10375,7 +10375,7 @@ static int op_bytevector_length(tr7_scheme_t tsc, enum operation_code op)
 /*
 * implement 'make-bytevector'
 */
-static int op_make_bytevector(tr7_scheme_t tsc, enum operation_code op)
+static int op_make_bytevector(tr7_scheme_t tsc)
 {
    int i;
    tr7_t vec, args = tsc->args;
@@ -10413,7 +10413,7 @@ static tr7_t list_to_bytevector(tr7_scheme_t tsc, tr7_t list)
 /*
 * implement 'bytevector'
 */
-static int op_bytevector(tr7_scheme_t tsc, enum operation_code op)
+static int op_bytevector(tr7_scheme_t tsc)
 {
    tr7_t bv = list_to_bytevector(tsc, tsc->args);
    if (!TR7_IS_NIL(bv))
@@ -10425,7 +10425,7 @@ static int op_bytevector(tr7_scheme_t tsc, enum operation_code op)
 /*
 * implement 'bytevector-u8-ref'
 */
-static int op_bytevector_u8_ref(tr7_scheme_t tsc, enum operation_code op)
+static int op_bytevector_u8_ref(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(TR7_CAR(args));
@@ -10436,7 +10436,7 @@ static int op_bytevector_u8_ref(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'bytevector-u8-set!' */
-static int op_bytevector_u8_set(tr7_scheme_t tsc, enum operation_code op)
+static int op_bytevector_u8_set(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t vec = TR7_CAR(args);
@@ -10486,7 +10486,7 @@ static int get_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd)
 }
 
 /* implement 'bytevector-copy' */
-static int op_bytevector_copy(tr7_scheme_t tsc, enum operation_code op)
+static int op_bytevector_copy(tr7_scheme_t tsc)
 {
    struct subbytevector_desc subd;
    tr7_t res;
@@ -10499,7 +10499,7 @@ static int op_bytevector_copy(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'bytevector-copy!' */
-static int op_bytevector_copy_to(tr7_scheme_t tsc, enum operation_code op)
+static int op_bytevector_copy_to(tr7_scheme_t tsc)
 {
    struct subbytevector_desc subd;
    tr7_buffer_t vecto;
@@ -10525,7 +10525,7 @@ static int op_bytevector_copy_to(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'bytevector-fill!' */
-static int op_bytevector_fill(tr7_scheme_t tsc, enum operation_code op)
+static int op_bytevector_fill(tr7_scheme_t tsc)
 {
    struct subbytevector_desc subd;
    tr7_t args, vec;
@@ -10544,7 +10544,7 @@ static int op_bytevector_fill(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'bytevector-append' */
-static int op_bytevector_append(tr7_scheme_t tsc, enum operation_code op)
+static int op_bytevector_append(tr7_scheme_t tsc)
 {
    tr7_buffer_t vec, from;
    tr7_t args, res;
@@ -10573,7 +10573,7 @@ static int op_bytevector_append(tr7_scheme_t tsc, enum operation_code op)
 
 
 /* implement 'utf8->string' */
-static int op_utf8_to_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_utf8_to_string(tr7_scheme_t tsc)
 {
    struct subbytevector_desc subd;
    tr7_t res;
@@ -10589,7 +10589,7 @@ static int op_utf8_to_string(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'string->utf8' */
-static int op_string_to_utf8(tr7_scheme_t tsc, enum operation_code op)
+static int op_string_to_utf8(tr7_scheme_t tsc)
 {
    tr7_t res;
    struct substring_desc subd;
@@ -10605,38 +10605,38 @@ static int op_string_to_utf8(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'procedure?' */
-static int op_procedure_p(tr7_scheme_t tsc, enum operation_code op)
+static int op_procedure_p(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_proc(TR7_CAR(tsc->args)));
 }
 
 /* implement 'apply' */
-static int op_apply(tr7_scheme_t tsc, enum operation_code op)
+static int op_apply(tr7_scheme_t tsc)
 {
    return s_exec(tsc, TR7_CAR(tsc->args), list_star(tsc, TR7_CDR(tsc->args)));
 }
 
 /* implement 'call-with-current-continuation' */
-static int op_callcc(tr7_scheme_t tsc, enum operation_code op)
+static int op_callcc(tr7_scheme_t tsc)
 {
    return s_exec_1(tsc, TR7_CAR(tsc->args), mk_continuation(tsc, tsc->dump));
 }
 
 /* implement 'values' */
-static int op_values(tr7_scheme_t tsc, enum operation_code op)
+static int op_values(tr7_scheme_t tsc)
 {
    return s_return_values(tsc, tsc->args);
 }
 
 /* implement 'call-with-values' (main) */
-static int op_callvals(tr7_scheme_t tsc, enum operation_code op)
+static int op_callvals(tr7_scheme_t tsc)
 {
    s_save(tsc, OP_CALLVALS_THEN, TR7_CADR(tsc->args));
    return s_exec_0(tsc, TR7_CAR(tsc->args));
 }
 
 /* implement 'call-with-values' (then) */
-static int op_callvals_then(tr7_scheme_t tsc, enum operation_code op)
+static int op_callvals_then(tr7_scheme_t tsc)
 {
    return s_exec(tsc, tsc->args, tsc->isvalues ? tsc->value : TR7_LIST1(tsc, tsc->value));
 }
@@ -10661,7 +10661,7 @@ static int map_aux(tr7_scheme_t tsc, tr7_t it)
    return s_exec(tsc, it, list);
 }
 
-static int op_map(tr7_scheme_t tsc, enum operation_code op)
+static int op_map(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
@@ -10676,7 +10676,7 @@ static int op_map(tr7_scheme_t tsc, enum operation_code op)
    return map_aux(tsc, ml);
 }
 
-static int op_map_then(tr7_scheme_t tsc, enum operation_code op)
+static int op_map_then(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    TR7_CAR(args) = tr7_cons(tsc, tsc->value, TR7_CAR(args));
@@ -10699,7 +10699,7 @@ static int strmap_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
    return s_exec(tsc, it, list);
 }
 
-static int op_strmap(tr7_scheme_t tsc, enum operation_code op)
+static int op_strmap(tr7_scheme_t tsc)
 {
    tr7_int_t minlen, len;
    tr7_t x, str, ml, args = tsc->args;
@@ -10722,7 +10722,7 @@ static int op_strmap(tr7_scheme_t tsc, enum operation_code op)
    return strmap_aux(tsc, 0, ml);
 }
 
-static int op_strmap_then(tr7_scheme_t tsc, enum operation_code op)
+static int op_strmap_then(tr7_scheme_t tsc)
 {
    tr7_int_t idx;
    tr7_t args = tsc->args;
@@ -10752,7 +10752,7 @@ static int vecmap_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
    return s_exec(tsc, it, list);
 }
 
-static int op_vecmap(tr7_scheme_t tsc, enum operation_code op)
+static int op_vecmap(tr7_scheme_t tsc)
 {
    tr7_int_t minlen, len;
    tr7_t x, vec, args = tsc->args;
@@ -10775,7 +10775,7 @@ static int op_vecmap(tr7_scheme_t tsc, enum operation_code op)
    return vecmap_aux(tsc, 0, ml);
 }
 
-static int op_vecmap_then(tr7_scheme_t tsc, enum operation_code op)
+static int op_vecmap_then(tr7_scheme_t tsc)
 {
    tr7_int_t idx;
    tr7_t args = tsc->args;
@@ -10788,7 +10788,7 @@ static int op_vecmap_then(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'for-each' */
-static int op_foreach_then(tr7_scheme_t tsc, enum operation_code op)
+static int op_foreach_then(tr7_scheme_t tsc)
 {
    tr7_t it = tsc->args;
    tr7_t list = TR7_NIL;
@@ -10803,7 +10803,7 @@ static int op_foreach_then(tr7_scheme_t tsc, enum operation_code op)
    return s_exec(tsc, it, list);
 }
 
-static int op_foreach(tr7_scheme_t tsc, enum operation_code op)
+static int op_foreach(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
@@ -10815,7 +10815,7 @@ static int op_foreach(tr7_scheme_t tsc, enum operation_code op)
       args = TR7_CDR(args);
    } while(TR7_IS_PAIR(args));
    tsc->args = ml;
-   return op_foreach_then(tsc, 0);
+   return op_foreach_then(tsc);
 }
 
 /* implementation of 'string-foreach' */
@@ -10833,7 +10833,7 @@ static int strforeach_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
    return s_exec(tsc, it, list);
 }
 
-static int op_strforeach(tr7_scheme_t tsc, enum operation_code op)
+static int op_strforeach(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
@@ -10848,7 +10848,7 @@ static int op_strforeach(tr7_scheme_t tsc, enum operation_code op)
    return strforeach_aux(tsc, 0, ml);
 }
 
-static int op_strforeach_then(tr7_scheme_t tsc, enum operation_code op)
+static int op_strforeach_then(tr7_scheme_t tsc)
 {
    tr7_int_t idx;
    tr7_t args = tsc->args;
@@ -10872,7 +10872,7 @@ static int vecforeach_aux(tr7_scheme_t tsc, tr7_int_t idx, tr7_t it)
    return s_exec(tsc, it, list);
 }
 
-static int op_vecforeach(tr7_scheme_t tsc, enum operation_code op)
+static int op_vecforeach(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
@@ -10887,7 +10887,7 @@ static int op_vecforeach(tr7_scheme_t tsc, enum operation_code op)
    return vecforeach_aux(tsc, 0, ml);
 }
 
-static int op_vecforeach_then(tr7_scheme_t tsc, enum operation_code op)
+static int op_vecforeach_then(tr7_scheme_t tsc)
 {
    tr7_int_t idx;
    tr7_t args = tsc->args;
@@ -10911,19 +10911,19 @@ static tr7_t do_open_file_arg(tr7_scheme_t tsc, int prop)
 }
 
 /* implementation of 'call-with-port' */
-static int op_call_with_port(tr7_scheme_t tsc, enum operation_code op)
+static int op_call_with_port(tr7_scheme_t tsc)
 {
    return do_call_with_port(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args));
 }
 
 /* implementation of 'call-with-input-file' */
-static int op_call_with_input_file(tr7_scheme_t tsc, enum operation_code op)
+static int op_call_with_input_file(tr7_scheme_t tsc)
 {
    return do_call_with_port(tsc, do_open_file_arg(tsc, port_input), TR7_CADR(tsc->args));
 }
 
 /* implementation of 'call-with-output-file' */
-static int op_call_with_output_file(tr7_scheme_t tsc, enum operation_code op)
+static int op_call_with_output_file(tr7_scheme_t tsc)
 {
    return do_call_with_port(tsc, do_open_file_arg(tsc, port_output), TR7_CADR(tsc->args));
 }
@@ -10939,70 +10939,70 @@ static int do_with_port(tr7_scheme_t tsc, tr7_t port, int idx, tr7_t thunk)
 }
 
 /* implementation of 'with-input-from-file' */
-static int op_with_input_file(tr7_scheme_t tsc, enum operation_code op)
+static int op_with_input_file(tr7_scheme_t tsc)
 {
    return do_with_port(tsc, do_open_file_arg(tsc, port_input), IDX_STDIN, TR7_CADR(tsc->args));
 }
 
 /* implementation of 'with-output-to-file' */
-static int op_with_output_file(tr7_scheme_t tsc, enum operation_code op)
+static int op_with_output_file(tr7_scheme_t tsc)
 {
    return do_with_port(tsc, do_open_file_arg(tsc, port_output), IDX_STDOUT, TR7_CADR(tsc->args));
 }
 
 /* implementation of 'input-port?' */
-static int op_is_input_port(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_input_port(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_input_port(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'output-port?' */
-static int op_is_output_port(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_output_port(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_output_port(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'textual-port?' */
-static int op_is_textual_port(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_textual_port(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_textual_port(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'binary-port?' */
-static int op_is_binary_port(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_binary_port(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_binary_port(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'port?' */
-static int op_is_port(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_port(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_PORT(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'close-port' */
-static int op_close_port(tr7_scheme_t tsc, enum operation_code op)
+static int op_close_port(tr7_scheme_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_input|port_output);
    return s_return_void(tsc);
 }
 
 /* implementation of 'close-input-port' */
-static int op_close_input_port(tr7_scheme_t tsc, enum operation_code op)
+static int op_close_input_port(tr7_scheme_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_input);
    return s_return_void(tsc);
 }
 
 /* implementation of 'close-output-port' */
-static int op_close_output_port(tr7_scheme_t tsc, enum operation_code op)
+static int op_close_output_port(tr7_scheme_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_output);
    return s_return_void(tsc);
 }
 
 /* implementation of 'open-input-string' */
-static int op_open_input_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_open_input_string(tr7_scheme_t tsc)
 {
    tr7_t string = TR7_CAR(tsc->args);
    tr7_t p = port_from_string(tsc, string, TR7_CONTENT_STRING(string), NULL);
@@ -11010,19 +11010,19 @@ static int op_open_input_string(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'open-output-string' */
-static int op_open_output_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_open_output_string(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, port_from_scratch(tsc, port_string));
 }
 
 /* implementation of 'get-output-string' */
-static int op_get_output_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_get_output_string(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, port_get_string(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'open-input-bytevector' */
-static int op_open_input_bytevector(tr7_scheme_t tsc, enum operation_code op)
+static int op_open_input_bytevector(tr7_scheme_t tsc)
 {
    tr7_t bytevector = TR7_CAR(tsc->args);
    tr7_t p = port_from_bytevector(tsc, bytevector);
@@ -11030,13 +11030,13 @@ static int op_open_input_bytevector(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'open-output-bytevector' */
-static int op_open_output_bytevector(tr7_scheme_t tsc, enum operation_code op)
+static int op_open_output_bytevector(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, port_from_scratch(tsc, port_bytevector | port_binary));
 }
 
 /* implementation of 'get-output-bytevector' */
-static int op_get_output_bytevector(tr7_scheme_t tsc, enum operation_code op)
+static int op_get_output_bytevector(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, port_get_bytevector(tsc, TR7_CAR(tsc->args)));
 }
@@ -11051,25 +11051,25 @@ static int do_open_file(tr7_scheme_t tsc, int prop)
 }
 
 /* implementation of 'open-input-file' */
-static int op_open_input_file(tr7_scheme_t tsc, enum operation_code op)
+static int op_open_input_file(tr7_scheme_t tsc)
 {
    return do_open_file(tsc, port_input);
 }
 
 /* implementation of 'open-binary-input-file' */
-static int op_open_binary_input_file(tr7_scheme_t tsc, enum operation_code op)
+static int op_open_binary_input_file(tr7_scheme_t tsc)
 {
    return do_open_file(tsc, port_input | port_binary);
 }
 
 /* implementation of 'open-output-file' */
-static int op_open_output_file(tr7_scheme_t tsc, enum operation_code op)
+static int op_open_output_file(tr7_scheme_t tsc)
 {
    return do_open_file(tsc, port_output);
 }
 
 /* implementation of 'open-binary-output-file' */
-static int op_open_binary_output_file(tr7_scheme_t tsc, enum operation_code op)
+static int op_open_binary_output_file(tr7_scheme_t tsc)
 {
    return do_open_file(tsc, port_output | port_binary);
 }
@@ -11091,7 +11091,7 @@ static port_t *get_optional_outport(tr7_scheme_t tsc, tr7_t args)
 }
 
 /* implementation of 'read-char' */
-static int op_read_char(tr7_scheme_t tsc, enum operation_code op)
+static int op_read_char(tr7_scheme_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    wint_t car = port_read_char(tsc, pt);
@@ -11101,7 +11101,7 @@ static int op_read_char(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'peek-char' */
-static int op_peek_char(tr7_scheme_t tsc, enum operation_code op)
+static int op_peek_char(tr7_scheme_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    wint_t car = port_read_char(tsc, pt);
@@ -11112,7 +11112,7 @@ static int op_peek_char(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'read-line' */
-static int op_read_line(tr7_scheme_t tsc, enum operation_code op)
+static int op_read_line(tr7_scheme_t tsc)
 {
    tr7_t res;
    wint_t car;
@@ -11139,19 +11139,19 @@ static int op_read_line(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'eof-object?' */
-static int op_is_eof_object(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_eof_object(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_EOF(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'eof-object' */
-static int op_eof_object(tr7_scheme_t tsc, enum operation_code op)
+static int op_eof_object(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, TR7_EOF);
 }
 
 /* implementation of 'char-ready?' */
-static int op_is_char_ready(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_char_ready(tr7_scheme_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int ready = port_has_char(tsc, pt);
@@ -11159,7 +11159,7 @@ static int op_is_char_ready(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'read-string' */
-static int op_read_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_read_string(tr7_scheme_t tsc)
 {
    tr7_t res;
    wint_t car;
@@ -11178,7 +11178,7 @@ static int op_read_string(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'read-u8' */
-static int op_read_u8(tr7_scheme_t tsc, enum operation_code op)
+static int op_read_u8(tr7_scheme_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int byte = port_read_byte(tsc, pt);
@@ -11188,7 +11188,7 @@ static int op_read_u8(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'peek-u8' */
-static int op_peek_u8(tr7_scheme_t tsc, enum operation_code op)
+static int op_peek_u8(tr7_scheme_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int byte = port_read_byte(tsc, pt);
@@ -11199,7 +11199,7 @@ static int op_peek_u8(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'u8-ready?' */
-static int op_is_u8_ready(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_u8_ready(tr7_scheme_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int ready = port_has_byte(tsc, pt);
@@ -11207,7 +11207,7 @@ static int op_is_u8_ready(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'read-bytevector' */
-static int op_read_bytevector(tr7_scheme_t tsc, enum operation_code op)
+static int op_read_bytevector(tr7_scheme_t tsc)
 {
    tr7_t res;
    char *content;
@@ -11226,7 +11226,7 @@ static int op_read_bytevector(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'read-bytevector!' */
-static int op_read_bytevector_to(tr7_scheme_t tsc, enum operation_code op)
+static int op_read_bytevector_to(tr7_scheme_t tsc)
 {
    port_t *pt;
    struct subbytevector_desc subd;
@@ -11257,31 +11257,31 @@ static int do_write(tr7_scheme_t tsc, int pflags)
 }
 
 /* implementation of 'write' */
-static int op_write(tr7_scheme_t tsc, enum operation_code op)
+static int op_write(tr7_scheme_t tsc)
 {
    return do_write(tsc, PRTFLG_LOOPS | PRTFLG_ESCAPE);
 }
 
 /* implementation of 'write-simple' */
-static int op_write_simple(tr7_scheme_t tsc, enum operation_code op)
+static int op_write_simple(tr7_scheme_t tsc)
 {
    return do_write(tsc, PRTFLG_ESCAPE);
 }
 
 /* implementation of 'write-shared' */
-static int op_write_shared(tr7_scheme_t tsc, enum operation_code op)
+static int op_write_shared(tr7_scheme_t tsc)
 {
    return do_write(tsc, PRTFLG_SHAREDS | PRTFLG_ESCAPE);
 }
 
 /* implementation of 'display' */
-static int op_display(tr7_scheme_t tsc, enum operation_code op)
+static int op_display(tr7_scheme_t tsc)
 {
    return do_write(tsc, PRTFLG_LOOPS);
 }
 
 /* implementation of 'write-char' */
-static int op_write_char(tr7_scheme_t tsc, enum operation_code op)
+static int op_write_char(tr7_scheme_t tsc)
 {
    wint_t car = TR7_TO_CHAR(TR7_CAR(tsc->args));
    port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
@@ -11290,7 +11290,7 @@ static int op_write_char(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'newline' */
-static int op_write_newline(tr7_scheme_t tsc, enum operation_code op)
+static int op_write_newline(tr7_scheme_t tsc)
 {
    port_t *pt = get_optional_outport(tsc, tsc->args);
    port_write_char(tsc, pt, '\n');
@@ -11298,7 +11298,7 @@ static int op_write_newline(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'write-string' */
-static int op_write_string(tr7_scheme_t tsc, enum operation_code op)
+static int op_write_string(tr7_scheme_t tsc)
 {
    struct substring_desc subd;
    tr7_t args = tsc->args;
@@ -11315,7 +11315,7 @@ static int op_write_string(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'write-u8' */
-static int op_write_u8(tr7_scheme_t tsc, enum operation_code op)
+static int op_write_u8(tr7_scheme_t tsc)
 {
    char byte = (char)TR7_TO_INT(TR7_CAR(tsc->args));
    port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
@@ -11324,7 +11324,7 @@ static int op_write_u8(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'write-bytevector' */
-static int op_write_bytevector(tr7_scheme_t tsc, enum operation_code op)
+static int op_write_bytevector(tr7_scheme_t tsc)
 {
    struct subbytevector_desc subd;
    tr7_t args = tsc->args;
@@ -11341,7 +11341,7 @@ static int op_write_bytevector(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'flush-output-port' */
-static int op_flush_output_port(tr7_scheme_t tsc, enum operation_code op)
+static int op_flush_output_port(tr7_scheme_t tsc)
 {
    port_t *pt = get_optional_outport(tsc, tsc->args);
    port_flush(tsc, pt);
@@ -11386,7 +11386,7 @@ tr7_t tr7_command_line(tr7_scheme_t tsc)
 }
 
 /* implementation of 'command-line' */
-static int op_command_line(tr7_scheme_t tsc, enum operation_code op)
+static int op_command_line(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tr7_command_line(tsc));
 }
@@ -11414,19 +11414,19 @@ static int do_exit(tr7_scheme_t tsc, int urge)
 }
 
 /* implementation of 'exit' */
-static int op_exit(tr7_scheme_t tsc, enum operation_code op)
+static int op_exit(tr7_scheme_t tsc)
 {
    return do_exit(tsc, 0);
 }
 
 /* implementation of 'emergency-exit' */
-static int op_emergency_exit(tr7_scheme_t tsc, enum operation_code op)
+static int op_emergency_exit(tr7_scheme_t tsc)
 {
    return do_exit(tsc, 1);
 }
 
 /* implementation of 'get-environment-variable' */
-static int op_get_env_var(tr7_scheme_t tsc, enum operation_code op)
+static int op_get_env_var(tr7_scheme_t tsc)
 {
    /* TODO: avoid copy and make immutable */
    char *str = getenv(TR7_CONTENT_STRING(TR7_CAR(tsc->args)));
@@ -11435,7 +11435,7 @@ static int op_get_env_var(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implementation of 'get-environment-variables' */
-static int op_get_env_vars(tr7_scheme_t tsc, enum operation_code op)
+static int op_get_env_vars(tr7_scheme_t tsc)
 {
    /* TODO: avoid copy and make immutable */
    tr7_t tn, tv, res = TR7_NIL;
@@ -11464,13 +11464,13 @@ static int op_get_env_vars(tr7_scheme_t tsc, enum operation_code op)
 #if USE_SCHEME_TIME
 
 /* implement 'current-second' */
-static int op_current_second(tr7_scheme_t tsc, enum operation_code op)
+static int op_current_second(tr7_scheme_t tsc)
 {
    return s_return_double(tsc, (double)time(NULL));
 }
 
 /* implement 'current-jiffy' */
-static int op_current_jiffy(tr7_scheme_t tsc, enum operation_code op)
+static int op_current_jiffy(tr7_scheme_t tsc)
 {
    static time_t base = 0;
    time_t t = time(NULL);
@@ -11480,14 +11480,14 @@ static int op_current_jiffy(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'jiffies-per-second' */
-static int op_jiffies_per_second(tr7_scheme_t tsc, enum operation_code op)
+static int op_jiffies_per_second(tr7_scheme_t tsc)
 {
    return s_return_integer(tsc, 1);
 }
 #endif
 
 /* implement 'load' */
-static int op_load(tr7_scheme_t tsc, enum operation_code op)
+static int op_load(tr7_scheme_t tsc)
 {
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
@@ -11500,14 +11500,14 @@ static int op_load(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'file-exists?' */
-static int op_file_exists(tr7_scheme_t tsc, enum operation_code op)
+static int op_file_exists(tr7_scheme_t tsc)
 {
    const char *filename = TR7_CONTENT_STRING(TR7_CAR(tsc->args));
    return s_return_boolean(tsc, access(filename, F_OK) == 0);
 }
 
 /* implement 'delete-file' */
-static int op_delete_file(tr7_scheme_t tsc, enum operation_code op)
+static int op_delete_file(tr7_scheme_t tsc)
 {
    const char *filename = TR7_CONTENT_STRING(TR7_CAR(tsc->args));
    if (unlink(filename) < 0) /* TODO: file-error */
@@ -11517,8 +11517,8 @@ static int op_delete_file(tr7_scheme_t tsc, enum operation_code op)
 
 /*================= load  library ====================*/
 
-/* implement 'include' and 'include-ci' */
-static int op_include(tr7_scheme_t tsc, enum operation_code op)
+/* helper to implement 'include' and 'include-ci' */
+static int do_include(tr7_scheme_t tsc, unsigned ci_loadflag, enum operation_code op)
 {
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
@@ -11528,7 +11528,7 @@ static int op_include(tr7_scheme_t tsc, enum operation_code op)
       log_str(tsc, base);
       log_str(tsc, "\n");
    }
-   if (!load_enter_search_include(tsc, base, op == OP_INCLUDE_CI ? LOADF_FOLDCASE : 0))
+   if (!load_enter_search_include(tsc, base, ci_loadflag))
       return Error_1(tsc, "unable to open", y);
    x = TR7_CDR(x);
    if (!TR7_IS_NIL(x))
@@ -11536,14 +11536,26 @@ static int op_include(tr7_scheme_t tsc, enum operation_code op)
    return s_goto(tsc, OP_T0LVL);
 }
 
+/* implement 'include' */
+static int op_include(tr7_scheme_t tsc)
+{
+   return do_include(tsc, 0, OP_INCLUDE);
+}
+
+/* implement 'include-ci' */
+static int op_include_ci(tr7_scheme_t tsc)
+{
+   return do_include(tsc, LOADF_FOLDCASE, OP_INCLUDE_CI);
+}
+
 /* push a boolean status of importing the library */
-static int op_import_check(tr7_scheme_t tsc, enum operation_code op)
+static int op_import_check(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_asse_pair(tsc->args, tsc->libraries) != 0);
 }
 
 /* push the environment of the library of name libname */
-static int op_import_get(tr7_scheme_t tsc, enum operation_code op)
+static int op_import_get(tr7_scheme_t tsc)
 {
    tr7_t libname = tsc->args;
    tr7_pair_t pair = tr7_asse_pair(libname, tsc->libraries);
@@ -11605,7 +11617,7 @@ static int check_import_args(tr7_scheme_t tsc, tr7_t envir, tr7_t list, int rena
 }
 
 /* apply import-only */
-static int op_import_only(tr7_scheme_t tsc, enum operation_code op)
+static int op_import_only(tr7_scheme_t tsc)
 {
    tr7_t sym, value;
    tr7_t env_out = mk_environment(tsc, TR7_NIL, 1);
@@ -11636,7 +11648,7 @@ static int import_except_cb(void *closure, tr7_t sym, tr7_t val)
       environment_set(s->tsc, sym, val, s->envir, 1);
    return 0;
 }
-static int op_import_except(tr7_scheme_t tsc, enum operation_code op)
+static int op_import_except(tr7_scheme_t tsc)
 {
    struct import_except_s s;
    int sts = check_import_args(tsc, tsc->value, tsc->args, 0);
@@ -11670,7 +11682,7 @@ static int import_prefix_cb(void *closure, tr7_t sym, tr7_t val)
    environment_set(s->tsc, nsym, val, s->envir, 1);
    return 0;
 }
-static int op_import_prefix(tr7_scheme_t tsc, enum operation_code op)
+static int op_import_prefix(tr7_scheme_t tsc)
 {
    struct import_prefix_s s;
    const char *prestr;
@@ -11709,7 +11721,7 @@ static int import_rename_cb(void *closure, tr7_t sym, tr7_t val)
    environment_set(s->tsc, name, val, s->envir, 1);
    return 0;
 }
-static int op_import_rename(tr7_scheme_t tsc, enum operation_code op)
+static int op_import_rename(tr7_scheme_t tsc)
 {
    struct import_rename_s s;
    int sts = check_import_args(tsc, tsc->value, tsc->args, 1);
@@ -11735,7 +11747,7 @@ static int import_add_cb(void *closure, tr7_t sym, tr7_t val)
    environment_set(s->tsc, sym, val, s->envir, 1);
    return 0;
 }
-static int op_import_add(tr7_scheme_t tsc, enum operation_code op)
+static int op_import_add(tr7_scheme_t tsc)
 {
    struct import_add_s s;
 
@@ -11776,7 +11788,7 @@ static int import_importset(tr7_scheme_t tsc, tr7_t set)
 }
 
 /* implement 'import' */
-static int op_import(tr7_scheme_t tsc, enum operation_code op)
+static int op_import(tr7_scheme_t tsc)
 {
    tr7_t x, set;
 
@@ -11794,7 +11806,7 @@ static int op_import(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'features' */
-static int op_features(tr7_scheme_t tsc, enum operation_code op)
+static int op_features(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tsc->features);
 }
@@ -11863,19 +11875,19 @@ static int eval_cond_expand_cond(tr7_scheme_t tsc, tr7_t cond)
    return invalid_cond_expand_cond(tsc, cond);
 }
 
-static int op_cond_expand_not(tr7_scheme_t tsc, enum operation_code op)
+static int op_cond_expand_not(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, !!TR7_IS_FALSE(tsc->value));
 }
 
-static int op_cond_expand_and(tr7_scheme_t tsc, enum operation_code op)
+static int op_cond_expand_and(tr7_scheme_t tsc)
 {
    if (TR7_IS_FALSE(tsc->value))
       return s_return(tsc);
    return eval_cond_expand_args(tsc, tsc->args, OP_COND_EXPAND_AND);
 }
 
-static int op_cond_expand_or(tr7_scheme_t tsc, enum operation_code op)
+static int op_cond_expand_or(tr7_scheme_t tsc)
 {
    if (!TR7_IS_FALSE(tsc->value))
       return s_return(tsc);
@@ -11908,13 +11920,13 @@ static int cond_expand_do(tr7_scheme_t tsc, tr7_t next, enum operation_code op)
 }
 
 /* implement 'cond-expand' */
-static int op_cond_expand(tr7_scheme_t tsc, enum operation_code op)
+static int op_cond_expand(tr7_scheme_t tsc)
 {
    return cond_expand_do(tsc, tsc->args, OP_COND_EXPAND_THEN);
 }
 
 /* implement 'cond-expand' after evaluation of cond */
-static int op_cond_expand_then(tr7_scheme_t tsc, enum operation_code op)
+static int op_cond_expand_then(tr7_scheme_t tsc)
 {
    tr7_t x = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
@@ -11923,7 +11935,7 @@ static int op_cond_expand_then(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* helper for define library exports */
-static int op_define_library_export(tr7_scheme_t tsc, enum operation_code op)
+static int op_define_library_export(tr7_scheme_t tsc)
 {
    tr7_t y, libdsc, argdcl, exports[3], value;
    int sts;
@@ -11951,7 +11963,7 @@ static int op_define_library_export(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'cond-expand' after evaluation of cond */
-static int op_define_library_cond(tr7_scheme_t tsc, enum operation_code op)
+static int op_define_library_cond(tr7_scheme_t tsc)
 {
    tr7_t x = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
@@ -11961,7 +11973,7 @@ static int op_define_library_cond(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* helper for define library */
-static int op_define_library_inner(tr7_scheme_t tsc, enum operation_code op)
+static int op_define_library_inner(tr7_scheme_t tsc)
 {
    tr7_t cont, decl, symbol, libdsc, aux, argdcl;
 
@@ -12000,13 +12012,13 @@ static int op_define_library_inner(tr7_scheme_t tsc, enum operation_code op)
       else if (TR7EQ(symbol, SYMBOL(INCLUDE))) {
          s_save(tsc, OP_DEFLIB_INNER, aux);
          tsc->args = argdcl;
-         return op_include(tsc, OP_INCLUDE);
+         return op_include(tsc);
       }
       /* include-ci */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE_CI))) {
          s_save(tsc, OP_DEFLIB_INNER, aux);
          tsc->args = argdcl;
-         return op_include(tsc, OP_INCLUDE_CI);
+         return op_include_ci(tsc);
       }
       /* include-library-declaration */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE_LIDCL)))
@@ -12020,7 +12032,7 @@ static int op_define_library_inner(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'define-library' */
-static int op_define_library(tr7_scheme_t tsc, enum operation_code op)
+static int op_define_library(tr7_scheme_t tsc)
 {
    tr7_t x, name, libdsc;
 
@@ -12036,11 +12048,11 @@ static int op_define_library(tr7_scheme_t tsc, enum operation_code op)
    libdsc = tr7_cons(tsc, name, mk_environment(tsc, TR7_NIL, 1));
    tsc->libraries = tr7_cons(tsc, libdsc, tsc->libraries);
    tsc->args = tr7_cons(tsc, libdsc, TR7_CDR(x));
-   return op_define_library_inner(tsc, OP_DEFLIB_INNER);
+   return op_define_library_inner(tsc);
 }
 
 /* implement 'eval' */
-static int op_eval(tr7_scheme_t tsc, enum operation_code op)
+static int op_eval(tr7_scheme_t tsc)
 {
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       tsc->envir = TR7_CADR(tsc->args);
@@ -12048,13 +12060,13 @@ static int op_eval(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement 'interaction-environment' */
-static int op_interaction_environment(tr7_scheme_t tsc, enum operation_code op)
+static int op_interaction_environment(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tsc->global_env);
 }
 
 /* implement 'environment' */
-static int op_environment(tr7_scheme_t tsc, enum operation_code op)
+static int op_environment(tr7_scheme_t tsc)
 {
    s_save(tsc, OP_CURR_ENV, TR7_NIL);
    tsc->envir = mk_environment(tsc, TR7_NIL, 1);
@@ -12062,40 +12074,40 @@ static int op_environment(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* operation 'environment?' */
-static int op_is_environment(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_environment(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
 }
 
 /* operation 'defined?' */
-static int op_is_defined(tr7_scheme_t tsc, enum operation_code op)
+static int op_is_defined(tr7_scheme_t tsc)
 {
    tr7_t x, env = TR7_IS_NIL(TR7_CDR(tsc->args)) ? tsc->envir : TR7_CADR(tsc->args);
    return s_return_boolean(tsc, environment_get(env, TR7_CAR(tsc->args), &x));
 }
 
 /* operation 'new-segment' */
-static int op_new_segment(tr7_scheme_t tsc, enum operation_code op)
+static int op_new_segment(tr7_scheme_t tsc)
 {
    memseg_multi_alloc(tsc, (int) ivalue(TR7_CAR(tsc->args)));
    return s_return_true(tsc);
 }
 
 /* operation 'oblist' */
-static int op_oblist(tr7_scheme_t tsc, enum operation_code op)
+static int op_oblist(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, oblist_all_symbols(tsc));
 }
 
 /* operation 'current-environment' */
-static int op_current_environment(tr7_scheme_t tsc, enum operation_code op)
+static int op_current_environment(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tsc->envir);
 }
 
 #if USE_DL
 /* operation 'load-extension' */
-static int op_load_extension(tr7_scheme_t tsc, enum operation_code op)
+static int op_load_extension(tr7_scheme_t tsc)
 {
    if (!dl_load_ext(tsc, TR7_CONTENT_STRING(TR7_CAR(tsc->args))))
       return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
@@ -12377,7 +12389,7 @@ static int do_read_with_datum(tr7_scheme_t tsc, port_t *pt)
    return sts;
 }
 
-static int op_sharp(tr7_scheme_t tsc, enum operation_code op)
+static int op_sharp(tr7_scheme_t tsc)
 {
 #if WITH_SHARP_HOOK
    tr7_t x;
@@ -12392,7 +12404,7 @@ static int op_sharp(tr7_scheme_t tsc, enum operation_code op)
 }
 
 #if USE_SCHEME_READ
-static int op_read(tr7_scheme_t tsc, enum operation_code op)
+static int op_read(tr7_scheme_t tsc)
 {
    if (tsc->loadflags >= LOADF_NESTING) {
       int n = tsc->loadflags / LOADF_NESTING;
@@ -12408,7 +12420,7 @@ static int op_read(tr7_scheme_t tsc, enum operation_code op)
 #endif
 
 /* implement internal read */
-static int op_read_internal(tr7_scheme_t tsc, enum operation_code op)
+static int op_read_internal(tr7_scheme_t tsc)
 {
    int sts;
    port_t *pt;
@@ -12421,7 +12433,7 @@ static int op_read_internal(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement repl, part read */
-static int op_repl_read(tr7_scheme_t tsc, enum operation_code op)
+static int op_repl_read(tr7_scheme_t tsc)
 {
 
    /* If interactive, be nice to user. */
@@ -12444,7 +12456,7 @@ static int op_repl_read(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement repl, part eval */
-static int op_repl_eval(tr7_scheme_t tsc, enum operation_code op)
+static int op_repl_eval(tr7_scheme_t tsc)
 {
    tr7_t x;
 
@@ -12464,7 +12476,7 @@ static int op_repl_eval(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement repl, part print */
-static int op_repl_print(tr7_scheme_t tsc, enum operation_code op)
+static int op_repl_print(tr7_scheme_t tsc)
 {
 
    /* OP_VALUEPRINT is always pushed, because when changing from
@@ -12482,7 +12494,7 @@ static int op_repl_print(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* implement repl, part guard */
-static int op_repl_guard(tr7_scheme_t tsc, enum operation_code op)
+static int op_repl_guard(tr7_scheme_t tsc)
 {
    tr7_t x;
 
@@ -12512,7 +12524,7 @@ static int op_repl_guard(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* operation 'tr7-tracing' */
-static int op_tracing(tr7_scheme_t tsc, enum operation_code op)
+static int op_tracing(tr7_scheme_t tsc)
 {
 #if USE_TRACING
    tr7_t x = mk_integer(tsc, tsc->tracing);
@@ -12524,7 +12536,7 @@ static int op_tracing(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* operation 'tr7-gc' */
-static int op_gc(tr7_scheme_t tsc, enum operation_code op)
+static int op_gc(tr7_scheme_t tsc)
 {
    int was = tsc->gc_verbose;
    if (TR7_IS_PAIR(tsc->args))
@@ -12535,7 +12547,7 @@ static int op_gc(tr7_scheme_t tsc, enum operation_code op)
 }
 
 /* operation 'tr7-gc-verbose' */
-static int op_gc_verbose(tr7_scheme_t tsc, enum operation_code op)
+static int op_gc_verbose(tr7_scheme_t tsc)
 {
    int was = tsc->gc_verbose;
    if (TR7_IS_PAIR(tsc->args))
@@ -12557,19 +12569,19 @@ static int do_show(tr7_scheme_t tsc, tr7_uint_t flag)
 }
 
 /* operation 'tr7-show-prompt */
-static int op_show_prompt(tr7_scheme_t tsc, enum operation_code op)
+static int op_show_prompt(tr7_scheme_t tsc)
 {
    return do_show(tsc, LOADF_SHOW_PROMPT);
 }
 
 /* operation 'tr7-show-reckon */
-static int op_show_reckon(tr7_scheme_t tsc, enum operation_code op)
+static int op_show_reckon(tr7_scheme_t tsc)
 {
    return do_show(tsc, LOADF_SHOW_RECKON);
 }
 
 /* operation 'tr7-show-result */
-static int op_show_result(tr7_scheme_t tsc, enum operation_code op)
+static int op_show_result(tr7_scheme_t tsc)
 {
    return do_show(tsc, LOADF_SHOW_RESULT);
 }
@@ -12585,7 +12597,7 @@ static int env2list_cb(void *closure, tr7_t sym, tr7_t val)
    s->list = tr7_cons(s->tsc, sym, s->list);
    return 0;
 }
-static int op_environment_list(tr7_scheme_t tsc, enum operation_code op)
+static int op_environment_list(tr7_scheme_t tsc)
 {
    struct env2list_s s;
    s.tsc = tsc;
@@ -12673,10 +12685,10 @@ static const char *tstarg(char targ, tr7_t arg)
 #endif
 /*****************************************************************************/
 
-typedef int (*dispatch_func)(tr7_scheme_t , enum operation_code);
+typedef int (*tr7_dispatch_func_t)(tr7_scheme_t);
 
 typedef struct {
-   dispatch_func func;
+   tr7_dispatch_func_t func;
    unsigned check:1;
    unsigned named:1;
    unsigned syntax:1;
@@ -12820,7 +12832,7 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum operation_code op)
          }
       }
       ok_to_freely_gc(tsc);
-      r = pcd->func(tsc, (enum operation_code) tsc->op);
+      r = pcd->func(tsc);
       if (tsc->no_memory) {
          fprintf(stderr, "No memory!\n");
          break;
@@ -13199,7 +13211,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _SYNTAX_(op_set, "set!", 0, 0, 0, SET)
    ___OPER_(op_set_next, 0, 0, 0, 0, SET_NEXT)
    _PROC___(op_include, "include", 1, INF_ARG, TR7ARG_STRING, INCLUDE)
-   _PROC___(op_include, "include-ci", 1, INF_ARG, TR7ARG_STRING, INCLUDE_CI)
+   _PROC___(op_include_ci, "include-ci", 1, INF_ARG, TR7ARG_STRING, INCLUDE_CI)
 
 /*================= derived (4.2) ====================*/
 
