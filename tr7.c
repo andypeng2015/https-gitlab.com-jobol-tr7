@@ -322,6 +322,16 @@ enum symbol_code {
    SYC_MAXDEFINED
 };
 /*
+* Definition of eval status
+* -------------------------
+*/
+enum eval_status {
+   Cycle_Goto,
+   Cycle_Return,
+   Cycle_Error,
+   Cycle_Exit
+};
+/*
 * Definition of ports
 * -------------------
 *
@@ -534,6 +544,20 @@ static void log_item_string(tr7_scheme_t tsc, tr7_t item);
 
 static void finalize_buffer(tr7_scheme_t tsc, tr7_cell_t a);
 static void finalize_port(tr7_scheme_t tsc, tr7_cell_t a);
+
+static int s_return_single(tr7_scheme_t tsc, tr7_t a);
+static int port_write_utf8_length(tr7_scheme_t tsc, port_t *pt, const char *s, unsigned len);
+static tr7_t parameter_get(tr7_scheme_t tsc, tr7_t param);
+static void parameter_set(tr7_scheme_t tsc, tr7_t param, tr7_t value);
+static void parameter_push(tr7_scheme_t tsc, tr7_t param, tr7_t value);
+static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
+static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable);
+static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args);
+static int do_begin(tr7_scheme_t tsc, tr7_t exprs);
+static int do_reckon(tr7_scheme_t tsc, tr7_t expr);
+static int eval_cond_expand_cond(tr7_scheme_t tsc, tr7_t cond);
+static int do_read_with_token(tr7_scheme_t tsc, port_t *pt, int funq, int tok);
+
 
 /*
 **************************************************************************
@@ -3518,7 +3542,6 @@ tr7_t tr7_make_C_func(tr7_scheme_t tsc, int min_args, int max_args, const char *
    return push_recent_cell(tsc, ff);
 }
 
-/*TODO: else where*/ static int s_return_single(tr7_scheme_t tsc, tr7_t a);
 
 static int exec_ff(tr7_scheme_t tsc, tr7_t args, tr7_ff_t ff)
 {
@@ -4391,7 +4414,6 @@ static int port_has_byte(tr7_scheme_t tsc, port_t *pt)
 * Routines for writing
 */
 
-static int port_write_utf8_length(tr7_scheme_t tsc, port_t *pt, const char *s, unsigned len);
 
 static void port_flush(tr7_scheme_t tsc, port_t *pt)
 {
@@ -4477,11 +4499,6 @@ static int port_write_bytes(tr7_scheme_t tsc, port_t *pt, const char *bytes, uns
 **************************************************************************
 *
 */
-/* TODO: remove that predecl */
-static tr7_t parameter_get(tr7_scheme_t tsc, tr7_t param);
-static void parameter_set(tr7_scheme_t tsc, tr7_t param, tr7_t value);
-static void parameter_push(tr7_scheme_t tsc, tr7_t param, tr7_t value);
-
 static tr7_t get_stdport(tr7_scheme_t tsc, int num)
 {
    return parameter_get(tsc, TR7_FROM_CELL(&tsc->stdports[num]));
@@ -5386,7 +5403,6 @@ static void print_double(tr7_scheme_t tsc, port_t *pt, int pflags, double num)
    port_write_utf8_length(tsc, pt, buf, lenstr);
 }
 
-static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
 
 static void print_vector(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_vector_t vector, tr7_t anchors)
 {
@@ -6411,19 +6427,6 @@ static int get_libname(tr7_t libname, char buffer[], int size)
    return pos;
 }
 
-/* ========== Evaluation Cycle ========== */
-
-enum {
-   Cycle_Goto,
-   Cycle_Return,
-   Cycle_Error,
-   Cycle_Exit
-};
-
-static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args);
-static int do_begin(tr7_scheme_t tsc, tr7_t exprs);
-static int do_reckon(tr7_scheme_t tsc, tr7_t expr);
-
 /* ========== Evaluation Cycle: handling stack ========== */
 
 static int s_goto(tr7_scheme_t tsc, int op)
@@ -6771,7 +6774,6 @@ static void parameter_push(tr7_scheme_t tsc, tr7_t param, tr7_t value)
 
 /* ========== Evaluation Cycle: handling errors ========== */
 
-static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable);
 
 /* test if item is an error */
 int tr7_is_error(tr7_scheme_t tsc, tr7_t item)
@@ -11816,7 +11818,6 @@ static int invalid_cond_expand_cond(tr7_scheme_t tsc, tr7_t cond)
    return Error_1(tsc, "invalid cond-expand condition", cond);
 }
 
-static int eval_cond_expand_cond(tr7_scheme_t tsc, tr7_t cond);
 static int eval_cond_expand_args(tr7_scheme_t tsc, tr7_t args, enum operation_code op)
 {
    tr7_t y = TR7_CDR(args);
@@ -12132,7 +12133,6 @@ enum read_errors {
 
 
 
-static int do_read_with_token(tr7_scheme_t tsc, port_t *pt, int funq, int tok);
 
 static int do_read_set(tr7_scheme_t tsc, tr7_t item, int stsok)
 {
