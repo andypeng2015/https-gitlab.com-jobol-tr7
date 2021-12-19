@@ -557,6 +557,7 @@ static int do_begin(tr7_scheme_t tsc, tr7_t exprs);
 static int do_reckon(tr7_scheme_t tsc, tr7_t expr);
 static int eval_cond_expand_cond(tr7_scheme_t tsc, tr7_t cond);
 static int do_read_with_token(tr7_scheme_t tsc, port_t *pt, int funq, int tok);
+static int check_args(tr7_scheme_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr, tr7_t argv[TR7_FF_NARGS_MAXIMUM]);
 
 
 /*
@@ -3528,7 +3529,7 @@ tr7_t tr7_make_C_func(tr7_scheme_t tsc, int min_args, int max_args, const char *
 
    if (min_args < 0 || min_args > TR7_FF_NARGS_MAXIMUM
     || (max_args >= 0 && (max_args < min_args || max_args > TR7_FF_NARGS_MAXIMUM))
-    || (max_args < 0 && (-max_args < min_args || -max_args > TR7_FF_NARGS_MAXIMUM)))
+    || (max_args < 0 && (max_args + min_args < -1 || max_args + min_args > 0 || -max_args > TR7_FF_NARGS_MAXIMUM)))
       return TR7_NIL;
 
    ff = GET_CELLS(tsc, ff, 0);
@@ -3545,31 +3546,17 @@ tr7_t tr7_make_C_func(tr7_scheme_t tsc, int min_args, int max_args, const char *
 
 static int exec_ff(tr7_scheme_t tsc, tr7_t args, tr7_ff_t ff)
 {
-   tr7_t r, array[TR7_FF_NARGS_MAXIMUM];
+   tr7_t r, argv[TR7_FF_NARGS_MAXIMUM];
    int i, min_args, max_args;
 
    min_args = TR7_FF_NARGS_MIN(ff);
    max_args = TR7_FF_NARGS_MAX(ff);
-   if (max_args > 0) {
-      for (i = 0 ; i < max_args ; i++)
-         if (!TR7_IS_PAIR(args))
-            array[i] = TR7_FALSE;
-         else {
-            array[i] = TR7_CAR(args);
-            args = TR7_CDR(args);
-         }
-   }
-   else if (max_args < 0) {
-      for (i = 0, max_args = -1 - max_args ; i < max_args ; i++)
-         if (!TR7_IS_PAIR(args))
-            array[i] = TR7_FALSE;
-         else {
-            array[i] = TR7_CAR(args);
-            args = TR7_CDR(args);
-         }
-      array[i] = TR7_IS_PAIR(args) || TR7_IS_NIL(args) ? args : TR7_FALSE;
-   }
-   r = ff->func(tsc, i, array, ff->closure);
+   i = check_args(tsc, args, min_args, max_args, ff->typargs, argv);
+   if (i < 0)
+      return do_raise(tsc, tsc->value, 0);
+   while (i < max_args)
+       argv[i++] = TR7_VOID;
+   r = ff->func(tsc, i, argv, ff->closure);
    return s_return_single(tsc, r);
 }
 
@@ -5748,7 +5735,6 @@ static void log_item_string(tr7_scheme_t tsc, tr7_t item)
 **************************************************************************
 *
 */
-/* ========== Routines for Evaluation Cycle ========== */
 
 /* equivalence of atoms */
 int tr7_eq(tr7_t a, tr7_t b)
@@ -12683,6 +12669,65 @@ static const char *tstarg(char targ, tr7_t arg)
    return tests_array[(int)targ].fct(arg) ? 0 : tests_array[(int)targ].kind;
 }
 #endif
+
+static int check_args_nv(tr7_scheme_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr)
+{
+   tr7_t argv[TR7_FF_NARGS_MAXIMUM];
+   return check_args(tsc, arglist, min_args, max_args, tststr, argv);
+}
+
+static int check_args(tr7_scheme_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr, tr7_t argv[TR7_FF_NARGS_MAXIMUM])
+{
+   tr7_t arg, argsit = arglist;
+   const char *diag;
+   char msg[STRBUFFSIZE];
+   char nxttst, curtst;
+   int i, n;
+
+   /* init testing type of arguments */
+   if (!tststr)
+      nxttst = curtst = 0;
+   else {
+      curtst = *tststr++;
+      nxttst = curtst ? *tststr++ : 0;
+   }
+   /* count of scanned arguments */
+   n = max_args >= 0 ? max_args : -1 - max_args;
+   for(i = 0 ; i < n ; i++, argsit = TR7_CDR(argsit)) {
+      if (!TR7_IS_PAIR(argsit)) {
+         if (i >= min_args)
+            return i;
+         snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)",
+                  min_args == max_args ? "" : " at least", min_args);
+         goto error;
+      }
+      arg = argv[i] = TR7_CAR(argsit);
+      if (curtst) {
+         /* check the type of the argument */
+         diag = tstarg(curtst, arg);
+         if (diag) {
+            snprintf(msg, STRBUFFSIZE, "argument %d must be %s", i + 1, diag);
+            goto error;
+         }
+         if (nxttst) {
+            curtst = nxttst;
+            nxttst = *tststr++;
+         }
+      }
+   }
+   if (max_args < 0)
+      argv[i] = argsit;
+   else if (!TR7_IS_NIL(argsit)) {
+      snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)",
+                  min_args == max_args ? "" : " at least", min_args);
+      goto error;
+   }
+   return i;
+error:
+   tsc->value = mk_error_1(tsc, msg, arglist);
+   return -1;
+}
+
 /*****************************************************************************/
 
 typedef int (*tr7_dispatch_func_t)(tr7_scheme_t);
@@ -12771,13 +12816,6 @@ static void init_opers(tr7_scheme_t tsc)
 /* kernel of this interpreter */
 static void Eval_Cycle(tr7_scheme_t tsc, enum operation_code op)
 {
-   char msg[STRBUFFSIZE];
-   int ok;
-   int n;
-   int i;
-   char curtst, nxttst;
-   const char *tstargs;
-   tr7_t arglist;
    int r;
 
    tsc->op = op;
@@ -12785,58 +12823,22 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum operation_code op)
       op_code_info *pcd = dispatch_table + tsc->op;
 #if USE_TRACING
       if (tsc->tracing) {
+         char msg[STRBUFFSIZE];
          snprintf(msg, STRBUFFSIZE, "\n[OP %d%s%s]", tsc->op, pcd->hassymbol ? " " : "", pcd->hassymbol ? opname(tsc->op) : "");
          log_str(tsc, msg);
       }
 #endif
-      if (pcd->check) {      /* if check arguments */
-         /* TODO: avoid computing tr7_list_length */
-         arglist = tsc->args;
-         n = tr7_list_length(arglist);
-         /* Check number of arguments */
-         if (n < pcd->min_arity) {
-            snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)", pcd->min_arity == pcd->max_arity ? "" : " at least", pcd->min_arity);
-            ok = 0;
-         }
-         else if (n > pcd->max_arity) {
-            snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)", pcd->min_arity == pcd->max_arity ? "" : " at most", pcd->max_arity);
-            ok = 0;
-         }
-         else {
-            ok = 1;
-            tstargs = pcd->arg_tests_encoding;
-            if (n && tstargs) {
-               /* it is asserted that max_arity == 0 implies arg_tests_encoding == 0 */
-               i = 0;
-               curtst = tstargs[0];
-               do {
-                  const char *ek = tstarg(curtst,  TR7_CAR(arglist));
-                  if (ek) {
-                     snprintf(msg, STRBUFFSIZE, "argument %d must be: %s", i + 1, ek);
-                     ok = 0;
-                     break;
-                  }
-                  nxttst = tstargs[1];
-                  if (nxttst) {/* last test is replicated as necessary */
-                     tstargs = &tstargs[1];
-                     curtst = nxttst;
-                  }
-                  arglist = TR7_CDR(arglist);
-
-               } while (++i < n);
-            }
-         }
-         if (!ok) {
-            Error_1(tsc, msg, TR7_NIL);
-            pcd = dispatch_table + tsc->op;
-         }
-      }
-      ok_to_freely_gc(tsc);
-      r = pcd->func(tsc);
+      /* check arguments */
+      if (pcd->check
+      && 0 > check_args_nv(tsc, tsc->args, pcd->min_arity, pcd->max_arity, pcd->arg_tests_encoding))
+         r = do_raise(tsc, tsc->value, 0);
+      else
+         r = pcd->func(tsc);
       if (tsc->no_memory) {
          fprintf(stderr, "No memory!\n");
          break;
       }
+      ok_to_freely_gc(tsc);
       if (r == Cycle_Exit)
          break;
 #if USE_TRACING

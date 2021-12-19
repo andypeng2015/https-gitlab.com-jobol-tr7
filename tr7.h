@@ -1085,7 +1085,7 @@ struct tr7_ff {
 #define TR7_TO_FF(t)              ((tr7_ff_t)TR7_TO_CELL(t))
 #define TR7_FROM_FF(f)            TR7_TO_CELL(f)
 
-#define TR7_FF_NARGS_WIDTH        4
+#define TR7_FF_NARGS_WIDTH        5
 #define TR7_FF_NARGS_MASK         ((1 << TR7_FF_NARGS_WIDTH) - 1)
 #define TR7_FF_NARGS_MAXIMUM      TR7_FF_NARGS_MASK
 
