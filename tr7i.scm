@@ -38,8 +38,6 @@
    error_msg   bright_red
    ))
 
-(define ps "tr7i> ")
-
 (define (color-tag color)
    (cadr (or (memq color colors) colors)))
 
@@ -58,25 +56,41 @@
 (define (display-style text style)
    (display-color text (style-color style)))
 
-(display-color "tr7i version 0.1\n" 'bright_green)
+
+
+
+
+(define prompt-string "tr7i> ")
+(define show-eval? #f)
+(define show-result? #t)
+(define show-prompt? #t)
+
+(if #t
+   (display-color "tr7i version 0.1\n" 'bright_yellow))
+
 (let repl ()
-  (display-color ps 'bright_white)
-  (display (color-tag 'white))
-  (let ((expr (read)))
-    (unless (eof-object? expr)
-       (let-values (((ok item) (guard (e (#t (values #f e)))
-                                   (values #t (eval expr)))))
-          (if ok
-            (write-shared item)
-            (if (error-object? item)
-              (begin
-                (display "error: ")
-                (display (error-object-message item))
-                (if (not (null? (error-object-irritants item)))
-                  (begin
-                    (display " ")
-                    (display (error-object-irritants item)))))
-              (display "catched unknow exception")))
-          (newline)
-          (repl)))))
+   (if show-prompt?
+      (display-color prompt-string 'bright_white))
+   (display (color-tag 'white))
+   (let ((expr (read)))
+      (unless (eof-object? expr)
+         (when show-eval?
+            (display expr)
+            (newline))
+         (let-values (((ok item) (guard (e (#t (values #f e)))
+                                      (values #t (eval expr)))))
+            (when show-result?
+               (if ok
+                  (write-shared item)
+                  (if (error-object? item)
+                     (begin
+                        (display "error: ")
+                        (display (error-object-message item))
+                        (if (not (null? (error-object-irritants item)))
+                           (begin
+                             (display " ")
+                             (display (error-object-irritants item)))))
+                     (display "catched unknow exception")))
+               (newline))
+            (repl)))))
 (newline)
