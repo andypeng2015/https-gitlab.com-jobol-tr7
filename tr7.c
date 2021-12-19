@@ -467,7 +467,7 @@ struct tr7_scheme {
    tr7_t loadenv;
    unsigned loadflags;
 #define LOADF_SHOW_PROMPT        1
-#define LOADF_SHOW_RECKON        2
+#define LOADF_SHOW_EVAL          2
 #define LOADF_SHOW_RESULT        4
 #define LOADF_SHOW_LOAD          8
 #define LOADF_FOLDCASE          16
@@ -554,7 +554,7 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 static int do_raise(tr7_scheme_t tsc, tr7_t errobj, int continuable);
 static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args);
 static int do_begin(tr7_scheme_t tsc, tr7_t exprs);
-static int do_reckon(tr7_scheme_t tsc, tr7_t expr);
+static int do_eval(tr7_scheme_t tsc, tr7_t expr);
 static int eval_cond_expand_cond(tr7_scheme_t tsc, tr7_t cond);
 static int do_read_with_token(tr7_scheme_t tsc, port_t *pt, int funq, int tok);
 static int check_args(tr7_scheme_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr, tr7_t argv[TR7_FF_NARGS_MAXIMUM]);
@@ -6442,13 +6442,13 @@ static int s_exec_1(tr7_scheme_t tsc, tr7_t oper, tr7_t arg1)
    return s_exec(tsc, oper, TR7_LIST1(tsc, arg1));
 }
 
-static int s_reckon(tr7_scheme_t tsc, tr7_t expr)
+static int s_eval(tr7_scheme_t tsc, tr7_t expr)
 {
 #if ASSUME_TAIL_CALL_OPT
-   return do_reckon(tsc, expr);
+   return do_eval(tsc, expr);
 #else
    tsc->args = expr;
-   return s_goto(tsc, OP_RECKON);
+   return s_goto(tsc, OP_IEVAL);
 #endif
 }
 
@@ -6885,7 +6885,7 @@ static int do_begin(tr7_scheme_t tsc, tr7_t exprs)
    tr7_t next = TR7_CDR(exprs);
    if (!TR7_IS_NIL(next))
       s_save(tsc, OP_BEGIN, next);
-   return s_reckon(tsc, TR7_CAR(exprs));
+   return s_eval(tsc, TR7_CAR(exprs));
 }
 
 static int do_xreturn(tr7_scheme_t tsc, tr7_t args)
@@ -6984,23 +6984,23 @@ static int do_exec2(tr7_scheme_t tsc, tr7_t oper, tr7_t args)
    return Error_0(tsc, "illegal function");
 }
 
-/* operate OP_E2ARGS: reckon arguments end */
+/* operate OP_E2ARGS: eval arguments end */
 static int do_e2args(tr7_scheme_t tsc, tr7_t done, tr7_t last)
 {
    tr7_t x = tr7_reverse(tsc, done, last);
    return s_exec(tsc, TR7_CAR(x), TR7_CDR(x));
 }
 
-/* operate OP_E1ARGS: reckon arguments */
+/* operate OP_E1ARGS: eval arguments */
 static int do_e1args(tr7_scheme_t tsc, tr7_t done, tr7_t todo)
 {
    if (TR7_IS_PAIR(todo)) {  /* continue */
       s_save_cons(tsc, OP_E1ARGS,  TR7_CDR(todo), done);
-      return s_reckon(tsc, TR7_CAR(todo));
+      return s_eval(tsc, TR7_CAR(todo));
    }
    if (!TR7_IS_NIL(todo)) {
       s_save(tsc, OP_E2ARGS, done);
-      return s_reckon(tsc, todo);
+      return s_eval(tsc, todo);
    }
 #if ASSUME_TAIL_CALL_OPT
    return do_e2args(tsc, done, TR7_NIL);
@@ -7012,23 +7012,23 @@ static int do_e1args(tr7_scheme_t tsc, tr7_t done, tr7_t todo)
 }
 
 #if OPTIMIZE_NO_CALLCC
-/* operate OP_E2ARGS: reckon arguments end */
+/* operate OP_E2ARGS: eval arguments end */
 static int do_e2args_nocc(tr7_scheme_t tsc, tr7_t done, tr7_t last)
 {
    tr7_t x = tr7_reverse_in_place(done, last);
    return s_exec(tsc, TR7_CAR(x), TR7_CDR(x));
 }
 
-/* operate OP_E1ARGS: reckon arguments */
+/* operate OP_E1ARGS: eval arguments */
 static int do_e1args_nocc(tr7_scheme_t tsc, tr7_t done, tr7_t todo)
 {
    if (TR7_IS_PAIR(todo)) {  /* continue */
       s_save_cons(tsc, OP_E1ARGS_NOCC, TR7_CDR(todo), done);
-      return s_reckon(tsc, TR7_CAR(todo));
+      return s_eval(tsc, TR7_CAR(todo));
    }
    if (!TR7_IS_NIL(todo)) {
       s_save(tsc, OP_E2ARGS_NOCC, done);
-      return s_reckon(tsc, todo);
+      return s_eval(tsc, todo);
    }
 #if ASSUME_TAIL_CALL_OPT
    return do_e2args_nocc(tsc, done, TR7_NIL);
@@ -7040,7 +7040,7 @@ static int do_e1args_nocc(tr7_scheme_t tsc, tr7_t done, tr7_t todo)
 }
 #endif
 
-/* operate OP_E0ARGS: reckon action */
+/* operate OP_E0ARGS: eval action */
 static int do_e0args(tr7_scheme_t tsc, tr7_t head_value, tr7_t expr)
 {
    tr7_t y;
@@ -7052,10 +7052,10 @@ static int do_e0args(tr7_scheme_t tsc, tr7_t head_value, tr7_t expr)
       y = eval_transform(tsc, head_value, expr);
       if (TR7_IS_NIL(y))
          return Error_1(tsc, "unmatched syntax:", expr);
-      return s_reckon(tsc, y);
+      return s_eval(tsc, y);
    }
    if (TR7_IS_MACRO(head_value)) {        /* macro expansion */
-      s_save_nil(tsc, OP_XRECKON);
+      s_save_nil(tsc, OP_XEVAL);
       return s_exec_1(tsc, head_value, expr);
    }
 #if ASSUME_TAIL_CALL_OPT
@@ -7076,8 +7076,8 @@ static int do_e0args(tr7_scheme_t tsc, tr7_t head_value, tr7_t expr)
 #endif
 }
 
-/* operate OP_RECKON (was EVAL) */
-static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
+/* operate OP_IEVAL */
+static int do_eval(tr7_scheme_t tsc, tr7_t expr)
 {
    tr7_t value, head;
 #if USE_TRACING
@@ -7120,7 +7120,7 @@ static int do_reckon(tr7_scheme_t tsc, tr7_t expr)
 #endif
    }
    s_save(tsc, OP_E0ARGS, expr);
-   return s_reckon(tsc, head);
+   return s_eval(tsc, head);
 }
 
 /* implement OP_EXEC */
@@ -7135,19 +7135,19 @@ static int op_thunk(tr7_scheme_t tsc)
    return do_exec2(tsc, tsc->args, TR7_NIL);
 }
 
-/* implement OP_RECKON (was EVAL) */
-static int op_reckon(tr7_scheme_t tsc)
+/* implement OP_IEVAL */
+static int op_ieval(tr7_scheme_t tsc)
 {
-   return do_reckon(tsc, tsc->args);
+   return do_eval(tsc, tsc->args);
 }
 
-/* implement OP_E0ARGS: reckon action */
+/* implement OP_E0ARGS: eval action */
 static int op_e0args(tr7_scheme_t tsc)
 {
    return do_e0args(tsc, tsc->value, tsc->args);
 }
 
-/* implement OP_E1ARGS: reckon arguments */
+/* implement OP_E1ARGS: eval arguments */
 static int op_e1args(tr7_scheme_t tsc)
 {
    tr7_t args = tsc->args;
@@ -7156,14 +7156,14 @@ static int op_e1args(tr7_scheme_t tsc)
    return do_e1args(tsc, done, todo);
 }
 
-/* implement OP_E2ARGS: reckon arguments end */
+/* implement OP_E2ARGS: eval arguments end */
 static int op_e2args(tr7_scheme_t tsc)
 {
    return do_e2args(tsc, tsc->args, tsc->value);
 }
 
 #if OPTIMIZE_NO_CALLCC
-/* implement OP_E1ARGS_NOCC: reckon arguments */
+/* implement OP_E1ARGS_NOCC: eval arguments */
 static int op_e1args_nocc(tr7_scheme_t tsc)
 {
    tr7_t done = tsc->args;
@@ -7173,7 +7173,7 @@ static int op_e1args_nocc(tr7_scheme_t tsc)
    return do_e1args_nocc(tsc, done, todo);
 }
 
-/* implement OP_E2ARGS_NOCC: reckon arguments end */
+/* implement OP_E2ARGS_NOCC: eval arguments end */
 static int op_e2args_nocc(tr7_scheme_t tsc)
 {
    return do_e2args_nocc(tsc, tsc->args, tsc->value);
@@ -7205,7 +7205,7 @@ static int do_quasiquote(tr7_scheme_t tsc, int depth, tr7_t item)
       }
       else if (TR7EQ(head, SYMBOL(UNQUOTE))) {
          if (depth == 0)
-            return s_reckon(tsc, TR7_CAR(tail));
+            return s_eval(tsc, TR7_CAR(tail));
          s_save(tsc, OP_QQ_CONSIF, item);
          depth--;
          item = tail;
@@ -7280,7 +7280,7 @@ static int op_qq_n(tr7_scheme_t tsc)
 static int op_qq_append(tr7_scheme_t tsc)
 {
    s_save(tsc, OP_QQ_APPEND_NEXT, tsc->value);
-   return s_reckon(tsc, tsc->args);
+   return s_eval(tsc, tsc->args);
 }
 
 /* implement 'quasiquote' append next */
@@ -7375,7 +7375,7 @@ static int op_if(tr7_scheme_t tsc)
    if (TR7_IS_NIL(next))
       return Error_0(tsc, "if: without <consequent>");
    s_save(tsc, OP_IF_NEXT, next);
-   return s_reckon(tsc, TR7_CAR(expr));
+   return s_eval(tsc, TR7_CAR(expr));
 }
 
 /* implement 'if' next */
@@ -7387,7 +7387,7 @@ static int op_if_next(tr7_scheme_t tsc)
       if (TR7_IS_NIL(expr))
          return s_return(tsc);
    }
-   return s_reckon(tsc, TR7_CAR(expr));
+   return s_eval(tsc, TR7_CAR(expr));
 }
 
 /* implement 'set!' */
@@ -7397,7 +7397,7 @@ static int op_set(tr7_scheme_t tsc)
    if (tr7_is_immutable(TR7_CAR(expr)))
       return Error_1(tsc, "set!: unable to alter immutable variable", TR7_CAR(expr));
    s_save(tsc, OP_SET_NEXT, TR7_CAR(expr));
-   return s_reckon(tsc, TR7_CADR(expr));
+   return s_eval(tsc, TR7_CADR(expr));
 
 }
 
@@ -7425,7 +7425,7 @@ static int do_cond(tr7_scheme_t tsc, tr7_t clauses)
       tr7_t cl = TR7_CAR(clauses);
       if (TR7_IS_PAIR(cl)) {
          s_save(tsc, OP_COND_NEXT, clauses);
-         return s_reckon(tsc, TR7_CAR(cl));
+         return s_eval(tsc, TR7_CAR(cl));
       }
    }
    return Error_1(tsc, "syntax error in cond", clauses);
@@ -7438,9 +7438,9 @@ static int op_xapply(tr7_scheme_t tsc)
 }
 
 /* evaluate returned value */
-static int op_xreckon(tr7_scheme_t tsc)
+static int op_xeval(tr7_scheme_t tsc)
 {
-   return s_reckon(tsc, tsc->value);
+   return s_eval(tsc, tsc->value);
 }
 
 /* calls returned value with given args */
@@ -7460,7 +7460,7 @@ static int do_begin_or_feed_to(tr7_scheme_t tsc, tr7_t exprs)
       exprs = TR7_CDR(exprs);
       if (TR7_IS_PAIR(exprs)) {
          s_save_arg1(tsc, OP_XAPPLY, tsc->value);
-         return s_reckon(tsc, TR7_CAR(exprs));
+         return s_eval(tsc, TR7_CAR(exprs));
       }
    }
    return Error_1(tsc, "syntax error in cond or case", exprs);
@@ -7485,7 +7485,7 @@ static int op_cond_next(tr7_scheme_t tsc)
 static int op_case(tr7_scheme_t tsc)
 {
    s_save(tsc, OP_CASE_NEXT, TR7_CDR(tsc->args));
-   return s_reckon(tsc, TR7_CAR(tsc->args));
+   return s_eval(tsc, TR7_CAR(tsc->args));
 }
 
 /* implement 'case' next */
@@ -7516,7 +7516,7 @@ static int do_and_or(tr7_scheme_t tsc, tr7_t exprs, enum operation_code op)
    tr7_t next = TR7_CDR(exprs);
    if (!TR7_IS_NIL(next))
       s_save(tsc, op, next);
-   return s_reckon(tsc, TR7_CAR(exprs));
+   return s_eval(tsc, TR7_CAR(exprs));
 }
 
 /* operate 'and' */
@@ -7574,7 +7574,7 @@ static int op_when(tr7_scheme_t tsc)
    if (TR7_IS_NIL(exprs))
       return Error_0(tsc, "when: without <consequent>");
    s_save(tsc, OP_WHEN_NEXT, exprs);
-   return s_reckon(tsc, test);
+   return s_eval(tsc, test);
 }
 
 /* implement 'when' next */
@@ -7594,7 +7594,7 @@ static int op_unless(tr7_scheme_t tsc)
    if (TR7_IS_NIL(exprs))
       return Error_0(tsc, "unless: without <consequent>");
    s_save(tsc, OP_UNLESS_NEXT, exprs);
-   return s_reckon(tsc, test);
+   return s_eval(tsc, test);
 }
 
 /* implement 'unless' next */
@@ -7610,7 +7610,7 @@ static int do_let_nocc(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
 {
    if (TR7_IS_PAIR(todo)) {
       s_save_cons(tsc, OP_LET1_NOCC, TR7_CDR(todo), done);
-      return s_reckon(tsc, TR7_CADAR(todo));
+      return s_eval(tsc, TR7_CADAR(todo));
    }
    /* return the lst of computed values */
    return s_return_single(tsc, tr7_reverse_in_place(done, TR7_NIL));
@@ -7629,7 +7629,7 @@ static int do_let(tr7_scheme_t tsc, tr7_t todo, tr7_t done)
 {
    if (TR7_IS_PAIR(todo)) {
       s_save_cons(tsc, OP_LET1, TR7_CDR(todo), done);
-      return s_reckon(tsc, TR7_CADAR(todo));
+      return s_eval(tsc, TR7_CADAR(todo));
    }
    /* return the lst of computed values */
    return s_return_single(tsc, tr7_reverse(tsc, done, TR7_NIL));
@@ -7710,7 +7710,7 @@ static int do_let1star(tr7_scheme_t tsc, tr7_t binds)
    if (TR7_IS_NIL(binds))
       return s_return(tsc);
    s_save(tsc, OP_LET1STAR, binds);
-   return s_reckon(tsc, TR7_CADAR(binds));
+   return s_eval(tsc, TR7_CADAR(binds));
 }
 
 /* implement 'let*', 'letrec*', 'let-values*' */
@@ -7792,7 +7792,7 @@ static int do_param(tr7_scheme_t tsc, tr7_t list_params)
       s_save(tsc, OP_PARAM1, next);
 
    s_save(tsc, OP_PARAM2, head);
-   return s_reckon(tsc, param);
+   return s_eval(tsc, param);
 }
 
 /* implement 'parameterize' */
@@ -7903,7 +7903,7 @@ error:
 static int op_do(tr7_scheme_t tsc)
 {
    tr7_t t = trf_do(tsc, tsc->args);
-   return TR7_IS_NIL(t) ? Cycle_Error : s_reckon(tsc, t);
+   return TR7_IS_NIL(t) ? Cycle_Error : s_eval(tsc, t);
 }
 
 /* ========== exception operations ========== */
@@ -7929,7 +7929,7 @@ static int do_guard_cond(tr7_scheme_t tsc, tr7_t clauses)
       tr7_t cl = TR7_CAR(clauses);
       if (TR7_IS_PAIR(cl)) {
          s_save(tsc, OP_GUARD_COND, clauses);
-         return s_reckon(tsc, TR7_CAR(cl));
+         return s_eval(tsc, TR7_CAR(cl));
       }
    }
    return do_raise(tsc, TR7_FALSE, 1); /* TODO: FALSE? tsc->value */
@@ -8171,7 +8171,7 @@ static int do_define_or_macro(tr7_scheme_t tsc, enum operation_code nextop)
       return Error_0(tsc, "not a symbol");
 
    s_save(tsc, nextop, name);
-   return s_reckon(tsc, expr);
+   return s_eval(tsc, expr);
 }
 
 /* implement 'define' */
@@ -8215,7 +8215,7 @@ static int op_defval(tr7_scheme_t tsc)
    if (!TR7_IS_PAIR(x))
       return Error_0(tsc, "no val");
    s_save(tsc, OP_DEFVAL_NEXT, y);
-   return s_reckon(tsc, TR7_CAR(x));
+   return s_eval(tsc, TR7_CAR(x));
 }
 
 /* implement 'define-values' next */
@@ -12043,7 +12043,7 @@ static int op_eval(tr7_scheme_t tsc)
 {
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       tsc->envir = TR7_CADR(tsc->args);
-   return s_reckon(tsc, TR7_CAR(tsc->args));
+   return s_eval(tsc, TR7_CAR(tsc->args));
 }
 
 /* implement 'interaction-environment' */
@@ -12452,13 +12452,13 @@ static int op_repl_eval(tr7_scheme_t tsc)
       load_leave(tsc);
       return s_return(tsc);
    }
-   if (tsc->loadflags & LOADF_SHOW_RECKON) {
+   if (tsc->loadflags & LOADF_SHOW_EVAL) {
       out_item(tsc, x);
       out_str(tsc, "\n");
    }
    s_save_nil(tsc, OP_T0LVL);
    s_save_nil(tsc, OP_VALUEPRINT);
-   return s_reckon(tsc, x);
+   return s_eval(tsc, x);
 }
 
 /* implement repl, part print */
@@ -12560,10 +12560,10 @@ static int op_show_prompt(tr7_scheme_t tsc)
    return do_show(tsc, LOADF_SHOW_PROMPT);
 }
 
-/* operation 'tr7-show-reckon */
-static int op_show_reckon(tr7_scheme_t tsc)
+/* operation 'tr7-show-eval */
+static int op_show_eval(tr7_scheme_t tsc)
 {
-   return do_show(tsc, LOADF_SHOW_RECKON);
+   return do_show(tsc, LOADF_SHOW_EVAL);
 }
 
 /* operation 'tr7-show-result */
@@ -13147,7 +13147,7 @@ tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj)
    save_from_C_call(tsc);
    tsc->args = obj;
    tsc->retcode = 0;
-   Eval_Cycle(tsc, OP_RECKON);
+   Eval_Cycle(tsc, OP_IEVAL);
    tsc->loadflags = old_loadflags;
    restore_from_C_call(tsc);
    return tsc->value;
@@ -13192,7 +13192,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 * Definition of operations
 */
 /*================= primitive (4.1) ====================*/
-   ___OPER_(op_reckon, 0, 0, 0, 0, RECKON)
+   ___OPER_(op_ieval, 0, 0, 0, 0, IEVAL)
    ___OPER_(op_e0args, 0, 0, 0, 0, E0ARGS)
 #if OPTIMIZE_NO_CALLCC
    ___OPER_(op_e1args_nocc, 0, 0, 0, 0, E1ARGS_NOCC)
@@ -13203,7 +13203,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    ___OPER_(op_exec, 0, 0, 0, 0, EXEC)
    ___OPER_(op_thunk, 0, 0, 0, 0, THUNK)
    ___OPER_(op_xapply, 0, 0, 0, 0, XAPPLY)
-   ___OPER_(op_xreckon, 0, 0, 0, 0, XRECKON)
+   ___OPER_(op_xeval, 0, 0, 0, 0, XEVAL)
    ___OPER_(op_xreturn, 0, 0, 0, 0, XRETURN)
    _SYNTAX_(op_quote, "quote", 0, 0, 0, QUOTE)
    _SYNTAX_(op_lambda, "lambda", 0, 0, 0, LAMBDA)
@@ -13736,7 +13736,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_gc, "tr7-gc", 0, 1, 0, GC)
    _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, 0, GCVERB)
    _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, 0, SHOW_PROMPT)
-   _PROC___(op_show_reckon, "tr7-show-reckon", 0, 1, 0, SHOW_RECKON)
+   _PROC___(op_show_eval, "tr7-show-eval", 0, 1, 0, SHOW_EVAL)
    _PROC___(op_show_result, "tr7-show-result", 0, 1, 0, SHOW_RESULT)
    _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
 

@@ -3,7 +3,7 @@
 (tr7-gc)
 ;(tr7-tracing 1)
 
-(tr7-show-reckon #t)
+(tr7-show-eval #t)
 (tr7-show-result #t)
 (tr7-show-prompt #t)
 
