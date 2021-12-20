@@ -411,7 +411,7 @@ struct tr7_scheme {
    tr7_t envir;              /* stack register for current environment */
    tr7_t oper;               /* temporary operation when returning EXEC */
    tr7_t dump;               /* stack register for next evaluation */
-   int op;                   /* the operation */
+   int curop;                /* the operation */
    int isvalues;             /* is set for values? */
    tr7_t value;              /* returned value(s) */
 #if OPTIMIZE_NO_CALLCC
@@ -6417,7 +6417,7 @@ static int get_libname(tr7_t libname, char buffer[], int size)
 
 static int s_goto(tr7_scheme_t tsc, int op)
 {
-   tsc->op = op;
+   tsc->curop = op;
    return Cycle_Goto;
 }
 
@@ -6467,7 +6467,7 @@ static int s_return(tr7_scheme_t tsc)
       switch(TR7_CELL_KIND(x)) {
       case TR7_HEAD_KIND_STACK:
          s = TR7_CELL_TO_STACK(x);
-         tsc->op = TR7_HEAD_VALUE(s->head);
+         tsc->curop = TR7_HEAD_VALUE(s->head);
          tsc->args = s->args;
          tsc->envir = s->env;
          tsc->dump = s->dump;
@@ -6481,7 +6481,7 @@ static int s_return(tr7_scheme_t tsc)
 
       case TR7_HEAD_KIND_DYNAWIND:
          dw = TR7_CELL_TO_DYNAWIND(x);
-         tsc->op = OP_THUNK;
+         tsc->curop = OP_THUNK;
          tsc->args = dw->after;
          tsc->envir = dw->env;
          tsc->dump = dw->dump;
@@ -6795,7 +6795,7 @@ static tr7_t mk_error_instance(tr7_scheme_t tsc, tr7_t msg, tr7_t irritants)
 static tr7_t mk_error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
 {
    char sbuf[STRBUFFSIZE];
-   const char *str = s, *opn = get_opname(tsc->op, NULL);
+   const char *str = s, *opn = get_opname(tsc->curop, NULL);
    int sts, offset = 0;
    tr7_t t;
 
@@ -7648,17 +7648,17 @@ static int op_let(tr7_scheme_t tsc)
 {
    tr7_t expr = tsc->args;
    tr7_t env = mk_environment(tsc, tsc->envir, 1);
-   if (tsc->op != OP_LET0 || !TR7_IS_PAIR(expr) || !TR7_IS_SYMBOL(TR7_CAR(expr)))
+   if (tsc->curop != OP_LET0 || !TR7_IS_PAIR(expr) || !TR7_IS_SYMBOL(TR7_CAR(expr)))
       s_push(tsc, OP_LET2, expr, env);
    else {
       /* named let, section 4.2.4 */
       s_push(tsc, OP_LET3, expr, env);
       expr = TR7_CDR(expr);
    }
-   if (!is_binding_spec_ok(expr, tsc->op == OP_LET0VAL))
+   if (!is_binding_spec_ok(expr, tsc->curop == OP_LET0VAL))
       return Error_1(tsc, "Bad syntax of binding:", expr);
    expr = TR7_CAR(expr);
-   if (tsc->op == OP_LET0REC) {
+   if (tsc->curop == OP_LET0REC) {
       tsc->envir = env;
       predeclare_binding_rec(tsc, expr, env);
    }
@@ -7718,14 +7718,14 @@ static int op_letstar(tr7_scheme_t tsc)
 {
    tr7_t env, binds, expr = tsc->args;
 
-   if (!is_binding_spec_ok(expr, tsc->op == OP_LET0STARVAL))
+   if (!is_binding_spec_ok(expr, tsc->curop == OP_LET0STARVAL))
       return Error_1(tsc, "Bad syntax of binding:", expr);
 
    binds = TR7_CAR(expr);
    expr = TR7_CDR(expr);
    env = mk_environment(tsc, tsc->envir, 1);
    s_push(tsc, OP_BEGIN, expr, env);
-   if (tsc->op == OP_LET0STARREC && TR7_IS_NIL(binds)) {
+   if (tsc->curop == OP_LET0STARREC && TR7_IS_NIL(binds)) {
       tsc->envir = env;
       predeclare_binding_rec(tsc, binds, env);
    }
@@ -8132,7 +8132,7 @@ static int op_let_syntax(tr7_scheme_t tsc)
       return Error_1(tsc, "Bad syntax of binding:", x);
    y = TR7_CDR(x);
    x = TR7_CAR(x);
-   if (tsc->op == OP_LET0SYNREC) {
+   if (tsc->curop == OP_LET0SYNREC) {
       tsc->envir = env;
       predeclare_binding_rec(tsc, x, env);
    }
@@ -12818,13 +12818,13 @@ static void Eval_Cycle(tr7_scheme_t tsc, enum operation_code op)
 {
    int r;
 
-   tsc->op = op;
+   tsc->curop = op;
    for (;;) {
-      op_code_info *pcd = dispatch_table + tsc->op;
+      op_code_info *pcd = dispatch_table + tsc->curop;
 #if USE_TRACING
       if (tsc->tracing) {
          char msg[STRBUFFSIZE];
-         snprintf(msg, STRBUFFSIZE, "\n[OP %d%s%s]", tsc->op, pcd->hassymbol ? " " : "", pcd->hassymbol ? opname(tsc->op) : "");
+         snprintf(msg, STRBUFFSIZE, "\n[OP %d%s%s]", tsc->curop, pcd->hassymbol ? " " : "", pcd->hassymbol ? opname(tsc->curop) : "");
          log_str(tsc, msg);
       }
 #endif
