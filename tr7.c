@@ -8365,24 +8365,6 @@ static int op_is_exact_int(tr7_scheme_t tsc)
    return s_return_boolean(tsc, tr7_is_exact_integer(TR7_CAR(tsc->args)));
 }
 
-/* implement 'finite?' */
-static int op_is_finite(tr7_scheme_t tsc)
-{
-   return s_return_boolean(tsc, tr7_is_finite(TR7_CAR(tsc->args)));
-}
-
-/* implement 'infinite?' */
-static int op_is_infinite(tr7_scheme_t tsc)
-{
-   return s_return_boolean(tsc, tr7_is_infinite(TR7_CAR(tsc->args)));
-}
-
-/* implement 'nan?' */
-static int op_is_nan(tr7_scheme_t tsc)
-{
-   return s_return_boolean(tsc, tr7_is_NaN(TR7_CAR(tsc->args)));
-}
-
 /* implement 'zero?' */
 static int op_is_zero(tr7_scheme_t tsc)
 {
@@ -8750,6 +8732,85 @@ static int op_inexact(tr7_scheme_t tsc)
    return s_return_single(tsc, x);
 }
 
+/* implement 'expt' */
+static int op_expt(tr7_scheme_t tsc)
+{
+   double result;
+   int real_result = 1;
+   tr7_t y = TR7_CADR(tsc->args);
+   tr7_t x = TR7_CAR(tsc->args);
+   if (TR7_IS_INT(x) && TR7_IS_INT(y))
+      real_result = 0;
+   /* This 'if' is an R5RS compatibility fix. */
+   /* NOTE: Remove this 'if' fix for R6RS.    */
+   if (rvalue(x) == 0 && rvalue(y) < 0) {
+      result = 0.0;
+   }
+   else {
+      result = pow(rvalue(x), rvalue(y));
+   }
+   /* Before returning integer result make sure we can. */
+   /* If the test fails, result is too big for integer. */
+   if (!real_result) {
+      tr7_int_t result_as_int = (tr7_int_t) result;
+      if (result == (double) result_as_int)
+         return s_return_integer(tsc, result);
+   }
+   return s_return_double(tsc, result);
+}
+
+/* implement 'floor' */
+static int op_floor(tr7_scheme_t tsc)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, floor(rvalue(x)));
+}
+
+/* implement 'ceiling' */
+static int op_ceiling(tr7_scheme_t tsc)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   return s_return_double(tsc, ceil(rvalue(x)));
+}
+
+/* implement 'truncate' */
+static int op_truncate(tr7_scheme_t tsc)
+{
+   double r = rvalue(TR7_CAR(tsc->args));
+   r = r > 0 ? floor(r) : ceil(r);
+   return s_return_double(tsc, r);
+}
+
+/* implement 'round' */
+static int op_round(tr7_scheme_t tsc)
+{
+   tr7_t x = TR7_CAR(tsc->args);
+   if (TR7_IS_INT(x))
+      return s_return_single(tsc, x);
+   return s_return_double(tsc, rint(rvalue(x)));
+}
+#endif
+
+#if USE_SCHEME_INEXACT
+/* implement 'finite?' */
+static int op_is_finite(tr7_scheme_t tsc)
+{
+   return s_return_boolean(tsc, tr7_is_finite(TR7_CAR(tsc->args)));
+}
+
+/* implement 'infinite?' */
+static int op_is_infinite(tr7_scheme_t tsc)
+{
+   return s_return_boolean(tsc, tr7_is_infinite(TR7_CAR(tsc->args)));
+}
+
+/* implement 'nan?' */
+static int op_is_nan(tr7_scheme_t tsc)
+{
+   return s_return_boolean(tsc, tr7_is_NaN(TR7_CAR(tsc->args)));
+}
+
+#if USE_MATH
 /* implement 'exp' */
 static int op_exp(tr7_scheme_t tsc)
 {
@@ -8817,64 +8878,7 @@ static int op_sqrt(tr7_scheme_t tsc)
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, sqrt(rvalue(x)));
 }
-
-/* implement 'expt' */
-static int op_expt(tr7_scheme_t tsc)
-{
-   double result;
-   int real_result = 1;
-   tr7_t y = TR7_CADR(tsc->args);
-   tr7_t x = TR7_CAR(tsc->args);
-   if (TR7_IS_INT(x) && TR7_IS_INT(y))
-      real_result = 0;
-   /* This 'if' is an R5RS compatibility fix. */
-   /* NOTE: Remove this 'if' fix for R6RS.    */
-   if (rvalue(x) == 0 && rvalue(y) < 0) {
-      result = 0.0;
-   }
-   else {
-      result = pow(rvalue(x), rvalue(y));
-   }
-   /* Before returning integer result make sure we can. */
-   /* If the test fails, result is too big for integer. */
-   if (!real_result) {
-      tr7_int_t result_as_int = (tr7_int_t) result;
-      if (result == (double) result_as_int)
-         return s_return_integer(tsc, result);
-   }
-   return s_return_double(tsc, result);
-}
-
-/* implement 'floor' */
-static int op_floor(tr7_scheme_t tsc)
-{
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, floor(rvalue(x)));
-}
-
-/* implement 'ceiling' */
-static int op_ceiling(tr7_scheme_t tsc)
-{
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, ceil(rvalue(x)));
-}
-
-/* implement 'truncate' */
-static int op_truncate(tr7_scheme_t tsc)
-{
-   double r = rvalue(TR7_CAR(tsc->args));
-   r = r > 0 ? floor(r) : ceil(r);
-   return s_return_double(tsc, r);
-}
-
-/* implement 'round' */
-static int op_round(tr7_scheme_t tsc)
-{
-   tr7_t x = TR7_CAR(tsc->args);
-   if (TR7_IS_INT(x))
-      return s_return_single(tsc, x);
-   return s_return_double(tsc, rint(rvalue(x)));
-}
+#endif
 #endif
 
 /* implement 'boolean?' */
@@ -10904,18 +10908,6 @@ static int op_call_with_port(tr7_scheme_t tsc)
    return do_call_with_port(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args));
 }
 
-/* implementation of 'call-with-input-file' */
-static int op_call_with_input_file(tr7_scheme_t tsc)
-{
-   return do_call_with_port(tsc, do_open_file_arg(tsc, port_input), TR7_CADR(tsc->args));
-}
-
-/* implementation of 'call-with-output-file' */
-static int op_call_with_output_file(tr7_scheme_t tsc)
-{
-   return do_call_with_port(tsc, do_open_file_arg(tsc, port_output), TR7_CADR(tsc->args));
-}
-
 /* helper for calling with a port */
 static int do_with_port(tr7_scheme_t tsc, tr7_t port, int idx, tr7_t thunk)
 {
@@ -10924,18 +10916,6 @@ static int do_with_port(tr7_scheme_t tsc, tr7_t port, int idx, tr7_t thunk)
    s_save_arg1(tsc, OP_CLOSE_PORT, port);
    push_stdport(tsc, port, idx);
    return s_exec_0(tsc, thunk);
-}
-
-/* implementation of 'with-input-from-file' */
-static int op_with_input_file(tr7_scheme_t tsc)
-{
-   return do_with_port(tsc, do_open_file_arg(tsc, port_input), IDX_STDIN, TR7_CADR(tsc->args));
-}
-
-/* implementation of 'with-output-to-file' */
-static int op_with_output_file(tr7_scheme_t tsc)
-{
-   return do_with_port(tsc, do_open_file_arg(tsc, port_output), IDX_STDOUT, TR7_CADR(tsc->args));
 }
 
 /* implementation of 'input-port?' */
@@ -11036,30 +11016,6 @@ static int do_open_file(tr7_scheme_t tsc, int prop)
    if (TR7_IS_FALSE(p)) /* TODO: file-error */
       return Error_1(tsc, "can't open", TR7_CAR(tsc->args));
    return s_return_single(tsc, p);
-}
-
-/* implementation of 'open-input-file' */
-static int op_open_input_file(tr7_scheme_t tsc)
-{
-   return do_open_file(tsc, port_input);
-}
-
-/* implementation of 'open-binary-input-file' */
-static int op_open_binary_input_file(tr7_scheme_t tsc)
-{
-   return do_open_file(tsc, port_input | port_binary);
-}
-
-/* implementation of 'open-output-file' */
-static int op_open_output_file(tr7_scheme_t tsc)
-{
-   return do_open_file(tsc, port_output);
-}
-
-/* implementation of 'open-binary-output-file' */
-static int op_open_binary_output_file(tr7_scheme_t tsc)
-{
-   return do_open_file(tsc, port_output | port_binary);
 }
 
 static port_t *get_optional_port(tr7_scheme_t tsc, tr7_t args, int index)
@@ -11236,6 +11192,7 @@ static int op_read_bytevector_to(tr7_scheme_t tsc)
    return s_return_single(tsc, TR7_FROM_INT(nread));
 }
 
+#if USE_SCHEME_WRITE
 static int do_write(tr7_scheme_t tsc, int pflags)
 {
    tr7_t obj = TR7_CAR(tsc->args);
@@ -11267,6 +11224,7 @@ static int op_display(tr7_scheme_t tsc)
 {
    return do_write(tsc, PRTFLG_LOOPS);
 }
+#endif
 
 /* implementation of 'write-char' */
 static int op_write_char(tr7_scheme_t tsc)
@@ -11474,6 +11432,7 @@ static int op_jiffies_per_second(tr7_scheme_t tsc)
 }
 #endif
 
+#if USE_SCHEME_LOAD
 /* implement 'load' */
 static int op_load(tr7_scheme_t tsc)
 {
@@ -11486,7 +11445,13 @@ static int op_load(tr7_scheme_t tsc)
    tsc->envir = TR7_IS_PAIR(x) ? TR7_CAR(x) : tsc->global_env;
    return s_goto(tsc, OP_T0LVL);
 }
+#endif
 
+/*************************************************************************
+* SECTION SCHEME_FILE
+* -------------------
+*/
+#if USE_SCHEME_FILE
 /* implement 'file-exists?' */
 static int op_file_exists(tr7_scheme_t tsc)
 {
@@ -11502,6 +11467,55 @@ static int op_delete_file(tr7_scheme_t tsc)
       return Error_1(tsc, "can't delete", TR7_CAR(tsc->args));
    return s_return_true(tsc);
 }
+
+/* implementation of 'open-input-file' */
+static int op_open_input_file(tr7_scheme_t tsc)
+{
+   return do_open_file(tsc, port_input);
+}
+
+/* implementation of 'open-binary-input-file' */
+static int op_open_binary_input_file(tr7_scheme_t tsc)
+{
+   return do_open_file(tsc, port_input | port_binary);
+}
+
+/* implementation of 'open-output-file' */
+static int op_open_output_file(tr7_scheme_t tsc)
+{
+   return do_open_file(tsc, port_output);
+}
+
+/* implementation of 'open-binary-output-file' */
+static int op_open_binary_output_file(tr7_scheme_t tsc)
+{
+   return do_open_file(tsc, port_output | port_binary);
+}
+
+/* implementation of 'call-with-input-file' */
+static int op_call_with_input_file(tr7_scheme_t tsc)
+{
+   return do_call_with_port(tsc, do_open_file_arg(tsc, port_input), TR7_CADR(tsc->args));
+}
+
+/* implementation of 'call-with-output-file' */
+static int op_call_with_output_file(tr7_scheme_t tsc)
+{
+   return do_call_with_port(tsc, do_open_file_arg(tsc, port_output), TR7_CADR(tsc->args));
+}
+
+/* implementation of 'with-input-from-file' */
+static int op_with_input_file(tr7_scheme_t tsc)
+{
+   return do_with_port(tsc, do_open_file_arg(tsc, port_input), IDX_STDIN, TR7_CADR(tsc->args));
+}
+
+/* implementation of 'with-output-to-file' */
+static int op_with_output_file(tr7_scheme_t tsc)
+{
+   return do_with_port(tsc, do_open_file_arg(tsc, port_output), IDX_STDOUT, TR7_CADR(tsc->args));
+}
+#endif
 
 /*================= load  library ====================*/
 
@@ -12038,18 +12052,13 @@ static int op_define_library(tr7_scheme_t tsc)
    return op_define_library_inner(tsc);
 }
 
+#if USE_SCHEME_EVAL
 /* implement 'eval' */
 static int op_eval(tr7_scheme_t tsc)
 {
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       tsc->envir = TR7_CADR(tsc->args);
    return s_eval(tsc, TR7_CAR(tsc->args));
-}
-
-/* implement 'interaction-environment' */
-static int op_interaction_environment(tr7_scheme_t tsc)
-{
-   return s_return_single(tsc, tsc->global_env);
 }
 
 /* implement 'environment' */
@@ -12059,6 +12068,15 @@ static int op_environment(tr7_scheme_t tsc)
    tsc->envir = mk_environment(tsc, TR7_NIL, 1);
    return s_goto(tsc, OP_IMPORT);
 }
+#endif
+
+#if USE_SCHEME_REPL
+/* implement 'interaction-environment' */
+static int op_interaction_environment(tr7_scheme_t tsc)
+{
+   return s_return_single(tsc, tsc->global_env);
+}
+#endif
 
 /* operation 'environment?' */
 static int op_is_environment(tr7_scheme_t tsc)
@@ -13281,6 +13299,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, 0, CASE_LAMBDA)
    ___OPER_(op_case_lambda_next, 0, 0, 0, 0, CASE_LAMBDA_NEXT)
 #endif
+
 /*================= (scheme lazy) ====================*/
 #if USE_SCHEME_LAZY
    _SYNTAX_(op_delay, "delay", 0, 0, 0, DELAY)
@@ -13291,6 +13310,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    ___OPER_(op_force_delayed, 0, 0, 0, 0, FORCE_DELAYED)
    _PROC___(op_make_promise, "make-promise", 1, 1, TR7ARG_ANY, MKPROMISE)
 #endif
+
 /*================= macro (4.3) ====================*/
    _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, 0, LET0SYN)
    _SYNTAX_(op_let_syntax, "letrec-syntax", 0, 0, 0, LET0SYNREC)
@@ -13342,10 +13362,6 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_is_inexact, "inexact?", 1, 1, TR7ARG_NUMBER, INEXACTP)
    _PROC___(op_is_exact_int, "exact-integer?", 1, 1, TR7ARG_NUMBER, EXACTINTP)
 
-   _PROC___(op_is_finite, "finite?", 1, 1, TR7ARG_NUMBER, FINITEP)
-   _PROC___(op_is_infinite, "infinite?", 1, 1, TR7ARG_NUMBER, INFINITEP)
-   _PROC___(op_is_nan, "nan?", 1, 1, TR7ARG_NUMBER, NANP)
-
    _PROC___(op_is_zero, "zero?", 1, 1, TR7ARG_NUMBER, ZEROP)
    _PROC___(op_is_positive, "positive?", 1, 1, TR7ARG_NUMBER, POSITIVEP)
    _PROC___(op_is_negative, "negative?", 1, 1, TR7ARG_NUMBER, NEGATIVEP)
@@ -13389,22 +13405,28 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 /*   _PROC___(op_denominator, "denominator", 1, 1, TR7ARG_NUMBER, DENOMINATOR) */
 /*   _PROC___(op_rationalize, "rationalize", 2, 2, TR7ARG_NUMBER, RATIONALIZE) */
 
+   _PROC___(op_num2str, "number->string", 1, 2, TR7ARG_NUMBER TR7ARG_INTEGER, NUM2STR)
+   _PROC___(op_str2num, "string->number", 1, 2, TR7ARG_STRING TR7ARG_INTEGER, STR2NUM)
+
 #if USE_MATH
    _PROC___(op_floor, "floor", 1, 1, TR7ARG_NUMBER, FLOOR)
    _PROC___(op_truncate, "truncate", 1, 1, TR7ARG_NUMBER, TRUNCATE)
    _PROC___(op_ceiling, "ceiling", 1, 1, TR7ARG_NUMBER, CEILING)
    _PROC___(op_round, "round", 1, 1, TR7ARG_NUMBER, ROUND)
 
-
    _PROC___(op_expt, "expt", 2, 2, TR7ARG_NUMBER, EXPT)
 
    _PROC___(op_exact, "exact", 1, 1, TR7ARG_NUMBER, INEX2EX)
    _PROC___(op_inexact, "inexact", 1, 1, TR7ARG_NUMBER, EX2INEX)
-
-   _PROC___(op_num2str, "number->string", 1, 2, TR7ARG_NUMBER TR7ARG_INTEGER, NUM2STR)
-   _PROC___(op_str2num, "string->number", 1, 2, TR7ARG_STRING TR7ARG_INTEGER, STR2NUM)
+#endif
 
    /* inexact library */
+#if USE_SCHEME_INEXACT
+   _PROC___(op_is_finite, "finite?", 1, 1, TR7ARG_NUMBER, FINITEP)
+   _PROC___(op_is_infinite, "infinite?", 1, 1, TR7ARG_NUMBER, INFINITEP)
+   _PROC___(op_is_nan, "nan?", 1, 1, TR7ARG_NUMBER, NANP)
+
+#if USE_MATH
    _PROC___(op_exp, "exp", 1, 1, TR7ARG_NUMBER, EXP)
    _PROC___(op_log, "log", 1, 1, TR7ARG_NUMBER, LOG) /* 1, 2!! */
    _PROC___(op_sin, "sin", 1, 1, TR7ARG_NUMBER, SIN)
@@ -13415,14 +13437,17 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_atan, "atan", 1, 2, TR7ARG_NUMBER, ATAN)
    _PROC___(op_sqrt, "sqrt", 1, 1, TR7ARG_NUMBER, SQRT)
 #endif
+#endif
 
    /* complex library */
+#if USE_SCHEME_COMPLEX
 /*   _PROC___(op_make_rectangular, "make-rectangular", 2, 2, TR7ARG_NUMBER, CPLX_MKREC) */
 /*   _PROC___(op_make_polar, "make-polar", 2, 2, TR7ARG_NUMBER, CPLX_MKPOL) */
 /*   _PROC___(op_real_part, "real-part", 1, 1, TR7ARG_NUMBER, CPLX_REAL) */
 /*   _PROC___(op_imag_part, "imag-part", 1, 1, TR7ARG_NUMBER, CPLX_IMAG) */
 /*   _PROC___(op_magnitude, "magnitude", 1, 1, TR7ARG_NUMBER, CPLX_MAGN) */
 /*   _PROC___(op_angle, "angle", 1, 1, TR7ARG_NUMBER, CPLX_ANGLE) */
+#endif
 
 /*================= boolean ====================*/
    _PROC___(op_is_boolean, "boolean?", 1, 1, 0, BOOLP)
@@ -13616,11 +13641,15 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 /*   _PROC___(op_is_file_error, "file-error?", 1, 1, 0, FILEERRP) */
 
 /*================= eval ====================*/
+#if USE_SCHEME_EVAL
    _PROC___(op_environment, "environment", 0, INF_ARG, 0, ENV)
    _PROC___(op_eval, "eval", 1, 2, TR7ARG_ANY TR7ARG_ENVIRONMENT, EVAL)
+#endif
 /*   _PROC___(op_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
 /*   _PROC___(op_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
+#if USE_SCHEME_REPL
    _PROC___(op_interaction_environment, "interaction-environment", 0, 0, 0, INT_ENV)
+#endif
 
 /*================= port ====================*/
    _PROC___(op_call_with_port, "call-with-port", 2, 2, TR7ARG_PORT TR7ARG_PROC, CALLWPORT)
@@ -13646,18 +13675,6 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_open_output_bytevector, "open-output-bytevector", 0, 0, 0, OPEN_OUTBYTEVEC)
    _PROC___(op_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_OUTPORT, GET_OUTBYTEVEC)
 
-   /* file library */
-   _PROC___(op_call_with_input_file, "call-with-input-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWINFILE)
-   _PROC___(op_call_with_output_file, "call-with-output-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWOUTFILE)
-
-   _PROC___(op_with_input_file, "with-input-from-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHINFILE)
-   _PROC___(op_with_output_file, "with-output-to-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHOUTFILE)
-
-   _PROC___(op_open_input_file, "open-input-file", 1, 1, TR7ARG_STRING, OPEN_INFILE)
-   _PROC___(op_open_binary_input_file, "open-binary-input-file", 1, 1, TR7ARG_STRING, OPEN_BININFILE)
-   _PROC___(op_open_output_file, "open-output-file", 1, 1, TR7ARG_STRING, OPEN_OUTFILE)
-   _PROC___(op_open_binary_output_file, "open-binary-output-file", 1, 1, TR7ARG_STRING, OPEN_BINOUTFILE)
-
 /*================= input ====================*/
    _PROC___(op_read_char, "read-char", 0, 1, TR7ARG_INPORT, READ_CHAR)
    _PROC___(op_peek_char, "peek-char", 0, 1, TR7ARG_INPORT, PEEK_CHAR)
@@ -13680,11 +13697,13 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_write_bytevector, "write-bytevector", 1, 4, TR7ARG_BYTEVEC TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_BYTEVEC)
    _PROC___(op_flush_output_port, "flush-output-port", 0, 1, TR7ARG_OUTPORT, FLUSH_OUTPORT)
 
-   /* write library */
+/*================= (scheme write) ====================*/
+#if USE_SCHEME_WRITE
    _PROC___(op_write, "write", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE)
    _PROC___(op_write_shared, "write-shared", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SHARED)
    _PROC___(op_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SIMPLE)
    _PROC___(op_display, "display", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, DISPLAY)
+#endif
 
 /*================= (scheme read) ====================*/
 #if USE_SCHEME_READ
@@ -13692,11 +13711,25 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 #endif
 
 /*================= (scheme load) ====================*/
+#if USE_SCHEME_LOAD
    _PROC___(op_load, "load", 1, 2, TR7ARG_STRING TR7ARG_ENVIRONMENT, LOAD)
+#endif
 
 /*================= (scheme file) ====================*/
-   _PROC___(op_file_exists, "file-exists?", 1, 1, TR7ARG_STRING, FILE_EXISTS_P)
+#if USE_SCHEME_FILE
+   _PROC___(op_call_with_input_file, "call-with-input-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWINFILE)
+   _PROC___(op_call_with_output_file, "call-with-output-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWOUTFILE)
    _PROC___(op_delete_file, "delete-file", 1, 1, TR7ARG_STRING, DELETE_FILE)
+   _PROC___(op_file_exists, "file-exists?", 1, 1, TR7ARG_STRING, FILE_EXISTS_P)
+
+   _PROC___(op_open_binary_input_file, "open-binary-input-file", 1, 1, TR7ARG_STRING, OPEN_BININFILE)
+   _PROC___(op_open_binary_output_file, "open-binary-output-file", 1, 1, TR7ARG_STRING, OPEN_BINOUTFILE)
+   _PROC___(op_open_input_file, "open-input-file", 1, 1, TR7ARG_STRING, OPEN_INFILE)
+   _PROC___(op_open_output_file, "open-output-file", 1, 1, TR7ARG_STRING, OPEN_OUTFILE)
+
+   _PROC___(op_with_input_file, "with-input-from-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHINFILE)
+   _PROC___(op_with_output_file, "with-output-to-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHOUTFILE)
+#endif
 
 /*================= (scheme process-context) ====================*/
 #if USE_SCHEME_PROCESS_CONTEXT
