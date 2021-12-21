@@ -2481,6 +2481,41 @@ static int dl_load_ext(tr7_scheme_t tsc, const char *name)
 **************************************************************************
 *
 */
+#if !USE_MATH
+/************* CAUTION this is a hack for compiling with USE_MATH = 0 */
+/************* CAUTION don't compile with USE_MATH = 0 at the moment */
+/************* support of double should be removed if USE_MATH = 0 */
+/************* so name USE_MATH is not the expected one in that case */
+union id {
+   uint64_t i;
+   double d;
+};
+#define _I2D_(x) (((union id){.i = (x)}).d)
+#define _D2I_(x) (((union id){.d = (x)}).i)
+#define _NAN_SI_ (((uint64_t)0x1)<<63)
+#define _NAN_EI_ (((uint64_t)0x7ff)<<52)
+#define _NAN_MI_ ((((uint64_t)0x1)<<52) - 1)
+#define _NAN_(x) (((union id){.i = (uint64_t)(x) | _NAN_EI_}).d)
+#define INFINITY _NAN_(0)
+#define NAN      _NAN_(1)
+#define isnan(x) (((_D2I_(x) & _NAN_EI_) == _NAN_EI_) && ((_D2I_(x) & _NAN_MI_) != 0))
+#define isinf(x) (((_D2I_(x) & _NAN_EI_) == _NAN_EI_) && ((_D2I_(x) & _NAN_MI_) == 0))
+#define isfinite(x) ((_D2I_(x) & _NAN_EI_) != _NAN_EI_)
+
+static double trunc(double x) { return (double)(tr7_int_t)x; }
+static double round(double x) { return x < 0 ? -round(-x) : trunc(x+0.5); }
+static double floor(double x) { double r = trunc(x); return r == x ? r : x > 0 ? r : r - 1.0; }
+static double fmod(double x, double y) { return x - y * trunc(x / y); }
+static double sqrt(double x) {
+   if (x < 0 || isnan(x)) return NAN;
+   if (isinf(x)) return x;
+   double i = 1;
+   int j = 20;
+   while(j--) i = 0.5 * (i + x / i);
+   return i;
+}
+#endif
+
 
 /* get number atom (integer) */
 tr7_t mk_integer(tr7_scheme_t tsc, tr7_int_t num)
@@ -2946,11 +2981,7 @@ int tr7_num_div_trunc_double(tr7_num_t *n, tr7_num_t *nn, double d)
       return 0;
    v = n->is_int ? (double)n->value._int : n->value._double;
    q = v / d;
-#if USE_MATH
    q = trunc(q);
-#else
-   q = (double)((int)q);
-#endif
    tr7_num_set_double(n, q);
    r = v - q * d;
    tr7_num_set_double(nn, r);
@@ -2994,11 +3025,7 @@ int tr7_num_div_floor_double(tr7_num_t *n, tr7_num_t *nn, double d)
       return 0;
    v = n->is_int ? (double)n->value._int : n->value._double;
    q = v / d;
-#if USE_MATH
    q = floor(q);
-#else
-   q = q < 0 ? (double)((int)q) : (double)((int)q) - 1;
-#endif
    tr7_num_set_double(n, q);
    r = v - q * d;
    tr7_num_set_double(nn, r);
@@ -3063,7 +3090,6 @@ static tr7_int_t gcd_int(tr7_int_t a, tr7_int_t b)
    return a;
 }
 
-#if USE_MATH
 static double gcd_double(double a, double b)
 {
    double x;
@@ -3088,7 +3114,6 @@ static double gcd_double(double a, double b)
    }
    return a;
 }
-#endif
 
 /* n := gcd(n, i) */
 void tr7_num_gcd_int(tr7_num_t *n, tr7_int_t i)
@@ -3201,14 +3226,12 @@ static tr7_int_t exsqrt_int(tr7_int_t x, tr7_int_t *pr)
    }
 }
 
-#if USE_MATH
 static double exsqrt_double(double x, double *pr)
 {
    double r = floor(sqrt(x));
    *pr = x - r * r;
    return r;
 }
-#endif
 
 /* (n, nn) := exact sqrt(i) */
 int tr7_num_exact_sqrt_int(tr7_num_t *n, tr7_num_t *nn, tr7_int_t i)
