@@ -32,7 +32,7 @@ typedef union  tr7_cell *tr7_cell_t;
 typedef double          *tr7_double_t;
 typedef intptr_t         tr7_int_t;
 typedef uintptr_t        tr7_uint_t;
-typedef wint_t          tr7_char_t;
+typedef wint_t           tr7_char_t;
 /*
 *****************************************************************************
 * Defining tr7_t
@@ -80,6 +80,20 @@ typedef tr7_pair_t tr7_t;
 #define TR72U(t)          ((uintptr_t)(t))
 #define U2TR7(u)          ((tr7_t)(uintptr_t)(u))
 #define TR7EQ(a,b)        ((a) == (b))
+/*
+* The special value TR7_VOID is intended to represent
+* an invalid value of TR7. On purpose, its value is equal or
+* equivalent to the C value NULL.
+* The value TR7_VOID is used internally for indicating
+* a non-value value (or an undefined value).
+*/
+#define TR7_VOID          I2TR7(0)
+/*
+* This macro test equality to TR7_VOID:
+*
+* TR7_IS_VOID(t): returns true if t is the predefined TR7_VOID
+*/
+#define TR7_IS_VOID(t)    TR7EQ(t, TR7_VOID)
 /*
 * As written above, tr7_t use the lower bits of a pointer compatible integer
 * to encode the kind of data it represent.
@@ -339,13 +353,11 @@ typedef tr7_pair_t tr7_t;
 *  - TR7_NIL             the "NIL" value
 *  - TR7_FALSE TR7_TRUE  the booleans values for False and True
 *  - TR7_EOF             the EOF (end-of-file) mark
-*  - TR7_VOID            the VOID value for undefined values (internal use)
 */
 #define TR7_NIL           TR7_MAKE_VSP(TR7_VSP_PREDEF,0)
 #define TR7_FALSE         TR7_MAKE_VSP(TR7_VSP_PREDEF,1)
 #define TR7_TRUE          TR7_MAKE_VSP(TR7_VSP_PREDEF,2)
 #define TR7_EOF           TR7_MAKE_VSP(TR7_VSP_PREDEF,3)
-#define TR7_VOID          TR7_MAKE_VSP(TR7_VSP_PREDEF,4)
 /*
 * Macros for manipulating VSP kind VSP_PREDEF are:
 *
@@ -354,14 +366,12 @@ typedef tr7_pair_t tr7_t;
 * TR7_IS_TRUE(t): returns true if t is the predefined TR7_TRUE
 * TR7_IS_BOOLEAN(t): returns true if t is TR7_TRUE or TR7_FALSE
 * TR7_IS_EOF(t): returns true if t is the predefined TR7_EOF
-* TR7_IS_VOID(t): returns true if t is the predefined TR7_VOID
 */
 #define TR7_IS_NIL(t)     TR7EQ(t,TR7_NIL)
 #define TR7_IS_FALSE(t)   TR7EQ(t, TR7_FALSE)
 #define TR7_IS_TRUE(t)    TR7EQ(t, TR7_TRUE)
 #define TR7_IS_BOOLEAN(t) (TR7_IS_FALSE(t) || TR7_IS_TRUE(t))
 #define TR7_IS_EOF(t)     TR7EQ(t, TR7_EOF)
-#define TR7_IS_VOID(t)    TR7EQ(t, TR7_VOID)
 /*
 * The VSP kind VSP_CHARACTER
 * --------------------------
