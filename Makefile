@@ -48,3 +48,46 @@ tags: tr7.h tr7.c tr7i.c
 TAGS: tr7.h tr7.c tr7i.c
 	etags $^
 
+allopts = \
+	$(addprefix USE_SCHEME_C, \
+		CASE_LAMBDA \
+		CHAR \
+		COMPLEX \
+		CXR \
+		EVAL \
+		FILE \
+		INEXACT \
+		LAZY \
+		LOAD \
+		PROCESS_CONTEXT \
+		READ \
+		REPL \
+		TIME \
+		WRITE \
+		) \
+	DUMP_LAMBDAS \
+	SHOW_ERROR_LINE \
+	SHOW_OPCODES \
+	USE_ASCII_NAMES \
+	USE_DL \
+	USE_MATH \
+	USE_NO_FEATURES \
+	USE_TRACING \
+	WITH_SHARP_HOOK \
+	AUTO_SHARP_TO_SYMBOL
+
+chkallopts = $(addsuffix .ck, $(allopts))
+
+chkopt: $(chkallopts)
+
+chkoptflags = -O0
+#chkoptflags = -O2 -Wunused-function
+
+
+%.ck:
+	@echo ---------------------------------------------
+	@echo ++ COMPILING FOR $(subst .ck,,$@)=0
+	@$(CC) -c -o tr7.ck.o tr7.c -D$(subst .ck,,$@)=0 $(chkoptflags)
+	@echo ++ COMPILING FOR $(subst .ck,,$@)=1
+	@$(CC) -c -o tr7.ck.o tr7.c -D$(subst .ck,,$@)=1 $(chkoptflags)
+
