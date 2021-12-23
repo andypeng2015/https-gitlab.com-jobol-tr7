@@ -22,9 +22,23 @@
 #define INITFILE       "tr7-init.scm"
 #endif
 #define BANNER         "Tiny R7RS interpreter TR7 0.01\n"
+#define PROMPT         "tr7> "
 
-
-
+#ifndef PATHVAR
+#define PATHVAR        "TR7_PATH"        /* for load (and fallback) */
+#endif
+#ifndef LIBPATHVAR
+#define LIBPATHVAR     "TR7_LIB_PATH"    /* for import */
+#endif
+#ifndef INCPATHVAR
+#define INCPATHVAR     "TR7_INC_PATH"    /* for include */
+#endif
+#ifndef EXTPATHVAR
+#define EXTPATHVAR     "TR7_EXT_PATH"    /* for load extension */
+#endif
+#ifndef PROMPTVAR
+#define PROMPTVAR      "TR7_PROMPT"      /* for load extension */
+#endif
 
 static int memo_is_tty = 0;
 static int memo_nrow = 0;
@@ -152,8 +166,14 @@ static void init(tr7_scheme_t tsc)
    }
 }
 
-
-
+static void addenvstr(tr7_scheme_t tsc,
+                      tr7_strid_t strid,
+                      const char *varname,
+                      const char *defval)
+{
+   const char *val = getenv(varname);
+   tr7_set_string(tsc, strid, val ? val : defval);
+}
 
 #if defined(__APPLE__) && !defined (OSX)
 static int MacTS_main(int argc, char **argv);
@@ -195,6 +215,11 @@ int main(int argc, char **argv)
    }
    tr7_set_standard_ports(tsc);
    tr7_set_argv(argv);
+   addenvstr(tsc, Tr7_StrID_Path, PATHVAR, NULL);
+   addenvstr(tsc, Tr7_StrID_Library_Path, LIBPATHVAR, NULL);
+   addenvstr(tsc, Tr7_StrID_Include_Path, INCPATHVAR, NULL);
+   addenvstr(tsc, Tr7_StrID_Extension_Path, EXTPATHVAR, NULL);
+   addenvstr(tsc, Tr7_StrID_Prompt, PROMPTVAR, PROMPT);
    init(tsc);
 //   if (argc == 1) printf(BANNER);
    tr7_load_file(tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);

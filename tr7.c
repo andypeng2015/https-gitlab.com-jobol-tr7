@@ -33,10 +33,6 @@
 *   - SYMBOL       Management of symbols
 */
 #ifndef ___OPER_
-/*************************************************************/
-#ifndef prompt           /* TODO: REMOVE ME */
-#define prompt "tr7> "   /* TODO: REMOVE ME */
-#endif                   /* TODO: REMOVE ME */
 /*************************************************************************
 * SECTION FEATURING
 * -----------------
@@ -105,20 +101,8 @@
 #define USE_SCHEME_WRITE 1
 #endif
 /*
-* environment variable names for PATH like search of files
+*
 */
-#ifndef PATHVAR
-#define PATHVAR        "TR7_PATH"       /* for load (and fallback) */
-#endif
-#ifndef LIBPATHVAR
-#define LIBPATHVAR     "TR7_LIB_PATH"    /* for import */
-#endif
-#ifndef INCPATHVAR
-#define INCPATHVAR     "TR7_INC_PATH"    /* for include */
-#endif
-#ifndef EXTPATHVAR
-#define EXTPATHVAR     "TR7_EXT_PATH"    /* for load extension */
-#endif
 #ifndef DIR_SEP_CHAR
 #define DIR_SEP_CHAR   '/'               /* directory separator */
 #endif
@@ -474,6 +458,7 @@ struct tr7_scheme {
 #define LOADF_NESTING           32
 #define LOADF_INTERACTIVE (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
 
+   const char *strings[__Tr7_StrID_Count__];
    tr7_t datums;
    unsigned strbufflen;
    char strbuff[STRBUFFSIZE];
@@ -2323,7 +2308,7 @@ static int search_access_file(
    const char *basename, int baselength,
    char path[], int pathsize,
    const char **suffixes, int nrsuffixes,
-   const char *envar)
+   const char *defpath)
 {
    int len, found;
    const char *envpath;
@@ -2342,8 +2327,7 @@ static int search_access_file(
 
    if (!found) {
       /* get search path from environment variable with fallback */
-      envpath = envar != NULL ? getenv(envar) : NULL;
-      envpath = envpath != NULL ? envpath : getenv(PATHVAR);
+      envpath = defpath ? defpath : tsc->strings[Tr7_StrID_Path];
       /* search in environment path if found */
       if (envpath != NULL) {
          while(!found && *envpath) {
@@ -2452,7 +2436,7 @@ static int dl_load_ext(tr7_scheme_t tsc, const char *name)
 
    found = search_access_file(tsc, name, strlen(name), filename, sizeof filename,
                suffixes_extension, (int)(sizeof suffixes_extension / sizeof *suffixes_extension),
-               EXTPATHVAR);
+               tsc->strings[Tr7_StrID_Extension_Path]);
    if (found) {
       handle = dl_attach(filename);
       if (handle != 0) {
@@ -4297,30 +4281,32 @@ static int load_enter_string(tr7_scheme_t tsc, char *start, char *end, unsigned 
 static int load_enter_search(
    tr7_scheme_t tsc,
    const char *basename, int baselength,
-   const char *envar, unsigned loadflags)
+   tr7_strid_t idpath, unsigned loadflags)
 {
    char path[PATH_MAX + 1];
    int found = search_access_file(tsc,
             basename, baselength ? baselength : (int)strlen(basename),
             path, sizeof path,
             suffixes_scheme, (int)(sizeof suffixes_scheme / sizeof *suffixes_scheme),
-            envar);
+            tsc->strings[idpath]);
    return found ? load_enter_for_file(tsc, NULL, path, loadflags) : 0;
 }
 
 static int load_enter_search_import(tr7_scheme_t tsc, const char *basename, int baselength)
 {
-   return load_enter_search(tsc, basename, baselength, LIBPATHVAR, 0);
+   return load_enter_search(tsc, basename, baselength, Tr7_StrID_Library_Path, 0);
 }
 
 static int load_enter_search_load(tr7_scheme_t tsc, FILE * f, const char *fn, unsigned loadflags)
 {
-   return f == NULL ? load_enter_search(tsc, fn, 0, PATHVAR, loadflags) : load_enter_for_file(tsc, f, fn, loadflags);
+   return f == NULL
+             ? load_enter_search(tsc, fn, 0, Tr7_StrID_Path, loadflags)
+             : load_enter_for_file(tsc, f, fn, loadflags);
 }
 
 static int load_enter_search_include(tr7_scheme_t tsc, const char *basename, unsigned loadflags)
 {
-   return load_enter_search(tsc, basename, 0, INCPATHVAR, loadflags);
+   return load_enter_search(tsc, basename, 0, Tr7_StrID_Include_Path, loadflags);
 }
 
 /*
@@ -12470,7 +12456,8 @@ static int op_repl_read(tr7_scheme_t tsc)
 #if OPTIMIZE_NO_CALLCC
       tsc->savestack = TR7_NIL;
 #endif
-      out_str(tsc, prompt);
+      if (tsc->strings[Tr7_StrID_Prompt])
+         out_str(tsc, tsc->strings[Tr7_StrID_Prompt]);
    }
 
    s_guard_kind(tsc, TR7_FROM_OPER(OP_GUARD_ROOT), TR7_GUARD_KIND_ROOT, tsc->dump);
@@ -12964,6 +12951,11 @@ static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->oblist = TR7_NIL;
    tsc->c_nest = TR7_NIL;
    tsc->datums = TR7_NIL;
+   tsc->strings[Tr7_StrID_Path] = 0;
+   tsc->strings[Tr7_StrID_Library_Path] = 0;
+   tsc->strings[Tr7_StrID_Include_Path] = 0;
+   tsc->strings[Tr7_StrID_Extension_Path] = 0;
+   tsc->strings[Tr7_StrID_Prompt] = 0;
 
    tsc->nmemseg = 0;
    tsc->nsuccfrees = 0;
@@ -13133,6 +13125,13 @@ void tr7_register_C_func_list(tr7_scheme_t tsc, const tr7_C_func_list_t *list, u
    const tr7_C_func_list_t *end = &list[count];
    for (; list != end ; list++)
       tr7_register_C_func(tsc, list->name, list->min_args, list->max_args, list->typargs, list->func, list->closure);
+}
+
+void tr7_set_string(tr7_scheme_t tsc, tr7_strid_t strid, const char *value)
+{
+   int idx = (int)strid;
+   if (idx >= 0 && idx < (int)(sizeof tsc->strings / sizeof *tsc->strings))
+      tsc->strings[idx] = value;
 }
 
 void save_from_C_call(tr7_scheme_t tsc)

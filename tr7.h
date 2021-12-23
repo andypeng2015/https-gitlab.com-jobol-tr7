@@ -1398,6 +1398,33 @@ int tr7_is_immutable(tr7_t p);
 void tr7_set_immutable(tr7_t p);
 
 /*
+* This enumeration is for setting strings used internally.
+* This strings are:
+*
+* - Tr7_StrID_Path:            default path and load path
+* - Tr7_StrID_Library_Path:    path for libraries
+* - Tr7_StrID_Include_Path:    path for includes
+* - Tr7_StrID_Extension_Path:  path for extensions
+* - Tr7_StrID_Prompt:          prompt string for default REPL
+*/
+enum tr7_strid
+{
+   Tr7_StrID_Path,
+   Tr7_StrID_Library_Path,
+   Tr7_StrID_Include_Path,
+   Tr7_StrID_Extension_Path,
+   Tr7_StrID_Prompt,
+   __Tr7_StrID_Count__   /* DON'T USE EXCEPT FOR COUNTING STRINGS */
+};
+/*
+* A tiny typedef for identifiers of strings
+*/
+typedef enum tr7_strid tr7_strid_t;
+/*
+* Function to set the 'value' of the string of id 'strid'
+*/
+TR7_EXPORT void tr7_set_string(tr7_scheme_t tsc, tr7_strid_t strid, const char *value);
+/*
 **************************************************************************
 *
 */
