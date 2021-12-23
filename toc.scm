@@ -1,9 +1,11 @@
 ;; jeu de toc
 
-;; couleurs = [ "♠", "♥", "♦", "♣" ]
+;(define couleurs #(♠ ♥ ♦ ♣))
+;(define cartes #(1 2 3 4 5 6 7 8 9 10 V D R))
+;(define jeu (apply append (vector-map (lambda (c) (vector-map (lambda (i) (cons i c)) cartes)) couleurs)))
 
-(define couleurs '(Pique Carreau Coeur Trefle))
-(define cartes '(1 2 3 4 5 6 7 8 9 10 Valet Dame Roi))
+(define couleurs '(♠ ♥ ♦ ♣))
+(define cartes '(1 2 3 4 5 6 7 8 9 10 V D R))
 (define jeu (apply append (map (lambda (c) (map (lambda (i) (cons i c)) cartes)) couleurs)))
 
 (define joueurs '(rouge bleu jaune blanc))
@@ -35,9 +37,9 @@
          (8 ,(f action-std 8))
          (9 ,(f action-std 9))
          (10 ,(f action-std 10))
-         (Valet ,action-valet)
-         (Dame ,(f action-std 12))
-         (Roi ,(f action-as-roi 13))
+         (V ,action-valet)
+         (D ,(f action-std 12))
+         (R ,(f action-as-roi 13))
        )))
 jeu
 
