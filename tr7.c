@@ -726,7 +726,7 @@ static void mark(tr7_scheme_t tsc, tr7_t o)
 
 mark_a:
    /* special NIL case */
-   if (TR7_IS_NIL(current))
+   if (TR7_IS_VOID(current))
       goto mark_next;
 
    /* inspect what to mark */
@@ -5501,6 +5501,9 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
    const char *str = "#<?>";
    tr7_cell_t cell;
    int lenstr;
+
+   if (TR7_IS_VOID(item))
+      return;
 
    switch (TR7_KIND(item)) {
 
