@@ -1425,6 +1425,15 @@ typedef enum tr7_strid tr7_strid_t;
 */
 TR7_EXPORT void tr7_set_string(tr7_scheme_t tsc, tr7_strid_t strid, const char *value);
 /*
+* printing to output-port
+*/
+TR7_EXPORT void tr7_write(tr7_scheme_t tsc, tr7_t item);
+TR7_EXPORT void tr7_write_simple(tr7_scheme_t tsc, tr7_t item);
+TR7_EXPORT void tr7_write_shared(tr7_scheme_t tsc, tr7_t item);
+TR7_EXPORT void tr7_display(tr7_scheme_t tsc, tr7_t item);
+TR7_EXPORT int tr7_display_string(tr7_scheme_t tsc, const char *s);
+
+/*
 **************************************************************************
 *
 */

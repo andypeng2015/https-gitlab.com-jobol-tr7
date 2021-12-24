@@ -5712,16 +5712,36 @@ static void do_print(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t obj)
 }
 
 /* print items */
-int out_str(tr7_scheme_t tsc, const char *s)
+int tr7_display_string(tr7_scheme_t tsc, const char *s)
 {
    port_t *pt = TR7__PORT__PORT(get_stdport(tsc,IDX_STDOUT));
    return port_write_utf8(tsc, pt, s);
 }
 
-static void out_item(tr7_scheme_t tsc, tr7_t item)
+static void print_to(tr7_scheme_t tsc, tr7_t item, int pflags, int idxport)
 {
-   port_t *pt = TR7__PORT__PORT(get_stdport(tsc,IDX_STDOUT));
-   do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_LOOPS, item);
+   port_t *pt = TR7__PORT__PORT(get_stdport(tsc, idxport));
+   do_print(tsc, pt, pflags, item);
+}
+
+void tr7_write(tr7_scheme_t tsc, tr7_t item)
+{
+   print_to(tsc, item, PRTFLG_ESCAPE | PRTFLG_LOOPS, IDX_STDOUT);
+}
+
+void tr7_write_simple(tr7_scheme_t tsc, tr7_t item)
+{
+   print_to(tsc, item, PRTFLG_ESCAPE, IDX_STDOUT);
+}
+
+void tr7_write_shared(tr7_scheme_t tsc, tr7_t item)
+{
+   print_to(tsc, item, PRTFLG_ESCAPE | PRTFLG_SHAREDS, IDX_STDOUT);
+}
+
+void tr7_display(tr7_scheme_t tsc, tr7_t item)
+{
+   print_to(tsc, item, PRTFLG_LOOPS, IDX_STDOUT);
 }
 
 static void log_str(tr7_scheme_t tsc, const char *string)
@@ -5732,8 +5752,7 @@ static void log_str(tr7_scheme_t tsc, const char *string)
 
 static void log_item(tr7_scheme_t tsc, tr7_t item)
 {
-   port_t *pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDERR));
-   do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_LOOPS, item);
+   print_to(tsc, item, PRTFLG_ESCAPE | PRTFLG_LOOPS, IDX_STDERR);
 }
 
 static void log_item_string(tr7_scheme_t tsc, tr7_t item)
@@ -12460,7 +12479,7 @@ static int op_repl_read(tr7_scheme_t tsc)
       tsc->savestack = TR7_NIL;
 #endif
       if (tsc->strings[Tr7_StrID_Prompt])
-         out_str(tsc, tsc->strings[Tr7_StrID_Prompt]);
+         tr7_display_string(tsc, tsc->strings[Tr7_StrID_Prompt]);
    }
 
    s_guard_kind(tsc, TR7_FROM_OPER(OP_GUARD_ROOT), TR7_GUARD_KIND_ROOT, tsc->dump);
@@ -12484,8 +12503,8 @@ static int op_repl_eval(tr7_scheme_t tsc)
       return s_return(tsc);
    }
    if (tsc->loadflags & LOADF_SHOW_EVAL) {
-      out_item(tsc, x);
-      out_str(tsc, "\n");
+      tr7_write(tsc, x);
+      tr7_display_string(tsc, "\n");
    }
    s_save_nil(tsc, OP_T0LVL);
    s_save_nil(tsc, OP_VALUEPRINT);
@@ -12503,8 +12522,8 @@ static int op_repl_print(tr7_scheme_t tsc)
       if (tsc->tracing)
          log_str(tsc, "\nGives: ");
       if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
-         out_item(tsc, tsc->value);
-         out_str(tsc, "\n");
+         tr7_write(tsc, tsc->value);
+         tr7_display_string(tsc, "\n");
       }
    }
    return s_return(tsc);
