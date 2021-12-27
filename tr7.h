@@ -1054,26 +1054,13 @@ typedef struct tr7_vector *tr7_record_t;
 #define TR7_AS_RECORD(t)            (TR7_IS_RECORD(t) ? TR7_TO_RECORD(t) : 0)
 #define TR7_FROM_RECORD(r)          TR7_FROM_CELL(r)
 
-#define TR7_RECID_LENGTH_WIDTH       8
-#define TR7_RECID_LENGTH_MASK       ((1 << TR7_RECID_LENGTH_WIDTH) - 1)
-#define TR7_RECID(order,count)      (((tr7_uint_t)(order) << TR7_RECID_LENGTH_WIDTH) \
-                                    | (tr7_uint_t)(count))
-#define TR7_RECID_LENGTH(recid)     ((recid) & TR7_RECID_LENGTH_MASK)
-#define TR7_RECID_ORDER(recid)      ((recid) >> TR7_RECID_LENGTH_WIDTH)
-
-#define TR7_RECORD_RECID(r)         TR7_HEAD_UVALUE((r)->head)
-#define TR7_RECORD_LENGTH(r)        TR7_RECID_LENGTH(TR7_RECORD_RECID(r))
-#define TR7_RECORD_ORDER(r)         TR7_RECID_ORDER(TR7_RECORD_RECID(r))
+#define TR7_RECORD_LENGTH(r)        TR7_HEAD_UVALUE((r)->head)
 #define TR7_RECORD_ITEM(r,i)        (r)->items[i]
 
-#define TR7_CELL_RECORD_RECID(c)    TR7_RECORD_RECID(TR7_CELL_TO_RECORD(c))
 #define TR7_CELL_RECORD_LENGTH(c)   TR7_RECORD_LENGTH(TR7_CELL_TO_RECORD(c))
-#define TR7_CELL_RECORD_ORDER(c)    TR7_RECORD_INDEX(TR7_CELL_TO_RECORD(c))
 #define TR7_CELL_RECORD_ITEM(c,i)   TR7_RECORD_ITEM(TR7_CELL_TO_RECORD(c),i)
 
-#define TR7_RECID_RECORD(t)         TR7_RECORD_RECID(TR7_TO_RECORD(t))
 #define TR7_LENGTH_RECORD(t)        TR7_RECORD_LENGTH(TR7_TO_RECORD(t))
-#define TR7_ORDER_RECORD(t)         TR7_RECORD_INDEX(TR7_TO_RECORD(t))
 #define TR7_ITEM_RECORD(t,i)        TR7_RECORD_ITEM(TR7_TO_RECORD(t),i)
 /*
 **************************************************************************
