@@ -5,6 +5,9 @@
 *
 * Far successor of tinyscheme, itself successor of minischeme, itself ...
 *
+* SPDX-License-Identifier: 0BSD
+* https://gitlab.com/jobol/tr7
+*
 * This is a huge file that contains everything. The good reason for that
 * is that you can copy it an use it in any of your project.
 * No lib, no dependency, customizable, ... many cool advantages.

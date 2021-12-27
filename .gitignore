@@ -7,4 +7,6 @@ tr7i
 r5rs.pdf
 r6rs.pdf
 r6rs-lib.pdf
-
+tags
+*.swp
+*~

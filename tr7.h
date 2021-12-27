@@ -1,15 +1,17 @@
 /*
 *****************************************************************************
-* TR7.H
-* =====
+* T R 7    0 . 0 1
 *
-* This header comes with tr7, a tiny TR7 interpreter.
+* tiny R7RS-small scheme interpreter
+* This header comes with tr7, a tiny scheme interpreter.
 *
-* C++ programmer MUST include that file in an TR7_EXPORT "C" { ... } section!
+* SPDX-License-Identifier: 0BSD
+* https://gitlab.com/jobol/tr7
+*
+* C++ programmer MUST include that file in an export "C" { ... } section!
 */
 #ifndef _TR7_H
 #define _TR7_H
-
 #include <stdint.h>
 #include <stddef.h>
 /*
