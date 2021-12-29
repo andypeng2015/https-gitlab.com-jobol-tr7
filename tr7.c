@@ -676,13 +676,14 @@ static int markmemseg(memseg_t *ms, unsigned icell, unsigned count)
       return 1;
 
    if (ibit) {
-      unsigned nbits = 32 - ibit > count ? count : 32 - ibit;
-      bits = ((((uint32_t) 1) << nbits) - 1) << ibit;
-      ms->marked[imark] |= bits;
-      count -= nbits;
-      if (!count)
+      unsigned nbits = 32 - ibit;
+      if (nbits >= count) {
+         bits = (bits << count) - bits;
+         ms->marked[imark++] |= bits;
          return 0;
-      imark++;
+      }
+      ms->marked[imark++] |= -bits;
+      count -= nbits;
    }
    while(count >= 32) {
       ms->marked[imark++] = UINT32_MAX;
@@ -786,9 +787,13 @@ mark_cell:
    case TR7_HEAD_KIND_STRING:
    case TR7_HEAD_KIND_SYMBOL:
    case TR7_HEAD_KIND_BYTEVECTOR:
-   case TR7_HEAD_KIND_FOREIGN:
       exmark = 0;
       extend = 2;
+      goto mark_cell_next;
+
+   case TR7_HEAD_KIND_FOREIGN:
+      exmark = 0;
+      extend = 4;
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_CONTINUATION:
@@ -901,17 +906,15 @@ mark_next:                    /* up.  Undo the link switching from steps E4 and 
    /* mark sibling */
    goto mark_a;
 }
+#endif
 /*
-* garbage collection. parameter a is marked.
+*
 */
-static void collect_garbage(tr7_scheme_t tsc)
+static void gc_prepare(tr7_scheme_t tsc)
 {
    memseg_t *ms;
-   tr7_cell_t c, hc;
-   unsigned i, j, ji, n, nfc;
-   uint32_t wm, jm, wf;
+   unsigned i;
    size_t nru32;
-   long prev;
 
    if (tsc->gc_verbose)
       log_str(tsc, "gc...");
@@ -923,34 +926,17 @@ static void collect_garbage(tr7_scheme_t tsc)
       nru32 = (ms->count + 31) >> 5;    /* ((count + 31) / 32) */
       memset(ms->marked, 0, nru32 << 2);        /* nothing marked */
    }
-
-   /* mark system globals */
-   mark(tsc, tsc->oblist);
-   mark(tsc, tsc->global_env);
-   mark(tsc, tsc->libraries);
-
-   /* mark current registers */
-#if OPTIMIZE_NO_CALLCC
-   tsc->savestack = TR7_NIL;
-#endif
-   mark(tsc, tsc->args);
-   mark(tsc, tsc->envir);
-   mark(tsc, tsc->oper);
-   mark(tsc, tsc->dump);
-   mark(tsc, tsc->value);
-   mark(tsc, tsc->params);
-   mark(tsc, tsc->features);
-   mark(tsc, tsc->loadport);
-   mark(tsc, tsc->loadenv);
-   mark(tsc, tsc->datums);
-   for (i = 0; i < (int)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
-      mark(tsc, TR7_FROM_CELL(&tsc->stdports[i]));
-
-   /* Mark recent objects the interpreter doesn't know about yet. */
-   for (i = tsc->recent_count ; i ;)
-      mark(tsc, tsc->recents[--i]);
-   /* Mark any older stuff above nested C calls */
-   mark(tsc, tsc->c_nest);
+}
+/*
+*
+*/
+static void gc_collect(tr7_scheme_t tsc)
+{
+   memseg_t *ms;
+   tr7_cell_t c, hc;
+   unsigned i, j, ji, n, nfc;
+   uint32_t wm, jm, wf;
+   long prev;
 
    /* garbage collect */
    prev = tsc->free_cells;
@@ -965,31 +951,41 @@ static void collect_garbage(tr7_scheme_t tsc)
       c = hc = ms->cells;
       for (j = n = nfc = ji = 0 ; j < ms->count ; ji++) {
          wm = ms->marked[ji];
-         if (!~wm) {/* fully marked */
-            n += freecells_queue(tsc, hc, nfc);
+         ms->marked[ji] = 0;/*reset the mark now*/
+         if (!~wm) {/* fully hmarked */
+            if (nfc)
+               n += freecells_queue(tsc, hc, nfc);
             nfc = 0;
             j += 32;
             c += 32;
          }
          else {
             wf = ms->final[ji];
-            if (!(wm | wf)) {
+            if (!(wm | wf)) {/*nomark, no finalizer*/
                if (!nfc)
                   hc = c;
-               nfc += 32;
-               j += 32;
-               c += 32;
+               if (j + 32 <= ms->count) {
+                  nfc += 32;
+                  c += 32;
+                  j += 32;
+               }
+               else {
+                  nfc += ms->count - j;
+                  c += ms->count - j;
+                  j = ms->count;
+               }
             }
             else {
                for (jm = 1 ; jm && j < ms->count ; j++, jm <<= 1, c++) {
-                  if (jm & wm) {
-                     n += freecells_queue(tsc, hc, nfc);
+                  if (jm & wm) {/*marked*/
+                     if (nfc)
+                        n += freecells_queue(tsc, hc, nfc);
                      nfc = 0;
                   }
-                  else {
+                  else {/*not marked*/
                      if (!nfc++)
                         hc = c;
-                     if (wf & jm) {
+                     if (wf & jm) {/*finalizer*/
                         wf ^= jm;
                         /* add cases here for finalizing */
                         switch (TR7_CELL_KIND(c)) {
@@ -1007,15 +1003,18 @@ static void collect_garbage(tr7_scheme_t tsc)
                      }
                   }
                }
+               /* update final flags */
+               ms->final[ji] = wf;
             }
-            /* update final flags */
-            ms->final[ji] = wf;
          }
       }
-      tsc->free_cells += n + freecells_queue(tsc, hc, nfc);
+      if (nfc)
+         n += freecells_queue(tsc, hc, nfc);
+      tsc->free_cells += n;
    }
    freecells_dequeue(tsc);
 
+   /* log if required */
    if (tsc->gc_verbose) {
 #if 0
       char msg[80];
@@ -1051,12 +1050,12 @@ static int memseg_multi_alloc(tr7_scheme_t tsc, unsigned n)
       memseg_t *ms = memalloc(tsc, size);
       if (ms == 0)
          break;
+      memset(ms, 0, size);
 
       /* init fields */
       ms->count = count;
       ms->marked = (uint32_t *)(&ms->cells[count]);
       ms->final = &ms->marked[nru32];
-      memset(ms->final, 0, nru32 << 2);
 
       /* keep segments sorted */
       i = tsc->nmemseg++;
@@ -1112,6 +1111,48 @@ static tr7_cell_t find_consecutive_cells(tr7_scheme_t tsc, unsigned n, int final
       ms->final[i >> 5] |= ((uint32_t) 1) << (i & 31);
    }
    return res;
+}
+/*
+* garbage collection. parameter a is marked.
+*/
+static void collect_garbage(tr7_scheme_t tsc)
+{
+   unsigned i;
+
+   /* prepare marking */
+   gc_prepare(tsc);
+
+   /* mark system globals */
+   mark(tsc, tsc->oblist);
+   mark(tsc, tsc->global_env);
+   mark(tsc, tsc->libraries);
+
+   /* mark current registers */
+#if OPTIMIZE_NO_CALLCC
+   tsc->savestack = TR7_NIL;
+#endif
+   mark(tsc, tsc->args);
+   mark(tsc, tsc->envir);
+   mark(tsc, tsc->oper);
+   mark(tsc, tsc->dump);
+   mark(tsc, tsc->value);
+   mark(tsc, tsc->params);
+   mark(tsc, tsc->features);
+   mark(tsc, tsc->loadport);
+   mark(tsc, tsc->loadenv);
+   mark(tsc, tsc->datums);
+   mark(tsc, tsc->errorid);
+   for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
+      mark(tsc, TR7_FROM_CELL(&tsc->stdports[i]));
+
+   /* Mark recent objects the interpreter doesn't know about yet. */
+   for (i = tsc->recent_count ; i ;)
+      mark(tsc, tsc->recents[--i]);
+   /* Mark any older stuff above nested C calls */
+   mark(tsc, tsc->c_nest);//
+
+   /* garbage collect */
+   gc_collect(tsc);
 }
 /*
 * Allocation of n consecutive items in the heap of 'tsc'.
@@ -1195,7 +1236,7 @@ static tr7_t push_recent_alloc(tr7_scheme_t tsc, tr7_t last)
       unsigned i = tsc->recent_count++;
       tsc->recents[i] = last;
       if (tsc->recent_count == NRECENTS) {
-         //TODO log printf("RECENT OVERFLOW!!\n");
+         //log_str(tsc, "RECENT OVERFLOW!!\n");
          tr7_t repl = wrap_recent_allocs(tsc);
          if (!TR7_IS_FALSE(repl)) {
             tsc->recents[0] = repl;
@@ -12999,7 +13040,6 @@ static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->malloc = config->malloc;
    tsc->realloc = config->realloc;
    tsc->free = config->free;
-   tsc->free_cells = 0;
    tsc->no_memory = 0;
 #if STRESS_GC_RESILIENCE
    tsc->gc_resilience = 0;
@@ -13038,6 +13078,7 @@ static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
    tsc->strings[Tr7_StrID_Extension_Path] = 0;
    tsc->strings[Tr7_StrID_Prompt] = 0;
 
+   tsc->free_cells = 0;
    tsc->nmemseg = 0;
    tsc->nsuccfrees = 0;
    tsc->firstfree = 0;
