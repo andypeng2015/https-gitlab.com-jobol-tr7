@@ -383,7 +383,6 @@ struct _port_ {
 typedef struct memseg memseg_t;
 struct memseg {
    unsigned       count;      /* count of cells in the segment */
-   uint32_t      *final;      /* bit array of finalize flags */
    uint32_t      *marked;     /* bit array for marked flags */
    union tr7_cell cells[];    /* cells of the memory segment */
 };
@@ -659,7 +658,7 @@ static memseg_t *search_memseg(tr7_scheme_t tsc, tr7_cell_t c)
 */
 static int markmemseg(memseg_t *ms, unsigned icell, unsigned count)
 {
-   unsigned imark = icell >> 5;
+   unsigned imark = (icell >> 5) << 1;
    unsigned ibit  = icell & 31;
    uint32_t bits  = ((uint32_t) 1) << ibit;
 
@@ -673,11 +672,13 @@ static int markmemseg(memseg_t *ms, unsigned icell, unsigned count)
          ms->marked[imark++] |= bits;
          return 0;
       }
-      ms->marked[imark++] |= -bits;
+      ms->marked[imark] |= -bits;
+      imark += 2;
       count -= nbits;
    }
    while(count >= 32) {
-      ms->marked[imark++] = UINT32_MAX;
+      ms->marked[imark] = UINT32_MAX;
+      imark += 2;
       count -= 32;
    }
    if (count) {
@@ -827,7 +828,7 @@ static int ismarked(tr7_scheme_t tsc, tr7_cell_t head, memseg_t **pms, unsigned 
    if (!ms)
       return 0;
    unsigned icell = *picell = (unsigned) (head - ms->cells);
-   unsigned imark = icell >> 5;
+   unsigned imark = (icell >> 5) << 1;
    unsigned ibit  = icell & 31;
    uint32_t bits  = ((uint32_t) 1) << ibit;
    return ms->marked[imark] & bits;
@@ -1077,7 +1078,7 @@ static void gc_collect(tr7_scheme_t tsc)
    while (i > 0) {
       ms = tsc->memsegs[--i];
       c = hc = ms->cells;
-      for (j = n = nfc = ji = 0 ; j < ms->count ; ji++) {
+      for (j = n = nfc = ji = 0 ; j < ms->count ; ji += 2) {
          wm = ms->marked[ji];
          ms->marked[ji] = 0;/*reset the mark now*/
          if (!~wm) {/* fully hmarked */
@@ -1088,7 +1089,7 @@ static void gc_collect(tr7_scheme_t tsc)
             c += 32;
          }
          else {
-            wf = ms->final[ji];
+            wf = ms->marked[ji + 1];
             if (!(wm | wf)) {/*nomark, no finalizer*/
                if (!nfc)
                   hc = c;
@@ -1132,7 +1133,7 @@ static void gc_collect(tr7_scheme_t tsc)
                   }
                }
                /* update final flags */
-               ms->final[ji] = wf;
+               ms->marked[ji + 1] = wf;
             }
          }
       }
@@ -1183,7 +1184,6 @@ static int memseg_multi_alloc(tr7_scheme_t tsc, unsigned n)
       /* init fields */
       ms->count = count;
       ms->marked = (uint32_t *)(&ms->cells[count]);
-      ms->final = &ms->marked[nru32];
 
       /* keep segments sorted */
       i = tsc->nmemseg++;
@@ -1236,7 +1236,7 @@ static tr7_cell_t find_consecutive_cells(tr7_scheme_t tsc, unsigned n, int final
    if (final) {
       ms = search_memseg(tsc, res);
       i = (unsigned) (res - ms->cells);
-      ms->final[i >> 5] |= ((uint32_t) 1) << (i & 31);
+      ms->marked[((i >> 5) << 1) + 1] |= ((uint32_t) 1) << (i & 31);
    }
    return res;
 }
