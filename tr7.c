@@ -1093,16 +1093,9 @@ static void gc_collect(tr7_scheme_t tsc)
             if (!(wm | wf)) {/*nomark, no finalizer*/
                if (!nfc)
                   hc = c;
-               if (j + 32 <= ms->count) {
-                  nfc += 32;
-                  c += 32;
-                  j += 32;
-               }
-               else {
-                  nfc += ms->count - j;
-                  c += ms->count - j;
-                  j = ms->count;
-               }
+               nfc += 32;
+               c += 32;
+               j += 32;
             }
             else {
                for (jm = 1 ; jm && j < ms->count ; j++, jm <<= 1, c++) {
@@ -1150,11 +1143,13 @@ static void gc_collect(tr7_scheme_t tsc)
       snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld).\n", (tsc->free_cells - prev), (long) ((sizeof(union tr7_cell)) * (tsc->free_cells - prev))
           );
 #else
+      long count = ITEM_SEGSIZE;
       char msg[120];
+      if (count & 31) count += 32 - (count & 31);
       snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld), %ld free now (%ld/%ld).\n",
                (tsc->free_cells - prev),
                (long) ((sizeof(union tr7_cell)) * (tsc->free_cells - prev)),
-               tsc->free_cells, (long) (tsc->free_cells * (long) sizeof(union tr7_cell)), (long) (tsc->nmemseg * (long) sizeof(union tr7_cell) * ITEM_SEGSIZE)
+               tsc->free_cells, (long) (tsc->free_cells * (long) sizeof(union tr7_cell)), (long) (tsc->nmemseg * (long) sizeof(union tr7_cell) * count)
           );
 #endif
       log_str(tsc, msg);
@@ -1165,11 +1160,17 @@ static void gc_collect(tr7_scheme_t tsc)
 */
 static int memseg_multi_alloc(tr7_scheme_t tsc, unsigned n)
 {
+   size_t nru32, size;
    unsigned i, k, count = ITEM_SEGSIZE;
 
+   /* adjust count to align of 32 */
+   count = ITEM_SEGSIZE;
+   if (count & 31)
+      count += 32 - (count & 31);
+
    /* compute sizes */
-   size_t nru32 = (count + 31) >> 5;   /* ((count + 31) / 32) */
-   size_t size = sizeof(memseg_t);
+   nru32 = count >> 5;   /* count / 32) */
+   size = sizeof(memseg_t);
    size += nru32 << (2 + 1);    /* 2 * nru32 * sizeof(uint32_t) */
    size += count * sizeof(union tr7_cell);
 
