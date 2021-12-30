@@ -74,7 +74,8 @@ allopts = \
 	USE_NO_FEATURES \
 	USE_TRACING \
 	WITH_SHARP_HOOK \
-	AUTO_SHARP_TO_SYMBOL
+	AUTO_SHARP_TO_SYMBOL \
+	STACKED_GC
 
 chkallopts = $(addsuffix .ck, $(allopts))
 

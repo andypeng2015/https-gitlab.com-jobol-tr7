@@ -217,6 +217,7 @@
 *  ASSUME_TAIL_CALL_OPT       : 1 : Allows naming ASCII control codes
 *  OPTIMIZE_NO_CALLCC         : 1 : Assumes that call/cc is rare
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
+*  STACKED_GC                 : 1 : GC use the program stack to mark recurssively
 *
 * ASSUME_TAIL_CALL_OPT avoids returning to the main loop
 * of evaluation cycle if possible.
@@ -242,6 +243,11 @@
 */
 #ifndef STRESS_GC_RESILIENCE
 # define STRESS_GC_RESILIENCE 0
+#endif
+/*
+*/
+#ifndef STACKED_GC
+# define STACKED_GC 1
 #endif
 /*************************************************************************
 * SECTION INCLUDING
@@ -648,21 +654,6 @@ static memseg_t *search_memseg(tr7_scheme_t tsc, tr7_cell_t c)
    return 0; /* not found */
 }
 /*
-* mark as used the 'count' successives cells starting at 'head'
-* returns 1 if already marked
-*/
-static int ismarked(tr7_scheme_t tsc, tr7_cell_t head, memseg_t **pms, unsigned *picell)
-{
-   memseg_t *ms = *pms = search_memseg(tsc, head);
-   if (!ms)
-      return 0;
-   unsigned icell = *picell = (unsigned) (head - ms->cells);
-   unsigned imark = icell >> 5;
-   unsigned ibit  = icell & 31;
-   uint32_t bits  = ((uint32_t) 1) << ibit;
-   return ms->marked[imark] & bits;
-}
-/*
 * mark as used the 'count' successives cells starting at 'icell'
 * returns 1 if already marked
 */
@@ -703,6 +694,143 @@ static int setmarked(tr7_scheme_t tsc, tr7_cell_t head, unsigned count)
 {
    memseg_t *ms = search_memseg(tsc, head);
    return ms ? markmemseg(ms, (unsigned)(head - ms->cells), count) : 0;
+}
+#if STACKED_GC
+/*
+* This GC mark algorithm use the program stack
+*/
+static void mark(tr7_scheme_t tsc, tr7_t current)
+{
+   tr7_cell_t cell;
+   tr7_pair_t pair;
+   unsigned extend; /* full extend in count of cell of a cell */
+   unsigned exmark; /* extend of the cell after head to be marked */
+   unsigned idx;
+
+next:
+   /* special NIL case */
+   if (TR7_IS_VOID(current))
+      return;
+
+   /* inspect what to mark */
+   switch (TR7_KIND(current)) {
+   case TR7_KIND_PAIR:
+      goto mark_pair;
+
+   case TR7_KIND_CELL:
+      goto mark_cell;
+
+   case TR7_KIND_DOUBLE:
+      setmarked(tsc, (tr7_cell_t)TR7_TO_DOUBLE(current), NCELL_OF_TYPE(double));
+      return;
+
+   default:
+      return;
+   }
+
+mark_pair:
+   /* mark the pair */
+   pair = TR7_TO_PAIR(current);
+   if (setmarked(tsc, (tr7_cell_t) pair, NCELL_OF_PTR(pair)))
+      return;
+
+   mark(tsc, pair->car);
+   current = pair->cdr;
+   goto next;
+
+mark_cell:
+   /* mark a cell */
+   cell = TR7_TO_CELL(current);
+   switch (TR7_CELL_KIND(cell)) {
+   case TR7_HEAD_KIND_RATIONAL:
+   case TR7_HEAD_KIND_COMPLEX:
+   default:
+      /* should not happen! */
+      /* ns of 0 */
+      return;
+
+   case TR7_HEAD_KIND_PORT:
+      if (TR7_CELL_PORT__PORT_(cell)->flags & (port_string | port_bytevector))
+         mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
+      /*@fallthrough@*/
+
+   case TR7_HEAD_KIND_STRING:
+   case TR7_HEAD_KIND_SYMBOL:
+   case TR7_HEAD_KIND_BYTEVECTOR:
+      exmark = 0;
+      extend = 2;
+      goto mark_cell_next;
+
+   case TR7_HEAD_KIND_FOREIGN:
+      exmark = 0;
+      extend = 4;
+      goto mark_cell_next;
+
+   case TR7_HEAD_KIND_CONTINUATION:
+      exmark = 1;
+      break;
+
+   case TR7_HEAD_KIND_MACRO:
+   case TR7_HEAD_KIND_LAMBDA:
+   case TR7_HEAD_KIND_CASE_LAMBDA:
+   case TR7_HEAD_KIND_PROMISE:
+   case TR7_HEAD_KIND_PARAMETER:
+   case TR7_HEAD_KIND_PARAMSAVE:
+      exmark = 2;
+      break;
+
+   case TR7_HEAD_KIND_GUARD:
+   case TR7_HEAD_KIND_STACK:
+      exmark = 3;
+      break;
+
+   case TR7_HEAD_KIND_TRANSFORM:
+      exmark = 4;
+      break;
+
+   case TR7_HEAD_KIND_DYNAWIND:
+      exmark = 5;
+      break;
+
+   case TR7_HEAD_KIND_ENVIRONMENT:
+      exmark = 1 + TR7_HEAD_VALUE(cell->head);
+      break;
+
+   case TR7_HEAD_KIND_VECTOR:
+      exmark = TR7_CELL_VECTOR_LENGTH(cell);
+      break;
+
+   case TR7_HEAD_KIND_RECORD:
+      exmark = TR7_CELL_RECORD_LENGTH(cell);
+      break;
+   }
+   extend = 1 + exmark;
+
+mark_cell_next:
+   if (setmarked(tsc, cell, extend))
+      return;
+   if (!exmark)
+      return;
+   current = ((tr7_vector_t)cell)->items[0];
+   for(idx = 1 ; idx < exmark ; idx++)
+      mark(tsc, ((tr7_vector_t)cell)->items[idx]);
+   goto next;
+}
+#else
+/*
+* mark as used the 'count' successives cells starting at 'head'
+* returns 1 if already marked
+*/
+static int ismarked(tr7_scheme_t tsc, tr7_cell_t head, memseg_t **pms, unsigned *picell)
+{
+   memseg_t *ms = *pms = search_memseg(tsc, head);
+   if (!ms)
+      return 0;
+   unsigned icell = *picell = (unsigned) (head - ms->cells);
+   unsigned imark = icell >> 5;
+   unsigned ibit  = icell & 31;
+   uint32_t bits  = ((uint32_t) 1) << ibit;
+   return ms->marked[imark] & bits;
 }
 /*
 *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
