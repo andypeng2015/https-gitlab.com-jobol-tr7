@@ -7673,7 +7673,7 @@ static int op_set_next(tr7_scheme_t tsc)
 /* implement 'begin' */
 static int op_begin(tr7_scheme_t tsc)
 {
-   return do_begin(tsc, tsc->args);
+   return TR7_IS_NIL(tsc->args) ? s_return_void(tsc) : do_begin(tsc, tsc->args);
 }
 
 /* operate 'cond' */
