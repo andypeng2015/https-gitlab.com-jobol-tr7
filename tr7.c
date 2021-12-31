@@ -13593,16 +13593,28 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 
    _SYNTAX_(op_define_syntax, "define-syntax", 0, 0, 0, DEFSYN)
 
+   _SYNTAX_(op_define_library, "define-library", 0, 0, 0, DEFLIB)
+   ___OPER_(op_define_library_inner, 0, 0, 0, 0, DEFLIB_INNER)
+   ___OPER_(op_define_library_export, 0, 0, 0, 0, DEFLIB_EXPORT)
+   ___OPER_(op_define_library_cond, 0, 0, 0, 0, DEFLIB_COND)
+
+/*================= record ====================*/
    _SYNTAX_(op_define_record_type, "define-record-type", 0, 0, 0, TYPDEF)
    ___OPER_(op_is_type, 0, 0, 0, 0, TYPP)
    ___OPER_(op_type_constructor, 0, 0, 0, 0, TYPCON)
    ___OPER_(op_type_accessor, 0, 0, 0, 0, TYPACC)
    ___OPER_(op_type_modifier, 0, 0, 0, 0, TYPMOD)
-
-   _SYNTAX_(op_define_library, "define-library", 0, 0, 0, DEFLIB)
-   ___OPER_(op_define_library_inner, 0, 0, 0, 0, DEFLIB_INNER)
-   ___OPER_(op_define_library_export, 0, 0, 0, 0, DEFLIB_EXPORT)
-   ___OPER_(op_define_library_cond, 0, 0, 0, 0, DEFLIB_COND)
+#if USE_SRFI_136
+   _PROC___(op_is_record, "record?", 1, 1, TR7ARG_ANY, RECORDP)
+   _PROC___(op_is_rectypdesc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECTYPDESCP)
+   _PROC___(op_rectypdesc, "record-type-descriptor", 1, 1, TR7ARG_RECORD, RECTYPDESC)
+   _PROC___(op_rectyp_pred, "record-type-predicate", 1, 1, TR7ARG_RECTYPDESC, RECTYPDESC)
+   _PROC___(op_rectyp_name, "record-type-name", 1, 1, TR7ARG_RECTYPDESC, RECTYPDESC)
+   _PROC___(op_rectyp_parent, "record-type-parent", 1, 1, TR7ARG_RECTYPDESC, RECTYPDESC)
+   _PROC___(op_rectyp_fields, "record-type-fields", 1, 1, TR7ARG_RECTYPDESC, RECTYPDESC)
+   _PROC___(op_make_rectypdesc, "make-record-type-descriptor", 2, 3, TR7ARG_RECTYPDESC, RECTYPDESC)
+   _PROC___(op_make_record, "make-record", 2, 2, TR7ARG_RECTYPDESC TR7ARG_VECTOR, MKRECORD)
+#endif
 
 /*================= equivalence ====================*/
    _PROC___(op_eq, "eq?", 2, 2, TR7ARG_ANY, EQ)
