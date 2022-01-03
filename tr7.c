@@ -7022,13 +7022,13 @@ static tr7_t error_item(tr7_scheme_t tsc, tr7_t errobj, int index)
 /* access error message */
 tr7_t tr7_error_message(tr7_scheme_t tsc, tr7_t errobj)
 {
-   return error_item(tsc, errobj, 0);
+   return error_item(tsc, errobj, RECORD_FIELD_OFFSET + 0);
 }
 
 /* access error irritants */
 tr7_t tr7_error_irritants(tr7_scheme_t tsc, tr7_t errobj)
 {
-   return error_item(tsc, errobj, 1);
+   return error_item(tsc, errobj, RECORD_FIELD_OFFSET + 1);
 }
 
 /* create an instance of error */
