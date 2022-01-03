@@ -1259,6 +1259,87 @@ radix
 (delete-file "invalidfile")
 (file-exists? "invalidfile")
 
+;;;; EXTRA srfi 136
+
+(define-record-type <root>
+   root
+   root?
+   (value root-get root-set!))
+
+(define-record-type (<kind1> <root>)
+   kind1
+   kind1?
+   (value1 kind1-get1 kind1-set1!)
+   (value2 kind1-get2))
+
+(define-record-type (<kind2> <root>)
+   kind2
+   kind2?
+   (value1 kind2-get1 kind2-set1!)
+   (value2 kind2-get2))
+
+(define-record-type (<kind22> <kind2>)
+   kind22
+   kind22?
+   (value22 kind22-get))
+
+(define r   (root     1))
+(define k1  (kind1   11  12  13))
+(define k2  (kind2   21  22  23))
+(define k22 (kind22 221 222 223 224))
+   
+(root? r)
+(root? k1)
+(root? k2)
+(root? k22)
+
+(kind1? r)
+(kind1? k1)
+(kind1? k2)
+(kind1? k22)
+
+(kind2? r)
+(kind2? k1)
+(kind2? k2)
+(kind2? k22)
+
+(kind22? r)
+(kind22? k1)
+(kind22? k2)
+(kind22? k22)
+
+(root-get r)
+(root-get k1)
+(root-get k2)
+(root-get k22)
+
+(root-set! r   1001)
+(root-set! k1  1011)
+(root-set! k2  1021)
+(root-set! k22 1221)
+
+(root-get r)
+(root-get k1)
+(root-get k2)
+(root-get k22)
+
+(kind1-get1 k1)
+(kind2-get1 k2)
+(kind2-get1 k22)
+
+(kind1-set1! k1  1012)
+(kind2-set1! k2  1022)
+(kind2-set1! k22 1222)
+
+(kind1-get1 k1)
+(kind2-get1 k2)
+(kind2-get1 k22)
+
+(kind1-get2 k1)
+(kind2-get2 k2)
+(kind2-get2 k22)
+(kind22-get k22)
+
 ;;;; END
 
 (display "END\n")

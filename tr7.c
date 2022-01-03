@@ -60,6 +60,7 @@
 *  USE_SCHEME_REPL            : 1 : Implement (scheme repl)
 *  USE_SCHEME_TIME            : 1 : Implement (scheme time)
 *  USE_SCHEME_WRITE           : 1 : Implement (scheme write)
+*  USE_SRFI_136               : 1 : Implement (srfi 136)
 */
 #ifndef USE_SCHEME_CASE_LAMBDA
 #define USE_SCHEME_CASE_LAMBDA 1
@@ -102,6 +103,9 @@
 #endif
 #ifndef USE_SCHEME_WRITE
 #define USE_SCHEME_WRITE 1
+#endif
+#ifndef USE_SRFI_136
+#define USE_SRFI_136 1
 #endif
 /*
 *
@@ -410,7 +414,7 @@ struct tr7_scheme {
    tr7_t savestack;          /* saved stack */
 #endif
    tr7_t params;             /* head of parameters a-list */
-   tr7_t errorid;            /* type id of the error */
+   tr7_t error_desc;         /* record descriptor of error */
    tr7_t oblist;             /* tr7_t to symbol table */
 
    /* memory manager */
@@ -1257,7 +1261,7 @@ static void collect_garbage(tr7_scheme_t tsc)
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
    mark(tsc, tsc->datums);
-   mark(tsc, tsc->errorid);
+   mark(tsc, tsc->error_desc);
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
       mark(tsc, TR7_FROM_CELL(&tsc->stdports[i]));
 
@@ -2334,7 +2338,7 @@ tr7_t tr7_make_symbol_static(tr7_scheme_t tsc, const char *sutf8)
 }
 /*
 */
-const char *tr7_symbol_name(tr7_t symbol)
+const char *tr7_symbol_string(tr7_t symbol)
 {
    return TR7_CONTENT_SYMBOL(symbol);
 }
@@ -3456,7 +3460,7 @@ static tr7_t oblist_get(tr7_scheme_t tsc, const char *name, int create, int copy
    h = x = TR7_ITEM_VECTOR(tsc->oblist, location);
    for ( ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
       s = TR7_CAR(x);
-      if (strcmp(name, tr7_symbol_name(s)) == 0)
+      if (strcmp(name, tr7_symbol_string(s)) == 0)
          return s;
    }
    if (!create)
@@ -3524,7 +3528,7 @@ static void new_environment(tr7_scheme_t tsc, tr7_t lower)
 
 #define hashptr(p)  ((int)((((uintptr_t)(p))>>4) & 0x7ffffff))
 
-static int environment_get(tr7_t env, tr7_t symbol, tr7_t * value)
+static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
 {
    tr7_t y;
    int count, location;
@@ -3939,114 +3943,283 @@ static tr7_t mk_promise(tr7_scheme_t tsc, int flags, tr7_t expr, tr7_t env)
 * SECTION RECORD
 * --------------
 * The records are internally handled accordingly to the SRFI 136.
+* A record descriptor is a record whose recid is itself.
 */
-#define RECORD_RECTYP        0
-#define RECORD_FIELD_OFFSET  1
-#define RECTYP_SELF          0
-#define RECTYP_NAME          1
-#define RECTYP_FIELD_OFFSET  2
+#define RECORD_RECID              0
+#define RECORD_FIELD_OFFSET       1
+#define RECORD_DESC_SELF          0
+#define RECORD_DESC_NAME          1
+#define RECORD_DESC_PARENT        2
+#define RECORD_DESC_FIELD_COUNT   3
+#define RECORD_DESC_FIELD_OFFSET  4
 /*
-* Create a record type of name and count fields, return it
-* A record type is a record whose recid is itself.
+* Return the record pointer if 'item' is a record descriptor, or otherwise 0
 */
-static tr7_t mk_record_type(tr7_scheme_t tsc, unsigned count, tr7_t name, tr7_t fields)
+tr7_record_t tr7_as_record_desc(tr7_t item)
 {
-   tr7_t fld;
-   unsigned idx, len = RECTYP_FIELD_OFFSET + count;
-   tr7_record_t rec = get_cells(tsc, 1 + len, 0);
-   if (!rec)
-      return TR7_NIL;
-
-   rec->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_RECORD);
-   rec->items[RECTYP_SELF] = TR7_FROM_RECORD(rec);
-   rec->items[RECTYP_NAME] = name;
-   for (idx = RECTYP_FIELD_OFFSET ; idx < len ; idx++) {
-      if (!TR7_IS_PAIR(fields))
-         fld = TR7_FALSE;
-      else {
-         fld = TR7_CAR(fields);
-         fields = TR7_CDR(fields);
-      }
-      rec->items[idx] = fld;
-   }
-
-   return push_recent_cell(tsc, rec);
+   tr7_record_t desc = TR7_AS_RECORD(item);
+   return (desc && TR7_RECORD_ITEM(desc, RECORD_DESC_SELF) == item) ? desc : 0;
 }
 /*
-* create an instance of the record type 'rectyp' and init it with 'init'
+* Is 'item' a record descriptor?
 */
-static tr7_t mk_record_instance(tr7_scheme_t tsc, tr7_t rectyp, tr7_t init)
+int tr7_is_record_desc(tr7_t item)
 {
-   unsigned idx, nrfld = (unsigned)TR7_LENGTH_RECORD(rectyp) - RECTYP_FIELD_OFFSET, count = nrfld + RECORD_FIELD_OFFSET;
+   return !!tr7_as_record_desc(item);
+}
+/*
+*/
+static unsigned record_desc_field_count(tr7_t recdesc)
+{
+   return (unsigned)TR7_TO_INT(TR7_ITEM_RECORD(recdesc, RECORD_DESC_FIELD_COUNT));
+}
+/*
+* Create a record descriptor of name and count fields, return it
+*/
+static tr7_t mk_record_desc(tr7_scheme_t tsc, tr7_t name, tr7_t parent, unsigned count)
+{
+   unsigned idx, nrfields = count;
+   unsigned len = RECORD_DESC_FIELD_OFFSET + 2 * count;
+   tr7_record_t par, desc = get_cells(tsc, 1 + len, 0);
+   if (!desc)
+      return TR7_VOID;
+   par = tr7_as_record_desc(parent);
+   if (par)
+      nrfields += record_desc_field_count(parent);
+   else
+      parent = TR7_FALSE;
+   desc->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_RECORD);
+   TR7_RECORD_ITEM(desc, RECORD_DESC_SELF) = TR7_FROM_RECORD(desc);
+   TR7_RECORD_ITEM(desc, RECORD_DESC_NAME) = name;
+   TR7_RECORD_ITEM(desc, RECORD_DESC_PARENT) = parent;
+   TR7_RECORD_ITEM(desc, RECORD_DESC_FIELD_COUNT) = TR7_FROM_INT(nrfields);
+   for (idx = RECORD_DESC_FIELD_OFFSET ; idx < len ; idx++)
+      TR7_RECORD_ITEM(desc, idx) = TR7_FALSE;
+
+   return push_recent_cell(tsc, desc);
+}
+/*
+* add a field to the record desciptor
+*/
+static int record_desc_put_field(tr7_scheme_t tsc, tr7_t recdesc, unsigned index, tr7_t name, int mutable)
+{
+   tr7_record_t desc = TR7_TO_RECORD(recdesc);
+   unsigned idx = RECORD_DESC_FIELD_OFFSET + 2 * index;
+   if (idx >= TR7_RECORD_LENGTH(desc))
+      return 0;
+   TR7_RECORD_ITEM(desc, idx) = name;
+   TR7_RECORD_ITEM(desc, idx + 1) = mutable ? TR7_TRUE : TR7_FALSE;
+   return 1;
+}
+/*
+* create an instance of the record type 'recdesc' and init it with 'init'
+*/
+static tr7_t mk_record_instance(tr7_scheme_t tsc, tr7_t recdesc, tr7_t init)
+{
+   tr7_vector_t vec;
+   unsigned idx;
+   unsigned nrfld = record_desc_field_count(recdesc);
+   unsigned count = nrfld + RECORD_FIELD_OFFSET;
    tr7_record_t rec = get_cells(tsc, 1 + count, 0);
    if (rec == NULL)
-      return TR7_NIL;
+      return TR7_VOID;
 
    /* Record it as a record so that gc understands it. */
    rec->head = TR7_MAKE_HEAD(count, TR7_HEAD_KIND_RECORD);
-   rec->items[RECORD_RECTYP] = rectyp;
-   for (idx = RECORD_FIELD_OFFSET ; idx < count && TR7_IS_PAIR(init) ; idx++, init = TR7_CDR(init))
-      rec->items[idx] = TR7_CAR(init);
-   if (idx < count || !TR7_IS_NIL(init))
-      return TR7_NIL;
+   TR7_RECORD_ITEM(rec, RECORD_RECID) = recdesc;
 
+   vec = TR7_AS_VECTOR(init);
+   if (vec) {
+      if (TR7_VECTOR_LENGTH(vec) != nrfld)
+         return TR7_VOID;
+      for (idx = RECORD_FIELD_OFFSET ; idx < count ; idx++)
+         TR7_RECORD_ITEM(rec, idx) = TR7_VECTOR_ITEM(vec, idx - RECORD_FIELD_OFFSET);
+   }
+   else {
+      for (idx = RECORD_FIELD_OFFSET ; idx < count && TR7_IS_PAIR(init) ; idx++, init = TR7_CDR(init))
+         TR7_RECORD_ITEM(rec, idx) = TR7_CAR(init);
+      if (idx < count || !TR7_IS_NIL(init))
+         return TR7_VOID;
+   }
    return push_recent_cell(tsc, rec);
 }
 
-static tr7_t mk_record_constructor(tr7_scheme_t tsc, tr7_t rectyp)
+static tr7_t mk_record_constructor(tr7_scheme_t tsc, tr7_t recdesc)
 {
-   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPCON), rectyp, SYMBOL(UNDERSCORE))), tsc->envir);
+   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPCON), recdesc, SYMBOL(UNDERSCORE))), tsc->envir);
 }
 
-static tr7_t mk_record_predicate(tr7_scheme_t tsc, tr7_t rectyp)
+static tr7_t mk_record_predicate(tr7_scheme_t tsc, tr7_t recdesc)
 {
-   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPP), rectyp, SYMBOL(UNDERSCORE))), tsc->envir);
+   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS3(tsc, TR7_FROM_OPER(OP_TYPP), recdesc, SYMBOL(UNDERSCORE))), tsc->envir);
 }
 
-static tr7_t mk_record_accessor(tr7_scheme_t tsc, tr7_t rectyp, int idx)
+static tr7_t mk_record_accessor(tr7_scheme_t tsc, tr7_t recdesc, int idx)
 {
-   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPACC), rectyp, TR7_FROM_INT(idx + RECORD_FIELD_OFFSET), SYMBOL(UNDERSCORE))), tsc->envir);
+   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPACC), recdesc, TR7_FROM_INT(idx + RECORD_FIELD_OFFSET), SYMBOL(UNDERSCORE))), tsc->envir);
 }
 
-static tr7_t mk_record_modifier(tr7_scheme_t tsc, tr7_t rectyp, int idx)
+static tr7_t mk_record_modifier(tr7_scheme_t tsc, tr7_t recdesc, int idx)
 {
-   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPMOD), rectyp, TR7_FROM_INT(idx + RECORD_FIELD_OFFSET), SYMBOL(UNDERSCORE))), tsc->envir);
+   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS4(tsc, TR7_FROM_OPER(OP_TYPMOD), recdesc, TR7_FROM_INT(idx + RECORD_FIELD_OFFSET), SYMBOL(UNDERSCORE))), tsc->envir);
 }
 /*
-* Returns the record structure of item or 0 if its type doesn't match rectyp
+* Is 'item' a record?
 */
-static tr7_record_t tr7_to_record_recid_cond(tr7_t item, tr7_t rectyp)
+int tr7_is_record(tr7_t item)
 {
    tr7_record_t rec = TR7_AS_RECORD(item);
-   return (item != rectyp && rec && rec->items[RECORD_RECTYP] == rectyp ) ? rec : 0;
+   return rec && TR7_RECORD_ITEM(rec, RECORD_RECID) != item;
+}
+/*
+* Get the record descriptor of the record 'item' or TR7_VOID when not a record
+*/
+tr7_t tr7_record_desc(tr7_t item)
+{
+   tr7_record_t rec = TR7_AS_RECORD(item);
+   return (rec && TR7_RECORD_ITEM(rec, RECORD_RECID) != item) ? TR7_RECORD_ITEM(rec, RECORD_RECID) : TR7_VOID;
+}
+/*
+* Returns the record structure of item or 0 if its type doesn't match recdesc
+*/
+tr7_record_t tr7_as_record_cond(tr7_t item, tr7_t recdesc)
+{
+   tr7_t desc;
+   tr7_record_t recdsc, rec = TR7_AS_RECORD(item);
+   if (item == recdesc || rec == 0)
+      return 0;
+   desc = TR7_RECORD_ITEM(rec, RECORD_RECID);
+   if (desc == item)
+      return 0; /* a record descriptor */
+   while (desc != recdesc) {
+      recdsc = TR7_AS_RECORD(desc);
+      if (!recdsc)
+         return 0;
+      desc = TR7_RECORD_ITEM(recdsc, RECORD_DESC_PARENT);
+   }
+   return rec;
 }
 
-static const char *record_typename(tr7_scheme_t tsc, tr7_t value)
+tr7_t tr7_record_desc_name(tr7_t item)
 {
-   tr7_record_t rec = TR7_AS_RECORD(value);
-   if (rec) {
-      rec = TR7_AS_RECORD(rec->items[RECORD_RECTYP]);
-      if (rec)
-         return tr7_symbol_name(rec->items[RECTYP_NAME]);
-   }
+   tr7_record_t rec = TR7_AS_RECORD(item);
+   return (rec && TR7_RECORD_ITEM(rec, RECORD_RECID) == item) ? TR7_RECORD_ITEM(rec, RECORD_DESC_NAME) : TR7_VOID;
+}
+
+tr7_t tr7_record_desc_parent(tr7_t item)
+{
+   tr7_record_t rec = TR7_AS_RECORD(item);
+   return (rec && TR7_RECORD_ITEM(rec, RECORD_RECID) == item) ? TR7_RECORD_ITEM(rec, RECORD_DESC_PARENT) : TR7_VOID;
+}
+
+const char *tr7_record_desc_name_string(tr7_t item)
+{
+   tr7_t name = tr7_record_desc_name(item);
+   return TR7_IS_VOID(name) ? "?" : tr7_symbol_string(name);
+}
+
+const char *tr7_record_typename_string(tr7_t item)
+{
+   tr7_record_t rec = TR7_AS_RECORD(item);
+   if (rec && TR7_RECORD_ITEM(rec, RECORD_RECID) != item)
+      return tr7_record_desc_name_string(TR7_RECORD_ITEM(rec, RECORD_RECID));
    return "?";
 }
 
+#if USE_SRFI_136
+static tr7_t record_desc_fields_srfi136(tr7_scheme_t tsc, tr7_t recdesc)
+{
+   unsigned idx, fld, parfld;
+   tr7_t nam, mut, acc, mod, par, resu = TR7_NIL;
+   tr7_record_t rec = tr7_as_record_desc(recdesc);
+   if (rec) {
+      fld = (unsigned)TR7_TO_INT(TR7_RECORD_ITEM(rec, RECORD_DESC_FIELD_COUNT));
+      par = TR7_RECORD_ITEM(rec, RECORD_DESC_PARENT);
+      parfld = TR7_IS_FALSE(par) ? 0 : record_desc_field_count(par);
+      while (fld > parfld) {
+         idx = RECORD_DESC_FIELD_OFFSET + 2 * (--fld - parfld);
+         nam = TR7_RECORD_ITEM(rec, idx);
+         mut = TR7_RECORD_ITEM(rec, idx + 1);
+         acc = mk_record_accessor(tsc, recdesc, fld);
+         mod = TR7_IS_FALSE(mut) ? mut : mk_record_modifier(tsc, recdesc, fld);
+         resu = tr7_cons(tsc, TR7_LIST3(tsc, nam, acc, mod), resu);
+      }
+   }
+   return resu;
+}
+
+/* implementation of (make-record-type-descriptor ...) */
+static tr7_t make_record_type_srfi136(tr7_scheme_t tsc, tr7_t type, tr7_t parent, tr7_t fields)
+{
+   int mutable;
+   int field_count;   /* count of fields */
+   int idx;
+   tr7_t recdesc;
+   tr7_t iter, mut;
+   tr7_t field_name;  /* name of a field */
+
+   /* check fields */
+   field_count = tr7_list_length(fields);
+   if (field_count < 0) {
+      /* invalid field list */
+      return TR7_VOID;
+   }
+
+   /* create the record descriptor */
+   recdesc = mk_record_desc(tsc, type, parent, field_count);
+
+   /* iterate over fields */
+   for (idx = 0 ; !TR7_IS_NIL(fields) ; idx++, fields = TR7_CDR(fields)) {
+      iter = TR7_CAR(fields);
+      if (TR7_IS_SYMBOL(iter)) {
+         field_name = iter;
+         mutable = 1;
+      }
+      else {
+         mut = TR7_CAR(iter);
+         iter = TR7_CDR(iter);
+         if (!TR7_IS_PAIR(iter)) {
+            /* invalid mutability specifier */
+            return TR7_VOID;
+         }
+         field_name = TR7_CAR(iter);
+         if (!TR7_IS_SYMBOL(field_name)) {
+            /* bad field spec */
+            return TR7_VOID;
+         }
+         if (TR7EQ(mut, SYMBOL(MUTABLE)))
+            mutable = 1;
+         else if (TR7EQ(mut, SYMBOL(IMMUTABLE)))
+            mutable = 0;
+         else {
+            /* invalid mutability specifier */
+            return TR7_VOID;
+         }
+      }
+      if (!record_desc_put_field(tsc, recdesc, idx, field_name, mutable)) {
+         /* unexpected error */
+         return TR7_VOID;
+      }
+   }
+   return recdesc;
+}
+#endif
+
 /* implementation of (define-record-type ...) */
-static int define_record_type(tr7_scheme_t tsc, tr7_t spec)
+static int define_record_type(tr7_scheme_t tsc, tr7_t type, tr7_t constructor, tr7_t predicate, tr7_t fields)
 {
    int rc;
    int cnt;
+   int parent_field_count;   /* count of fields */
    int field_count;   /* count of fields */
    int idx;
-   tr7_t rectyp;
+   tr7_t recdesc;
    tr7_t iter;
    tr7_t type_name;   /* name of the type */
-   tr7_t constructor; /* constructor spec */
+   tr7_t parent_name; /* name of the parent type */
+   tr7_t parent;      /* parent type */
    tr7_t constr_name; /* name of the constructor */
    tr7_t constr_flds; /* head of constructor fields */
-   tr7_t pred_name;   /* name of the predicate */
-   tr7_t field_descs; /* head of the field descritpions */
    tr7_t field_name;  /* name of a field */
    tr7_t access_name; /* accessor name */
    tr7_t modif_name;  /* modifier name */
@@ -4054,66 +4227,163 @@ static int define_record_type(tr7_scheme_t tsc, tr7_t spec)
 
    rc = 0;
 
-   cnt = tr7_get_list_pairs(spec, 3, pairs);
-   if (cnt != 3)
-      goto end;
-
-   type_name = pairs[0]->car;
-   constructor = pairs[1]->car;
-   pred_name = pairs[2]->car;
-   field_descs = pairs[2]->cdr;
-
-   if (!TR7_IS_SYMBOL(type_name))
-      goto end;
-   if (!TR7_IS_SYMBOL(pred_name))
-      goto end;
-
-   if (!TR7_IS_PAIR(constructor))
-      goto end;
-
-   constr_name = TR7_CAR(constructor);
-   if (!TR7_IS_SYMBOL(constr_name))
-      goto end;
-
-   constr_flds = TR7_CDR(constructor);
-
-   /* check length */
-   field_count = tr7_list_length(field_descs);
-   if (field_count < 0)
-      goto end;
-
-   /* check that constructor arguments are symbols */
-   iter = constr_flds;
-   idx = field_count;
-   while (idx >= 0 && TR7_IS_PAIR(iter) && TR7_IS_SYMBOL(TR7_CAR(iter))) {
-      iter = TR7_CDR(iter);
-      idx--;
+   /* scan the type */
+   if (TR7_IS_SYMBOL(type)) {
+      type_name = type;
+      parent = TR7_FALSE;
+      parent_field_count = 0;
    }
-   if (!TR7_IS_NIL(iter) || 0 != idx)
+   else if (tr7_get_list_pairs(type, 3, pairs) != 2
+    || !TR7_IS_SYMBOL(pairs[0]->car)
+    || !(TR7_IS_SYMBOL(pairs[1]->car) || TR7_IS_FALSE(pairs[1]->car))
+    || !TR7_IS_NIL(pairs[1]->cdr)) {
+      /* wrong type spec */
       goto end;
+   }
+   else {
+      type_name = pairs[0]->car;
+      parent_name = pairs[1]->car;
+      if (TR7_IS_FALSE(parent_name)) {
+         parent = TR7_FALSE;
+         parent_field_count = 0;
+      }
+      else if (environment_get(tsc->envir, parent_name, &parent)
+       && tr7_is_record_desc(parent))
+         parent_field_count = record_desc_field_count(parent);
+      else {
+         /* wrong parent */
+         goto end;
+      }
+   }
+
+   /* check fields */
+   field_count = tr7_list_length(fields);
+   if (field_count < 0) {
+      /* invalid field list */
+      goto end;
+   }
+
+   /* scan the predicate */
+   if (!TR7_IS_SYMBOL(predicate) && !TR7_IS_FALSE(predicate))
+      goto end;
+
+   /* scan the constructor */
+   constr_flds = TR7_NIL;
+   if (!TR7_IS_FALSE(constructor)) {
+      if (TR7_IS_SYMBOL(constructor))
+         constr_name = constructor;
+      else if (!TR7_IS_PAIR(constructor)
+         || !TR7_IS_SYMBOL(TR7_CAR(constructor))) {
+         /* invalid constructor spec */
+         goto end;
+      }
+      else {
+         constr_name = TR7_CAR(constructor);
+         constr_flds = TR7_CDR(constructor);
+         /* check that constructor arguments are symbols */
+         iter = constr_flds;
+         idx = 0;
+         while (idx < parent_field_count && TR7_IS_PAIR(iter)
+            && TR7_IS_SYMBOL(TR7_CAR(iter))
+            && !tr7_memq_pair(TR7_CAR(iter), TR7_CDR(iter))) {
+            iter = TR7_CDR(iter);
+            idx++;
+         }
+         if (idx != parent_field_count) {
+            /* not enough fields or duplicated one */
+            goto end;
+         }
+         constr_flds = iter;
+      }
+   }
+
+   /* create the record descriptor */
+   recdesc = mk_record_desc(tsc, type_name, parent, field_count);
+   new_slot_in_env(tsc, type_name, recdesc);
 
    /* create the constructor */
-   rectyp = mk_record_type(tsc, field_count, type_name, constr_flds);
-   new_slot_in_env(tsc, type_name, rectyp);
-   new_slot_in_env(tsc, constr_name, mk_record_constructor(tsc, rectyp));
-   new_slot_in_env(tsc, pred_name, mk_record_predicate(tsc, rectyp));
+   if (!TR7_IS_FALSE(constructor))
+      new_slot_in_env(tsc, constr_name, mk_record_constructor(tsc, recdesc));
+
+   /* create the predicate */
+   if (!TR7_IS_FALSE(predicate))
+      new_slot_in_env(tsc, predicate, mk_record_predicate(tsc, recdesc));
 
    /* iterate over fields */
-   idx = 0;
+   for (idx = 0 ; idx < field_count ; idx++) {
+      if (TR7_IS_PAIR(constr_flds)) {
+         field_name = TR7_CAR(constr_flds);
+         constr_flds = TR7_CDR(constr_flds);
+         if (tr7_memq_pair(field_name, constr_flds)) {
+            /* duplicated field */
+            goto end;
+         }
+         iter = tr7_assq(field_name, fields);
+         if (TR7_IS_FALSE(iter)) {
+            /* no field of name */
+            goto end;
+         }
+      }
+      else if (TR7_IS_PAIR(fields)) {
+         iter = TR7_CAR(fields);
+         fields = TR7_CDR(fields);
+         if (!TR7_IS_PAIR(iter)) {
+            /* bad field spec */
+            goto end;
+         }
+         field_name = TR7_CAR(iter);
+         if (!TR7_IS_SYMBOL(field_name)
+          || tr7_assq_pair(field_name, fields)) {
+            /* bad field spec */
+            goto end;
+         }
+      }
+      else {
+         /* missing field in constructor */
+         goto end;
+      }
+
+      cnt = tr7_get_list_pairs(TR7_CDR(iter), 3, pairs);
+      if (cnt == 0 || cnt == 3 || !TR7_IS_NIL(pairs[cnt - 1]->cdr)) {
+         /* wrong field spec */
+         goto end;
+      }
+
+      if (!record_desc_put_field(tsc, recdesc, idx, field_name, cnt == 2)) {
+         /* unexpected error */
+         goto end;
+      }
+
+      access_name = pairs[0]->car;
+      if (!TR7_IS_SYMBOL(access_name)) {
+         /* accessor not a symbol */
+         goto end;
+      }
+      new_slot_in_env(tsc, access_name, mk_record_accessor(tsc, recdesc, idx + parent_field_count));
+
+      /* optionaly creates the modifier */
+      if (cnt == 2) {
+         modif_name = pairs[1]->car;
+         if (!TR7_IS_SYMBOL(modif_name)) {
+            /* modifier not a symbol */
+            goto end;
+         }
+         new_slot_in_env(tsc, modif_name, mk_record_modifier(tsc, recdesc, idx + parent_field_count));
+      }
+   }
+
+
+
+
    iter = constr_flds;
    while (TR7_IS_PAIR(iter)) {
-      /* get field name from constructor */
-      field_name = TR7_CAR(iter);
-      if (!TR7_IS_SYMBOL(field_name))
-         goto end;
-
       /* prepare next and check unic field name */
       iter = TR7_CDR(iter);
       if (tr7_memq_pair(field_name, iter) != NULL)
          goto end; /* duplicated field name */
 
       /* search the field description */
-      pairs[0] = tr7_assq_pair(field_name, field_descs);
+      pairs[0] = tr7_assq_pair(field_name, fields);
       if (pairs[0] == NULL)
          goto end;
 
@@ -4124,14 +4394,14 @@ static int define_record_type(tr7_scheme_t tsc, tr7_t spec)
       if (!TR7_IS_SYMBOL(access_name))
          goto end;
 
-      new_slot_in_env(tsc, access_name, mk_record_accessor(tsc, rectyp, idx));
+      new_slot_in_env(tsc, access_name, mk_record_accessor(tsc, recdesc, idx));
 
       /* optionaly creates the modifier */
       if (cnt == 2) {
          modif_name = pairs[1]->car;
          if (!TR7_IS_SYMBOL(modif_name))
             goto end;
-         new_slot_in_env(tsc, modif_name, mk_record_modifier(tsc, rectyp, idx));
+         new_slot_in_env(tsc, modif_name, mk_record_modifier(tsc, recdesc, idx));
       }
       idx++;
    }
@@ -4145,7 +4415,7 @@ end:
 *
 */
 
-#define transform_name(t) tr7_symbol_name(TR7_CAR(TR7_TO_TRANSFORM(t)->literals))
+#define transform_name(t) tr7_symbol_string(TR7_CAR(TR7_TO_TRANSFORM(t)->literals))
 
 static tr7_t mk_transform(tr7_scheme_t tsc, tr7_t name, tr7_t ellipsis, tr7_t literals, tr7_t rules, tr7_t envir)
 {
@@ -5886,8 +6156,14 @@ static void print_item(tr7_scheme_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
 
       case TR7_HEAD_KIND_RECORD:
-         port_write_utf8(tsc, pt, item == TR7_ITEM_RECORD(item,0) ? "#<RECTYP " : "#<RECORD ");
-         port_write_utf8(tsc, pt, record_typename(tsc, item));
+         if (tr7_is_record_desc(item)) {
+            port_write_utf8(tsc, pt, "#<RECORD-DESC ");
+            port_write_utf8(tsc, pt, tr7_record_desc_name_string(item));
+         }
+         else {
+            port_write_utf8(tsc, pt, "#<RECORD ");
+            port_write_utf8(tsc, pt, tr7_record_typename_string(item));
+         }
          port_write_utf8(tsc, pt, ">");
          return;
 
@@ -6147,7 +6423,7 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
    if (!TR7_IS_NIL(trfspec) || !TR7_IS_PAIR(rules))
       goto error;
    x = TR7_CAR(rules);
-   if (!TR7_IS_SYMBOL(x) || strcmp(tr7_symbol_name(x), "syntax-rules"))     /* TODO: adjust/optimize */
+   if (!TR7_IS_SYMBOL(x) || strcmp(tr7_symbol_string(x), "syntax-rules"))     /* TODO: adjust/optimize */
       goto error;
 
    /* get the ellipsis and the literals */
@@ -7009,13 +7285,13 @@ static void parameter_push(tr7_scheme_t tsc, tr7_t param, tr7_t value)
 /* test if item is an error */
 int tr7_is_error(tr7_scheme_t tsc, tr7_t item)
 {
-   return !!tr7_to_record_recid_cond(item, tsc->errorid);
+   return !!tr7_as_record_cond(item, tsc->error_desc);
 }
 
 /* helper for accessing error-object items */
 static tr7_t error_item(tr7_scheme_t tsc, tr7_t errobj, int index)
 {
-   tr7_record_t rec = tr7_to_record_recid_cond(errobj, tsc->errorid);
+   tr7_record_t rec = tr7_as_record_cond(errobj, tsc->error_desc);
    return rec->items[index];
 }
 
@@ -7034,7 +7310,7 @@ tr7_t tr7_error_irritants(tr7_scheme_t tsc, tr7_t errobj)
 /* create an instance of error */
 static tr7_t mk_error_instance(tr7_scheme_t tsc, tr7_t msg, tr7_t irritants)
 {
-   return mk_record_instance(tsc, tsc->errorid, TR7_LIST2(tsc, msg, irritants));
+   return mk_record_instance(tsc, tsc->error_desc, TR7_LIST2(tsc, msg, irritants));
 }
 
 static tr7_t mk_error_1(tr7_scheme_t tsc, const char *s, tr7_t a)
@@ -8483,7 +8759,12 @@ static int op_define_syntax(tr7_scheme_t tsc)
 /* implement 'define-record-type' */
 static int op_define_record_type(tr7_scheme_t tsc)
 {
-   if (!define_record_type(tsc, tsc->args))
+   tr7_pair_t pairs[3];
+   int cnt = tr7_get_list_pairs(tsc->args, 3, pairs);
+   if (cnt != 3)
+      return Error_0(tsc, "error type definition");
+
+   if (!define_record_type(tsc, pairs[0]->car, pairs[1]->car, pairs[2]->car, pairs[2]->cdr))
       return Error_0(tsc, "error type definition");
    return s_return_void(tsc);
 }
@@ -8493,7 +8774,7 @@ static int op_is_type(tr7_scheme_t tsc)
 {
    tr7_t recid = TR7_CAR(tsc->args);
    tr7_t target = TR7_CADR(tsc->args);
-   return s_return_boolean(tsc, !!tr7_to_record_recid_cond(target, recid));
+   return s_return_boolean(tsc, !!tr7_as_record_cond(target, recid));
 }
 
 /* implement record-type constructor (OP_TYPCON TYPE VALUES...) */
@@ -8516,7 +8797,7 @@ static int op_type_accessor(tr7_scheme_t tsc)
    target = TR7_CDR(target);
    index = TR7_CAR(target);
    target = TR7_CADR(target);
-   rec = tr7_to_record_recid_cond(target, recid);
+   rec = tr7_as_record_cond(target, recid);
    if (!rec)
       return Error_0(tsc, "bad type");
    return s_return_single(tsc, rec->items[TR7_TO_INT(index)]);
@@ -8533,12 +8814,83 @@ static int op_type_modifier(tr7_scheme_t tsc)
    value = TR7_CDR(value);
    target = TR7_CAR(value);
    value = TR7_CADR(value);
-   rec = tr7_to_record_recid_cond(target, recid);
+   rec = tr7_as_record_cond(target, recid);
    if (!rec)
       return Error_0(tsc, "bad type");
    rec->items[TR7_TO_INT(index)] = value;
    return s_return_single(tsc, value);
 }
+
+#if USE_SRFI_136
+/* implement 'record?' */
+static int op_is_record(tr7_scheme_t tsc)
+{
+   return s_return_boolean(tsc, tr7_is_record(TR7_CAR(tsc->args)));
+}
+
+/* implement 'record-type-descriptor?' */
+static int op_is_record_desc(tr7_scheme_t tsc)
+{
+   return s_return_boolean(tsc, tr7_is_record_desc(TR7_CAR(tsc->args)));
+}
+
+/* implement 'record-type-descriptor' */
+static int op_record_desc(tr7_scheme_t tsc)
+{
+   return s_return_single(tsc, tr7_record_desc(TR7_CAR(tsc->args)));
+}
+
+/* implement 'record-type-predicate' */
+static int op_record_desc_pred(tr7_scheme_t tsc)
+{
+   return s_return_single(tsc, mk_record_predicate(tsc, TR7_CAR(tsc->args)));
+}
+
+/* implement 'record-type-name' */
+static int op_record_desc_name(tr7_scheme_t tsc)
+{
+   return s_return_single(tsc, tr7_record_desc_name(TR7_CAR(tsc->args)));
+}
+
+/* implement 'record-type-parent' */
+static int op_record_desc_parent(tr7_scheme_t tsc)
+{
+   return s_return_single(tsc, tr7_record_desc_parent(TR7_CAR(tsc->args)));
+}
+
+/* implement 'record-type-fields' */
+static int op_record_desc_fields(tr7_scheme_t tsc)
+{
+   return s_return_single(tsc, record_desc_fields_srfi136(tsc, TR7_CAR(tsc->args)));
+}
+
+/* implement 'make-record-type-descriptor' */
+static int op_make_record_desc(tr7_scheme_t tsc)
+{
+   tr7_t resu, fields, parent, name, args = tsc->args;
+   name = TR7_CAR(args);
+   args = TR7_CDR(args);
+   fields = TR7_CAR(args);
+   args = TR7_CDR(args);
+   parent = TR7_IS_NIL(args) ? TR7_FALSE : TR7_CAR(args);
+   if (!TR7_IS_FALSE(parent) && !tr7_is_record_desc(parent))
+      return Error_1(tsc, "bad parent", parent);
+
+   resu = make_record_type_srfi136(tsc, name, parent, fields);
+   if (TR7_IS_VOID(resu))
+      return Error_0(tsc, "error type definition");
+   return s_return_single(tsc, resu);
+}
+
+/* implement 'make-record' */
+static int op_make_record(tr7_scheme_t tsc)
+{
+   tr7_t re = mk_record_instance(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args));
+   if (TR7_IS_VOID(re))
+      return Error_0(tsc, "creation of record failed");
+   return s_return_single(tsc, re);
+}
+#endif
 
 /* ========== equivalence operations ========== */
 
@@ -9671,7 +10023,7 @@ static int op_str2sym(tr7_scheme_t tsc)
 /* implement 'symbol->string' */
 static int op_sym2str(tr7_scheme_t tsc)
 {
-   tr7_t x = tr7_make_string_copy(tsc, tr7_symbol_name(TR7_CAR(tsc->args)));
+   tr7_t x = tr7_make_string_copy(tsc, tr7_symbol_string(TR7_CAR(tsc->args)));
    tr7_set_immutable(x);
    return s_return_single(tsc, x);
 }
@@ -11921,7 +12273,7 @@ static int import_prefix_cb(void *closure, tr7_t sym, tr7_t val)
 {
    tr7_t nsym;
    struct import_prefix_s *s = (struct import_prefix_s*)closure;
-   const char *post = tr7_symbol_name(sym);
+   const char *post = tr7_symbol_string(sym);
    if (strlen(post) + s->offset >= sizeof s->buffer)
       return Error_1(s->tsc, "prefixed too long", sym);
    strcpy(&s->buffer[s->offset], post);
@@ -11942,7 +12294,7 @@ static int op_import_prefix(tr7_scheme_t tsc)
       return Error_1(tsc, "invalid prefix", pre);
 
    pre = TR7_CAR(pre);
-   prestr = tr7_symbol_name(pre);
+   prestr = tr7_symbol_string(pre);
 
    s.tsc = tsc;
    s.envir = mk_environment(tsc, TR7_NIL, 1);
@@ -12753,7 +13105,7 @@ static int op_repl_guard(tr7_scheme_t tsc)
    /* TODO TODO TODO TODO */
    x = tsc->args;
    x = TR7_IS_PAIR(x) ? TR7_CAR(x) : x;
-   tr7_record_t err = tr7_to_record_recid_cond(x, tsc->errorid);
+   tr7_record_t err = tr7_as_record_cond(x, tsc->error_desc);
    if (err != NULL) {
       log_str(tsc, "Error: ");
       log_item_string(tsc, err->items[1]);
@@ -12878,6 +13230,8 @@ static const char *tstarg(char targ, tr7_t arg)
    case TR7ARG_PROC_NUM: if (!(tr7_is_proc(arg))) return "proc"; break;
    case TR7ARG_ERROBJ_NUM: if (!(1/*TODO*/)) return "error-object"; break;
    case TR7ARG_BYTE_NUM: if (!(tr7_is_integer(arg) && ivalue(arg) >= 0 && ivalue(arg) <= 255)) return "byte"; break;
+   case TR7ARG_RECORD_NUM: if (!tr7_is_record(arg)) return "record"; break;
+   case TR7ARG_RECORD_DESC_NUM: if (!tr7_is_record_desc(arg)) return "record type descriptor"; break;
    default:
       break;
    }
@@ -13219,7 +13573,7 @@ static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
    init_features(tsc);
    init_stdports(tsc);
    init_opers(tsc);
-   tsc->errorid = mk_record_type(tsc, 2, SYMBOL(ERROR), TR7_NIL);
+   tsc->error_desc = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, 2);
 
    /* init else */
    new_slot_in_env(tsc, SYMBOL(ELSE), TR7_TRUE);    /* should really else be #t ? yes evals to true */
@@ -13459,6 +13813,10 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
 #if WITH_SHARP_HOOK
    _SYMBOL_("*sharp-hook*", SHARP_HOOK)
 #endif
+#if USE_SRFI_136
+   _SYMBOL_("mutable", MUTABLE)
+   _SYMBOL_("immutable", IMMUTABLE)
+#endif
 
 /*
 **************************************************************************
@@ -13604,14 +13962,14 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    ___OPER_(op_type_modifier, 0, 0, 0, 0, TYPMOD)
 #if USE_SRFI_136
    _PROC___(op_is_record, "record?", 1, 1, TR7ARG_ANY, RECORDP)
-   _PROC___(op_is_rectypdesc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECTYPDESCP)
-   _PROC___(op_rectypdesc, "record-type-descriptor", 1, 1, TR7ARG_RECORD, RECTYPDESC)
-   _PROC___(op_rectyp_pred, "record-type-predicate", 1, 1, TR7ARG_RECTYPDESC, RECTYPDESC)
-   _PROC___(op_rectyp_name, "record-type-name", 1, 1, TR7ARG_RECTYPDESC, RECTYPDESC)
-   _PROC___(op_rectyp_parent, "record-type-parent", 1, 1, TR7ARG_RECTYPDESC, RECTYPDESC)
-   _PROC___(op_rectyp_fields, "record-type-fields", 1, 1, TR7ARG_RECTYPDESC, RECTYPDESC)
-   _PROC___(op_make_rectypdesc, "make-record-type-descriptor", 2, 3, TR7ARG_RECTYPDESC, RECTYPDESC)
-   _PROC___(op_make_record, "make-record", 2, 2, TR7ARG_RECTYPDESC TR7ARG_VECTOR, MKRECORD)
+   _PROC___(op_is_record_desc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECDESCP)
+   _PROC___(op_record_desc, "record-type-descriptor", 1, 1, TR7ARG_RECORD, RECDESC)
+   _PROC___(op_record_desc_pred, "record-type-predicate", 1, 1, TR7ARG_RECORD_DESC, RECDESCPRED)
+   _PROC___(op_record_desc_name, "record-type-name", 1, 1, TR7ARG_RECORD_DESC, RECDESCNAME)
+   _PROC___(op_record_desc_parent, "record-type-parent", 1, 1, TR7ARG_RECORD_DESC, RECDESCPARENT)
+   _PROC___(op_record_desc_fields, "record-type-fields", 1, 1, TR7ARG_RECORD_DESC, RECDESCFIELDS)
+   _PROC___(op_make_record_desc, "make-record-type-descriptor", 2, 3, TR7ARG_SYMBOL TR7ARG_LIST TR7ARG_ANY, MKRECDESC)
+   _PROC___(op_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MKRECORD)
 #endif
 
 /*================= equivalence ====================*/
@@ -13833,7 +14191,7 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_char_digit_value, "digit-value", 1, 1, TR7ARG_CHAR, DIGVAL)
    _PROC___(op_char_upcase, "char-upcase", 1, 1, TR7ARG_CHAR, CHARUP)
    _PROC___(op_char_downcase, "char-downcase", 1, 1, TR7ARG_CHAR, CHARDOWN)
-   _PROC___(op_char_downcase, "char-foldcase", 1, 1, TR7ARG_CHAR, CHARFOLD) /*TODO: ALIAS?*/
+   _PROC___(op_char_downcase, "char-foldcase", 1, 1, TR7ARG_CHAR, CHARFOLD)
    /* string */
    _PROC___(op_string_eq_ci, "string-ci=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_EQP)
    _PROC___(op_string_lt_ci, "string-ci<?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LTP)

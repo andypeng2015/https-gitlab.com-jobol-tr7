@@ -1298,10 +1298,104 @@ tr7> (delete-file "invalidfile")
 #t
 tr7> (file-exists? "invalidfile")
 #f
+tr7> (define-record-type <root> root root? (value root-get root-set!))
+tr7> (define-record-type (<kind1> <root>) kind1 kind1? (value1 kind1-get1 kind1-set1!) (value2 kind1-get2))
+tr7> (define-record-type (<kind2> <root>) kind2 kind2? (value1 kind2-get1 kind2-set1!) (value2 kind2-get2))
+tr7> (define-record-type (<kind22> <kind2>) kind22 kind22? (value22 kind22-get))
+tr7> (define r (root 1))
+r
+tr7> (define k1 (kind1 11 12 13))
+k1
+tr7> (define k2 (kind2 21 22 23))
+k2
+tr7> (define k22 (kind22 221 222 223 224))
+k22
+tr7> (root? r)
+#t
+tr7> (root? k1)
+#t
+tr7> (root? k2)
+#t
+tr7> (root? k22)
+#t
+tr7> (kind1? r)
+#f
+tr7> (kind1? k1)
+#t
+tr7> (kind1? k2)
+#f
+tr7> (kind1? k22)
+#f
+tr7> (kind2? r)
+#f
+tr7> (kind2? k1)
+#f
+tr7> (kind2? k2)
+#t
+tr7> (kind2? k22)
+#t
+tr7> (kind22? r)
+#f
+tr7> (kind22? k1)
+#f
+tr7> (kind22? k2)
+#f
+tr7> (kind22? k22)
+#t
+tr7> (root-get r)
+1
+tr7> (root-get k1)
+11
+tr7> (root-get k2)
+21
+tr7> (root-get k22)
+221
+tr7> (root-set! r 1001)
+1001
+tr7> (root-set! k1 1011)
+1011
+tr7> (root-set! k2 1021)
+1021
+tr7> (root-set! k22 1221)
+1221
+tr7> (root-get r)
+1001
+tr7> (root-get k1)
+1011
+tr7> (root-get k2)
+1021
+tr7> (root-get k22)
+1221
+tr7> (kind1-get1 k1)
+12
+tr7> (kind2-get1 k2)
+22
+tr7> (kind2-get1 k22)
+222
+tr7> (kind1-set1! k1 1012)
+1012
+tr7> (kind2-set1! k2 1022)
+1022
+tr7> (kind2-set1! k22 1222)
+1222
+tr7> (kind1-get1 k1)
+1012
+tr7> (kind2-get1 k2)
+1022
+tr7> (kind2-get1 k22)
+1222
+tr7> (kind1-get2 k1)
+13
+tr7> (kind2-get2 k2)
+23
+tr7> (kind2-get2 k22)
+223
+tr7> (kind22-get k22)
+224
 tr7> (display "END\n")
 END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 2101 items were recovered (16808), 40527 free now (324216/360192).
+gc...done: 4427 items were recovered (35416), 39989 free now (319912/360192).
 tr7> 

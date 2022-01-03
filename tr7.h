@@ -1291,7 +1291,7 @@ TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_scheme_t tsc, const char *sutf8
 TR7_EXPORT tr7_t tr7_make_symbol_copy(tr7_scheme_t tsc, const char *sutf8);
 TR7_EXPORT tr7_t tr7_make_symbol_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
 TR7_EXPORT tr7_t tr7_make_symbol_static(tr7_scheme_t tsc, const char *sutf8);
-TR7_EXPORT const char *tr7_symbol_name(tr7_t symbol);
+TR7_EXPORT const char *tr7_symbol_string(tr7_t symbol);
 
 TR7_EXPORT tr7_t tr7_get_symbol(tr7_scheme_t tsc, const char *name, int copy);
 
@@ -1316,6 +1316,8 @@ TR7_EXPORT int tr7_is_proc(tr7_t t);
 #define TR7ARG_PROC_NUM        020
 #define TR7ARG_ERROBJ_NUM      021
 #define TR7ARG_BYTE_NUM        022
+#define TR7ARG_RECORD_NUM      023
+#define TR7ARG_RECORD_DESC_NUM 024
 
 #define _TR7ARG_AUX_(x) #x
 #define _TR7ARG_(x) _TR7ARG_AUX_(\x)
@@ -1338,6 +1340,8 @@ TR7_EXPORT int tr7_is_proc(tr7_t t);
 #define TR7ARG_PROC            _TR7ARG_(TR7ARG_PROC_NUM)
 #define TR7ARG_ERROBJ          _TR7ARG_(TR7ARG_ERROBJ_NUM)
 #define TR7ARG_BYTE            _TR7ARG_(TR7ARG_BYTE_NUM)
+#define TR7ARG_RECORD          _TR7ARG_(TR7ARG_RECORD_NUM)
+#define TR7ARG_RECORD_DESC     _TR7ARG_(TR7ARG_RECORD_DESC_NUM)
 
 
 
