@@ -530,8 +530,6 @@ static const struct tr7_buffer predefined_symbols[] = {
 */
 #define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
 
-static void Eval_Cycle(tr7_scheme_t tsc, enum operation_code op);
-
 static const char *get_opname(tr7_uint_t index, const char *defname);
 static const char *opername(tr7_t x);
 static const char *syntaxname(tr7_t x);
@@ -13244,7 +13242,6 @@ static int op_environment_list(tr7_scheme_t tsc)
 }
 
 /*****************************************************************************/
-#if 1
 static const char *tstarg(char targ, tr7_t arg)
 {
    switch (targ) {
@@ -13272,56 +13269,6 @@ static const char *tstarg(char targ, tr7_t arg)
    }
    return 0;
 }
-#else
-typedef int (*test_predicate)(tr7_t);
-
-static int _is_any(tr7_t p) { return 1; }
-static int _is_string(tr7_t p) { return TR7_IS_STRING(p); }
-static int _is_symbol(tr7_t p) { return TR7_IS_SYMBOL(p); }
-static int _is_port(tr7_t p) { return TR7_IS_PORT(p); }
-static int _is_environment(tr7_t p) { return TR7_IS_ENVIRONMENT(p); }
-static int _is_pair(tr7_t p) { return TR7_IS_PAIR(p); }
-static int _is_list(tr7_t p) { return TR7_IS_PAIR(p) || TR7_IS_NIL(p); }
-static int _is_character(tr7_t p) { return TR7_IS_CHAR(p); }
-static int _is_vector(tr7_t p) { return TR7_IS_VECTOR(p); }
-static int _is_number(tr7_t p) { return tr7_is_number(p); }
-static int _is_integer(tr7_t p) { return tr7_is_integer(p); }
-static int _is_nonneg(tr7_t p) { return tr7_is_integer(p) && ivalue(p) >= 0; }
-static int _is_bytevector(tr7_t p) { return TR7_IS_BYTEVECTOR(p); }
-static int _is_error(tr7_t p) { return 1 /* TODO */; }
-static int _is_byte(tr7_t p) { return tr7_is_integer(p) && ivalue(p) >= 0 && ivalue(p) <= 255; }
-
-/* Correspond carefully with following defines! */
-static struct {
-   test_predicate fct;
-   const char *kind;
-} tests_array[] = {
-/* 000 */  { 0,               0 },       /* unused */
-/* 001 */  { _is_any,         0 },
-/* 002 */  { _is_string,      "string" },
-/* 003 */  { _is_symbol,      "symbol" },
-/* 004 */  { _is_port,        "port" },
-/* 005 */  { tr7_is_input_port,   "input port" },
-/* 006 */  { tr7_is_output_port,  "output port" },
-/* 007 */  { _is_environment, "environment" },
-/* 010 */  { _is_pair,        "pair" },
-/* 011 */  { _is_list,        "pair or '()" },
-/* 012 */  { _is_character,   "character" },
-/* 013 */  { _is_vector,      "vector" },
-/* 014 */  { _is_number,      "number" },
-/* 015 */  { _is_integer,     "integer" },
-/* 016 */  { _is_nonneg,      "non-negative integer" },
-/* 017 */  { _is_bytevector,  "bytevector" },
-/* 020 */  { tr7_is_proc,     "proc" },
-/* 021 */  { _is_error,       "error-object" },
-/* 021 */  { _is_byte,        "byte" }
-};
-
-static const char *tstarg(char targ, tr7_t arg)
-{
-   return tests_array[(int)targ].fct(arg) ? 0 : tests_array[(int)targ].kind;
-}
-#endif
 
 static int check_args_nv(tr7_scheme_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr)
 {
