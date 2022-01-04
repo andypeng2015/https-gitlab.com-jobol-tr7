@@ -415,6 +415,8 @@ struct tr7_scheme {
 #endif
    tr7_t params;             /* head of parameters a-list */
    tr7_t error_desc;         /* record descriptor of error */
+   tr7_t read_error_desc;    /* record descriptor of read error */
+   tr7_t file_error_desc;    /* record descriptor of file error */
    tr7_t oblist;             /* tr7_t to symbol table */
 
    /* memory manager */
@@ -1262,6 +1264,8 @@ static void collect_garbage(tr7_scheme_t tsc)
    mark(tsc, tsc->loadenv);
    mark(tsc, tsc->datums);
    mark(tsc, tsc->error_desc);
+   mark(tsc, tsc->read_error_desc);
+   mark(tsc, tsc->file_error_desc);
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
       mark(tsc, TR7_FROM_CELL(&tsc->stdports[i]));
 
@@ -4098,6 +4102,13 @@ tr7_record_t tr7_as_record_cond(tr7_t item, tr7_t recdesc)
       desc = TR7_RECORD_ITEM(recdsc, RECORD_DESC_PARENT);
    }
    return rec;
+}
+/*
+* Returns 1 if record structure of item match the type recdesc or 0 otherwise
+*/
+int tr7_is_record_type(tr7_t item, tr7_t recdesc)
+{
+   return !!tr7_as_record_cond(item, recdesc);
 }
 
 tr7_t tr7_record_desc_name(tr7_t item)
@@ -7285,7 +7296,19 @@ static void parameter_push(tr7_scheme_t tsc, tr7_t param, tr7_t value)
 /* test if item is an error */
 int tr7_is_error(tr7_scheme_t tsc, tr7_t item)
 {
-   return !!tr7_as_record_cond(item, tsc->error_desc);
+   return tr7_is_record_type(item, tsc->error_desc);
+}
+
+/* test if item is a read error */
+int tr7_is_read_error(tr7_scheme_t tsc, tr7_t item)
+{
+   return tr7_is_record_type(item, tsc->read_error_desc);
+}
+
+/* test if item is a file error */
+int tr7_is_file_error(tr7_scheme_t tsc, tr7_t item)
+{
+   return tr7_is_record_type(item, tsc->file_error_desc);
 }
 
 /* helper for accessing error-object items */
@@ -8537,7 +8560,7 @@ static int op_error(tr7_scheme_t tsc)
 }
 
 /* implement 'error-object?' */
-static int op_error_pred(tr7_scheme_t tsc)
+static int op_is_error_object(tr7_scheme_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_error(tsc, TR7_CAR(tsc->args)));
 }
@@ -8552,6 +8575,18 @@ static int op_error_msg(tr7_scheme_t tsc)
 static int op_error_irritants(tr7_scheme_t tsc)
 {
    return s_return_single(tsc, tr7_error_irritants(tsc, TR7_CAR(tsc->args)));
+}
+
+/* implement 'read-error?' */
+static int op_is_read_error(tr7_scheme_t tsc)
+{
+   return s_return_boolean(tsc, tr7_is_read_error(tsc, TR7_CAR(tsc->args)));
+}
+
+/* implement 'file-error?' */
+static int op_is_file_error(tr7_scheme_t tsc)
+{
+   return s_return_boolean(tsc, tr7_is_file_error(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'dynamic-wind' */
@@ -8774,7 +8809,7 @@ static int op_is_type(tr7_scheme_t tsc)
 {
    tr7_t recid = TR7_CAR(tsc->args);
    tr7_t target = TR7_CADR(tsc->args);
-   return s_return_boolean(tsc, !!tr7_as_record_cond(target, recid));
+   return s_return_boolean(tsc, tr7_is_record_type(target, recid));
 }
 
 /* implement record-type constructor (OP_TYPCON TYPE VALUES...) */
@@ -13574,6 +13609,8 @@ static int scheme_init(tr7_scheme_t tsc, tr7_config_t *config)
    init_stdports(tsc);
    init_opers(tsc);
    tsc->error_desc = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, 2);
+   tsc->read_error_desc = mk_record_desc(tsc, SYMBOL(ERROR), tsc->error_desc, 0);
+   tsc->file_error_desc = mk_record_desc(tsc, SYMBOL(ERROR), tsc->error_desc, 0);
 
    /* init else */
    new_slot_in_env(tsc, SYMBOL(ELSE), TR7_TRUE);    /* should really else be #t ? yes evals to true */
@@ -14260,11 +14297,11 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_raise_continuable, "raise-continuable", 1, 1, 0, RAISECON)
    ___OPER_(op_reraise, 0, 0, 0, 0, RERAISE)
    _PROC___(op_error, "error", 1, INF_ARG, TR7ARG_STRING TR7ARG_ANY, ERROR)
-   _PROC___(op_error_pred, "error-object?", 1, 1, 0, ERROROBJP)
+   _PROC___(op_is_error_object, "error-object?", 1, 1, 0, ERROROBJP)
    _PROC___(op_error_msg, "error-object-message", 1, 1, TR7ARG_ERROBJ, ERRORMSG)
    _PROC___(op_error_irritants, "error-object-irritants", 1, 1, TR7ARG_ERROBJ, ERRORIRRIT)
-/*   _PROC___(op_is_read_error, "read-error?", 1, 1, 0, READERRP) */
-/*   _PROC___(op_is_file_error, "file-error?", 1, 1, 0, FILEERRP) */
+   _PROC___(op_is_read_error, "read-error?", 1, 1, 0, READERRP)
+   _PROC___(op_is_file_error, "file-error?", 1, 1, 0, FILEERRP)
 
 /*================= eval ====================*/
 #if USE_SCHEME_EVAL
