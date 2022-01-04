@@ -12073,7 +12073,7 @@ static int op_load(tr7_scheme_t tsc)
       return Error_1(tsc, "unable to open", y);
    x = TR7_CDR(x);
    tsc->envir = TR7_IS_PAIR(x) ? TR7_CAR(x) : tsc->global_env;
-   return s_goto(tsc, OP_T0LVL);
+   return s_goto(tsc, OP_REPL_READ);
 }
 #endif
 
@@ -12165,7 +12165,7 @@ static int do_include(tr7_scheme_t tsc, unsigned ci_loadflag, enum operation_cod
    x = TR7_CDR(x);
    if (!TR7_IS_NIL(x))
       s_save(tsc, op, x);
-   return s_goto(tsc, OP_T0LVL);
+   return s_goto(tsc, OP_REPL_READ);
 }
 
 /* implement 'include' */
@@ -12222,7 +12222,7 @@ static int import_get_or_check(tr7_scheme_t tsc, tr7_t libname, enum operation_c
       return Error_1(tsc, "unable to import", libname);
    s_save(tsc, op, libname);
    tsc->envir = mk_environment(tsc, tsc->global_env, 1);
-   return s_goto(tsc, OP_T0LVL);
+   return s_goto(tsc, OP_REPL_READ);
 }
 
 /* check import lists */
@@ -13081,11 +13081,11 @@ static int op_repl_read(tr7_scheme_t tsc)
          tr7_display_string(tsc, tsc->strings[Tr7_StrID_Prompt]);
    }
 
-   s_guard_kind(tsc, TR7_FROM_OPER(OP_GUARD_ROOT), TR7_GUARD_KIND_ROOT, tsc->envir);
+   s_guard_kind(tsc, TR7_FROM_OPER(OP_REPL_GUARD), TR7_GUARD_KIND_ROOT, tsc->envir);
 
    /* Set up another iteration of REPL */
    tsc->loadflags &= LOADF_NESTING - 1;
-   s_save_nil(tsc, OP_T1LVL);
+   s_save_nil(tsc, OP_REPL_EVAL);
    push_stdport(tsc, tsc->loadport, IDX_STDIN);
    return s_goto(tsc, OP_READ_INTERNAL);
 }
@@ -13105,8 +13105,8 @@ static int op_repl_eval(tr7_scheme_t tsc)
       tr7_write(tsc, x);
       tr7_display_string(tsc, "\n");
    }
-   s_save_nil(tsc, OP_T0LVL);
-   s_save_nil(tsc, OP_VALUEPRINT);
+   s_save_nil(tsc, OP_REPL_READ);
+   s_save_nil(tsc, OP_REPL_PRINT);
    return s_eval(tsc, x);
 }
 
@@ -13114,7 +13114,7 @@ static int op_repl_eval(tr7_scheme_t tsc)
 static int op_repl_print(tr7_scheme_t tsc)
 {
 
-   /* OP_VALUEPRINT is always pushed, because when changing from
+   /* OP_REPL_PRINT is always pushed, because when changing from
       non-interactive to interactive mode, it needs to be
       already on the stack */
    if (!TR7_IS_VOID(tsc->value)) {
@@ -13155,7 +13155,7 @@ static int op_repl_guard(tr7_scheme_t tsc)
    /* TODO TODO TODO TODO */
    /* TODO hum? env? params? Exit? */
    tsc->retcode = -1;
-   return s_goto(tsc, OP_T0LVL); /* EXIT? */
+   return s_goto(tsc, OP_REPL_READ); /* EXIT? */
 }
 
 /* operation 'tr7-tracing' */
@@ -13664,7 +13664,7 @@ int tr7_load_file(tr7_scheme_t tsc, FILE * fin, const char *filename)
    tsc->dump = TR7_NIL;
    tsc->envir = tsc->global_env;
    tsc->retcode = 0;
-   Eval_Cycle(tsc, OP_T0LVL);
+   Eval_Cycle(tsc, OP_REPL_READ);
    if (tsc->retcode == 0)
       tsc->retcode = tsc->loadflags >= LOADF_NESTING;
    return 1;
@@ -13677,7 +13677,7 @@ void tr7_load_string(tr7_scheme_t tsc, const char *cmd)
    tsc->dump = TR7_NIL;
    tsc->envir = tsc->global_env;
    tsc->retcode = 0;
-   Eval_Cycle(tsc, OP_T0LVL);
+   Eval_Cycle(tsc, OP_REPL_READ);
    if (tsc->retcode == 0)
       tsc->retcode = tsc->loadflags >= LOADF_NESTING;
 }
@@ -14384,10 +14384,10 @@ tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname)
    _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
 
 /*================= repl ====================*/
-   ___OPER_(op_repl_read, 0, 0, 0, 0, T0LVL)
-   ___OPER_(op_repl_eval, 0, 0, 0, 0, T1LVL)
-   ___OPER_(op_repl_print, 0, 0, 0, 0, VALUEPRINT)
-   ___OPER_(op_repl_guard, 0, 0, 0, 0, GUARD_ROOT)
+   ___OPER_(op_repl_read, 0, 0, 0, 0, REPL_READ)
+   ___OPER_(op_repl_eval, 0, 0, 0, 0, REPL_EVAL)
+   ___OPER_(op_repl_print, 0, 0, 0, 0, REPL_PRINT)
+   ___OPER_(op_repl_guard, 0, 0, 0, 0, REPL_GUARD)
 
 /*================= tuning ====================*/
 #ifdef TR7_OPCODES_EXT

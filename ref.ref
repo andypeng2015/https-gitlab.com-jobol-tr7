@@ -3,7 +3,7 @@
 (tr7-show-prompt #t)
 #f
 tr7> TOTO
-Error: (ref.scm : 9) OP_T1LVL: unbound variable: TOTO
+Error: (ref.scm : 9) OP_REPL_EVAL: unbound variable: TOTO
 tr7> (define |two words| "due parole")
 |two words|
 tr7> |two words|
@@ -15,13 +15,13 @@ fact
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (ref.scm : 26) OP_T1LVL: unbound variable: FACT
+Error: (ref.scm : 26) OP_REPL_EVAL: unbound variable: FACT
 tr7> (fact 5)
 120
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (ref.scm : 31) OP_T1LVL: unbound variable: FACT
+Error: (ref.scm : 31) OP_REPL_EVAL: unbound variable: FACT
 tr7> (fact 5)
 120
 tr7> (let ((x (list 'a 'b 'c))) (set-cdr! (cddr x) x) x)
