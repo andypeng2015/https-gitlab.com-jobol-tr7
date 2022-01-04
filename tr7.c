@@ -13081,7 +13081,7 @@ static int op_repl_read(tr7_scheme_t tsc)
          tr7_display_string(tsc, tsc->strings[Tr7_StrID_Prompt]);
    }
 
-   s_guard_kind(tsc, TR7_FROM_OPER(OP_GUARD_ROOT), TR7_GUARD_KIND_ROOT, tsc->dump);
+   s_guard_kind(tsc, TR7_FROM_OPER(OP_GUARD_ROOT), TR7_GUARD_KIND_ROOT, tsc->envir);
 
    /* Set up another iteration of REPL */
    tsc->loadflags &= LOADF_NESTING - 1;
