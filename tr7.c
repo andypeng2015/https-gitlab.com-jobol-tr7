@@ -6472,8 +6472,10 @@ static int declare_transform(tr7_scheme_t tsc, tr7_t envir, tr7_t trfspec)
       y = TR7_CAR(x);
       if (!TR7_IS_PAIR(y) || !TR7_IS_PAIR(TR7_CAR(y)))
          goto error;
+      /* commented: testing good name in pattern
       if (!TR7EQ(TR7_CAAR(y), name))
          goto error;
+      */
       y = TR7_CDR(y);
       if (!TR7_IS_PAIR(y))
          goto error;
