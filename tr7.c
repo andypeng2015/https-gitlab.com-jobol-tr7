@@ -12726,7 +12726,8 @@ static int op_is_defined(tr7_scheme_t tsc)
 /* operation 'new-segment' */
 static int op_new_segment(tr7_scheme_t tsc)
 {
-   memseg_multi_alloc(tsc, (int) ivalue(TR7_CAR(tsc->args)));
+   int nr = TR7_IS_NIL(tsc->args) ? 1 : (int)ivalue(TR7_CAR(tsc->args));
+   memseg_multi_alloc(tsc, nr);
    return s_return_true(tsc);
 }
 

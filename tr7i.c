@@ -37,7 +37,7 @@
 #define EXTPATHVAR     "TR7_EXT_PATH"    /* for load extension */
 #endif
 #ifndef PROMPTVAR
-#define PROMPTVAR      "TR7_PROMPT"      /* for load extension */
+#define PROMPTVAR      "TR7_PROMPT"      /* for the prompt string */
 #endif
 
 static int memo_is_tty = 0;
