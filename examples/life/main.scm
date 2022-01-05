@@ -1,8 +1,8 @@
 ;; Main program.
 (import
 ;   (scheme base)
-   (only (example life) life)
-   (rename (prefix (example grid) grid-)
+   (only (life) life)
+   (rename (prefix (grid) grid-)
            (grid-make make-grid)))
 
 ;; Initialize a grid with a glider.

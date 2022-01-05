@@ -3,7 +3,7 @@
 (tr7-show-prompt #t)
 #f
 tr7> TOTO
-Error: (ref.scm : 9) OP_REPL_EVAL: unbound variable: TOTO
+Error: (test-ref.scm : 9) OP_REPL_EVAL: unbound variable: TOTO
 tr7> (define |two words| "due parole")
 |two words|
 tr7> |two words|
@@ -15,13 +15,13 @@ fact
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (ref.scm : 26) OP_REPL_EVAL: unbound variable: FACT
+Error: (test-ref.scm : 26) OP_REPL_EVAL: unbound variable: FACT
 tr7> (fact 5)
 120
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (ref.scm : 31) OP_REPL_EVAL: unbound variable: FACT
+Error: (test-ref.scm : 31) OP_REPL_EVAL: unbound variable: FACT
 tr7> (fact 5)
 120
 tr7> (let ((x (list 'a 'b 'c))) (set-cdr! (cddr x) x) x)
@@ -681,13 +681,13 @@ tr7> (car '((a) b c d))
 tr7> (car '(1 . 2))
 1
 tr7> (car '())
-Error: (ref.scm : 740) car: argument 1 must be pair: (())
+Error: (test-ref.scm : 740) car: argument 1 must be pair: (())
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
-Error: (ref.scm : 744) cdr: argument 1 must be pair: (())
+Error: (test-ref.scm : 744) cdr: argument 1 must be pair: (())
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -839,7 +839,7 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (ref.scm : 853) list-copy: invalid argument: (#1=(a b a b . #1#))
+Error: (test-ref.scm : 853) list-copy: invalid argument: (#1=(a b a b . #1#))
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1265,18 +1265,18 @@ should be a number
 65
 tr7> (define (cat-port port) (let loop ((v (read port))) (unless (eof-object? v) (write v) (newline) (loop (read port)))))
 cat-port
-tr7> (let ((f (open-input-file "ref.scm.aux"))) (cat-port f) (close-port f))
+tr7> (let ((f (open-input-file "test-ref.scm.aux"))) (cat-port f) (close-port f))
 (display "COUCOU\n")
 (display "KUKU\n")
-tr7> (call-with-input-file "ref.scm.aux" cat-port)
+tr7> (call-with-input-file "test-ref.scm.aux" cat-port)
 (display "COUCOU\n")
 (display "KUKU\n")
-tr7> (call-with-port (open-input-file "ref.scm.aux") cat-port)
+tr7> (call-with-port (open-input-file "test-ref.scm.aux") cat-port)
 (display "COUCOU\n")
 (display "KUKU\n")
 tr7> (define (cat) (cat-port (current-input-port)))
 cat
-tr7> (with-input-from-file "ref.scm.aux" cat)
+tr7> (with-input-from-file "test-ref.scm.aux" cat)
 (display "COUCOU\n")
 (display "KUKU\n")
 tr7> (let ((rec '#1=("a" b c . #1#)) (sha '(("a" b) (5 3) (5 3) ("a" b) (("a" b) (5 3)))) (p (lambda (fun obj) (fun obj) (newline)))) (p write rec) (p write sha) (p write-shared rec) (p write-shared sha) (p write-simple sha) (p display rec) (p display sha))

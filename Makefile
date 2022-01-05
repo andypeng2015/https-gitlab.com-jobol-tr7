@@ -1,5 +1,7 @@
 # Makefile for TR7
 
+.PHONY: all test chkopt clean updtref
+
 MAJOR = 0
 MINOR = 1
 VERSION = $(MAJOR).$(MINOR)
@@ -47,6 +49,12 @@ tags: tr7.h tr7.c tr7i.c
 
 TAGS: tr7.h tr7.c tr7i.c
 	etags $^
+
+test: $(TR7I)
+	tests/test-tr7.sh
+
+updtref:
+	tests/update-references.sh
 
 allopts = \
 	$(addprefix USE_SCHEME_C, \

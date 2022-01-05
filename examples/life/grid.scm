@@ -1,4 +1,4 @@
-(define-library (example grid)
+(define-library (grid)
    (export make rows cols ref each
       (rename put! set!))
 ;   (import (scheme base))

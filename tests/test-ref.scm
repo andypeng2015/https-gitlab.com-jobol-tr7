@@ -1228,15 +1228,15 @@ radix
          (newline)
          (loop (read port)))))
 
-(let ((f (open-input-file "ref.scm.aux")))
+(let ((f (open-input-file "test-ref.scm.aux")))
    (cat-port f)
    (close-port f))
 
-(call-with-input-file "ref.scm.aux" cat-port)
-(call-with-port (open-input-file "ref.scm.aux") cat-port)
+(call-with-input-file "test-ref.scm.aux" cat-port)
+(call-with-port (open-input-file "test-ref.scm.aux") cat-port)
 
 (define (cat) (cat-port (current-input-port)))
-(with-input-from-file "ref.scm.aux" cat)
+(with-input-from-file "test-ref.scm.aux" cat)
 
 (let ((rec (quote  #0=("a" b c . #0#)))
       (sha (quote (#1=("a" b) #53=(5 3) #53# #1# (#1# #53#)))) 

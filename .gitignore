@@ -1,12 +1,9 @@
 *.o
-*.so
+*.so*
 *.a
-test-cases.result
-ref.resu
 tr7i
-r5rs.pdf
-r6rs.pdf
-r6rs-lib.pdf
 tags
+*.result
 *.swp
 *~
+evalrap
