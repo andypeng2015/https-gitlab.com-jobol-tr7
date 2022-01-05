@@ -45,17 +45,17 @@ static int memo_nrow = 0;
 static int memo_ncol = 0;
 
 
-static tr7_t is_tty(tr7_scheme_t tsc, int nargs, tr7_t *args, void *closure)
+static tr7_t is_tty(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
 {
    return memo_is_tty ? TR7_TRUE : TR7_FALSE;
 }
 
-static tr7_t tty_size(tr7_scheme_t tsc, int nargs, tr7_t *args, void *closure)
+static tr7_t tty_size(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
 {
    return tr7_cons(tsc, mk_integer(tsc, memo_nrow), mk_integer(tsc, memo_ncol));
 }
 
-static tr7_t shell(tr7_scheme_t tsc, int nargs, tr7_t *args, void *closure)
+static tr7_t shell(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
 {
    if (!TR7_IS_STRING(args[0]))
       return TR7_FALSE;
@@ -146,7 +146,7 @@ static void on_sigwinch(int sig)
    get_tty_size();
 }
 
-static void init(tr7_scheme_t tsc)
+static void init(tr7_engine_t tsc)
 {
    struct sigaction sa;
    memo_is_tty = isatty(0) > 0 && isatty(1) > 0;
@@ -166,7 +166,7 @@ static void init(tr7_scheme_t tsc)
    }
 }
 
-static void addenvstr(tr7_scheme_t tsc,
+static void addenvstr(tr7_engine_t tsc,
                       tr7_strid_t strid,
                       const char *varname,
                       const char *defval)
@@ -190,7 +190,7 @@ int main()
 
 int main(int argc, char **argv)
 {
-   tr7_scheme_t tsc;
+   tr7_engine_t tsc;
    int retcode;
    int isfile = 1;
 
@@ -208,7 +208,7 @@ int main(int argc, char **argv)
    setvbuf(stdin, NULL, _IOLBF, 0);
    setvbuf(stdout, NULL, _IOLBF, 0);
    setvbuf(stderr, NULL, _IOLBF, 0);
-   tsc = tr7_scheme_create(NULL);
+   tsc = tr7_engine_create(NULL);
    if (!tsc) {
       fprintf(stderr, "Could not initialize!\n");
       return 2;
@@ -246,7 +246,7 @@ int main(int argc, char **argv)
       }
    }
    retcode = 0;// TODO tsc.retcode;
-   tr7_scheme_destroy(tsc);
+   tr7_engine_destroy(tsc);
 
    return retcode;
 }

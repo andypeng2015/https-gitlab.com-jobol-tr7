@@ -1067,9 +1067,9 @@ typedef struct tr7_vector *tr7_record_t;
 * Defining of foreign functions
 * ------------------------------
 */
-typedef struct tr7_scheme *tr7_scheme_t;
+typedef struct tr7_engine *tr7_engine_t;
 
-typedef tr7_t (*tr7_C_func_t)(tr7_scheme_t, int, tr7_t*, void*);
+typedef tr7_t (*tr7_C_func_t)(tr7_engine_t, int, tr7_t*, void*);
 
 typedef struct tr7_ff *tr7_ff_t;
 
@@ -1150,35 +1150,35 @@ struct tr7_config
 
 
 TR7_EXPORT void         tr7_config_init_default(tr7_config_t *config);
-TR7_EXPORT tr7_scheme_t tr7_scheme_create(tr7_config_t *config);
-TR7_EXPORT void         tr7_scheme_destroy(tr7_scheme_t tsc);
+TR7_EXPORT tr7_engine_t tr7_engine_create(tr7_config_t *config);
+TR7_EXPORT void         tr7_engine_destroy(tr7_engine_t tsc);
 
 
 TR7_EXPORT void tr7_set_argv(char **argv);
-TR7_EXPORT void tr7_set_ports(tr7_scheme_t tsc, FILE * fin, FILE * fout, FILE * ferr);
-TR7_EXPORT void tr7_set_standard_ports(tr7_scheme_t tsc);
-TR7_EXPORT void tr7_set_input_port_file(tr7_scheme_t tsc, FILE * fin);
-TR7_EXPORT void tr7_set_input_port_string(tr7_scheme_t tsc, char *start, char *end);
-TR7_EXPORT void tr7_set_output_port_file(tr7_scheme_t tsc, FILE * fout);
-TR7_EXPORT void tr7_set_output_port_string(tr7_scheme_t tsc, char *start, char *end);
-TR7_EXPORT void tr7_set_error_port_file(tr7_scheme_t tsc, FILE * ferr);
-TR7_EXPORT void tr7_set_error_port_string(tr7_scheme_t tsc, char *start, char *end);
+TR7_EXPORT void tr7_set_ports(tr7_engine_t tsc, FILE * fin, FILE * fout, FILE * ferr);
+TR7_EXPORT void tr7_set_standard_ports(tr7_engine_t tsc);
+TR7_EXPORT void tr7_set_input_port_file(tr7_engine_t tsc, FILE * fin);
+TR7_EXPORT void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *end);
+TR7_EXPORT void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout);
+TR7_EXPORT void tr7_set_output_port_string(tr7_engine_t tsc, char *start, char *end);
+TR7_EXPORT void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr);
+TR7_EXPORT void tr7_set_error_port_string(tr7_engine_t tsc, char *start, char *end);
 
-TR7_EXPORT int tr7_load_file(tr7_scheme_t tsc, FILE * fin, const char *filename);
-TR7_EXPORT void tr7_load_string(tr7_scheme_t tsc, const char *cmd);
-
-
-TR7_EXPORT tr7_t scheme_apply0(tr7_scheme_t tsc, const char *procname);
-TR7_EXPORT tr7_t scheme_call(tr7_scheme_t tsc, tr7_t func, tr7_t args);
-TR7_EXPORT tr7_t scheme_eval(tr7_scheme_t tsc, tr7_t obj);
-TR7_EXPORT void scheme_define(tr7_scheme_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
+TR7_EXPORT int tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename);
+TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 
+TR7_EXPORT tr7_t scheme_apply0(tr7_engine_t tsc, const char *procname);
+TR7_EXPORT tr7_t scheme_call(tr7_engine_t tsc, tr7_t func, tr7_t args);
+TR7_EXPORT tr7_t scheme_eval(tr7_engine_t tsc, tr7_t obj);
+TR7_EXPORT void scheme_define(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
 
 
-TR7_EXPORT tr7_t mk_integer(tr7_scheme_t tsc, long num);
-TR7_EXPORT tr7_t mk_double(tr7_scheme_t tsc, double num);
-TR7_EXPORT tr7_t gensym(tr7_scheme_t tsc);
+
+
+TR7_EXPORT tr7_t mk_integer(tr7_engine_t tsc, long num);
+TR7_EXPORT tr7_t mk_double(tr7_engine_t tsc, double num);
+TR7_EXPORT tr7_t gensym(tr7_engine_t tsc);
 
 TR7_EXPORT tr7_t mk_character(int c);
 
@@ -1188,8 +1188,8 @@ TR7_EXPORT tr7_t mk_character(int c);
 
 
 
-TR7_EXPORT tr7_t tr7_cons_n(tr7_scheme_t tsc, int count, tr7_t cars[], tr7_t cdr);
-TR7_EXPORT tr7_t tr7_cons(tr7_scheme_t tsc, tr7_t a, tr7_t b);
+TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
+TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
 
 #define TR7_CONS3(tsc,a,b,c)            tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
 #define TR7_CONS4(tsc,a,b,c,d)          tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
@@ -1245,7 +1245,7 @@ TR7_EXPORT int tr7_eqv(tr7_t a, tr7_t b);
 TR7_EXPORT int tr7_equal(tr7_t a, tr7_t b);
 
 TR7_EXPORT int        tr7_list_length(tr7_t a);
-TR7_EXPORT tr7_t      tr7_reverse(tr7_scheme_t tsc, tr7_t head, tr7_t tail);
+TR7_EXPORT tr7_t      tr7_reverse(tr7_engine_t tsc, tr7_t head, tr7_t tail);
 TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
 TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
 TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
@@ -1271,29 +1271,29 @@ TR7_EXPORT tr7_t      tr7_memv(tr7_t x, tr7_t list);
 TR7_EXPORT tr7_t      tr7_meme(tr7_t x, tr7_t list);
 
 
-TR7_EXPORT tr7_t tr7_make_bytevector_copy(tr7_scheme_t tsc, const uint8_t *bytes, size_t len);
-TR7_EXPORT tr7_t tr7_make_bytevector_fill(tr7_scheme_t tsc, uint8_t byte, size_t len);
-TR7_EXPORT tr7_t tr7_make_bytevector(tr7_scheme_t tsc, size_t len);
+TR7_EXPORT tr7_t tr7_make_bytevector_copy(tr7_engine_t tsc, const uint8_t *bytes, size_t len);
+TR7_EXPORT tr7_t tr7_make_bytevector_fill(tr7_engine_t tsc, uint8_t byte, size_t len);
+TR7_EXPORT tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len);
 
-TR7_EXPORT tr7_t tr7_make_string_fill(tr7_scheme_t tsc, wint_t car, size_t ncars);
-TR7_EXPORT tr7_t tr7_make_string_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
-TR7_EXPORT tr7_t tr7_make_string_copy(tr7_scheme_t tsc, const char *sutf8);
-TR7_EXPORT tr7_t tr7_make_string_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
-TR7_EXPORT tr7_t tr7_make_string_static(tr7_scheme_t tsc, const char *sutf8);
-TR7_EXPORT tr7_t tr7_make_string(tr7_scheme_t tsc, size_t length);
+TR7_EXPORT tr7_t tr7_make_string_fill(tr7_engine_t tsc, wint_t car, size_t ncars);
+TR7_EXPORT tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8);
+TR7_EXPORT tr7_t tr7_make_string_static_length(tr7_engine_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8);
+TR7_EXPORT tr7_t tr7_make_string(tr7_engine_t tsc, size_t length);
 TR7_EXPORT int tr7_is_string(tr7_t item);
 TR7_EXPORT const char *tr7_string_buffer(tr7_t string);
 TR7_EXPORT size_t tr7_string_size(tr7_t string);
 TR7_EXPORT size_t tr7_string_length(tr7_t string);
 TR7_EXPORT wint_t tr7_string_ref(tr7_t string, size_t pos);
 
-TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
-TR7_EXPORT tr7_t tr7_make_symbol_copy(tr7_scheme_t tsc, const char *sutf8);
-TR7_EXPORT tr7_t tr7_make_symbol_static_length(tr7_scheme_t tsc, const char *sutf8, size_t length);
-TR7_EXPORT tr7_t tr7_make_symbol_static(tr7_scheme_t tsc, const char *sutf8);
+TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_symbol_copy(tr7_engine_t tsc, const char *sutf8);
+TR7_EXPORT tr7_t tr7_make_symbol_static_length(tr7_engine_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8);
 TR7_EXPORT const char *tr7_symbol_string(tr7_t symbol);
 
-TR7_EXPORT tr7_t tr7_get_symbol(tr7_scheme_t tsc, const char *name, int copy);
+TR7_EXPORT tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy);
 
 
 TR7_EXPORT int tr7_is_proc(tr7_t t);
@@ -1361,10 +1361,10 @@ struct tr7_C_func_list
 };
 
 
-TR7_EXPORT void tr7_register_C_func_list(tr7_scheme_t tsc, const tr7_C_func_list_t *list, unsigned n);
-TR7_EXPORT void tr7_register_C_func(tr7_scheme_t tsc, const char *name, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
+TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_list_t *list, unsigned n);
+TR7_EXPORT void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
 
-TR7_EXPORT tr7_t tr7_make_C_func(tr7_scheme_t tsc, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
+TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
 
 
 
@@ -1416,15 +1416,15 @@ typedef enum tr7_strid tr7_strid_t;
 /*
 * Function to set the 'value' of the string of id 'strid'
 */
-TR7_EXPORT void tr7_set_string(tr7_scheme_t tsc, tr7_strid_t strid, const char *value);
+TR7_EXPORT void tr7_set_string(tr7_engine_t tsc, tr7_strid_t strid, const char *value);
 /*
 * printing to output-port
 */
-TR7_EXPORT void tr7_write(tr7_scheme_t tsc, tr7_t item);
-TR7_EXPORT void tr7_write_simple(tr7_scheme_t tsc, tr7_t item);
-TR7_EXPORT void tr7_write_shared(tr7_scheme_t tsc, tr7_t item);
-TR7_EXPORT void tr7_display(tr7_scheme_t tsc, tr7_t item);
-TR7_EXPORT int tr7_display_string(tr7_scheme_t tsc, const char *s);
+TR7_EXPORT void tr7_write(tr7_engine_t tsc, tr7_t item);
+TR7_EXPORT void tr7_write_simple(tr7_engine_t tsc, tr7_t item);
+TR7_EXPORT void tr7_write_shared(tr7_engine_t tsc, tr7_t item);
+TR7_EXPORT void tr7_display(tr7_engine_t tsc, tr7_t item);
+TR7_EXPORT int tr7_display_string(tr7_engine_t tsc, const char *s);
 
 /*
 **************************************************************************
