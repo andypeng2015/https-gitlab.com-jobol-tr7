@@ -52,6 +52,9 @@
      If something seems to be missing or buggy, please use gitlab's tracker
      https://gitlab.com/jobol/tr7/-/issues.
 
+     TR7 has a built-in implementation of SRFI-136 (see
+     https://srfi.schemers.org/srfi-136/srfi-136.html).
+
      Some available extra features are listed below, note that because of the
      youth of TR7, these extra features may change in later versions.
 
