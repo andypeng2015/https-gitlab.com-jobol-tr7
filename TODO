@@ -1,24 +1,28 @@
-TODO LIST (higher on top)
-=========================
+TODO LIST
+=========
 
-- make cond-expand asynchronous
-- repair import/export of variables (broken: a copy is exported not the value)
-- implement 'include-library-declarations'
-- try improve stack management: a single stack item with dump link + arg with
-  specific operations (op in head) for env, param, guard, dynawind, ...
-- make a version of pure integers
+conformity
+----------
+ - implement 'include-library-declarations'
+ - implement string intraline spaces escape
+ - implement 'scheme-report-environment' and 'null-environment'
+ - fix define-syntax (hygienic macro)
+ - implement immutable pairs, improve management of immutables
 
-- SPECIALS can be reworked to add bits for chars in 32 bits, removing all that unused spare
+fixes
+-----
+ - allow reading of big strings
+ - deliver read-errors and file-errors
+ - documentation
+ - fix USE_MATH
 
-- implement string intraline spaces escape
-- fix errors in strings (ex: "\x4TT" or "<nl><eof>)
-- rework standalone
-- make ouput of (write conform for chars)
-- finalize numbers
-- simplify includes
-- allow to switch to wchar on default option
-- merge bytevector and string when char==byte
-- redo pair, symbol and string immutable
-- publish
-- documentation
-- candidate built-in srfi: 151 (bit ops) & 136 (extensible record) & 13 (strings)
+features
+--------
+ - MORE C FUNCTION FOR INTERFACE (NUMBERS)
+ - implement abstraction for ports -> user defined ports
+ - improve tr7i.scm
+ - finalize number tower (big integers, rationals, complexes)
+ - candidate built-in srfi: 151 (bit ops) & 13 (strings) & ... ?
+ - improve debugging experience
+ - collect unused symbols
+ - precompilation before evaluation
