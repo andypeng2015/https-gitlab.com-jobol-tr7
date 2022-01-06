@@ -161,15 +161,22 @@
      The user can add foreign functions in C. For example, a function
      that squares its argument:
 
-        tr7_t square(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure) {
-TODO
+        tr7_t square(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
+        {
+           double x = tr7_to_double(args[0]);
+           return tr7_from_double(tsc, x*x);
         }
 
      Foreign functions are now defined as closures:
 
         tr7_register_C_func(tsc, "square", 1, 1, TR7ARG_NUMBER, square, 0);
-
-     to implement any kind of external state.
+                                    ^      ^  ^        ^           ^    ^
+         public name ---------------+      |  |        |           |    |
+         minimal count of args ------------+  |        |           |    |
+         maximal count of args ---------------+        |           |    |
+         expected type of args ------------------------+           |    |
+         address of the C function --------------------------------+    |
+         closure -------------------------------------------------------+
 
 
 

@@ -1148,7 +1148,6 @@ struct tr7_config
 };
 
 
-
 TR7_EXPORT void         tr7_config_init_default(tr7_config_t *config);
 TR7_EXPORT tr7_engine_t tr7_engine_create(tr7_config_t *config);
 TR7_EXPORT void         tr7_engine_destroy(tr7_engine_t tsc);
@@ -1166,25 +1165,6 @@ TR7_EXPORT void tr7_set_error_port_string(tr7_engine_t tsc, char *start, char *e
 
 TR7_EXPORT int tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
-
-
-TR7_EXPORT tr7_t scheme_apply0(tr7_engine_t tsc, const char *procname);
-TR7_EXPORT tr7_t scheme_call(tr7_engine_t tsc, tr7_t func, tr7_t args);
-TR7_EXPORT tr7_t scheme_eval(tr7_engine_t tsc, tr7_t obj);
-TR7_EXPORT void scheme_define(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
-
-
-
-
-TR7_EXPORT tr7_t mk_integer(tr7_engine_t tsc, long num);
-TR7_EXPORT tr7_t mk_double(tr7_engine_t tsc, double num);
-TR7_EXPORT tr7_t gensym(tr7_engine_t tsc);
-
-TR7_EXPORT tr7_t mk_character(int c);
-
-
-
-
 
 
 
@@ -1366,29 +1346,44 @@ TR7_EXPORT void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_
 
 TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
 
+/*
+* numbers
+*/
+
+TR7_EXPORT tr7_t tr7_from_int(tr7_engine_t tsc, tr7_int_t value);
+TR7_EXPORT tr7_t tr7_from_double(tr7_engine_t tsc, double value);
+
+TR7_EXPORT int tr7_is_number(tr7_t t);
+TR7_EXPORT int tr7_is_integer(tr7_t t);
+TR7_EXPORT int tr7_is_real(tr7_t t);
+TR7_EXPORT int tr7_is_exact(tr7_t t);
+TR7_EXPORT int tr7_is_exact_integer(tr7_t t);
+TR7_EXPORT int tr7_is_NaN(tr7_t t);
+TR7_EXPORT int tr7_is_finite(tr7_t t);
+TR7_EXPORT int tr7_is_infinite(tr7_t t);
+
+TR7_EXPORT tr7_int_t tr7_to_int(tr7_t p);
+TR7_EXPORT double tr7_to_double(tr7_t p);
+
+/*
+* characters
+*/
+TR7_EXPORT tr7_t tr7_from_character(tr7_engine_t tsc, wint_t value);
+TR7_EXPORT wint_t tr7_to_character(tr7_t t);
+TR7_EXPORT int tr7_is_character(tr7_t t);
 
 
-int is_number(tr7_t p);
-long ivalue(tr7_t p);
-double rvalue(tr7_t p);
-int is_integer(tr7_t p);
-int is_real(tr7_t p);
-int is_character(tr7_t p);
-int charvalue(tr7_t p);
 
-/*int is_port(tr7_t p);*/
 
-/*int is_symbol(tr7_t p);*/
-int hasprop(tr7_t p);
 
-int is_syntax(tr7_t p);
-int is_proc(tr7_t p);
-/*char *syntaxname(tr7_t p);*/
-tr7_t closure_code(tr7_t p);
-tr7_t closure_env(tr7_t p);
+TR7_EXPORT tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname);
+TR7_EXPORT tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args);
+TR7_EXPORT tr7_t tr7_eval(tr7_engine_t tsc, tr7_t obj);
 
-int tr7_is_immutable(tr7_t p);
-void tr7_set_immutable(tr7_t p);
+TR7_EXPORT void tr7_define(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
+
+TR7_EXPORT int tr7_is_immutable(tr7_t p);
+TR7_EXPORT void tr7_set_immutable(tr7_t p);
 
 /*
 * This enumeration is for setting strings used internally.

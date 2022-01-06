@@ -52,7 +52,7 @@ static tr7_t is_tty(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
 
 static tr7_t tty_size(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
 {
-   return tr7_cons(tsc, mk_integer(tsc, memo_nrow), mk_integer(tsc, memo_ncol));
+   return tr7_cons(tsc, tr7_from_int(tsc, memo_nrow), tr7_from_int(tsc, memo_ncol));
 }
 
 static tr7_t shell(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
