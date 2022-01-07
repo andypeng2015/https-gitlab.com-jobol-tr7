@@ -8,6 +8,7 @@ conformity
  - implement 'scheme-report-environment' and 'null-environment'
  - fix define-syntax (hygienic macro)
  - implement immutable pairs, improve management of immutables
+ - implement import of built-in (scheme ...) libraries (today always in the environment)
 
 fixes
 -----
