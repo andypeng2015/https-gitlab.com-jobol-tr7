@@ -2174,7 +2174,8 @@ tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len)
 */
 static tr7_t make_string(tr7_engine_t tsc, char *mem, size_t length, int final)
 {
-   return create_buffer(tsc, mem, length, final, TR7_HEAD_KIND_STRING);
+   unsigned kind = final ? TR7_HEAD_KIND_STRING : TR7_HEAD_KIND_STRING|TR7_MASK_HEAD_IMMUTABLE;
+   return create_buffer(tsc, mem, length, final, kind);
 }
 /*
 */
@@ -2332,7 +2333,7 @@ int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, wint_t car)
 */
 static tr7_t make_symbol(tr7_engine_t tsc, char *mem, size_t length, int final)
 {
-   return create_buffer(tsc, mem, length, final, TR7_HEAD_KIND_SYMBOL);
+   return create_buffer(tsc, mem, length, final, TR7_HEAD_KIND_SYMBOL|TR7_MASK_HEAD_IMMUTABLE);
 }
 /*
 */
@@ -3900,24 +3901,10 @@ static tr7_t mk_continuation(tr7_engine_t tsc, tr7_t dump)
 
 /*
 **************************************************************************
-* SECTION
-* --------------
+* SECTION PROMISE
+* ---------------
 *
 */
-
-
-/*
-**************************************************************************
-*
-*/
-
-#define cellproval(c)   ((c)->_promise.code_or_value)
-#define cellprocode(c)  ((c)->_promise.code_or_value)
-#define cellproenv(c)   ((c)->_promise.env)
-#define proval(t)       cellproval(TR7_TO_CELL(t))
-#define procode(t)      cellprocode(TR7_TO_CELL(t))
-#define proenv(t)       cellproenv(TR7_TO_CELL(t))
-
 static int promise_was_forced(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->head & TR7_PROMISE_FLAG_FORCED;
@@ -4948,7 +4935,7 @@ static int port_write_chars_length(tr7_engine_t tsc, port_t *pt, const wint_t *s
    return 1;
 }
 
-int port_write_char(tr7_engine_t tsc, port_t *pt, wint_t c)
+static int port_write_char(tr7_engine_t tsc, port_t *pt, wint_t c)
 {
    return port_write_chars_length(tsc, pt, &c, 1);
 }
@@ -4979,7 +4966,7 @@ static int port_write_utf8_length(tr7_engine_t tsc, port_t *pt, const char *s, u
    return 1;
 }
 
-int port_write_utf8(tr7_engine_t tsc, port_t *pt, const char *s)
+static int port_write_utf8(tr7_engine_t tsc, port_t *pt, const char *s)
 {
    return port_write_utf8_length(tsc, pt, s, (unsigned)strlen(s));
 }
@@ -7935,10 +7922,10 @@ static int op_if(tr7_engine_t tsc)
 {
    tr7_t next, expr = tsc->args;
    if (!TR7_IS_PAIR(expr))
-      return Error_0(tsc, "if: without <test>");
+      return Error_0(tsc, "without <test>");
    next = TR7_CDR(expr);
    if (TR7_IS_NIL(next))
-      return Error_0(tsc, "if: without <consequent>");
+      return Error_0(tsc, "without <consequent>");
    s_save(tsc, OP_IF_NEXT, next);
    return s_eval(tsc, TR7_CAR(expr));
 }
@@ -7959,8 +7946,6 @@ static int op_if_next(tr7_engine_t tsc)
 static int op_set(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
-   if (tr7_is_immutable(TR7_CAR(expr)))
-      return Error_1(tsc, "set!: unable to alter immutable variable", TR7_CAR(expr));
    s_save(tsc, OP_SET_NEXT, TR7_CAR(expr));
    return s_eval(tsc, TR7_CADR(expr));
 
@@ -11975,8 +11960,7 @@ tr7_t tr7_command_line(tr7_engine_t tsc)
    if (argv) {
       prev = &result;
       while (*argv) {
-         /* TODO: avoid copy and make immutable */
-         item = tr7_make_string_copy(tsc, *argv++);
+         item = tr7_make_string_static(tsc, *argv++);
          *prev = tr7_cons(tsc, item, TR7_NIL);
          prev = &TR7_CDR(*prev);
       }
@@ -13587,7 +13571,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    return !tsc->no_memory;
 }
 
-void scheme_deinit(tr7_engine_t tsc)
+static void scheme_deinit(tr7_engine_t tsc)
 {
    unsigned i;
 

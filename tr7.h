@@ -1163,7 +1163,7 @@ TR7_EXPORT void tr7_set_output_port_string(tr7_engine_t tsc, char *start, char *
 TR7_EXPORT void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr);
 TR7_EXPORT void tr7_set_error_port_string(tr7_engine_t tsc, char *start, char *end);
 
-TR7_EXPORT int tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename);
+TR7_EXPORT int  tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 
@@ -1261,11 +1261,13 @@ TR7_EXPORT tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8);
 TR7_EXPORT tr7_t tr7_make_string_static_length(tr7_engine_t tsc, const char *sutf8, size_t length);
 TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8);
 TR7_EXPORT tr7_t tr7_make_string(tr7_engine_t tsc, size_t length);
-TR7_EXPORT int tr7_is_string(tr7_t item);
-TR7_EXPORT const char *tr7_string_buffer(tr7_t string);
+
+TR7_EXPORT int    tr7_is_string(tr7_t item);
 TR7_EXPORT size_t tr7_string_size(tr7_t string);
 TR7_EXPORT size_t tr7_string_length(tr7_t string);
 TR7_EXPORT wint_t tr7_string_ref(tr7_t string, size_t pos);
+TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, wint_t car);
+TR7_EXPORT const char *tr7_string_buffer(tr7_t string);
 
 TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
 TR7_EXPORT tr7_t tr7_make_symbol_copy(tr7_engine_t tsc, const char *sutf8);
@@ -1274,6 +1276,18 @@ TR7_EXPORT tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8);
 TR7_EXPORT const char *tr7_symbol_string(tr7_t symbol);
 
 TR7_EXPORT tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy);
+
+
+
+
+TR7_EXPORT tr7_t tr7_make_vector_copy(tr7_engine_t tsc, tr7_t *items, size_t len);
+TR7_EXPORT tr7_t tr7_make_vector_fill(tr7_engine_t tsc, tr7_t value, size_t len);
+TR7_EXPORT tr7_t tr7_make_vector(tr7_engine_t tsc, size_t len);
+TR7_EXPORT tr7_t tr7_vector_ref(tr7_t vec, int ielem);
+TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, int ielem, tr7_t a);
+
+
+
 
 
 TR7_EXPORT int tr7_is_proc(tr7_t t);
