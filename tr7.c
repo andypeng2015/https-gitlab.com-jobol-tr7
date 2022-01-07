@@ -13266,40 +13266,6 @@ static int op_environment_list(tr7_engine_t tsc)
 }
 
 /*****************************************************************************/
-static const char *tstarg(char targ, tr7_t arg)
-{
-   switch (targ) {
-   case TR7ARG_STRING_NUM: if (!(TR7_IS_STRING(arg))) return "string"; break;
-   case TR7ARG_SYMBOL_NUM: if (!(TR7_IS_SYMBOL(arg))) return "symbol"; break;
-   case TR7ARG_PORT_NUM: if (!(TR7_IS_PORT(arg))) return "port"; break;
-   case TR7ARG_INPORT_NUM: if (!(tr7_is_input_port(arg))) return "input port"; break;
-   case TR7ARG_OUTPORT_NUM: if (!(tr7_is_output_port(arg))) return "output port"; break;
-   case TR7ARG_ENVIRONMENT_NUM: if (!(TR7_IS_ENVIRONMENT(arg))) return "environment"; break;
-   case TR7ARG_PAIR_NUM: if (!(TR7_IS_PAIR(arg))) return "pair"; break;
-   case TR7ARG_LIST_NUM: if (!(TR7_IS_PAIR(arg) || TR7_IS_NIL(arg))) return "pair or '()"; break;
-   case TR7ARG_CHAR_NUM: if (!(TR7_IS_CHAR(arg))) return "character"; break;
-   case TR7ARG_VECTOR_NUM: if (!(TR7_IS_VECTOR(arg))) return "vector"; break;
-   case TR7ARG_NUMBER_NUM: if (!(tr7_is_number(arg))) return "number"; break;
-   case TR7ARG_INTEGER_NUM: if (!(tr7_is_integer(arg))) return "integer"; break;
-   case TR7ARG_NATURAL_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0)) return "non-negative integer"; break;
-   case TR7ARG_BYTEVEC_NUM: if (!(TR7_IS_BYTEVECTOR(arg))) return "bytevector"; break;
-   case TR7ARG_PROC_NUM: if (!(tr7_is_proc(arg))) return "proc"; break;
-   case TR7ARG_ERROBJ_NUM: if (!(1/*TODO*/)) return "error-object"; break;
-   case TR7ARG_BYTE_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0 && tr7_to_int(arg) <= 255)) return "byte"; break;
-   case TR7ARG_RECORD_NUM: if (!tr7_is_record(arg)) return "record"; break;
-   case TR7ARG_RECORD_DESC_NUM: if (!tr7_is_record_desc(arg)) return "record type descriptor"; break;
-   default:
-      break;
-   }
-   return 0;
-}
-
-static int check_args_nv(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr)
-{
-   tr7_t argv[TR7_FF_NARGS_MAXIMUM];
-   return check_args(tsc, arglist, min_args, max_args, tststr, argv);
-}
-
 static int check_args(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr, tr7_t argv[TR7_FF_NARGS_MAXIMUM])
 {
    tr7_t arg, argsit = arglist;
@@ -13328,7 +13294,29 @@ static int check_args(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_arg
       arg = argv[i] = TR7_CAR(argsit);
       if (curtst) {
          /* check the type of the argument */
-         diag = tstarg(curtst, arg);
+         diag = NULL;
+         switch (curtst) {
+         case TR7ARG_STRING_NUM: if (!(TR7_IS_STRING(arg))) diag = "string"; break;
+         case TR7ARG_SYMBOL_NUM: if (!(TR7_IS_SYMBOL(arg))) diag = "symbol"; break;
+         case TR7ARG_PORT_NUM: if (!(TR7_IS_PORT(arg))) diag = "port"; break;
+         case TR7ARG_INPORT_NUM: if (!(tr7_is_input_port(arg))) diag = "input port"; break;
+         case TR7ARG_OUTPORT_NUM: if (!(tr7_is_output_port(arg))) diag = "output port"; break;
+         case TR7ARG_ENVIRONMENT_NUM: if (!(TR7_IS_ENVIRONMENT(arg))) diag = "environment"; break;
+         case TR7ARG_PAIR_NUM: if (!(TR7_IS_PAIR(arg))) diag = "pair"; break;
+         case TR7ARG_LIST_NUM: if (!(TR7_IS_PAIR(arg) || TR7_IS_NIL(arg))) diag = "pair or '()"; break;
+         case TR7ARG_CHAR_NUM: if (!(TR7_IS_CHAR(arg))) diag = "character"; break;
+         case TR7ARG_VECTOR_NUM: if (!(TR7_IS_VECTOR(arg))) diag = "vector"; break;
+         case TR7ARG_NUMBER_NUM: if (!(tr7_is_number(arg))) diag = "number"; break;
+         case TR7ARG_INTEGER_NUM: if (!(tr7_is_integer(arg))) diag = "integer"; break;
+         case TR7ARG_NATURAL_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0)) diag = "non-negative integer"; break;
+         case TR7ARG_BYTEVEC_NUM: if (!(TR7_IS_BYTEVECTOR(arg))) diag = "bytevector"; break;
+         case TR7ARG_PROC_NUM: if (!(tr7_is_proc(arg))) diag = "proc"; break;
+         case TR7ARG_ERROBJ_NUM: if (!tr7_is_error(tsc, arg)) diag = "error-object"; break;
+         case TR7ARG_BYTE_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0 && tr7_to_int(arg) <= 255)) diag = "byte"; break;
+         case TR7ARG_RECORD_NUM: if (!tr7_is_record(arg)) diag = "record"; break;
+         case TR7ARG_RECORD_DESC_NUM: if (!tr7_is_record_desc(arg)) diag = "record type descriptor"; break;
+         default: break;
+         }
          if (diag) {
             snprintf(msg, STRBUFFSIZE, "argument %d must be %s", i + 1, diag);
             goto error;
@@ -13350,6 +13338,12 @@ static int check_args(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_arg
 error:
    tsc->value = mk_error_1(tsc, msg, arglist);
    return -1;
+}
+
+static int check_args_nv(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr)
+{
+   tr7_t argv[TR7_FF_NARGS_MAXIMUM];
+   return check_args(tsc, arglist, min_args, max_args, tststr, argv);
 }
 
 /*****************************************************************************/
