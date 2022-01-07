@@ -744,7 +744,7 @@ struct tr7_buffer {
 
 #define TR7_IS_BYTEVECTOR(t)      TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_BYTEVECTOR)
 #define TR7_TO_BYTEVECTOR(t)      TR7_TO_BUFFER(t)
-#define TR7_AS_BYTEVECTOR(t)      (TR7_IS_BYTEVECTOR(t) ? TR7_TO_BYTEVECTOR(t) : 0)
+#define TR7_AS_BYTEVECTOR(t)      (TR7_IS_BYTEVECTOR(t) ? TR7_TO_BYTEVECTOR(t) : NULL)
 #define TR7_FROM_BYTEVECTOR(b)    TR7_FROM_BUFFER(b)
 #define TR7_CONTENT_BYTEVECTOR(t) TR7_BYTEVECTOR_CONTENT(TR7_TO_BYTEVECTOR(t))
 #define TR7_LENGTH_BYTEVECTOR(t)  TR7_BYTEVECTOR_LENGTH(TR7_TO_BYTEVECTOR(t))
@@ -764,7 +764,7 @@ struct tr7_buffer {
 
 #define TR7_IS_STRING(t)            TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_STRING)
 #define TR7_TO_STRING(t)            TR7_TO_BUFFER(t)
-#define TR7_AS_STRING(t)            (TR7_IS_STRING(t) ? TR7_TO_STRING(t) : 0)
+#define TR7_AS_STRING(t)            (TR7_IS_STRING(t) ? TR7_TO_STRING(t) : NULL)
 #define TR7_FROM_STRING(s)          TR7_FROM_BUFFER(s)
 #define TR7_CONTENT_STRING(t)       TR7_STRING_CONTENT(TR7_TO_STRING(t))
 #define TR7_LENGTH_STRING(t)        TR7_STRING_LENGTH(TR7_TO_STRING(t))
@@ -781,7 +781,7 @@ struct tr7_buffer {
 
 #define TR7_IS_SYMBOL(t)        TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_SYMBOL)
 #define TR7_TO_SYMBOL(t)        TR7_TO_BUFFER(t)
-#define TR7_AS_SYMBOL(t)        (TR7_IS_SYMBOL(t) ? TR7_TO_SYMBOL(t) : 0)
+#define TR7_AS_SYMBOL(t)        (TR7_IS_SYMBOL(t) ? TR7_TO_SYMBOL(t) : NULL)
 #define TR7_FROM_SYMBOL(s)      TR7_FROM_BUFFER(s)
 #define TR7_CONTENT_SYMBOL(t)   TR7_SYMBOL_CONTENT(TR7_TO_SYMBOL(t))
 #define TR7_LENTGH_SYMBOL(t)    TR7_SYMBOL_LENGTH(TR7_TO_SYMBOL(t))
@@ -801,11 +801,11 @@ struct tr7_port {
 };
 #define TR7_CELL_IS_PORT(c)      TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_PORT)
 #define TR7_CELL_TO_PORT(c)      ((tr7_port_t)(c))
-#define TR7_CELL_AS_PORT(c)      (TR7_CELL_IS_PORT(c) ? TR7_CELL_TO_PORT(c) : 0)
+#define TR7_CELL_AS_PORT(c)      (TR7_CELL_IS_PORT(c) ? TR7_CELL_TO_PORT(c) : NULL)
 
 #define TR7_IS_PORT(t)           TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_PORT)
 #define TR7_TO_PORT(t)           ((tr7_port_t)TR7_TO_CELL(t))
-#define TR7_AS_PORT(t)           (TR7_IS_PORT(t) ? TR7_TO_PORT(t) : 0)
+#define TR7_AS_PORT(t)           (TR7_IS_PORT(t) ? TR7_TO_PORT(t) : NULL)
 #define TR7_FROM_PORT(p)         TR7_FROM_CELL(p)
 
 #define TR7_PORT__PORT_(p)       (p)->_port_
@@ -1022,7 +1022,7 @@ struct tr7_vector {
 #define TR7_CELL_TO_VECTOR(c)       ((tr7_vector_t)(c))
 #define TR7_IS_VECTOR(t)            TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_VECTOR)
 #define TR7_TO_VECTOR(t)            ((tr7_vector_t)TR7_TO_CELL(t))
-#define TR7_AS_VECTOR(t)            (TR7_IS_VECTOR(t) ? TR7_TO_VECTOR(t) : 0)
+#define TR7_AS_VECTOR(t)            (TR7_IS_VECTOR(t) ? TR7_TO_VECTOR(t) : NULL)
 #define TR7_FROM_VECTOR(v)          TR7_FROM_CELL(v)
 
 #define TR7_VECTOR_LENGTH(v)        TR7_HEAD_UVALUE((v)->head)
@@ -1051,7 +1051,7 @@ typedef struct tr7_vector *tr7_record_t;
 #define TR7_CELL_TO_RECORD(c)       ((tr7_record_t)(c))
 #define TR7_IS_RECORD(t)            TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_RECORD)
 #define TR7_TO_RECORD(t)            ((tr7_record_t)TR7_TO_CELL(t))
-#define TR7_AS_RECORD(t)            (TR7_IS_RECORD(t) ? TR7_TO_RECORD(t) : 0)
+#define TR7_AS_RECORD(t)            (TR7_IS_RECORD(t) ? TR7_TO_RECORD(t) : NULL)
 #define TR7_FROM_RECORD(r)          TR7_FROM_CELL(r)
 
 #define TR7_RECORD_LENGTH(r)        TR7_HEAD_UVALUE((r)->head)

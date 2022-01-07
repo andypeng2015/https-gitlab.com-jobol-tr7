@@ -619,7 +619,7 @@ static unsigned freecells_queue(tr7_engine_t tsc, tr7_cell_t head, unsigned coun
    else
       tsc->freeshead = fc;
    tsc->freestail = fc;
-   fc->next = 0;
+   fc->next = NULL;
    return fc->count = count;
 }
 /*
@@ -654,7 +654,7 @@ static memseg_t *search_memseg(tr7_engine_t tsc, tr7_cell_t c)
       else
          return ms;
    }
-   return 0; /* not found */
+   return NULL; /* not found */
 }
 /*
 * mark as used the 'count' successives cells starting at 'icell'
@@ -1065,7 +1065,7 @@ static void gc_collect(tr7_engine_t tsc)
    /* free-list is kept sorted by address so as to maintain consecutive
       ranges, if possible, for use with vectors. Here we scan the cells
       (which are also kept sorted by address) to build the free-list.  */
-   tsc->freeshead = tsc->freestail = 0;
+   tsc->freeshead = tsc->freestail = NULL;
    i = tsc->nmemseg;
    while (i > 0) {
       ms = tsc->memsegs[--i];
@@ -1169,7 +1169,7 @@ static int memseg_multi_alloc(tr7_engine_t tsc, unsigned n)
    for (k = 0; tsc->nmemseg < ITEM_NSEGMENT && k < n; k++) {
       /* allocation */
       memseg_t *ms = memalloc(tsc, size);
-      if (ms == 0)
+      if (ms == NULL)
          break;
 
       /* init fields */
@@ -1212,7 +1212,7 @@ static tr7_cell_t find_consecutive_cells(tr7_engine_t tsc, unsigned n, int final
       while ((fc = *pfc) && fc->count < n)
          pfc = &fc->next;
       if (!fc)
-         return 0;
+         return NULL;
       freecells_queue(tsc, tsc->firstfree, tsc->nsuccfrees);
       rnf = (unsigned)fc->count - n;
       *pfc = fc->next;
@@ -2591,11 +2591,11 @@ static FARPROC dl_proc(HMODULE mo, const char *proc)
 {
    const char *errmsg;
    FARPROC fp = (FARPROC) dlsym(mo, proc);
-   if ((errmsg = dlerror()) == 0) {
+   if ((errmsg = dlerror()) == NULL) {
       return fp;
    }
    fprintf(stderr, "Error initializing scheme module \"%s\": %s\n", proc, errmsg);
-   return 0;
+   return NULL;
 }
 
 static void dl_detach(HMODULE mo)
@@ -2620,9 +2620,9 @@ static int dl_load_ext(tr7_engine_t tsc, const char *name)
                tsc->strings[Tr7_StrID_Extension_Path]);
    if (found) {
       handle = dl_attach(filename);
-      if (handle != 0) {
+      if (handle != NULL) {
          module_init = (void (*)(tr7_engine_t )) dl_proc(handle, dl_init_function_name);
-         if (module_init == 0)
+         if (module_init == NULL)
             dl_detach(handle);
          else {
             (*module_init) (tsc);
@@ -3976,19 +3976,19 @@ static tr7_t mk_promise(tr7_engine_t tsc, int flags, tr7_t expr, tr7_t env)
 #define RECORD_DESC_FIELD_COUNT   3
 #define RECORD_DESC_FIELD_OFFSET  4
 /*
-* Return the record pointer if 'item' is a record descriptor, or otherwise 0
+* Return the record pointer if 'item' is a record descriptor, or otherwise NULL
 */
 tr7_record_t tr7_as_record_desc(tr7_t item)
 {
    tr7_record_t desc = TR7_AS_RECORD(item);
-   return (desc && TR7_RECORD_ITEM(desc, RECORD_DESC_SELF) == item) ? desc : 0;
+   return (desc && TR7_RECORD_ITEM(desc, RECORD_DESC_SELF) == item) ? desc : NULL;
 }
 /*
 * Is 'item' a record descriptor?
 */
 int tr7_is_record_desc(tr7_t item)
 {
-   return !!tr7_as_record_desc(item);
+   return tr7_as_record_desc(item) != NULL;
 }
 /*
 */
@@ -4007,7 +4007,7 @@ static tr7_t mk_record_desc(tr7_engine_t tsc, tr7_t name, tr7_t parent, unsigned
    if (!desc)
       return TR7_VOID;
    par = tr7_as_record_desc(parent);
-   if (par)
+   if (par != NULL)
       nrfields += record_desc_field_count(parent);
    else
       parent = TR7_FALSE;
@@ -4109,15 +4109,15 @@ tr7_record_t tr7_as_record_cond(tr7_t item, tr7_t recdesc)
 {
    tr7_t desc;
    tr7_record_t recdsc, rec = TR7_AS_RECORD(item);
-   if (item == recdesc || rec == 0)
-      return 0;
+   if (item == recdesc || rec == NULL)
+      return NULL;
    desc = TR7_RECORD_ITEM(rec, RECORD_RECID);
    if (desc == item)
-      return 0; /* a record descriptor */
+      return NULL; /* a record descriptor */
    while (desc != recdesc) {
       recdsc = TR7_AS_RECORD(desc);
       if (!recdsc)
-         return 0;
+         return NULL;
       desc = TR7_RECORD_ITEM(recdsc, RECORD_DESC_PARENT);
    }
    return rec;
@@ -4127,7 +4127,7 @@ tr7_record_t tr7_as_record_cond(tr7_t item, tr7_t recdesc)
 */
 int tr7_is_record_type(tr7_t item, tr7_t recdesc)
 {
-   return !!tr7_as_record_cond(item, recdesc);
+   return tr7_as_record_cond(item, recdesc) != NULL;
 }
 
 tr7_t tr7_record_desc_name(tr7_t item)
@@ -4162,7 +4162,7 @@ static tr7_t record_desc_fields_srfi136(tr7_engine_t tsc, tr7_t recdesc)
    unsigned idx, fld, parfld;
    tr7_t nam, mut, acc, mod, par, resu = TR7_NIL;
    tr7_record_t rec = tr7_as_record_desc(recdesc);
-   if (rec) {
+   if (rec != NULL) {
       fld = (unsigned)TR7_TO_INT(TR7_RECORD_ITEM(rec, RECORD_DESC_FIELD_COUNT));
       par = TR7_RECORD_ITEM(rec, RECORD_DESC_PARENT);
       parfld = TR7_IS_FALSE(par) ? 0 : record_desc_field_count(par);
@@ -4599,7 +4599,7 @@ static port_t *port_rep_from_scratch(tr7_engine_t tsc, int prop)
                  prop | port_output | port_scratch | port_ownbuf);
       else {
          memfree(tsc, pt);
-         pt = 0;
+         pt = NULL;
       }
    }
    return pt;
@@ -12206,7 +12206,7 @@ static int op_include_ci(tr7_engine_t tsc)
 /* push a boolean status of importing the library */
 static int op_import_check(tr7_engine_t tsc)
 {
-   return s_return_boolean(tsc, tr7_asse_pair(tsc->args, tsc->libraries) != 0);
+   return s_return_boolean(tsc, tr7_asse_pair(tsc->args, tsc->libraries) != NULL);
 }
 
 /* push the environment of the library of name libname */
@@ -12486,7 +12486,7 @@ static int eval_cond_expand_cond(tr7_engine_t tsc, tr7_t cond)
 
    /* if symbol, check in features list */
    if (TR7_IS_SYMBOL(cond))
-      return s_return_boolean(tsc, tr7_memq_pair(cond, tsc->features) != 0);
+      return s_return_boolean(tsc, tr7_memq_pair(cond, tsc->features) != NULL);
 
    /* otherwise, should be a list */
    if (!TR7_IS_PAIR(cond))
@@ -13540,18 +13540,18 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->oblist = TR7_NIL;
    tsc->c_nest = TR7_NIL;
    tsc->datums = TR7_NIL;
-   tsc->strings[Tr7_StrID_Path] = 0;
-   tsc->strings[Tr7_StrID_Library_Path] = 0;
-   tsc->strings[Tr7_StrID_Include_Path] = 0;
-   tsc->strings[Tr7_StrID_Extension_Path] = 0;
-   tsc->strings[Tr7_StrID_Prompt] = 0;
+   tsc->strings[Tr7_StrID_Path] = NULL;
+   tsc->strings[Tr7_StrID_Library_Path] = NULL;
+   tsc->strings[Tr7_StrID_Include_Path] = NULL;
+   tsc->strings[Tr7_StrID_Extension_Path] = NULL;
+   tsc->strings[Tr7_StrID_Prompt] = NULL;
 
    tsc->free_cells = 0;
    tsc->nmemseg = 0;
    tsc->nsuccfrees = 0;
-   tsc->firstfree = 0;
-   tsc->freeshead = 0;
-   tsc->freestail = 0;
+   tsc->firstfree = NULL;
+   tsc->freeshead = NULL;
+   tsc->freestail = NULL;
    if (memseg_multi_alloc(tsc, NSEGMENT_INITIAL) != NSEGMENT_INITIAL) {
       tsc->no_memory = 1;
       return 0;
@@ -13626,13 +13626,13 @@ tr7_engine_t tr7_engine_create(tr7_config_t *config)
    else {
       cfg = *config;
       if (!cfg.malloc || !cfg.free || !cfg.main_dictionary_size)
-         return 0;
+         return NULL;
    }
    tsc = (tr7_engine_t)cfg.malloc(sizeof(*tsc));
    if (scheme_init(tsc, &cfg))
       return tsc;
    cfg.free(tsc);
-   return 0;
+   return NULL;
 }
 
 void tr7_engine_destroy(tr7_engine_t tsc)
@@ -13826,142 +13826,142 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 * Definition of operations
 */
 /*================= primitive (4.1) ====================*/
-   ___OPER_(op_ieval, 0, 0, 0, 0, IEVAL)
-   ___OPER_(op_e0args, 0, 0, 0, 0, E0ARGS)
+   ___OPER_(op_ieval, NULL, 0, 0, NULL, IEVAL)
+   ___OPER_(op_e0args, NULL, 0, 0, NULL, E0ARGS)
 #if OPTIMIZE_NO_CALLCC
-   ___OPER_(op_e1args_nocc, 0, 0, 0, 0, E1ARGS_NOCC)
-   ___OPER_(op_e2args_nocc, 0, 0, 0, 0, E2ARGS_NOCC)
+   ___OPER_(op_e1args_nocc, NULL, 0, 0, NULL, E1ARGS_NOCC)
+   ___OPER_(op_e2args_nocc, NULL, 0, 0, NULL, E2ARGS_NOCC)
 #endif
-   ___OPER_(op_e1args, 0, 0, 0, 0, E1ARGS)
-   ___OPER_(op_e2args, 0, 0, 0, 0, E2ARGS)
-   ___OPER_(op_exec, 0, 0, 0, 0, EXEC)
-   ___OPER_(op_thunk, 0, 0, 0, 0, THUNK)
-   ___OPER_(op_xapply, 0, 0, 0, 0, XAPPLY)
-   ___OPER_(op_xeval, 0, 0, 0, 0, XEVAL)
-   ___OPER_(op_xreturn, 0, 0, 0, 0, XRETURN)
-   _SYNTAX_(op_quote, "quote", 0, 0, 0, QUOTE)
-   _SYNTAX_(op_lambda, "lambda", 0, 0, 0, LAMBDA)
-   ___OPER_(op_lambda_next, 0, 0, 0, 0, LAMBDA_NEXT)
-   _SYNTAX_(op_if, "if", 0, 0, 0, IF)
-   ___OPER_(op_if_next, 0, 0, 0, 0, IF_NEXT)
-   _SYNTAX_(op_set, "set!", 0, 0, 0, SET)
-   ___OPER_(op_set_next, 0, 0, 0, 0, SET_NEXT)
+   ___OPER_(op_e1args, NULL, 0, 0, NULL, E1ARGS)
+   ___OPER_(op_e2args, NULL, 0, 0, NULL, E2ARGS)
+   ___OPER_(op_exec, NULL, 0, 0, NULL, EXEC)
+   ___OPER_(op_thunk, NULL, 0, 0, NULL, THUNK)
+   ___OPER_(op_xapply, NULL, 0, 0, NULL, XAPPLY)
+   ___OPER_(op_xeval, NULL, 0, 0, NULL, XEVAL)
+   ___OPER_(op_xreturn, NULL, 0, 0, NULL, XRETURN)
+   _SYNTAX_(op_quote, "quote", 0, 0, NULL, QUOTE)
+   _SYNTAX_(op_lambda, "lambda", 0, 0, NULL, LAMBDA)
+   ___OPER_(op_lambda_next, NULL, 0, 0, NULL, LAMBDA_NEXT)
+   _SYNTAX_(op_if, "if", 0, 0, NULL, IF)
+   ___OPER_(op_if_next, NULL, 0, 0, NULL, IF_NEXT)
+   _SYNTAX_(op_set, "set!", 0, 0, NULL, SET)
+   ___OPER_(op_set_next, NULL, 0, 0, NULL, SET_NEXT)
    _PROC___(op_include, "include", 1, INF_ARG, TR7ARG_STRING, INCLUDE)
    _PROC___(op_include_ci, "include-ci", 1, INF_ARG, TR7ARG_STRING, INCLUDE_CI)
 
 /*================= derived (4.2) ====================*/
 
-   _SYNTAX_(op_cond, "cond", 0, 0, 0, COND)
-   ___OPER_(op_cond_next, 0, 0, 0, 0, COND_NEXT)
-   _SYNTAX_(op_case, "case", 0, 0, 0, CASE)
-   ___OPER_(op_case_next, 0, 0, 0, 0, CASE_NEXT)
+   _SYNTAX_(op_cond, "cond", 0, 0, NULL, COND)
+   ___OPER_(op_cond_next, NULL, 0, 0, NULL, COND_NEXT)
+   _SYNTAX_(op_case, "case", 0, 0, NULL, CASE)
+   ___OPER_(op_case_next, NULL, 0, 0, NULL, CASE_NEXT)
 
-   _SYNTAX_(op_and, "and", 0, 0, 0, AND)
-   ___OPER_(op_and_next, 0, 0, 0, 0, AND_NEXT)
-   _SYNTAX_(op_or, "or", 0, 0, 0, OR)
-   ___OPER_(op_or_next, 0, 0, 0, 0, OR_NEXT)
+   _SYNTAX_(op_and, "and", 0, 0, NULL, AND)
+   ___OPER_(op_and_next, NULL, 0, 0, NULL, AND_NEXT)
+   _SYNTAX_(op_or, "or", 0, 0, NULL, OR)
+   ___OPER_(op_or_next, NULL, 0, 0, NULL, OR_NEXT)
 
-   _SYNTAX_(op_when, "when", 0, 0, 0, WHEN)
-   ___OPER_(op_when_next, 0, 0, 0, 0, WHEN_NEXT)
-   _SYNTAX_(op_unless, "unless", 0, 0, 0, UNLESS)
-   ___OPER_(op_unless_next, 0, 0, 0, 0, UNLESS_NEXT)
+   _SYNTAX_(op_when, "when", 0, 0, NULL, WHEN)
+   ___OPER_(op_when_next, NULL, 0, 0, NULL, WHEN_NEXT)
+   _SYNTAX_(op_unless, "unless", 0, 0, NULL, UNLESS)
+   ___OPER_(op_unless_next, NULL, 0, 0, NULL, UNLESS_NEXT)
 
-   _SYNTAX_(op_cond_expand, "cond-expand", 0, 0, 0, COND_EXPAND)
-   ___OPER_(op_cond_expand_then, 0, 0, 0, 0, COND_EXPAND_THEN)
-   ___OPER_(op_cond_expand_and, 0, 0, 0, 0, COND_EXPAND_AND)
-   ___OPER_(op_cond_expand_or, 0, 0, 0, 0, COND_EXPAND_OR)
-   ___OPER_(op_cond_expand_not, 0, 0, 0, 0, COND_EXPAND_NOT)
+   _SYNTAX_(op_cond_expand, "cond-expand", 0, 0, NULL, COND_EXPAND)
+   ___OPER_(op_cond_expand_then, NULL, 0, 0, NULL, COND_EXPAND_THEN)
+   ___OPER_(op_cond_expand_and, NULL, 0, 0, NULL, COND_EXPAND_AND)
+   ___OPER_(op_cond_expand_or, NULL, 0, 0, NULL, COND_EXPAND_OR)
+   ___OPER_(op_cond_expand_not, NULL, 0, 0, NULL, COND_EXPAND_NOT)
 
-   _SYNTAX_(op_let, "let", 0, 0, 0, LET0)
-   _SYNTAX_(op_let, "letrec", 0, 0, 0, LET0REC)
-   _SYNTAX_(op_let, "let-values", 0, 0, 0, LET0VAL)
+   _SYNTAX_(op_let, "let", 0, 0, NULL, LET0)
+   _SYNTAX_(op_let, "letrec", 0, 0, NULL, LET0REC)
+   _SYNTAX_(op_let, "let-values", 0, 0, NULL, LET0VAL)
 #if OPTIMIZE_NO_CALLCC
-   ___OPER_(op_let1_nocc, 0, 0, 0, 0, LET1_NOCC)
+   ___OPER_(op_let1_nocc, NULL, 0, 0, NULL, LET1_NOCC)
 #endif
-   ___OPER_(op_let1, 0, 0, 0, 0, LET1)
-   ___OPER_(op_let2, 0, 0, 0, 0, LET2)
-   ___OPER_(op_let3, 0, 0, 0, 0, LET3)
+   ___OPER_(op_let1, NULL, 0, 0, NULL, LET1)
+   ___OPER_(op_let2, NULL, 0, 0, NULL, LET2)
+   ___OPER_(op_let3, NULL, 0, 0, NULL, LET3)
 
-   _SYNTAX_(op_letstar, "let*", 0, 0, 0, LET0STAR)
-   _SYNTAX_(op_letstar, "letrec*", 0, 0, 0, LET0STARREC)
-   _SYNTAX_(op_letstar, "let*-values", 0, 0, 0, LET0STARVAL)
-   ___OPER_(op_let1star, 0, 0, 0, 0, LET1STAR)
+   _SYNTAX_(op_letstar, "let*", 0, 0, NULL, LET0STAR)
+   _SYNTAX_(op_letstar, "letrec*", 0, 0, NULL, LET0STARREC)
+   _SYNTAX_(op_letstar, "let*-values", 0, 0, NULL, LET0STARVAL)
+   ___OPER_(op_let1star, NULL, 0, 0, NULL, LET1STAR)
 
-   _SYNTAX_(op_begin, "begin", 0, 0, 0, BEGIN)
-   _SYNTAX_(op_do, "do", 0, 0, 0, DO)
+   _SYNTAX_(op_begin, "begin", 0, 0, NULL, BEGIN)
+   _SYNTAX_(op_do, "do", 0, 0, NULL, DO)
 
    _PROC___(op_mkparam, "make-parameter", 1, 2, TR7ARG_ANY TR7ARG_PROC, MKPARAM)
-   ___OPER_(op_mkparamcvt, 0, 0, 0, 0, MKPARAMCVT)
-   ___OPER_(op_paramcvt, 0, 0, 0, 0, PARAMCVT)
+   ___OPER_(op_mkparamcvt, NULL, 0, 0, NULL, MKPARAMCVT)
+   ___OPER_(op_paramcvt, NULL, 0, 0, NULL, PARAMCVT)
    _SYNTAX_(op_param0, "parameterize", 1, INF_ARG, TR7ARG_LIST TR7ARG_ANY, PARAM0)
-   ___OPER_(op_param1, 0, 0, 0, 0, PARAM1)
-   ___OPER_(op_param2, 0, 0, 0, 0, PARAM2)
+   ___OPER_(op_param1, NULL, 0, 0, NULL, PARAM1)
+   ___OPER_(op_param2, NULL, 0, 0, NULL, PARAM2)
 
-   _SYNTAX_(op_guard, "guard", 0, 0, 0, GUARD)
-   ___OPER_(op_guard_cond, 0, 0, 0, 0, GUARD_COND)
+   _SYNTAX_(op_guard, "guard", 0, 0, NULL, GUARD)
+   ___OPER_(op_guard_cond, NULL, 0, 0, NULL, GUARD_COND)
 
-   _SYNTAX_(op_quasiquote, "quasiquote", 0, 0, 0, QUASIQUOTE)
-   ___OPER_(op_qq_0, 0, 0, 0, 0, QQ_0)
-   ___OPER_(op_qq_1, 0, 0, 0, 0, QQ_1)
-   ___OPER_(op_qq_2, 0, 0, 0, 0, QQ_2)
-   ___OPER_(op_qq_n, 0, 0, 0, 0, QQ_N)
-   ___OPER_(op_qq_append, 0, 0, 0, 0, QQ_APPEND)
-   ___OPER_(op_qq_append_next, 0, 0, 0, 0, QQ_APPEND_NEXT)
-   ___OPER_(op_qq_cons, 0, 0, 0, 0, QQ_CONS)
-   ___OPER_(op_qq_consif, 0, 0, 0, 0, QQ_CONSIF)
+   _SYNTAX_(op_quasiquote, "quasiquote", 0, 0, NULL, QUASIQUOTE)
+   ___OPER_(op_qq_0, NULL, 0, 0, NULL, QQ_0)
+   ___OPER_(op_qq_1, NULL, 0, 0, NULL, QQ_1)
+   ___OPER_(op_qq_2, NULL, 0, 0, NULL, QQ_2)
+   ___OPER_(op_qq_n, NULL, 0, 0, NULL, QQ_N)
+   ___OPER_(op_qq_append, NULL, 0, 0, NULL, QQ_APPEND)
+   ___OPER_(op_qq_append_next, NULL, 0, 0, NULL, QQ_APPEND_NEXT)
+   ___OPER_(op_qq_cons, NULL, 0, 0, NULL, QQ_CONS)
+   ___OPER_(op_qq_consif, NULL, 0, 0, NULL, QQ_CONSIF)
 
 /*================= (scheme case-lambda) ====================*/
 #if USE_SCHEME_CASE_LAMBDA
-   _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, 0, CASE_LAMBDA)
-   ___OPER_(op_case_lambda_next, 0, 0, 0, 0, CASE_LAMBDA_NEXT)
+   _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, NULL, CASE_LAMBDA)
+   ___OPER_(op_case_lambda_next, NULL, 0, 0, NULL, CASE_LAMBDA_NEXT)
 #endif
 
 /*================= (scheme lazy) ====================*/
 #if USE_SCHEME_LAZY
-   _SYNTAX_(op_delay, "delay", 0, 0, 0, DELAY)
+   _SYNTAX_(op_delay, "delay", 0, 0, NULL, DELAY)
    _PROC___(op_is_promise, "promise?", 1, 1, TR7ARG_ANY, PROMISEP)
    _PROC___(op_force, "force", 1, 1, TR7ARG_ANY, FORCE)
    _SYNTAX_(op_delay_force, "delay-force", 1, 1, TR7ARG_ANY, DELAYFORCE)
-   ___OPER_(op_save_forced, 0, 0, 0, 0, SAVE_FORCED)
-   ___OPER_(op_force_delayed, 0, 0, 0, 0, FORCE_DELAYED)
+   ___OPER_(op_save_forced, NULL, 0, 0, NULL, SAVE_FORCED)
+   ___OPER_(op_force_delayed, NULL, 0, 0, NULL, FORCE_DELAYED)
    _PROC___(op_make_promise, "make-promise", 1, 1, TR7ARG_ANY, MKPROMISE)
 #endif
 
 /*================= macro (4.3) ====================*/
-   _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, 0, LET0SYN)
-   _SYNTAX_(op_let_syntax, "letrec-syntax", 0, 0, 0, LET0SYNREC)
+   _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, NULL, LET0SYN)
+   _SYNTAX_(op_let_syntax, "letrec-syntax", 0, 0, NULL, LET0SYNREC)
 
-   _SYNTAX_(op_macro, "macro", 0, 0, 0, MACRO)
-   ___OPER_(op_macro_next, 0, 0, 0, 0, MACRO_NEXT)
+   _SYNTAX_(op_macro, "macro", 0, 0, NULL, MACRO)
+   ___OPER_(op_macro_next, NULL, 0, 0, NULL, MACRO_NEXT)
 
-   _SYNTAX_(op_import, "import", 0, 0, 0, IMPORT)
-   ___OPER_(op_import_only, 0, 0, 0, 0, IMPORT_ONLY)
-   ___OPER_(op_import_except, 0, 0, 0, 0, IMPORT_EXCEPT)
-   ___OPER_(op_import_prefix, 0, 0, 0, 0, IMPORT_PREFIX)
-   ___OPER_(op_import_rename, 0, 0, 0, 0, IMPORT_RENAME)
-   ___OPER_(op_import_add, 0, 0, 0, 0, IMPORT_ADD)
-   ___OPER_(op_import_check, 0, 0, 0, 0, IMPORT_CHECK)
-   ___OPER_(op_import_get, 0, 0, 0, 0, IMPORT_GET)
+   _SYNTAX_(op_import, "import", 0, 0, NULL, IMPORT)
+   ___OPER_(op_import_only, NULL, 0, 0, NULL, IMPORT_ONLY)
+   ___OPER_(op_import_except, NULL, 0, 0, NULL, IMPORT_EXCEPT)
+   ___OPER_(op_import_prefix, NULL, 0, 0, NULL, IMPORT_PREFIX)
+   ___OPER_(op_import_rename, NULL, 0, 0, NULL, IMPORT_RENAME)
+   ___OPER_(op_import_add, NULL, 0, 0, NULL, IMPORT_ADD)
+   ___OPER_(op_import_check, NULL, 0, 0, NULL, IMPORT_CHECK)
+   ___OPER_(op_import_get, NULL, 0, 0, NULL, IMPORT_GET)
 
-   _SYNTAX_(op_define, "define", 0, 0, 0, DEFINE)
-   ___OPER_(op_define_next, 0, 0, 0, 0, DEFINE_NEXT)
+   _SYNTAX_(op_define, "define", 0, 0, NULL, DEFINE)
+   ___OPER_(op_define_next, NULL, 0, 0, NULL, DEFINE_NEXT)
 
-   _SYNTAX_(op_defval, "define-values", 0, 0, 0, DEFVAL)
-   ___OPER_(op_defval_next, 0, 0, 0, 0, DEFVAL_NEXT)
+   _SYNTAX_(op_defval, "define-values", 0, 0, NULL, DEFVAL)
+   ___OPER_(op_defval_next, NULL, 0, 0, NULL, DEFVAL_NEXT)
 
-   _SYNTAX_(op_define_syntax, "define-syntax", 0, 0, 0, DEFSYN)
+   _SYNTAX_(op_define_syntax, "define-syntax", 0, 0, NULL, DEFSYN)
 
-   _SYNTAX_(op_define_library, "define-library", 0, 0, 0, DEFLIB)
-   ___OPER_(op_define_library_inner, 0, 0, 0, 0, DEFLIB_INNER)
-   ___OPER_(op_define_library_export, 0, 0, 0, 0, DEFLIB_EXPORT)
-   ___OPER_(op_define_library_cond, 0, 0, 0, 0, DEFLIB_COND)
+   _SYNTAX_(op_define_library, "define-library", 0, 0, NULL, DEFLIB)
+   ___OPER_(op_define_library_inner, NULL, 0, 0, NULL, DEFLIB_INNER)
+   ___OPER_(op_define_library_export, NULL, 0, 0, NULL, DEFLIB_EXPORT)
+   ___OPER_(op_define_library_cond, NULL, 0, 0, NULL, DEFLIB_COND)
 
 /*================= record ====================*/
-   _SYNTAX_(op_define_record_type, "define-record-type", 0, 0, 0, TYPDEF)
-   ___OPER_(op_is_type, 0, 0, 0, 0, TYPP)
-   ___OPER_(op_type_constructor, 0, 0, 0, 0, TYPCON)
-   ___OPER_(op_type_accessor, 0, 0, 0, 0, TYPACC)
-   ___OPER_(op_type_modifier, 0, 0, 0, 0, TYPMOD)
+   _SYNTAX_(op_define_record_type, "define-record-type", 0, 0, NULL, TYPDEF)
+   ___OPER_(op_is_type, NULL, 0, 0, NULL, TYPP)
+   ___OPER_(op_type_constructor, NULL, 0, 0, NULL, TYPCON)
+   ___OPER_(op_type_accessor, NULL, 0, 0, NULL, TYPACC)
+   ___OPER_(op_type_modifier, NULL, 0, 0, NULL, TYPMOD)
 #if USE_SRFI_136
    _PROC___(op_is_record, "record?", 1, 1, TR7ARG_ANY, RECORDP)
    _PROC___(op_is_record_desc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECDESCP)
@@ -14078,13 +14078,13 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 #endif
 
 /*================= boolean ====================*/
-   _PROC___(op_is_boolean, "boolean?", 1, 1, 0, BOOLP)
-   _PROC___(op_not, "not", 1, 1, 0, NOT)
-   _PROC___(op_boolean_eq, "boolean=?", 1, INF_ARG, 0, BOOLEQP)
+   _PROC___(op_is_boolean, "boolean?", 1, 1, NULL, BOOLP)
+   _PROC___(op_not, "not", 1, 1, NULL, NOT)
+   _PROC___(op_boolean_eq, "boolean=?", 1, INF_ARG, NULL, BOOLEQP)
 
 /*================= pair and list ====================*/
    _PROC___(op_is_pair, "pair?", 1, 1, TR7ARG_ANY, PAIRP)
-   _PROC___(op_cons, "cons", 2, 2, 0, CONS)
+   _PROC___(op_cons, "cons", 2, 2, NULL, CONS)
    _PROC___(op_car, "car", 1, 1, TR7ARG_PAIR, CAR)
    _PROC___(op_cdr, "cdr", 1, 1, TR7ARG_PAIR, CDR)
    _PROC___(op_set_car, "set-car!", 2, 2, TR7ARG_PAIR TR7ARG_ANY, SETCAR)
@@ -14093,12 +14093,12 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _PROC___(op_cadr, "cadr", 1, 1, TR7ARG_PAIR, CADR)
    _PROC___(op_cdar, "cdar", 1, 1, TR7ARG_PAIR, CDAR)
    _PROC___(op_cddr, "cddr", 1, 1, TR7ARG_PAIR, CDDR)
-   _PROC___(op_is_null, "null?", 1, 1, 0, NULLP)
+   _PROC___(op_is_null, "null?", 1, 1, NULL, NULLP)
    _PROC___(op_is_list, "list?", 1, 1, TR7ARG_ANY, LISTP)
    _PROC___(op_make_list, "make-list", 1, 2, TR7ARG_NATURAL TR7ARG_ANY, MKLIST)
    _PROC___(op_list, "list", 0, INF_ARG, TR7ARG_ANY, LIST)
    _PROC___(op_length, "length", 1, 1, TR7ARG_LIST, LIST_LENGTH)
-   _PROC___(op_append, "append", 0, INF_ARG, 0, APPEND)
+   _PROC___(op_append, "append", 0, INF_ARG, NULL, APPEND)
    _PROC___(op_reverse, "reverse", 1, 1, TR7ARG_LIST, REVERSE)
    _PROC___(op_list_tail, "list-tail", 2, 2, TR7ARG_LIST TR7ARG_NATURAL, LISTTAIL)
    _PROC___(op_list_ref, "list-ref", 2, 2, TR7ARG_LIST TR7ARG_NATURAL, LISTREF)
@@ -14106,11 +14106,11 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _PROC___(op_memq, "memq", 2, 2, TR7ARG_ANY TR7ARG_LIST, MEMQ)
    _PROC___(op_memv, "memv", 2, 2, TR7ARG_ANY TR7ARG_LIST, MEMV)
    _PROC___(op_member, "member", 2, 3, TR7ARG_ANY TR7ARG_LIST TR7ARG_PROC, MEMBER)
-   ___OPER_(op_member_then, 0, 0, 0, 0, MEMBER_THEN)
+   ___OPER_(op_member_then, NULL, 0, 0, NULL, MEMBER_THEN)
    _PROC___(op_assq, "assq", 2, 2, TR7ARG_ANY TR7ARG_LIST, ASSQ)
    _PROC___(op_assv, "assv", 2, 2, TR7ARG_ANY TR7ARG_LIST, ASSV)
    _PROC___(op_assoc, "assoc", 2, 3, TR7ARG_ANY TR7ARG_LIST TR7ARG_PROC, ASSOC)
-   ___OPER_(op_assoc_then, 0, 0, 0, 0, ASSOC_THEN)
+   ___OPER_(op_assoc_then, NULL, 0, 0, NULL, ASSOC_THEN)
    _PROC___(op_list_copy, "list-copy", 1, 1, TR7ARG_ANY, LISTCOPY)
 
 /*================= (scheme cxr) ====================*/
@@ -14208,7 +14208,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 /*================= vector ====================*/
    _PROC___(op_is_vector, "vector?", 1, 1, TR7ARG_ANY, VECTORP)
    _PROC___(op_make_vector, "make-vector", 1, 2, TR7ARG_NATURAL TR7ARG_ANY, MKVECTOR)
-   _PROC___(op_vector, "vector", 0, INF_ARG, 0, VECTOR)
+   _PROC___(op_vector, "vector", 0, INF_ARG, NULL, VECTOR)
    _PROC___(op_vector_length, "vector-length", 1, 1, TR7ARG_VECTOR, VECLEN)
    _PROC___(op_vector_ref, "vector-ref", 2, 2, TR7ARG_VECTOR TR7ARG_NATURAL, VECREF)
    _PROC___(op_vector_set, "vector-set!", 3, 3, TR7ARG_VECTOR TR7ARG_NATURAL TR7ARG_ANY, VECSET)
@@ -14223,7 +14223,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 
 /*================= bytevector ====================*/
    _PROC___(op_is_bytevector, "bytevector?", 1, 1, TR7ARG_ANY, BYTEVECP)
-   _PROC___(op_bytevector, "bytevector", 0, INF_ARG, 0, BYTEVECTOR)
+   _PROC___(op_bytevector, "bytevector", 0, INF_ARG, NULL, BYTEVECTOR)
    _PROC___(op_make_bytevector, "make-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_BYTE, MKBYTEVEC)
    _PROC___(op_bytevector_length, "bytevector-length", 1, 1, TR7ARG_BYTEVEC, BYTEVECLEN)
    _PROC___(op_bytevector_u8_ref, "bytevector-u8-ref", 2, 2, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECREF)
@@ -14237,46 +14237,46 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 
 /*================= control ====================*/
    _PROC___(op_procedure_p, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
-   _PROC___(op_apply, "apply", 1, INF_ARG, 0, APPLY)
+   _PROC___(op_apply, "apply", 1, INF_ARG, NULL, APPLY)
    _PROC___(op_map, "map", 1, INF_ARG, TR7ARG_PROC TR7ARG_LIST, MAP)
-   ___OPER_(op_map_then, 0, 0, 0, 0, MAP_THEN)
+   ___OPER_(op_map_then, NULL, 0, 0, NULL, MAP_THEN)
    _PROC___(op_strmap, "string-map", 1, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRMAP)
-   ___OPER_(op_strmap_then, 0, 0, 0, 0, STRMAP_THEN)
+   ___OPER_(op_strmap_then, NULL, 0, 0, NULL, STRMAP_THEN)
    _PROC___(op_vecmap, "vector-map", 1, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECMAP)
-   ___OPER_(op_vecmap_then, 0, 0, 0, 0, VECMAP_THEN)
+   ___OPER_(op_vecmap_then, NULL, 0, 0, NULL, VECMAP_THEN)
    _PROC___(op_foreach, "for-each", 1, INF_ARG, TR7ARG_PROC TR7ARG_LIST, FOREACH)
-   ___OPER_(op_foreach_then, 0, 0, 0, 0, FOREACH_THEN)
+   ___OPER_(op_foreach_then, NULL, 0, 0, NULL, FOREACH_THEN)
    _PROC___(op_strforeach, "string-for-each", 1, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRFOREACH)
-   ___OPER_(op_strforeach_then, 0, 0, 0, 0, STRFOREACH_THEN)
+   ___OPER_(op_strforeach_then, NULL, 0, 0, NULL, STRFOREACH_THEN)
    _PROC___(op_vecforeach, "vector-for-each", 1, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECFOREACH)
-   ___OPER_(op_vecforeach_then, 0, 0, 0, 0, VECFOREACH_THEN)
-   _PROC___(op_callcc, "call-with-current-continuation", 1, 1, 0, CALLCC)
+   ___OPER_(op_vecforeach_then, NULL, 0, 0, NULL, VECFOREACH_THEN)
+   _PROC___(op_callcc, "call-with-current-continuation", 1, 1, NULL, CALLCC)
    _PROC___(op_values, "values", 0, INF_ARG, TR7ARG_ANY, VALUES)
    _PROC___(op_callvals, "call-with-values", 2, 2, TR7ARG_ANY, CALLVALS)
-   ___OPER_(op_callvals_then, 0, 0, 0, 0, CALLVALS_THEN)
+   ___OPER_(op_callvals_then, NULL, 0, 0, NULL, CALLVALS_THEN)
    _PROC___(op_dynamic_wind, "dynamic-wind", 3, 3, TR7ARG_PROC, DYNWIND)
 
 /*================= exception ====================*/
    _PROC___(op_with_exception_handler, "with-exception-handler", 2, 2, TR7ARG_PROC, WITH_EXC_HNDL)
-   _PROC___(op_raise, "raise", 1, 1, 0, RAISE)
-   _PROC___(op_raise_continuable, "raise-continuable", 1, 1, 0, RAISECON)
-   ___OPER_(op_reraise, 0, 0, 0, 0, RERAISE)
+   _PROC___(op_raise, "raise", 1, 1, NULL, RAISE)
+   _PROC___(op_raise_continuable, "raise-continuable", 1, 1, NULL, RAISECON)
+   ___OPER_(op_reraise, NULL, 0, 0, NULL, RERAISE)
    _PROC___(op_error, "error", 1, INF_ARG, TR7ARG_STRING TR7ARG_ANY, ERROR)
-   _PROC___(op_is_error_object, "error-object?", 1, 1, 0, ERROROBJP)
+   _PROC___(op_is_error_object, "error-object?", 1, 1, NULL, ERROROBJP)
    _PROC___(op_error_msg, "error-object-message", 1, 1, TR7ARG_ERROBJ, ERRORMSG)
    _PROC___(op_error_irritants, "error-object-irritants", 1, 1, TR7ARG_ERROBJ, ERRORIRRIT)
-   _PROC___(op_is_read_error, "read-error?", 1, 1, 0, READERRP)
-   _PROC___(op_is_file_error, "file-error?", 1, 1, 0, FILEERRP)
+   _PROC___(op_is_read_error, "read-error?", 1, 1, NULL, READERRP)
+   _PROC___(op_is_file_error, "file-error?", 1, 1, NULL, FILEERRP)
 
 /*================= eval ====================*/
 #if USE_SCHEME_EVAL
-   _PROC___(op_environment, "environment", 0, INF_ARG, 0, ENV)
+   _PROC___(op_environment, "environment", 0, INF_ARG, NULL, ENV)
    _PROC___(op_eval, "eval", 1, 2, TR7ARG_ANY TR7ARG_ENVIRONMENT, EVAL)
 #endif
 /*   _PROC___(op_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
 /*   _PROC___(op_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
 #if USE_SCHEME_REPL
-   _PROC___(op_interaction_environment, "interaction-environment", 0, 0, 0, INT_ENV)
+   _PROC___(op_interaction_environment, "interaction-environment", 0, 0, NULL, INT_ENV)
 #endif
 
 /*================= port ====================*/
@@ -14296,19 +14296,19 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _PROC___(op_close_output_port, "close-output-port", 1, 1, TR7ARG_OUTPORT, CLOSE_OUTPORT)
 
    _PROC___(op_open_input_string, "open-input-string", 1, 1, TR7ARG_STRING, OPEN_INSTRING)
-   _PROC___(op_open_output_string, "open-output-string", 0, 0, 0, OPEN_OUTSTRING)
+   _PROC___(op_open_output_string, "open-output-string", 0, 0, NULL, OPEN_OUTSTRING)
    _PROC___(op_get_output_string, "get-output-string", 1, 1, TR7ARG_OUTPORT, GET_OUTSTRING)
 
    _PROC___(op_open_input_bytevector, "open-input-bytevector", 1, 1, TR7ARG_BYTEVEC, OPEN_INBYTEVEC)
-   _PROC___(op_open_output_bytevector, "open-output-bytevector", 0, 0, 0, OPEN_OUTBYTEVEC)
+   _PROC___(op_open_output_bytevector, "open-output-bytevector", 0, 0, NULL, OPEN_OUTBYTEVEC)
    _PROC___(op_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_OUTPORT, GET_OUTBYTEVEC)
 
 /*================= input ====================*/
    _PROC___(op_read_char, "read-char", 0, 1, TR7ARG_INPORT, READ_CHAR)
    _PROC___(op_peek_char, "peek-char", 0, 1, TR7ARG_INPORT, PEEK_CHAR)
    _PROC___(op_read_line, "read-line", 0, 1, TR7ARG_INPORT, READ_LINE)
-   _PROC___(op_is_eof_object, "eof-object?", 1, 1, 0, EOFOBJP)
-   _PROC___(op_eof_object, "eof-object", 0, 0, 0, EOFOBJ)
+   _PROC___(op_is_eof_object, "eof-object?", 1, 1, NULL, EOFOBJP)
+   _PROC___(op_eof_object, "eof-object", 0, 0, NULL, EOFOBJ)
    _PROC___(op_is_char_ready, "char-ready?", 0, 1, TR7ARG_INPORT, CHAR_READY)
    _PROC___(op_read_string, "read-string", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_STRING)
    _PROC___(op_read_u8, "read-u8", 0, 1, TR7ARG_INPORT, READ_BYTE)
@@ -14361,51 +14361,51 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 
 /*================= (scheme process-context) ====================*/
 #if USE_SCHEME_PROCESS_CONTEXT
-   _PROC___(op_command_line, "command-line", 0, 0, 0, CMDLINE)
-   _PROC___(op_exit, "exit", 0, 1, 0, EXIT)
-   _PROC___(op_emergency_exit, "emergency-exit", 0, 1, 0, EMERGEXIT)
+   _PROC___(op_command_line, "command-line", 0, 0, NULL, CMDLINE)
+   _PROC___(op_exit, "exit", 0, 1, NULL, EXIT)
+   _PROC___(op_emergency_exit, "emergency-exit", 0, 1, NULL, EMERGEXIT)
    _PROC___(op_get_env_var, "get-environment-variable", 1, 1, TR7ARG_STRING, GETENVVAR)
-   _PROC___(op_get_env_vars, "get-environment-variables", 0, 0, 0, GETENVVARS)
+   _PROC___(op_get_env_vars, "get-environment-variables", 0, 0, NULL, GETENVVARS)
 #endif
 
 /*================= (scheme time) ====================*/
 #if USE_SCHEME_TIME
-   _PROC___(op_current_second, "current-second", 0, 0, 0, CURRENT_SECOND)
-   _PROC___(op_current_jiffy, "current-jiffy", 0, 0, 0, CURRENT_JIFFY)
-   _PROC___(op_jiffies_per_second, "jiffies-per-second", 0, 0, 0, JIFFIES_PER_SECOND)
+   _PROC___(op_current_second, "current-second", 0, 0, NULL, CURRENT_SECOND)
+   _PROC___(op_current_jiffy, "current-jiffy", 0, 0, NULL, CURRENT_JIFFY)
+   _PROC___(op_jiffies_per_second, "jiffies-per-second", 0, 0, NULL, JIFFIES_PER_SECOND)
 #endif
 
 /*================= feature ====================*/
-   _PROC___(op_features, "features", 0, 0, 0, FEATURES)
+   _PROC___(op_features, "features", 0, 0, NULL, FEATURES)
 
 /*================= not standard ====================*/
    _PROC___(op_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
    _PROC___(op_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
    _PROC___(op_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
-   _PROC___(op_oblist, "oblist", 0, 0, 0, OBLIST)
-   _PROC___(op_current_environment, "current-environment", 0, 0, 0, CURR_ENV)
+   _PROC___(op_oblist, "oblist", 0, 0, NULL, OBLIST)
+   _PROC___(op_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
 #if USE_DL
    _PROC___(op_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
 #endif
 
 /*================= internal ====================*/
-   ___OPER_(op_sharp, 0, 0, 0, 0, SHARP)
-   ___OPER_(op_read_internal, 0, 0, 0, 0, READ_INTERNAL)
+   ___OPER_(op_sharp, NULL, 0, 0, NULL, SHARP)
+   ___OPER_(op_read_internal, NULL, 0, 0, NULL, READ_INTERNAL)
 
 /*================= specific ====================*/
    _PROC___(op_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
-   _PROC___(op_gc, "tr7-gc", 0, 1, 0, GC)
-   _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, 0, GCVERB)
-   _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, 0, SHOW_PROMPT)
-   _PROC___(op_show_eval, "tr7-show-eval", 0, 1, 0, SHOW_EVAL)
-   _PROC___(op_show_result, "tr7-show-result", 0, 1, 0, SHOW_RESULT)
+   _PROC___(op_gc, "tr7-gc", 0, 1, NULL, GC)
+   _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, NULL, GCVERB)
+   _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, NULL, SHOW_PROMPT)
+   _PROC___(op_show_eval, "tr7-show-eval", 0, 1, NULL, SHOW_EVAL)
+   _PROC___(op_show_result, "tr7-show-result", 0, 1, NULL, SHOW_RESULT)
    _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
 
 /*================= repl ====================*/
-   ___OPER_(op_repl_read, 0, 0, 0, 0, REPL_READ)
-   ___OPER_(op_repl_eval, 0, 0, 0, 0, REPL_EVAL)
-   ___OPER_(op_repl_print, 0, 0, 0, 0, REPL_PRINT)
-   ___OPER_(op_repl_guard, 0, 0, 0, 0, REPL_GUARD)
+   ___OPER_(op_repl_read, NULL, 0, 0, NULL, REPL_READ)
+   ___OPER_(op_repl_eval, NULL, 0, 0, NULL, REPL_EVAL)
+   ___OPER_(op_repl_print, NULL, 0, 0, NULL, REPL_PRINT)
+   ___OPER_(op_repl_guard, NULL, 0, 0, NULL, REPL_GUARD)
 
 /*================= tuning ====================*/
 #ifdef TR7_OPCODES_EXT
