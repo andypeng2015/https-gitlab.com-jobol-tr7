@@ -4235,7 +4235,6 @@ static int define_record_type(tr7_engine_t tsc, tr7_t type, tr7_t constructor, t
    tr7_t type_name;   /* name of the type */
    tr7_t parent_name; /* name of the parent type */
    tr7_t parent;      /* parent type */
-   tr7_t constr_name; /* name of the constructor */
    tr7_t constr_flds; /* head of constructor fields */
    tr7_t field_name;  /* name of a field */
    tr7_t access_name; /* accessor name */
@@ -4286,17 +4285,15 @@ static int define_record_type(tr7_engine_t tsc, tr7_t type, tr7_t constructor, t
 
    /* scan the constructor */
    constr_flds = TR7_NIL;
-   if (!TR7_IS_FALSE(constructor)) {
-      if (TR7_IS_SYMBOL(constructor))
-         constr_name = constructor;
-      else if (!TR7_IS_PAIR(constructor)
+   if (!TR7_IS_FALSE(constructor) && !TR7_IS_SYMBOL(constructor)) {
+      if (!TR7_IS_PAIR(constructor)
          || !TR7_IS_SYMBOL(TR7_CAR(constructor))) {
          /* invalid constructor spec */
          goto end;
       }
       else {
-         constr_name = TR7_CAR(constructor);
          constr_flds = TR7_CDR(constructor);
+         constructor = TR7_CAR(constructor);
          /* check that constructor arguments are symbols */
          iter = constr_flds;
          idx = 0;
@@ -4320,7 +4317,7 @@ static int define_record_type(tr7_engine_t tsc, tr7_t type, tr7_t constructor, t
 
    /* create the constructor */
    if (!TR7_IS_FALSE(constructor))
-      new_slot_in_env(tsc, constr_name, mk_record_constructor(tsc, recdesc));
+      new_slot_in_env(tsc, constructor, mk_record_constructor(tsc, recdesc));
 
    /* create the predicate */
    if (!TR7_IS_FALSE(predicate))
