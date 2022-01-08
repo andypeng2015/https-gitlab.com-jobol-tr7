@@ -13649,6 +13649,10 @@ void tr7_load_string(tr7_engine_t tsc, const char *cmd)
 
 void tr7_define(tr7_engine_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
 {
+   if (TR7_IS_VOID(envir))
+      envir = tsc->envir;
+   if (TR7_IS_NIL(envir))
+      envir = tsc->global_env;
    environment_set(tsc, symbol, value, envir, 1);
 }
 
