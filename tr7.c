@@ -451,6 +451,7 @@ struct tr7_engine {
 
    tr7_t global_env;         /* tr7_t to global environment */
    tr7_t c_nest;             /* stack for nested calls from C */
+   tr7_t held;               /* list of held values */
    tr7_t features;           /* available features */
    tr7_t libraries;          /* available libraries */
 
@@ -1271,7 +1272,8 @@ static void collect_garbage(tr7_engine_t tsc)
    for (i = tsc->recent_count ; i ;)
       mark(tsc, tsc->recents[--i]);
    /* Mark any older stuff above nested C calls */
-   mark(tsc, tsc->c_nest);//
+   mark(tsc, tsc->c_nest);
+   mark(tsc, tsc->held);
 
    /* garbage collect */
    gc_collect(tsc);
@@ -13486,6 +13488,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->value = TR7_NIL;
    tsc->oblist = TR7_NIL;
    tsc->c_nest = TR7_NIL;
+   tsc->held = TR7_NIL;
    tsc->datums = TR7_NIL;
    tsc->strings[Tr7_StrID_Path] = NULL;
    tsc->strings[Tr7_StrID_Library_Path] = NULL;
@@ -13508,9 +13511,6 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->recent_count = 0;
    tsc->gc_verbose = 0;
    tsc->tracing = 0;
-
-   /* init c_nest */
-   tsc->c_nest = TR7_NIL;
 
    tsc->oblist = oblist_initial_value(tsc, config->main_dictionary_size);
    /* init global_env */
@@ -13666,6 +13666,23 @@ void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_list_t *list, u
    const tr7_C_func_list_t *end = &list[count];
    for (; list != end ; list++)
       tr7_register_C_func(tsc, list->name, list->min_args, list->max_args, list->typargs, list->func, list->closure);
+}
+
+void tr7_hold(tr7_engine_t tsc, tr7_t value)
+{
+   tsc->held = tr7_cons(tsc, value, tsc->held);
+}
+
+void tr7_unhold(tr7_engine_t tsc, tr7_t value)
+{
+   tr7_t *p = &tsc->held, c = tsc->held;
+   while (!TR7_IS_NIL(c))
+      if (!TR7EQ(value, TR7_CAR(c)))
+         c = *(p = &TR7_CDR(c));
+      else {
+         *p = TR7_CDR(c);
+         break;
+      }
 }
 
 void tr7_set_string(tr7_engine_t tsc, tr7_strid_t strid, const char *value)

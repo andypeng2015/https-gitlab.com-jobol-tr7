@@ -1360,6 +1360,7 @@ TR7_EXPORT void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_
 
 TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
 
+
 /*
 * numbers
 */
@@ -1386,8 +1387,11 @@ TR7_EXPORT tr7_t tr7_from_character(tr7_engine_t tsc, wint_t value);
 TR7_EXPORT wint_t tr7_to_character(tr7_t t);
 TR7_EXPORT int tr7_is_character(tr7_t t);
 
-
-
+/*
+* holding values keep them out of GC
+*/
+TR7_EXPORT void tr7_hold(tr7_engine_t tsc, tr7_t value);
+TR7_EXPORT void tr7_unhold(tr7_engine_t tsc, tr7_t value);
 
 
 TR7_EXPORT tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname);
