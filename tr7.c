@@ -4388,40 +4388,6 @@ static int define_record_type(tr7_engine_t tsc, tr7_t type, tr7_t constructor, t
          new_slot_in_env(tsc, modif_name, mk_record_modifier(tsc, recdesc, idx + parent_field_count));
       }
    }
-
-
-
-
-   iter = constr_flds;
-   while (TR7_IS_PAIR(iter)) {
-      /* prepare next and check unic field name */
-      iter = TR7_CDR(iter);
-      if (tr7_memq_pair(field_name, iter) != NULL)
-         goto end; /* duplicated field name */
-
-      /* search the field description */
-      pairs[0] = tr7_assq_pair(field_name, fields);
-      if (pairs[0] == NULL)
-         goto end;
-
-      cnt = tr7_get_list_pairs(pairs[0]->cdr, 3, pairs);
-      if (cnt == 0 || cnt == 3 || !TR7_IS_NIL(pairs[cnt - 1]->cdr))
-         goto end;
-      access_name = pairs[0]->car;
-      if (!TR7_IS_SYMBOL(access_name))
-         goto end;
-
-      new_slot_in_env(tsc, access_name, mk_record_accessor(tsc, recdesc, idx));
-
-      /* optionaly creates the modifier */
-      if (cnt == 2) {
-         modif_name = pairs[1]->car;
-         if (!TR7_IS_SYMBOL(modif_name))
-            goto end;
-         new_slot_in_env(tsc, modif_name, mk_record_modifier(tsc, recdesc, idx));
-      }
-      idx++;
-   }
    rc = 1;
 end:
    return rc;
