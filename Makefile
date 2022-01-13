@@ -38,8 +38,8 @@ tr7.sta.o: tr7.c tr7.h
 tr7.dyn.o: tr7.c tr7.h
 	$(CC) $(CFLAGS) -c -o $@ $< -fPIC
 
-tr7i.o: tr7i.c tr7.h
-	$(CC) $(CFLAGS) -c -o $@ $<
+examples/tr7i.o: examples/tr7i.c tr7.h
+	$(CC) -I. $(CFLAGS) -c -o $@ $<
 
 clean:
 	$(RM) *.o */*.o $(ALL)
