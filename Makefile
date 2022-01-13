@@ -29,7 +29,7 @@ $(LIBSTA): tr7.sta.o
 $(LIBSO): tr7.dyn.o
 	$(CC) -shared -o $@ $< $(SYSLIBS) -Wl,-soname,$(LIBSO)
 
-$(TR7I): tr7i.o $(LIBSTA)
+$(TR7I): examples/tr7i.o $(LIBSTA)
 	$(CC) $(CFLAGS) -o $@ $^ -Wl,--gc-sections  $(SYSLIBS)
 
 tr7.sta.o: tr7.c tr7.h
@@ -42,12 +42,12 @@ tr7i.o: tr7i.c tr7.h
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 clean:
-	$(RM) *.o $(ALL)
+	$(RM) *.o */*.o $(ALL)
 
-tags: tr7.h tr7.c tr7i.c
+tags: tr7.h tr7.c examples/tr7i.c
 	ctags $^
 
-TAGS: tr7.h tr7.c tr7i.c
+TAGS: tr7.h tr7.c examples/tr7i.c
 	etags $^
 
 test: $(TR7I)
