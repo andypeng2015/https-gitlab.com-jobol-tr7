@@ -13332,7 +13332,6 @@ typedef struct {
 
 static op_code_info dispatch_table[] = {
 #include __FILE__
-   { 0 }
 };
 
 #undef OPNAME
