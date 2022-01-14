@@ -42,7 +42,7 @@ examples/tr7i.o: examples/tr7i.c tr7.h
 	$(CC) -I. $(CFLAGS) -c -o $@ $<
 
 clean:
-	$(RM) *.o */*.o $(ALL)
+	$(RM) $(ALL) *.o */*.o tests/*.result
 
 tags: tr7.h tr7.c examples/tr7i.c
 	ctags $^
