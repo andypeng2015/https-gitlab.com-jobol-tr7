@@ -167,7 +167,7 @@
            return tr7_from_double(tsc, x*x);
         }
 
-     Foreign functions are now defined as closures:
+     Foreign functions can be defined as below:
 
         tr7_register_C_func(tsc, "square", 1, 1, TR7ARG_NUMBER, square, 0);
                                     ^      ^  ^        ^           ^    ^
