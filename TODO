@@ -16,6 +16,7 @@ fixes
  - deliver read-errors and file-errors
  - documentation
  - fix USE_MATH
+ - more accurate jiffies
 
 features
 --------
