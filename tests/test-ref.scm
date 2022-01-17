@@ -1006,6 +1006,12 @@ radix
 
 ;;;; section 6.7
 
+"The word \"recursion\" has many meanings."
+"Another example:\ntwo lines of text"
+"Here’s text \
+   containing just one line"
+"\x03B1; is named GREEK SMALL LETTER ALPHA."
+
 (string? "hello")
 (string? 5)
 

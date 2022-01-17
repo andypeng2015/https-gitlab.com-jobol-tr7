@@ -1088,6 +1088,14 @@ tr7> (integer->char 51)
 #\3
 tr7> (integer->char 101)
 #\e
+tr7> "The word \"recursion\" has many meanings."
+"The word \"recursion\" has many meanings."
+tr7> "Another example:\ntwo lines of text"
+"Another example:\ntwo lines of text"
+tr7> "Here’s text containing just one line"
+"Here’s text containing just one line"
+tr7> "α is named GREEK SMALL LETTER ALPHA."
+"α is named GREEK SMALL LETTER ALPHA."
 tr7> (string? "hello")
 #t
 tr7> (string? 5)
@@ -1397,5 +1405,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 4452 items were recovered (35616), 39977 free now (319816/360192).
+gc...done: 4502 items were recovered (36016), 39977 free now (319816/360192).
 tr7> 

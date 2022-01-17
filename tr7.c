@@ -5197,11 +5197,30 @@ static int read_str_like_exp_port(tr7_engine_t tsc, port_t *pt, wint_t term)
       if (car == term)
          return strbuff_stop(tsc);
       if (car == '\\') {
+escaping:
          car = port_read_char(tsc, pt);
          if (car == WEOF)
             return 0;
          switch (car) {
-         default:
+         case ' ':
+         case '\t':
+         case '\r':
+            do {
+               car = port_read_char(tsc, pt);
+            } while(car == ' ' || car == '\t' || car == '\r');
+            if (car != '\n')
+               return 0;
+            /*@fallthrough@*/
+         case '\n':
+            do {
+               car = port_read_char(tsc, pt);
+            } while(car == ' ' || car == '\t' || car == '\r');
+            if (car == WEOF)
+               return 0;
+            if (car == term)
+               return strbuff_stop(tsc);
+            if (car == '\\')
+               goto escaping;
             break;
          case 'n':
             car = '\n';
@@ -5227,6 +5246,8 @@ static int read_str_like_exp_port(tr7_engine_t tsc, port_t *pt, wint_t term)
                   return 0;
             } while(car != ';');
             car = (wint_t)num;
+            break;
+         default:
             break;
          }
       }
