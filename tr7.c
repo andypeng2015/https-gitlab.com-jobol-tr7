@@ -1896,6 +1896,8 @@ static unsigned char_to_utf8(wint_t car, uint8_t *utf8)
    return 0;
 }
 /*
+* convert an 'utf8' sequence to character 'car'
+* returns the length of the byte sequence or 0 on error
 */
 static unsigned utf8_to_char(const uint8_t *utf8, wint_t *car)
 {
@@ -1945,6 +1947,7 @@ static unsigned utf8_to_char(const uint8_t *utf8, wint_t *car)
    return 0;
 }
 /*
+* get the length in bytes of the utf8 representation of 'var'
 */
 static unsigned char_length(wint_t car)
 {
@@ -1963,6 +1966,8 @@ static unsigned char_length(wint_t car)
    return 0;
 }
 /*
+* get the length in byte of the utf8 sequence whose first
+* byt is 'utf8' or return 0 if the byte is invalid utf8 header
 */
 static unsigned utf8_length(uint8_t utf8)
 {
@@ -1983,8 +1988,25 @@ static unsigned utf8_length(uint8_t utf8)
    return 0;
 }
 /*
+* get the count of characters of the utf8 string of 'length' bytes
 */
-static ssize_t utf8_offset_pos(const uint8_t *sutf8, size_t length, size_t pos)
+static size_t utf8str_nchars(const char *str, size_t length)
+{
+   unsigned nb;
+   size_t nchars = 0, index = 0;
+   while (index < length) {
+      nb = utf8_length((uint8_t)str[index]);
+      if (!nb)
+         break;
+      index += nb;
+      nchars += index <= length;
+   }
+   return nchars;
+}
+/*
+* get the byte offset of the 'pos'th character of the utf8 string of 'length' bytes
+*/
+static ssize_t utf8str_offset(const uint8_t *sutf8, size_t length, size_t pos)
 {
    size_t nb, index = 0;
    while (pos--) {
@@ -2000,7 +2022,7 @@ static ssize_t utf8_offset_pos(const uint8_t *sutf8, size_t length, size_t pos)
 /*
 * Validate the utf8 sequence of length
 */
-static int utf8_is_valid(const uint8_t *sutf8, size_t length)
+static int utf8str_is_valid(const uint8_t *sutf8, size_t length)
 {
    while (length) {
       unsigned len = utf8_length(*sutf8);
@@ -2141,6 +2163,7 @@ static void finalize_buffer(tr7_engine_t tsc, tr7_cell_t a)
 * SECTION BYTEVECTOR
 * ------------------
 *
+* create a new bytevector pointing a 'mem'ory of 'len'gth bytes
 */
 static tr7_t make_bytevector(tr7_engine_t tsc, uint8_t *mem, size_t len)
 {
@@ -2180,11 +2203,12 @@ static tr7_t make_string(tr7_engine_t tsc, char *mem, size_t length, int final)
    return create_buffer(tsc, mem, length, final, kind);
 }
 /*
+* get a string of 'ncars' times the character 'car'
 */
 tr7_t tr7_make_string_fill(tr7_engine_t tsc, wint_t car, size_t ncars)
 {
-   uint8_t utf8[6];
-   unsigned clen = char_to_utf8(car, utf8);
+   uint8_t utf8[UTF8BUFFSIZE];
+   unsigned clen = char_to_utf8(car, utf8); /* convert to utf8 */
    size_t i, length = ncars * clen;
    char *mem = memalloc(tsc, 1 + length);
    if (!mem)
@@ -2195,6 +2219,7 @@ tr7_t tr7_make_string_fill(tr7_engine_t tsc, wint_t car, size_t ncars)
    return make_string(tsc, mem, length, 1);
 }
 /*
+* get a string being a copy of 'sutf8' of 'length'
 */
 tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length)
 {
@@ -2202,18 +2227,21 @@ tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t le
    return mem ? make_string(tsc, mem, length, 1) : TR7_NIL;
 }
 /*
+* get a string being a copy of 'sutf8' terminated with a zero
 */
 tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8)
 {
    return tr7_make_string_copy_length(tsc, sutf8, strlen(sutf8));
 }
 /*
+* get a string referencing 'sutf8' of 'length'
 */
 tr7_t tr7_make_string_static_length(tr7_engine_t tsc, const char *sutf8, size_t length)
 {
    return make_string(tsc, (void*)sutf8, length, 0);
 }
 /*
+* get a string referencing 'sutf8' terminated with a zero
 */
 tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8)
 {
@@ -2237,31 +2265,18 @@ int tr7_is_string(tr7_t item)
    return TR7_IS_STRING(item);
 }
 /*
+* get the utf8 string buffer
 */
 const char *tr7_string_buffer(tr7_t string)
 {
    return TR7_CONTENT_STRING(string);
 }
 /*
+* get the string length (byte length without the terminating zero)
 */
 size_t tr7_string_size(tr7_t string)
 {
    return TR7_LENGTH_STRING(string);
-}
-/*
-*/
-static size_t string_nchars(const char *str, size_t length)
-{
-   unsigned nb;
-   size_t nchars = 0, index = 0;
-   while (index < length) {
-      nchars++;
-      nb = utf8_length((uint8_t)str[index]);
-      if (!nb)
-         break;
-      index += nb;
-   }
-   return nchars;
 }
 /*
 * get length (in chars) of 'string'
@@ -2270,32 +2285,36 @@ size_t tr7_string_length(tr7_t string)
 {
    const char *str = TR7_CONTENT_STRING(string);
    size_t length = TR7_LENGTH_STRING(string);
-   return string_nchars(str, length);
+   return utf8str_nchars(str, length);
 }
 /*
+* get the character of the 'string' at the position 'pos' (in characters)
 */
 wint_t tr7_string_ref(tr7_t string, size_t pos)
 {
    wint_t car;
    const uint8_t *str = (uint8_t*)TR7_CONTENT_STRING(string);
    size_t length = TR7_LENGTH_STRING(string);
-   ssize_t offset = utf8_offset_pos(str, length, pos);
+   ssize_t offset = utf8str_offset(str, length, pos);
    if (offset >= 0 && utf8_to_char(&str[offset], &car))
       return car;
    return (wint_t)WEOF;
 }
 /*
+* set the character of the 'string' at the position 'pos' (in characters)
+* to the character value 'car'
+* returns 1 on success or else 0 on memory depletion
 */
 int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, wint_t car)
 {
    unsigned nbef, naft, dif;
    uint8_t *cpy, *str = (uint8_t*)TR7_CONTENT_STRING(string);
    size_t length = TR7_LENGTH_STRING(string);
-   ssize_t offset = utf8_offset_pos(str, length, pos);
+   ssize_t offset = utf8str_offset(str, length, pos);
    if (offset < 0)
-      return 0;
-   nbef = utf8_length(str[offset]);
-   naft = char_length(car);
+      return 0; /* invalid position */
+   nbef = utf8_length(str[offset]); /* utf8 length before */
+   naft = char_length(car); /* utf8 length after */
    if (naft <= nbef) {
       char_to_utf8(car, &str[offset]);
       if (naft < nbef) {
@@ -5136,13 +5155,20 @@ static tr7_t mk_sharp_const(tr7_engine_t tsc, const char *name)
 }
 /*
 **************************************************************************
+* SECTION STRBUFF - strbuff is used for buffering characters in UTF8
+* ---------------
 *
+* start buffering in strbuff
 */
 static void strbuff_start(tr7_engine_t tsc)
 {
    tsc->strbufflen = 0;
 }
-
+/*
+* stop buffering of strbuff
+* appends a zero at tail without increasing the length
+* returns 1 if okay or zero otherwise
+*/
 static int strbuff_stop(tr7_engine_t tsc)
 {
    if (tsc->strbufflen == STRBUFFSIZE)
@@ -5150,14 +5176,19 @@ static int strbuff_stop(tr7_engine_t tsc)
    tsc->strbuff[tsc->strbufflen] = 0;
    return 1;
 }
-
+/*
+* removes the spaces at tail and then stops (see strbuff_stop)
+*/
 static int strbuff_stop_trim(tr7_engine_t tsc)
 {
    while (tsc->strbufflen && isspace(tsc->strbuff[tsc->strbufflen - 1]))
       tsc->strbufflen--;
    return strbuff_stop(tsc);
 }
-
+/*
+* add the character 'car' to the current strbuff
+* returns 1 if okay or zero otherwise
+*/
 static int strbuff_add(tr7_engine_t tsc, wint_t car)
 {
    unsigned plen = tsc->strbufflen;
@@ -5167,22 +5198,32 @@ static int strbuff_add(tr7_engine_t tsc, wint_t car)
    tsc->strbufflen = nlen;
    return 1;
 }
-
+/*
+* get head of the current strbuff
+*/
 static const char *strbuff_head(tr7_engine_t tsc)
 {
    return tsc->strbuff;
 }
-
+/*
+* get length in bytes (utf8) of the current strbuff (without terminating zero)
+*/
 static unsigned strbuff_length(tr7_engine_t tsc)
 {
    return tsc->strbufflen;
 }
-
+/*
+* get a new TR7 string for the current strbuff
+*/
 static tr7_t strbuff_string(tr7_engine_t tsc)
 {
    return tr7_make_string_copy_length(tsc, strbuff_head(tsc), strbuff_length(tsc));
 }
 
+/*
+**************************************************************************
+*
+*/
 /* read string like expression (")xxx...xxx" or (|)xxx...xxx| */
 static int read_str_like_exp_port(tr7_engine_t tsc, port_t *pt, wint_t term)
 {
@@ -10345,17 +10386,17 @@ static int make_substring_desc(tr7_t args, struct substring_desc *subd, tr7_t st
       subd->offsets[0] = 0;
    }
    else {
-      ssz = utf8_offset_pos((uint8_t*)subd->string, len, (tr7_uint_t)subd->indexes[0]);
+      ssz = utf8str_offset((uint8_t*)subd->string, len, (tr7_uint_t)subd->indexes[0]);
       if (ssz < 0)
          return 0;
       subd->offsets[0] = ssz;
    }
    if (n <= 1) {
-      subd->indexes[1] = subd->indexes[0] + string_nchars(&subd->string[subd->indexes[0]], len - subd->indexes[0]);
+      subd->indexes[1] = subd->indexes[0] + utf8str_nchars(&subd->string[subd->indexes[0]], len - subd->indexes[0]);
       subd->offsets[1] = len;
    }
    else {
-      ssz = utf8_offset_pos((uint8_t*)&subd->string[subd->offsets[0]], len - subd->offsets[0], (tr7_uint_t)(subd->indexes[1] - subd->indexes[0]));
+      ssz = utf8str_offset((uint8_t*)&subd->string[subd->offsets[0]], len - subd->offsets[0], (tr7_uint_t)(subd->indexes[1] - subd->indexes[0]));
       if (ssz < 0)
          return 0;
       subd->offsets[1] = subd->offsets[0] + ssz;
@@ -10419,7 +10460,7 @@ static int op_string_copy_to(tr7_engine_t tsc)
    len = TR7_LENGTH_STRING(to);
    args = TR7_CDR(args);
    at = tr7_to_int(TR7_CAR(args));
-   ssz = utf8_offset_pos((uint8_t*)str, len, at);
+   ssz = utf8str_offset((uint8_t*)str, len, at);
    if (ssz < 0)
       goto bound_error;
 
@@ -10429,7 +10470,7 @@ static int op_string_copy_to(tr7_engine_t tsc)
 
    /* replaced destination length */
    start = (size_t)ssz;
-   ssz = utf8_offset_pos((uint8_t*)&str[start], len - start, subd.indexes[1] - subd.indexes[0]);
+   ssz = utf8str_offset((uint8_t*)&str[start], len - start, subd.indexes[1] - subd.indexes[0]);
    if (ssz < 0)
       goto bound_error;
    dlen = (size_t)ssz;
@@ -11197,7 +11238,7 @@ static int op_utf8_to_string(tr7_engine_t tsc)
    if (!get_subbytevector_desc(tsc->args, &subd))
       return error_out_of_bound(tsc);
 
-   if (!utf8_is_valid((uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]))
+   if (!utf8str_is_valid((uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]))
       return error_invalid_argument(tsc);
 
    res = tr7_make_string_copy_length(tsc, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
