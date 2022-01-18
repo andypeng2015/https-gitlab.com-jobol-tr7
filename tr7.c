@@ -2041,17 +2041,14 @@ static int utf8str_is_valid(const uint8_t *sutf8, size_t length)
 * There is no case folding because the effect of the directive
 * #!fold-case is to translate to lowercases before hashing.
 */
-static unsigned int hash_fn(const char *key)
+static unsigned int utf8str_hash(const uint8_t *sutf8, size_t length)
 {
-   unsigned int hashed;
-   char c;
-
-   hashed = (unsigned)(c = *key);
-   if (c)
-      while((c = *++key))
-         hashed = (hashed << 5)
-                + (hashed >> (sizeof(unsigned int) * CHAR_BIT - 5))
-                + (unsigned int)c;
+   unsigned int hashed = (unsigned int)length;
+   const uint8_t *end = &sutf8[length];
+   while (sutf8 != end)
+      hashed = (hashed << 5)
+             + (hashed >> (sizeof(unsigned int) * CHAR_BIT - 5))
+             + (unsigned int)*sutf8++;
    return hashed;
 }
 /*
@@ -3474,13 +3471,10 @@ static tr7_t oblist_initial_value(tr7_engine_t tsc, int size)
 
 static void oblist_add_one_predefined_symbol(tr7_engine_t tsc, tr7_t symbol)
 {
-   const uint8_t *string;
-   int location;
-   tr7_t x;
-
-   string = TR7_CONTENT_SYMBOL(symbol);
-   location = hash_fn((char*)string) % TR7_LENGTH_VECTOR(tsc->oblist);
-   x = TR7_ITEM_VECTOR(tsc->oblist, location);
+   const uint8_t *string = TR7_CONTENT_SYMBOL(symbol);
+   size_t length = TR7_LENGTH_SYMBOL(symbol);
+   int location = utf8str_hash(string, length) % TR7_LENGTH_VECTOR(tsc->oblist);
+   tr7_t x = TR7_ITEM_VECTOR(tsc->oblist, location);
    TR7_ITEM_VECTOR(tsc->oblist, location) = tr7_cons(tsc, symbol, x);
 }
 
@@ -3496,12 +3490,12 @@ static void oblist_add_predefined_symbols(tr7_engine_t tsc)
    }
 }
 
-static tr7_t oblist_get(tr7_engine_t tsc, const char *name, int create, int copy)
+static tr7_t oblist_get_length(tr7_engine_t tsc, const char *name, size_t length, int copy, int create)
 {
    int location;
    tr7_t x, h, s;
 
-   location = hash_fn(name) % TR7_LENGTH_VECTOR(tsc->oblist);
+   location = utf8str_hash((const uint8_t*)name, length) % TR7_LENGTH_VECTOR(tsc->oblist);
    h = x = TR7_ITEM_VECTOR(tsc->oblist, location);
    for ( ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
       s = TR7_CAR(x);
@@ -3511,7 +3505,7 @@ static tr7_t oblist_get(tr7_engine_t tsc, const char *name, int create, int copy
    if (!create)
       s = TR7_NIL;
    else {
-      s = (copy ? tr7_make_symbol_copy : tr7_make_symbol_static)(tsc, name);
+      s = (copy ? tr7_make_symbol_copy_length : tr7_make_symbol_static_length)(tsc, name, length);
       TR7_ITEM_VECTOR(tsc->oblist, location) = tr7_cons(tsc, s, h);
    }
    return s;
@@ -3520,7 +3514,12 @@ static tr7_t oblist_get(tr7_engine_t tsc, const char *name, int create, int copy
 /* get new symbol */
 tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy)
 {
-   return oblist_get(tsc, name, 1, copy);
+   return tr7_get_symbol_length(tsc, name, strlen(name), copy);
+}
+
+tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy)
+{
+   return oblist_get_length(tsc, name, length, copy, 1);
 }
 
 static tr7_t oblist_all_symbols(tr7_engine_t tsc)
@@ -5022,7 +5021,7 @@ static tr7_int_t binary_decode(const char *s)
 }
 
 /* make symbol or number atom from string */
-static tr7_t mk_atom(tr7_engine_t tsc, const char *q)
+static tr7_t mk_atom(tr7_engine_t tsc, const char *q, size_t length)
 {
    char c;
    const char *p;
@@ -5047,20 +5046,17 @@ static tr7_t mk_atom(tr7_engine_t tsc, const char *q)
          has_dec_point = 1;
          c = *p++;
       }
-      if (!isdigit(c)) {
-         return tr7_get_symbol(tsc, q, 1);
-      }
+      if (!isdigit(c))
+         return tr7_get_symbol_length(tsc, q, length, 1);
    }
    else if (c == '.') {
       has_dec_point = 1;
       c = *p++;
-      if (!isdigit(c)) {
-         return tr7_get_symbol(tsc, q, 1);
-      }
+      if (!isdigit(c))
+         return tr7_get_symbol_length(tsc, q, length, 1);
    }
-   else if (!isdigit(c)) {
-      return tr7_get_symbol(tsc, q, 1);
-   }
+   else if (!isdigit(c))
+      return tr7_get_symbol_length(tsc, q, length, 1);
 
    for (; (c = *p) != 0; ++p) {
       if (!isdigit(c)) {
@@ -5080,7 +5076,7 @@ static tr7_t mk_atom(tr7_engine_t tsc, const char *q)
                }
             }
          }
-         return tr7_get_symbol(tsc, q, 1);
+         return tr7_get_symbol_length(tsc, q, length, 1);
       }
    }
    if (has_dec_point)
@@ -5483,7 +5479,7 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
          if (car == '"')
             tsc->value = strbuff_string(tsc);
          else
-            tsc->value = tr7_get_symbol(tsc, strbuff_head(tsc), 1);
+            tsc->value = tr7_get_symbol_length(tsc, strbuff_head(tsc), strbuff_length(tsc), 1);
          return TOK_VALUE;
       case '#':
          car = port_read_char(tsc, pt);
@@ -5562,7 +5558,7 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
             return TOK_ERROR;
          if (strbuff_length(tsc) == 1 && *strbuff_head(tsc) == '.')
             return TOK_DOT;
-         tsc->value = mk_atom(tsc, strbuff_head(tsc));
+         tsc->value = mk_atom(tsc, strbuff_head(tsc), strbuff_length(tsc));
          return TOK_VALUE;
       }
    }
@@ -9333,6 +9329,7 @@ static int op_str2num(tr7_engine_t tsc)
    long long iv;
    tr7_int_t pf = 0;
    char *ep, *s = (char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args));
+   size_t length = TR7_LENGTH_STRING(TR7_CAR(tsc->args));
    if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
       pf = tr7_to_int(TR7_CADR(tsc->args));
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
@@ -9341,7 +9338,7 @@ static int op_str2num(tr7_engine_t tsc)
    if (*s == '#')   /* no use of base! */
       r = mk_sharp_const(tsc, s + 1);
    else if (pf == 0 || pf == 10)
-      r = mk_atom(tsc, s);
+      r = mk_atom(tsc, s, length);
    else {
       iv = strtoll(s, &ep, (int) pf);
       if (*ep == 0) /* TODO check limits */
@@ -10089,7 +10086,8 @@ static int op_str2sym(tr7_engine_t tsc)
 {
    tr7_t s = TR7_CAR(tsc->args);
    const char *v = (char *)TR7_CONTENT_STRING(s);
-   return s_return_single(tsc, tr7_get_symbol(tsc, v, 1));
+   size_t l = TR7_LENGTH_STRING(s);
+   return s_return_single(tsc, tr7_get_symbol_length(tsc, v, l, 1));
 }
 
 /* implement 'symbol->string' */
@@ -12350,7 +12348,7 @@ static int import_prefix_cb(void *closure, tr7_t sym, tr7_t val)
    if (strlen(post) + s->offset >= sizeof s->buffer)
       return Error_1(s->tsc, "prefixed too long", sym);
    strcpy(&s->buffer[s->offset], post);
-   nsym = tr7_get_symbol(s->tsc, s->buffer, 1);
+   nsym = tr7_get_symbol(s->tsc, s->buffer, 1); /* TODO size known */
    environment_set(s->tsc, nsym, val, s->envir, 1);
    return 0;
 }
@@ -13072,7 +13070,9 @@ static int op_sharp(tr7_engine_t tsc)
       return s_exec(tsc, x, tsc->args);
 #endif
 #if AUTO_SHARP_TO_SYMBOL
-   return s_return_single(tsc, tr7_get_symbol(tsc, (const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args)), 1));
+   return s_return_single(tsc, tr7_get_symbol_length(tsc,
+            (const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args)),
+            TR7_LENGTH_STRING(TR7_CAR(tsc->args)), 1));
 #else
    return Error_1(tsc, "undefined sharp expression", TR7_CAR(tsc->args));
 #endif

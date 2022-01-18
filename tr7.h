@@ -1276,6 +1276,7 @@ TR7_EXPORT tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8);
 TR7_EXPORT const char *tr7_symbol_string(tr7_t symbol);
 
 TR7_EXPORT tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy);
+TR7_EXPORT tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy);
 
 
 
