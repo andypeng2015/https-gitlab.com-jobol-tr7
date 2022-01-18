@@ -59,7 +59,7 @@ static tr7_t shell(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
 {
    if (!TR7_IS_STRING(args[0]))
       return TR7_FALSE;
-   if (system(TR7_CONTENT_STRING(args[0])) == 0)
+   if (system(tr7_string_buffer(args[0])) == 0)
       return TR7_TRUE;
    return TR7_FALSE;
 }

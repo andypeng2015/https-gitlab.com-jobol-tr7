@@ -713,7 +713,7 @@ typedef struct tr7_buffer *tr7_buffer_t;
 
 struct tr7_buffer {
    tr7_head_t head;
-   char *content;
+   uint8_t *content;
 };
 
 #define TR7_BUFFER_HEAD(b)          (b)->head
