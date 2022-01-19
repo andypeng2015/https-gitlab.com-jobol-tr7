@@ -5007,17 +5007,95 @@ static void init_stdports(tr7_engine_t tsc)
 */
 /* ========== atoms implementation  ========== */
 
-static tr7_int_t binary_decode(const char *s)
+static tr7_int_t decode_binary(const char *s)
 {
+   signed char c;
    tr7_int_t x = 0;
-
-   while (*s != 0 && (*s == '1' || *s == '0')) {
-      x <<= 1;
-      x += *s - '0';
-      s++;
-   }
-
+   while (0 <= (c = *s++ - '0') && c <= 1)
+      x = (x << 1) + c;
    return x;
+}
+
+static tr7_int_t decode_octal(const char *s)
+{
+   signed char c;
+   tr7_int_t x = 0;
+   while (0 <= (c = *s++ - '0') && c <= 7)
+      x = (x << 3) + c;
+   return x;
+}
+
+static tr7_int_t decode_decimal(const char *s)
+{
+   signed char c;
+   tr7_int_t x = 0;
+   while (0 <= (c = *s++ - '0') && c <= 9)
+      x = (x * 10) + c;
+   return x;
+}
+
+static tr7_int_t decode_hexa(const char *s)
+{
+   signed char c;
+   tr7_int_t x = 0;
+   while (((c = *s++ - '0'),       (0 <= c && c <= 9))
+       || ((c += '0' - 'A' + 10),  (10 <= c && c <= 15))
+       || ((c += 'A' - 'a'),       (10 <= c && c <= 15)))
+      x = (x << 4) + c;
+   return x;
+}
+
+static wint_t decode_character(const char *s)
+{
+   wint_t c;
+   if (s[utf8_to_char((uint8_t*)s, &c)]) {
+      c = WEOF;
+      switch(*s) {
+      case 'a':
+         if (!strcmp(s, "alarm"))
+            c = '\x07';
+         break;
+      case 'b':
+         if (!strcmp(s, "backspace"))
+            c = '\x08';
+         break;
+      case 'd':
+         if (!strcmp(s, "delete"))
+            c = '\x7f';
+         break;
+      case 'e':
+         if (!strcmp(s, "escape"))
+            c = '\x1b';
+         break;
+      case 'n':
+         if (!strcmp(s, "null"))
+            c = 0;
+         else if (!strcmp(s, "newline"))
+            c = '\n';
+         break;
+      case 'r':
+         if (!strcmp(s, "return"))
+            c = '\r';
+         break;
+      case 's':
+         if (!strcmp(s, "space"))
+            c = ' ';
+         break;
+      case 't':
+         if (!strcmp(s, "tab"))
+            c = '\t';
+         break;
+      case 'x':
+         c = (wint_t)decode_hexa(s + 1);
+         if (c > UCHAR_MAX)
+            c = WEOF;
+         break;
+      default:
+         get_control_code(s, &c);
+         break;
+      }
+   }
+   return c;
 }
 
 /* make symbol or number atom from string */
@@ -5085,67 +5163,43 @@ static tr7_t mk_atom(tr7_engine_t tsc, const char *q, size_t length)
 }
 
 /* make constant */
-static tr7_t mk_sharp_const(tr7_engine_t tsc, const char *name)
+static tr7_t mk_sharp_const(tr7_engine_t tsc, const char *name, size_t length)
 {
+   wint_t c;
    long x;
-   char tmp[STRBUFFSIZE];
    char low[STRBUFFSIZE];
 
    if (tsc->loadflags & LOADF_FOLDCASE)
       name = fold(low, name);
 
-   if (!strcmp(name, "t") || !strcmp(name, "true"))
-      return (TR7_TRUE);
-   else if (!strcmp(name, "f") || !strcmp(name, "false"))
-      return (TR7_FALSE);
-   else if (*name == 'o') {     /* #o (octal) */
-      snprintf(tmp, STRBUFFSIZE, "0%s", name + 1);
-      sscanf(tmp, "%lo", (long unsigned *) &x);
-      return (tr7_from_int(tsc, x));
-   }
-   else if (*name == 'd') {     /* #d (decimal) */
-      sscanf(name + 1, "%ld", (long int *) &x);
-      return (tr7_from_int(tsc, x));
-   }
-   else if (*name == 'x') {     /* #x (hex) */
-      snprintf(tmp, STRBUFFSIZE, "0x%s", name + 1);
-      sscanf(tmp, "%lx", (long unsigned *) &x);
-      return (tr7_from_int(tsc, x));
-   }
-   else if (*name == 'b') {     /* #b (binary) */
-      x = binary_decode(name + 1);
-      return (tr7_from_int(tsc, x));
-   }
-   else if (*name == '\\') {    /* #\w (character) */
-      wint_t c;
-      name++;
-      if (name[utf8_to_char((uint8_t*)name, &c)]) {
-         if (strcmp(name, "space") == 0)
-            c = ' ';
-         else if (strcmp(name, "newline") == 0)
-            c = '\n';
-         else if (strcmp(name, "return") == 0)
-            c = '\r';
-         else if (strcmp(name, "tab") == 0)
-            c = '\t';
-         else if (strcmp(name, "alarm") == 0)
-            c = '\x07';
-         else if (strcmp(name, "backspace") == 0)
-            c = '\x08';
-         else if (strcmp(name, "delete") == 0)
-            c = '\x7f';
-         else if (strcmp(name, "escape") == 0)
-            c = '\x1b';
-         else if (strcmp(name, "null") == 0)
-            c = 0;
-         else if (name[0] == 'x' && name[1] != 0) {
-            if (sscanf(name + 1, "%x", &c) != 1 || c > UCHAR_MAX)
-               return TR7_NIL;
-         }
-         else if (!get_control_code(name, &c))
-            return TR7_NIL;
-      }
+   switch (name[0]) {
+   case 't':
+      if (length != 1 && strcmp(name, "true"))
+         break;
+      return TR7_TRUE;
+   case 'f':
+      if (length != 1 && strcmp(name, "false"))
+         break;
+      return TR7_FALSE;
+   case 'o': /* #o (octal) */
+      x = decode_octal(name + 1);
+      return tr7_from_int(tsc, x);
+   case 'd': /* #d (decimal) */
+      x = decode_decimal(name + 1);
+      return tr7_from_int(tsc, x);
+   case 'x': /* #x (hexadecimal) */
+      x = decode_hexa(name + 1);
+      return tr7_from_int(tsc, x);
+   case 'b': /* #b (binary) */
+      x = decode_binary(name + 1);
+      return tr7_from_int(tsc, x);
+   case '\\': /* #\ (character) */
+      c = decode_character(name + 1);
+      if (c == WEOF)
+         break;
       return TR7_FROM_CHAR(c);
+   default:
+      break;
    }
    return TR7_NIL;
 }
@@ -5527,7 +5581,7 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
                return TOK_ERROR;
             if (!strbuff_stop(tsc))
                return TOK_ERROR;
-            tsc->value = mk_sharp_const(tsc, strbuff_head(tsc));
+            tsc->value = mk_sharp_const(tsc, strbuff_head(tsc), strbuff_length(tsc));
             return TR7_IS_NIL(tsc->value) ? TOK_ERROR : TOK_VALUE;
          default:
             if (car < '0' || car > '9')
@@ -9335,8 +9389,8 @@ static int op_str2num(tr7_engine_t tsc)
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
          return Error_1(tsc, "bad radix", TR7_CADR(tsc->args));
    }
-   if (*s == '#')   /* no use of base! */
-      r = mk_sharp_const(tsc, s + 1);
+   if (*s == '#')   /* no use of base! assume zero terminated string */
+      r = mk_sharp_const(tsc, s + 1, length - 1);
    else if (pf == 0 || pf == 10)
       r = mk_atom(tsc, s, length);
    else {
