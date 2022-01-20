@@ -185,7 +185,7 @@
 *  NSEGMENT_INITIAL           :     3 : Initial count of segment
 *  NRECENTS                   :    30 : Count of temporary protected cells
 *  STRBUFFSIZE                :   256 : Size internal buffer
-*  SCRATCH_SIZE               :   256 : Default blcok size for scratch
+*  SCRATCH_SIZE               :   256 : Default block size for scratch
 *  UNREAD_COUNT               :     5 : size of unread buffer
 */
 #ifndef ITEM_NSEGMENT
@@ -366,10 +366,10 @@ struct _port_ {
 
       /* string/bytearray/scratch */
       struct {
-         uint8_t *curr;      /* current position if the stream */
-         uint8_t *end;       /* end of byte stream */
-         tr7_t item;      /* handle to string/bytearray for gc */
-         uint8_t *start;     /* start of byte stream */
+         uint8_t *curr;   /* current position if the stream */
+         uint8_t *end;    /* end of byte stream */
+         tr7_t    item;   /* handle to string/bytearray for gc */
+         uint8_t *start;  /* start of byte stream */
       } inmem;
    } rep;
    struct {
@@ -4597,11 +4597,13 @@ static int port_rep_realloc_scratch_size(tr7_engine_t tsc, port_t * pt, size_t n
    return 1;
 }
 
+/*
 static int port_rep_realloc_scratch(tr7_engine_t tsc, port_t * pt)
 {
    size_t size = pt->rep.inmem.end - pt->rep.inmem.start;
    return port_rep_realloc_scratch_size(tsc, pt, size + size - 1);
 }
+*/
 
 static tr7_t port_rep_get_string(tr7_engine_t tsc, port_t * pt)
 {
@@ -13497,6 +13499,7 @@ static void init_opers(tr7_engine_t tsc)
       if (cur->named)
          add_oper(tsc, cur->symbolidx, i, cur->syntax);
    add_oper(tsc, SYMBOL_IDX(CALL_CC), OP_CALLCC, 0);
+   add_oper(tsc, SYMBOL_IDX(LAMBDA_CHAR), OP_LAMBDA, 1);
 }
 
 /*****************************************************************************/
@@ -13886,6 +13889,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("call/cc", CALL_CC)
    _SYMBOL_("unquote", UNQUOTE)
    _SYMBOL_("unquote-splicing", UNQUOTE_SPLICING)
+   _SYMBOL_("λ", LAMBDA_CHAR)
    _SYMBOL_("else", ELSE)
    _SYMBOL_("=>", FEED_TO)
    _SYMBOL_("...", ELLIPSIS)

@@ -1346,6 +1346,10 @@ radix
 (kind2-get2 k22)
 (kind22-get k22)
 
+;;;; lambda
+
+((λ x (for-each display x)) "hello" #\space "world!" #\newline)
+
 ;;;; END
 
 (display "END\n")
