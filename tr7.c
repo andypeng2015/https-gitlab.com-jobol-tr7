@@ -5411,23 +5411,23 @@ static int skip_block_comment_port(tr7_engine_t tsc, port_t *pt)
    }
 }
 
-#define TOK_EOF     (-1)
-#define TOK_LPAREN  0
-#define TOK_RPAREN  1
-#define TOK_DOT     2
-#define TOK_QUOTE   3
-#define TOK_COMMENT 4
-#define TOK_BQUOTE  5
-#define TOK_COMMA   6
-#define TOK_ATMARK  7
-#define TOK_SHARP   8
-#define TOK_VEC     9
-#define TOK_VEC_U8  10
-#define TOK_ERROR   11
-#define TOK_VALUE   12
-#define TOK_DATSET  13
-#define TOK_DATREF  14
-#define TOK_COMDAT  15
+#define TOK_EOF     0   /* END OF INPUT */
+#define TOK_LPAREN  1   /* ( left perenthesis */
+#define TOK_RPAREN  2   /* ) right parenthesis */
+#define TOK_DOT     3   /* . dot */
+#define TOK_QUOTE   4   /* ' quote */
+#define TOK_BQUOTE  5   /* ` backquote = quasi-quote */
+#define TOK_COMMA   6   /* , comma = unquote */
+#define TOK_ATMARK  7   /* @, unquote-splicing */
+#define TOK_SHARP   8   /* # */
+#define TOK_VEC     9   /* #( */
+#define TOK_VEC_U8  10  /* #u8( */
+#define TOK_ERROR   11  /* ERROR */
+#define TOK_VALUE   12  /* VALUE */
+#define TOK_DATSET  13  /* #N= define data */
+#define TOK_DATREF  14  /* #N# reference data */
+#define TOK_COMDAT  15  /* #; comment data */
+#define TOK_COMMENT 16  /* COMMENT */
 
 static int is_a_delimiter(wint_t car)
 {
@@ -12947,7 +12947,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
    int sts;
 
    switch (tok) {
-   case TOK_VEC_U8:
+   case TOK_VEC_U8: /* #u8( */
       sts = do_read_list(tsc, pt, funq);
       if (sts == 0)
          sts = do_read_set(tsc, list_to_bytevector(tsc, tsc->value), 0);
@@ -12958,7 +12958,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
       }
       break;
 
-   case TOK_VEC:
+   case TOK_VEC: /* #( */
       sts = do_read_list(tsc, pt, funq);
       if (sts == 0)
          sts = do_read_set(tsc, list_to_vector(tsc, tsc->value), 0);
@@ -12969,24 +12969,24 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
       }
       break;
 
-   case TOK_RPAREN:
+   case TOK_RPAREN: /* ) */
       sts = -read_error_unopened_parenthesis;
       break;
 
-   case TOK_LPAREN:
+   case TOK_LPAREN: /* ( */
       sts = do_read_list(tsc, pt, funq);
       break;
 
-   case TOK_QUOTE:
+   case TOK_QUOTE: /* ' */
       sts = do_read(tsc, pt, funq);
       if (sts >= 0)
          sts = do_read_set_list2(tsc, SYMBOL(QUOTE), sts);
       break;
 
-   case TOK_BQUOTE:
+   case TOK_BQUOTE: /* ` */
       tok = read_token(tsc, pt);
       switch(tok) {
-      case TOK_VEC_U8:
+      case TOK_VEC_U8: /* `#u8( */
          sts = do_read_list(tsc, pt, funq + 1);
          if (sts == 0)
             sts = do_read_set(tsc, list_to_bytevector(tsc, tsc->value), 0);
@@ -12995,7 +12995,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
             sts = do_read_set_list3(tsc, SYMBOL(APPLY), SYMBOL(BYTEVECTOR), sts);
          }
          break;
-      case TOK_VEC:
+      case TOK_VEC: /* `#( */
          sts = do_read_list(tsc, pt, funq + 1);
          if (sts == 0)
             sts = do_read_set(tsc, list_to_vector(tsc, tsc->value), 0);
@@ -13004,7 +13004,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
             sts = do_read_set_list3(tsc, SYMBOL(APPLY), SYMBOL(VECTOR), sts);
          }
          break;
-      default:
+      default: /* ` ? */
          sts = do_read_with_token(tsc, pt, funq + 1, tok);
          if (sts == 0)
             sts = do_read_set_list2(tsc, SYMBOL(QUOTE), 0);
@@ -13014,7 +13014,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
       }
       break;
 
-   case TOK_COMMA:
+   case TOK_COMMA: /* , */
       sts = do_read(tsc, pt, funq - !!funq);
       if (!funq)
          sts = -read_error_unbound_unquote;
@@ -13022,7 +13022,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
          sts = do_read_set_list2(tsc, SYMBOL(UNQUOTE), sts + 1);
       break;
 
-   case TOK_ATMARK:
+   case TOK_ATMARK: /* @, */
       sts = do_read(tsc, pt, funq - !!funq);
       if (!funq)
          sts = -read_error_unbound_unquote;
@@ -13030,20 +13030,20 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
          sts = do_read_set_list2(tsc, SYMBOL(UNQUOTE_SPLICING), sts + 1);
       break;
 
-   case TOK_VALUE:
+   case TOK_VALUE: /* ? */
       sts = 0;
       break;
 
-   case TOK_COMDAT:
+   case TOK_COMDAT: /* #; */
       sts = do_read(tsc, pt, funq);
       sts = do_read_mix_status(sts, do_read(tsc, pt, funq));
       break;
 
-   case TOK_SHARP:
+   case TOK_SHARP: /* #... */
       sts = do_read_set_list2(tsc, TR7_FROM_SYNTAX(OP_SHARP), 0);
       break;
 
-   case TOK_DATSET:
+   case TOK_DATSET: /* #N= */
       if (tr7_assq_pair(tsc->value, tsc->datums))
          sts = do_read_mix_status(do_read(tsc, pt, funq), -read_error_duplicated_datum);
       else {
@@ -13055,7 +13055,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
       }
       break;
 
-   case TOK_DATREF:
+   case TOK_DATREF: /* #N# */
       tsc->value = tr7_assq(tsc->value, tsc->datums);
       sts = TR7_IS_NIL(tsc->value) ? -read_error_unbound_datum : 0;
       break;
