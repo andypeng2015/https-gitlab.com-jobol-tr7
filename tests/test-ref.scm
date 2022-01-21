@@ -1350,6 +1350,12 @@ radix
 
 ((λ x (for-each display x)) "hello" #\space "world!" #\newline)
 
+#d_1_000_000
+#x_f_4240
+#b_1111_0100_0010_0100_0000
+#b_11_110_100_001_001_000_000
+#o_3_641_100
+
 ;;;; END
 
 (display "END\n")

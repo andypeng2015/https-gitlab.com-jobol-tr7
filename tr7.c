@@ -5030,17 +5030,26 @@ static tr7_int_t decode_binary(const char *s)
 {
    signed char c;
    tr7_int_t x = 0;
-   while (0 <= (c = *s++ - '0') && c <= 1)
-      x = (x << 1) + c;
-   return x;
+   for (;;)
+      if ((c = *s++) == '_')
+         ;
+      else if ((c -= '0'), (0 <= c && c <= 1))
+         x = (x << 1) + c;
+      else
+         return x;
 }
 
 static tr7_int_t decode_octal(const char *s)
 {
    signed char c;
    tr7_int_t x = 0;
-   while (0 <= (c = *s++ - '0') && c <= 7)
-      x = (x << 3) + c;
+   for (;;)
+      if ((c = *s++) == '_')
+         ;
+      else if ((c -= '0'), (0 <= c && c <= 7))
+         x = (x << 3) + c;
+      else
+         return x;
    return x;
 }
 
@@ -5048,19 +5057,28 @@ static tr7_int_t decode_decimal(const char *s)
 {
    signed char c;
    tr7_int_t x = 0;
-   while (0 <= (c = *s++ - '0') && c <= 9)
-      x = (x * 10) + c;
-   return x;
+   for (;;)
+      if ((c = *s++) == '_')
+         ;
+      else if ((c -= '0'), (0 <= c && c <= 9))
+         x = (x * 10) + c;
+      else
+         return x;
 }
 
 static tr7_int_t decode_hexa(const char *s)
 {
    signed char c;
    tr7_int_t x = 0;
-   while (((c = *s++ - '0'),       (0 <= c && c <= 9))
-       || ((c += '0' - 'A' + 10),  (10 <= c && c <= 15))
-       || ((c += 'A' - 'a'),       (10 <= c && c <= 15)))
-      x = (x << 4) + c;
+   for (;;)
+      if ((c = *s++) == '_')
+         ;
+      else if (((c -= '0'),             (0 <= c && c <= 9))
+            || ((c += '0' - 'a' + 10),  (10 <= c && c <= 15))
+            || ((c += 'a' - 'A'),       (10 <= c && c <= 15)))
+         x = (x << 4) + c;
+      else
+         return x;
    return x;
 }
 
