@@ -1256,6 +1256,8 @@ TR7_EXPORT tr7_t tr7_make_bytevector_fill(tr7_engine_t tsc, uint8_t byte, size_t
 TR7_EXPORT tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len);
 
 TR7_EXPORT tr7_t tr7_make_string_fill(tr7_engine_t tsc, wint_t car, size_t ncars);
+TR7_EXPORT tr7_t tr7_make_string_take_length(tr7_engine_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_string_take(tr7_engine_t tsc, const char *sutf8);
 TR7_EXPORT tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
 TR7_EXPORT tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8);
 TR7_EXPORT tr7_t tr7_make_string_static_length(tr7_engine_t tsc, const char *sutf8, size_t length);

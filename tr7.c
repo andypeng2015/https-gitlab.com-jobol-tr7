@@ -474,8 +474,12 @@ struct tr7_engine {
 
    const char *strings[__Tr7_StrID_Count__];
    tr7_t datums;
-   unsigned strbufflen;
-   char strbuff[STRBUFFSIZE];
+   struct {
+      unsigned length;
+      unsigned size;
+      char *head;
+      char buffer[STRBUFFSIZE];
+   } strbuff;
 };
 /*
 **************************************************************************
@@ -2214,6 +2218,20 @@ tr7_t tr7_make_string_fill(tr7_engine_t tsc, wint_t car, size_t ncars)
       memcpy(&mem[i], utf8, clen);
    mem[length] = 0;
    return make_string(tsc, mem, length, 1);
+}
+/*
+* get a string being a 'sutf8' of 'length'. sutf8 is freed on dispose
+*/
+tr7_t tr7_make_string_take_length(tr7_engine_t tsc, const char *sutf8, size_t length)
+{
+   return sutf8 ? make_string(tsc, (char*)sutf8, length, 1) : TR7_NIL;
+}
+/*
+* get a string being a 'sutf8'. sutf8 is freed on dispose
+*/
+tr7_t tr7_make_string_take(tr7_engine_t tsc, const char *sutf8)
+{
+   return sutf8 ? make_string(tsc, (char*)sutf8, strlen(sutf8), 1) : TR7_NIL;
 }
 /*
 * get a string being a copy of 'sutf8' of 'length'
@@ -5214,7 +5232,35 @@ static tr7_t mk_sharp_const(tr7_engine_t tsc, const char *name, size_t length)
 */
 static void strbuff_start(tr7_engine_t tsc)
 {
-   tsc->strbufflen = 0;
+   tsc->strbuff.length = 0;
+   if (tsc->strbuff.head != tsc->strbuff.buffer) {
+      free(tsc->strbuff.head);
+      tsc->strbuff.head = tsc->strbuff.buffer;
+      tsc->strbuff.size = (unsigned)sizeof tsc->strbuff.buffer;
+   }
+}
+/*
+* stop buffering of strbuff
+* appends a zero at tail without increasing the length
+* returns 1 if okay or zero otherwise
+*/
+static int strbuff_ensure(tr7_engine_t tsc, unsigned count)
+{
+   void *newhead;
+   unsigned req = tsc->strbuff.length + count;
+   unsigned sz = tsc->strbuff.size;
+   if (req > sz) {
+      do { sz <<= 1; } while (req > sz);
+      newhead = memalloc(tsc, sz);
+      if (newhead == NULL)
+         return 0;
+      memcpy(newhead, tsc->strbuff.head, tsc->strbuff.length);
+      if (tsc->strbuff.head != tsc->strbuff.buffer)
+         memfree(tsc, tsc->strbuff.head);
+      tsc->strbuff.head = newhead;
+      tsc->strbuff.size = sz;
+   }
+   return 1;
 }
 /*
 * stop buffering of strbuff
@@ -5223,18 +5269,18 @@ static void strbuff_start(tr7_engine_t tsc)
 */
 static int strbuff_stop(tr7_engine_t tsc)
 {
-   if (tsc->strbufflen == STRBUFFSIZE)
-      return 0;
-   tsc->strbuff[tsc->strbufflen] = 0;
-   return 1;
+   int ret = strbuff_ensure(tsc, 1);
+   if (ret)
+      tsc->strbuff.head[tsc->strbuff.length] = 0;
+   return ret;
 }
 /*
 * removes the spaces at tail and then stops (see strbuff_stop)
 */
 static int strbuff_stop_trim(tr7_engine_t tsc)
 {
-   while (tsc->strbufflen && isspace(tsc->strbuff[tsc->strbufflen - 1]))
-      tsc->strbufflen--;
+   while (tsc->strbuff.length && isspace(tsc->strbuff.head[tsc->strbuff.length - 1]))
+      tsc->strbuff.length--;
    return strbuff_stop(tsc);
 }
 /*
@@ -5243,33 +5289,42 @@ static int strbuff_stop_trim(tr7_engine_t tsc)
 */
 static int strbuff_add(tr7_engine_t tsc, wint_t car)
 {
-   unsigned plen = tsc->strbufflen;
-   unsigned nlen = plen + char_to_utf8(car, (uint8_t*)&tsc->strbuff[plen]);
-   if (nlen > STRBUFFSIZE - UTF8BUFFSIZE)
-      return 0;
-   tsc->strbufflen = nlen;
-   return 1;
+   int ret = strbuff_ensure(tsc, UTF8BUFFSIZE);
+   if (ret) {
+      unsigned len = tsc->strbuff.length;
+      len += char_to_utf8(car, (uint8_t*)&tsc->strbuff.head[len]);
+      tsc->strbuff.length = len;
+   }
+   return ret;
 }
 /*
 * get head of the current strbuff
 */
 static const char *strbuff_head(tr7_engine_t tsc)
 {
-   return tsc->strbuff;
+   return tsc->strbuff.head;
 }
 /*
 * get length in bytes (utf8) of the current strbuff (without terminating zero)
 */
 static unsigned strbuff_length(tr7_engine_t tsc)
 {
-   return tsc->strbufflen;
+   return tsc->strbuff.length;
 }
 /*
 * get a new TR7 string for the current strbuff
 */
 static tr7_t strbuff_string(tr7_engine_t tsc)
 {
-   return tr7_make_string_copy_length(tsc, strbuff_head(tsc), strbuff_length(tsc));
+   tr7_t res;
+   if (tsc->strbuff.head == tsc->strbuff.buffer)
+      res = tr7_make_string_copy_length(tsc, tsc->strbuff.head, tsc->strbuff.length);
+   else {
+      res = tr7_make_string_take_length(tsc, tsc->strbuff.head, tsc->strbuff.length);
+      tsc->strbuff.head = tsc->strbuff.buffer;
+      tsc->strbuff.size = (unsigned)sizeof tsc->strbuff.buffer;
+   }
+   return res;
 }
 
 /*
@@ -13626,6 +13681,11 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->firstfree = NULL;
    tsc->freeshead = NULL;
    tsc->freestail = NULL;
+
+   tsc->strbuff.length = 0;
+   tsc->strbuff.size = (unsigned)sizeof tsc->strbuff.buffer;
+   tsc->strbuff.head = tsc->strbuff.buffer;
+
    if (memseg_multi_alloc(tsc, NSEGMENT_INITIAL) != NSEGMENT_INITIAL) {
       tsc->no_memory = 1;
       return 0;
@@ -13662,6 +13722,7 @@ static void scheme_deinit(tr7_engine_t tsc)
 {
    unsigned i;
 
+   strbuff_start(tsc);
    tsc->oblist = TR7_NIL;
    tsc->global_env = TR7_NIL;
    tsc->libraries = TR7_NIL;
