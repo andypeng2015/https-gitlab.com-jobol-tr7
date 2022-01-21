@@ -443,7 +443,6 @@ struct tr7_engine {
 
    /* system memory allocator */
    tr7_malloc_t  malloc;
-   tr7_realloc_t realloc;
    tr7_free_t    free;
 
    /* return code */
@@ -4598,7 +4597,7 @@ static int port_rep_realloc_scratch_size(tr7_engine_t tsc, port_t * pt, size_t n
    uint8_t *start = pt->rep.inmem.start;
    size_t old_size = pt->rep.inmem.end - start;
    if (new_size > old_size) {
-      uint8_t *str = tsc->malloc(new_size + 1);
+      uint8_t *str = memalloc(tsc, new_size + 1);
       if (!str)
          return 0;
       memcpy(str, start, old_size);
@@ -13626,7 +13625,6 @@ void tr7_config_init_default(tr7_config_t *config)
 {
    config->main_dictionary_size = SYMBOL_DICTIONARY_SIZE;
    config->malloc = malloc;
-   config->realloc = realloc;
    config->free = free;
 }
 
@@ -13634,7 +13632,6 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 {
    /* init sink */
    tsc->malloc = config->malloc;
-   tsc->realloc = config->realloc;
    tsc->free = config->free;
    tsc->no_memory = 0;
 #if STRESS_GC_RESILIENCE

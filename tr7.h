@@ -1136,14 +1136,12 @@ struct tr7_ff {
 
 typedef struct tr7_config tr7_config_t;
 typedef void *(*tr7_malloc_t)(size_t);
-typedef void *(*tr7_realloc_t)(void *, size_t);
 typedef void (*tr7_free_t)(void *);
 
 struct tr7_config
 {
    int           main_dictionary_size;
    tr7_malloc_t  malloc;
-   tr7_realloc_t realloc;
    tr7_free_t    free;
 };
 
