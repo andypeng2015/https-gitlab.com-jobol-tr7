@@ -1255,6 +1255,27 @@ radix
    (p display rec)
    (p display sha))
 
+(parameterize
+  ((current-output-port
+    (open-output-string)))
+  (display "piece")
+  (display " by piece ")
+  (display "by piece.")
+  (newline)
+  (get-output-string (current-output-port)))
+
+(let* ((twp (lambda (port)
+                 (guard (err ((read-error? err) "read-error")
+                             ((file-error? err) "file-error")
+                             ( #t               "other-error"))
+                     (read port))))
+       (td  (lambda (port) (display (twp port))(newline))))
+   (td (open-input-string ""))
+   (td (open-input-string "5"))
+   (td (open-input-string ")5"))
+   (td (open-input-bytevector #u8(0 0)))
+   )
+
 ;;;; section 6.13
 
 (file-exists? "invalidfile")

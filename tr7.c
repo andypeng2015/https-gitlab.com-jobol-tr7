@@ -7492,12 +7492,12 @@ tr7_t tr7_error_irritants(tr7_engine_t tsc, tr7_t errobj)
 }
 
 /* create an instance of error */
-static tr7_t mk_error_instance(tr7_engine_t tsc, tr7_t msg, tr7_t irritants)
+static tr7_t mk_error_instance(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t irritants)
 {
-   return mk_record_instance(tsc, tsc->error_desc, TR7_LIST2(tsc, msg, irritants));
+   return mk_record_instance(tsc, errdsc, TR7_LIST2(tsc, msg, irritants));
 }
 
-static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
+static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
 {
    char sbuf[STRBUFFSIZE];
    const char *str = s, *opn = get_opname(tsc->curop, NULL);
@@ -7531,12 +7531,12 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 
    t = tr7_make_string_copy(tsc, str);
 
-   return mk_error_instance(tsc, t, a);
+   return mk_error_instance(tsc, errdsc, t, a);
 }
 
 static int Error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   tr7_t e = mk_error_1(tsc, s, a);
+   tr7_t e = mk_error_1(tsc, s, a, tsc->error_desc);
    return do_raise(tsc, e, 0);
 }
 
@@ -7582,6 +7582,18 @@ static int s_return_single_alloc(tr7_engine_t tsc, tr7_t value)
 
 #define Error_unavailable_feature(tsc, feat) Error_0(tsc, "unavailable feature (" feat "=0)")
 #define Error_not_yet_implemented(tsc) Error_0(tsc, "not yet implemented")
+
+static int read_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
+{
+   tr7_t e = mk_error_1(tsc, s, a, tsc->read_error_desc);
+   return do_raise(tsc, e, 0);
+}
+
+static int file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
+{
+   tr7_t e = mk_error_1(tsc, s, a, tsc->file_error_desc);
+   return do_raise(tsc, e, 0);
+}
 
 /* ========== Evaluation Cycle: basics ========== */
 
@@ -8271,11 +8283,11 @@ static int op_when(tr7_engine_t tsc)
 {
    tr7_t test, exprs = tsc->args;
    if (!TR7_IS_PAIR(exprs))
-      return Error_0(tsc, "when: without <test>");
+      return Error_0(tsc, "without <test>");
    test = TR7_CAR(exprs);
    exprs = TR7_CDR(exprs);
    if (TR7_IS_NIL(exprs))
-      return Error_0(tsc, "when: without <consequent>");
+      return Error_0(tsc, "without <consequent>");
    s_save(tsc, OP_WHEN_NEXT, exprs);
    return s_eval(tsc, test);
 }
@@ -8291,11 +8303,11 @@ static int op_unless(tr7_engine_t tsc)
 {
    tr7_t test, exprs = tsc->args;
    if (!TR7_IS_PAIR(exprs))
-      return Error_0(tsc, "unless: without <test>");
+      return Error_0(tsc, "without <test>");
    test = TR7_CAR(exprs);
    exprs = TR7_CDR(exprs);
    if (TR7_IS_NIL(exprs))
-      return Error_0(tsc, "unless: without <consequent>");
+      return Error_0(tsc, "without <consequent>");
    s_save(tsc, OP_UNLESS_NEXT, exprs);
    return s_eval(tsc, test);
 }
@@ -8714,7 +8726,7 @@ static int op_reraise(tr7_engine_t tsc)
 /* implement 'error' */
 static int op_error(tr7_engine_t tsc)
 {
-   tr7_t err = mk_error_instance(tsc, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
+   tr7_t err = mk_error_instance(tsc, tsc->error_desc, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
    return do_raise(tsc, err, 0);
 }
 
@@ -9507,9 +9519,9 @@ static int op_exact(tr7_engine_t tsc)
    if (TR7_IS_DOUBLE(x)) {
       dd = *TR7_TO_DOUBLE(x);
       if (modf(dd, &dd) != 0.0)
-         return Error_1(tsc, "exact: not integral:", x);
+         return Error_1(tsc, "not integral:", x);
       if (dd > TR7_INT_MAX || dd < TR7_INT_MIN)
-         return Error_1(tsc, "exact: out of range:", x);
+         return Error_1(tsc, "out of range:", x);
       x = TR7_FROM_INT((tr7_int_t)dd);
    }
    return s_return_single(tsc, x);
@@ -11018,7 +11030,7 @@ static int op_vector_to_string(tr7_engine_t tsc)
    for (len = 0, idx = subd.indexes[0] ; idx < subd.indexes[1] ; idx++) {
       car = subd.items[idx];
       if (!TR7_IS_CHAR(car))
-         return Error_1(tsc, "vector->string: expected char but got ", car);
+         return Error_1(tsc, "expected char but got ", car);
       len += char_length(TR7_TO_CHAR(car));
    }
 
@@ -11208,7 +11220,7 @@ static int op_bytevector(tr7_engine_t tsc)
    if (!TR7_IS_NIL(bv))
       return s_return_single(tsc, bv);
    if (tr7_list_length(tsc->args) < 0)
-      return Error_1(tsc, "bytevector: not a proper list:", tsc->args);
+      return Error_1(tsc, "not a proper list:", tsc->args);
    return Error_1(tsc, "wrong byte value", tsc->args); /* TODO improve error reporting */
 }
 /*
@@ -11708,8 +11720,8 @@ static int op_call_with_port(tr7_engine_t tsc)
 /* helper for calling with a port */
 static int do_with_port(tr7_engine_t tsc, tr7_t port, int idx, tr7_t thunk)
 {
-   if (TR7_IS_FALSE(port)) /* TODO: file-error */
-      return Error_1(tsc, "can't open", TR7_CAR(tsc->args));
+   if (TR7_IS_FALSE(port))
+      return file_error_1(tsc, "can't open", TR7_CAR(tsc->args));
    s_save_arg1(tsc, OP_CLOSE_PORT, port);
    push_stdport(tsc, port, idx);
    return s_exec_0(tsc, thunk);
@@ -11810,8 +11822,8 @@ static int op_get_output_bytevector(tr7_engine_t tsc)
 static int do_open_file(tr7_engine_t tsc, int prop)
 {
    tr7_t p = do_open_file_arg(tsc, prop);
-   if (TR7_IS_FALSE(p)) /* TODO: file-error */
-      return Error_1(tsc, "can't open", TR7_CAR(tsc->args));
+   if (TR7_IS_FALSE(p))
+      return file_error_1(tsc, "can't open", TR7_CAR(tsc->args));
    return s_return_single(tsc, p);
 }
 
@@ -11876,7 +11888,7 @@ static int op_read_line(tr7_engine_t tsc)
       else if (!strbuff_add(tsc, car))
          break;
    }
-   return Error_0(tsc, "line too long");
+   return file_error_1(tsc, "line too long", TR7_NIL);
 }
 
 /* implementation of 'eof-object?' */
@@ -13231,7 +13243,7 @@ static int op_read_internal(tr7_engine_t tsc)
    pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDIN));
    sts = do_read_with_datum(tsc, pt);
    if (sts < 0)
-      return Error_1(tsc, "read error", TR7_FROM_INT(-sts));
+      return read_error_1(tsc, "read error", TR7_FROM_INT(-sts));
    return s_return_single(tsc, tsc->value);
 }
 
@@ -13481,7 +13493,7 @@ static int check_args(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_arg
    }
    return i;
 error:
-   tsc->value = mk_error_1(tsc, msg, arglist);
+   tsc->value = mk_error_1(tsc, msg, arglist, tsc->error_desc);
    return -1;
 }
 

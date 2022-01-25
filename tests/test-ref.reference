@@ -1295,6 +1295,13 @@ tr7> (let ((rec '#1=("a" b c . #1#)) (sha '(("a" b) (5 3) (5 3) ("a" b) (("a" b)
 (("a" b) (5 3) (5 3) ("a" b) (("a" b) (5 3)))
 #1=(a b c . #1#)
 ((a b) (5 3) (5 3) (a b) ((a b) (5 3)))
+tr7> (parameterize ((current-output-port (open-output-string))) (display "piece") (display " by piece ") (display "by piece.") (newline) (get-output-string (current-output-port)))
+"piece by piece by piece.\n"
+tr7> (let* ((twp (lambda (port) (guard (err ((read-error? err) "read-error") ((file-error? err) "file-error") (#t "other-error")) (read port)))) (td (lambda (port) (display (twp port)) (newline)))) (td (open-input-string "")) (td (open-input-string "5")) (td (open-input-string ")5")) (td (open-input-bytevector #u8(0 0))))
+#<EOF>
+5
+read-error
+|\x00;\x00;|
 tr7> (file-exists? "invalidfile")
 #f
 tr7> (with-output-to-file "invalidfile" (lambda () (write "hello world") (display #\newline)))
@@ -1417,5 +1424,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 4683 items were recovered (37464), 39972 free now (319776/360192).
+gc...done: 5192 items were recovered (41536), 39874 free now (318992/360192).
 tr7> 

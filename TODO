@@ -11,10 +11,11 @@ conformity
 
 fixes
 -----
- - deliver read-errors and file-errors
  - documentation
  - fix USE_MATH
  - more accurate jiffies
+ - improve symbol print
+ - check if text or binary
 
 features
 --------
