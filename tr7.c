@@ -3709,7 +3709,7 @@ static int is_binding_spec_ok(tr7_t binding, int values)
    while (TR7_IS_PAIR(x)) {
       y = TR7_CAR(x);
       if (!TR7_IS_PAIR(y) || !TR7_IS_PAIR(TR7_CDR(y)) || !TR7_IS_NIL(TR7_CDDR(y)))
-         return 1;
+         return 0;
       y = TR7_CAR(y);
       if (!(values ? is_formals_spec_ok(y) : TR7_IS_SYMBOL(y)))
          return 0;
