@@ -145,7 +145,9 @@ tr7> (letrec ((even? (lambda (n) (if (zero? n) #t (odd? (- n 1))))) (odd? (lambd
 #t
 tr7> (letrec* ((p (lambda (x) (+ 1 (q (- x 1))))) (q (lambda (y) (if (zero? y) 0 (+ 1 (p (- y 1)))))) (x (p 5)) (y x)) y)
 5
-tr7> (let again ((i 0)) (write (exact-integer-sqrt i)) (newline) (unless (> i 20) (again (+ i 1))))
+tr7> (define-syntax values->list (syntax-rules () ((values->list expr) (call-with-values (lambda () expr) list))))
+#t
+tr7> (let again ((i 0)) (write (values->list (exact-integer-sqrt i))) (newline) (unless (> i 20) (again (+ i 1))))
 (0 0)
 (1 0)
 (1 1)
@@ -169,11 +171,11 @@ tr7> (let again ((i 0)) (write (exact-integer-sqrt i)) (newline) (unless (> i 20
 (4 4)
 (4 5)
 #t
-tr7> (exact-integer-sqrt 50000)
+tr7> (values->list (exact-integer-sqrt 50000))
 (223 271)
 tr7> (let-values (((root rem) (exact-integer-sqrt 32))) (* root rem))
 35
-tr7> (let ((a 'a) (b 'b) (x 'x) (y 'y)) (let*-values (((a b) (list x y)) ((x y) (list a b))) (list a b x y)))
+tr7> (let ((a 'a) (b 'b) (x 'x) (y 'y)) (let*-values (((a b) (values x y)) ((x y) (values a b))) (list a b x y)))
 (x y x y)
 tr7> (define x 0)
 x
@@ -568,23 +570,23 @@ tr7> (/ 3)
 0.3333333333
 tr7> (abs -7)
 7
-tr7> (floor/ 5 2)
+tr7> (values->list (floor/ 5 2))
 (2 1)
-tr7> (floor/ -5 2)
+tr7> (values->list (floor/ -5 2))
 (-3 1)
-tr7> (floor/ 5 -2)
+tr7> (values->list (floor/ 5 -2))
 (-3 -1)
-tr7> (floor/ -5 -2)
+tr7> (values->list (floor/ -5 -2))
 (2 -1)
-tr7> (truncate/ 5 2)
+tr7> (values->list (truncate/ 5 2))
 (2 1)
-tr7> (truncate/ -5 2)
+tr7> (values->list (truncate/ -5 2))
 (-2 -1)
-tr7> (truncate/ 5 -2)
+tr7> (values->list (truncate/ 5 -2))
 (-2 1)
-tr7> (truncate/ -5 -2)
+tr7> (values->list (truncate/ -5 -2))
 (2 -1)
-tr7> (truncate/ -5.0 -2)
+tr7> (values->list (truncate/ -5.0 -2))
 (2.0 -1.0)
 tr7> (gcd 32 -36)
 4
@@ -618,9 +620,9 @@ tr7> (square 7)
 49
 tr7> (square -1.1)
 1.21
-tr7> (exact-integer-sqrt 4)
+tr7> (values->list (exact-integer-sqrt 4))
 (2 0)
-tr7> (exact-integer-sqrt 5)
+tr7> (values->list (exact-integer-sqrt 5))
 (2 1)
 tr7> #t
 #t
@@ -681,13 +683,13 @@ tr7> (car '((a) b c d))
 tr7> (car '(1 . 2))
 1
 tr7> (car '())
-Error: (test-ref.scm : 740) car: argument 1 must be pair: (())
+Error: (test-ref.scm : 745) car: argument 1 must be pair: (())
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
-Error: (test-ref.scm : 744) cdr: argument 1 must be pair: (())
+Error: (test-ref.scm : 749) cdr: argument 1 must be pair: (())
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -839,7 +841,7 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (test-ref.scm : 853) list-copy: invalid argument: (#1=(a b a b . #1#))
+Error: (test-ref.scm : 858) list-copy: invalid argument: (#1=(a b a b . #1#))
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1424,5 +1426,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 5823 items were recovered (46584), 39995 free now (319960/360192).
+gc...done: 6963 items were recovered (55704), 39958 free now (319664/360192).
 tr7> 

@@ -200,19 +200,24 @@ x
           (y x))
        y)
 
+(define-syntax values->list
+   (syntax-rules ()
+     ((values->list expr)
+         (call-with-values (lambda () expr) list))))
+
 (let again ((i 0))
-   (write (exact-integer-sqrt i))
+   (write (values->list (exact-integer-sqrt i)))
    (newline)
    (unless (> i 20) (again (+ i 1))))
-(exact-integer-sqrt 50000)
 
+(values->list (exact-integer-sqrt 50000))
 
 (let-values (((root rem) (exact-integer-sqrt 32)))
         (* root rem))
 
 (let ((a 'a) (b 'b) (x 'x) (y 'y))
-    (let*-values (((a b) (list x y))
-                  ((x y) (list a b)))
+    (let*-values (((a b) (values x y))
+                  ((x y) (values a b)))
           (list a b x y)))
 
 ;;;; section 4.2.3
@@ -661,15 +666,15 @@ radix
 
 (abs -7)
 
-(floor/ 5 2)
-(floor/ -5 2)
-(floor/ 5 -2)
-(floor/ -5 -2)
-(truncate/ 5 2)
-(truncate/ -5 2)
-(truncate/ 5 -2)
-(truncate/ -5 -2)
-(truncate/ -5.0 -2)
+(values->list (floor/ 5 2))
+(values->list (floor/ -5 2))
+(values->list (floor/ 5 -2))
+(values->list (floor/ -5 -2))
+(values->list (truncate/ 5 2))
+(values->list (truncate/ -5 2))
+(values->list (truncate/ 5 -2))
+(values->list (truncate/ -5 -2))
+(values->list (truncate/ -5.0 -2))
 
 (gcd 32 -36)
 (gcd)
@@ -694,8 +699,8 @@ radix
 (square 7)
 (square -1.1)
 
-(exact-integer-sqrt 4)
-(exact-integer-sqrt 5)
+(values->list (exact-integer-sqrt 4))
+(values->list (exact-integer-sqrt 5))
 
 
 ;;;; section 6.3 - booleans
