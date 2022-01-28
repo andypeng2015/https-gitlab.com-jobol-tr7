@@ -1401,6 +1401,7 @@ tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr)
    tr7_pair_t pairs;
    unsigned npair, ncell = count * NCELL_OF_TYPE(struct tr7_pair);
    if (ncell <= tsc->nsuccfrees) {
+oneblock:
       pairs = get_cells(tsc, ncell, 0);
       result = TR7_FROM_PAIR(pairs);
       while (--count) {
@@ -1416,6 +1417,8 @@ tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr)
       collect_garbage(tsc);
       if (tsc->free_cells < NCELL_OF_TYPE(struct tr7_pair))
          return TR7_NIL;
+      if (ncell <= tsc->nsuccfrees)
+         goto oneblock;
    }
    npair = tsc->nsuccfrees / NCELL_OF_TYPE(struct tr7_pair);
    npair = npair ? npair : 1;
