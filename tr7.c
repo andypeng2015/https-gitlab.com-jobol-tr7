@@ -3755,9 +3755,8 @@ static enum bind_list_status bind_list(tr7_engine_t tsc, tr7_t names, tr7_t valu
    return BIND_LIST_OK;
 }
 
-static void bind_letitem(tr7_engine_t tsc, tr7_t def, tr7_t value)
+static void bind_letitem(tr7_engine_t tsc, tr7_t item, tr7_t value)
 {
-   tr7_t item = TR7_CAR(def);
    if (TR7_IS_PAIR(item))
       bind_list(tsc, item, value);
    else
@@ -3926,7 +3925,6 @@ static tr7_t mk_continuation(tr7_engine_t tsc, tr7_t dump)
          switch(op) {
          case OP_E1ARGS_NOCC: op = OP_E1ARGS; break;
          case OP_E2ARGS_NOCC: op = OP_E2ARGS; break;
-         case OP_LET1_NOCC: op = OP_LET1; break;
          default: break;
          }
          TR7_CELL_HEAD(c) = TR7_HEAD_SET_IMMUTABLE(TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK));
@@ -8323,42 +8321,20 @@ static int op_unless_next(tr7_engine_t tsc)
 
 /* ========== binding operations ========== */
 
-#if OPTIMIZE_NO_CALLCC
-static int do_let_nocc(tr7_engine_t tsc, tr7_t todo, tr7_t done)
-{
-   if (TR7_IS_PAIR(todo)) {
-      s_save_cons(tsc, OP_LET1_NOCC, TR7_CDR(todo), done);
-      return s_eval(tsc, TR7_CADAR(todo));
-   }
-   /* return the lst of computed values */
-   return s_return_single(tsc, tr7_reverse_in_place(done, TR7_NIL));
-}
-
-static int op_let1_nocc(tr7_engine_t tsc)
-{
-   tr7_t done = tsc->args;
-   tr7_t todo = TR7_CAR(done);
-   TR7_CAR(done) = tsc->value;
-   return do_let_nocc(tsc, todo, done);
-}
-#endif
-
 static int do_let(tr7_engine_t tsc, tr7_t todo, tr7_t done)
 {
-   if (TR7_IS_PAIR(todo)) {
-      s_save_cons(tsc, OP_LET1, TR7_CDR(todo), done);
-      return s_eval(tsc, TR7_CADAR(todo));
-   }
-   /* return the lst of computed values */
-   return s_return_single(tsc, tr7_reverse(tsc, done, TR7_NIL));
+   if (!TR7_IS_PAIR(todo))
+      return s_return_single(tsc, done);
+   s_save_cons(tsc, OP_LET1, todo, done);
+   return s_eval(tsc, TR7_CADAR(todo));
 }
 
 static int op_let1(tr7_engine_t tsc)
 {
-   tr7_t done = tsc->args;
-   tr7_t todo = TR7_CAR(done);
-   done = tr7_cons(tsc, tsc->value, TR7_CDR(done));
-   return do_let(tsc, todo, done);
+   tr7_t args = tsc->args;
+   tr7_t todo = TR7_CAR(args);
+   tr7_t done = TR7_CONS3(tsc, tsc->value, TR7_CAAR(todo), TR7_CDR(args));
+   return do_let(tsc, TR7_CDR(todo), done);
 }
 
 /* implement 'let' */
@@ -8376,11 +8352,7 @@ static int op_let(tr7_engine_t tsc)
    if (!is_binding_spec_ok(expr, 0))
       return Error_1(tsc, "Bad syntax of binding:", expr);
    expr = TR7_CAR(expr);
-#if OPTIMIZE_NO_CALLCC
-   return do_let_nocc(tsc, expr, TR7_NIL);
-#else
    return do_let(tsc, expr, TR7_NIL);
-#endif
 }
 
 /* implement 'letrec' */
@@ -8394,11 +8366,7 @@ static int op_letrec(tr7_engine_t tsc)
    expr = TR7_CAR(expr);
    tsc->envir = env;
    predeclare_binding_rec(tsc, expr, env);
-#if OPTIMIZE_NO_CALLCC
-   return do_let_nocc(tsc, expr, TR7_NIL);
-#else
    return do_let(tsc, expr, TR7_NIL);
-#endif
 }
 
 /* implement 'let-values' */
@@ -8410,44 +8378,41 @@ static int op_letval(tr7_engine_t tsc)
       return Error_1(tsc, "Bad syntax of binding:", expr);
    s_push(tsc, OP_LET2, expr, env);
    expr = TR7_CAR(expr);
-#if OPTIMIZE_NO_CALLCC
-   return do_let_nocc(tsc, expr, TR7_NIL);
-#else
    return do_let(tsc, expr, TR7_NIL);
-#endif
 }
 
 static int op_let2(tr7_engine_t tsc)
 {
-   tr7_t values = tsc->value;
-   tr7_t expr = tsc->args;
-   tr7_t binds = TR7_CAR(expr);
-   while (!TR7_IS_NIL(values)) {
-      bind_letitem(tsc, TR7_CAR(binds), TR7_CAR(values));
-      binds = TR7_CDR(binds);
-      values = TR7_CDR(values);
+   tr7_t name, value, list = tsc->value;
+   while (!TR7_IS_NIL(list)) {
+      value = TR7_CAR(list);
+      list = TR7_CDR(list);
+      name = TR7_CAR(list);
+      list = TR7_CDR(list);
+      bind_letitem(tsc, name, value);
    }
-   return s_begin(tsc, TR7_CDR(expr));
+   return s_begin(tsc, TR7_CDR(tsc->args));
 }
 
 static int op_let3(tr7_engine_t tsc)
 {
-   tr7_t lambda, binds;
-   tr7_t names = TR7_NIL;
-   tr7_t values = tsc->value;
+   tr7_t name, value, lambda;
+   tr7_t list = tsc->value;
    tr7_t expr = tsc->args;
    tr7_t loop = TR7_CAR(expr);
-   expr = TR7_CDR(expr);
-   binds = TR7_CAR(expr);
-   expr = TR7_CDR(expr);
-   while (!TR7_IS_NIL(values)) {
-      names = tr7_cons(tsc, TR7_CAAR(binds), names);
-      new_slot_in_env(tsc, TR7_CAAR(binds), TR7_CAR(values));
-      binds = TR7_CDR(binds);
-      values = TR7_CDR(values);
+   tr7_t vars = TR7_NIL;
+
+   while (!TR7_IS_NIL(list)) {
+      value = TR7_CAR(list);
+      list = TR7_CDR(list);
+      name = TR7_CAR(list);
+      list = TR7_CDR(list);
+      new_slot_in_env(tsc, name, value);
+      vars = tr7_cons(tsc, name, vars);
    }
-   names = tr7_reverse_in_place(names, TR7_NIL);
-   lambda = mk_lambda(tsc, tr7_cons(tsc, names, expr), tsc->envir);
+
+   expr = TR7_CDDR(expr);
+   lambda = mk_lambda(tsc, tr7_cons(tsc, vars, expr), tsc->envir);
    new_slot_in_env(tsc, loop, lambda);
    return s_begin(tsc, expr);
 }
@@ -8511,7 +8476,7 @@ static int op_letstarval(tr7_engine_t tsc)
 static int op_let1star(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
-   bind_letitem(tsc, TR7_CAR(expr), tsc->value);
+   bind_letitem(tsc, TR7_CAAR(expr), tsc->value);
    return do_let1star(tsc, TR7_CDR(expr));
 }
 
@@ -14116,9 +14081,6 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYNTAX_(op_let, "let", 0, 0, NULL, LET0)
    _SYNTAX_(op_letrec, "letrec", 0, 0, NULL, LET0REC)
    _SYNTAX_(op_letval, "let-values", 0, 0, NULL, LET0VAL)
-#if OPTIMIZE_NO_CALLCC
-   ___OPER_(op_let1_nocc, NULL, 0, 0, NULL, LET1_NOCC)
-#endif
    ___OPER_(op_let1, NULL, 0, 0, NULL, LET1)
    ___OPER_(op_let2, NULL, 0, 0, NULL, LET2)
    ___OPER_(op_let3, NULL, 0, 0, NULL, LET3)
