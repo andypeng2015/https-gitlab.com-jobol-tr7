@@ -8358,25 +8358,55 @@ static int op_let1(tr7_engine_t tsc)
    return do_let(tsc, todo, done);
 }
 
-/* implement 'let', 'letrec', 'let-values' */
+/* implement 'let' */
 static int op_let(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    tr7_t env = mk_environment(tsc, tsc->envir, 1);
-   if (tsc->curop != OP_LET0 || !TR7_IS_PAIR(expr) || !TR7_IS_SYMBOL(TR7_CAR(expr)))
+   if (!TR7_IS_PAIR(expr) || !TR7_IS_SYMBOL(TR7_CAR(expr)))
       s_push(tsc, OP_LET2, expr, env);
    else {
       /* named let, section 4.2.4 */
       s_push(tsc, OP_LET3, expr, env);
       expr = TR7_CDR(expr);
    }
-   if (!is_binding_spec_ok(expr, tsc->curop == OP_LET0VAL))
+   if (!is_binding_spec_ok(expr, 0))
       return Error_1(tsc, "Bad syntax of binding:", expr);
    expr = TR7_CAR(expr);
-   if (tsc->curop == OP_LET0REC) {
-      tsc->envir = env;
-      predeclare_binding_rec(tsc, expr, env);
-   }
+#if OPTIMIZE_NO_CALLCC
+   return do_let_nocc(tsc, expr, TR7_NIL);
+#else
+   return do_let(tsc, expr, TR7_NIL);
+#endif
+}
+
+/* implement 'letrec' */
+static int op_letrec(tr7_engine_t tsc)
+{
+   tr7_t expr = tsc->args;
+   tr7_t env = mk_environment(tsc, tsc->envir, 1);
+   if (!is_binding_spec_ok(expr, 0))
+      return Error_1(tsc, "Bad syntax of binding:", expr);
+   s_push(tsc, OP_LET2, expr, env);
+   expr = TR7_CAR(expr);
+   tsc->envir = env;
+   predeclare_binding_rec(tsc, expr, env);
+#if OPTIMIZE_NO_CALLCC
+   return do_let_nocc(tsc, expr, TR7_NIL);
+#else
+   return do_let(tsc, expr, TR7_NIL);
+#endif
+}
+
+/* implement 'let-values' */
+static int op_letval(tr7_engine_t tsc)
+{
+   tr7_t expr = tsc->args;
+   tr7_t env = mk_environment(tsc, tsc->envir, 1);
+   if (!is_binding_spec_ok(expr, 1))
+      return Error_1(tsc, "Bad syntax of binding:", expr);
+   s_push(tsc, OP_LET2, expr, env);
+   expr = TR7_CAR(expr);
 #if OPTIMIZE_NO_CALLCC
    return do_let_nocc(tsc, expr, TR7_NIL);
 #else
@@ -8428,22 +8458,49 @@ static int do_let1star(tr7_engine_t tsc, tr7_t binds)
    return s_eval(tsc, TR7_CADAR(binds));
 }
 
-/* implement 'let*', 'letrec*', 'let-values*' */
+/* implement 'let*' */
 static int op_letstar(tr7_engine_t tsc)
 {
-   tr7_t env, binds, expr = tsc->args;
+   tr7_t binds, expr = tsc->args;
 
-   if (!is_binding_spec_ok(expr, tsc->curop == OP_LET0STARVAL))
+   if (!is_binding_spec_ok(expr, 0))
       return Error_1(tsc, "Bad syntax of binding:", expr);
 
    binds = TR7_CAR(expr);
    expr = TR7_CDR(expr);
-   env = mk_environment(tsc, tsc->envir, 1);
-   s_push(tsc, OP_BEGIN, expr, env);
-   if (tsc->curop == OP_LET0STARREC && TR7_IS_NIL(binds)) {
-      tsc->envir = env;
-      predeclare_binding_rec(tsc, binds, env);
-   }
+   tsc->envir = mk_environment(tsc, tsc->envir, 1);
+   s_save(tsc, OP_BEGIN, expr);
+   return do_let1star(tsc, binds);
+}
+
+/* implement 'letrec*' */
+static int op_letrecstar(tr7_engine_t tsc)
+{
+   tr7_t binds, expr = tsc->args;
+
+   if (!is_binding_spec_ok(expr, 0))
+      return Error_1(tsc, "Bad syntax of binding:", expr);
+
+   binds = TR7_CAR(expr);
+   expr = TR7_CDR(expr);
+   tsc->envir = mk_environment(tsc, tsc->envir, 1);
+   predeclare_binding_rec(tsc, binds, tsc->envir);
+   s_save(tsc, OP_BEGIN, expr);
+   return do_let1star(tsc, binds);
+}
+
+/* implement 'let-values*' */
+static int op_letstarval(tr7_engine_t tsc)
+{
+   tr7_t binds, expr = tsc->args;
+
+   if (!is_binding_spec_ok(expr, 1))
+      return Error_1(tsc, "Bad syntax of binding:", expr);
+
+   binds = TR7_CAR(expr);
+   expr = TR7_CDR(expr);
+   tsc->envir = mk_environment(tsc, tsc->envir, 1);
+   s_save(tsc, OP_BEGIN, expr);
    return do_let1star(tsc, binds);
 }
 
@@ -14054,8 +14111,8 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    ___OPER_(op_cond_expand_not, NULL, 0, 0, NULL, COND_EXPAND_NOT)
 
    _SYNTAX_(op_let, "let", 0, 0, NULL, LET0)
-   _SYNTAX_(op_let, "letrec", 0, 0, NULL, LET0REC)
-   _SYNTAX_(op_let, "let-values", 0, 0, NULL, LET0VAL)
+   _SYNTAX_(op_letrec, "letrec", 0, 0, NULL, LET0REC)
+   _SYNTAX_(op_letval, "let-values", 0, 0, NULL, LET0VAL)
 #if OPTIMIZE_NO_CALLCC
    ___OPER_(op_let1_nocc, NULL, 0, 0, NULL, LET1_NOCC)
 #endif
@@ -14064,8 +14121,8 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    ___OPER_(op_let3, NULL, 0, 0, NULL, LET3)
 
    _SYNTAX_(op_letstar, "let*", 0, 0, NULL, LET0STAR)
-   _SYNTAX_(op_letstar, "letrec*", 0, 0, NULL, LET0STARREC)
-   _SYNTAX_(op_letstar, "let*-values", 0, 0, NULL, LET0STARVAL)
+   _SYNTAX_(op_letrecstar, "letrec*", 0, 0, NULL, LET0STARREC)
+   _SYNTAX_(op_letstarval, "let*-values", 0, 0, NULL, LET0STARVAL)
    ___OPER_(op_let1star, NULL, 0, 0, NULL, LET1STAR)
 
    _SYNTAX_(op_begin, "begin", 0, 0, NULL, BEGIN)
