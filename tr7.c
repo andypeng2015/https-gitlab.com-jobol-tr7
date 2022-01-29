@@ -10457,7 +10457,7 @@ static int do_string_cmp(tr7_engine_t tsc, int cmp, int (*cmpfun)(wint_t,wint_t)
          if (idx >= len)
             c = idx2 >= len2 ? TR7_CMP_EQUAL : TR7_CMP_LESSER;
          else if (idx2 >= len2)
-            c = TR7_CMP_LESSER;
+            c = TR7_CMP_GREATER;
          else {
             idx += utf8_to_char(&str[idx], &car);
             idx2 += utf8_to_char(&str2[idx2], &car2);
