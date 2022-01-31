@@ -3,7 +3,6 @@ TODO LIST
 
 conformity
 ----------
- - implement 'include-library-declarations'
  - implement 'scheme-report-environment' and 'null-environment'
  - fix define-syntax (hygienic macro) and implement 'syntax-error'
  - implement immutable pairs, improve management of immutables

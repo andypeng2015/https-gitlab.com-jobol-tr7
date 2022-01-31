@@ -558,7 +558,8 @@ static int do_eval(tr7_engine_t tsc, tr7_t expr);
 static int eval_cond_expand_cond(tr7_engine_t tsc, tr7_t cond);
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok);
 static int check_args(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr, tr7_t argv[TR7_FF_NARGS_MAXIMUM]);
-
+static int do_define_library_inner(tr7_engine_t tsc, tr7_t libexp, tr7_t aux);
+static int do_read_all_with_datum(tr7_engine_t tsc, port_t *pt);
 
 /*
 **************************************************************************
@@ -12382,6 +12383,9 @@ static int do_include(tr7_engine_t tsc, unsigned ci_loadflag, enum operation_cod
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
    const char *base = (const char*)TR7_CONTENT_STRING(y);
+   x = TR7_CDR(x);
+   if (!TR7_IS_NIL(x))
+      s_save(tsc, op, x);
    if (tsc->loadflags & LOADF_SHOW_LOAD) {
       log_str(tsc, "Loading ");
       log_str(tsc, base);
@@ -12389,9 +12393,6 @@ static int do_include(tr7_engine_t tsc, unsigned ci_loadflag, enum operation_cod
    }
    if (!load_enter_search_include(tsc, base, ci_loadflag))
       return Error_1(tsc, "unable to open", y);
-   x = TR7_CDR(x);
-   if (!TR7_IS_NIL(x))
-      s_save(tsc, op, x);
    return s_goto(tsc, OP_REPL_READ);
 }
 
@@ -12795,28 +12796,31 @@ static int op_cond_expand_then(tr7_engine_t tsc)
 /* helper for define library exports */
 static int op_define_library_export(tr7_engine_t tsc)
 {
-   tr7_t y, libdsc, argdcl, exports[3], value;
+   tr7_t y, libexp, libdsc, argdcl, exports[3], value, it;
    int sts;
 
-   libdsc = TR7_CAR(tsc->args);
-   argdcl = TR7_CDR(tsc->args);
-   for( ; TR7_IS_PAIR(argdcl) ; argdcl = TR7_CDR(argdcl)) {
-      y = TR7_CAR(argdcl);
-      if (TR7_IS_SYMBOL(y))
-         exports[1] = exports[2] = y;
-      else {
-         sts = tr7_get_list_cars(y, 3, exports, NULL);
-         if (sts != 3 || !TR7EQ(exports[0], SYMBOL(RENAME))
-            || !TR7_IS_SYMBOL(exports[1]) ||   !TR7_IS_SYMBOL(exports[2]))
-            return Error_1(tsc, "invalid export", y);
+   libexp = tsc->args;
+   libdsc = TR7_CAR(libexp);
+   for (it = TR7_CDR(libexp) ; !TR7_IS_NIL(it) ; it = TR7_CDR(it)) {
+      argdcl = TR7_CAR(it);
+      for( ; TR7_IS_PAIR(argdcl) ; argdcl = TR7_CDR(argdcl)) {
+         y = TR7_CAR(argdcl);
+         if (TR7_IS_SYMBOL(y))
+            exports[1] = exports[2] = y;
+         else {
+            sts = tr7_get_list_cars(y, 3, exports, NULL);
+            if (sts != 3 || !TR7EQ(exports[0], SYMBOL(RENAME))
+               || !TR7_IS_SYMBOL(exports[1]) ||   !TR7_IS_SYMBOL(exports[2]))
+               return Error_1(tsc, "invalid export", y);
+         }
+         sts = environment_get(tsc->envir, exports[1], &value);
+         if (!sts)
+            return Error_1(tsc, "export not found", exports[1]);
+         environment_set(tsc, exports[2], value, TR7_CDR(libdsc), 1);
       }
-      sts = environment_get(tsc->envir, exports[1], &value);
-      if (!sts)
-         return Error_1(tsc, "export not found", exports[1]);
-      environment_set(tsc, exports[2], value, TR7_CDR(libdsc), 1);
+      if (!TR7_IS_NIL(argdcl))
+         return Error_0(tsc, "invalid export");
    }
-   if (!TR7_IS_NIL(argdcl))
-      return Error_0(tsc, "invalid export");
    return s_return_void(tsc);
 }
 
@@ -12830,71 +12834,105 @@ static int op_define_library_cond(tr7_engine_t tsc)
    return s_goto(tsc, OP_DEFLIB_INNER);
 }
 
-/* helper for define library */
-static int op_define_library_inner(tr7_engine_t tsc)
+static void s_save_deflib(tr7_engine_t tsc, enum operation_code op, tr7_t car, tr7_t cdr)
 {
-   tr7_t cont, decl, symbol, libdsc, aux, argdcl;
+   if (!TR7_IS_NIL(cdr))
+      s_save_cons(tsc, op, car, cdr);
+}
 
-   aux = tsc->args;
-   libdsc = TR7_CAR(aux);
-   cont = TR7_CDR(aux);
+/* helper for 'include-library-declarations' */
+static int do_define_library_include(tr7_engine_t tsc, tr7_t libexp, tr7_t args)
+{
+   int sts;
+   tr7_t name;
+   if (!TR7_IS_PAIR(args))
+      return s_return(tsc);
+   name = TR7_CAR(args);
+   if (!TR7_IS_STRING(name))
+      return Error_1(tsc, "string expected", name);
+   if (!load_enter_search_include(tsc, (const char*)TR7_CONTENT_STRING(name), 0))
+      return Error_1(tsc, "can't include", name);
+   sts = do_read_all_with_datum(tsc, TR7__PORT__PORT(tsc->loadport));
+   load_leave(tsc);
+   if (sts < 0)
+      return Error_1(tsc, "read error", name);
+   s_save_deflib(tsc, OP_IMPORT_LIBDECL, libexp, TR7_CDR(args));
+   return do_define_library_inner(tsc, libexp, tsc->value);
+}
+
+/* helper for 'include-library-declarations' */
+static int op_define_library_include(tr7_engine_t tsc)
+{
+   return do_define_library_include(tsc, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
+}
+
+/* helper for define library */
+static int do_define_library_inner(tr7_engine_t tsc, tr7_t libexp, tr7_t cont)
+{
+   tr7_t decl, symbol, argdcl;
+
    while (TR7_IS_PAIR(cont)) {
       decl = TR7_CAR(cont);
       if (!TR7_IS_PAIR(decl))
          return Error_0(tsc, "bad library declaration");
-
-      cont = TR7_CDR(cont);
-      TR7_CDR(aux) = cont;
       symbol = TR7_CAR(decl);
+      cont = TR7_CDR(cont);
       argdcl = TR7_CDR(decl);
       /* export */
       if (TR7EQ(symbol, SYMBOL(EXPORT)))
-         s_save_cons(tsc, OP_DEFLIB_EXPORT, libdsc, argdcl);
+         TR7_CDR(libexp) = tr7_cons(tsc, argdcl, TR7_CDR(libexp));
       /* cond-expand */
       else if (TR7EQ(symbol, SYMBOL(COND_EXPAND))) {
-         s_save(tsc, OP_DEFLIB_INNER, aux);
+         s_save_deflib(tsc, OP_DEFLIB_INNER, libexp, cont);
          return cond_expand_do(tsc, argdcl, OP_DEFLIB_COND);
       }
       /* import */
       else if (TR7EQ(symbol, SYMBOL(IMPORT))) {
-         s_save(tsc, OP_DEFLIB_INNER, aux);
+         s_save_deflib(tsc, OP_DEFLIB_INNER, libexp, cont);
          tsc->args = argdcl;
          return s_goto(tsc, OP_IMPORT);
       }
       /* begin */
       else if (TR7EQ(symbol, SYMBOL(BEGIN))) {
-         s_save(tsc, OP_DEFLIB_INNER, aux);
+         s_save_deflib(tsc, OP_DEFLIB_INNER, libexp, cont);
          return s_begin(tsc, argdcl);
       }
       /* include */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE))) {
-         s_save(tsc, OP_DEFLIB_INNER, aux);
+         s_save_deflib(tsc, OP_DEFLIB_INNER, libexp, cont);
          tsc->args = argdcl;
          return op_include(tsc);
       }
       /* include-ci */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE_CI))) {
-         s_save(tsc, OP_DEFLIB_INNER, aux);
+         s_save_deflib(tsc, OP_DEFLIB_INNER, libexp, cont);
          tsc->args = argdcl;
          return op_include_ci(tsc);
       }
       /* include-library-declaration */
-      else if (TR7EQ(symbol, SYMBOL(INCLUDE_LIDCL)))
-         return Error_0(tsc, "unimplemented include-library-declarations"); /* TODO */
+      else if (TR7EQ(symbol, SYMBOL(INCLUDE_LIB_DECL))) {
+         s_save_deflib(tsc, OP_DEFLIB_INNER, libexp, cont);
+         return do_define_library_include(tsc, libexp, argdcl);
+      }
+      /* invalid then */
       else
-         return Error_0(tsc, "unknown library declaration");
+         return Error_0(tsc, "unexpected library declaration");
    }
    if (!TR7_IS_NIL(cont))
       return Error_0(tsc, "invalid library declaration");
    return s_return_void(tsc);
 }
 
+/* helper for define library */
+static int op_define_library_inner(tr7_engine_t tsc)
+{
+   return do_define_library_inner(tsc, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
+}
+
 /* implement 'define-library' */
 static int op_define_library(tr7_engine_t tsc)
 {
-   tr7_t x, name, libdsc;
-
-   x = tsc->args;
+   tr7_t name, libdsc, libexp, x = tsc->args;
    if (!TR7_IS_PAIR(x))
       return Error_0(tsc, "missing library name");
    name = TR7_CAR(x);
@@ -12905,8 +12943,9 @@ static int op_define_library(tr7_engine_t tsc)
    tsc->envir = mk_environment(tsc, tsc->global_env, 1);
    libdsc = tr7_cons(tsc, name, mk_environment(tsc, TR7_NIL, 1));
    tsc->libraries = tr7_cons(tsc, libdsc, tsc->libraries);
-   tsc->args = tr7_cons(tsc, libdsc, TR7_CDR(x));
-   return op_define_library_inner(tsc);
+   libexp = tr7_cons(tsc, libdsc, TR7_NIL);
+   s_save(tsc, OP_DEFLIB_EXPORT, libexp);
+   return do_define_library_inner(tsc, libexp, TR7_CDR(x));
 }
 
 #if USE_SCHEME_EVAL
@@ -12978,6 +13017,10 @@ static int op_load_extension(tr7_engine_t tsc)
 }
 #endif
 
+/*************************************************************************
+* SECTION READ
+* ------------
+*/
 enum read_errors {
    read_no_error,
    read_error_oom,
@@ -13251,6 +13294,32 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt)
    return sts;
 }
 
+static int do_read_all_with_datum(tr7_engine_t tsc, port_t *pt)
+{
+   tr7_t head = TR7_NIL, *tail = &head;
+   for(;;) {
+      int sts = do_read_with_datum(tsc, pt);
+      if (sts < 0) {
+         tsc->value = TR7_NIL;
+         return sts;
+      }
+      if (TR7_IS_EOF(tsc->value)) {
+         tsc->value = head;
+         return 0;
+      }
+      *tail = tr7_cons(tsc, tsc->value, TR7_NIL);
+      if (!TR7_IS_PAIR(*tail)) {
+         tsc->value = TR7_NIL;
+         return -read_error_oom;
+      }
+      tail = &TR7_CDR(*tail);
+   }
+}
+
+/*************************************************************************
+* SECTION 
+* ------------
+*/
 static int op_sharp(tr7_engine_t tsc)
 {
 #if WITH_SHARP_HOOK
@@ -14040,7 +14109,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("rename", RENAME)
    _SYMBOL_("library", LIBRARY)
    _SYMBOL_("export", EXPORT)
-   _SYMBOL_("include-library-declarations", INCLUDE_LIDCL)
+   _SYMBOL_("include-library-declarations", INCLUDE_LIB_DECL)
    _SYMBOL_("*compile-hook*", COMPILE_HOOK)
 #if WITH_SHARP_HOOK
    _SYMBOL_("*sharp-hook*", SHARP_HOOK)
@@ -14185,6 +14254,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    ___OPER_(op_define_library_inner, NULL, 0, 0, NULL, DEFLIB_INNER)
    ___OPER_(op_define_library_export, NULL, 0, 0, NULL, DEFLIB_EXPORT)
    ___OPER_(op_define_library_cond, NULL, 0, 0, NULL, DEFLIB_COND)
+   ___OPER_(op_define_library_include, NULL, 0, 0, NULL, IMPORT_LIBDECL)
 
 /*================= record ====================*/
    _SYNTAX_(op_define_record_type, "define-record-type", 0, 0, NULL, TYPDEF)

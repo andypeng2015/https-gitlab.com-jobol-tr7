@@ -13,7 +13,7 @@
 (cons* 1 2 3 4)
 (cons* 1)
 
-;(list-tabulate 4 values)
+(list-tabulate 4 values)
 (list-tabulate 4 (lambda (i) i))
 
 (circular-list 'z 'q)

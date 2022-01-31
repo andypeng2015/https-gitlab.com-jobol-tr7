@@ -4,14 +4,16 @@ testdir=$(dirname $0)
 cd $testdir
 
 export PATH=..:$PATH
+export TR7_LIB_PATH=$(dirname $PWD)
 
-tr7i test-cases.scm >& test-cases.result
-diff test-cases.reference test-cases.result
-e=$?
-tr7i test-ref.scm >& test-ref.result
-diff test-ref.reference test-ref.result
-f=$?
-if test "$e" -eq 0 -a "$f" -eq 0; then
+success=true
+for t in test-*.scm; do
+  refe=${t%.scm}.reference
+  resu=${t%.scm}.result
+  tr7i $t >& $resu
+  diff $refe $resu || success=false
+done
+if $success; then
    echo SUCCESS
    exit 0
 fi
