@@ -221,7 +221,7 @@
 *  ASSUME_TAIL_CALL_OPT       : 1 : Allows naming ASCII control codes
 *  OPTIMIZE_NO_CALLCC         : 1 : Assumes that call/cc is rare
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
-*  STACKED_GC                 : 1 : GC use the program stack to mark recurssively
+*  STACKED_GC                 : 1 : GC use the program stack to mark recursively
 *
 * ASSUME_TAIL_CALL_OPT avoids returning to the main loop
 * of evaluation cycle if possible.
