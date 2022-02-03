@@ -1914,6 +1914,7 @@ static unsigned utf8_to_char(const uint8_t *utf8, wint_t *car)
       return 1;
    }
    if (x < 192) { /* 10xxxxxx */
+      *car = 0;
       return 0;
    }
    if (x < 224) { /* 110xxxxx 10xxxxxx */
@@ -1951,6 +1952,7 @@ static unsigned utf8_to_char(const uint8_t *utf8, wint_t *car)
            | ((wint_t)(utf8[5] & 63));
       return 6;
    }
+   *car = 0;
    return 0;
 }
 /*
