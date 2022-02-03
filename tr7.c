@@ -11813,21 +11813,21 @@ static int op_is_port(tr7_engine_t tsc)
 static int op_close_port(tr7_engine_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_input|port_output);
-   return s_return_void(tsc);
+   return s_return(tsc);
 }
 
 /* implementation of 'close-input-port' */
 static int op_close_input_port(tr7_engine_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_input);
-   return s_return_void(tsc);
+   return s_return(tsc);
 }
 
 /* implementation of 'close-output-port' */
 static int op_close_output_port(tr7_engine_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_output);
-   return s_return_void(tsc);
+   return s_return(tsc);
 }
 
 /* implementation of 'open-input-string' */
