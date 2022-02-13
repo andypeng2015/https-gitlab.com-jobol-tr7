@@ -60,6 +60,7 @@
 *  USE_SCHEME_REPL            : 1 : Implement (scheme repl)
 *  USE_SCHEME_TIME            : 1 : Implement (scheme time)
 *  USE_SCHEME_WRITE           : 1 : Implement (scheme write)
+*  USE_SCHEME_R5RS            : 1 : Implement (scheme r5rs)
 *  USE_SRFI_136               : 1 : Implement (srfi 136)
 */
 #ifndef USE_SCHEME_CASE_LAMBDA
@@ -103,6 +104,9 @@
 #endif
 #ifndef USE_SCHEME_WRITE
 #define USE_SCHEME_WRITE 1
+#endif
+#ifndef USE_SCHEME_R5RS
+#define USE_SCHEME_R5RS 1
 #endif
 #ifndef USE_SRFI_136
 #define USE_SRFI_136 1
@@ -295,6 +299,8 @@
 *
 * Definition of operation_code, the operation codes OP_... enumeration
 */
+#define _BEGIN_LIBRARY_(ID,NAME1,NAME2)
+#define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)
 #define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  OP_##CODE,
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  OP_##CODE,
@@ -306,6 +312,8 @@ enum operation_code {
 /*
 * Definition of symbol_code, the symbol codes SYC_... enumeration
 */
+#define _BEGIN_LIBRARY_(ID,NAME1,NAME2)
+#define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)                   SYC_##CODE,
 #define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  SYC_##CODE,
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  SYC_##CODE,
@@ -407,7 +415,7 @@ struct tr7_engine {
    tr7_t envir;              /* stack register for current environment */
    tr7_t oper;               /* temporary operation when returning EXEC */
    tr7_t dump;               /* stack register for next evaluation */
-   int curop;                /* the operation */
+   unsigned curop;           /* the current operation */
    tr7_t value;              /* returned value */
    tr7_t values;             /* returned values */
 #if OPTIMIZE_NO_CALLCC
@@ -493,6 +501,8 @@ struct tr7_engine {
 
 #define PRDFSYM(symbol)  STRINGBUF(TR7_HEAD_KIND_SYMBOL, symbol)
 
+#define _BEGIN_LIBRARY_(ID,NAME1,NAME2)
+#define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)                   PRDFSYM(NAME),
 #define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
@@ -7592,8 +7602,10 @@ static int file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
    return do_raise(tsc, e, 0);
 }
 
-/* ========== Evaluation Cycle: basics ========== */
-
+/*************************************************************************
+* SECTION SCHEME_BASE
+* -------------------
+*/
 static int do_begin(tr7_engine_t tsc, tr7_t exprs)
 {
    tr7_t next = TR7_CDR(exprs);
@@ -8047,7 +8059,10 @@ static int op_lambda_next(tr7_engine_t tsc)
    return do_lambda(tsc, tsc->value, tsc->envir);
 }
 
-/*================= (scheme case-lambda) ====================*/
+/*************************************************************************
+* SECTION SCHEME_CASE_LAMBDA
+* --------------------------
+*/
 #if USE_SCHEME_CASE_LAMBDA
 /* operate 'case-lambda' */
 static int do_case_lambda(tr7_engine_t tsc, tr7_t expr, tr7_t env)
@@ -8315,7 +8330,7 @@ static int op_unless_next(tr7_engine_t tsc)
    return TR7_IS_FALSE(tsc->value) ? s_begin(tsc, tsc->args) : s_return(tsc);
 }
 
-/* ========== binding operations ========== */
+/* ========== binding ========== */
 
 static int do_let(tr7_engine_t tsc, enum operation_code op, tr7_t todo, tr7_t done)
 {
@@ -8507,7 +8522,7 @@ static int op_let1starval(tr7_engine_t tsc)
    return do_let1star(tsc, OP_LET1STARVAL, TR7_CDR(expr));
 }
 
-/* ========== parameter operations ========== */
+/* ========== parameter ========== */
 
 /* implement 'make-parameter' */
 static int op_mkparam(tr7_engine_t tsc)
@@ -8673,7 +8688,7 @@ static int op_do(tr7_engine_t tsc)
    return TR7_IS_NIL(t) ? Cycle_Error : s_eval(tsc, t);
 }
 
-/* ========== exception operations ========== */
+/* ========== exception ========== */
 
 /* implement 'guard' */
 static int op_guard(tr7_engine_t tsc)
@@ -8822,7 +8837,10 @@ static int op_dynamic_wind(tr7_engine_t tsc)
    return s_exec_0(tsc, cars[0]);
 }
 
-/*================= (scheme lazy) ====================*/
+/*************************************************************************
+* SECTION SCHEME_LAZY
+* -------------------
+*/
 #if USE_SCHEME_LAZY
 /* implement 'delay' */
 static int op_delay(tr7_engine_t tsc)
@@ -9150,7 +9168,7 @@ static int op_make_record(tr7_engine_t tsc)
 }
 #endif
 
-/* ========== equivalence operations ========== */
+/* ========== equivalence ========== */
 
 /* implement 'eq?' */
 static int op_eq(tr7_engine_t tsc)
@@ -9170,7 +9188,7 @@ static int op_equal(tr7_engine_t tsc)
    return s_return_boolean(tsc, tr7_equal(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
 
-/* ========== number operations ========== */
+/* ========== number ========== */
 
 /* implement 'number?' */
 static int op_is_number(tr7_engine_t tsc)
@@ -9647,6 +9665,10 @@ static int op_round(tr7_engine_t tsc)
 }
 #endif
 
+/*************************************************************************
+* SECTION SCHEME_INEXACT
+* ----------------------
+*/
 #if USE_SCHEME_INEXACT
 /* implement 'finite?' */
 static int op_is_finite(tr7_engine_t tsc)
@@ -10128,7 +10150,10 @@ static int op_assoc_then(tr7_engine_t tsc)
    return assoc_test(tsc);
 }
 
-/*================= (scheme cxr) ====================*/
+/*************************************************************************
+* SECTION SCHEME_CXR
+* ------------------
+*/
 #if USE_SCHEME_CXR
 
 static int op_caaar(tr7_engine_t tsc)
@@ -10251,7 +10276,7 @@ static int op_cddddr(tr7_engine_t tsc)
    return do_cxr(tsc, tr7_cddddr_or_void);
 }
 #endif
-/* ========== symbol operations ========== */
+/* ========== symbol ========== */
 
 /* implement 'symbol?' */
 static int op_is_symbol(tr7_engine_t tsc)
@@ -10292,7 +10317,7 @@ static int op_sym2str(tr7_engine_t tsc)
    return s_return_single(tsc, x);
 }
 
-/* ========== char operations ========== */
+/* ========== char ========== */
 
 /* implement 'char?' */
 static int op_is_char(tr7_engine_t tsc)
@@ -10366,7 +10391,7 @@ static int op_int2char(tr7_engine_t tsc)
 * SECTION OP_STRING
 * -----------------
 */
-/* ========== string operations ========== */
+/* ========== string ========== */
 
 /* implement 'string?' */
 static int op_is_string(tr7_engine_t tsc)
@@ -10757,10 +10782,9 @@ static int op_string_fill(tr7_engine_t tsc)
 }
 
 /*************************************************************************
-* SECTION OP_SCHEME_CHAR
+* SECTION SCHEME_CHAR
 * ----------------------
 */
-/*================= (scheme char) ====================*/
 #if USE_SCHEME_CHAR
 static int do_char_cmp_ci(tr7_engine_t tsc, int cmpmsk)
 {
@@ -11757,7 +11781,7 @@ static int do_call_with_port(tr7_engine_t tsc, tr7_t port, tr7_t proc)
    return s_exec(tsc, proc, args);
 }
 
-/* helper for open file operations */
+/* helper for opening file */
 static tr7_t do_open_file_arg(tr7_engine_t tsc, int prop)
 {
    return port_from_filename(tsc, (char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args)), prop);
@@ -11870,7 +11894,7 @@ static int op_get_output_bytevector(tr7_engine_t tsc)
    return s_return_single(tsc, port_get_bytevector(tsc, TR7_CAR(tsc->args)));
 }
 
-/* helper for open file operations */
+/* helper for opening file */
 static int do_open_file(tr7_engine_t tsc, int prop)
 {
    tr7_t p = do_open_file_arg(tsc, prop);
@@ -12053,6 +12077,10 @@ static int op_read_bytevector_to(tr7_engine_t tsc)
    return s_return_single(tsc, TR7_FROM_INT(nread));
 }
 
+/*************************************************************************
+* SECTION SCHEME_WRITE
+* --------------------
+*/
 #if USE_SCHEME_WRITE
 static int do_write(tr7_engine_t tsc, int pflags)
 {
@@ -12156,15 +12184,12 @@ static int op_flush_output_port(tr7_engine_t tsc)
 }
 /*
 **************************************************************************
-* SECTION PROCESS_CONTEXT
-* -----------------------
+* SECTION SCHEME_PROCESS_CONTEXT
+* ------------------------------
 *
 *
 */
-#if !USE_SCHEME_PROCESS_CONTEXT
-void tr7_set_argv(char **argv) {}
-tr7_t tr7_command_line(tr7_engine_t tsc) { return TR7_NIL; }
-#else
+#if USE_SCHEME_PROCESS_CONTEXT
 extern char **environ;
 static char **memo_argv = NULL;
 
@@ -12259,11 +12284,14 @@ static int op_get_env_vars(tr7_engine_t tsc)
    }
    return s_return_single(tsc, res);
 }
+#else
+void tr7_set_argv(char **argv) {}
+tr7_t tr7_command_line(tr7_engine_t tsc) { return TR7_NIL; }
 #endif
 /*
 **************************************************************************
-* SECTION TIME
-* ------------
+* SECTION SCHEME_TIME
+* -------------------
 *
 *
 */
@@ -12292,6 +12320,10 @@ static int op_jiffies_per_second(tr7_engine_t tsc)
 }
 #endif
 
+/*************************************************************************
+* SECTION SCHEME_LOAD
+* -------------------
+*/
 #if USE_SCHEME_LOAD
 /* implement 'load' */
 static int op_load(tr7_engine_t tsc)
@@ -12949,6 +12981,10 @@ static int op_define_library(tr7_engine_t tsc)
    s_save(tsc, OP_DEFLIB_EXPORT, libexp);
    return do_define_library_inner(tsc, libexp, TR7_CDR(x));
 }
+/*************************************************************************
+* SECTION SCHEME_EVAL
+* -------------------
+*/
 
 #if USE_SCHEME_EVAL
 /* implement 'eval' */
@@ -12968,6 +13004,10 @@ static int op_environment(tr7_engine_t tsc)
 }
 #endif
 
+/*************************************************************************
+* SECTION SCHEME_REPL
+* -------------------
+*/
 #if USE_SCHEME_REPL
 /* implement 'interaction-environment' */
 static int op_interaction_environment(tr7_engine_t tsc)
@@ -13637,36 +13677,69 @@ typedef struct {
    unsigned hassymbol:1;
    unsigned symbolidx:9;
    char *arg_tests_encoding;
-} op_code_info;
+} opdesc_t;
+
+typedef struct {
+   const char *name1, *name2;
+   const opdesc_t *head;
+   unsigned count;
+} libdef_t;
 
 #define INF_ARG 0x1fff
 
+static const struct {
+
+#define _BEGIN_LIBRARY_(ID,NAME1,NAME2) struct {
+#define _END_LIBRARY_(ID)  } lib_##ID;
 #define _SYMBOL_(NAME,CODE)
-
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  \
-   {FUNC,0,1,1,MIN,MAX,1,SYC_##CODE,TYP},
-
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  \
-   {FUNC,1,1,0,MIN,MAX,1,SYC_##CODE,TYP},
-
-#if SHOW_OPCODES
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  \
-   {FUNC,0,0,0,MIN,MAX,1,SYC_##CODE,TYP},
-#else
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  \
-   {FUNC,0,0,0,MIN,MAX,0,0,TYP},
-#endif
-
-
-static op_code_info dispatch_table[] = {
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  const opdesc_t _##CODE##_;
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  const opdesc_t _##CODE##_;
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  const opdesc_t _##CODE##_;
 #include __FILE__
+
+} operations = {
+
+#define _BEGIN_LIBRARY_(ID,NAME1,NAME2) {
+#define _END_LIBRARY_(ID)  },
+#define _SYMBOL_(NAME,CODE)
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  {FUNC,0,1,1,MIN,MAX,1,SYC_##CODE,TYP},
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {FUNC,1,1,0,MIN,MAX,1,SYC_##CODE,TYP},
+#if SHOW_OPCODES
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {FUNC,0,0,0,MIN,MAX,1,SYC_##CODE,TYP},
+#else
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {FUNC,0,0,0,MIN,MAX,0,0,TYP},
+#endif
+#include __FILE__
+
 };
 
-#undef OPNAME
+static const libdef_t stdlibs[] = {
+
+#define _BEGIN_LIBRARY_(ID,NAME1,NAME2) { NAME1, NAME2, (const opdesc_t *)&operations.lib_##ID, (unsigned)(sizeof operations.lib_##ID / sizeof(opdesc_t)) },
+#define _END_LIBRARY_(ID)
+#define _SYMBOL_(NAME,CODE)
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#include __FILE__
+
+};
+
+/***********************************/
+
+static const opdesc_t *opdesc_of_index(unsigned index)
+{
+   return ((opdesc_t*)&operations) + index;
+}
+
+static unsigned index_of_opdesc(const opdesc_t *op)
+{
+   return (unsigned)(op - ((opdesc_t*)&operations));
+}
 
 static const char *get_opname(tr7_uint_t index, const char *defname)
 {
-   op_code_info *ifo = &dispatch_table[index];
+   const opdesc_t *ifo = opdesc_of_index((unsigned)index);
    return ifo->hassymbol ? (const char*)predefined_symbols[ifo->symbolidx].content : defname;
 }
 
@@ -13685,7 +13758,7 @@ static const char *syntaxname(tr7_t x)
    return opname(TR7_TO_SYNTAX(x));
 }
 
-static void add_oper(tr7_engine_t tsc, int symbolidx, int opnum, int issyntax)
+static void add_oper(tr7_engine_t tsc, unsigned symbolidx, unsigned opnum, int issyntax)
 {
    tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
    tr7_t sb = SYMBOL_AT(symbolidx);
@@ -13695,13 +13768,15 @@ static void add_oper(tr7_engine_t tsc, int symbolidx, int opnum, int issyntax)
 /* record the predefined operators */
 static void init_opers(tr7_engine_t tsc)
 {
-   op_code_info *cur = dispatch_table;
-   op_code_info *end = &dispatch_table[sizeof(dispatch_table) / sizeof(dispatch_table[0])];
-   int i;
-
-   for (i = 0 ; cur != end ; i++, cur++)
-      if (cur->named)
-         add_oper(tsc, cur->symbolidx, i, cur->syntax);
+   unsigned ilib = 0, nlib = (unsigned)(sizeof stdlibs / sizeof *stdlibs);
+   for ( ; ilib < nlib ; ilib++) {
+      const opdesc_t *cur = stdlibs[ilib].head;
+      const opdesc_t *end = &cur[stdlibs[ilib].count];
+      unsigned opidx = index_of_opdesc(cur);
+      for ( ; cur != end ; opidx++, cur++)
+         if (cur->named)
+            add_oper(tsc, cur->symbolidx, opidx, cur->syntax);
+   }
    add_oper(tsc, SYMBOL_IDX(CALL_CC), OP_CALLCC, 0);
    add_oper(tsc, SYMBOL_IDX(LAMBDA_CHAR), OP_LAMBDA, 1);
 }
@@ -13715,7 +13790,7 @@ static void Eval_Cycle(tr7_engine_t tsc, enum operation_code op)
 
    tsc->curop = op;
    for (;;) {
-      op_code_info *pcd = dispatch_table + tsc->curop;
+      const opdesc_t *pcd = opdesc_of_index((unsigned)tsc->curop);
 #if USE_TRACING
       if (tsc->tracing) {
          char msg[STRBUFFSIZE];
@@ -14037,7 +14112,7 @@ void save_from_C_call(tr7_engine_t tsc)
    tsc->c_nest = v;
    tsc->recent_count = 0;
    /* Truncate the dump stack so TS will return here when done, not
-      directly resume pre-C-call operations. */
+      directly resume pre-C-call. */
    tsc->dump = TR7_NIL;
 }
 
@@ -14109,6 +14184,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("current-input-port", CURR_INPORT)
    _SYMBOL_("current-output-port", CURR_OUTPORT)
    _SYMBOL_("current-error-port", CURR_ERRPORT)
+   _SYMBOL_("scheme", SCHEME)
    _SYMBOL_("only", ONLY)
    _SYMBOL_("except", EXCEPT)
    _SYMBOL_("prefix", PREFIX)
@@ -14127,10 +14203,14 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 
 /*
 **************************************************************************
-*
-* Definition of operations
+* SECTION OPERATIONS
+* ------------------
 */
-/*================= primitive (4.1) ====================*/
+
+/*================= (scheme base) ====================*/
+_BEGIN_LIBRARY_(base, "scheme", "base")
+
+   /*------- primitive (4.1) ----------*/
    ___OPER_(op_ieval, NULL, 0, 0, NULL, IEVAL)
    ___OPER_(op_e0args, NULL, 0, 0, NULL, E0ARGS)
 #if OPTIMIZE_NO_CALLCC
@@ -14154,7 +14234,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _PROC___(op_include, "include", 1, INF_ARG, TR7ARG_STRING, INCLUDE)
    _PROC___(op_include_ci, "include-ci", 1, INF_ARG, TR7ARG_STRING, INCLUDE_CI)
 
-/*================= derived (4.2) ====================*/
+   /*------- derived (4.2) ----------*/
 
    _SYNTAX_(op_cond, "cond", 0, 0, NULL, COND)
    ___OPER_(op_cond_next, NULL, 0, 0, NULL, COND_NEXT)
@@ -14215,24 +14295,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    ___OPER_(op_qq_cons, NULL, 0, 0, NULL, QQ_CONS)
    ___OPER_(op_qq_consif, NULL, 0, 0, NULL, QQ_CONSIF)
 
-/*================= (scheme case-lambda) ====================*/
-#if USE_SCHEME_CASE_LAMBDA
-   _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, NULL, CASE_LAMBDA)
-   ___OPER_(op_case_lambda_next, NULL, 0, 0, NULL, CASE_LAMBDA_NEXT)
-#endif
-
-/*================= (scheme lazy) ====================*/
-#if USE_SCHEME_LAZY
-   _SYNTAX_(op_delay, "delay", 0, 0, NULL, DELAY)
-   _PROC___(op_is_promise, "promise?", 1, 1, TR7ARG_ANY, PROMISEP)
-   _PROC___(op_force, "force", 1, 1, TR7ARG_ANY, FORCE)
-   _SYNTAX_(op_delay_force, "delay-force", 1, 1, TR7ARG_ANY, DELAYFORCE)
-   ___OPER_(op_save_forced, NULL, 0, 0, NULL, SAVE_FORCED)
-   ___OPER_(op_force_delayed, NULL, 0, 0, NULL, FORCE_DELAYED)
-   _PROC___(op_make_promise, "make-promise", 1, 1, TR7ARG_ANY, MKPROMISE)
-#endif
-
-/*================= macro (4.3) ====================*/
+   /*------- macro (4.3) ----------*/
    _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, NULL, LET0SYN)
    _SYNTAX_(op_let_syntax, "letrec-syntax", 0, 0, NULL, LET0SYNREC)
 
@@ -14262,30 +14325,19 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    ___OPER_(op_define_library_cond, NULL, 0, 0, NULL, DEFLIB_COND)
    ___OPER_(op_define_library_include, NULL, 0, 0, NULL, IMPORT_LIBDECL)
 
-/*================= record ====================*/
+   /*------- record ----------*/
    _SYNTAX_(op_define_record_type, "define-record-type", 0, 0, NULL, TYPDEF)
    ___OPER_(op_is_type, NULL, 0, 0, NULL, TYPP)
    ___OPER_(op_type_constructor, NULL, 0, 0, NULL, TYPCON)
    ___OPER_(op_type_accessor, NULL, 0, 0, NULL, TYPACC)
    ___OPER_(op_type_modifier, NULL, 0, 0, NULL, TYPMOD)
-#if USE_SRFI_136
-   _PROC___(op_is_record, "record?", 1, 1, TR7ARG_ANY, RECORDP)
-   _PROC___(op_is_record_desc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECDESCP)
-   _PROC___(op_record_desc, "record-type-descriptor", 1, 1, TR7ARG_RECORD, RECDESC)
-   _PROC___(op_record_desc_pred, "record-type-predicate", 1, 1, TR7ARG_RECORD_DESC, RECDESCPRED)
-   _PROC___(op_record_desc_name, "record-type-name", 1, 1, TR7ARG_RECORD_DESC, RECDESCNAME)
-   _PROC___(op_record_desc_parent, "record-type-parent", 1, 1, TR7ARG_RECORD_DESC, RECDESCPARENT)
-   _PROC___(op_record_desc_fields, "record-type-fields", 1, 1, TR7ARG_RECORD_DESC, RECDESCFIELDS)
-   _PROC___(op_make_record_desc, "make-record-type-descriptor", 2, 3, TR7ARG_SYMBOL TR7ARG_LIST TR7ARG_ANY, MKRECDESC)
-   _PROC___(op_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MKRECORD)
-#endif
 
-/*================= equivalence ====================*/
+   /*------- equivalence ----------*/
    _PROC___(op_eq, "eq?", 2, 2, TR7ARG_ANY, EQ)
    _PROC___(op_eqv, "eqv?", 2, 2, TR7ARG_ANY, EQV)
    _PROC___(op_equal, "equal?", 2, 2, TR7ARG_ANY, EQUAL)
 
-/*================= number ====================*/
+   /*------- number ----------*/
    _PROC___(op_is_number, "number?", 1, 1, TR7ARG_ANY, NUMBERP)
    _PROC___(op_is_complex, "complex?", 1, 1, TR7ARG_ANY, COMPLEXP)
    _PROC___(op_is_real, "real?", 1, 1, TR7ARG_ANY, REALP)
@@ -14354,41 +14406,12 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _PROC___(op_inexact, "inexact", 1, 1, TR7ARG_NUMBER, EX2INEX)
 #endif
 
-   /* inexact library */
-#if USE_SCHEME_INEXACT
-   _PROC___(op_is_finite, "finite?", 1, 1, TR7ARG_NUMBER, FINITEP)
-   _PROC___(op_is_infinite, "infinite?", 1, 1, TR7ARG_NUMBER, INFINITEP)
-   _PROC___(op_is_nan, "nan?", 1, 1, TR7ARG_NUMBER, NANP)
-
-#if USE_MATH
-   _PROC___(op_exp, "exp", 1, 1, TR7ARG_NUMBER, EXP)
-   _PROC___(op_log, "log", 1, 1, TR7ARG_NUMBER, LOG) /* 1, 2!! */
-   _PROC___(op_sin, "sin", 1, 1, TR7ARG_NUMBER, SIN)
-   _PROC___(op_cos, "cos", 1, 1, TR7ARG_NUMBER, COS)
-   _PROC___(op_tan, "tan", 1, 1, TR7ARG_NUMBER, TAN)
-   _PROC___(op_asin, "asin", 1, 1, TR7ARG_NUMBER, ASIN)
-   _PROC___(op_acos, "acos", 1, 1, TR7ARG_NUMBER, ACOS)
-   _PROC___(op_atan, "atan", 1, 2, TR7ARG_NUMBER, ATAN)
-   _PROC___(op_sqrt, "sqrt", 1, 1, TR7ARG_NUMBER, SQRT)
-#endif
-#endif
-
-   /* complex library */
-#if USE_SCHEME_COMPLEX
-/*   _PROC___(op_make_rectangular, "make-rectangular", 2, 2, TR7ARG_NUMBER, CPLX_MKREC) */
-/*   _PROC___(op_make_polar, "make-polar", 2, 2, TR7ARG_NUMBER, CPLX_MKPOL) */
-/*   _PROC___(op_real_part, "real-part", 1, 1, TR7ARG_NUMBER, CPLX_REAL) */
-/*   _PROC___(op_imag_part, "imag-part", 1, 1, TR7ARG_NUMBER, CPLX_IMAG) */
-/*   _PROC___(op_magnitude, "magnitude", 1, 1, TR7ARG_NUMBER, CPLX_MAGN) */
-/*   _PROC___(op_angle, "angle", 1, 1, TR7ARG_NUMBER, CPLX_ANGLE) */
-#endif
-
-/*================= boolean ====================*/
+   /*------- boolean ----------*/
    _PROC___(op_is_boolean, "boolean?", 1, 1, NULL, BOOLP)
    _PROC___(op_not, "not", 1, 1, NULL, NOT)
    _PROC___(op_boolean_eq, "boolean=?", 1, INF_ARG, NULL, BOOLEQP)
 
-/*================= pair and list ====================*/
+   /*------- pair and list ----------*/
    _PROC___(op_is_pair, "pair?", 1, 1, TR7ARG_ANY, PAIRP)
    _PROC___(op_cons, "cons", 2, 2, NULL, CONS)
    _PROC___(op_car, "car", 1, 1, TR7ARG_PAIR, CAR)
@@ -14419,40 +14442,13 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    ___OPER_(op_assoc_then, NULL, 0, 0, NULL, ASSOC_THEN)
    _PROC___(op_list_copy, "list-copy", 1, 1, TR7ARG_ANY, LISTCOPY)
 
-/*================= (scheme cxr) ====================*/
-#if USE_SCHEME_CXR
-   _PROC___(op_caaar, "caaar", 1, 1, TR7ARG_PAIR, CAAAR)
-   _PROC___(op_caadr, "caadr", 1, 1, TR7ARG_PAIR, CAADR)
-   _PROC___(op_cadar, "cadar", 1, 1, TR7ARG_PAIR, CADAR)
-   _PROC___(op_caddr, "caddr", 1, 1, TR7ARG_PAIR, CADDR)
-   _PROC___(op_cdaar, "cdaar", 1, 1, TR7ARG_PAIR, CDAAR)
-   _PROC___(op_cdadr, "cdadr", 1, 1, TR7ARG_PAIR, CDADR)
-   _PROC___(op_cddar, "cddar", 1, 1, TR7ARG_PAIR, CDDAR)
-   _PROC___(op_cdddr, "cdddr", 1, 1, TR7ARG_PAIR, CDDDR)
-   _PROC___(op_caaaar, "caaaar", 1, 1, TR7ARG_PAIR, CAAAAR)
-   _PROC___(op_caaadr, "caaadr", 1, 1, TR7ARG_PAIR, CAAADR)
-   _PROC___(op_caadar, "caadar", 1, 1, TR7ARG_PAIR, CAADAR)
-   _PROC___(op_caaddr, "caaddr", 1, 1, TR7ARG_PAIR, CAADDR)
-   _PROC___(op_cadaar, "cadaar", 1, 1, TR7ARG_PAIR, CADAAR)
-   _PROC___(op_cadadr, "cadadr", 1, 1, TR7ARG_PAIR, CADADR)
-   _PROC___(op_caddar, "caddar", 1, 1, TR7ARG_PAIR, CADDAR)
-   _PROC___(op_cadddr, "cadddr", 1, 1, TR7ARG_PAIR, CADDDR)
-   _PROC___(op_cdaaar, "cdaaar", 1, 1, TR7ARG_PAIR, CDAAAR)
-   _PROC___(op_cdaadr, "cdaadr", 1, 1, TR7ARG_PAIR, CDAADR)
-   _PROC___(op_cdadar, "cdadar", 1, 1, TR7ARG_PAIR, CDADAR)
-   _PROC___(op_cdaddr, "cdaddr", 1, 1, TR7ARG_PAIR, CDADDR)
-   _PROC___(op_cddaar, "cddaar", 1, 1, TR7ARG_PAIR, CDDAAR)
-   _PROC___(op_cddadr, "cddadr", 1, 1, TR7ARG_PAIR, CDDADR)
-   _PROC___(op_cdddar, "cdddar", 1, 1, TR7ARG_PAIR, CDDDAR)
-   _PROC___(op_cddddr, "cddddr", 1, 1, TR7ARG_PAIR, CDDDDR)
-#endif
-/*================= symbol ====================*/
+   /*------- symbol ----------*/
    _PROC___(op_is_symbol, "symbol?", 1, 1, TR7ARG_ANY, SYMBOLP)
    _PROC___(op_is_symbol_eq, "symbol=?", 1, INF_ARG, TR7ARG_ANY, SYMBOLEQP)
    _PROC___(op_sym2str, "symbol->string", 1, 1, TR7ARG_SYMBOL, SYM2STR)
    _PROC___(op_str2sym, "string->symbol", 1, 1, TR7ARG_STRING, STR2SYM)
 
-/*================= char ====================*/
+   /*------- char ----------*/
    _PROC___(op_is_char, "char?", 1, 1, TR7ARG_ANY, CHARP)
    _PROC___(op_char_eq, "char=?", 2, INF_ARG, TR7ARG_CHAR, CHAREQP)
    _PROC___(op_char_lt, "char<?", 2, INF_ARG, TR7ARG_CHAR, CHARLTP)
@@ -14462,7 +14458,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _PROC___(op_char2int, "char->integer", 1, 1, TR7ARG_CHAR, CHAR2INT)
    _PROC___(op_int2char, "integer->char", 1, 1, TR7ARG_NATURAL, INT2CHAR)
 
-/*================= string ====================*/
+   /*------- string ----------*/
    _PROC___(op_is_string, "string?", 1, 1, TR7ARG_ANY, STRINGP)
    _PROC___(op_make_string, "make-string", 1, 2, TR7ARG_NATURAL TR7ARG_CHAR, MKSTRING)
    _PROC___(op_string, "string", 0, INF_ARG, TR7ARG_CHAR, STRING)
@@ -14482,9 +14478,130 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _PROC___(op_string_copy_to, "string-copy!", 3, 5, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_STRING TR7ARG_NATURAL, STRCPYSET)
    _PROC___(op_string_fill, "string-fill!", 2, 4, TR7ARG_STRING TR7ARG_CHAR TR7ARG_NATURAL, STRFILL)
 
-   /* char library */
+   /*------- vector ----------*/
+   _PROC___(op_is_vector, "vector?", 1, 1, TR7ARG_ANY, VECTORP)
+   _PROC___(op_make_vector, "make-vector", 1, 2, TR7ARG_NATURAL TR7ARG_ANY, MKVECTOR)
+   _PROC___(op_vector, "vector", 0, INF_ARG, NULL, VECTOR)
+   _PROC___(op_vector_length, "vector-length", 1, 1, TR7ARG_VECTOR, VECLEN)
+   _PROC___(op_vector_ref, "vector-ref", 2, 2, TR7ARG_VECTOR TR7ARG_NATURAL, VECREF)
+   _PROC___(op_vector_set, "vector-set!", 3, 3, TR7ARG_VECTOR TR7ARG_NATURAL TR7ARG_ANY, VECSET)
+   _PROC___(op_vector_to_list, "vector->list", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VEC2LST)
+   _PROC___(op_list_to_vector, "list->vector", 1, 1, TR7ARG_LIST, LST2VEC)
+   _PROC___(op_vector_to_string, "vector->string", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VEC2STR)
+   _PROC___(op_string_to_vector, "string->vector", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STR2VEC)
+   _PROC___(op_vector_copy, "vector-copy", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VECCPY)
+   _PROC___(op_vector_copy_to, "vector-copy!", 3, 5, TR7ARG_VECTOR TR7ARG_NATURAL TR7ARG_VECTOR TR7ARG_NATURAL, VECCPYSET)
+   _PROC___(op_vector_append, "vector-append", 1, INF_ARG, TR7ARG_VECTOR, VECAPPEND)
+   _PROC___(op_vector_fill, "vector-fill!", 2, 4, TR7ARG_VECTOR TR7ARG_ANY TR7ARG_NATURAL, VECFILL)
+
+   /*------- bytevector ----------*/
+   _PROC___(op_is_bytevector, "bytevector?", 1, 1, TR7ARG_ANY, BYTEVECP)
+   _PROC___(op_bytevector, "bytevector", 0, INF_ARG, NULL, BYTEVECTOR)
+   _PROC___(op_make_bytevector, "make-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_BYTE, MKBYTEVEC)
+   _PROC___(op_bytevector_length, "bytevector-length", 1, 1, TR7ARG_BYTEVEC, BYTEVECLEN)
+   _PROC___(op_bytevector_u8_ref, "bytevector-u8-ref", 2, 2, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECREF)
+   _PROC___(op_bytevector_u8_set, "bytevector-u8-set!", 3, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTE, BYTEVECSET)
+   _PROC___(op_bytevector_copy, "bytevector-copy", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPY)
+   _PROC___(op_bytevector_copy_to, "bytevector-copy!", 3, 5, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPYSET)
+   _PROC___(op_bytevector_append, "bytevector-append", 1, INF_ARG, TR7ARG_BYTEVEC, BYTEVECAPPEND)
+   _PROC___(op_bytevector_fill, "bytevector-fill!", 2, 4, TR7ARG_BYTEVEC TR7ARG_BYTE TR7ARG_NATURAL, BYTEVECFILL)
+   _PROC___(op_utf8_to_string, "utf8->string", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECSTRING)
+   _PROC___(op_string_to_utf8, "string->utf8", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRINGBYTEVEC)
+
+   /*------- control ----------*/
+   _PROC___(op_procedure_p, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
+   _PROC___(op_apply, "apply", 1, INF_ARG, NULL, APPLY)
+   _PROC___(op_map, "map", 1, INF_ARG, TR7ARG_PROC TR7ARG_LIST, MAP)
+   ___OPER_(op_map_then, NULL, 0, 0, NULL, MAP_THEN)
+   _PROC___(op_strmap, "string-map", 1, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRMAP)
+   ___OPER_(op_strmap_then, NULL, 0, 0, NULL, STRMAP_THEN)
+   _PROC___(op_vecmap, "vector-map", 1, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECMAP)
+   ___OPER_(op_vecmap_then, NULL, 0, 0, NULL, VECMAP_THEN)
+   _PROC___(op_foreach, "for-each", 1, INF_ARG, TR7ARG_PROC TR7ARG_LIST, FOREACH)
+   ___OPER_(op_foreach_then, NULL, 0, 0, NULL, FOREACH_THEN)
+   _PROC___(op_strforeach, "string-for-each", 1, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRFOREACH)
+   ___OPER_(op_strforeach_then, NULL, 0, 0, NULL, STRFOREACH_THEN)
+   _PROC___(op_vecforeach, "vector-for-each", 1, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECFOREACH)
+   ___OPER_(op_vecforeach_then, NULL, 0, 0, NULL, VECFOREACH_THEN)
+   _PROC___(op_callcc, "call-with-current-continuation", 1, 1, NULL, CALLCC)
+   _PROC___(op_values, "values", 0, INF_ARG, TR7ARG_ANY, VALUES)
+   _PROC___(op_callvals, "call-with-values", 2, 2, TR7ARG_ANY, CALLVALS)
+   ___OPER_(op_callvals_then, NULL, 0, 0, NULL, CALLVALS_THEN)
+   _PROC___(op_dynamic_wind, "dynamic-wind", 3, 3, TR7ARG_PROC, DYNWIND)
+
+   /*------- exception ----------*/
+   _PROC___(op_with_exception_handler, "with-exception-handler", 2, 2, TR7ARG_PROC, WITH_EXC_HNDL)
+   _PROC___(op_raise, "raise", 1, 1, NULL, RAISE)
+   _PROC___(op_raise_continuable, "raise-continuable", 1, 1, NULL, RAISECON)
+   ___OPER_(op_reraise, NULL, 0, 0, NULL, RERAISE)
+   _PROC___(op_error, "error", 1, INF_ARG, TR7ARG_STRING TR7ARG_ANY, ERROR)
+   _PROC___(op_is_error_object, "error-object?", 1, 1, NULL, ERROROBJP)
+   _PROC___(op_error_msg, "error-object-message", 1, 1, TR7ARG_ERROBJ, ERRORMSG)
+   _PROC___(op_error_irritants, "error-object-irritants", 1, 1, TR7ARG_ERROBJ, ERRORIRRIT)
+   _PROC___(op_is_read_error, "read-error?", 1, 1, NULL, READERRP)
+   _PROC___(op_is_file_error, "file-error?", 1, 1, NULL, FILEERRP)
+
+   /*------- port ----------*/
+   _PROC___(op_call_with_port, "call-with-port", 2, 2, TR7ARG_PORT TR7ARG_PROC, CALLWPORT)
+
+   _PROC___(op_is_input_port, "input-port?", 1, 1, TR7ARG_ANY, INPORTP)
+   _PROC___(op_is_output_port, "output-port?", 1, 1, TR7ARG_ANY, OUTPORTP)
+   _PROC___(op_is_textual_port, "textual-port?", 1, 1, TR7ARG_ANY, TXTPORTP)
+   _PROC___(op_is_binary_port, "binary-port?", 1, 1, TR7ARG_ANY, BINPORTP)
+   _PROC___(op_is_port, "port?", 1, 1, TR7ARG_ANY, PORTP)
+
+   _PROC___(op_is_input_port, "input-port-open?", 1, 1, TR7ARG_PORT, INPORTOPENP) /* ALIAS */
+   _PROC___(op_is_output_port, "output-port-open?", 1, 1, TR7ARG_PORT, OUTPORTOPENP) /* ALIAS */
+
+   _PROC___(op_close_port, "close-port", 1, 1, TR7ARG_PORT, CLOSE_PORT)
+   _PROC___(op_close_input_port, "close-input-port", 1, 1, TR7ARG_INPORT, CLOSE_INPORT)
+   _PROC___(op_close_output_port, "close-output-port", 1, 1, TR7ARG_OUTPORT, CLOSE_OUTPORT)
+
+   _PROC___(op_open_input_string, "open-input-string", 1, 1, TR7ARG_STRING, OPEN_INSTRING)
+   _PROC___(op_open_output_string, "open-output-string", 0, 0, NULL, OPEN_OUTSTRING)
+   _PROC___(op_get_output_string, "get-output-string", 1, 1, TR7ARG_OUTPORT, GET_OUTSTRING)
+
+   _PROC___(op_open_input_bytevector, "open-input-bytevector", 1, 1, TR7ARG_BYTEVEC, OPEN_INBYTEVEC)
+   _PROC___(op_open_output_bytevector, "open-output-bytevector", 0, 0, NULL, OPEN_OUTBYTEVEC)
+   _PROC___(op_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_OUTPORT, GET_OUTBYTEVEC)
+
+   /*------- input ----------*/
+   _PROC___(op_read_char, "read-char", 0, 1, TR7ARG_INPORT, READ_CHAR)
+   _PROC___(op_peek_char, "peek-char", 0, 1, TR7ARG_INPORT, PEEK_CHAR)
+   _PROC___(op_read_line, "read-line", 0, 1, TR7ARG_INPORT, READ_LINE)
+   _PROC___(op_is_eof_object, "eof-object?", 1, 1, NULL, EOFOBJP)
+   _PROC___(op_eof_object, "eof-object", 0, 0, NULL, EOFOBJ)
+   _PROC___(op_is_char_ready, "char-ready?", 0, 1, TR7ARG_INPORT, CHAR_READY)
+   _PROC___(op_read_string, "read-string", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_STRING)
+   _PROC___(op_read_u8, "read-u8", 0, 1, TR7ARG_INPORT, READ_BYTE)
+   _PROC___(op_peek_u8, "peek-u8", 0, 1, TR7ARG_INPORT, PEEK_BYTE)
+   _PROC___(op_is_u8_ready, "u8-ready?", 0, 1, TR7ARG_INPORT, BYTE_READY)
+   _PROC___(op_read_bytevector, "read-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_BYTEVEC)
+   _PROC___(op_read_bytevector_to, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_INPORT TR7ARG_NATURAL, READ_BYTEVEC_SET)
+
+   /*------- output ----------*/
+   _PROC___(op_write_char, "write-char", 1, 2, TR7ARG_CHAR TR7ARG_OUTPORT, WRITE_CHAR)
+   _PROC___(op_write_newline, "newline", 0, 1, TR7ARG_OUTPORT, NEWLINE)
+   _PROC___(op_write_string, "write-string", 1, 4, TR7ARG_STRING TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_STRING)
+   _PROC___(op_write_u8, "write-u8", 1, 2, TR7ARG_NATURAL TR7ARG_OUTPORT, WRITE_U8)
+   _PROC___(op_write_bytevector, "write-bytevector", 1, 4, TR7ARG_BYTEVEC TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_BYTEVEC)
+   _PROC___(op_flush_output_port, "flush-output-port", 0, 1, TR7ARG_OUTPORT, FLUSH_OUTPORT)
+
+   /*------- feature ----------*/
+   _PROC___(op_features, "features", 0, 0, NULL, FEATURES)
+_END_LIBRARY_(base)
+
+/*================= (scheme case-lambda) ====================*/
+#if USE_SCHEME_CASE_LAMBDA
+_BEGIN_LIBRARY_(case_lambda, "scheme", "case-lambda")
+   _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, NULL, CASE_LAMBDA)
+   ___OPER_(op_case_lambda_next, NULL, 0, 0, NULL, CASE_LAMBDA_NEXT)
+_END_LIBRARY_(case_lambda)
+#endif
+
 /*================= (scheme char) ====================*/
 #if USE_SCHEME_CHAR
+_BEGIN_LIBRARY_(char, "scheme", "char")
    /* char */
    _PROC___(op_char_eq_ci, "char-ci=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIEQP)
    _PROC___(op_char_lt_ci, "char-ci<?", 2, INF_ARG, TR7ARG_CHAR, CHARCILTP)
@@ -14509,148 +14626,62 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _PROC___(op_string_upcase, "string-upcase", 1, 1, TR7ARG_STRING, STRUP)
    _PROC___(op_string_downcase, "string-downcase", 1, 1, TR7ARG_STRING, STRDOWN)
    _PROC___(op_string_downcase, "string-foldcase", 1, 1, TR7ARG_STRING, STRFOLD)
+_END_LIBRARY_(char)
 #endif
 
-/*================= vector ====================*/
-   _PROC___(op_is_vector, "vector?", 1, 1, TR7ARG_ANY, VECTORP)
-   _PROC___(op_make_vector, "make-vector", 1, 2, TR7ARG_NATURAL TR7ARG_ANY, MKVECTOR)
-   _PROC___(op_vector, "vector", 0, INF_ARG, NULL, VECTOR)
-   _PROC___(op_vector_length, "vector-length", 1, 1, TR7ARG_VECTOR, VECLEN)
-   _PROC___(op_vector_ref, "vector-ref", 2, 2, TR7ARG_VECTOR TR7ARG_NATURAL, VECREF)
-   _PROC___(op_vector_set, "vector-set!", 3, 3, TR7ARG_VECTOR TR7ARG_NATURAL TR7ARG_ANY, VECSET)
-   _PROC___(op_vector_to_list, "vector->list", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VEC2LST)
-   _PROC___(op_list_to_vector, "list->vector", 1, 1, TR7ARG_LIST, LST2VEC)
-   _PROC___(op_vector_to_string, "vector->string", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VEC2STR)
-   _PROC___(op_string_to_vector, "string->vector", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STR2VEC)
-   _PROC___(op_vector_copy, "vector-copy", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VECCPY)
-   _PROC___(op_vector_copy_to, "vector-copy!", 3, 5, TR7ARG_VECTOR TR7ARG_NATURAL TR7ARG_VECTOR TR7ARG_NATURAL, VECCPYSET)
-   _PROC___(op_vector_append, "vector-append", 1, INF_ARG, TR7ARG_VECTOR, VECAPPEND)
-   _PROC___(op_vector_fill, "vector-fill!", 2, 4, TR7ARG_VECTOR TR7ARG_ANY TR7ARG_NATURAL, VECFILL)
+/*================= (scheme complex) ====================*/
+#if USE_SCHEME_COMPLEX
+_BEGIN_LIBRARY_(complex, "scheme", "complex")
+/*   _PROC___(op_make_rectangular, "make-rectangular", 2, 2, TR7ARG_NUMBER, CPLX_MKREC) */
+/*   _PROC___(op_make_polar, "make-polar", 2, 2, TR7ARG_NUMBER, CPLX_MKPOL) */
+/*   _PROC___(op_real_part, "real-part", 1, 1, TR7ARG_NUMBER, CPLX_REAL) */
+/*   _PROC___(op_imag_part, "imag-part", 1, 1, TR7ARG_NUMBER, CPLX_IMAG) */
+/*   _PROC___(op_magnitude, "magnitude", 1, 1, TR7ARG_NUMBER, CPLX_MAGN) */
+/*   _PROC___(op_angle, "angle", 1, 1, TR7ARG_NUMBER, CPLX_ANGLE) */
+_END_LIBRARY_(complex)
+#endif
 
-/*================= bytevector ====================*/
-   _PROC___(op_is_bytevector, "bytevector?", 1, 1, TR7ARG_ANY, BYTEVECP)
-   _PROC___(op_bytevector, "bytevector", 0, INF_ARG, NULL, BYTEVECTOR)
-   _PROC___(op_make_bytevector, "make-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_BYTE, MKBYTEVEC)
-   _PROC___(op_bytevector_length, "bytevector-length", 1, 1, TR7ARG_BYTEVEC, BYTEVECLEN)
-   _PROC___(op_bytevector_u8_ref, "bytevector-u8-ref", 2, 2, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECREF)
-   _PROC___(op_bytevector_u8_set, "bytevector-u8-set!", 3, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTE, BYTEVECSET)
-   _PROC___(op_bytevector_copy, "bytevector-copy", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPY)
-   _PROC___(op_bytevector_copy_to, "bytevector-copy!", 3, 5, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPYSET)
-   _PROC___(op_bytevector_append, "bytevector-append", 1, INF_ARG, TR7ARG_BYTEVEC, BYTEVECAPPEND)
-   _PROC___(op_bytevector_fill, "bytevector-fill!", 2, 4, TR7ARG_BYTEVEC TR7ARG_BYTE TR7ARG_NATURAL, BYTEVECFILL)
-   _PROC___(op_utf8_to_string, "utf8->string", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECSTRING)
-   _PROC___(op_string_to_utf8, "string->utf8", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRINGBYTEVEC)
+/*================= (scheme cxr) ====================*/
+#if USE_SCHEME_CXR
+_BEGIN_LIBRARY_(cxr, "scheme", "cxr")
+   _PROC___(op_caaar, "caaar", 1, 1, TR7ARG_PAIR, CAAAR)
+   _PROC___(op_caadr, "caadr", 1, 1, TR7ARG_PAIR, CAADR)
+   _PROC___(op_cadar, "cadar", 1, 1, TR7ARG_PAIR, CADAR)
+   _PROC___(op_caddr, "caddr", 1, 1, TR7ARG_PAIR, CADDR)
+   _PROC___(op_cdaar, "cdaar", 1, 1, TR7ARG_PAIR, CDAAR)
+   _PROC___(op_cdadr, "cdadr", 1, 1, TR7ARG_PAIR, CDADR)
+   _PROC___(op_cddar, "cddar", 1, 1, TR7ARG_PAIR, CDDAR)
+   _PROC___(op_cdddr, "cdddr", 1, 1, TR7ARG_PAIR, CDDDR)
+   _PROC___(op_caaaar, "caaaar", 1, 1, TR7ARG_PAIR, CAAAAR)
+   _PROC___(op_caaadr, "caaadr", 1, 1, TR7ARG_PAIR, CAAADR)
+   _PROC___(op_caadar, "caadar", 1, 1, TR7ARG_PAIR, CAADAR)
+   _PROC___(op_caaddr, "caaddr", 1, 1, TR7ARG_PAIR, CAADDR)
+   _PROC___(op_cadaar, "cadaar", 1, 1, TR7ARG_PAIR, CADAAR)
+   _PROC___(op_cadadr, "cadadr", 1, 1, TR7ARG_PAIR, CADADR)
+   _PROC___(op_caddar, "caddar", 1, 1, TR7ARG_PAIR, CADDAR)
+   _PROC___(op_cadddr, "cadddr", 1, 1, TR7ARG_PAIR, CADDDR)
+   _PROC___(op_cdaaar, "cdaaar", 1, 1, TR7ARG_PAIR, CDAAAR)
+   _PROC___(op_cdaadr, "cdaadr", 1, 1, TR7ARG_PAIR, CDAADR)
+   _PROC___(op_cdadar, "cdadar", 1, 1, TR7ARG_PAIR, CDADAR)
+   _PROC___(op_cdaddr, "cdaddr", 1, 1, TR7ARG_PAIR, CDADDR)
+   _PROC___(op_cddaar, "cddaar", 1, 1, TR7ARG_PAIR, CDDAAR)
+   _PROC___(op_cddadr, "cddadr", 1, 1, TR7ARG_PAIR, CDDADR)
+   _PROC___(op_cdddar, "cdddar", 1, 1, TR7ARG_PAIR, CDDDAR)
+   _PROC___(op_cddddr, "cddddr", 1, 1, TR7ARG_PAIR, CDDDDR)
+_END_LIBRARY_(cxr)
+#endif
 
-/*================= control ====================*/
-   _PROC___(op_procedure_p, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
-   _PROC___(op_apply, "apply", 1, INF_ARG, NULL, APPLY)
-   _PROC___(op_map, "map", 1, INF_ARG, TR7ARG_PROC TR7ARG_LIST, MAP)
-   ___OPER_(op_map_then, NULL, 0, 0, NULL, MAP_THEN)
-   _PROC___(op_strmap, "string-map", 1, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRMAP)
-   ___OPER_(op_strmap_then, NULL, 0, 0, NULL, STRMAP_THEN)
-   _PROC___(op_vecmap, "vector-map", 1, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECMAP)
-   ___OPER_(op_vecmap_then, NULL, 0, 0, NULL, VECMAP_THEN)
-   _PROC___(op_foreach, "for-each", 1, INF_ARG, TR7ARG_PROC TR7ARG_LIST, FOREACH)
-   ___OPER_(op_foreach_then, NULL, 0, 0, NULL, FOREACH_THEN)
-   _PROC___(op_strforeach, "string-for-each", 1, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRFOREACH)
-   ___OPER_(op_strforeach_then, NULL, 0, 0, NULL, STRFOREACH_THEN)
-   _PROC___(op_vecforeach, "vector-for-each", 1, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECFOREACH)
-   ___OPER_(op_vecforeach_then, NULL, 0, 0, NULL, VECFOREACH_THEN)
-   _PROC___(op_callcc, "call-with-current-continuation", 1, 1, NULL, CALLCC)
-   _PROC___(op_values, "values", 0, INF_ARG, TR7ARG_ANY, VALUES)
-   _PROC___(op_callvals, "call-with-values", 2, 2, TR7ARG_ANY, CALLVALS)
-   ___OPER_(op_callvals_then, NULL, 0, 0, NULL, CALLVALS_THEN)
-   _PROC___(op_dynamic_wind, "dynamic-wind", 3, 3, TR7ARG_PROC, DYNWIND)
-
-/*================= exception ====================*/
-   _PROC___(op_with_exception_handler, "with-exception-handler", 2, 2, TR7ARG_PROC, WITH_EXC_HNDL)
-   _PROC___(op_raise, "raise", 1, 1, NULL, RAISE)
-   _PROC___(op_raise_continuable, "raise-continuable", 1, 1, NULL, RAISECON)
-   ___OPER_(op_reraise, NULL, 0, 0, NULL, RERAISE)
-   _PROC___(op_error, "error", 1, INF_ARG, TR7ARG_STRING TR7ARG_ANY, ERROR)
-   _PROC___(op_is_error_object, "error-object?", 1, 1, NULL, ERROROBJP)
-   _PROC___(op_error_msg, "error-object-message", 1, 1, TR7ARG_ERROBJ, ERRORMSG)
-   _PROC___(op_error_irritants, "error-object-irritants", 1, 1, TR7ARG_ERROBJ, ERRORIRRIT)
-   _PROC___(op_is_read_error, "read-error?", 1, 1, NULL, READERRP)
-   _PROC___(op_is_file_error, "file-error?", 1, 1, NULL, FILEERRP)
-
-/*================= eval ====================*/
+/*================= (scheme eval) ====================*/
 #if USE_SCHEME_EVAL
+_BEGIN_LIBRARY_(eval, "scheme", "eval")
    _PROC___(op_environment, "environment", 0, INF_ARG, NULL, ENV)
    _PROC___(op_eval, "eval", 1, 2, TR7ARG_ANY TR7ARG_ENVIRONMENT, EVAL)
-#endif
-/*   _PROC___(op_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
-/*   _PROC___(op_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
-#if USE_SCHEME_REPL
-   _PROC___(op_interaction_environment, "interaction-environment", 0, 0, NULL, INT_ENV)
-#endif
-
-/*================= port ====================*/
-   _PROC___(op_call_with_port, "call-with-port", 2, 2, TR7ARG_PORT TR7ARG_PROC, CALLWPORT)
-
-   _PROC___(op_is_input_port, "input-port?", 1, 1, TR7ARG_ANY, INPORTP)
-   _PROC___(op_is_output_port, "output-port?", 1, 1, TR7ARG_ANY, OUTPORTP)
-   _PROC___(op_is_textual_port, "textual-port?", 1, 1, TR7ARG_ANY, TXTPORTP)
-   _PROC___(op_is_binary_port, "binary-port?", 1, 1, TR7ARG_ANY, BINPORTP)
-   _PROC___(op_is_port, "port?", 1, 1, TR7ARG_ANY, PORTP)
-
-   _PROC___(op_is_input_port, "input-port-open?", 1, 1, TR7ARG_PORT, INPORTOPENP) /* ALIAS */
-   _PROC___(op_is_output_port, "output-port-open?", 1, 1, TR7ARG_PORT, OUTPORTOPENP) /* ALIAS */
-
-   _PROC___(op_close_port, "close-port", 1, 1, TR7ARG_PORT, CLOSE_PORT)
-   _PROC___(op_close_input_port, "close-input-port", 1, 1, TR7ARG_INPORT, CLOSE_INPORT)
-   _PROC___(op_close_output_port, "close-output-port", 1, 1, TR7ARG_OUTPORT, CLOSE_OUTPORT)
-
-   _PROC___(op_open_input_string, "open-input-string", 1, 1, TR7ARG_STRING, OPEN_INSTRING)
-   _PROC___(op_open_output_string, "open-output-string", 0, 0, NULL, OPEN_OUTSTRING)
-   _PROC___(op_get_output_string, "get-output-string", 1, 1, TR7ARG_OUTPORT, GET_OUTSTRING)
-
-   _PROC___(op_open_input_bytevector, "open-input-bytevector", 1, 1, TR7ARG_BYTEVEC, OPEN_INBYTEVEC)
-   _PROC___(op_open_output_bytevector, "open-output-bytevector", 0, 0, NULL, OPEN_OUTBYTEVEC)
-   _PROC___(op_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_OUTPORT, GET_OUTBYTEVEC)
-
-/*================= input ====================*/
-   _PROC___(op_read_char, "read-char", 0, 1, TR7ARG_INPORT, READ_CHAR)
-   _PROC___(op_peek_char, "peek-char", 0, 1, TR7ARG_INPORT, PEEK_CHAR)
-   _PROC___(op_read_line, "read-line", 0, 1, TR7ARG_INPORT, READ_LINE)
-   _PROC___(op_is_eof_object, "eof-object?", 1, 1, NULL, EOFOBJP)
-   _PROC___(op_eof_object, "eof-object", 0, 0, NULL, EOFOBJ)
-   _PROC___(op_is_char_ready, "char-ready?", 0, 1, TR7ARG_INPORT, CHAR_READY)
-   _PROC___(op_read_string, "read-string", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_STRING)
-   _PROC___(op_read_u8, "read-u8", 0, 1, TR7ARG_INPORT, READ_BYTE)
-   _PROC___(op_peek_u8, "peek-u8", 0, 1, TR7ARG_INPORT, PEEK_BYTE)
-   _PROC___(op_is_u8_ready, "u8-ready?", 0, 1, TR7ARG_INPORT, BYTE_READY)
-   _PROC___(op_read_bytevector, "read-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_BYTEVEC)
-   _PROC___(op_read_bytevector_to, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_INPORT TR7ARG_NATURAL, READ_BYTEVEC_SET)
-
-/*================= output ====================*/
-   _PROC___(op_write_char, "write-char", 1, 2, TR7ARG_CHAR TR7ARG_OUTPORT, WRITE_CHAR)
-   _PROC___(op_write_newline, "newline", 0, 1, TR7ARG_OUTPORT, NEWLINE)
-   _PROC___(op_write_string, "write-string", 1, 4, TR7ARG_STRING TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_STRING)
-   _PROC___(op_write_u8, "write-u8", 1, 2, TR7ARG_NATURAL TR7ARG_OUTPORT, WRITE_U8)
-   _PROC___(op_write_bytevector, "write-bytevector", 1, 4, TR7ARG_BYTEVEC TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_BYTEVEC)
-   _PROC___(op_flush_output_port, "flush-output-port", 0, 1, TR7ARG_OUTPORT, FLUSH_OUTPORT)
-
-/*================= (scheme write) ====================*/
-#if USE_SCHEME_WRITE
-   _PROC___(op_write, "write", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE)
-   _PROC___(op_write_shared, "write-shared", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SHARED)
-   _PROC___(op_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SIMPLE)
-   _PROC___(op_display, "display", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, DISPLAY)
-#endif
-
-/*================= (scheme read) ====================*/
-#if USE_SCHEME_READ
-   _PROC___(op_read, "read", 0, 1, TR7ARG_INPORT, READ)
-#endif
-
-/*================= (scheme load) ====================*/
-#if USE_SCHEME_LOAD
-   _PROC___(op_load, "load", 1, 2, TR7ARG_STRING TR7ARG_ENVIRONMENT, LOAD)
+_END_LIBRARY_(eval)
 #endif
 
 /*================= (scheme file) ====================*/
 #if USE_SCHEME_FILE
+_BEGIN_LIBRARY_(file, "scheme", "file")
    _PROC___(op_call_with_input_file, "call-with-input-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWINFILE)
    _PROC___(op_call_with_output_file, "call-with-output-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWOUTFILE)
    _PROC___(op_delete_file, "delete-file", 1, 1, TR7ARG_STRING, DELETE_FILE)
@@ -14663,28 +14694,119 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 
    _PROC___(op_with_input_file, "with-input-from-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHINFILE)
    _PROC___(op_with_output_file, "with-output-to-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHOUTFILE)
+_END_LIBRARY_(file)
+#endif
+
+/*================= (scheme inexact) ====================*/
+#if USE_SCHEME_INEXACT
+_BEGIN_LIBRARY_(inexact, "scheme", "inexact")
+   _PROC___(op_is_finite, "finite?", 1, 1, TR7ARG_NUMBER, FINITEP)
+   _PROC___(op_is_infinite, "infinite?", 1, 1, TR7ARG_NUMBER, INFINITEP)
+   _PROC___(op_is_nan, "nan?", 1, 1, TR7ARG_NUMBER, NANP)
+
+#if USE_MATH
+   _PROC___(op_exp, "exp", 1, 1, TR7ARG_NUMBER, EXP)
+   _PROC___(op_log, "log", 1, 1, TR7ARG_NUMBER, LOG) /* 1, 2!! */
+   _PROC___(op_sin, "sin", 1, 1, TR7ARG_NUMBER, SIN)
+   _PROC___(op_cos, "cos", 1, 1, TR7ARG_NUMBER, COS)
+   _PROC___(op_tan, "tan", 1, 1, TR7ARG_NUMBER, TAN)
+   _PROC___(op_asin, "asin", 1, 1, TR7ARG_NUMBER, ASIN)
+   _PROC___(op_acos, "acos", 1, 1, TR7ARG_NUMBER, ACOS)
+   _PROC___(op_atan, "atan", 1, 2, TR7ARG_NUMBER, ATAN)
+   _PROC___(op_sqrt, "sqrt", 1, 1, TR7ARG_NUMBER, SQRT)
+#endif
+_END_LIBRARY_(inexact)
+#endif
+
+/*================= (scheme lazy) ====================*/
+#if USE_SCHEME_LAZY
+_BEGIN_LIBRARY_(lazy, "scheme", "lazy")
+   _SYNTAX_(op_delay, "delay", 0, 0, NULL, DELAY)
+   _PROC___(op_is_promise, "promise?", 1, 1, TR7ARG_ANY, PROMISEP)
+   _PROC___(op_force, "force", 1, 1, TR7ARG_ANY, FORCE)
+   _SYNTAX_(op_delay_force, "delay-force", 1, 1, TR7ARG_ANY, DELAYFORCE)
+   ___OPER_(op_save_forced, NULL, 0, 0, NULL, SAVE_FORCED)
+   ___OPER_(op_force_delayed, NULL, 0, 0, NULL, FORCE_DELAYED)
+   _PROC___(op_make_promise, "make-promise", 1, 1, TR7ARG_ANY, MKPROMISE)
+_END_LIBRARY_(lazy)
+#endif
+
+/*================= (scheme load) ====================*/
+#if USE_SCHEME_LOAD
+_BEGIN_LIBRARY_(load, "scheme", "load")
+   _PROC___(op_load, "load", 1, 2, TR7ARG_STRING TR7ARG_ENVIRONMENT, LOAD)
+_END_LIBRARY_(load)
 #endif
 
 /*================= (scheme process-context) ====================*/
 #if USE_SCHEME_PROCESS_CONTEXT
+_BEGIN_LIBRARY_(process_context, "scheme", "process-context")
    _PROC___(op_command_line, "command-line", 0, 0, NULL, CMDLINE)
    _PROC___(op_exit, "exit", 0, 1, NULL, EXIT)
    _PROC___(op_emergency_exit, "emergency-exit", 0, 1, NULL, EMERGEXIT)
    _PROC___(op_get_env_var, "get-environment-variable", 1, 1, TR7ARG_STRING, GETENVVAR)
    _PROC___(op_get_env_vars, "get-environment-variables", 0, 0, NULL, GETENVVARS)
+_END_LIBRARY_(process_context)
+#endif
+
+/*================= (scheme read) ====================*/
+#if USE_SCHEME_READ
+_BEGIN_LIBRARY_(read, "scheme", "read")
+   _PROC___(op_read, "read", 0, 1, TR7ARG_INPORT, READ)
+_END_LIBRARY_(read)
+#endif
+
+/*================= (scheme repl) ====================*/
+#if USE_SCHEME_REPL
+_BEGIN_LIBRARY_(repl, "scheme", "repl")
+   _PROC___(op_interaction_environment, "interaction-environment", 0, 0, NULL, INT_ENV)
+_END_LIBRARY_(repl)
 #endif
 
 /*================= (scheme time) ====================*/
 #if USE_SCHEME_TIME
+_BEGIN_LIBRARY_(time, "scheme", "time")
    _PROC___(op_current_second, "current-second", 0, 0, NULL, CURRENT_SECOND)
    _PROC___(op_current_jiffy, "current-jiffy", 0, 0, NULL, CURRENT_JIFFY)
    _PROC___(op_jiffies_per_second, "jiffies-per-second", 0, 0, NULL, JIFFIES_PER_SECOND)
+_END_LIBRARY_(time)
 #endif
 
-/*================= feature ====================*/
-   _PROC___(op_features, "features", 0, 0, NULL, FEATURES)
+/*================= (scheme write) ====================*/
+#if USE_SCHEME_WRITE
+_BEGIN_LIBRARY_(write, "scheme", "write")
+   _PROC___(op_write, "write", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE)
+   _PROC___(op_write_shared, "write-shared", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SHARED)
+   _PROC___(op_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SIMPLE)
+   _PROC___(op_display, "display", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, DISPLAY)
+_END_LIBRARY_(write)
+#endif
+
+/*================= (scheme r5rs) ====================*/
+#if USE_SCHEME_R5RS
+_BEGIN_LIBRARY_(r5rs, "scheme", "r5rs")
+/*   _PROC___(op_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
+/*   _PROC___(op_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
+_END_LIBRARY_(r5rs)
+#endif
+
+/*================= (srfi 136) ====================*/
+#if USE_SRFI_136
+_BEGIN_LIBRARY_(srfi_136, "srfi", "136")
+   _PROC___(op_is_record, "record?", 1, 1, TR7ARG_ANY, RECORDP)
+   _PROC___(op_is_record_desc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECDESCP)
+   _PROC___(op_record_desc, "record-type-descriptor", 1, 1, TR7ARG_RECORD, RECDESC)
+   _PROC___(op_record_desc_pred, "record-type-predicate", 1, 1, TR7ARG_RECORD_DESC, RECDESCPRED)
+   _PROC___(op_record_desc_name, "record-type-name", 1, 1, TR7ARG_RECORD_DESC, RECDESCNAME)
+   _PROC___(op_record_desc_parent, "record-type-parent", 1, 1, TR7ARG_RECORD_DESC, RECDESCPARENT)
+   _PROC___(op_record_desc_fields, "record-type-fields", 1, 1, TR7ARG_RECORD_DESC, RECDESCFIELDS)
+   _PROC___(op_make_record_desc, "make-record-type-descriptor", 2, 3, TR7ARG_SYMBOL TR7ARG_LIST TR7ARG_ANY, MKRECDESC)
+   _PROC___(op_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MKRECORD)
+_END_LIBRARY_(srfi_136)
+#endif
 
 /*================= not standard ====================*/
+_BEGIN_LIBRARY_(tr7_extra, "tr7", "extra")
    _PROC___(op_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
    _PROC___(op_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
    _PROC___(op_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
@@ -14712,6 +14834,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    ___OPER_(op_repl_eval, NULL, 0, 0, NULL, REPL_EVAL)
    ___OPER_(op_repl_print, NULL, 0, 0, NULL, REPL_PRINT)
    ___OPER_(op_repl_guard, NULL, 0, 0, NULL, REPL_GUARD)
+_END_LIBRARY_(tr7_extra)
 
 /*================= tuning ====================*/
 #ifdef TR7_EXTRA_CODE
@@ -14724,6 +14847,9 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 #undef _PROC___
 #undef _SYNTAX_
 #undef _SYMBOL_
+#undef _BEGIN_LIBRARY_
+#undef _END_LIBRARY_
+
 #endif /* ___OPER_ */
 /*
 Local variables:
