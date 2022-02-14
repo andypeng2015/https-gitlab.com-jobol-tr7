@@ -14088,6 +14088,10 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    return tr7_eval(tsc, tr7_cons(tsc, tr7_get_symbol(tsc, procname, 1), TR7_NIL));
 }
 
+#ifdef TR7_EXTRA_CODE
+#include TR7_EXTRA_CODE
+#endif
+
 #else /* ___OPER_ */
 /*
 **************************************************************************
@@ -14710,8 +14714,8 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    ___OPER_(op_repl_guard, NULL, 0, 0, NULL, REPL_GUARD)
 
 /*================= tuning ====================*/
-#ifdef TR7_OPCODES_EXT
-#include TR7_OPCODES_EXT
+#ifdef TR7_EXTRA_CODE
+#include TR7_EXTRA_CODE
 #endif
 /*
 **************************************************************************
