@@ -13668,7 +13668,6 @@ static int check_args_nv(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_
 typedef int (*tr7_dispatch_func_t)(tr7_engine_t);
 
 typedef struct {
-   tr7_dispatch_func_t func;
    unsigned check:1;
    unsigned named:1;
    unsigned syntax:1;
@@ -13677,6 +13676,7 @@ typedef struct {
    unsigned hassymbol:1;
    unsigned symbolidx:9;
    char *arg_tests_encoding;
+   tr7_dispatch_func_t func;
 } opdesc_t;
 
 typedef struct {
@@ -13702,12 +13702,12 @@ static const struct {
 #define _BEGIN_LIBRARY_(ID,NAME1,NAME2) {
 #define _END_LIBRARY_(ID)  },
 #define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  {FUNC,0,1,1,MIN,MAX,1,SYC_##CODE,TYP},
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {FUNC,1,1,0,MIN,MAX,1,SYC_##CODE,TYP},
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,1,1,MIN,MAX,1,SYC_##CODE,TYP,FUNC},
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,0,MIN,MAX,1,SYC_##CODE,TYP,FUNC},
 #if SHOW_OPCODES
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {FUNC,0,0,0,MIN,MAX,1,SYC_##CODE,TYP},
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,1,SYC_##CODE,TYP,FUNC},
 #else
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {FUNC,0,0,0,MIN,MAX,0,0,TYP},
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,0,0,TYP,FUNC},
 #endif
 #include __FILE__
 
