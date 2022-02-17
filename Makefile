@@ -96,7 +96,7 @@ chkoptflags = -O0
 %.ck:
 	@echo ---------------------------------------------
 	@echo ++ COMPILING FOR $(subst .ck,,$@)=0
-	@$(CC) -c -o tr7.ck.o tr7.c -D$(subst .ck,,$@)=0 $(chkoptflags)
+	$(CC) -c -o tr7.ck.o tr7.c -D$(subst .ck,,$@)=0 $(chkoptflags)
 	@echo ++ COMPILING FOR $(subst .ck,,$@)=1
-	@$(CC) -c -o tr7.ck.o tr7.c -D$(subst .ck,,$@)=1 $(chkoptflags)
+	$(CC) -c -o tr7.ck.o tr7.c -D$(subst .ck,,$@)=1 $(chkoptflags)
 
