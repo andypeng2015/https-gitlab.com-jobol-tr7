@@ -179,19 +179,12 @@ typedef tr7_pair_t tr7_t;
 *
 * TR7_KIND(t): returns a intptr_t equals to the kind of tr7 value t
 * TR7_IS_KIND(t,k): return true if kind of tr7 value t is k
-* TR7_VALUE_SH(t): returns a intptr_t equals to the value after shift
-* TR7_VALUE_EQ(t): returns a intptr_t equals to the value not shifted
-*                  with the 3 least bits equal to 0
-* TR7_MAKE_SH(v,k): make a tr7 of kind k and value v shifted
 * TR7_MAKE_EQ(v,k): make a tr7 of kind k and value v
 *                   !WARNING! for TR7_MAKE_EQ the 3 lower bits of v
 *                   MUST be zero
 */
 #define TR7_KIND(t)       (TR72I(t) & TR7_MASK_KIND)
 #define TR7_IS_KIND(t,k)  (TR7_KIND(t) == (k))
-#define TR7_VALUE_SH(t)   (TR72I(t) >> TR7_WIDTH_KIND)
-#define TR7_VALUE_EQ(t)   (TR72I(t) & ~(intptr_t)TR7_MASK_KIND)
-#define TR7_MAKE_SH(v,k)  I2TR7(((intptr_t)(v) << TR7_WIDTH_KIND) | (intptr_t)(k))
 #define TR7_MAKE_EQ(v,k)  I2TR7((intptr_t)(v) | (intptr_t)(k))
 /*
 *****************************************************************************
@@ -221,7 +214,7 @@ typedef tr7_pair_t tr7_t;
 */
 #define TR7_IS_PTR(t)        ((TR72I(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
 #define TR7_IS_PTR_KIND(t,k) (TR7_IS_KIND(t,k) && ((k) || (t)))
-#define TR7_TO_PTR(t,k)      ((void*)((k) ? TR7_VALUE_EQ(t) : TR72I(t)))
+#define TR7_TO_PTR(t,k)      ((void*)(TR72I(t)-(k)))
 #define TR7_AS_PTR(t,k)      (TR7_KIND(t) == (k) ? TR7_TO_PTR(t,k) : NULL)
 #define TR7_FROM_PTR(p,k)    TR7_MAKE_EQ(p,k)
 /*
