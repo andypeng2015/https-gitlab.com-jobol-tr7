@@ -14538,6 +14538,7 @@ _BEGIN_LIBRARY_(base, "scheme", "base")
    _PROC___(op_is_error_object, "error-object?", 1, 1, NULL, ERROROBJP)
    _PROC___(op_error_msg, "error-object-message", 1, 1, TR7ARG_ERROBJ, ERRORMSG)
    _PROC___(op_error_irritants, "error-object-irritants", 1, 1, TR7ARG_ERROBJ, ERRORIRRIT)
+
    _PROC___(op_is_read_error, "read-error?", 1, 1, NULL, READERRP)
    _PROC___(op_is_file_error, "file-error?", 1, 1, NULL, FILEERRP)
 
@@ -14806,35 +14807,44 @@ _END_LIBRARY_(srfi_136)
 #endif
 
 /*================= not standard ====================*/
-_BEGIN_LIBRARY_(tr7_extra, "tr7", "extra")
+_BEGIN_LIBRARY_(tr7_environment, "tr7", "environment")
    _PROC___(op_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
    _PROC___(op_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
-   _PROC___(op_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
    _PROC___(op_oblist, "oblist", 0, 0, NULL, OBLIST)
    _PROC___(op_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
+   _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
+_END_LIBRARY_(tr7_environment)
+
 #if USE_DL
+_BEGIN_LIBRARY_(tr7_extension, "tr7", "extension")
    _PROC___(op_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
+_END_LIBRARY_(tr7_extension)
 #endif
 
-/*================= internal ====================*/
+_BEGIN_LIBRARY_(tr7_sharp, "tr7", "sharp")
    ___OPER_(op_sharp, NULL, 0, 0, NULL, SHARP)
    ___OPER_(op_read_internal, NULL, 0, 0, NULL, READ_INTERNAL)
+_END_LIBRARY_(tr7_sharp)
 
-/*================= specific ====================*/
-   _PROC___(op_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
+_BEGIN_LIBRARY_(tr7_gc, "tr7", "gc")
    _PROC___(op_gc, "tr7-gc", 0, 1, NULL, GC)
    _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, NULL, GCVERB)
+   _PROC___(op_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
+_END_LIBRARY_(tr7_gc)
+
+_BEGIN_LIBRARY_(tr7_trace, "tr7", "trace")
+   _PROC___(op_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
    _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, NULL, SHOW_PROMPT)
    _PROC___(op_show_eval, "tr7-show-eval", 0, 1, NULL, SHOW_EVAL)
    _PROC___(op_show_result, "tr7-show-result", 0, 1, NULL, SHOW_RESULT)
-   _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
+_END_LIBRARY_(tr7_trace)
 
-/*================= repl ====================*/
+_BEGIN_LIBRARY_(tr7_repl, "tr7", "repl")
    ___OPER_(op_repl_read, NULL, 0, 0, NULL, REPL_READ)
    ___OPER_(op_repl_eval, NULL, 0, 0, NULL, REPL_EVAL)
    ___OPER_(op_repl_print, NULL, 0, 0, NULL, REPL_PRINT)
    ___OPER_(op_repl_guard, NULL, 0, 0, NULL, REPL_GUARD)
-_END_LIBRARY_(tr7_extra)
+_END_LIBRARY_(tr7_repl)
 
 /*================= tuning ====================*/
 #ifdef TR7_EXTRA_CODE
