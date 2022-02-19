@@ -299,7 +299,7 @@
 *
 * Definition of operation_code, the operation codes OP_... enumeration
 */
-#define _BEGIN_LIBRARY_(ID,NAME1,NAME2)
+#define _BEGIN_LIBRARY_(ID,NAME)
 #define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)
 #define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  OP_##CODE,
@@ -312,7 +312,7 @@ enum operation_code {
 /*
 * Definition of symbol_code, the symbol codes SYC_... enumeration
 */
-#define _BEGIN_LIBRARY_(ID,NAME1,NAME2)
+#define _BEGIN_LIBRARY_(ID,NAME)
 #define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)                   SYC_##CODE,
 #define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  SYC_##CODE,
@@ -489,6 +489,33 @@ struct tr7_engine {
    } strbuff;
 };
 /*
+* definition of a operator function
+*/
+typedef int (*tr7_opfunc_t)(tr7_engine_t);
+/*
+* definition of operation description
+*/
+typedef struct {
+   unsigned check:1;
+   unsigned named:1;
+   unsigned syntax:1;
+   unsigned min_arity:5;
+   unsigned max_arity:13;
+#define INF_ARG 0x1fff
+   unsigned hassymbol:1;
+   unsigned symbolidx:9;
+   char *arg_tests_encoding;
+   tr7_opfunc_t func;
+} opdesc_t;
+/*
+* definition a predefined libraries
+*/
+typedef struct {
+   const char *name;
+   const opdesc_t *head;
+   unsigned count;
+} libdef_t;
+/*
 **************************************************************************
 * SECTION DATA
 * -------------
@@ -501,7 +528,7 @@ struct tr7_engine {
 
 #define PRDFSYM(symbol)  STRINGBUF(TR7_HEAD_KIND_SYMBOL, symbol)
 
-#define _BEGIN_LIBRARY_(ID,NAME1,NAME2)
+#define _BEGIN_LIBRARY_(ID,NAME)
 #define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)                   PRDFSYM(NAME),
 #define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
@@ -516,10 +543,73 @@ struct tr7_engine {
 static const struct tr7_buffer predefined_symbols[] = {
 #include __FILE__
 };
-
+/*
+* helpers for accessing predefined symbols:
+*
+* - SYMBOL_IDX(code)  expand to the index of the symbol of code
+* - SYMBOL_AT(index)  return the tr7_t value for the symbol at index
+* - SYMBOL(code)      return the tr7_t value for the symbol of code
+*/
 #define SYMBOL_IDX(CODE)  SYC_##CODE
 #define SYMBOL_AT(IDX)    TR7_FROM_SYMBOL(&predefined_symbols[IDX])
 #define SYMBOL(CODE)      SYMBOL_AT(SYMBOL_IDX(CODE))
+/*
+* table/structure of predefined operations
+*
+* The definition is made in 3 steps:
+*
+* - declare the operator functions
+* - declare structed array of operators
+* - initialize the structured array
+*/
+#define _BEGIN_LIBRARY_(ID,NAME)
+#define _END_LIBRARY_(ID)
+#define _SYMBOL_(NAME,CODE)
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  static int FUNC(tr7_engine_t);
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  static int FUNC(tr7_engine_t);
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  static int FUNC(tr7_engine_t);
+#include __FILE__
+
+typedef int (*tr7_opfunc_t)(tr7_engine_t);
+static const struct {
+
+#define _BEGIN_LIBRARY_(ID,NAME) struct {
+#define _END_LIBRARY_(ID)  } lib_##ID;
+#define _SYMBOL_(NAME,CODE)
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  const opdesc_t _##CODE##_;
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  const opdesc_t _##CODE##_;
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  const opdesc_t _##CODE##_;
+#include __FILE__
+
+} operations = {
+
+#define _BEGIN_LIBRARY_(ID,NAME) {
+#define _END_LIBRARY_(ID)  },
+#define _SYMBOL_(NAME,CODE)
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,1,1,MIN,MAX,1,SYC_##CODE,TYP,FUNC},
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,0,MIN,MAX,1,SYC_##CODE,TYP,FUNC},
+#if SHOW_OPCODES
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,1,SYC_##CODE,TYP,FUNC},
+#else
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,0,0,TYP,FUNC},
+#endif
+#include __FILE__
+
+};
+/*
+* table of predefined libraries
+*/
+static const libdef_t stdlibs[] = {
+
+#define _BEGIN_LIBRARY_(ID,NAME) { NAME, (const opdesc_t *)&operations.lib_##ID, (unsigned)(sizeof operations.lib_##ID / sizeof(opdesc_t)) },
+#define _END_LIBRARY_(ID)
+#define _SYMBOL_(NAME,CODE)
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#include __FILE__
+
+};
 /*
 **************************************************************************
 * SECTION DECLARATION
@@ -13663,68 +13753,6 @@ static int check_args_nv(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_
    return check_args(tsc, arglist, min_args, max_args, tststr, argv);
 }
 
-/*****************************************************************************/
-
-typedef int (*tr7_dispatch_func_t)(tr7_engine_t);
-
-typedef struct {
-   unsigned check:1;
-   unsigned named:1;
-   unsigned syntax:1;
-   unsigned min_arity:5;
-   unsigned max_arity:13;
-   unsigned hassymbol:1;
-   unsigned symbolidx:9;
-   char *arg_tests_encoding;
-   tr7_dispatch_func_t func;
-} opdesc_t;
-
-typedef struct {
-   const char *name1, *name2;
-   const opdesc_t *head;
-   unsigned count;
-} libdef_t;
-
-#define INF_ARG 0x1fff
-
-static const struct {
-
-#define _BEGIN_LIBRARY_(ID,NAME1,NAME2) struct {
-#define _END_LIBRARY_(ID)  } lib_##ID;
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  const opdesc_t _##CODE##_;
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  const opdesc_t _##CODE##_;
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  const opdesc_t _##CODE##_;
-#include __FILE__
-
-} operations = {
-
-#define _BEGIN_LIBRARY_(ID,NAME1,NAME2) {
-#define _END_LIBRARY_(ID)  },
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,1,1,MIN,MAX,1,SYC_##CODE,TYP,FUNC},
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,0,MIN,MAX,1,SYC_##CODE,TYP,FUNC},
-#if SHOW_OPCODES
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,1,SYC_##CODE,TYP,FUNC},
-#else
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,0,0,TYP,FUNC},
-#endif
-#include __FILE__
-
-};
-
-static const libdef_t stdlibs[] = {
-
-#define _BEGIN_LIBRARY_(ID,NAME1,NAME2) { NAME1, NAME2, (const opdesc_t *)&operations.lib_##ID, (unsigned)(sizeof operations.lib_##ID / sizeof(opdesc_t)) },
-#define _END_LIBRARY_(ID)
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
-#include __FILE__
-
-};
-
 /***********************************/
 
 static const opdesc_t *opdesc_of_index(unsigned index)
@@ -14208,7 +14236,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 */
 
 /*================= (scheme base) ====================*/
-_BEGIN_LIBRARY_(base, "scheme", "base")
+_BEGIN_LIBRARY_(base, "scheme/base")
 
    /*------- primitive (4.1) ----------*/
    ___OPER_(op_ieval, NULL, 0, 0, NULL, IEVAL)
@@ -14594,7 +14622,7 @@ _END_LIBRARY_(base)
 
 /*================= (scheme case-lambda) ====================*/
 #if USE_SCHEME_CASE_LAMBDA
-_BEGIN_LIBRARY_(case_lambda, "scheme", "case-lambda")
+_BEGIN_LIBRARY_(case_lambda, "scheme/case-lambda")
    _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, NULL, CASE_LAMBDA)
    ___OPER_(op_case_lambda_next, NULL, 0, 0, NULL, CASE_LAMBDA_NEXT)
 _END_LIBRARY_(case_lambda)
@@ -14602,7 +14630,7 @@ _END_LIBRARY_(case_lambda)
 
 /*================= (scheme char) ====================*/
 #if USE_SCHEME_CHAR
-_BEGIN_LIBRARY_(char, "scheme", "char")
+_BEGIN_LIBRARY_(char, "scheme/char")
    /* char */
    _PROC___(op_char_eq_ci, "char-ci=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIEQP)
    _PROC___(op_char_lt_ci, "char-ci<?", 2, INF_ARG, TR7ARG_CHAR, CHARCILTP)
@@ -14632,7 +14660,7 @@ _END_LIBRARY_(char)
 
 /*================= (scheme complex) ====================*/
 #if USE_SCHEME_COMPLEX
-_BEGIN_LIBRARY_(complex, "scheme", "complex")
+_BEGIN_LIBRARY_(complex, "scheme/complex")
 /*   _PROC___(op_make_rectangular, "make-rectangular", 2, 2, TR7ARG_NUMBER, CPLX_MKREC) */
 /*   _PROC___(op_make_polar, "make-polar", 2, 2, TR7ARG_NUMBER, CPLX_MKPOL) */
 /*   _PROC___(op_real_part, "real-part", 1, 1, TR7ARG_NUMBER, CPLX_REAL) */
@@ -14644,7 +14672,7 @@ _END_LIBRARY_(complex)
 
 /*================= (scheme cxr) ====================*/
 #if USE_SCHEME_CXR
-_BEGIN_LIBRARY_(cxr, "scheme", "cxr")
+_BEGIN_LIBRARY_(cxr, "scheme/cxr")
    _PROC___(op_caaar, "caaar", 1, 1, TR7ARG_PAIR, CAAAR)
    _PROC___(op_caadr, "caadr", 1, 1, TR7ARG_PAIR, CAADR)
    _PROC___(op_cadar, "cadar", 1, 1, TR7ARG_PAIR, CADAR)
@@ -14674,7 +14702,7 @@ _END_LIBRARY_(cxr)
 
 /*================= (scheme eval) ====================*/
 #if USE_SCHEME_EVAL
-_BEGIN_LIBRARY_(eval, "scheme", "eval")
+_BEGIN_LIBRARY_(eval, "scheme/eval")
    _PROC___(op_environment, "environment", 0, INF_ARG, NULL, ENV)
    _PROC___(op_eval, "eval", 1, 2, TR7ARG_ANY TR7ARG_ENVIRONMENT, EVAL)
 _END_LIBRARY_(eval)
@@ -14682,7 +14710,7 @@ _END_LIBRARY_(eval)
 
 /*================= (scheme file) ====================*/
 #if USE_SCHEME_FILE
-_BEGIN_LIBRARY_(file, "scheme", "file")
+_BEGIN_LIBRARY_(file, "scheme/file")
    _PROC___(op_call_with_input_file, "call-with-input-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWINFILE)
    _PROC___(op_call_with_output_file, "call-with-output-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWOUTFILE)
    _PROC___(op_delete_file, "delete-file", 1, 1, TR7ARG_STRING, DELETE_FILE)
@@ -14700,7 +14728,7 @@ _END_LIBRARY_(file)
 
 /*================= (scheme inexact) ====================*/
 #if USE_SCHEME_INEXACT
-_BEGIN_LIBRARY_(inexact, "scheme", "inexact")
+_BEGIN_LIBRARY_(inexact, "scheme/inexact")
    _PROC___(op_is_finite, "finite?", 1, 1, TR7ARG_NUMBER, FINITEP)
    _PROC___(op_is_infinite, "infinite?", 1, 1, TR7ARG_NUMBER, INFINITEP)
    _PROC___(op_is_nan, "nan?", 1, 1, TR7ARG_NUMBER, NANP)
@@ -14721,7 +14749,7 @@ _END_LIBRARY_(inexact)
 
 /*================= (scheme lazy) ====================*/
 #if USE_SCHEME_LAZY
-_BEGIN_LIBRARY_(lazy, "scheme", "lazy")
+_BEGIN_LIBRARY_(lazy, "scheme/lazy")
    _SYNTAX_(op_delay, "delay", 0, 0, NULL, DELAY)
    _PROC___(op_is_promise, "promise?", 1, 1, TR7ARG_ANY, PROMISEP)
    _PROC___(op_force, "force", 1, 1, TR7ARG_ANY, FORCE)
@@ -14734,14 +14762,14 @@ _END_LIBRARY_(lazy)
 
 /*================= (scheme load) ====================*/
 #if USE_SCHEME_LOAD
-_BEGIN_LIBRARY_(load, "scheme", "load")
+_BEGIN_LIBRARY_(load, "scheme/load")
    _PROC___(op_load, "load", 1, 2, TR7ARG_STRING TR7ARG_ENVIRONMENT, LOAD)
 _END_LIBRARY_(load)
 #endif
 
 /*================= (scheme process-context) ====================*/
 #if USE_SCHEME_PROCESS_CONTEXT
-_BEGIN_LIBRARY_(process_context, "scheme", "process-context")
+_BEGIN_LIBRARY_(process_context, "scheme/process-context")
    _PROC___(op_command_line, "command-line", 0, 0, NULL, CMDLINE)
    _PROC___(op_exit, "exit", 0, 1, NULL, EXIT)
    _PROC___(op_emergency_exit, "emergency-exit", 0, 1, NULL, EMERGEXIT)
@@ -14752,21 +14780,21 @@ _END_LIBRARY_(process_context)
 
 /*================= (scheme read) ====================*/
 #if USE_SCHEME_READ
-_BEGIN_LIBRARY_(read, "scheme", "read")
+_BEGIN_LIBRARY_(read, "scheme/read")
    _PROC___(op_read, "read", 0, 1, TR7ARG_INPORT, READ)
 _END_LIBRARY_(read)
 #endif
 
 /*================= (scheme repl) ====================*/
 #if USE_SCHEME_REPL
-_BEGIN_LIBRARY_(repl, "scheme", "repl")
+_BEGIN_LIBRARY_(repl, "scheme/repl")
    _PROC___(op_interaction_environment, "interaction-environment", 0, 0, NULL, INT_ENV)
 _END_LIBRARY_(repl)
 #endif
 
 /*================= (scheme time) ====================*/
 #if USE_SCHEME_TIME
-_BEGIN_LIBRARY_(time, "scheme", "time")
+_BEGIN_LIBRARY_(time, "scheme/time")
    _PROC___(op_current_second, "current-second", 0, 0, NULL, CURRENT_SECOND)
    _PROC___(op_current_jiffy, "current-jiffy", 0, 0, NULL, CURRENT_JIFFY)
    _PROC___(op_jiffies_per_second, "jiffies-per-second", 0, 0, NULL, JIFFIES_PER_SECOND)
@@ -14775,7 +14803,7 @@ _END_LIBRARY_(time)
 
 /*================= (scheme write) ====================*/
 #if USE_SCHEME_WRITE
-_BEGIN_LIBRARY_(write, "scheme", "write")
+_BEGIN_LIBRARY_(write, "scheme/write")
    _PROC___(op_write, "write", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE)
    _PROC___(op_write_shared, "write-shared", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SHARED)
    _PROC___(op_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SIMPLE)
@@ -14785,7 +14813,7 @@ _END_LIBRARY_(write)
 
 /*================= (scheme r5rs) ====================*/
 #if USE_SCHEME_R5RS
-_BEGIN_LIBRARY_(r5rs, "scheme", "r5rs")
+_BEGIN_LIBRARY_(r5rs, "scheme/r5rs")
 /*   _PROC___(op_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
 /*   _PROC___(op_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
 _END_LIBRARY_(r5rs)
@@ -14793,7 +14821,7 @@ _END_LIBRARY_(r5rs)
 
 /*================= (srfi 136) ====================*/
 #if USE_SRFI_136
-_BEGIN_LIBRARY_(srfi_136, "srfi", "136")
+_BEGIN_LIBRARY_(srfi_136, "srfi/136")
    _PROC___(op_is_record, "record?", 1, 1, TR7ARG_ANY, RECORDP)
    _PROC___(op_is_record_desc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECDESCP)
    _PROC___(op_record_desc, "record-type-descriptor", 1, 1, TR7ARG_RECORD, RECDESC)
@@ -14807,7 +14835,7 @@ _END_LIBRARY_(srfi_136)
 #endif
 
 /*================= not standard ====================*/
-_BEGIN_LIBRARY_(tr7_environment, "tr7", "environment")
+_BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
    _PROC___(op_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
    _PROC___(op_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
    _PROC___(op_oblist, "oblist", 0, 0, NULL, OBLIST)
@@ -14816,30 +14844,30 @@ _BEGIN_LIBRARY_(tr7_environment, "tr7", "environment")
 _END_LIBRARY_(tr7_environment)
 
 #if USE_DL
-_BEGIN_LIBRARY_(tr7_extension, "tr7", "extension")
+_BEGIN_LIBRARY_(tr7_extension, "tr7/extension")
    _PROC___(op_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
 _END_LIBRARY_(tr7_extension)
 #endif
 
-_BEGIN_LIBRARY_(tr7_sharp, "tr7", "sharp")
+_BEGIN_LIBRARY_(tr7_sharp, "tr7/sharp")
    ___OPER_(op_sharp, NULL, 0, 0, NULL, SHARP)
    ___OPER_(op_read_internal, NULL, 0, 0, NULL, READ_INTERNAL)
 _END_LIBRARY_(tr7_sharp)
 
-_BEGIN_LIBRARY_(tr7_gc, "tr7", "gc")
+_BEGIN_LIBRARY_(tr7_gc, "tr7/gc")
    _PROC___(op_gc, "tr7-gc", 0, 1, NULL, GC)
    _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, NULL, GCVERB)
    _PROC___(op_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
 _END_LIBRARY_(tr7_gc)
 
-_BEGIN_LIBRARY_(tr7_trace, "tr7", "trace")
+_BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
    _PROC___(op_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
    _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, NULL, SHOW_PROMPT)
    _PROC___(op_show_eval, "tr7-show-eval", 0, 1, NULL, SHOW_EVAL)
    _PROC___(op_show_result, "tr7-show-result", 0, 1, NULL, SHOW_RESULT)
 _END_LIBRARY_(tr7_trace)
 
-_BEGIN_LIBRARY_(tr7_repl, "tr7", "repl")
+_BEGIN_LIBRARY_(tr7_repl, "tr7/repl")
    ___OPER_(op_repl_read, NULL, 0, 0, NULL, REPL_READ)
    ___OPER_(op_repl_eval, NULL, 0, 0, NULL, REPL_EVAL)
    ___OPER_(op_repl_print, NULL, 0, 0, NULL, REPL_PRINT)
