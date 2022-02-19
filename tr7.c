@@ -597,9 +597,9 @@ static const struct {
 
 };
 /*
-* table of predefined libraries
+* table of builtin libraries
 */
-static const libdef_t stdlibs[] = {
+static const libdef_t builtin_libs[] = {
 
 #define _BEGIN_LIBRARY_(ID,NAME) { NAME, (const opdesc_t *)&operations.lib_##ID, (unsigned)(sizeof operations.lib_##ID / sizeof(opdesc_t)) },
 #define _END_LIBRARY_(ID)
@@ -3781,6 +3781,88 @@ static void new_slot_in_env(tr7_engine_t tsc, tr7_t variable, tr7_t value)
 {
    environment_set(tsc, variable, value, tsc->envir, 1);
 }
+/*
+**************************************************************************
+* SECTION
+* --------------
+*
+*/
+
+static const opdesc_t *opdesc_of_index(unsigned index)
+{
+   return ((opdesc_t*)&operations) + index;
+}
+
+static unsigned index_of_opdesc(const opdesc_t *op)
+{
+   return (unsigned)(op - ((opdesc_t*)&operations));
+}
+
+static const char *get_opname(tr7_uint_t index, const char *defname)
+{
+   const opdesc_t *ifo = opdesc_of_index((unsigned)index);
+   return ifo->hassymbol ? (const char*)predefined_symbols[ifo->symbolidx].content : defname;
+}
+
+static const char *opname(tr7_uint_t index)
+{
+   return get_opname(index, "ILLEGAL!");
+}
+
+static const char *opername(tr7_t x)
+{
+   return opname(TR7_TO_OPER(x));
+}
+
+static const char *syntaxname(tr7_t x)
+{
+   return opname(TR7_TO_SYNTAX(x));
+}
+
+static void add_oper(tr7_engine_t tsc, unsigned symbolidx, unsigned opnum, int issyntax)
+{
+   tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
+   tr7_t sb = SYMBOL_AT(symbolidx);
+   new_slot_in_env(tsc, sb, op);
+}
+
+/* search the builtin library of name */
+static const libdef_t *search_builtin_lib(const char *name)
+{
+   const libdef_t *it = builtin_libs;
+   const libdef_t *end = &builtin_libs[sizeof builtin_libs / sizeof builtin_libs[0]];
+   for( ; it != end ; it++)
+      if (0 == strcmp(name, it->name))
+         return it;
+   return 0;
+}
+
+/* record operators of a builtin library */
+static void add_builtin_lib(tr7_engine_t tsc, const libdef_t *slib)
+{
+   const opdesc_t *cur = slib->head;
+   const opdesc_t *end = &cur[slib->count];
+   unsigned opidx = index_of_opdesc(cur);
+
+   for ( ; cur != end ; opidx++, cur++)
+      if (cur->named)
+         add_oper(tsc, cur->symbolidx, opidx, cur->syntax);
+
+   if (slib->head == (const opdesc_t*)&operations.lib_base) {
+      add_oper(tsc, SYMBOL_IDX(CALL_CC), OP_CALLCC, 0);
+      add_oper(tsc, SYMBOL_IDX(LAMBDA_CHAR), OP_LAMBDA, 1);
+   }
+}
+
+/* record the predefined operators */
+static void init_opers(tr7_engine_t tsc)
+{
+   const libdef_t *it = builtin_libs;
+   const libdef_t *end = &builtin_libs[sizeof builtin_libs / sizeof builtin_libs[0]];
+   for( ; it != end ; it++)
+      add_builtin_lib(tsc, it);
+}
+
 /*
 **************************************************************************
 * SECTION
@@ -12552,6 +12634,7 @@ static int op_import_get(tr7_engine_t tsc)
 static int import_get_or_check(tr7_engine_t tsc, tr7_t libname, enum operation_code op)
 {
    char basename[BASENAME_SIZE + 1];
+   const libdef_t *slib;
    tr7_pair_t pair;
    int sts;
 
@@ -12568,6 +12651,18 @@ static int import_get_or_check(tr7_engine_t tsc, tr7_t libname, enum operation_c
    sts = get_libname(libname, basename, (int)sizeof basename);
    if (sts > BASENAME_SIZE)
       return Error_1(tsc, "invalid import name", libname); /* invalid libname */
+
+   /* search a standard library */
+   basename[sts] = 0;
+   slib = search_builtin_lib(basename);
+   if (slib) {
+      if (op == OP_IMPORT_CHECK)
+         return s_return_true(tsc);
+      tsc->envir = mk_environment(tsc, tsc->global_env, 1);
+      add_builtin_lib(tsc, slib);
+      tsc->libraries = tr7_cons(tsc, tr7_cons(tsc, libname, tsc->envir), tsc->libraries);
+      return s_return_single(tsc, tsc->envir);
+   }
 
    /* load the file */
    if (!load_enter_search_import(tsc, basename, sts))
@@ -13751,62 +13846,6 @@ static int check_args_nv(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_
 {
    tr7_t argv[TR7_FF_NARGS_MAXIMUM];
    return check_args(tsc, arglist, min_args, max_args, tststr, argv);
-}
-
-/***********************************/
-
-static const opdesc_t *opdesc_of_index(unsigned index)
-{
-   return ((opdesc_t*)&operations) + index;
-}
-
-static unsigned index_of_opdesc(const opdesc_t *op)
-{
-   return (unsigned)(op - ((opdesc_t*)&operations));
-}
-
-static const char *get_opname(tr7_uint_t index, const char *defname)
-{
-   const opdesc_t *ifo = opdesc_of_index((unsigned)index);
-   return ifo->hassymbol ? (const char*)predefined_symbols[ifo->symbolidx].content : defname;
-}
-
-static const char *opname(tr7_uint_t index)
-{
-   return get_opname(index, "ILLEGAL!");
-}
-
-static const char *opername(tr7_t x)
-{
-   return opname(TR7_TO_OPER(x));
-}
-
-static const char *syntaxname(tr7_t x)
-{
-   return opname(TR7_TO_SYNTAX(x));
-}
-
-static void add_oper(tr7_engine_t tsc, unsigned symbolidx, unsigned opnum, int issyntax)
-{
-   tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
-   tr7_t sb = SYMBOL_AT(symbolidx);
-   new_slot_in_env(tsc, sb, op);
-}
-
-/* record the predefined operators */
-static void init_opers(tr7_engine_t tsc)
-{
-   unsigned ilib = 0, nlib = (unsigned)(sizeof stdlibs / sizeof *stdlibs);
-   for ( ; ilib < nlib ; ilib++) {
-      const opdesc_t *cur = stdlibs[ilib].head;
-      const opdesc_t *end = &cur[stdlibs[ilib].count];
-      unsigned opidx = index_of_opdesc(cur);
-      for ( ; cur != end ; opidx++, cur++)
-         if (cur->named)
-            add_oper(tsc, cur->symbolidx, opidx, cur->syntax);
-   }
-   add_oper(tsc, SYMBOL_IDX(CALL_CC), OP_CALLCC, 0);
-   add_oper(tsc, SYMBOL_IDX(LAMBDA_CHAR), OP_LAMBDA, 1);
 }
 
 /*****************************************************************************/
