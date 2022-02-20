@@ -1255,13 +1255,12 @@ static void gc_collect(tr7_engine_t tsc)
 /*
 * allocate 'n' new memory segments
 */
-static int memseg_multi_alloc(tr7_engine_t tsc, unsigned n)
+static int memseg_multi_alloc(tr7_engine_t tsc, unsigned n, unsigned count)
 {
    size_t nru32, size, szflags;
-   unsigned i, k, count = ITEM_SEGSIZE;
+   unsigned i, k;
 
    /* adjust count to align of 32 */
-   count = ITEM_SEGSIZE;
    if (count & 31)
       count += 32 - (count & 31);
 
@@ -1411,7 +1410,7 @@ static void *get_cells(tr7_engine_t tsc, unsigned n, int final)
       return x;
 
    /* If there still aren't, try getting more heap */
-   if (memseg_multi_alloc(tsc, 1)) {
+   if (memseg_multi_alloc(tsc, 1, n > ITEM_SEGSIZE ? n : ITEM_SEGSIZE)) {
       /* got more place */
       x = find_consecutive_cells(tsc, n, final);
       if (x != NULL)
@@ -13242,7 +13241,7 @@ static int op_is_defined(tr7_engine_t tsc)
 static int op_new_segment(tr7_engine_t tsc)
 {
    int nr = TR7_IS_NIL(tsc->args) ? 1 : (int)tr7_to_int(TR7_CAR(tsc->args));
-   memseg_multi_alloc(tsc, nr);
+   memseg_multi_alloc(tsc, nr, ITEM_SEGSIZE);
    return s_return_true(tsc);
 }
 
@@ -13999,7 +13998,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->strbuff.size = (unsigned)sizeof tsc->strbuff.buffer;
    tsc->strbuff.head = tsc->strbuff.buffer;
 
-   if (memseg_multi_alloc(tsc, NSEGMENT_INITIAL) != NSEGMENT_INITIAL) {
+   if (memseg_multi_alloc(tsc, NSEGMENT_INITIAL, ITEM_SEGSIZE) != NSEGMENT_INITIAL) {
       tsc->no_memory = 1;
       return 0;
    }
