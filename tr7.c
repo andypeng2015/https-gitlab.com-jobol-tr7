@@ -190,7 +190,8 @@
 *  NRECENTS                   :    30 : Count of temporary protected cells
 *  STRBUFFSIZE                :   256 : Size internal buffer
 *  SCRATCH_SIZE               :   256 : Default block size for scratch
-*  UNREAD_COUNT               :     5 : size of unread buffer
+*  UNREAD_COUNT               :     5 : Size of unread buffer
+*  NOMEM_LEVEL                :    20 : Count of cell raising no_memory
 */
 #ifndef ITEM_NSEGMENT
 #define ITEM_NSEGMENT   10
@@ -216,6 +217,9 @@
 #endif
 #ifndef UNREAD_COUNT
 #define UNREAD_COUNT 5
+#endif
+#ifndef NOMEM_LEVEL
+#define NOMEM_LEVEL 20
 #endif
 /*
 * The macros below define tunable code optimizations:
@@ -1388,9 +1392,6 @@ static void *get_cells(tr7_engine_t tsc, unsigned n, int final)
 {
    tr7_cell_t x;
 
-   if (tsc->no_memory)
-      return NULL;
-
 #if STRESS_GC_RESILIENCE
    if (tsc->gc_resilience)
       collect_garbage(tsc);
@@ -1410,17 +1411,15 @@ static void *get_cells(tr7_engine_t tsc, unsigned n, int final)
       return x;
 
    /* If there still aren't, try getting more heap */
-   if (!memseg_multi_alloc(tsc, 1)) {
-      tsc->no_memory = 1;
-      return NULL;
+   if (memseg_multi_alloc(tsc, 1)) {
+      /* got more place */
+      x = find_consecutive_cells(tsc, n, final);
+      if (x != NULL)
+         return x;
    }
 
-   x = find_consecutive_cells(tsc, n, final);
-   if (x != NULL)
-      return x;
-
    /* If all fail, report failure */
-   tsc->no_memory = 1;
+   tsc->no_memory = tsc->free_cells < NOMEM_LEVEL;
    return NULL;
 }
 /*
