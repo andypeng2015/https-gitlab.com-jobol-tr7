@@ -3852,6 +3852,31 @@ static void add_builtin_lib(tr7_engine_t tsc, const libdef_t *slib)
       add_builtin_op(tsc, SYMBOL_IDX(LAMBDA_CHAR), OP_LAMBDA, 1);
    }
 
+#if USE_SCHEME_R5RS
+   /* aliases for (scheme r5rs) */
+   if (slib->head == (const opdesc_t*)&operations.lib_r5rs) {
+      add_builtin_lib(tsc, search_builtin_lib("scheme/base"));
+#if USE_SCHEME_CHAR
+      add_builtin_lib(tsc, search_builtin_lib("scheme/char"));
+#endif
+#if USE_SCHEME_COMPLEX
+      add_builtin_lib(tsc, search_builtin_lib("scheme/complex"));
+#endif
+#if USE_SCHEME_CXR
+      add_builtin_lib(tsc, search_builtin_lib("scheme/cxr"));
+#endif
+#if USE_SCHEME_INEXACT
+      add_builtin_lib(tsc, search_builtin_lib("scheme/inexact"));
+#endif
+#if USE_SCHEME_WRITE
+      add_builtin_lib(tsc, search_builtin_lib("scheme/write"));
+#endif
+#if USE_MATH
+      add_builtin_op(tsc, SYMBOL_IDX(INEXACT2EXACT), OP_INEX2EX, 0);
+      add_builtin_op(tsc, SYMBOL_IDX(EXACT2INEXACT), OP_EX2INEX, 1);
+#endif
+   }
+#endif
 }
 /*
 * record the predefined operators
@@ -3863,7 +3888,6 @@ static void init_opers(tr7_engine_t tsc)
    for( ; it != end ; it++)
       add_builtin_lib(tsc, it);
 }
-
 /*
 **************************************************************************
 * SECTION
@@ -14267,6 +14291,12 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 #if USE_SRFI_136
    _SYMBOL_("mutable", MUTABLE)
    _SYMBOL_("immutable", IMMUTABLE)
+#endif
+#if USE_SCHEME_R5RS
+#if USE_MATH
+   _SYMBOL_("inexact->exact", INEXACT2EXACT)
+   _SYMBOL_("exact->inexact", EXACT2INEXACT)
+#endif
 #endif
 
 /*
