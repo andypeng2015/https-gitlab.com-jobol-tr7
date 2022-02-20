@@ -634,10 +634,6 @@ static const libdef_t builtin_libs[] = {
 */
 #define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
 
-static const char *get_opname(tr7_uint_t index, const char *defname);
-static const char *opername(tr7_t x);
-static const char *syntaxname(tr7_t x);
-
 static void log_str(tr7_engine_t tsc, const char *string);
 static void log_item(tr7_engine_t tsc, tr7_t item);
 static void log_item_string(tr7_engine_t tsc, tr7_t item);
