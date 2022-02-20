@@ -297,7 +297,7 @@
 * SECTION TYPING
 * --------------
 *
-* Definition of operation_code, the operation codes OP_... enumeration
+* Definition of opidx_t, the operation codes OP_... enumeration
 */
 #define _BEGIN_LIBRARY_(ID,NAME)
 #define _END_LIBRARY_(ID)
@@ -305,12 +305,12 @@
 #define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  OP_##CODE,
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  OP_##CODE,
 #define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  OP_##CODE,
-enum operation_code {
+typedef enum {
 #include __FILE__
    OP_MAXDEFINED
-};
+} opidx_t;
 /*
-* Definition of symbol_code, the symbol codes SYC_... enumeration
+* Definition of symidx_t, the symbol codes SYC_... enumeration
 */
 #define _BEGIN_LIBRARY_(ID,NAME)
 #define _END_LIBRARY_(ID)
@@ -322,10 +322,10 @@ enum operation_code {
 #else
 #define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
 #endif
-enum symbol_code {
+typedef enum {
 #include __FILE__
    SYC_MAXDEFINED
-};
+} symidx_t;
 /*
 * Definition of eval status
 * -------------------------
@@ -415,7 +415,7 @@ struct tr7_engine {
    tr7_t envir;              /* stack register for current environment */
    tr7_t oper;               /* temporary operation when returning EXEC */
    tr7_t dump;               /* stack register for next evaluation */
-   unsigned curop;           /* the current operation */
+   opidx_t curop;            /* current operation index */
    tr7_t value;              /* returned value */
    tr7_t values;             /* returned values */
 #if OPTIMIZE_NO_CALLCC
@@ -3788,14 +3788,14 @@ static void new_slot_in_env(tr7_engine_t tsc, tr7_t variable, tr7_t value)
 *
 */
 
-static const opdesc_t *opdesc_of_index(unsigned index)
+static opidx_t index_of_opdesc(const opdesc_t *op)
 {
-   return ((opdesc_t*)&operations) + index;
+   return (opidx_t)(op - ((opdesc_t*)&operations));
 }
 
-static unsigned index_of_opdesc(const opdesc_t *op)
+static const opdesc_t *opdesc_of_index(opidx_t index)
 {
-   return (unsigned)(op - ((opdesc_t*)&operations));
+   return ((opdesc_t*)&operations) + index;
 }
 
 static const char *get_opname(tr7_uint_t index, const char *defname)
@@ -3819,7 +3819,7 @@ static const char *syntaxname(tr7_t x)
    return opname(TR7_TO_SYNTAX(x));
 }
 
-static void add_oper(tr7_engine_t tsc, unsigned symbolidx, unsigned opnum, int issyntax)
+static void add_oper(tr7_engine_t tsc, symidx_t symbolidx, opidx_t opnum, int issyntax)
 {
    tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
    tr7_t sb = SYMBOL_AT(symbolidx);
@@ -3842,11 +3842,11 @@ static void add_builtin_lib(tr7_engine_t tsc, const libdef_t *slib)
 {
    const opdesc_t *cur = slib->head;
    const opdesc_t *end = &cur[slib->count];
-   unsigned opidx = index_of_opdesc(cur);
+   opidx_t opidx = index_of_opdesc(cur);
 
    for ( ; cur != end ; opidx++, cur++)
       if (cur->named)
-         add_oper(tsc, cur->symbolidx, opidx, cur->syntax);
+         add_oper(tsc, (symidx_t)cur->symbolidx, opidx, cur->syntax);
 
    if (slib->head == (const opdesc_t*)&operations.lib_base) {
       add_oper(tsc, SYMBOL_IDX(CALL_CC), OP_CALLCC, 0);
@@ -7286,7 +7286,7 @@ static int get_libname(tr7_t libname, char buffer[], int size)
 
 /* ========== Evaluation Cycle: handling stack ========== */
 
-static int s_goto(tr7_engine_t tsc, int op)
+static int s_goto(tr7_engine_t tsc, opidx_t op)
 {
    tsc->curop = op;
    return Cycle_Goto;
@@ -7338,7 +7338,7 @@ static int s_return(tr7_engine_t tsc)
       switch(TR7_CELL_KIND(x)) {
       case TR7_HEAD_KIND_STACK:
          s = TR7_CELL_TO_STACK(x);
-         tsc->curop = TR7_HEAD_VALUE(s->head);
+         tsc->curop = (opidx_t)TR7_HEAD_VALUE(s->head);
          tsc->args = s->args;
          tsc->envir = s->env;
          tsc->dump = s->dump;
@@ -7428,7 +7428,7 @@ static tr7_t get_values(tr7_engine_t tsc)
    return TR7_IS_NIL(tsc->values) ? TR7_LIST1(tsc, tsc->value) : tsc->values;
 }
 
-static tr7_t mk_stack(tr7_engine_t tsc, enum operation_code op, tr7_t args, tr7_t env, tr7_t dump)
+static tr7_t mk_stack(tr7_engine_t tsc, opidx_t op, tr7_t args, tr7_t env, tr7_t dump)
 {
 #if OPTIMIZE_NO_CALLCC
    tr7_stack_t s;
@@ -7453,27 +7453,27 @@ static tr7_t mk_stack(tr7_engine_t tsc, enum operation_code op, tr7_t args, tr7_
    return TR7_FROM_STACK(s);
 }
 
-static void s_push(tr7_engine_t tsc, enum operation_code op, tr7_t args, tr7_t env)
+static void s_push(tr7_engine_t tsc, opidx_t op, tr7_t args, tr7_t env)
 {
    tsc->dump = mk_stack(tsc, op, args, env, tsc->dump);
 }
 
-static void s_save(tr7_engine_t tsc, enum operation_code op, tr7_t args)
+static void s_save(tr7_engine_t tsc, opidx_t op, tr7_t args)
 {
    s_push(tsc, op, args, tsc->envir);
 }
 
-static void s_save_nil(tr7_engine_t tsc, enum operation_code op)
+static void s_save_nil(tr7_engine_t tsc, opidx_t op)
 {
    s_save(tsc, op, TR7_NIL);
 }
 
-static void s_save_cons(tr7_engine_t tsc, enum operation_code op, tr7_t car, tr7_t cdr)
+static void s_save_cons(tr7_engine_t tsc, opidx_t op, tr7_t car, tr7_t cdr)
 {
    s_save(tsc, op, tr7_cons(tsc, car, cdr));
 }
 
-static void s_save_arg1(tr7_engine_t tsc, enum operation_code op, tr7_t arg1)
+static void s_save_arg1(tr7_engine_t tsc, opidx_t op, tr7_t arg1)
 {
    s_save_cons(tsc, op, arg1, TR7_NIL);
 }
@@ -8089,7 +8089,7 @@ static int op_quote(tr7_engine_t tsc)
 /* operate quasiquote */
 static int do_quasiquote(tr7_engine_t tsc, int depth, tr7_t item)
 {
-   enum operation_code op;
+   opidx_t op;
    tr7_t head, tail;
    for(;;) {
       if (!TR7_IS_PAIR(item)) /* TODO: what for arrays? */
@@ -8410,7 +8410,7 @@ static int op_case_next(tr7_engine_t tsc)
 }
 
 /* operate 'and' or 'or' */
-static int do_and_or(tr7_engine_t tsc, tr7_t exprs, enum operation_code op)
+static int do_and_or(tr7_engine_t tsc, tr7_t exprs, opidx_t op)
 {
    tr7_t next = TR7_CDR(exprs);
    if (!TR7_IS_NIL(next))
@@ -8504,7 +8504,7 @@ static int op_unless_next(tr7_engine_t tsc)
 
 /* ========== binding ========== */
 
-static int do_let(tr7_engine_t tsc, enum operation_code op, tr7_t todo, tr7_t done)
+static int do_let(tr7_engine_t tsc, opidx_t op, tr7_t todo, tr7_t done)
 {
    if (!TR7_IS_PAIR(todo))
       return s_return_single(tsc, done);
@@ -8512,7 +8512,7 @@ static int do_let(tr7_engine_t tsc, enum operation_code op, tr7_t todo, tr7_t do
    return s_eval(tsc, TR7_CADAR(todo));
 }
 
-static int do_let1(tr7_engine_t tsc, enum operation_code op, tr7_t value)
+static int do_let1(tr7_engine_t tsc, opidx_t op, tr7_t value)
 {
    tr7_t todo = TR7_CAR(tsc->args);
    tr7_t done = TR7_CONS3(tsc, value, TR7_CAAR(todo), TR7_CDR(tsc->args));
@@ -8623,7 +8623,7 @@ static int op_let3(tr7_engine_t tsc)
 }
 
 /* operate let* (calculate parameters) */
-static int do_let1star(tr7_engine_t tsc, enum operation_code op, tr7_t binds)
+static int do_let1star(tr7_engine_t tsc, opidx_t op, tr7_t binds)
 {
    if (TR7_IS_NIL(binds))
       return s_return(tsc);
@@ -9036,7 +9036,7 @@ static int op_is_promise(tr7_engine_t tsc)
 
 static int do_force(tr7_engine_t tsc, tr7_t promise)
 {
-   enum operation_code op = promise_is_delay_force(promise)
+   opidx_t op = promise_is_delay_force(promise)
                                ? OP_FORCE_DELAYED : OP_SAVE_FORCED;
    s_save(tsc, op, promise);
    new_environment(tsc, promise_env(promise));
@@ -9115,7 +9115,7 @@ static int op_let_syntax(tr7_engine_t tsc)
 }
 
 /* operate 'define' or 'macro' */
-static int do_define_or_macro(tr7_engine_t tsc, enum operation_code nextop)
+static int do_define_or_macro(tr7_engine_t tsc, opidx_t nextop)
 {
    tr7_t name, expr, formals;
 
@@ -12584,7 +12584,7 @@ static int op_with_output_file(tr7_engine_t tsc)
 /*================= load  library ====================*/
 
 /* helper to implement 'include' and 'include-ci' */
-static int do_include(tr7_engine_t tsc, unsigned ci_loadflag, enum operation_code op)
+static int do_include(tr7_engine_t tsc, unsigned ci_loadflag, opidx_t op)
 {
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
@@ -12631,7 +12631,7 @@ static int op_import_get(tr7_engine_t tsc)
 }
 
 /* push the environment of the library of name libname */
-static int import_get_or_check(tr7_engine_t tsc, tr7_t libname, enum operation_code op)
+static int import_get_or_check(tr7_engine_t tsc, tr7_t libname, opidx_t op)
 {
    char basename[BASENAME_SIZE + 1];
    const libdef_t *slib;
@@ -12841,7 +12841,7 @@ static int op_import_add(tr7_engine_t tsc)
 static int import_importset(tr7_engine_t tsc, tr7_t set)
 {
    tr7_t symbol, args, subset;
-   enum operation_code op;
+   opidx_t op;
 
    if (TR7_IS_PAIR(set)) {
       symbol = TR7_CAR(set);
@@ -12895,7 +12895,7 @@ static int invalid_cond_expand_cond(tr7_engine_t tsc, tr7_t cond)
    return Error_1(tsc, "invalid cond-expand condition", cond);
 }
 
-static int eval_cond_expand_args(tr7_engine_t tsc, tr7_t args, enum operation_code op)
+static int eval_cond_expand_args(tr7_engine_t tsc, tr7_t args, opidx_t op)
 {
    tr7_t y = TR7_CDR(args);
    if (TR7_IS_PAIR(y))
@@ -12982,7 +12982,7 @@ static int eval_cond_expand_cond_or_else(tr7_engine_t tsc, tr7_t cond)
 }
 
 /* implement 'cond-expand' */
-static int cond_expand_do(tr7_engine_t tsc, tr7_t next, enum operation_code op)
+static int cond_expand_do(tr7_engine_t tsc, tr7_t next, opidx_t op)
 {
    tr7_t y;
 
@@ -13053,7 +13053,7 @@ static int op_define_library_cond(tr7_engine_t tsc)
    return s_goto(tsc, OP_DEFLIB_INNER);
 }
 
-static void s_save_deflib(tr7_engine_t tsc, enum operation_code op, tr7_t car, tr7_t cdr)
+static void s_save_deflib(tr7_engine_t tsc, opidx_t op, tr7_t car, tr7_t cdr)
 {
    if (!TR7_IS_NIL(cdr))
       s_save_cons(tsc, op, car, cdr);
@@ -13851,17 +13851,17 @@ static int check_args_nv(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_
 /*****************************************************************************/
 
 /* kernel of this interpreter */
-static void Eval_Cycle(tr7_engine_t tsc, enum operation_code op)
+static void Eval_Cycle(tr7_engine_t tsc, opidx_t op)
 {
    int r;
 
    tsc->curop = op;
    for (;;) {
-      const opdesc_t *pcd = opdesc_of_index((unsigned)tsc->curop);
+      const opdesc_t *pcd = opdesc_of_index(tsc->curop);
 #if USE_TRACING
       if (tsc->tracing) {
          char msg[STRBUFFSIZE];
-         snprintf(msg, STRBUFFSIZE, "\n[OP %d%s%s]", tsc->curop, pcd->hassymbol ? " " : "", pcd->hassymbol ? opname(tsc->curop) : "");
+         snprintf(msg, STRBUFFSIZE, "\n[OP %u%s%s]", (unsigned)tsc->curop, pcd->hassymbol ? " " : "", pcd->hassymbol ? opname(tsc->curop) : "");
          log_str(tsc, msg);
       }
 #endif
