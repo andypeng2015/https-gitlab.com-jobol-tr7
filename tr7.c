@@ -3815,14 +3815,15 @@ static const char *syntaxname(tr7_t x)
    return opname(TR7_TO_SYNTAX(x));
 }
 
-static void add_oper(tr7_engine_t tsc, symidx_t symbolidx, opidx_t opnum, int issyntax)
+static void add_builtin_op(tr7_engine_t tsc, symidx_t symbolidx, opidx_t opnum, int issyntax)
 {
    tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
    tr7_t sb = SYMBOL_AT(symbolidx);
    new_slot_in_env(tsc, sb, op);
 }
-
-/* search the builtin library of name */
+/*
+* search the builtin library of name
+*/
 static const libdef_t *search_builtin_lib(const char *name)
 {
    const libdef_t *it = builtin_libs;
@@ -3832,8 +3833,9 @@ static const libdef_t *search_builtin_lib(const char *name)
          return it;
    return 0;
 }
-
-/* record operators of a builtin library */
+/*
+* record operators of a builtin library
+*/
 static void add_builtin_lib(tr7_engine_t tsc, const libdef_t *slib)
 {
    const opdesc_t *cur = slib->head;
@@ -3842,15 +3844,18 @@ static void add_builtin_lib(tr7_engine_t tsc, const libdef_t *slib)
 
    for ( ; cur != end ; opidx++, cur++)
       if (cur->named)
-         add_oper(tsc, (symidx_t)cur->symbolidx, opidx, cur->syntax);
+         add_builtin_op(tsc, (symidx_t)cur->symbolidx, opidx, cur->syntax);
 
+   /* aliases for (scheme base) */
    if (slib->head == (const opdesc_t*)&operations.lib_base) {
-      add_oper(tsc, SYMBOL_IDX(CALL_CC), OP_CALLCC, 0);
-      add_oper(tsc, SYMBOL_IDX(LAMBDA_CHAR), OP_LAMBDA, 1);
+      add_builtin_op(tsc, SYMBOL_IDX(CALL_CC), OP_CALLCC, 0);
+      add_builtin_op(tsc, SYMBOL_IDX(LAMBDA_CHAR), OP_LAMBDA, 1);
    }
-}
 
-/* record the predefined operators */
+}
+/*
+* record the predefined operators
+*/
 static void init_opers(tr7_engine_t tsc)
 {
    const libdef_t *it = builtin_libs;
