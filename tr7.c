@@ -1613,32 +1613,32 @@ int tr7_list_length(tr7_t a)
 static int list_copy(tr7_engine_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
 {
    int i = 0;
-   tr7_t cdr;
+   tr7_t cdr, first = TR7_NIL;
    tr7_pair_t slow, iter, copy, prev = NULL;
 
    slow = iter = TR7_TO_PAIR(a);
    for (;;) {
       /* copy if possible */
       copy = GET_CELLS(tsc, copy, 0);
-      if (copy == NULL) {
-         cdr = TR7_NIL;
+      if (copy == NULL)
          break;
-      }
       copy->car = iter->car;
-      copy->cdr = TR7_NIL;
       if (prev != NULL)
          prev->cdr =  TR7_FROM_PAIR(copy);
       else {
-         *head =  TR7_FROM_PAIR(copy);
-         push_recent_alloc(tsc, *head);
+         first =  TR7_FROM_PAIR(copy);
+         push_recent_alloc(tsc, first);
       }
 
       /* next */
       prev = copy;
       cdr = iter->cdr;
-      if (!TR7_IS_PAIR(cdr))
+      if (!TR7_IS_PAIR(cdr)) {
+         copy->cdr = cdr;
          break;
+      }
       iter = TR7_TO_PAIR(cdr);
+      copy->cdr = TR7_NIL;
 
       /* check loop */
       i++;
@@ -1654,8 +1654,8 @@ static int list_copy(tr7_engine_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
       *tail = *head = TR7_NIL;
       return 0;
    }
+   *head = first;
    *tail = TR7_FROM_PAIR(prev);
-   prev->cdr = cdr;
    return TR7_IS_NIL(cdr);
 }
 /*
