@@ -86,6 +86,7 @@ typedef tr7_pair_t tr7_t;
 * The special value TR7_VOID is intended to represent
 * an invalid value of TR7. On purpose, its value is equal or
 * equivalent to the C value NULL.
+*
 * The value TR7_VOID is used internally for indicating
 * a non-value value (or an undefined value).
 */
@@ -558,38 +559,69 @@ typedef intptr_t tr7_head_t;
 *     +---+---+ - - - - - +---+---+---+---+---+---+---+---+
 *     |   V A L U E       |MUT|MARKIDX|    K I N D        |
 *     +---+---+ - - - - - +---+---+---+---+---+---+---+---+
+*                         <············HEAD···············>
+*
+* Where:
+* - KIND    indicates the kind of cell (string, vector, ...)
+* - MARKIDX can be used internally by the garbage collector
+* - MUT     if set indicates immutability of the cell (IMMUTABLE)
+* - VALUE   any value having mean for the kind
+*
+* Values for bit field KIND
 */
 #define TR7_SHIFT_HEAD_KIND        0
 #define TR7_WIDTH_HEAD_KIND        5
-#define TR7_MASK_HEAD_KIND         0037
-
-#define TR7_SHIFT_HEAD_MARKIDX     5
+#define TR7_MASK_HEAD_KIND         (((1 << TR7_WIDTH_HEAD_KIND) - 1) << TR7_SHIFT_HEAD_KIND)
+/*
+* Values for bit field MARKIDX
+*/
+#define TR7_SHIFT_HEAD_MARKIDX     (TR7_SHIFT_HEAD_KIND + TR7_WIDTH_HEAD_KIND)
 #define TR7_WIDTH_HEAD_MARKIDX     2
-#define TR7_MASK_HEAD_MARKIDX      0140
+#define TR7_MASK_HEAD_MARKIDX      (((1 << TR7_WIDTH_HEAD_MARKIDX) - 1) << TR7_SHIFT_HEAD_MARKIDX)
 #define TR7_MAX_HEAD_MARKIDX       ((1 << TR7_WIDTH_HEAD_MARKIDX) - 1)
-
-#define TR7_SHIFT_HEAD_IMMUTABLE   7
+/*
+* Values for bit field IMMUTABLE
+*/
+#define TR7_SHIFT_HEAD_IMMUTABLE   (TR7_SHIFT_HEAD_MARKIDX + TR7_WIDTH_HEAD_MARKIDX)
 #define TR7_WIDTH_HEAD_IMMUTABLE   1
-#define TR7_MASK_HEAD_IMMUTABLE    0200
-
-#define TR7_WIDTH_HEAD_FLAGS       8
-#define TR7_MASK_HEAD_FLAGS        0377
-
+#define TR7_MASK_HEAD_IMMUTABLE    (((1 << TR7_WIDTH_HEAD_IMMUTABLE) - 1) << TR7_SHIFT_HEAD_IMMUTABLE)
+/*
+* Values for meta bit field FLAGS
+*/
+#define TR7_WIDTH_HEAD_FLAGS       (TR7_WIDTH_HEAD_KIND + TR7_WIDTH_HEAD_MARKIDX + TR7_WIDTH_HEAD_IMMUTABLE)
+#define TR7_MASK_HEAD_FLAGS        (((1 << TR7_WIDTH_HEAD_FLAGS) - 1) << TR7_SHIFT_HEAD_KIND)
+/*
+* Extract the kind of a cell's header
+*/
 #define TR7_HEAD_KIND(h)           ((h) & TR7_MASK_HEAD_KIND)
-
+/*
+* Get and set the MARKIDX value of a cell's header
+*/
 #define TR7_HEAD_MARKIDX_GET(h)    (((h) >> TR7_SHIFT_HEAD_MARKIDX) & TR7_MAX_HEAD_MARKIDX)
 #define TR7_HEAD_MARKIDX_SET(h,v)  (((h) & ~TR7_MASK_HEAD_MARKIDX) | ((v) << TR7_SHIFT_HEAD_MARKIDX))
-
+/*
+* Get and set the IMMUTABLE value of a cell's header
+*/
 #define TR7_HEAD_IS_IMMUTABLE(h)   ((h) & TR7_MASK_HEAD_IMMUTABLE)
 #define TR7_HEAD_SET_IMMUTABLE(h)  ((h) | TR7_MASK_HEAD_IMMUTABLE)
-
+/*
+* Get the meta values of FLAGS of a cell's header
+*/
 #define TR7_HEAD_FLAGS(h)          ((h) & TR7_MASK_HEAD_FLAGS)
-#define TR7_HEAD_VALUE(h)          (((tr7_int_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
-#define TR7_HEAD_UVALUE(h)         (((tr7_uint_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
-#define TR7_HEAD_SET_VALUE(h,v)    (((v) << TR7_WIDTH_HEAD_FLAGS) | TR7_HEAD_FLAGS(h))
-#define TR7_HEAD_SET_UVALUE(h,v)   (((v) << TR7_WIDTH_HEAD_FLAGS) | TR7_HEAD_FLAGS(h))
-
+/*
+* Make a cell's header from its VALUE and its FLAGS
+*/
 #define TR7_MAKE_HEAD(v,f)         (((v) << TR7_WIDTH_HEAD_FLAGS) | (f))
+/*
+* Get and set signed VALUE of a cell's header
+*/
+#define TR7_HEAD_VALUE(h)          (((tr7_int_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
+#define TR7_HEAD_SET_VALUE(h,v)    TR7_MAKE_HEAD(v,TR7_HEAD_FLAGS(h))
+/*
+* Get and set unsigned VALUE of a cell's header
+*/
+#define TR7_HEAD_UVALUE(h)         (((tr7_uint_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
+#define TR7_HEAD_SET_UVALUE(h,v)   TR7_MAKE_HEAD(v,TR7_HEAD_FLAGS(h))
 /*
 *****************************************************************************
 * Defining tr7_cell_t
@@ -602,7 +634,7 @@ typedef intptr_t tr7_head_t;
 union tr7_cell {
    tr7_head_t head;  /* common case, standard head of a cell */
    tr7_cell_t link;  /* used by memory manager to link free cells */
-   tr7_t      ____; /* not used, here to ensure condidzncy of union */
+   tr7_t      ____; /* not used, here to ensure coherency of union */
 };
 /*
 * Macros for manipulating cells, tr7_t value wraps a pointer to a cell
