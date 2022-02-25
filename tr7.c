@@ -169,6 +169,9 @@
 #ifndef AUTO_SHARP_TO_SYMBOL
 #define AUTO_SHARP_TO_SYMBOL 1
 #endif
+#ifndef USE_RATIOS
+#define USE_RATIOS 0
+#endif
 
 #if USE_NO_FEATURES
 #  undef DUMP_LAMBDAS
@@ -614,6 +617,133 @@ static const libdef_t builtin_libs[] = {
 #include __FILE__
 
 };
+/*
+* for (scheme r5rs)
+*/
+#if USE_SCHEME_R5RS
+static const char deflib_r5rs[] =
+"(define-library (scheme r5rs)"
+ " (import (only (scheme base)"
+#if USE_RATIOS
+    " denominator numerator rationalize"
+#endif
+    " < <= = > >= - / * + abs and append apply assoc assq assv begin boolean?"
+    " caar cadr call-with-current-continuation call-with-values car case cdar"
+    " cddr cdr ceiling char<=? char<? char=? char>=? char>? char? char->integer"
+    " char-ready? close-input-port close-output-port complex? cond cons"
+    " current-input-port current-output-port define define-syntax"
+    " do dynamic-wind eof-object? eq? equal? eqv? even? exact exact? expt floor"
+    " for-each gcd if inexact inexact? input-port? integer? integer->char lambda"
+    " lcm length let let* letrec letrec-syntax let-syntax list list? list-ref"
+    " list->string list-tail list->vector make-string make-vector map max member"
+    " memq memv min modulo negative? newline not null? number? number->string"
+    " odd? or output-port? pair? peek-char positive? procedure?"
+    " quasiquote quote quotient rational? read-char real? remainder"
+    " reverse round set! set-car! set-cdr! string string<=? string<? string=?"
+    " string>=? string>? string? string-append string-copy string-fill!"
+    " string-length string->list string->number string-ref string-set!"
+    " string->symbol substring symbol? symbol->string truncate values vector"
+    " vector? vector-fill! vector-length vector->list vector-ref vector-set!"
+    " write-char zero?))"
+  " (export"
+#if USE_RATIOS
+    " denominator numerator rationalize"
+#endif
+    " < <= = > >= - / * + abs and append apply assoc assq assv begin boolean?"
+    " caar cadr call-with-current-continuation call-with-values car case cdar"
+    " cddr cdr ceiling char<=? char<? char=? char>=? char>? char? char->integer"
+    " char-ready? close-input-port close-output-port complex? cond cons"
+    " current-input-port current-output-port define define-syntax"
+    " do dynamic-wind eof-object? eq? equal? eqv? even? (rename exact inexact->exact) exact? expt floor"
+    " for-each gcd if (rename inexact exact->inexact) inexact? input-port? integer? integer->char lambda"
+    " lcm length let let* letrec letrec-syntax let-syntax list list? list-ref"
+    " list->string list-tail list->vector make-string make-vector map max member"
+    " memq memv min modulo negative? newline not null? number? number->string"
+    " odd? or output-port? pair? peek-char positive? procedure?"
+    " quasiquote quote quotient rational? read-char real? remainder"
+    " reverse round set! set-car! set-cdr! string string<=? string<? string=?"
+    " string>=? string>? string? string-append string-copy string-fill!"
+    " string-length string->list string->number string-ref string-set!"
+    " string->symbol substring symbol? symbol->string truncate values vector"
+    " vector? vector-fill! vector-length vector->list vector-ref vector-set!"
+    " write-char zero?)"
+#if USE_SCHEME_CHAR
+ " (import (only (scheme char)"
+    " char-alphabetic? char-ci<=? char-ci<? char-ci=? char-ci>=? char-ci>?"
+    " char-downcase char-lower-case? char-numeric? char-upcase char-upper-case?"
+    " char-whitespace? string-ci<=? string-ci<? string-ci=? string-ci>=? string-ci>?))"
+  " (export"
+    " char-alphabetic? char-ci<=? char-ci<? char-ci=? char-ci>=? char-ci>?"
+    " char-downcase char-lower-case? char-numeric? char-upcase char-upper-case?"
+    " char-whitespace? string-ci<=? string-ci<? string-ci=? string-ci>=? string-ci>?)"
+#endif
+#if USE_SCHEME_COMPLEX
+/*
+ " (import (scheme complex))"
+  " (export"
+    " angle imag-part magnitude make-polar make-rectangular real-part)"
+*/
+#endif
+#if USE_SCHEME_CXR
+ " (import (scheme cxr))"
+  " (export"
+    " caaaar caaadr caaar caadar caaddr caadr cadaar cadadr cadar caddar cadddr caddr"
+    " cdaaar cdaadr cdaar cdadar cdaddr cdadr cddaar cddadr cddar cdddar cddddr cdddr)"
+#endif
+#if USE_SCHEME_EVAL
+ " (import (only (scheme eval) eval))"
+  " (export"
+    " eval)"
+#endif
+#if USE_SCHEME_FILE
+ " (import (only (scheme file)"
+    " call-with-input-file call-with-output-file open-input-file open-output-file"
+    " with-input-from-file with-output-to-file))"
+  " (export"
+    " call-with-input-file call-with-output-file open-input-file open-output-file"
+    " with-input-from-file with-output-to-file)"
+#endif
+#if USE_SCHEME_INEXACT
+ " (import (only (scheme inexact)"
+    " acos asin atan cos exp log sin sqrt tan))"
+  " (export"
+    " acos asin atan cos exp log sin sqrt tan)"
+#endif
+#if USE_SCHEME_LAZY
+ " (import (only (scheme lazy)"
+    " delay force))"
+  " (export"
+    " delay force)"
+#endif
+#if USE_SCHEME_LOAD
+ " (import (scheme load))"
+  " (export"
+    " load)"
+#endif
+#if USE_SCHEME_READ
+ " (import (scheme read))"
+  " (export"
+    " read)"
+#endif
+#if USE_SCHEME_REPL
+ " (import (scheme repl))"
+  " (export"
+    " interaction-environment)"
+#endif
+#if USE_SCHEME_WRITE
+ " (import (only (scheme write)"
+    " display write))"
+  " (export"
+    " display write)"
+#endif
+/*
+ " (import (tr7 environment))"
+  " (export"
+    " null-environment scheme-report-environment)"
+*/
+")";
+#endif
+
 /*
 **************************************************************************
 * SECTION DECLARATION
@@ -3849,32 +3979,6 @@ static void add_builtin_lib(tr7_engine_t tsc, const libdef_t *slib)
       add_builtin_op(tsc, SYMBOL_IDX(CALL_CC), OP_CALLCC, 0);
       add_builtin_op(tsc, SYMBOL_IDX(LAMBDA_CHAR), OP_LAMBDA, 1);
    }
-
-#if USE_SCHEME_R5RS
-   /* aliases for (scheme r5rs) */
-   if (slib->head == (const opdesc_t*)&operations.lib_r5rs) {
-      add_builtin_lib(tsc, search_builtin_lib("scheme/base"));
-#if USE_SCHEME_CHAR
-      add_builtin_lib(tsc, search_builtin_lib("scheme/char"));
-#endif
-#if USE_SCHEME_COMPLEX
-      add_builtin_lib(tsc, search_builtin_lib("scheme/complex"));
-#endif
-#if USE_SCHEME_CXR
-      add_builtin_lib(tsc, search_builtin_lib("scheme/cxr"));
-#endif
-#if USE_SCHEME_INEXACT
-      add_builtin_lib(tsc, search_builtin_lib("scheme/inexact"));
-#endif
-#if USE_SCHEME_WRITE
-      add_builtin_lib(tsc, search_builtin_lib("scheme/write"));
-#endif
-#if USE_MATH
-      add_builtin_op(tsc, SYMBOL_IDX(INEXACT2EXACT), OP_INEX2EX, 0);
-      add_builtin_op(tsc, SYMBOL_IDX(EXACT2INEXACT), OP_EX2INEX, 1);
-#endif
-   }
-#endif
 }
 /*
 * record the predefined operators
@@ -12694,6 +12798,11 @@ static int import_get_or_check(tr7_engine_t tsc, tr7_t libname, opidx_t op)
       return s_return_single(tsc, tsc->envir);
    }
 
+#if USE_SCHEME_R5RS
+   /* special (scheme r5rs) case */
+   if (strcmp(basename, "scheme/r5rs")
+    || !load_enter_string(tsc, (uint8_t*)deflib_r5rs, (uint8_t*)&deflib_r5rs[sizeof deflib_r5rs - 1], 0))
+#endif
    /* load the file */
    if (!load_enter_search_import(tsc, basename, sts))
       return Error_1(tsc, "unable to import", libname);
@@ -13925,6 +14034,9 @@ static const char *feature_list[] = {
 #if USE_MATH
    "tr7-use-math",
 #endif
+#if USE_RATIOS
+   "ratios",
+#endif
 };
 
 /* init the list of features */
@@ -14297,12 +14409,6 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("mutable", MUTABLE)
    _SYMBOL_("immutable", IMMUTABLE)
 #endif
-#if USE_SCHEME_R5RS
-#if USE_MATH
-   _SYMBOL_("inexact->exact", INEXACT2EXACT)
-   _SYMBOL_("exact->inexact", EXACT2INEXACT)
-#endif
-#endif
 
 /*
 **************************************************************************
@@ -14490,9 +14596,11 @@ _BEGIN_LIBRARY_(base, "scheme/base")
 
    _PROC___(op_int_sqrt, "exact-integer-sqrt", 1, 1, TR7ARG_NUMBER, EXACT_SQRT)
 
+#if USE_RATIOS
 /*   _PROC___(op_numerator, "numerator", 1, 1, TR7ARG_NUMBER, NUMERATOR) */
 /*   _PROC___(op_denominator, "denominator", 1, 1, TR7ARG_NUMBER, DENOMINATOR) */
 /*   _PROC___(op_rationalize, "rationalize", 2, 2, TR7ARG_NUMBER, RATIONALIZE) */
+#endif
 
    _PROC___(op_num2str, "number->string", 1, 2, TR7ARG_NUMBER TR7ARG_INTEGER, NUM2STR)
    _PROC___(op_str2num, "string->number", 1, 2, TR7ARG_STRING TR7ARG_INTEGER, STR2NUM)
@@ -14886,14 +14994,6 @@ _BEGIN_LIBRARY_(write, "scheme/write")
 _END_LIBRARY_(write)
 #endif
 
-/*================= (scheme r5rs) ====================*/
-#if USE_SCHEME_R5RS
-_BEGIN_LIBRARY_(r5rs, "scheme/r5rs")
-/*   _PROC___(op_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
-/*   _PROC___(op_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
-_END_LIBRARY_(r5rs)
-#endif
-
 /*================= (srfi 136) ====================*/
 #if USE_SRFI_136
 _BEGIN_LIBRARY_(srfi_136, "srfi/136")
@@ -14916,6 +15016,10 @@ _BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
    _PROC___(op_oblist, "oblist", 0, 0, NULL, OBLIST)
    _PROC___(op_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
    _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
+#if USE_SCHEME_R5RS
+/*   _PROC___(op_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
+/*   _PROC___(op_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
+#endif
 _END_LIBRARY_(tr7_environment)
 
 #if USE_DL

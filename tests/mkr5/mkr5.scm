@@ -135,5 +135,5 @@
      (display-scheme-r5rs-code with-cond-expand)
      (get-output-string (current-output-port))))
 
-(write (make-scheme-r5rs-code #t))
+(display (make-scheme-r5rs-code #f))
 
