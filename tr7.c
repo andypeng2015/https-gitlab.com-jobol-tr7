@@ -7434,6 +7434,11 @@ static int s_return_true(tr7_engine_t tsc)
    return s_return_single(tsc, TR7_TRUE);
 }
 
+static int s_return_EOF(tr7_engine_t tsc)
+{
+   return s_return_single(tsc, TR7_EOF);
+}
+
 static int s_return_boolean(tr7_engine_t tsc, int value)
 {
    return value ? s_return_true(tsc) : s_return_false(tsc);
@@ -12120,7 +12125,7 @@ static int op_read_char(tr7_engine_t tsc)
    port_t *pt = get_optional_inport(tsc, tsc->args);
    wint_t car = port_read_char(tsc, pt);
    if (car == WEOF)
-      return s_return_single(tsc, TR7_EOF);
+      return s_return_EOF(tsc);
    return s_return_single(tsc, TR7_FROM_CHAR(car));
 }
 
@@ -12130,7 +12135,7 @@ static int op_peek_char(tr7_engine_t tsc)
    port_t *pt = get_optional_inport(tsc, tsc->args);
    wint_t car = port_read_char(tsc, pt);
    if (car == WEOF)
-      return s_return_single(tsc, TR7_EOF);
+      return s_return_EOF(tsc);
    port_unread_char(tsc, pt, car);
    return s_return_single(tsc, TR7_FROM_CHAR(car));
 }
@@ -12147,7 +12152,7 @@ static int op_read_line(tr7_engine_t tsc)
    for(;;) {
       car = port_read_char(tsc, pt);
       if (car == WEOF && strbuff_length(tsc) == 0)
-         return s_return_single(tsc, TR7_EOF);
+         return s_return_EOF(tsc);
       if (car == WEOF || car == '\n') {
          if (!strbuff_stop(tsc))
             break;
@@ -12173,7 +12178,7 @@ static int op_is_eof_object(tr7_engine_t tsc)
 /* implementation of 'eof-object' */
 static int op_eof_object(tr7_engine_t tsc)
 {
-   return s_return_single(tsc, TR7_EOF);
+   return s_return_EOF(tsc);
 }
 
 /* implementation of 'char-ready?' */
@@ -12209,7 +12214,7 @@ static int op_read_u8(tr7_engine_t tsc)
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int byte = port_read_byte(tsc, pt);
    if (byte == EOF)
-      return s_return_single(tsc, TR7_EOF);
+      return s_return_EOF(tsc);
    return s_return_single(tsc, TR7_FROM_INT(byte));
 }
 
@@ -12219,7 +12224,7 @@ static int op_peek_u8(tr7_engine_t tsc)
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int byte = port_read_byte(tsc, pt);
    if (byte == EOF)
-      return s_return_single(tsc, TR7_EOF);
+      return s_return_EOF(tsc);
    port_unread_byte(tsc, pt, byte);
    return s_return_single(tsc, TR7_FROM_INT(byte));
 }
@@ -12245,7 +12250,7 @@ static int op_read_bytevector(tr7_engine_t tsc)
    content = TR7_CONTENT_BYTEVECTOR(res);
    nread = port_read_bytes(tsc, pt, content, len);
    if (nread == EOF)
-      return s_return_single(tsc, TR7_EOF);
+      return s_return_EOF(tsc);
    if (nread < len)
       TR7_SET_LENGTH_BYTEVECTOR(res, nread);
    return s_return_single(tsc, res);
@@ -12270,7 +12275,7 @@ static int op_read_bytevector_to(tr7_engine_t tsc)
 
    nread = port_read_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    if (nread == EOF)
-      return s_return_single(tsc, TR7_EOF);
+      return s_return_EOF(tsc);
    return s_return_single(tsc, TR7_FROM_INT(nread));
 }
 
