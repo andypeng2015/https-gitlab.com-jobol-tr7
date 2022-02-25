@@ -12146,6 +12146,8 @@ static int op_read_line(tr7_engine_t tsc)
    strbuff_start(tsc);
    for(;;) {
       car = port_read_char(tsc, pt);
+      if (car == WEOF && strbuff_length(tsc) == 0)
+         return s_return_single(tsc, TR7_EOF);
       if (car == WEOF || car == '\n') {
          if (!strbuff_stop(tsc))
             break;
