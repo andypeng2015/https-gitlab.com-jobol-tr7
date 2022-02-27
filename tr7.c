@@ -338,6 +338,7 @@ typedef enum {
 * -------------------------
 */
 enum eval_status {
+   Cycle_Continue,
    Cycle_Goto,
    Cycle_Return,
    Cycle_Error,
@@ -12831,7 +12832,7 @@ static int check_import_args(tr7_engine_t tsc, tr7_t envir, tr7_t list, int rena
    }
    if (!TR7_IS_NIL(iter))
          return Error_1(tsc, "improper import", list);
-   return 0;
+   return Cycle_Continue;
 }
 
 /* apply import-only */
@@ -12842,7 +12843,7 @@ static int op_import_only(tr7_engine_t tsc)
    tr7_t env_in = tsc->value;
    tr7_t list = tsc->args;
    int sts = check_import_args(tsc, env_in, list, 0);
-   if (sts)
+   if (sts != Cycle_Continue)
       return sts;
    while(TR7_IS_PAIR(list)) {
       sym = TR7_CAR(list);
@@ -12870,7 +12871,7 @@ static int op_import_except(tr7_engine_t tsc)
 {
    struct import_except_s s;
    int sts = check_import_args(tsc, tsc->value, tsc->args, 0);
-   if (sts)
+   if (sts != Cycle_Continue)
       return sts;
 
    s.tsc = tsc;
@@ -12943,7 +12944,7 @@ static int op_import_rename(tr7_engine_t tsc)
 {
    struct import_rename_s s;
    int sts = check_import_args(tsc, tsc->value, tsc->args, 1);
-   if (sts)
+   if (sts != Cycle_Continue)
       return sts;
 
    s.tsc = tsc;
