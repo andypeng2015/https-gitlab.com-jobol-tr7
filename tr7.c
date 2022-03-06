@@ -9377,14 +9377,17 @@ static eval_status_t op_type_constructor(tr7_engine_t tsc)
 static eval_status_t op_type_accessor(tr7_engine_t tsc)
 {
    tr7_record_t rec;
-   tr7_t index, target = tsc->args;
-   tr7_t recid = TR7_CAR(target);
-   target = TR7_CDR(target);
-   index = TR7_CAR(target);
-   target = TR7_CADR(target);
+   tr7_t index, target, args = tsc->args;
+   tr7_t recid = TR7_CAR(args);
+   args = TR7_CDR(args);
+   index = TR7_CAR(args);
+   args = TR7_CDR(args);
+   if (TR7_IS_NIL(args))
+      return Error_0(tsc, "missing type instance");
+   target = TR7_CAR(args);
    rec = tr7_as_record_cond(target, recid);
    if (!rec)
-      return Error_0(tsc, "bad type");
+      return Error_1(tsc, "bad type", target);
    return s_return_single(tsc, rec->items[TR7_TO_INT(index)]);
 }
 
@@ -9392,13 +9395,18 @@ static eval_status_t op_type_accessor(tr7_engine_t tsc)
 static eval_status_t op_type_modifier(tr7_engine_t tsc)
 {
    tr7_record_t rec;
-   tr7_t index, target, value = tsc->args;
-   tr7_t recid = TR7_CAR(value);
-   value = TR7_CDR(value);
-   index = TR7_CAR(value);
-   value = TR7_CDR(value);
-   target = TR7_CAR(value);
-   value = TR7_CADR(value);
+   tr7_t index, target, value, args = tsc->args;
+   tr7_t recid = TR7_CAR(args);
+   args = TR7_CDR(args);
+   index = TR7_CAR(args);
+   args = TR7_CDR(args);
+   if (TR7_IS_NIL(args))
+      return Error_0(tsc, "missing type instance");
+   target = TR7_CAR(args);
+   args = TR7_CDR(args);
+   if (TR7_IS_NIL(args))
+      return Error_0(tsc, "missing type set value");
+   value = TR7_CAR(args);
    rec = tr7_as_record_cond(target, recid);
    if (!rec)
       return Error_0(tsc, "bad type");
