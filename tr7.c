@@ -7846,7 +7846,6 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
    }
 
    t = tr7_make_string_copy(tsc, str);
-fprintf(stderr, "ERROR %s\n", str);
    return mk_error_instance(tsc, errdsc, t, a);
 }
 
