@@ -14052,8 +14052,14 @@ static void Eval_Cycle(tr7_engine_t tsc, opidx_t op)
    }
 }
 
-/* ========== Featuring ========== */
 
+/*
+**************************************************************************
+* SECTION FEATURING
+* -----------------
+*
+* The feature list
+*/
 static const char *feature_list[] = {
    "r7rs",
    "tr7",
@@ -14064,14 +14070,17 @@ static const char *feature_list[] = {
    "ratios",
 #endif
 };
-
-/* init the list of features */
+/*
+* init the list of features
+*/
 static void init_features(tr7_engine_t tsc)
 {
    unsigned n = sizeof feature_list / sizeof *feature_list;
    tsc->features = TR7_NIL;
-   while (n)
-      tsc->features = tr7_cons(tsc, tr7_get_symbol(tsc, feature_list[--n], 0), tsc->features);
+   while (n) {
+      tr7_t sf = tr7_get_symbol(tsc, feature_list[--n], 0);
+      tsc->features = tr7_cons(tsc, sf, tsc->features);
+   }
 }
 
 /* ========== Initialization of internals ========== */
