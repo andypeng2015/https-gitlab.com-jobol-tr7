@@ -9237,7 +9237,7 @@ static eval_status_t op_make_promise(tr7_engine_t tsc)
 /*================= macro (4.3) ====================*/
 
 /* implement 'let-syntax' & 'letrec-syntax' */
-static eval_status_t op_let_syntax(tr7_engine_t tsc)
+static eval_status_t do_let_syntax(tr7_engine_t tsc, int isrec)
 {
    tr7_t x, y, env;
 
@@ -9247,7 +9247,7 @@ static eval_status_t op_let_syntax(tr7_engine_t tsc)
       return Error_1(tsc, "Bad syntax of binding:", x);
    y = TR7_CDR(x);
    x = TR7_CAR(x);
-   if (tsc->curop == OP(LET0SYNREC)) {
+   if (isrec) {
       tsc->envir = env;
       predeclare_binding_rec(tsc, x, env);
    }
@@ -9258,6 +9258,18 @@ static eval_status_t op_let_syntax(tr7_engine_t tsc)
    }
    tsc->envir = env;
    return s_begin(tsc, y);
+}
+
+/* implement 'let-syntax' */
+static eval_status_t op_let_syntax(tr7_engine_t tsc)
+{
+   return do_let_syntax(tsc, 0);
+}
+
+/* implement 'letrec-syntax' */
+static eval_status_t op_letrec_syntax(tr7_engine_t tsc)
+{
+   return do_let_syntax(tsc, 1);
 }
 
 /* operate 'define' or 'macro' */
@@ -14541,7 +14553,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
 
    /*------- macro (4.3) ----------*/
    _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, NULL, LET0SYN)
-   _SYNTAX_(op_let_syntax, "letrec-syntax", 0, 0, NULL, LET0SYNREC)
+   _SYNTAX_(op_letrec_syntax, "letrec-syntax", 0, 0, NULL, LET0SYNREC)
 
    _SYNTAX_(op_macro, "macro", 0, 0, NULL, MACRO)
    ___OPER_(op_macro_next, NULL, 0, 0, NULL, MACRO_NEXT)
