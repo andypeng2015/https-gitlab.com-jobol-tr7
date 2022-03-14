@@ -8721,7 +8721,7 @@ static eval_status_t op_let1val(tr7_engine_t tsc)
 }
 
 /* implement 'let-values' */
-static eval_status_t op_letval(tr7_engine_t tsc)
+static eval_status_t op_let_values(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    tr7_t env = mk_environment(tsc, tsc->envir, 1);
@@ -9328,7 +9328,7 @@ static eval_status_t op_macro_next(tr7_engine_t tsc)
 }
 
 /* implement 'define-values' */
-static eval_status_t op_defval(tr7_engine_t tsc)
+static eval_status_t op_define_values(tr7_engine_t tsc)
 {
    tr7_t x, y;
 
@@ -9346,7 +9346,7 @@ static eval_status_t op_defval(tr7_engine_t tsc)
 }
 
 /* implement 'define-values' next */
-static eval_status_t op_defval_next(tr7_engine_t tsc)
+static eval_status_t op_define_values_next(tr7_engine_t tsc)
 {
    bind_list(tsc, tsc->args, get_values(tsc));
    return s_return_single(tsc, tsc->args);
@@ -14517,7 +14517,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    ___OPER_(op_let1, NULL, 0, 0, NULL, LET1)
    ___OPER_(op_let2, NULL, 0, 0, NULL, LET2)
    _SYNTAX_(op_letrec, "letrec", 0, 0, NULL, LET0REC)
-   _SYNTAX_(op_letval, "let-values", 0, 0, NULL, LET0VAL)
+   _SYNTAX_(op_let_values, "let-values", 0, 0, NULL, LET0VAL)
    ___OPER_(op_let1val, NULL, 0, 0, NULL, LET1VAL)
    ___OPER_(op_let2val, NULL, 0, 0, NULL, LET2VAL)
    ___OPER_(op_let3, NULL, 0, 0, NULL, LET3)
@@ -14570,8 +14570,8 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _SYNTAX_(op_define, "define", 0, 0, NULL, DEFINE)
    ___OPER_(op_define_next, NULL, 0, 0, NULL, DEFINE_NEXT)
 
-   _SYNTAX_(op_defval, "define-values", 0, 0, NULL, DEFVAL)
-   ___OPER_(op_defval_next, NULL, 0, 0, NULL, DEFVAL_NEXT)
+   _SYNTAX_(op_define_values, "define-values", 0, 0, NULL, DEFVAL)
+   ___OPER_(op_define_values_next, NULL, 0, 0, NULL, DEFVAL_NEXT)
 
    _SYNTAX_(op_define_syntax, "define-syntax", 0, 0, NULL, DEFSYN)
 
