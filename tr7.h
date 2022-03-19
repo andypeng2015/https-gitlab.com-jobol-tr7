@@ -1194,6 +1194,8 @@ TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
 TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
 
+#define TR7_CONS(tsc,a,b)               tr7_cons(tsc,a,b)
+#define TR7_CONS2(tsc,a,b)              tr7_cons(tsc,a,b)
 #define TR7_CONS3(tsc,a,b,c)            tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
 #define TR7_CONS4(tsc,a,b,c,d)          tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
 #define TR7_CONS5(tsc,a,b,c,d,e)        tr7_cons_n(tsc,4,(tr7_t[4]){a,b,c,d},e)
