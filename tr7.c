@@ -6120,32 +6120,41 @@ static int format_number(tr7_engine_t tsc, char *buffer, int length, int fbase, 
       return 0;
    }
 }
-
 /*
 **************************************************************************
+* SECTION WRITING
+* ===============
 *
+* scan items for its loops and fulfil the set of anchored values
+* accordingly to the exploration trail
 */
-/* ========== Routines for Printing ========== */
-
 static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t trail)
 {
    struct tr7_pair here;
    tr7_vector_t vec;
    tr7_uint_t idx, cnt;
 
+   /* is item to be checked? */
    if (TR7_IS_PAIR(item)
 #if DUMP_LAMBDAS
     || TR7_IS_LAMBDA(item)
 #endif
     || TR7_IS_VECTOR(item)) {
-      if (tr7_memq_pair(item, trail)) {
-         if (!tr7_assq_pair(item, anchors))
+      /* yes, to be checked.
+       * is it in the trail? */
+      if (tr7_memq_pair(item, trail) != NULL) {
+         /* in the trail.
+          * add to detected anchors if not already done */
+         if (tr7_assq_pair(item, anchors) == NULL)
             anchors = tr7_cons(tsc, tr7_cons(tsc, item, TR7_FROM_INT(0)), anchors);
       }
       else {
+         /* not in the trail.
+          * update the trail to include this item */
          here.car = item;
          here.cdr = trail;
          trail = TR7_FROM_PAIR(&here);
+         /* recursive scan of content of item with current trail */
          if (TR7_IS_PAIR(item)) {
             anchors = do_scan_loops(tsc, TR7_CAR(item), anchors, trail);
             anchors = do_scan_loops(tsc, TR7_CDR(item), anchors, trail);
@@ -6165,24 +6174,40 @@ static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
    }
    return anchors;
 }
-
+/*
+* scan the the content of item and return a list made
+* of pairs (x . 0) where x is a detected loops value.
+*/
 static tr7_t scan_loops(tr7_engine_t tsc, tr7_t item)
 {
    return do_scan_loops(tsc, item, TR7_NIL, TR7_NIL);
 }
-
+/*
+* scan the the content of item and fulfil the set of detected
+* values as pairs of (x . occur) where x is a detected value
+* and occur its count of detected occurence minus one
+*/
 static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
 {
    tr7_vector_t vec;
    tr7_uint_t idx, cnt;
 
+   /* is item to be checked? */
    if (TR7_IS_PAIR(item)
-    || TR7_IS_CELL(item)) {
+#if DUMP_LAMBDAS
+    || TR7_IS_LAMBDA(item)
+#endif
+    || TR7_IS_VECTOR(item)) {
+      /* yes, to be checked.
+       * search it in the set */
       tr7_pair_t p = tr7_assq_pair(item, set);
-      if (p)
+      if (p != NULL)
+         /* found in the set, increase its count */
          p->cdr = TR7_FROM_INT(TR7_TO_INT(p->cdr) + 1);
       else {
+         /* not found, add to the set */
          set = tr7_cons(tsc, tr7_cons(tsc, item, TR7_FROM_INT(0)), set);
+         /* recursive scan of content of item with current set */
          if (TR7_IS_PAIR(item)) {
             set = do_scan_shareds(tsc, TR7_CAR(item), set);
             set = do_scan_shareds(tsc, TR7_CDR(item), set);
@@ -6202,14 +6227,18 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
    }
    return set;
 }
-
+/*
+* scan the the content of item and return a list made
+* of pairs (x . 0) where x is a detected shared value.
+*/
 static tr7_t scan_shareds(tr7_engine_t tsc, tr7_t item)
 {
    tr7_t entries = do_scan_shareds(tsc, item, TR7_NIL);
    tr7_t anchors = TR7_NIL;
+   /* removes the entries with single occurency */
    while (!TR7_IS_NIL(entries)) {
       tr7_t next = TR7_CDR(entries);
-      if (TR7_TO_INT(TR7_CDAR(entries))) {
+      if (TR7_TO_INT(TR7_CDAR(entries)) != 0) {
          TR7_CDAR(entries) = TR7_FROM_INT(0);
          TR7_CDR(entries) = anchors;
          anchors = entries;
