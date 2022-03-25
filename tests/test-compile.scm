@@ -4,94 +4,97 @@
 
 (define test-cases '(
 
-	; reference
-;	a
+   ; reference
+   a
 
-	; quote
-	'a
-	'(a b)
+   ; quote
+   'a
+   '(a b)
 
-	; quasiquote
-	`a
-	`,a
-	`(,a)
-	`(,a b)
-	`(a ,b)
-	`(a ,b c)
-	`(a ,b c d)
-	`(a ,@(action 1 2) c)
+   ; quasiquote
+   `a
+   `,a
+   `(,a)
+   `(,a b)
+   `(a ,b)
+   `(a ,b c)
+   `(a ,b c d)
+   `(a ,@(action 1 2) c)
+   `(a ,b `(,c ,,d))
 
-	; begin
-	(begin)
-	(begin 1)
-	(begin 1 2)
-	(begin 1 2 3)
-	(begin (a b) (c d (e)) (f))
+   ; begin
+   (begin)
+   (begin 1)
+   (begin 1 2)
+   (begin 1 2 3)
+   (begin (a b) (c d (e)) (f))
 
-	; if then else
-	(if a b)
-	(if a b c)
-	(if (not a) b c)
-	(begin 0 (if a b c) d)
+   ; if then else
+   (if a b)
+   (if a b c)
+   (if (not a) b c)
+   (begin 0 (if a b c) d)
 
-	; unless
-	(unless a b c)
+   ; unless
+   (unless a b c)
 
-	; when
-	(when a b c)
+   ; when
+   (when a b c)
 
-	; or
-	(or a b c)
+   ; or
+   (or a b c)
 
-	; and
-	(and a b c)
+   ; and
+   (and a b c)
 
-	; cond
-	(cond (#t 1))
-	(cond (#t 1) (#f 6))
-	(cond (#t 1) (else 6))
-	(cond (#t 1) ((or #f #t) => x) (else 8))
-	; case
+   ; cond
+   (cond (#t 1))
+   (cond (#t 1) (#f 6))
+   (cond (#t 1) (else 6))
+   (cond (#t 1) ((or #f #t) => x) (else 8))
+   ; case
 
-	; let
-	(let () 5)
-	(let ((a u)(b a)) b a)
-	(let* ((a u)(b a)) b a)
-	(let ((a 5)) (let ((b a)) b) a)
-	(let-values (((a b) (values 5 6)))  b a)
+   ; let
+   (let () 5)
+   (let ((a u)(b a)) b a)
+   (let* ((a u)(b a)) b a)
+   (let ((a 5)) (let ((b a)) b) a)
+   (let-values (((a b) (values 5 6)))  b a)
 
-	; define
-	(define a 3)
-	(let () (define a 3))
+   ; define
+   (define a 3)
+   (let () (define a 3))
 
-	; set!
-	(set! a 5)
-	(let () (set! a 5))
-	(let ((a 1)(b 2)) (set! a 5))
+   ; set!
+   (set! a 5)
+   (let () (set! a 5))
+   (let ((a 1)(b 2)) (set! a 5))
 
-	; lambda
+   ; lambda
 
-	; calling
-	(a)
-	(a b)
-	(a b c)
-	(a b c d)
-	(a (b c) d)
-	(a b (c d))
-	(a (b c d))
-	((a b) c d)
+   ; calling
+   (a)
+   (a b)
+   (a b c)
+   (a b c d)
+   (a (b c) d)
+   (a b (c d))
+   (a (b c d))
+   ((a b) c d)
 
-	; delay
-	(+ 1 2)
-	(delay (+ 1 2))
-	(delay-force (+ 5 9))
+   ; delay
+   (+ 1 2)
+   (delay (+ 1 2))
+   (delay-force (+ 5 9))
 ))
 
 (define (test expr)
-	(newline)
-	(write-shared expr)
-	(display "\n  ==> ")
-	(write-shared (compile expr))
-	(newline))
+   (newline)
+   (write-shared expr)
+   (display "\n  ==> ")
+   (write-shared (compile expr))
+   (newline))
 
 (for-each test test-cases)
+
+; vim: noai ts=3 sw=3 expandtab

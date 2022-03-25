@@ -1,4 +1,7 @@
 
+a
+  ==> (__GETG__ a)
+
 'a
   ==> (a)
 
@@ -28,6 +31,9 @@
 
 `(a ,@(action 1 2) c)
   ==> ((c) __ARG1__ 2 __ARG1__ 1 __ARGN__ __GETG__ action __CALLN__ __ARGN__ __PROCN__ #<append> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
+
+`(a ,b `(,c ,,d))
+  ==> (__GETG__ d __ARG1__ __PROCN__ #<list> __ARG1__ unquote __ARGN__ __PROCN__ #<cons> __ARG1__ __PROCN__ #<list> __ARG1__ ,c __ARGN__ __PROCN__ #<cons> __ARG1__ __PROCN__ #<list> __ARG1__ quasiquote __ARGN__ __PROCN__ #<cons> __ARG1__ __PROCN__ #<list> __ARG1__ __GETG__ b __ARGN__ __PROCN__ #<cons> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
 
 (begin)
   ==> ()
