@@ -3943,21 +3943,6 @@ static const char *get_opname(tr7_uint_t index, const char *defname)
    return ifo->hassymbol ? (const char*)predefined_symbols[ifo->symbolidx].content : defname;
 }
 
-static const char *opname(tr7_uint_t index)
-{
-   return get_opname(index, "ILLEGAL!");
-}
-
-static const char *opername(tr7_t x)
-{
-   return opname(TR7_TO_OPER(x));
-}
-
-static const char *syntaxname(tr7_t x)
-{
-   return opname(TR7_TO_SYNTAX(x));
-}
-
 static void add_builtin_op(tr7_engine_t tsc, symidx_t symbolidx, opidx_t opnum, int issyntax)
 {
    tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
@@ -6540,15 +6525,23 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          port_write_utf8(tsc, pt, "#<");
          if (TR7_IS_OPER(item)) {
             /* operator */
-            port_write_utf8(tsc, pt, opername(item));
-            port_write_utf8(tsc, pt, " PROCEDURE ");
-            print_int(tsc, pt, 10, TR7_TO_OPER(item));
+            const char *opname = get_opname(TR7_TO_OPER(item), NULL);
+            if (opname != NULL)
+               port_write_utf8(tsc, pt, opname);
+            else {
+               port_write_utf8(tsc, pt, "PROC ");
+               print_int(tsc, pt, 10, TR7_TO_OPER(item));
+            }
          }
          else {
             /* syntax */
-            port_write_utf8(tsc, pt, syntaxname(item));
-            port_write_utf8(tsc, pt, " SYNTAX ");
-            print_int(tsc, pt, 10, TR7_TO_SYNTAX(item));
+            const char *syname = get_opname(TR7_TO_SYNTAX(item), NULL);
+            if (syname != NULL)
+               port_write_utf8(tsc, pt, syname);
+            else {
+               port_write_utf8(tsc, pt, "SYNTAX ");
+               print_int(tsc, pt, 10, TR7_TO_SYNTAX(item));
+            }
          }
          port_write_utf8(tsc, pt, ">");
          return;
@@ -14067,7 +14060,7 @@ static void Eval_Cycle(tr7_engine_t tsc, opidx_t op)
 #if USE_TRACING
       if (tsc->tracing) {
          char msg[STRBUFFSIZE];
-         snprintf(msg, STRBUFFSIZE, "\n[OP %u%s%s]", (unsigned)tsc->curop, pcd->hassymbol ? " " : "", pcd->hassymbol ? opname(tsc->curop) : "");
+         snprintf(msg, STRBUFFSIZE, "\n[OP %u%s%s]", (unsigned)tsc->curop, pcd->hassymbol ? " " : "", pcd->hassymbol ? get_opname(tsc->curop, "ILLEGAL!") : "");
          log_str(tsc, msg);
       }
 #endif
