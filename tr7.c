@@ -14219,10 +14219,7 @@ static int do_compile_list(cpl_t cpl, tr7_t args);
 */
 static int compile_quote(cpl_t cpl, tr7_t args)
 {
-   if (TR7_IS_PAIR(args) && 0)
-      cpl->cont = TR7_CONS3(cpl->tsc, BOP(QUOTE), args, cpl->cont);
-   else
-      cpl->cont = TR7_CONS2(cpl->tsc, args, cpl->cont);
+   cpl->cont = TR7_CONS2(cpl->tsc, args, cpl->cont);
    return 0;
 }
 
@@ -15412,7 +15409,6 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__CALLN__", BOP_CALLN)
    _SYMBOL_("__PROC0__", BOP_PROC0)
    _SYMBOL_("__PROCN__", BOP_PROCN)
-   _SYMBOL_("__QUOTE__", BOP_QUOTE)
    _SYMBOL_("__GETG__", BOP_GETG)
    _SYMBOL_("__SETG__", BOP_SETG)
    _SYMBOL_("__GETL__", BOP_GETL)
