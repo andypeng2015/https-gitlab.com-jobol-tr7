@@ -14393,9 +14393,70 @@ static int cpl_op_cond(cpl_t cpl, tr7_t args)
    return do_compile(cpl, cond);
 }
 
+static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
+{
+   int rc;
+   tr7_t clause, rem, cond, action, cont, iffalse;
+
+   if (TR7_IS_NIL(args))
+      return 0;
+
+   if (!TR7_IS_PAIR(args))
+      return -1;
+
+   rem = TR7_CDR(args);
+   clause = TR7_CAR(args);
+   if (!TR7_IS_PAIR(clause))
+      return -1;
+
+   cond = TR7_CAR(clause);
+   action = TR7_CDR(clause);
+
+   if (!TR7_IS_PAIR(action))
+      return -1;
+   if (TR7EQ(cond, SYMBOL(ELSE)) && !TR7_IS_NIL(rem))
+      return -1;
+
+   cont = cpl->cont;
+   rc = cpl_op_case_aux(cpl, rem);
+   if (rc < 0)
+      return rc;
+
+   iffalse = cpl->cont;
+   cpl->cont = cont;
+
+   if (!TR7EQ(TR7_CAR(action), SYMBOL(FEED_TO)))
+      rc = do_compile_list(cpl, action);
+   else if (!TR7_IS_PAIR(TR7_CDR(action)))
+      rc = -1;
+   else {
+      cpl->cont = TR7_CONS2(cpl->tsc, BOP(CALLN), cpl->cont);
+      rc = do_compile(cpl, TR7_CADR(action));
+      cpl->cont = TR7_CONS2(cpl->tsc, BOP(ARG1), cpl->cont);
+   }
+   if (rc < 0)
+      return rc;
+
+   if (!TR7EQ(cond, SYMBOL(ELSE)))
+      cpl->cont = TR7_CONS4(cpl->tsc, BOP(CASE), cond, cpl->cont, iffalse);
+   return 0;
+}
+
 static int cpl_op_case(cpl_t cpl, tr7_t args)
 {
-   return 0;
+   int rc;
+   tr7_t expr, cases;
+
+   if (!TR7_IS_PAIR(args))
+      return -1;
+
+   expr = TR7_CAR(args);
+   cases = TR7_CDR(args);
+
+   rc = cpl_op_case_aux(cpl, cases);
+   if (rc >= 0)
+      rc = do_compile(cpl, expr);
+   return rc;
 }
 
 static int cpl_set_var(cpl_t cpl, tr7_t name)
@@ -14660,6 +14721,17 @@ static int cpl_op_define(cpl_t cpl, tr7_t args)
    return -1;
 }
 
+
+
+
+
+
+
+
+
+
+
+
 static int cpl_op_define_values(cpl_t cpl, tr7_t args)
 {
    return 0;
@@ -14729,6 +14801,12 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
 {
    return 0;
 }
+
+
+
+
+
+
 
 typedef enum {
    cpl_qq_Other,
@@ -14838,6 +14916,9 @@ static int cpl_op_quasiquote(cpl_t cpl, tr7_t args)
    cpl_qq_type_t type = cpl_qq_get_type(cpl, item);
    return compile_quasiquote(cpl, item, 0, type);
 }
+
+
+
 
 static int cpl_op_let_syntax(cpl_t cpl, tr7_t args)
 {
@@ -15418,6 +15499,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__DELAY__", BOP_DELAY)
    _SYMBOL_("__DELAYFORCE__", BOP_DELAYFORCE)
    _SYMBOL_("__LAMBDA__", BOP_LAMBDA)
+   _SYMBOL_("__CASE__", BOP_CASE)
    _SYMBOL_("____", BOP_)
 
 /*

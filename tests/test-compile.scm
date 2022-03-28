@@ -52,7 +52,10 @@
    (cond (#t 1) (#f 6))
    (cond (#t 1) (else 6))
    (cond (#t 1) ((or #f #t) => x) (else 8))
+
    ; case
+   (case a ((1 2 3) 1) ((4 5 6) 2) (else 3))
+   (case a ((1 2 3) => x) ((4 5 6) => y) (else => z))
 
    ; let
    (let () 5)
