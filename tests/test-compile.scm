@@ -42,9 +42,15 @@
    (when a b c)
 
    ; or
+   (or)
+   (or a)
+   (or a b)
    (or a b c)
 
    ; and
+   (and)
+   (and a)
+   (and a b)
    (and a b c)
 
    ; cond
@@ -67,6 +73,7 @@
    ; define
    (define a 3)
    (let () (define a 3))
+   (define (1+ x) (+ x 1))
 
    ; define-values
    (define-values (a b) (values 1 2))
@@ -78,6 +85,9 @@
    (let ((a 1)(b 2)) (set! a 5))
 
    ; lambda
+   (lambda () e)
+   (lambda (a b) e a)
+   (lambda (a . b) (lambda u (+ e a u)))
 
    ; calling
    (a)
@@ -93,6 +103,7 @@
    (+ 1 2)
    (delay (+ 1 2))
    (delay-force (+ 5 9))
+
 ))
 
 (define (test expr)

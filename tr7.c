@@ -14210,9 +14210,8 @@ static int compile_search(cpl_t cpl, tr7_t symbol, tr7_t *found)
 
 
 
-static int do_compile(cpl_t cpl, tr7_t args);
-static int do_compile_body(cpl_t cpl, tr7_t args);
-static int do_compile_list(cpl_t cpl, tr7_t args);
+static int compile_expression(cpl_t cpl, tr7_t args);
+static int compile_body(cpl_t cpl, tr7_t args);
 #define CPL_LET_VALUES 4
 #define CPL_LET_REC    2
 #define CPL_LET_STAR   1
@@ -14226,6 +14225,22 @@ static int compile_quote(cpl_t cpl, tr7_t args)
    return 0;
 }
 
+static int compile_sequence(cpl_t cpl, tr7_t args)
+{
+   int rc;
+   if (!TR7_IS_PAIR(args))
+      rc = -1;
+   else {
+      if (TR7_IS_NIL(TR7_CDR(args)))
+         rc = 0;
+      else
+         rc = compile_sequence(cpl, TR7_CDR(args));
+      if (rc >= 0)
+         rc = compile_expression(cpl, TR7_CAR(args));
+   }
+   return rc;
+}
+
 static int cpl_op_quote(cpl_t cpl, tr7_t args)
 {
    if (!TR7_IS_PAIR(args) || !TR7_IS_NIL(TR7_CDR(args)))
@@ -14233,22 +14248,9 @@ static int cpl_op_quote(cpl_t cpl, tr7_t args)
    return compile_quote(cpl, TR7_CAR(args));
 }
 
-static int do_compile_list(cpl_t cpl, tr7_t args)
-{
-   int rc;
-   if (TR7_IS_NIL(args))
-      rc = 0;
-   else {
-      rc = do_compile_list(cpl, TR7_CDR(args));
-      if (rc >= 0)
-         rc = do_compile(cpl, TR7_CAR(args));
-   }
-   return rc;
-}
-
 static int cpl_op_begin(cpl_t cpl, tr7_t args)
 {
-   return do_compile_list(cpl, args);
+   return compile_sequence(cpl, args);
 }
 
 static int cpl_op_if(cpl_t cpl, tr7_t args)
@@ -14293,18 +14295,18 @@ static int cpl_op_if(cpl_t cpl, tr7_t args)
    if (TR7_IS_NIL(iffalse))
       iffalse = cont;
    else {
-      do_compile(cpl, iffalse);
+      compile_expression(cpl, iffalse);
       iffalse = cpl->cont;
       cpl->cont = cont;
    }
    if (TR7_IS_NIL(iftrue))
       iftrue = cont;
    else {
-      do_compile(cpl, iftrue);
+      compile_expression(cpl, iftrue);
       iftrue = cpl->cont;
    }
    cpl->cont = TR7_CONS3(cpl->tsc, BOP(IF), iftrue, iffalse);
-   return do_compile(cpl, cond);
+   return compile_expression(cpl, cond);
 }
 
 static int cpl_op_and(cpl_t cpl, tr7_t args)
@@ -14317,11 +14319,11 @@ static int cpl_op_and(cpl_t cpl, tr7_t args)
    expr = TR7_CAR(args);
    cdr = TR7_CDR(args);
    if (TR7_IS_NIL(cdr))
-      return do_compile(cpl, expr);
+      return compile_expression(cpl, expr);
    cont = cpl->cont;
    cpl_op_and(cpl, cdr);
    cpl->cont = TR7_CONS3(cpl->tsc, BOP(IF), cpl->cont, cont);
-   return do_compile(cpl, expr);
+   return compile_expression(cpl, expr);
 }
 
 static int cpl_op_or(cpl_t cpl, tr7_t args)
@@ -14334,27 +14336,27 @@ static int cpl_op_or(cpl_t cpl, tr7_t args)
    expr = TR7_CAR(args);
    cdr = TR7_CDR(args);
    if (TR7_IS_NIL(cdr))
-      return do_compile(cpl, expr);
+      return compile_expression(cpl, expr);
    cont = cpl->cont;
    cpl_op_or(cpl, cdr);
    cpl->cont = TR7_CONS3(cpl->tsc, BOP(IF), cont, cpl->cont);
-   return do_compile(cpl, expr);
+   return compile_expression(cpl, expr);
 }
 
 static int cpl_op_when(cpl_t cpl, tr7_t args)
 {
    tr7_t cont = cpl->cont;
-   cpl_op_begin(cpl, TR7_CDR(args));
+   compile_sequence(cpl, TR7_CDR(args));
    cpl->cont = TR7_CONS3(cpl->tsc, BOP(IF), cpl->cont, cont);
-   return do_compile(cpl, TR7_CAR(args));
+   return compile_expression(cpl, TR7_CAR(args));
 }
 
 static int cpl_op_unless(cpl_t cpl, tr7_t args)
 {
    tr7_t cont = cpl->cont;
-   cpl_op_begin(cpl, TR7_CDR(args));
+   compile_sequence(cpl, TR7_CDR(args));
    cpl->cont = TR7_CONS3(cpl->tsc, BOP(IF), cont, cpl->cont);
-   return do_compile(cpl, TR7_CAR(args));
+   return compile_expression(cpl, TR7_CAR(args));
 }
 
 static int cpl_op_cond(cpl_t cpl, tr7_t args)
@@ -14379,7 +14381,7 @@ static int cpl_op_cond(cpl_t cpl, tr7_t args)
    if (TR7EQ(cond, SYMBOL(ELSE))) {
       if (!TR7_IS_NIL(rem))
          return -1;
-      return do_compile_list(cpl, action);
+      return compile_sequence(cpl, action);
    }
 
    cont = cpl->cont;
@@ -14391,19 +14393,19 @@ static int cpl_op_cond(cpl_t cpl, tr7_t args)
    cpl->cont = cont;
    if (!TR7_IS_PAIR(action)
     || !TR7EQ(TR7_CAR(action), SYMBOL(FEED_TO)))
-      rc = do_compile_list(cpl, action);
+      rc = compile_sequence(cpl, action);
    else if (!TR7_IS_PAIR(TR7_CDR(action)))
       rc = -1;
    else {
       cpl->cont = TR7_CONS2(cpl->tsc, BOP(CALLN), cpl->cont);
-      rc = do_compile(cpl, TR7_CADR(action));
+      rc = compile_expression(cpl, TR7_CADR(action));
       cpl->cont = TR7_CONS2(cpl->tsc, BOP(ARG1), cpl->cont);
    }
    if (rc < 0)
       return rc;
 
    cpl->cont = TR7_CONS3(cpl->tsc, BOP(IF), cpl->cont, iffalse);
-   return do_compile(cpl, cond);
+   return compile_expression(cpl, cond);
 }
 
 static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
@@ -14439,12 +14441,12 @@ static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
    cpl->cont = cont;
 
    if (!TR7EQ(TR7_CAR(action), SYMBOL(FEED_TO)))
-      rc = do_compile_list(cpl, action);
+      rc = compile_sequence(cpl, action);
    else if (!TR7_IS_PAIR(TR7_CDR(action)))
       rc = -1;
    else {
       cpl->cont = TR7_CONS2(cpl->tsc, BOP(CALLN), cpl->cont);
-      rc = do_compile(cpl, TR7_CADR(action));
+      rc = compile_expression(cpl, TR7_CADR(action));
       cpl->cont = TR7_CONS2(cpl->tsc, BOP(ARG1), cpl->cont);
    }
    if (rc < 0)
@@ -14468,7 +14470,7 @@ static int cpl_op_case(cpl_t cpl, tr7_t args)
 
    rc = cpl_op_case_aux(cpl, cases);
    if (rc >= 0)
-      rc = do_compile(cpl, expr);
+      rc = compile_expression(cpl, expr);
    return rc;
 }
 
@@ -14499,7 +14501,7 @@ static int cpl_op_set(cpl_t cpl, tr7_t args)
    rc = cpl_set_var(cpl, name);
 
    if (rc >= 0)
-      rc = do_compile(cpl, expr);
+      rc = compile_expression(cpl, expr);
    return rc;
 }
 
@@ -14619,7 +14621,7 @@ static int cpl_set_bindings(cpl_t cpl, tr7_t decls, int star, int base)
             count--;
          }
       /* compile the expression */
-      rc = do_compile(cpl, epart);
+      rc = compile_expression(cpl, epart);
    }
    return rc;
 }
@@ -14642,7 +14644,7 @@ static int cpl_let(cpl_t cpl, tr7_t args, int options)
    newcount = cpl->count.current;
 
    /* compile body */
-   rc = do_compile_body(cpl, TR7_CDR(args));
+   rc = compile_body(cpl, TR7_CDR(args));
    if (rc < 0)
       return rc;
 
@@ -14707,10 +14709,71 @@ static int cpl_op_letstarval(cpl_t cpl, tr7_t args)
    return cpl_let(cpl, args, CPL_LET_VALUES | CPL_LET_STAR);
 }
 
+/*
+*
+*/
+static int compile_lambda(cpl_t upper, tr7_t formals, tr7_t body)
+{
+   int rc, nfor, dot;
+   struct cpl_s cpl;
+   tr7_t name;
+
+   /* initialize context */
+   cpl.upper = upper;
+   cpl.tsc = upper->tsc;
+   cpl.cont = TR7_NIL;
+   cpl.vars = TR7_NIL;
+   cpl.count.current = 0;
+   cpl.count.needed = 0;
+
+   /* declare formals */
+   for (nfor = 0 ; TR7_IS_PAIR(formals) ; formals = TR7_CDR(formals)) {
+      name = TR7_CAR(formals);
+      if (!TR7_IS_SYMBOL(name))
+         return -1;
+      rc = cpl_declare_var_local(&cpl, name);
+      if (rc < 0)
+         return rc;
+      nfor++;
+   }
+   if (TR7_IS_SYMBOL(formals)) {
+      dot = 1;
+      rc = cpl_declare_var_local(&cpl, formals);
+      if (rc < 0)
+         return rc;
+      nfor++;
+   }
+   else if (TR7_IS_NIL(formals))
+      dot = 0;
+   else
+      return -1;
+
+   /* compile the body */
+   rc = compile_body(&cpl, body);
+   if (rc < 0)
+      return rc;
+
+   /* done */
+   upper->cont = TR7_CONS5(cpl.tsc,
+                           BOP(LAMBDA),
+                           TR7_FROM_INT(dot ? -nfor : nfor),
+                           TR7_FROM_INT(cpl.count.needed),
+                           cpl.cont,
+                           upper->cont);
+   return 0;
+}
+
+static int cpl_op_lambda(cpl_t cpl, tr7_t args)
+{
+   if (!TR7_IS_PAIR(args))
+      return -1;
+   return compile_lambda(cpl, TR7_CAR(args), TR7_CDR(args));
+}
+
 static int cpl_op_define(cpl_t cpl, tr7_t args)
 {
    int rc;
-   tr7_t head, expr;
+   tr7_t head, expr, name;
 
    if (!TR7_IS_PAIR(args))
       return -1;
@@ -14726,12 +14789,23 @@ static int cpl_op_define(cpl_t cpl, tr7_t args)
          cpl_declare_var_local(cpl, head);
       rc = cpl_set_var(cpl, head);
       if (rc >= 0)
-         rc = do_compile(cpl, TR7_CAR(expr));
+         rc = compile_expression(cpl, TR7_CAR(expr));
       return rc;
    }
 
-   /* TODO */
-   return -1;
+   if (!TR7_IS_PAIR(head))
+      return -1;
+
+   name = TR7_CAR(head);
+   if (!TR7_IS_SYMBOL(name))
+      return -1;
+
+   if (cpl->upper != NULL)
+      cpl_declare_var_local(cpl, name);
+   rc = cpl_set_var(cpl, name);
+   if (rc >= 0)
+      rc = compile_lambda(cpl, TR7_CDR(head), expr);
+   return rc;
 }
 
 static int cpl_set_values(cpl_t cpl, tr7_t names)
@@ -14786,42 +14860,7 @@ static int cpl_op_define_values(cpl_t cpl, tr7_t args)
    cpl->cont = TR7_CONS3(cpl->tsc, BOP(MVAL), TR7_FROM_INT(count), cpl->cont);
 
    /* compile the expression */
-   return do_compile(cpl, expr);
-}
-
-/*
-*
-*/
-static int cpl_enter_lambda(cpl_t upper, tr7_t args, cplcb_t fun)
-{
-   int rc;
-   struct cpl_s cpl;
-
-   cpl.upper = upper;
-   cpl.tsc = upper->tsc;
-   cpl.cont = upper->cont;
-   cpl.vars = TR7_NIL;
-   cpl.count.current = 0;
-   cpl.count.needed = 0;
-
-   rc = fun(&cpl, args);
-   if (rc < 0)
-      return rc;
-
-   upper->cont = TR7_CONS3(cpl.tsc,
-                           BOP(LAMBDA),
-                           TR7_FROM_INT(cpl.count.needed),
-                           cpl.cont);
-   return 0;
-}
-static int cpl_do_lambda(cpl_t cpl, tr7_t args)
-{
-   return 0;
-}
-
-static int cpl_op_lambda(cpl_t cpl, tr7_t args)
-{
-   return cpl_enter_lambda(cpl, args, cpl_do_lambda);
+   return compile_expression(cpl, expr);
 }
 
 static int cpl_op_case_lambda(cpl_t cpl, tr7_t args)
@@ -14930,7 +14969,7 @@ static int compile_quasiquote(cpl_t cpl, tr7_t item, int depth, cpl_qq_type_t ty
       else if (depth > 0)
          depth--;
       else
-         return do_compile(cpl, TR7_CADR(item));
+         return compile_expression(cpl, TR7_CADR(item));
    }
 
    for (;;) {
@@ -15012,7 +15051,7 @@ static int compile_delay(cpl_t cpl, tr7_t args, tr7_t bop)
 
    cont = cpl->cont;
    cpl->cont = TR7_NIL;
-   rc = do_compile(cpl, TR7_CAR(args));
+   rc = compile_expression(cpl, TR7_CAR(args));
    if (rc >= 0)
       cpl->cont = TR7_CONS3(cpl->tsc, bop, cpl->cont, cont);
    return rc;
@@ -15057,7 +15096,7 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    else {
       bop = TR7_IS_NIL(args) ? BOP(CALL0) : BOP(CALLN);
       cpl->cont = TR7_CONS2(cpl->tsc, bop, cpl->cont);
-      do_compile(cpl, proc);
+      compile_expression(cpl, proc);
    }
 
    /* compile the args */
@@ -15065,7 +15104,7 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
       cdr = TR7_CDR(args);
       bop = TR7_IS_NIL(cdr) ? BOP(ARG1) : BOP(ARGN);
       cpl->cont = TR7_CONS2(cpl->tsc, bop, cpl->cont);
-      do_compile(cpl, TR7_CAR(args));
+      compile_expression(cpl, TR7_CAR(args));
       args = cdr;
    }
    return 0;
@@ -15077,13 +15116,13 @@ static int cpl_syntax(cpl_t cpl, tr7_t args, tr7_t syn)
    return cb(cpl, args);
 }
 
-static int do_compile_body(cpl_t cpl, tr7_t args)
+static int compile_body(cpl_t cpl, tr7_t args)
 {
    /* TODO fix defines */
-   return cpl_op_begin(cpl, args);
+   return compile_sequence(cpl, args);
 }
 
-static int do_compile(cpl_t cpl, tr7_t args)
+static int compile_expression(cpl_t cpl, tr7_t args)
 {
    tr7_pair_t pair;
    tr7_t head, found;
@@ -15140,7 +15179,7 @@ static eval_status_t op_compile(tr7_engine_t tsc)
 {
    struct cpl_s cpl;
    cpl_init(tsc, &cpl);
-   do_compile(&cpl, TR7_CAR(cpl.tsc->args));
+   compile_expression(&cpl, TR7_CAR(cpl.tsc->args));
    return s_return_single(cpl.tsc, cpl.cont);
 }
 /*

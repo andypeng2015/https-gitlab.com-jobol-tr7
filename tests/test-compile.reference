@@ -68,8 +68,26 @@ a
 (when a b c)
   ==> (__GETG__ a __IF__ (__GETG__ b __GETG__ c))
 
+(or)
+  ==> (#f)
+
+(or a)
+  ==> (__GETG__ a)
+
+(or a b)
+  ==> (__GETG__ a __IF__ () __GETG__ b)
+
 (or a b c)
   ==> (__GETG__ a __IF__ () __GETG__ b __IF__ () __GETG__ c)
+
+(and)
+  ==> (#t)
+
+(and a)
+  ==> (__GETG__ a)
+
+(and a b)
+  ==> (__GETG__ a __IF__ (__GETG__ b))
 
 (and a b c)
   ==> (__GETG__ a __IF__ (__GETG__ b __IF__ (__GETG__ c)))
@@ -113,6 +131,9 @@ a
 (let () (define a 3))
   ==> (__LET__ 1 3 __SETL__ 0 0)
 
+(define (1+ x) (+ x 1))
+  ==> (__LAMBDA__ 1 1 (1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<+>) __SETG__ 1+)
+
 (define-values (a b) (values 1 2))
   ==> (2 __ARG1__ 1 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETG__ a __SETG__ b)
 
@@ -127,6 +148,15 @@ a
 
 (let ((a 1) (b 2)) (set! a 5))
   ==> (__LET__ 2 1 __SETL__ 0 0 2 __SETL__ 0 1 5 __SETL__ 0 0)
+
+(lambda () e)
+  ==> (__LAMBDA__ 0 0 (__GETG__ e))
+
+(lambda (a b) e a)
+  ==> (__LAMBDA__ 2 2 (__GETG__ e __GETL__ 0 0))
+
+(lambda (a . b) (lambda u (+ e a u)))
+  ==> (__LAMBDA__ -2 2 (__LAMBDA__ -1 1 (__GETL__ 0 0 __ARG1__ __GETL__ 1 0 __ARGN__ __GETG__ e __ARGN__ __PROCN__ #<+>)))
 
 (a)
   ==> (__GETG__ a __CALL0__)
