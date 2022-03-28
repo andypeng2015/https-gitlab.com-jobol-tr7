@@ -68,6 +68,10 @@
    (define a 3)
    (let () (define a 3))
 
+   ; define-values
+   (define-values (a b) (values 1 2))
+   (let () (define-values (a b) (values 1 2)))
+
    ; set!
    (set! a 5)
    (let () (set! a 5))

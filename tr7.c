@@ -14712,7 +14712,7 @@ static int cpl_op_define(cpl_t cpl, tr7_t args)
    int rc;
    tr7_t head, expr;
 
-   if (TR7_IS_NIL(args))
+   if (!TR7_IS_PAIR(args))
       return -1;
 
    head = TR7_CAR(args);
@@ -14734,20 +14734,59 @@ static int cpl_op_define(cpl_t cpl, tr7_t args)
    return -1;
 }
 
-
-
-
-
-
-
-
-
-
-
+static int cpl_set_values(cpl_t cpl, tr7_t names)
+{
+   int rc, count;
+   if (TR7_IS_NIL(names))
+      return 0;
+   if (!TR7_IS_PAIR(names))
+      return -1;
+   if (!TR7_IS_SYMBOL(TR7_CAR(names)))
+      return -1;
+   rc = cpl_set_values(cpl, TR7_CDR(names));
+   if (rc >= 0) {
+      count = rc;
+      rc = cpl_set_var(cpl, TR7_CAR(names));
+      if (rc >= 0)
+         rc = 1 + count;
+   }
+   return rc;
+}
 
 static int cpl_op_define_values(cpl_t cpl, tr7_t args)
 {
-   return 0;
+   int rc, count;
+   tr7_t vars, expr, it, name;
+
+   if (!TR7_IS_PAIR(args))
+      return -1;
+
+   vars = TR7_CAR(args);
+   expr = TR7_CDR(args);
+   if (!TR7_IS_PAIR(expr) || !TR7_IS_PAIR(vars))
+      return -1;
+   expr = TR7_CAR(expr);
+
+   /* declare variables */
+   for (it = vars ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      name = TR7_CAR(it);
+      if (!TR7_IS_SYMBOL(name))
+         return -1;
+      if (cpl->upper != NULL)
+         cpl_declare_var_local(cpl, name);
+   }
+   if (!TR7_IS_NIL(it))
+      return -1;
+
+   /* set values */
+   rc = cpl_set_values(cpl, vars);
+   if (rc < 0)
+      return rc;
+   count = rc;
+   cpl->cont = TR7_CONS3(cpl->tsc, BOP(MVAL), TR7_FROM_INT(count), cpl->cont);
+
+   /* compile the expression */
+   return do_compile(cpl, expr);
 }
 
 /*
