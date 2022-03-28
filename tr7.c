@@ -14213,6 +14213,9 @@ static int compile_search(cpl_t cpl, tr7_t symbol, tr7_t *found)
 static int do_compile(cpl_t cpl, tr7_t args);
 static int do_compile_body(cpl_t cpl, tr7_t args);
 static int do_compile_list(cpl_t cpl, tr7_t args);
+#define CPL_LET_VALUES 4
+#define CPL_LET_REC    2
+#define CPL_LET_STAR   1
 
 /*
 * compile 'quote'
@@ -14621,7 +14624,7 @@ static int cpl_set_bindings(cpl_t cpl, tr7_t decls, int star, int base)
    return rc;
 }
 
-static int cpl_let(cpl_t cpl, tr7_t args, int forval, int star, int rec)
+static int cpl_let(cpl_t cpl, tr7_t args, int options)
 {
    tr7_t newvars, oldvars;
    int rc, newcount, oldcount;
@@ -14632,7 +14635,7 @@ static int cpl_let(cpl_t cpl, tr7_t args, int forval, int star, int rec)
 
    oldvars = cpl->vars;
    oldcount = cpl->count.current;
-   rc = cpl_declare_bindings(cpl, TR7_CAR(args), forval);
+   rc = cpl_declare_bindings(cpl, TR7_CAR(args), options & CPL_LET_VALUES);
    if (rc < 0)
       return rc;
    newvars = cpl->vars;
@@ -14644,7 +14647,7 @@ static int cpl_let(cpl_t cpl, tr7_t args, int forval, int star, int rec)
       return rc;
 
    /* assign the vars with expressions */
-   if (rec || star) {
+   if (options & (CPL_LET_REC | CPL_LET_STAR)) {
       cpl->vars = newvars;
       cpl->count.current = newcount;
    }
@@ -14652,7 +14655,7 @@ static int cpl_let(cpl_t cpl, tr7_t args, int forval, int star, int rec)
       cpl->vars = oldvars;
       cpl->count.current = oldcount;
    }
-   rc = cpl_set_bindings(cpl, TR7_CAR(args), star, oldcount);
+   rc = cpl_set_bindings(cpl, TR7_CAR(args), options & CPL_LET_STAR, oldcount);
    cpl->vars = oldvars;
    cpl->count.current = oldcount;
    return rc < 0 ? rc : 0;
@@ -14664,7 +14667,7 @@ static int cpl_op_let(cpl_t cpl, tr7_t args)
    /* enter if at root */
    if (cpl->upper == NULL)
       return cpl_enter_let(cpl, args, cpl_op_let);
-   return cpl_let(cpl, args, 0, 0, 0);
+   return cpl_let(cpl, args, 0);
 }
 
 static int cpl_op_letstar(cpl_t cpl, tr7_t args)
@@ -14672,7 +14675,7 @@ static int cpl_op_letstar(cpl_t cpl, tr7_t args)
    /* enter if at root */
    if (cpl->upper == NULL)
       return cpl_enter_let(cpl, args, cpl_op_letstar);
-   return cpl_let(cpl, args, 0, 1, 0);
+   return cpl_let(cpl, args, CPL_LET_STAR);
 }
 
 static int cpl_op_letrec(cpl_t cpl, tr7_t args)
@@ -14680,7 +14683,7 @@ static int cpl_op_letrec(cpl_t cpl, tr7_t args)
    /* enter if at root */
    if (cpl->upper == NULL)
       return cpl_enter_let(cpl, args, cpl_op_letrec);
-   return cpl_let(cpl, args, 0, 0, 1);
+   return cpl_let(cpl, args, CPL_LET_REC);
 }
 
 static int cpl_op_letrecstar(cpl_t cpl, tr7_t args)
@@ -14693,7 +14696,7 @@ static int cpl_op_let_values(cpl_t cpl, tr7_t args)
    /* enter if at root */
    if (cpl->upper == NULL)
       return cpl_enter_let(cpl, args, cpl_op_let_values);
-   return cpl_let(cpl, args, 1, 0, 0);
+   return cpl_let(cpl, args, CPL_LET_VALUES);
 }
 
 static int cpl_op_letstarval(cpl_t cpl, tr7_t args)
@@ -14701,7 +14704,7 @@ static int cpl_op_letstarval(cpl_t cpl, tr7_t args)
    /* enter if at root */
    if (cpl->upper == NULL)
       return cpl_enter_let(cpl, args, cpl_op_letstarval);
-   return cpl_let(cpl, args, 1, 1, 0);
+   return cpl_let(cpl, args, CPL_LET_VALUES | CPL_LET_STAR);
 }
 
 static int cpl_op_define(cpl_t cpl, tr7_t args)
