@@ -14225,17 +14225,27 @@ static int compile_quote(cpl_t cpl, tr7_t args)
 
 static int cpl_op_quote(cpl_t cpl, tr7_t args)
 {
-   /* TODO check one arg only */
+   if (!TR7_IS_PAIR(args) || !TR7_IS_NIL(TR7_CDR(args)))
+      return -1;
    return compile_quote(cpl, TR7_CAR(args));
+}
+
+static int do_compile_list(cpl_t cpl, tr7_t args)
+{
+   int rc;
+   if (TR7_IS_NIL(args))
+      rc = 0;
+   else {
+      rc = do_compile_list(cpl, TR7_CDR(args));
+      if (rc >= 0)
+         rc = do_compile(cpl, TR7_CAR(args));
+   }
+   return rc;
 }
 
 static int cpl_op_begin(cpl_t cpl, tr7_t args)
 {
-   if (!TR7_IS_NIL(args)) {
-      cpl_op_begin(cpl, TR7_CDR(args));
-      do_compile(cpl, TR7_CAR(args));
-   }
-   return 0;
+   return do_compile_list(cpl, args);
 }
 
 static int cpl_op_if(cpl_t cpl, tr7_t args)
@@ -15023,11 +15033,6 @@ static int cpl_syntax(cpl_t cpl, tr7_t args, tr7_t syn)
 {
    cplcb_t cb = cplcbs[TR7_TO_SYNTAX(syn)];
    return cb(cpl, args);
-}
-
-static int do_compile_list(cpl_t cpl, tr7_t args)
-{
-   return cpl_op_begin(cpl, args);
 }
 
 static int do_compile_body(cpl_t cpl, tr7_t args)
