@@ -14325,11 +14325,205 @@ static int compile_lambda(cpl_t upper, tr7_t formals, tr7_t body)
    return 0;
 }
 
+/*
+*
+*/
+static int compile_let_lambda(cpl_t cpl, tr7_t args)
+{
+   int old_var_count = cpl->count.current;
+   int old_vars = cpl->vars;
+
+   int rc;
+   tr7_t name, formals, exprs, body, decls, iter, bop, bind, *pfor, *pexp;
+
+#if 0 /* done upper */
+   if (!TR7_IS_PAIR(args))
+      return -1;
+
+   if (!TR7_IS_SYMBOL(TR7_CAR(args)))
+      return -1;
+#endif
+
+   name = TR7_CAR(args);
+   iter = TR7_CDR(args);
+   if (!TR7_IS_PAIR(iter))
+      return -1;
+
+   decls = TR7_CAR(iter);
+   if (!TR7_IS_PAIR(decls) && !TR7_IS_NIL(decls))
+      return -1;
+
+   body = TR7_CDR(iter);
+
+   /* declare the name */
+   rc = cpl_declare_var_local(cpl, name);
+
+   /* extract formals and expressions */
+   formals = TR7_NIL;
+   exprs = TR7_NIL;
+   pfor = &formals;
+   pexp = &exprs;
+   for (iter = decls ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      bind = TR7_CAR(iter);
+      if (!TR7_IS_PAIR(bind))
+         rc = -1;
+      else if (!TR7_IS_SYMBOL(TR7_CAR(bind)))
+         rc = -1;
+      else if (!TR7_IS_PAIR(TR7_CDR(bind)))
+         rc = -1;
+      else {
+         *pfor = TR7_CONS2(cpl->tsc, TR7_CAR(bind), TR7_NIL);
+         pfor = &TR7_CDR(*pfor);
+         *pexp = TR7_CONS2(cpl->tsc, TR7_CADR(bind), TR7_NIL);
+         pexp = &TR7_CDR(*pexp);
+         if (!TR7_IS_NIL(TR7_CDDR(bind)))
+            rc = -1;
+      }
+   }
+   if (!TR7_IS_NIL(iter))
+      rc = -1;
+
+   /* call the lambda */
+   if (rc >= 0) {
+      bop = TR7_IS_NIL(decls) ? BOP(CALL0) : BOP(CALLN);
+      cpl->cont = TR7_CONS2(cpl->tsc, bop, cpl->cont);
+   }
+
+   /* set the variable */
+   if (rc >= 0)
+      rc = cpl_set_var(cpl, name);
+
+   /* compile the lambda */
+   if (rc >= 0)
+      rc = compile_lambda(cpl, formals, body);
+
+   /* compile the expressions if any */
+   while (rc >= 0 && !TR7_IS_NIL(exprs)) {
+      iter = TR7_CDR(exprs);
+      bop = TR7_IS_NIL(iter) ? BOP(ARG1) : BOP(ARGN);
+      cpl->cont = TR7_CONS2(cpl->tsc, bop, cpl->cont);
+      rc = compile_expression(cpl, TR7_CAR(exprs));
+      exprs = iter;
+   }
+   cpl->count.current = old_var_count;
+   cpl->vars = old_vars;
+   /* done */
+   return rc;
+}
 static int cpl_op_quote(cpl_t cpl, tr7_t args)
 {
    if (!TR7_IS_PAIR(args) || !TR7_IS_NIL(TR7_CDR(args)))
       return -1;
    return compile_quote(cpl, TR7_CAR(args));
+}
+
+typedef enum {
+   cpl_qq_Other,
+   cpl_qq_List,
+   cpl_qq_QuasiQuote,
+   cpl_qq_Unquote,
+   cpl_qq_UnquoteSplicing
+} cpl_qq_type_t;
+
+/* type of item for quasiquoting */
+static cpl_qq_type_t cpl_qq_get_type(cpl_t cpl, tr7_t item)
+{
+   if (!TR7_IS_PAIR(item))
+      return cpl_qq_Other;
+
+   item = TR7_CAR(item);
+   if (TR7EQ(item, SYMBOL(UNQUOTE)))
+      return cpl_qq_Unquote;
+
+   if (TR7EQ(item, SYMBOL(UNQUOTE_SPLICING)))
+      return cpl_qq_UnquoteSplicing;
+
+   compile_search(cpl, item, &item);
+   if (TR7EQ(item, KEY(QUASIQUOTE)))
+      return cpl_qq_QuasiQuote;
+
+   return cpl_qq_List;
+}
+
+static int cpl_qq_can_quote(cpl_t cpl, tr7_t item, int depth)
+{
+   cpl_qq_type_t type = cpl_qq_get_type(cpl, item);
+
+   if (type == cpl_qq_Other)
+      return 1;
+
+   if (type == cpl_qq_List) {
+      while(TR7_IS_PAIR(item)) {
+         if (!cpl_qq_can_quote(cpl, TR7_CAR(item), depth))
+            return 0;
+         item = TR7_CDR(item);
+      }
+      return cpl_qq_can_quote(cpl, item, depth);
+   }
+
+   if (type == cpl_qq_QuasiQuote)
+      depth++;
+   else if (depth > 0)
+      depth--;
+   else
+      return 0;
+   return cpl_qq_can_quote(cpl, TR7_CADR(item), depth);
+}
+
+static int compile_quasiquote(cpl_t cpl, tr7_t item, int depth, cpl_qq_type_t type)
+{
+   tr7_t head, tail;
+   int rc;
+
+   if (type == cpl_qq_Other || cpl_qq_can_quote(cpl, item, depth))
+         return compile_quote(cpl, item);
+
+   if (type != cpl_qq_List) {
+      if (!TR7_IS_PAIR(TR7_CDR(item)) || !TR7_IS_NIL(TR7_CDDR(item)))
+         return -1;
+
+      if (type == cpl_qq_QuasiQuote)
+         depth++;
+      else if (depth > 0)
+         depth--;
+      else
+         return compile_expression(cpl, TR7_CADR(item));
+   }
+
+   for (;;) {
+      /* item is a pair because otherwise, quoted above */
+      tail = TR7_CDR(item);
+      head = TR7_CAR(item);
+      type = cpl_qq_get_type(cpl, head);
+
+      /* prepare the build operation */
+      if (type == cpl_qq_UnquoteSplicing && depth == 0) {
+         if (!TR7_IS_NIL(tail))
+            cpl->cont = TR7_CONS4(cpl->tsc, BOP(ARGN), BOP(PROCN), PROC(APPEND), cpl->cont);
+      }
+      else if (TR7_IS_NIL(tail))
+         cpl->cont = TR7_CONS4(cpl->tsc, BOP(ARG1), BOP(PROCN), PROC(LIST), cpl->cont);
+      else
+         cpl->cont = TR7_CONS4(cpl->tsc, BOP(ARGN), BOP(PROCN), PROC(CONS), cpl->cont);
+
+      /* build the head first */
+      rc = compile_quasiquote(cpl, head, depth, type);
+      if (rc < 0 || TR7_IS_NIL(tail))
+         return rc;
+
+      /* build the remaining then */
+      cpl->cont = TR7_CONS2(cpl->tsc, BOP(ARG1), cpl->cont);
+      item = tail;
+      if (cpl_qq_can_quote(cpl, item, depth))
+         return compile_quote(cpl, item);
+   }
+}
+
+static int cpl_op_quasiquote(cpl_t cpl, tr7_t args)
+{
+   tr7_t item = TR7_CAR(args);
+   cpl_qq_type_t type = cpl_qq_get_type(cpl, item);
+   return compile_quasiquote(cpl, item, 0, type);
 }
 
 static int cpl_op_begin(cpl_t cpl, tr7_t args)
@@ -14718,108 +14912,6 @@ static int cpl_let(cpl_t cpl, tr7_t args, int options)
    return rc < 0 ? rc : 0;
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/*
-*
-*/
-static int compile_let_lambda(cpl_t cpl, tr7_t args)
-{
-   int old_var_count = cpl->count.current;
-   int old_vars = cpl->vars;
-
-   int rc;
-   tr7_t name, formals, exprs, body, decls, iter, bop, bind, *pfor, *pexp;
-
-#if 0 /* done upper */
-   if (!TR7_IS_PAIR(args))
-      return -1;
-
-   if (!TR7_IS_SYMBOL(TR7_CAR(args)))
-      return -1;
-#endif
-
-   name = TR7_CAR(args);
-   iter = TR7_CDR(args);
-   if (!TR7_IS_PAIR(iter))
-      return -1;
-
-   decls = TR7_CAR(iter);
-   if (!TR7_IS_PAIR(decls) && !TR7_IS_NIL(decls))
-      return -1;
-
-   body = TR7_CDR(iter);
-
-   /* declare the name */
-   rc = cpl_declare_var_local(cpl, name);
-
-   /* extract formals and expressions */
-   formals = TR7_NIL;
-   exprs = TR7_NIL;
-   pfor = &formals;
-   pexp = &exprs;
-   for (iter = decls ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
-      bind = TR7_CAR(iter);
-      if (!TR7_IS_PAIR(bind))
-         rc = -1;
-      else if (!TR7_IS_SYMBOL(TR7_CAR(bind)))
-         rc = -1;
-      else if (!TR7_IS_PAIR(TR7_CDR(bind)))
-         rc = -1;
-      else {
-         *pfor = TR7_CONS2(cpl->tsc, TR7_CAR(bind), TR7_NIL);
-         pfor = &TR7_CDR(*pfor);
-         *pexp = TR7_CONS2(cpl->tsc, TR7_CADR(bind), TR7_NIL);
-         pexp = &TR7_CDR(*pexp);
-         if (!TR7_IS_NIL(TR7_CDDR(bind)))
-            rc = -1;
-      }
-   }
-   if (!TR7_IS_NIL(iter))
-      rc = -1;
-
-   /* call the lambda */
-   if (rc >= 0) {
-      bop = TR7_IS_NIL(decls) ? BOP(CALL0) : BOP(CALLN);
-      cpl->cont = TR7_CONS2(cpl->tsc, bop, cpl->cont);
-   }
-
-   /* set the variable */
-   if (rc >= 0)
-      rc = cpl_set_var(cpl, name);
-
-   /* compile the lambda */
-   if (rc >= 0)
-      rc = compile_lambda(cpl, formals, body);
-
-   /* compile the expressions if any */
-   while (rc >= 0 && !TR7_IS_NIL(exprs)) {
-      iter = TR7_CDR(exprs);
-      bop = TR7_IS_NIL(iter) ? BOP(ARG1) : BOP(ARGN);
-      cpl->cont = TR7_CONS2(cpl->tsc, bop, cpl->cont);
-      rc = compile_expression(cpl, TR7_CAR(exprs));
-      exprs = iter;
-   }
-   cpl->count.current = old_var_count;
-   cpl->vars = old_vars;
-   /* done */
-   return rc;
-}
-
-
 static int cpl_op_let(cpl_t cpl, tr7_t args)
 {
    /* enter if at root */
@@ -14984,6 +15076,105 @@ static int cpl_op_cond_expand(cpl_t cpl, tr7_t args)
 
 static int cpl_op_do(cpl_t cpl, tr7_t args)
 {
+   int rc, oldcount;
+   tr7_t it, itspecs, ltr, commands, test, resu, locif, loctest, oldvars, def, name, init, step;
+
+   /* enter if at root */
+   if (cpl->upper == NULL)
+      return cpl_enter_let(cpl, args, cpl_op_do);
+
+   oldvars = cpl->vars;
+   oldcount = cpl->count.current;
+
+   if (!TR7_IS_PAIR(args))
+      return -1;
+   itspecs = TR7_CAR(args);
+   it = TR7_CDR(args);
+
+   if (!TR7_IS_PAIR(it))
+      return -1;
+   ltr = TR7_CAR(it);
+   commands = TR7_CDR(it);
+
+   if (!TR7_IS_PAIR(ltr))
+      return -1;
+   test = TR7_CAR(ltr);
+   resu = TR7_CDR(ltr);
+
+   /* declare vars */
+   for (it = itspecs ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      def = TR7_CAR(it);
+      if (!TR7_IS_PAIR(def))
+         return -1;
+      name = TR7_CAR(def);
+      if (!TR7_IS_SYMBOL(name))
+         return -1;
+      cpl_declare_var_local(cpl, name);
+   }
+   if (!TR7_IS_NIL(it))
+      return -1;
+
+   /* emits the result */
+   if (!TR7_IS_NIL(resu)) {
+      if (!TR7_IS_PAIR(resu))
+         return -1;
+      rc = compile_sequence(cpl, resu);
+      if (rc < 0)
+         return rc;
+   }
+
+   /* emits the test */
+   cpl->cont = locif = TR7_CONS3(cpl->tsc, BOP(IF), cpl->cont, TR7_NIL);
+   rc = compile_expression(cpl, test);
+   if (rc < 0)
+      return rc;
+   loctest = cpl->cont;
+
+   /* emit steps */
+   for (it = itspecs ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      def = TR7_CAR(it);
+      name = TR7_CAR(def);
+      def = TR7_CDR(def);
+      if (!TR7_IS_PAIR(def))
+         return -1;
+      def = TR7_CDR(def);
+      if (!TR7_IS_NIL(def)) {
+         if (!TR7_IS_PAIR(def))
+            return -1;
+         step = TR7_CAR(def);
+         cpl_set_var(cpl, name);
+         rc = compile_expression(cpl, step);
+         if (rc < 0)
+            return rc;
+      }
+   }
+
+   /* emit commands */
+   if (!TR7_IS_NIL(commands)) {
+      rc = compile_sequence(cpl, commands);
+      if (rc < 0)
+         return rc;
+   }
+
+   /* magic */
+   TR7_CDDR(locif) = cpl->cont;
+   cpl->cont = loctest;
+
+   /* emit inits */
+   for (it = itspecs ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      def = TR7_CAR(it);
+      name = TR7_CAR(def);
+      cpl_set_var(cpl, name);
+      def = TR7_CDR(def);
+      init = TR7_CAR(def);
+      rc = compile_expression(cpl, init);
+      if (rc < 0)
+         return rc;
+   }
+
+   /* restore vars */
+   cpl->vars = oldvars;
+   cpl->count.current = oldcount;
    return 0;
 }
 
@@ -15001,124 +15192,6 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
 {
    return 0;
 }
-
-
-
-
-
-
-
-typedef enum {
-   cpl_qq_Other,
-   cpl_qq_List,
-   cpl_qq_QuasiQuote,
-   cpl_qq_Unquote,
-   cpl_qq_UnquoteSplicing
-} cpl_qq_type_t;
-
-/* type of item for quasiquoting */
-static cpl_qq_type_t cpl_qq_get_type(cpl_t cpl, tr7_t item)
-{
-   if (!TR7_IS_PAIR(item))
-      return cpl_qq_Other;
-
-   item = TR7_CAR(item);
-   if (TR7EQ(item, SYMBOL(UNQUOTE)))
-      return cpl_qq_Unquote;
-
-   if (TR7EQ(item, SYMBOL(UNQUOTE_SPLICING)))
-      return cpl_qq_UnquoteSplicing;
-
-   compile_search(cpl, item, &item);
-   if (TR7EQ(item, KEY(QUASIQUOTE)))
-      return cpl_qq_QuasiQuote;
-
-   return cpl_qq_List;
-}
-
-static int cpl_qq_can_quote(cpl_t cpl, tr7_t item, int depth)
-{
-   cpl_qq_type_t type = cpl_qq_get_type(cpl, item);
-
-   if (type == cpl_qq_Other)
-      return 1;
-
-   if (type == cpl_qq_List) {
-      while(TR7_IS_PAIR(item)) {
-         if (!cpl_qq_can_quote(cpl, TR7_CAR(item), depth))
-            return 0;
-         item = TR7_CDR(item);
-      }
-      return cpl_qq_can_quote(cpl, item, depth);
-   }
-
-   if (type == cpl_qq_QuasiQuote)
-      depth++;
-   else if (depth > 0)
-      depth--;
-   else
-      return 0;
-   return cpl_qq_can_quote(cpl, TR7_CADR(item), depth);
-}
-
-static int compile_quasiquote(cpl_t cpl, tr7_t item, int depth, cpl_qq_type_t type)
-{
-   tr7_t head, tail;
-   int rc;
-
-   if (type == cpl_qq_Other || cpl_qq_can_quote(cpl, item, depth))
-         return compile_quote(cpl, item);
-
-   if (type != cpl_qq_List) {
-      if (!TR7_IS_PAIR(TR7_CDR(item)) || !TR7_IS_NIL(TR7_CDDR(item)))
-         return -1;
-
-      if (type == cpl_qq_QuasiQuote)
-         depth++;
-      else if (depth > 0)
-         depth--;
-      else
-         return compile_expression(cpl, TR7_CADR(item));
-   }
-
-   for (;;) {
-      /* item is a pair because otherwise, quoted above */
-      tail = TR7_CDR(item);
-      head = TR7_CAR(item);
-      type = cpl_qq_get_type(cpl, head);
-
-      /* prepare the build operation */
-      if (type == cpl_qq_UnquoteSplicing && depth == 0) {
-         if (!TR7_IS_NIL(tail))
-            cpl->cont = TR7_CONS4(cpl->tsc, BOP(ARGN), BOP(PROCN), PROC(APPEND), cpl->cont);
-      }
-      else if (TR7_IS_NIL(tail))
-         cpl->cont = TR7_CONS4(cpl->tsc, BOP(ARG1), BOP(PROCN), PROC(LIST), cpl->cont);
-      else
-         cpl->cont = TR7_CONS4(cpl->tsc, BOP(ARGN), BOP(PROCN), PROC(CONS), cpl->cont);
-
-      /* build the head first */
-      rc = compile_quasiquote(cpl, head, depth, type);
-      if (rc < 0 || TR7_IS_NIL(tail))
-         return rc;
-
-      /* build the remaining then */
-      cpl->cont = TR7_CONS2(cpl->tsc, BOP(ARG1), cpl->cont);
-      item = tail;
-      if (cpl_qq_can_quote(cpl, item, depth))
-         return compile_quote(cpl, item);
-   }
-}
-
-static int cpl_op_quasiquote(cpl_t cpl, tr7_t args)
-{
-   tr7_t item = TR7_CAR(args);
-   cpl_qq_type_t type = cpl_qq_get_type(cpl, item);
-   return compile_quasiquote(cpl, item, 0, type);
-}
-
-
-
 
 static int cpl_op_let_syntax(cpl_t cpl, tr7_t args)
 {

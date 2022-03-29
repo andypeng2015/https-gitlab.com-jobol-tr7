@@ -103,6 +103,12 @@
    (a (b c d))
    ((a b) c d)
 
+   ; do
+   (do () (#f))
+   (do () (#f 4))
+   (do ((i 1 (+ i 1))) ((> i 10)) (display i))
+   (do ((i 1 2)(j 3 4)) (5 6) 7 8)
+
    ; delay
    (+ 1 2)
    (delay (+ 1 2))
