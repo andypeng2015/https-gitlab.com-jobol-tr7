@@ -125,6 +125,12 @@ a
 (let-values (((a b) (values 5 6))) b a)
   ==> (__LET__ 2 6 __ARG1__ 5 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1 __GETL__ 0 1 __GETL__ 0 0)
 
+(let fact5 ((n 5)) (if (zero? n) 1 (* n (fact5 (- n 1)))))
+  ==> (__LET__ 1 5 __ARG1__ __LAMBDA__ 1 1 (__GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (1) 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARG1__ __GETL__ 1 0 __CALLN__ __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*>) __SETL__ 0 0 __CALLN__)
+
+(let fact5 ((n 5) (r 1)) (if (zero? n) r (fact5 (- n 1) (* n r))))
+  ==> (__LET__ 1 1 __ARG1__ 5 __ARGN__ __LAMBDA__ 2 2 (__GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (__GETL__ 0 1) __GETL__ 0 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*> __ARG1__ 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARGN__ __GETL__ 1 0 __CALLN__) __SETL__ 0 0 __CALLN__)
+
 (define a 3)
   ==> (3 __SETG__ a)
 

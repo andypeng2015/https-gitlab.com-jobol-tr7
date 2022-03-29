@@ -70,6 +70,10 @@
    (let ((a 5)) (let ((b a)) b) a)
    (let-values (((a b) (values 5 6)))  b a)
 
+   ; named let
+   (let fact5 ((n 5)) (if (zero? n) 1 (* n (fact5 (- n 1)))))
+   (let fact5 ((n 5)(r 1)) (if (zero? n) r (fact5 (- n 1) (* n r))))
+
    ; define
    (define a 3)
    (let () (define a 3))
