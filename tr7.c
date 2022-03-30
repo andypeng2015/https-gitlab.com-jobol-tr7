@@ -14225,22 +14225,33 @@ static int compile_quote(cpl_t cpl, tr7_t args)
    return 0;
 }
 
-static int compile_sequence(cpl_t cpl, tr7_t args)
+static int compile_optional_sequence(cpl_t cpl, tr7_t args)
 {
    int rc;
-   if (!TR7_IS_PAIR(args))
+   if (TR7_IS_NIL(args))
+      rc = 0;
+   else if (!TR7_IS_PAIR(args))
       rc = -1;
    else {
-      if (TR7_IS_NIL(TR7_CDR(args)))
-         rc = 0;
-      else
-         rc = compile_sequence(cpl, TR7_CDR(args));
+      rc = compile_optional_sequence(cpl, TR7_CDR(args));
       if (rc >= 0)
          rc = compile_expression(cpl, TR7_CAR(args));
    }
    return rc;
 }
 
+static int compile_sequence(cpl_t cpl, tr7_t args)
+{
+   int rc;
+   if (!TR7_IS_PAIR(args))
+      rc = -1;
+   else {
+      rc = compile_optional_sequence(cpl, TR7_CDR(args));
+      if (rc >= 0)
+         rc = compile_expression(cpl, TR7_CAR(args));
+   }
+   return rc;
+}
 
 static int cpl_set_var(cpl_t cpl, tr7_t name)
 {
@@ -15115,13 +15126,9 @@ static int cpl_op_do(cpl_t cpl, tr7_t args)
       return -1;
 
    /* emits the result */
-   if (!TR7_IS_NIL(resu)) {
-      if (!TR7_IS_PAIR(resu))
-         return -1;
-      rc = compile_sequence(cpl, resu);
-      if (rc < 0)
-         return rc;
-   }
+   rc = compile_optional_sequence(cpl, resu);
+   if (rc < 0)
+      return rc;
 
    /* emits the test */
    cpl->cont = locif = TR7_CONS3(cpl->tsc, BOP(IF), cpl->cont, TR7_NIL);
@@ -15150,11 +15157,9 @@ static int cpl_op_do(cpl_t cpl, tr7_t args)
    }
 
    /* emit commands */
-   if (!TR7_IS_NIL(commands)) {
-      rc = compile_sequence(cpl, commands);
-      if (rc < 0)
-         return rc;
-   }
+   rc = compile_optional_sequence(cpl, commands);
+   if (rc < 0)
+      return rc;
 
    /* magic */
    TR7_CDDR(locif) = cpl->cont;
