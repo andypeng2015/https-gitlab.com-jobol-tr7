@@ -208,3 +208,21 @@ a
 
 (delay-force (+ 5 9))
   ==> (__DELAYFORCE__ (9 __ARG1__ 5 __ARGN__ __PROCN__ #<+>))
+
+(cond-expand (tr7 #f) (else #t))
+  ==> (#f)
+
+(cond-expand (tr8 #f) (else #t))
+  ==> (#t)
+
+(cond-expand ((not tr8) #f) (else #t))
+  ==> (#f)
+
+(cond-expand ((and tr7 tr8) #f) (else #t))
+  ==> (#t)
+
+(cond-expand ((or tr8 tr7) #f) (else #t))
+  ==> (#f)
+
+(cond-expand (tr8 #f) (tr9 #f) (tr7 8) (else #t))
+  ==> (8)

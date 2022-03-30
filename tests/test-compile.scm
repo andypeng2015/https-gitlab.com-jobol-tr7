@@ -114,6 +114,13 @@
    (delay (+ 1 2))
    (delay-force (+ 5 9))
 
+   ; cond-expand
+   (cond-expand (tr7 #f) (else #t))
+   (cond-expand (tr8 #f) (else #t))
+   (cond-expand ((not tr8) #f) (else #t))
+   (cond-expand ((and tr7 tr8) #f) (else #t))
+   (cond-expand ((or tr8 tr7) #f) (else #t))
+   (cond-expand (tr8 #f) (tr9 #f) (tr7 8) (else #t))
 ))
 
 (define (test expr)

@@ -15080,8 +15080,72 @@ static int cpl_op_case_lambda(cpl_t cpl, tr7_t args)
    return 0;
 }
 
+static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
+{
+   int rc;
+   tr7_t head, rest;
+
+   if (TR7_IS_NIL(req))
+      return 0;
+   if (!TR7_IS_PAIR(req)) {
+      if (!TR7_IS_SYMBOL(req))
+         return -1;
+      if (TR7EQ(req, SYMBOL(ELSE)))
+         return 1;
+      return tr7_memq_pair(req, cpl->tsc->features) != NULL;
+   }
+   head = TR7_CAR(req);
+   rest = TR7_CDR(req);
+   if (TR7EQ(head, SYMBOL(NOT))) {
+      if (!TR7_IS_PAIR(rest))
+         return -1;
+      rc = cpl_eval_cond_expand(cpl, TR7_CAR(rest));
+      return rc < 0 ? rc : !rc;
+   }
+   if (TR7EQ(head, SYMBOL(OR))) {
+      while(TR7_IS_PAIR(rest)) {
+         rc = cpl_eval_cond_expand(cpl, TR7_CAR(rest));
+         if (rc != 0)
+            return rc;
+         rest = TR7_CDR(rest);
+      }
+      return 0;
+   }
+   if (TR7EQ(head, SYMBOL(AND))) {
+      while(TR7_IS_PAIR(rest)) {
+         rc = cpl_eval_cond_expand(cpl, TR7_CAR(rest));
+         if (rc <= 0)
+            return rc;
+         rest = TR7_CDR(rest);
+      }
+      return 1;
+   }
+   if (TR7EQ(head, SYMBOL(LIBRARY))) {
+      if (!TR7_IS_PAIR(rest))
+         return -1;
+      return 0; /* TODO: implement the test for libraries */
+   }
+   return -1;
+}
+
 static int cpl_op_cond_expand(cpl_t cpl, tr7_t args)
 {
+   int rc;
+   tr7_t clause, req, exprs;
+   for (; !TR7_IS_NIL(args) ; args = TR7_CDR(args)) {
+      if (!TR7_IS_PAIR(args))
+         return -1;
+      clause = TR7_CAR(args);
+      if (!TR7_IS_PAIR(clause))
+         return -1;
+      req = TR7_CAR(clause);
+      exprs = TR7_CDR(clause);
+      rc = cpl_eval_cond_expand(cpl, req);
+      if (rc < 0)
+         return rc;
+      if (rc > 0)
+         return compile_optional_sequence(cpl, exprs);
+   }
    return 0;
 }
 
