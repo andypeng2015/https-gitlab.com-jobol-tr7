@@ -8918,7 +8918,7 @@ static eval_status_t do_param(tr7_engine_t tsc, tr7_t list_params)
 }
 
 /* implement 'parameterize' */
-static eval_status_t op_param0(tr7_engine_t tsc)
+static eval_status_t op_parameterize(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t params = TR7_CAR(args); /* list of params */
@@ -14556,7 +14556,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(op_mkparam, "make-parameter", 1, 2, TR7ARG_ANY TR7ARG_PROC, MKPARAM)
    ___OPER_(op_mkparamcvt, NULL, 0, 0, NULL, MKPARAMCVT)
    ___OPER_(op_paramcvt, NULL, 0, 0, NULL, PARAMCVT)
-   _SYNTAX_(op_param0, "parameterize", 1, INF_ARG, TR7ARG_LIST TR7ARG_ANY, PARAM0)
+   _SYNTAX_(op_parameterize, "parameterize", 1, INF_ARG, TR7ARG_LIST TR7ARG_ANY, PARAM0)
    ___OPER_(op_param1, NULL, 0, 0, NULL, PARAM1)
    ___OPER_(op_param2, NULL, 0, 0, NULL, PARAM2)
 
