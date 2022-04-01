@@ -14114,14 +14114,15 @@ static void Eval_Cycle(tr7_engine_t tsc, opidx_t op)
 typedef struct cpl_s *cpl_t;
 struct cpl_s {
    tr7_engine_t tsc; /* the engine */
-   cpl_t  upper;     /* upper compilation context */
    tr7_t  cont;      /* currently compiled continuation */
    tr7_t  vars;      /* list of pairs (symbol . index) */
+   cpl_t  upper;     /* upper compilation context */
    tr7_t  pendings;  /* pending lambdas for the context */
    struct {
       int current;   /* current count */
       int needed;    /* maximum count seen */
    } count;
+   int    inlet;     /* ensure local variables */
 };
 /*
 * compilation callbacks take 2 arguments:
@@ -14138,47 +14139,16 @@ typedef int (*cplcb_t)(cpl_t, tr7_t);
 /*
 * Initialisation of the root compiling context.
 */
-static void cpl_init(tr7_engine_t tsc, cpl_t cpl)
+static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_t upper)
 {
-   cpl->upper = NULL;
+   cpl->upper = upper;
    cpl->tsc = tsc;
    cpl->cont = TR7_NIL;
    cpl->vars = TR7_NIL;
    cpl->pendings = TR7_NIL;
    cpl->count.current = 0;
    cpl->count.needed = 0;
-}
-/*
-* Enter let when at root context
-*/
-static int cpl_enter_let(cpl_t upper, tr7_t args, cplcb_t fun)
-{
-   int rc;
-   struct cpl_s cpl;
-
-   /* initialize local context */
-   cpl.upper = upper;
-   cpl.tsc = upper->tsc;
-   cpl.cont = upper->cont;
-   cpl.vars = TR7_NIL;
-   cpl.pendings = TR7_NIL;
-   cpl.count.current = 0;
-   cpl.count.needed = 0;
-
-   /* call the given function in the new context */
-   rc = fun(&cpl, args);
-   if (rc < 0)
-      return rc;
-
-   /* emit the let if needed */
-   if (cpl.count.needed > 0)
-      upper->cont = TR7_CONS3(cpl.tsc,
-                           BOP(LET),
-                           TR7_FROM_INT(cpl.count.needed),
-                           cpl.cont);
-   else
-      upper->cont = cpl.cont;
-   return 0;
+   cpl->inlet = upper != NULL;
 }
 /*
 * find the symbol item in the compiled environment
@@ -14303,12 +14273,7 @@ static int compile_lambda(cpl_t upper, tr7_t formals, tr7_t body)
    tr7_t name;
 
    /* initialize context */
-   cpl.upper = upper;
-   cpl.tsc = upper->tsc;
-   cpl.cont = TR7_NIL;
-   cpl.vars = TR7_NIL;
-   cpl.count.current = 0;
-   cpl.count.needed = 0;
+   cpl_init(&cpl, upper->tsc, upper);
 
    /* declare formals */
    for (nfor = 0 ; TR7_IS_PAIR(formals) ; formals = TR7_CDR(formals)) {
@@ -14924,6 +14889,7 @@ static int cpl_let(cpl_t cpl, tr7_t args, int options)
    if (TR7_IS_NIL(args))
       return -1;
 
+   cpl->inlet = 1;
    oldvars = cpl->vars;
    oldcount = cpl->count.current;
    rc = cpl_declare_bindings(cpl, TR7_CAR(args), options & CPL_LET_VALUES);
@@ -14949,15 +14915,12 @@ static int cpl_let(cpl_t cpl, tr7_t args, int options)
    rc = cpl_set_bindings(cpl, TR7_CAR(args), options & CPL_LET_STAR, oldcount);
    cpl->vars = oldvars;
    cpl->count.current = oldcount;
+   cpl->inlet = cpl->upper != NULL;
    return rc < 0 ? rc : 0;
 }
 
 static int cpl_op_let(cpl_t cpl, tr7_t args)
 {
-   /* enter if at root */
-   if (cpl->upper == NULL)
-      return cpl_enter_let(cpl, args, cpl_op_let);
-
    if (!TR7_IS_PAIR(args))
       return -1;
 
@@ -14969,17 +14932,11 @@ static int cpl_op_let(cpl_t cpl, tr7_t args)
 
 static int cpl_op_letstar(cpl_t cpl, tr7_t args)
 {
-   /* enter if at root */
-   if (cpl->upper == NULL)
-      return cpl_enter_let(cpl, args, cpl_op_letstar);
    return cpl_let(cpl, args, CPL_LET_STAR);
 }
 
 static int cpl_op_letrec(cpl_t cpl, tr7_t args)
 {
-   /* enter if at root */
-   if (cpl->upper == NULL)
-      return cpl_enter_let(cpl, args, cpl_op_letrec);
    return cpl_let(cpl, args, CPL_LET_REC);
 }
 
@@ -14990,17 +14947,11 @@ static int cpl_op_letrecstar(cpl_t cpl, tr7_t args)
 
 static int cpl_op_let_values(cpl_t cpl, tr7_t args)
 {
-   /* enter if at root */
-   if (cpl->upper == NULL)
-      return cpl_enter_let(cpl, args, cpl_op_let_values);
    return cpl_let(cpl, args, CPL_LET_VALUES);
 }
 
 static int cpl_op_letstarval(cpl_t cpl, tr7_t args)
 {
-   /* enter if at root */
-   if (cpl->upper == NULL)
-      return cpl_enter_let(cpl, args, cpl_op_letstarval);
    return cpl_let(cpl, args, CPL_LET_VALUES | CPL_LET_STAR);
 }
 
@@ -15026,7 +14977,7 @@ static int cpl_op_define(cpl_t cpl, tr7_t args)
 
    if (TR7_IS_SYMBOL(head)) {
       /* declare a variable */
-      if (cpl->upper != NULL)
+      if (cpl->inlet)
          cpl_declare_var_local(cpl, head);
       rc = compile_set_var(cpl, head);
       if (rc >= 0)
@@ -15041,7 +14992,7 @@ static int cpl_op_define(cpl_t cpl, tr7_t args)
    if (!TR7_IS_SYMBOL(name))
       return -1;
 
-   if (cpl->upper != NULL)
+   if (cpl->inlet)
       cpl_declare_var_local(cpl, name);
    rc = compile_set_var(cpl, name);
    if (rc >= 0)
@@ -15087,7 +15038,7 @@ static int cpl_op_define_values(cpl_t cpl, tr7_t args)
       name = TR7_CAR(it);
       if (!TR7_IS_SYMBOL(name))
          return -1;
-      if (cpl->upper != NULL)
+      if (cpl->inlet)
          cpl_declare_var_local(cpl, name);
    }
    if (!TR7_IS_NIL(it))
@@ -15182,10 +15133,6 @@ static int cpl_op_do(cpl_t cpl, tr7_t args)
 {
    int rc, oldcount;
    tr7_t it, itspecs, ltr, commands, test, resu, locif, loctest, oldvars, def, name, init, step;
-
-   /* enter if at root */
-   if (cpl->upper == NULL)
-      return cpl_enter_let(cpl, args, cpl_op_do);
 
    oldvars = cpl->vars;
    oldcount = cpl->count.current;
@@ -15285,10 +15232,6 @@ static int cpl_op_guard(cpl_t cpl, tr7_t args)
 {
    tr7_t handler, body, cont, gvar, clauses, oldvars, guard;
    int rc, oldcount;
-
-   /* enter if at root */
-   if (cpl->upper == NULL)
-      return cpl_enter_let(cpl, args, cpl_op_guard);
 
    if (!TR7_IS_PAIR(args))
       return -1;
@@ -15489,8 +15432,14 @@ log_str(cpl->tsc, "\n");
 static eval_status_t op_compile(tr7_engine_t tsc)
 {
    struct cpl_s cpl;
-   cpl_init(tsc, &cpl);
+   cpl_init(&cpl, tsc, NULL);
    compile_expression(&cpl, TR7_CAR(cpl.tsc->args));
+   /* emit let if needed */
+   if (cpl.count.needed > 0)
+      cpl.cont = TR7_CONS3(cpl.tsc,
+                           BOP(LET),
+                           TR7_FROM_INT(cpl.count.needed),
+                           cpl.cont);
    return s_return_single(cpl.tsc, cpl.cont);
 }
 /*
