@@ -15283,6 +15283,41 @@ static int cpl_op_parameterize(cpl_t cpl, tr7_t args)
 
 static int cpl_op_guard(cpl_t cpl, tr7_t args)
 {
+   tr7_t handler, body, cont, gvar, clauses, oldvars, guard;
+   int rc, oldcount;
+
+   /* enter if at root */
+   if (cpl->upper == NULL)
+      return cpl_enter_let(cpl, args, cpl_op_guard);
+
+   if (!TR7_IS_PAIR(args))
+      return -1;
+   handler = TR7_CAR(args);
+   body = TR7_CDR(args);
+   if (!TR7_IS_PAIR(handler))
+      return -1;
+   gvar = TR7_CAR(handler);
+   clauses = TR7_CDR(handler);
+   if (!TR7_IS_SYMBOL(gvar))
+      return -1;
+
+   oldvars = cpl->vars;
+   oldcount = cpl->count.current;
+   cpl_declare_var_local(cpl, gvar);
+   cont = cpl->cont;
+   rc = compile_cond_or_guard(cpl, clauses, gvar);
+   if (rc < 0)
+      return rc;
+   guard = cpl->cont;
+   cpl->vars = oldvars;
+   cpl->count.current = oldcount;
+
+   cpl->cont = TR7_CONS2(cpl->tsc, BOP(UNGUARD), cont);
+   rc = compile_body(cpl, body);
+   if (rc < 0)
+      return rc;
+
+   cpl->cont = TR7_CONS3(cpl->tsc, BOP(GUARD), guard, cpl->cont);
    return 0;
 }
 
@@ -15390,7 +15425,7 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    return 0;
 }
 
-static int cpl_syntax(cpl_t cpl, tr7_t args, tr7_t syn)
+static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn)
 {
    cplcb_t cb = cplcbs[TR7_TO_SYNTAX(syn)];
    return cb(cpl, args);
@@ -15424,7 +15459,9 @@ log_str(cpl->tsc, "\n");
          /* when symbol, look at it, is it syntax? */
          rc = compile_search(cpl, head, &found);
          if (TR7_IS_SYNTAX(found))
-            return cpl_syntax(cpl, pair->cdr, found);
+            return compile_syntax(cpl, pair->cdr, found);
+         if (TR7_IS_TRANSFORM(found))
+            {;}    /* syntax rule compile_transform(cpl, pair->cdr, found) */
          if (rc != 0)
             found = TR7_VOID;
       }
@@ -15860,6 +15897,8 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__DELAYFORCE__", BOP_DELAYFORCE)
    _SYMBOL_("__LAMBDA__", BOP_LAMBDA)
    _SYMBOL_("__CASE__", BOP_CASE)
+   _SYMBOL_("__GUARD__", BOP_GUARD)
+   _SYMBOL_("__UNGUARD__", BOP_UNGUARD)
    _SYMBOL_("____", BOP_)
 
 /*

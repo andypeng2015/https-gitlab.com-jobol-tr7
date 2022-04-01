@@ -121,6 +121,10 @@
    (cond-expand ((and tr7 tr8) #f) (else #t))
    (cond-expand ((or tr8 tr7) #f) (else #t))
    (cond-expand (tr8 #f) (tr9 #f) (tr7 8) (else #t))
+
+   ; guard
+   (let () (guard (x (a => b) (x c) (else y)) u v w) ZZ)
+   (guard (x (a => b) (x c)) u v w)
 ))
 
 (define (test expr)

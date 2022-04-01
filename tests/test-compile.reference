@@ -226,3 +226,9 @@ a
 
 (cond-expand (tr8 #f) (tr9 #f) (tr7 8) (else #t))
   ==> (8)
+
+(let () (guard (x (a => b) (x c) (else y)) u v w) ZZ)
+  ==> (__LET__ 1 __GUARD__ (__GETG__ a __IF__ (__ARG1__ __GETG__ b __CALLN__ . #1=(__GETG__ ZZ)) __GETL__ 0 0 __IF__ (__GETG__ c . #1#) __GETG__ y . #1#) __GETG__ u __GETG__ v __GETG__ w __UNGUARD__ . #1#)
+
+(guard (x (a => b) (x c)) u v w)
+  ==> (__LET__ 1 __GUARD__ (__GETG__ a __IF__ (__ARG1__ __GETG__ b __CALLN__) __GETL__ 0 0 __IF__ (__GETG__ c) __GETL__ 0 0 __ARG1__ __PROCN__ #<raise-continuable>) __GETG__ u __GETG__ v __GETG__ w __UNGUARD__)
