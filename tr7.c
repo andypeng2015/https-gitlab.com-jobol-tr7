@@ -14659,37 +14659,48 @@ static int cpl_op_unless(cpl_t cpl, tr7_t args)
    return compile_expression(cpl, TR7_CAR(args));
 }
 
-static int cpl_op_cond(cpl_t cpl, tr7_t args)
+static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
 {
    int rc;
    tr7_t clause, rem, cond, action, cont, iffalse;
 
-   if (TR7_IS_NIL(args))
-      return 0;
+   /* end of condition clauses without else */
+   if (TR7_IS_NIL(args)) {
+      if (!TR7_IS_SYMBOL(gvar))
+         return 0;
+      /* in a guard */
+      cpl->cont = TR7_CONS4(cpl->tsc, BOP(ARG1), BOP(PROCN), PROC(RAISECON), cpl->cont);
+      return compile_get_var(cpl, gvar);
+   }
 
+   /* not a list?! */
    if (!TR7_IS_PAIR(args))
       return -1;
 
+   /* extract first clause and remaining clauses */
    clause = TR7_CAR(args);
    rem = TR7_CDR(args);
+
+   /* check the clause */
    if (!TR7_IS_PAIR(clause))
       return -1;
-
    cond = TR7_CAR(clause);
    action = TR7_CDR(clause);
-
    if (TR7EQ(cond, SYMBOL(ELSE))) {
+      /* else clause must be the last */
       if (!TR7_IS_NIL(rem))
          return -1;
       return compile_sequence(cpl, action);
    }
 
+   /* compile remaining clauses as iffalse */
    cont = cpl->cont;
-   rc = cpl_op_cond(cpl, rem);
+   rc = compile_cond_or_guard(cpl, rem, gvar);
    if (rc < 0)
       return rc;
-
    iffalse = cpl->cont;
+
+   /* compile the if true sequence */
    cpl->cont = cont;
    if (!TR7_IS_PAIR(action)
     || !TR7EQ(TR7_CAR(action), SYMBOL(FEED_TO)))
@@ -14697,6 +14708,7 @@ static int cpl_op_cond(cpl_t cpl, tr7_t args)
    else if (!TR7_IS_PAIR(TR7_CDR(action)))
       rc = -1;
    else {
+      /* with feed-to => */
       cpl->cont = TR7_CONS2(cpl->tsc, BOP(CALLN), cpl->cont);
       rc = compile_expression(cpl, TR7_CADR(action));
       cpl->cont = TR7_CONS2(cpl->tsc, BOP(ARG1), cpl->cont);
@@ -14704,8 +14716,14 @@ static int cpl_op_cond(cpl_t cpl, tr7_t args)
    if (rc < 0)
       return rc;
 
+   /* compile the if condition */
    cpl->cont = TR7_CONS3(cpl->tsc, BOP(IF), cpl->cont, iffalse);
    return compile_expression(cpl, cond);
+}
+
+static int cpl_op_cond(cpl_t cpl, tr7_t args)
+{
+   return compile_cond_or_guard(cpl, args, TR7_VOID);
 }
 
 static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
