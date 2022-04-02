@@ -14137,12 +14137,12 @@ typedef int (*cplcb_t)(cpl_t, tr7_t);
 #define KEY(k)     TR7_FROM_SYNTAX(OP(k))
 #define PROC(k)    TR7_FROM_OPER(OP(k))
 /*
-* Initialisation of the root compiling context.
+* Initialisation of a compiling context for a given engine and upper.
 */
 static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_t upper)
 {
+   cpl->tsc = tsc; /* when upper!=NULL it should be upper->tsc for sure */
    cpl->upper = upper;
-   cpl->tsc = tsc;
    cpl->cont = TR7_NIL;
    cpl->vars = TR7_NIL;
    cpl->pendings = TR7_NIL;
@@ -14245,7 +14245,7 @@ static int compile_get_var(cpl_t cpl, tr7_t name)
    return 0;
 }
 
-static int cpl_declare_var_local(cpl_t cpl, tr7_t name)
+static int compile_declare_var_local(cpl_t cpl, tr7_t name)
 {
    int index = cpl->count.current;
    int count = index + 1;;
@@ -14260,7 +14260,12 @@ static int cpl_declare_var_local(cpl_t cpl, tr7_t name)
    if (count > cpl->count.needed)
       cpl->count.needed = count;
 
-   return index;
+   return 0;
+}
+
+static int compile_declare_var(cpl_t cpl, tr7_t name)
+{
+   return cpl->inlet ? compile_declare_var_local(cpl, name) : 0;
 }
 
 /*
@@ -14280,14 +14285,14 @@ static int compile_lambda(cpl_t upper, tr7_t formals, tr7_t body)
       name = TR7_CAR(formals);
       if (!TR7_IS_SYMBOL(name))
          return -1;
-      rc = cpl_declare_var_local(&cpl, name);
+      rc = compile_declare_var_local(&cpl, name);
       if (rc < 0)
          return rc;
       nfor++;
    }
    if (TR7_IS_SYMBOL(formals)) {
       dot = 1;
-      rc = cpl_declare_var_local(&cpl, formals);
+      rc = compile_declare_var_local(&cpl, formals);
       if (rc < 0)
          return rc;
       nfor++;
@@ -14343,7 +14348,7 @@ static int compile_let_lambda(cpl_t cpl, tr7_t args)
    body = TR7_CDR(iter);
 
    /* declare the name */
-   rc = cpl_declare_var_local(cpl, name);
+   rc = compile_declare_var_local(cpl, name);
 
    /* extract formals and expressions */
    formals = TR7_NIL;
@@ -14809,7 +14814,7 @@ static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
       for(;;) {
          if (!TR7_IS_SYMBOL(name))
             return -1;
-         cpl_declare_var_local(cpl, name);
+         compile_declare_var_local(cpl, name);
          if (TR7_IS_NIL(vpart))
             break;
          if (!TR7_IS_PAIR(vpart))
@@ -14977,14 +14982,14 @@ static int cpl_op_define(cpl_t cpl, tr7_t args)
 
    if (TR7_IS_SYMBOL(head)) {
       /* declare a variable */
-      if (cpl->inlet)
-         cpl_declare_var_local(cpl, head);
+      compile_declare_var(cpl, head);
       rc = compile_set_var(cpl, head);
       if (rc >= 0)
          rc = compile_expression(cpl, TR7_CAR(expr));
       return rc;
    }
 
+   /* declare a lambda */
    if (!TR7_IS_PAIR(head))
       return -1;
 
@@ -14992,8 +14997,7 @@ static int cpl_op_define(cpl_t cpl, tr7_t args)
    if (!TR7_IS_SYMBOL(name))
       return -1;
 
-   if (cpl->inlet)
-      cpl_declare_var_local(cpl, name);
+   compile_declare_var(cpl, name);
    rc = compile_set_var(cpl, name);
    if (rc >= 0)
       rc = compile_lambda(cpl, TR7_CDR(head), expr);
@@ -15038,8 +15042,7 @@ static int cpl_op_define_values(cpl_t cpl, tr7_t args)
       name = TR7_CAR(it);
       if (!TR7_IS_SYMBOL(name))
          return -1;
-      if (cpl->inlet)
-         cpl_declare_var_local(cpl, name);
+      compile_declare_var(cpl, name);
    }
    if (!TR7_IS_NIL(it))
       return -1;
@@ -15160,7 +15163,7 @@ static int cpl_op_do(cpl_t cpl, tr7_t args)
       name = TR7_CAR(def);
       if (!TR7_IS_SYMBOL(name))
          return -1;
-      cpl_declare_var_local(cpl, name);
+      compile_declare_var_local(cpl, name);
    }
    if (!TR7_IS_NIL(it))
       return -1;
@@ -15246,7 +15249,7 @@ static int cpl_op_guard(cpl_t cpl, tr7_t args)
 
    oldvars = cpl->vars;
    oldcount = cpl->count.current;
-   cpl_declare_var_local(cpl, gvar);
+   compile_declare_var_local(cpl, gvar);
    cont = cpl->cont;
    rc = compile_cond_or_guard(cpl, clauses, gvar);
    if (rc < 0)
