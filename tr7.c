@@ -15079,6 +15079,35 @@ static int cpl_op_define_values(cpl_t cpl, tr7_t args)
 
 static int cpl_op_case_lambda(cpl_t cpl, tr7_t args)
 {
+   int rc;
+   tr7_t cases, proc, *last, formals, body, clause;
+
+   if (!TR7_IS_PAIR(args))
+      return -1;
+   last = &cases;
+   cases = TR7_NIL;
+   do {
+      clause = TR7_CAR(args);
+      if (!TR7_IS_PAIR(clause))
+         return -1;
+
+      formals = TR7_CAR(clause);
+      body = TR7_CDR(clause);
+      rc = compile_lambda_body(cpl, formals, body, &proc);
+      if (rc < 0)
+         return rc;
+      *last = TR7_CONS2(cpl->tsc, proc, TR7_NIL);
+      last = &TR7_CDR(*last);
+      args = TR7_CDR(args);
+   } while(TR7_IS_PAIR(args));
+   if (!TR7_IS_NIL(args))
+      return -1;
+
+   /* done */
+   cpl->cont = TR7_CONS3(cpl->tsc,
+                           BOP(CASE_LAMBDA),
+                           cases,
+                           cpl->cont);
    return 0;
 }
 
@@ -15867,6 +15896,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__DELAY__", BOP_DELAY)
    _SYMBOL_("__DELAYFORCE__", BOP_DELAYFORCE)
    _SYMBOL_("__LAMBDA__", BOP_LAMBDA)
+   _SYMBOL_("__CASE_LAMBDA__", BOP_CASE_LAMBDA)
    _SYMBOL_("__CASE__", BOP_CASE)
    _SYMBOL_("__GUARD__", BOP_GUARD)
    _SYMBOL_("__UNGUARD__", BOP_UNGUARD)

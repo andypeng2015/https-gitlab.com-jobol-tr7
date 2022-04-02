@@ -125,6 +125,9 @@
    ; guard
    (let () (guard (x (a => b) (x c) (else y)) u v w) ZZ)
    (guard (x (a => b) (x c)) u v w)
+
+   ; case-lambda
+   (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
 ))
 
 (define (test expr)

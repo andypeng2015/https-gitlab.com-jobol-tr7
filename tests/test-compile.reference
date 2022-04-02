@@ -232,3 +232,6 @@ a
 
 (guard (x (a => b) (x c)) u v w)
   ==> (__LET__ 1 __GUARD__ (__GETG__ a __IF__ (__ARG1__ __GETG__ b __CALLN__) __GETL__ 0 0 __IF__ (__GETG__ c) __GETL__ 0 0 __ARG1__ __PROCN__ #<raise-continuable>) __GETG__ u __GETG__ v __GETG__ w __UNGUARD__)
+
+(case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
+  ==> (__CASE_LAMBDA__ ((1 1 __GETL__ 0 0) (2 2 __GETL__ 0 1) (3 3 __GETL__ 0 2) (-1 1 __GETL__ 0 0)))
