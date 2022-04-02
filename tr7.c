@@ -14271,28 +14271,28 @@ static int compile_declare_var(cpl_t cpl, tr7_t name)
 /*
 *
 */
-static int compile_lambda(cpl_t upper, tr7_t formals, tr7_t body)
+static int compile_lambda_body(cpl_t cpl, tr7_t formals, tr7_t body, tr7_t *proc)
 {
    int rc, nfor, dot;
-   struct cpl_s cpl;
+   struct cpl_s lcpl;
    tr7_t name;
 
    /* initialize context */
-   cpl_init(&cpl, upper->tsc, upper);
+   cpl_init(&lcpl, cpl->tsc, cpl);
 
    /* declare formals */
    for (nfor = 0 ; TR7_IS_PAIR(formals) ; formals = TR7_CDR(formals)) {
       name = TR7_CAR(formals);
       if (!TR7_IS_SYMBOL(name))
          return -1;
-      rc = compile_declare_var_local(&cpl, name);
+      rc = compile_declare_var_local(&lcpl, name);
       if (rc < 0)
          return rc;
       nfor++;
    }
    if (TR7_IS_SYMBOL(formals)) {
       dot = 1;
-      rc = compile_declare_var_local(&cpl, formals);
+      rc = compile_declare_var_local(&lcpl, formals);
       if (rc < 0)
          return rc;
       nfor++;
@@ -14303,17 +14303,36 @@ static int compile_lambda(cpl_t upper, tr7_t formals, tr7_t body)
       return -1;
 
    /* compile the body */
-   rc = compile_body(&cpl, body);
+   rc = compile_body(&lcpl, body);
    if (rc < 0)
       return rc;
 
    /* done */
-   upper->cont = TR7_CONS5(cpl.tsc,
-                           BOP(LAMBDA),
+   *proc = TR7_CONS3(lcpl.tsc,
                            TR7_FROM_INT(dot ? -nfor : nfor),
-                           TR7_FROM_INT(cpl.count.needed),
-                           cpl.cont,
-                           upper->cont);
+                           TR7_FROM_INT(lcpl.count.needed),
+                           lcpl.cont);
+   return 0;
+}
+
+/*
+*
+*/
+static int compile_lambda(cpl_t cpl, tr7_t formals, tr7_t body)
+{
+   int rc;
+   tr7_t proc;
+
+   /* compile the body */
+   rc = compile_lambda_body(cpl, formals, body, &proc);
+   if (rc < 0)
+      return rc;
+
+   /* done */
+   cpl->cont = TR7_CONS3(cpl->tsc,
+                           BOP(LAMBDA),
+                           proc,
+                           cpl->cont);
    return 0;
 }
 

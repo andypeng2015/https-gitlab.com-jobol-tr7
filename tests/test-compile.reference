@@ -126,10 +126,10 @@ a
   ==> (__LET__ 2 6 __ARG1__ 5 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1 __GETL__ 0 1 __GETL__ 0 0)
 
 (let fact5 ((n 5)) (if (zero? n) 1 (* n (fact5 (- n 1)))))
-  ==> (__LET__ 1 5 __ARG1__ __LAMBDA__ 1 1 (__GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (1) 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARG1__ __GETL__ 1 0 __CALLN__ __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*>) __SETL__ 0 0 __CALLN__)
+  ==> (__LET__ 1 5 __ARG1__ __LAMBDA__ (1 1 __GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (1) 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARG1__ __GETL__ 1 0 __CALLN__ __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*>) __SETL__ 0 0 __CALLN__)
 
 (let fact5 ((n 5) (r 1)) (if (zero? n) r (fact5 (- n 1) (* n r))))
-  ==> (__LET__ 1 1 __ARG1__ 5 __ARGN__ __LAMBDA__ 2 2 (__GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (__GETL__ 0 1) __GETL__ 0 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*> __ARG1__ 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARGN__ __GETL__ 1 0 __CALLN__) __SETL__ 0 0 __CALLN__)
+  ==> (__LET__ 1 1 __ARG1__ 5 __ARGN__ __LAMBDA__ (2 2 __GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (__GETL__ 0 1) __GETL__ 0 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*> __ARG1__ 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARGN__ __GETL__ 1 0 __CALLN__) __SETL__ 0 0 __CALLN__)
 
 (define a 3)
   ==> (3 __SETG__ a)
@@ -138,7 +138,7 @@ a
   ==> (__LET__ 1 3 __SETL__ 0 0)
 
 (define (1+ x) (+ x 1))
-  ==> (__LAMBDA__ 1 1 (1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<+>) __SETG__ 1+)
+  ==> (__LAMBDA__ (1 1 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<+>) __SETG__ 1+)
 
 (define-values (a b) (values 1 2))
   ==> (2 __ARG1__ 1 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETG__ a __SETG__ b)
@@ -156,13 +156,13 @@ a
   ==> (__LET__ 2 1 __SETL__ 0 0 2 __SETL__ 0 1 5 __SETL__ 0 0)
 
 (lambda () e)
-  ==> (__LAMBDA__ 0 0 (__GETG__ e))
+  ==> (__LAMBDA__ (0 0 __GETG__ e))
 
 (lambda (a b) e a)
-  ==> (__LAMBDA__ 2 2 (__GETG__ e __GETL__ 0 0))
+  ==> (__LAMBDA__ (2 2 __GETG__ e __GETL__ 0 0))
 
 (lambda (a . b) (lambda u (+ e a u)))
-  ==> (__LAMBDA__ -2 2 (__LAMBDA__ -1 1 (__GETL__ 0 0 __ARG1__ __GETL__ 1 0 __ARGN__ __GETG__ e __ARGN__ __PROCN__ #<+>)))
+  ==> (__LAMBDA__ (-2 2 __LAMBDA__ (-1 1 __GETL__ 0 0 __ARG1__ __GETL__ 1 0 __ARGN__ __GETG__ e __ARGN__ __PROCN__ #<+>)))
 
 (a)
   ==> (__GETG__ a __CALL0__)
