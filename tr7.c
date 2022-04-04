@@ -924,7 +924,7 @@ static int markmemseg(memseg_t *ms, unsigned icell, unsigned count)
       unsigned nbits = 32 - ibit;
       if (nbits >= count) {
          bits = (bits << count) - bits;
-         ms->flags[imark++] |= bits;
+         ms->flags[imark] |= bits;
          return 0;
       }
       ms->flags[imark] |= -bits;
