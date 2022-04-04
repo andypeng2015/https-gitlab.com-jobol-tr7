@@ -417,7 +417,9 @@ typedef struct memseg memseg_t;
 struct memseg {
    unsigned       count;      /* count of cells in the segment */
    uint32_t      *flags;      /* bit array for flags (mark & final) */
-   union tr7_cell cells[];    /* cells of the memory segment */
+   union tr7_cell cells[];    /* cells of the memory segment
+                               * on 32 bits, alignment to 8 bytes boundaries
+			       * is ensured if memseg is on 8 bytes itself */
 };
 /*
 * The list of successives free cells.
@@ -913,6 +915,10 @@ static int markmemseg(memseg_t *ms, unsigned icell, unsigned count)
 
    if (ms->flags[imark] & bits)
       return 1;
+
+#if INTPTR_MAX == INT32_MAX
+   count += count & 1; /* ensure oddity */
+#endif
 
    if (ibit) {
       unsigned nbits = 32 - ibit;
@@ -1536,6 +1542,10 @@ static void *get_cells(tr7_engine_t tsc, unsigned n, int final)
 #if STRESS_GC_RESILIENCE
    if (tsc->gc_resilience)
       collect_garbage(tsc);
+#endif
+
+#if INTPTR_MAX == INT32_MAX
+   n += n & 1; /* ensure oddity */
 #endif
 
    /* Are there any cells available? */
@@ -6117,7 +6127,6 @@ static int format_number(tr7_engine_t tsc, char *buffer, int length, int fbase, 
 */
 static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t trail)
 {
-   struct tr7_pair here;
    tr7_vector_t vec;
    tr7_uint_t idx, cnt;
 
@@ -6138,9 +6147,18 @@ static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
       else {
          /* not in the trail.
           * update the trail to include this item */
-         here.car = item;
-         here.cdr = trail;
-         trail = TR7_FROM_PAIR(&here);
+#if INTPTR_MAX == INT32_MAX
+         tr7_t here[3];
+         tr7_pair_t hpair = (tr7_pair_t)&here[0];
+         if (!TR7_IS_PAIR(TR7_FROM_PAIR(hpair)))
+            hpair = (tr7_pair_t)&here[1];
+#else
+         struct tr7_pair here;
+         tr7_pair_t hpair = &here;
+#endif
+         hpair->car = item;
+         hpair->cdr = trail;
+         trail = TR7_FROM_PAIR(hpair);
          /* recursive scan of content of item with current trail */
          if (TR7_IS_PAIR(item)) {
             anchors = do_scan_loops(tsc, TR7_CAR(item), anchors, trail);
