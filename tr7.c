@@ -1384,9 +1384,11 @@ static void gc_collect(tr7_engine_t tsc)
       char msg[120];
       if (count & 31) count += 32 - (count & 31);
       snprintf(msg, sizeof msg, "done: %ld items were recovered (%ld), %ld free now (%ld/%ld).\n",
-               (tsc->free_cells - prev),
+               (long) (tsc->free_cells - prev),
                (long) ((sizeof(union tr7_cell)) * (tsc->free_cells - prev)),
-               tsc->free_cells, (long) (tsc->free_cells * (long) sizeof(union tr7_cell)), (long) (tsc->nmemseg * (long) sizeof(union tr7_cell) * count)
+               (long) tsc->free_cells,
+	       (long) (tsc->free_cells * (long) sizeof(union tr7_cell)),
+	       (long) (tsc->nmemseg * (long) sizeof(union tr7_cell) * count)
           );
 #endif
       log_str(tsc, msg);
