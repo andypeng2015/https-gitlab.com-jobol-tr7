@@ -489,7 +489,7 @@ struct tr7_engine {
 #define IDX_STDIN  0
 #define IDX_STDOUT 1
 #define IDX_STDERR 2
-   struct tr7_parameter stdports[3];
+   tr7_t stdports[3];
 
    tr7_t loadport;
    tr7_t loadenv;
@@ -1517,7 +1517,7 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->read_error_desc);
    mark(tsc, tsc->file_error_desc);
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
-      mark(tsc, TR7_FROM_CELL(&tsc->stdports[i]));
+      mark(tsc, tsc->stdports[i]);
 
    /* Mark recent objects the interpreter doesn't know about yet. */
    for (i = tsc->recent_count ; i ;)
@@ -5317,24 +5317,31 @@ static int port_write_bytes(tr7_engine_t tsc, port_t *pt, const uint8_t *bytes, 
 */
 static tr7_t get_stdport(tr7_engine_t tsc, int num)
 {
-   return parameter_get(tsc, TR7_FROM_CELL(&tsc->stdports[num]));
+   return parameter_get(tsc, tsc->stdports[num]);
 }
 
 static void set_stdport(tr7_engine_t tsc, tr7_t value, int num)
 {
-   parameter_set(tsc, TR7_FROM_CELL(&tsc->stdports[num]), value);
+   parameter_set(tsc, tsc->stdports[num], value);
 }
 
 static void push_stdport(tr7_engine_t tsc, tr7_t value, int num)
 {
-   parameter_push(tsc, TR7_FROM_CELL(&tsc->stdports[num]), value);
+   parameter_push(tsc, tsc->stdports[num], value);
+}
+
+static void make_stdport(tr7_engine_t tsc, tr7_t symbol, int idx)
+{
+   tr7_t param = mk_parameter(tsc, TR7_NIL, TR7_NIL);
+   tsc->stdports[idx] = param;
+   new_slot_in_env(tsc, symbol, param);
 }
 
 static void init_stdports(tr7_engine_t tsc)
 {
-   new_slot_in_env(tsc, SYMBOL(CURR_INPORT), TR7_FROM_CELL(&tsc->stdports[IDX_STDIN]));
-   new_slot_in_env(tsc, SYMBOL(CURR_OUTPORT), TR7_FROM_CELL(&tsc->stdports[IDX_STDOUT]));
-   new_slot_in_env(tsc, SYMBOL(CURR_ERRPORT), TR7_FROM_CELL(&tsc->stdports[IDX_STDERR]));
+   make_stdport(tsc, SYMBOL(CURR_INPORT), IDX_STDIN);
+   make_stdport(tsc, SYMBOL(CURR_OUTPORT), IDX_STDOUT);
+   make_stdport(tsc, SYMBOL(CURR_ERRPORT), IDX_STDERR);
 }
 
 /*
@@ -14161,15 +14168,9 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->gc_resilience = 0;
 #endif
    tsc->features = TR7_NIL;
-   tsc->stdports[IDX_STDIN].head = TR7_HEAD_KIND_PARAMETER;
-   tsc->stdports[IDX_STDIN].value = TR7_NIL;
-   tsc->stdports[IDX_STDIN].converter = TR7_NIL;
-   tsc->stdports[IDX_STDOUT].head = TR7_HEAD_KIND_PARAMETER;
-   tsc->stdports[IDX_STDOUT].value = TR7_NIL;
-   tsc->stdports[IDX_STDOUT].converter = TR7_NIL;
-   tsc->stdports[IDX_STDERR].head = TR7_HEAD_KIND_PARAMETER;
-   tsc->stdports[IDX_STDERR].value = TR7_NIL;
-   tsc->stdports[IDX_STDERR].converter = TR7_NIL;
+   tsc->stdports[IDX_STDIN] = TR7_NIL;
+   tsc->stdports[IDX_STDOUT] = TR7_NIL;
+   tsc->stdports[IDX_STDERR] = TR7_NIL;
    tsc->loadport = TR7_NIL;
    tsc->loadenv = TR7_NIL;
    tsc->loadflags = 0;
@@ -14256,9 +14257,9 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->value = TR7_NIL;
    tsc->values = TR7_NIL;
    tsc->loadport = TR7_NIL;
-   tsc->stdports[IDX_STDIN].value = TR7_NIL;
-   tsc->stdports[IDX_STDOUT].value = TR7_NIL;
-   tsc->stdports[IDX_STDERR].value = TR7_NIL;
+   tsc->stdports[IDX_STDIN] = TR7_NIL;
+   tsc->stdports[IDX_STDOUT] = TR7_NIL;
+   tsc->stdports[IDX_STDERR] = TR7_NIL;
    tsc->loadenv = TR7_NIL;
    tsc->datums = TR7_NIL;
    tsc->gc_verbose = 0;
