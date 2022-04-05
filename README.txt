@@ -134,6 +134,10 @@
        - libtr7.so.0    dynamic library containing the engine
        - tr7i           a tiny scheme interpreter using the engine
 
+     Options avalaible when compiling:
+       - shared=no      don't create shared library libtr7.so.0
+       - dynlib=no      don't activate loading of dynamic libraries
+
 
 
      Programmer's Reference

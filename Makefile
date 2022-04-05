@@ -6,22 +6,32 @@ MAJOR = 0
 MINOR = 1
 VERSION = $(MAJOR).$(MINOR)
 
-LIBSTA = libtr7.a
-LIBSO = libtr7.so.$(MAJOR)
-TR7I = tr7i
-
-ALL = $(LIBSTA) $(LIBSO) $(TR7I) tags
-
-all: $(ALL)
-
 PFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-unused-parameter # -Wno-unused-function
 OFLAGS = -g -O0
 FFLAGS = -DDUMP_LAMBDAS=1
-EFLAGS = 
-SYSLIBS = -ldl -lm
+EFLAGS =
+MFLAGS =
+SYSLIBS = -lm
 
-CFLAGS := $(CFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS)
+LIBSTA = libtr7.a
+LIBSO = libtr7.so.$(MAJOR)
+TR7I = tr7i
+
+ALL = $(LIBSTA) $(TR7I) tags
+
+ifeq ($(dynlib),no)
+  MFLAGS += -DUSE_DL=0
+else
+  SYSLIBS += -ldl
+endif
+ifneq ($(shared),no)
+  ALL += $(LIBSO)
+endif
+
+CFLAGS := $(CFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
+
+all: $(ALL)
 
 $(LIBSTA): tr7.sta.o
 	$(AR) crs $@ $< 
