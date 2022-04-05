@@ -8,6 +8,7 @@ export TR7_LIB_PATH=$(dirname $PWD)
 
 success=true
 for t in test-*.scm; do
+  echo test $t
   refe=${t%.scm}.reference
   resu=${t%.scm}.result
   tr7i $t >& $resu
