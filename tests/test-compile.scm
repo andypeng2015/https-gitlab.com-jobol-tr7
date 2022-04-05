@@ -128,6 +128,9 @@
 
    ; case-lambda
    (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
+
+   ; parameterize
+   (parameterize ((a 1)((b) 2)) u v)
 ))
 
 (define (test expr)

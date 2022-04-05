@@ -15274,8 +15274,49 @@ static int cpl_op_do(cpl_t cpl, tr7_t args)
    return 0;
 }
 
+
 static int cpl_op_parameterize(cpl_t cpl, tr7_t args)
 {
+   int rc;
+   tr7_t setl, body, cont, def, param, value;
+
+   if (!TR7_IS_PAIR(args))
+      return -1;
+
+   cont = cpl->cont;
+   cpl->cont = TR7_NIL;
+   body = TR7_CDR(args);
+   rc = compile_body(cpl, body);
+   if (rc < 0)
+      return rc;
+
+   setl = TR7_CAR(args);
+   if (!TR7_IS_PAIR(setl))
+      return -1;
+   do {
+      def = TR7_CAR(setl);
+      if (!TR7_IS_PAIR(def))
+         return -1;
+      param = TR7_CAR(def);
+      def = TR7_CDR(def);
+      if (!TR7_IS_PAIR(def))
+         return -1;
+      value = TR7_CAR(def);
+      cpl->cont = TR7_CONS2(cpl->tsc, BOP(PARAMETER), cpl->cont);
+      rc = compile_expression(cpl, param);
+      if (rc < 0)
+         return rc;
+      cpl->cont = TR7_CONS2(cpl->tsc, BOP(ARG1), cpl->cont);
+      rc = compile_expression(cpl, value);
+      if (rc < 0)
+         return rc;
+
+      setl = TR7_CDR(setl);
+   } while (TR7_IS_PAIR(setl));
+   if (!TR7_IS_NIL(setl))
+      return -1;
+
+   cpl->cont = TR7_CONS3(cpl->tsc, BOP(PARAMETERIZE), cpl->cont, cont);
    return 0;
 }
 
@@ -15900,6 +15941,8 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__CASE__", BOP_CASE)
    _SYMBOL_("__GUARD__", BOP_GUARD)
    _SYMBOL_("__UNGUARD__", BOP_UNGUARD)
+   _SYMBOL_("__PARAMETERIZE__", BOP_PARAMETERIZE)
+   _SYMBOL_("__PARAMETER__", BOP_PARAMETER)
    _SYMBOL_("____", BOP_)
 
 /*
