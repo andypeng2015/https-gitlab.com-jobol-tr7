@@ -20,6 +20,9 @@ TR7I = tr7i
 
 ALL = $(LIBSTA) $(TR7I) tags
 
+ifeq ($(wchar),no)
+  MFLAGS += -DNO_WCHAR_T=1
+endif
 ifeq ($(dynlib),no)
   MFLAGS += -DUSE_DL=0
 else

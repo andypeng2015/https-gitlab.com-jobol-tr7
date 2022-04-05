@@ -280,7 +280,18 @@
 #include <float.h>
 #include <ctype.h>
 #include <time.h>
-#include <wchar.h>
+#ifndef NO_WCHAR_T
+#  include <wchar.h>
+#  include <wctype.h>
+#else
+#  define towlower tolower
+#  define towupper toupper
+#  define fgetwc fgetc
+#  define fputwc fputc
+#  define _WINT_T 1
+#  define wint_t int
+#  define WEOF ((wint_t)EOF)
+#endif
 #if USE_MATH
 #  include <math.h>
 #endif

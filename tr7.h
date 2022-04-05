@@ -34,7 +34,11 @@ typedef union  tr7_cell *tr7_cell_t;
 typedef double          *tr7_double_t;
 typedef intptr_t         tr7_int_t;
 typedef uintptr_t        tr7_uint_t;
+#ifdef _WINT_T
 typedef wint_t           tr7_char_t;
+#else
+typedef int              tr7_char_t;
+#endif
 /*
 *****************************************************************************
 * Defining tr7_t

@@ -137,6 +137,7 @@
      Options avalaible when compiling:
        - shared=no      don't create shared library libtr7.so.0
        - dynlib=no      don't activate loading of dynamic libraries
+       - wchar=no       remove reference to wchar_t and wchar.h
 
 
 
