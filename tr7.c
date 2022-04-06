@@ -4000,7 +4000,9 @@ static void add_builtin_lib(tr7_engine_t tsc, const libdef_t *slib)
    /* aliases for (scheme base) */
    if (slib->head == (const opdesc_t*)&operations.lib_base) {
       add_builtin_op(tsc, SY(CALL_CC), OP(CALLCC), 0);
+#ifndef NO_WCHAR_T
       add_builtin_op(tsc, SY(LAMBDA_CHAR), OP(LAMBDA), 1);
+#endif
    }
 }
 /*
@@ -14486,7 +14488,9 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("call/cc", CALL_CC)
    _SYMBOL_("unquote", UNQUOTE)
    _SYMBOL_("unquote-splicing", UNQUOTE_SPLICING)
+#ifndef NO_WCHAR_T
    _SYMBOL_("λ", LAMBDA_CHAR)
+#endif
    _SYMBOL_("else", ELSE)
    _SYMBOL_("=>", FEED_TO)
    _SYMBOL_("...", ELLIPSIS)
