@@ -284,13 +284,18 @@
 #  include <wchar.h>
 #  include <wctype.h>
 #else
+#  define _WINT_T  1
+#  define wint_t   int
+#  define iswalpha isalpha
+#  define iswdigit isdigit
+#  define iswspace isspace
+#  define iswupper isupper
+#  define iswlower islower
 #  define towlower tolower
 #  define towupper toupper
-#  define fgetwc fgetc
-#  define fputwc fputc
-#  define _WINT_T 1
-#  define wint_t int
-#  define WEOF ((wint_t)EOF)
+#  define fgetwc   fgetc
+#  define fputwc   fputc
+#  define WEOF     ((wint_t)EOF)
 #endif
 #if USE_MATH
 #  include <math.h>
@@ -2061,41 +2066,6 @@ tr7_char_t tr7_to_character(tr7_t t)
 int tr7_is_character(tr7_t t)
 {
    return TR7_IS_CHAR(t);
-}
-/*
-* is c alphabetic and ASCII?
-*/
-static int Cisalpha(tr7_char_t c)
-{
-   return isascii(c) && isalpha(c);
-}
-/*
-* is c digit and ASCII?
-*/
-static int Cisdigit(tr7_char_t c)
-{
-   return isascii(c) && isdigit(c);
-}
-/*
-* is c space and ASCII?
-*/
-static int Cisspace(tr7_char_t c)
-{
-   return isascii(c) && isspace(c);
-}
-/*
-* is c upper letter and ASCII?
-*/
-static int Cisupper(tr7_char_t c)
-{
-   return isascii(c) && isupper(c);
-}
-/*
-* is c lower letter and ASCII?
-*/
-static int Cislower(tr7_char_t c)
-{
-   return isascii(c) && islower(c);
 }
 /*
 * compare characters
@@ -6278,11 +6248,11 @@ static int is_simple_symbol(const char *str)
    int sta = 0;
    char c = *str;
    while(c) {
-      if (Cisalpha(c))
+      if (iswalpha(c))
          sta = 2;
       else if (c == '.')
          sta++;
-      else if (!Cisdigit(c)) {
+      else if (!iswdigit(c)) {
          if (!strchr("!$%&*+-/:<=>?@^_~", c))
             return 0;
          sta = 2;
@@ -10728,9 +10698,9 @@ static eval_status_t op_is_char(tr7_engine_t tsc)
 static eval_status_t do_char_cmp_fun(tr7_engine_t tsc, int cmpmsk, int (*cmpfun)(tr7_char_t,tr7_char_t))
 {
    tr7_t x = tsc->args;
-   int oc, c = (int)TR7_TO_CHAR(TR7_CAR(x));
+   tr7_char_t oc, c = TR7_TO_CHAR(TR7_CAR(x));
    for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-      oc = (int)TR7_TO_CHAR(TR7_CAR(x));
+      oc = TR7_TO_CHAR(TR7_CAR(x));
       if (!(cmpfun(c, oc) & cmpmsk))
          return s_return_false(tsc);
       c = oc;
@@ -10776,7 +10746,7 @@ static eval_status_t op_char_ge(tr7_engine_t tsc)
 /* implement 'char->integer' */
 static eval_status_t op_char2int(tr7_engine_t tsc)
 {
-   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
    return s_return_integer(tsc, c);
 }
 
@@ -11224,37 +11194,37 @@ static eval_status_t op_char_ge_ci(tr7_engine_t tsc)
 /* implement 'char-alphabetic?' */
 static eval_status_t op_char_is_alpha(tr7_engine_t tsc)
 {
-   return s_return_boolean(tsc, Cisalpha((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+   return s_return_boolean(tsc, iswalpha(TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-numeric?' */
 static eval_status_t op_char_is_num(tr7_engine_t tsc)
 {
-   return s_return_boolean(tsc, Cisdigit((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+   return s_return_boolean(tsc, iswdigit(TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-whitespace?' */
 static eval_status_t op_char_is_space(tr7_engine_t tsc)
 {
-   return s_return_boolean(tsc, Cisspace((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+   return s_return_boolean(tsc, iswspace(TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-upper-case?' */
 static eval_status_t op_char_is_upper(tr7_engine_t tsc)
 {
-   return s_return_boolean(tsc, Cisupper((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+   return s_return_boolean(tsc, iswupper(TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-lower-case?' */
 static eval_status_t op_char_is_lower(tr7_engine_t tsc)
 {
-   return s_return_boolean(tsc, Cislower((int)TR7_TO_CHAR(TR7_CAR(tsc->args))));
+   return s_return_boolean(tsc, iswlower(TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-upcase' */
 static eval_status_t op_char_upcase(tr7_engine_t tsc)
 {
-   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
    c = towupper(c);
    return s_return_single(tsc, TR7_FROM_CHAR(c));
 }
@@ -11262,7 +11232,7 @@ static eval_status_t op_char_upcase(tr7_engine_t tsc)
 /* implement 'char-downcase' and 'char-foldcase' */
 static eval_status_t op_char_downcase(tr7_engine_t tsc)
 {
-   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
+   tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
    c = towlower(c);
    return s_return_single(tsc, TR7_FROM_CHAR(c));
 }
@@ -11270,8 +11240,9 @@ static eval_status_t op_char_downcase(tr7_engine_t tsc)
 /* implement 'digit-value' */
 static eval_status_t op_char_digit_value(tr7_engine_t tsc)
 {
-   int c = (int)TR7_TO_CHAR(TR7_CAR(tsc->args));
-   if (!Cisdigit(c))
+   tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
+   int value = (int)(c - '0');
+   if (value < 0 || value > 9)
       return s_return_false(tsc);
    return s_return_integer(tsc, (int)(c - '0'));
 }

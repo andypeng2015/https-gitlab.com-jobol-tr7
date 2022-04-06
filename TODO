@@ -27,5 +27,5 @@ features
  - finalize number tower (big integers, rationals, complexes)
  - candidate built-in srfi: 151 (bit ops) & 13 (strings) & ... ?
  - improve debugging experience
- - collect unused symbols
+ - collect unused symbols (but dangerous)
  - precompilation before evaluation
