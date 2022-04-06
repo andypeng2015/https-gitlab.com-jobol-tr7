@@ -1284,7 +1284,7 @@ TR7_EXPORT tr7_t tr7_make_bytevector_copy(tr7_engine_t tsc, const uint8_t *bytes
 TR7_EXPORT tr7_t tr7_make_bytevector_fill(tr7_engine_t tsc, uint8_t byte, size_t len);
 TR7_EXPORT tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len);
 
-TR7_EXPORT tr7_t tr7_make_string_fill(tr7_engine_t tsc, wint_t car, size_t ncars);
+TR7_EXPORT tr7_t tr7_make_string_fill(tr7_engine_t tsc, tr7_char_t car, size_t ncars);
 TR7_EXPORT tr7_t tr7_make_string_take_length(tr7_engine_t tsc, const char *sutf8, size_t length);
 TR7_EXPORT tr7_t tr7_make_string_take(tr7_engine_t tsc, const char *sutf8);
 TR7_EXPORT tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
@@ -1296,8 +1296,8 @@ TR7_EXPORT tr7_t tr7_make_string(tr7_engine_t tsc, size_t length);
 TR7_EXPORT int    tr7_is_string(tr7_t item);
 TR7_EXPORT size_t tr7_string_size(tr7_t string);
 TR7_EXPORT size_t tr7_string_length(tr7_t string);
-TR7_EXPORT wint_t tr7_string_ref(tr7_t string, size_t pos);
-TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, wint_t car);
+TR7_EXPORT tr7_char_t tr7_string_ref(tr7_t string, size_t pos);
+TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car);
 TR7_EXPORT const char *tr7_string_buffer(tr7_t string);
 
 TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
@@ -1415,8 +1415,8 @@ TR7_EXPORT double tr7_to_double(tr7_t p);
 /*
 * characters
 */
-TR7_EXPORT tr7_t tr7_from_character(tr7_engine_t tsc, wint_t value);
-TR7_EXPORT wint_t tr7_to_character(tr7_t t);
+TR7_EXPORT tr7_t tr7_from_character(tr7_engine_t tsc, tr7_char_t value);
+TR7_EXPORT tr7_char_t tr7_to_character(tr7_t t);
 TR7_EXPORT int tr7_is_character(tr7_t t);
 
 /*

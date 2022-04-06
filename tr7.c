@@ -413,7 +413,7 @@ struct _port_ {
       } inmem;
    } rep;
    struct {
-      wint_t stack[UNREAD_COUNT];
+      tr7_char_t stack[UNREAD_COUNT];
       uint8_t count;
    } unread;
 };
@@ -2044,14 +2044,14 @@ tr7_t tr7_meme(tr7_t x, tr7_t list)
 *
 * crete a character
 */
-tr7_t tr7_from_character(tr7_engine_t tsc, wint_t value)
+tr7_t tr7_from_character(tr7_engine_t tsc, tr7_char_t value)
 {
    return TR7_FROM_CHAR(value);
 }
 /*
 * get a character
 */
-wint_t tr7_to_character(tr7_t t)
+tr7_char_t tr7_to_character(tr7_t t)
 {
    return TR7_TO_CHAR(t);
 }
@@ -2065,49 +2065,49 @@ int tr7_is_character(tr7_t t)
 /*
 * is c alphabetic and ASCII?
 */
-static int Cisalpha(wint_t c)
+static int Cisalpha(tr7_char_t c)
 {
    return isascii(c) && isalpha(c);
 }
 /*
 * is c digit and ASCII?
 */
-static int Cisdigit(wint_t c)
+static int Cisdigit(tr7_char_t c)
 {
    return isascii(c) && isdigit(c);
 }
 /*
 * is c space and ASCII?
 */
-static int Cisspace(wint_t c)
+static int Cisspace(tr7_char_t c)
 {
    return isascii(c) && isspace(c);
 }
 /*
 * is c upper letter and ASCII?
 */
-static int Cisupper(wint_t c)
+static int Cisupper(tr7_char_t c)
 {
    return isascii(c) && isupper(c);
 }
 /*
 * is c lower letter and ASCII?
 */
-static int Cislower(wint_t c)
+static int Cislower(tr7_char_t c)
 {
    return isascii(c) && islower(c);
 }
 /*
 * compare characters
 */
-static int char_cmp(wint_t a, wint_t b)
+static int char_cmp(tr7_char_t a, tr7_char_t b)
 {
    return a < b ? TR7_CMP_LESSER : a == b ? TR7_CMP_EQUAL : TR7_CMP_GREATER;
 }
 /*
 * compare characters, ignoring case
 */
-static int char_cmp_ci(wint_t a, wint_t b)
+static int char_cmp_ci(tr7_char_t a, tr7_char_t b)
 {
    return char_cmp(towupper(a), towupper(b));
 }
@@ -2116,7 +2116,7 @@ static int char_cmp_ci(wint_t a, wint_t b)
 * even if not optimal in most cases, internal utf8 encoding was
 * chosen for its natural compatibility with english language
 */
-static unsigned char_to_utf8(wint_t car, uint8_t *utf8)
+static unsigned char_to_utf8(tr7_char_t car, uint8_t *utf8)
 {
    if (car <= 0x7F) { /* 0xxxxxxx */
       utf8[0] = (uint8_t)car;
@@ -2163,11 +2163,11 @@ static unsigned char_to_utf8(wint_t car, uint8_t *utf8)
 * convert an 'utf8' sequence to character 'car'
 * returns the length of the byte sequence or 0 on error
 */
-static unsigned utf8_to_char(const uint8_t *utf8, wint_t *car)
+static unsigned utf8_to_char(const uint8_t *utf8, tr7_char_t *car)
 {
    uint8_t x = utf8[0];
    if (x < 128) { /* 0xxxxxxx */
-      *car = (wint_t)x;
+      *car = (tr7_char_t)x;
       return 1;
    }
    if (x < 192) { /* 10xxxxxx */
@@ -2175,38 +2175,38 @@ static unsigned utf8_to_char(const uint8_t *utf8, wint_t *car)
       return 0;
    }
    if (x < 224) { /* 110xxxxx 10xxxxxx */
-      *car = (((wint_t)(x & 31)) << 6)
-           | ((wint_t)(utf8[1] & 63));
+      *car = (((tr7_char_t)(x & 31)) << 6)
+           | ((tr7_char_t)(utf8[1] & 63));
       return 2;
    }
    if (x < 240) { /* 1110xxxx 10xxxxxx 10xxxxxx */
-      *car = (((wint_t)(x & 15)) << 12)
-           | (((wint_t)(utf8[1] & 63)) << 6)
-           | ((wint_t)(utf8[2] & 63));
+      *car = (((tr7_char_t)(x & 15)) << 12)
+           | (((tr7_char_t)(utf8[1] & 63)) << 6)
+           | ((tr7_char_t)(utf8[2] & 63));
       return 3;
    }
    if (x < 248) { /* 11110xxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      *car = (((wint_t)(x & 7)) << 18)
-           | (((wint_t)(utf8[1] & 63)) << 12)
-           | (((wint_t)(utf8[2] & 63)) << 6)
-           | ((wint_t)(utf8[3] & 63));
+      *car = (((tr7_char_t)(x & 7)) << 18)
+           | (((tr7_char_t)(utf8[1] & 63)) << 12)
+           | (((tr7_char_t)(utf8[2] & 63)) << 6)
+           | ((tr7_char_t)(utf8[3] & 63));
       return 4;
    }
    if (x < 252) { /* 111110xx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      *car = (((wint_t)(x & 3)) << 24)
-           | (((wint_t)(utf8[1] & 63)) << 18)
-           | (((wint_t)(utf8[2] & 63)) << 12)
-           | (((wint_t)(utf8[3] & 63)) << 6)
-           | ((wint_t)(utf8[4] & 63));
+      *car = (((tr7_char_t)(x & 3)) << 24)
+           | (((tr7_char_t)(utf8[1] & 63)) << 18)
+           | (((tr7_char_t)(utf8[2] & 63)) << 12)
+           | (((tr7_char_t)(utf8[3] & 63)) << 6)
+           | ((tr7_char_t)(utf8[4] & 63));
       return 5;
    }
    if (x < 254) { /* 1111110x 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx 10xxxxxx */
-      *car = (((wint_t)(x & 1)) << 30)
-           | (((wint_t)(utf8[1] & 63)) << 24)
-           | (((wint_t)(utf8[2] & 63)) << 18)
-           | (((wint_t)(utf8[3] & 63)) << 12)
-           | (((wint_t)(utf8[4] & 63)) << 6)
-           | ((wint_t)(utf8[5] & 63));
+      *car = (((tr7_char_t)(x & 1)) << 30)
+           | (((tr7_char_t)(utf8[1] & 63)) << 24)
+           | (((tr7_char_t)(utf8[2] & 63)) << 18)
+           | (((tr7_char_t)(utf8[3] & 63)) << 12)
+           | (((tr7_char_t)(utf8[4] & 63)) << 6)
+           | ((tr7_char_t)(utf8[5] & 63));
       return 6;
    }
    *car = 0;
@@ -2215,7 +2215,7 @@ static unsigned utf8_to_char(const uint8_t *utf8, wint_t *car)
 /*
 * get the length in bytes of the utf8 representation of 'var'
 */
-static unsigned char_length(wint_t car)
+static unsigned char_length(tr7_char_t car)
 {
    if (car <= 0x7F)
       return 1;
@@ -2346,12 +2346,12 @@ static const char charnames[33][4] = {
  * and return 1
  * If 'name' is not for a known character, returns 0
  */
-static int get_control_code(const char *name, wint_t *pc)
+static int get_control_code(const char *name, tr7_char_t *pc)
 {
    int i;
    for (i = 0; i <= 32; i++) {
       if (strcmp(name, charnames[i]) == 0) {
-         *pc = (wint_t)(i == 32 ? 127 : i);
+         *pc = (tr7_char_t)(i == 32 ? 127 : i);
          return 1;
       }
    }
@@ -2361,7 +2361,7 @@ static int get_control_code(const char *name, wint_t *pc)
 /*
  * Return the name of the character or NULL is unknown
  */
-static int get_control_name(char *buf, size_t size, wint_t c)
+static int get_control_name(char *buf, size_t size, tr7_char_t c)
 {
    const char *name = charnames[c < 32 ? (int)(c & 31) : 32];
    buf[0] = '#';
@@ -2468,7 +2468,7 @@ static tr7_t make_string(tr7_engine_t tsc, char *mem, size_t length, int final)
 /*
 * get a string of 'ncars' times the character 'car'
 */
-tr7_t tr7_make_string_fill(tr7_engine_t tsc, wint_t car, size_t ncars)
+tr7_t tr7_make_string_fill(tr7_engine_t tsc, tr7_char_t car, size_t ncars)
 {
    uint8_t utf8[UTF8BUFFSIZE];
    unsigned clen = char_to_utf8(car, utf8); /* convert to utf8 */
@@ -2567,22 +2567,22 @@ size_t tr7_string_length(tr7_t string)
 /*
 * get the character of the 'string' at the position 'pos' (in characters)
 */
-wint_t tr7_string_ref(tr7_t string, size_t pos)
+tr7_char_t tr7_string_ref(tr7_t string, size_t pos)
 {
-   wint_t car;
+   tr7_char_t car;
    const uint8_t *str = (uint8_t*)TR7_CONTENT_STRING(string);
    size_t length = TR7_LENGTH_STRING(string);
    ssize_t offset = utf8str_offset(str, length, pos);
    if (offset >= 0 && utf8_to_char(&str[offset], &car))
       return car;
-   return (wint_t)WEOF;
+   return (tr7_char_t)WEOF;
 }
 /*
 * set the character of the 'string' at the position 'pos' (in characters)
 * to the character value 'car'
 * returns 1 on success or else 0 on memory depletion
 */
-int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, wint_t car)
+int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car)
 {
    unsigned nbef, naft, dif;
    uint8_t *cpy, *str = (uint8_t*)TR7_CONTENT_STRING(string);
@@ -5146,9 +5146,9 @@ static int load_enter_search_include(tr7_engine_t tsc, const char *basename, uns
 * Routines for reading
 */
 
-static wint_t port_read_char(tr7_engine_t tsc, port_t *pt)
+static tr7_char_t port_read_char(tr7_engine_t tsc, port_t *pt)
 {
-   wint_t car;
+   tr7_char_t car;
    if (pt->unread.count)
       car = pt->unread.stack[--pt->unread.count];
    else if (pt->flags & port_file) {
@@ -5166,7 +5166,7 @@ static wint_t port_read_char(tr7_engine_t tsc, port_t *pt)
 }
 
 /* back character to input buffer */
-static void port_unread_char(tr7_engine_t tsc, port_t *pt, wint_t car)
+static void port_unread_char(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
 {
    if (car != WEOF) {
       pt->flags &= ~(unsigned)port_saw_EOF;
@@ -5224,7 +5224,7 @@ static void port_unread_byte(tr7_engine_t tsc, port_t *pt, int byte)
 {
    if (byte != EOF) {
       pt->flags &= ~(unsigned)port_saw_EOF;
-      pt->unread.stack[pt->unread.count++] = (wint_t)byte;
+      pt->unread.stack[pt->unread.count++] = (tr7_char_t)byte;
    }
 }
 
@@ -5248,7 +5248,7 @@ static void port_flush(tr7_engine_t tsc, port_t *pt)
       fflush(pt->rep.stdio.file);
 }
 
-static int port_write_chars_length(tr7_engine_t tsc, port_t *pt, const wint_t *s, unsigned len)
+static int port_write_chars_length(tr7_engine_t tsc, port_t *pt, const tr7_char_t *s, unsigned len)
 {
    uint8_t buffer[UTF8BUFFSIZE];
    unsigned idx;
@@ -5265,7 +5265,7 @@ static int port_write_chars_length(tr7_engine_t tsc, port_t *pt, const wint_t *s
    return 1;
 }
 
-static int port_write_char(tr7_engine_t tsc, port_t *pt, wint_t c)
+static int port_write_char(tr7_engine_t tsc, port_t *pt, tr7_char_t c)
 {
    return port_write_chars_length(tsc, pt, &c, 1);
 }
@@ -5273,7 +5273,7 @@ static int port_write_char(tr7_engine_t tsc, port_t *pt, wint_t c)
 static int port_write_utf8_length(tr7_engine_t tsc, port_t *pt, const char *s, unsigned len)
 {
    if (pt->flags & port_file) {
-      wint_t car;
+      tr7_char_t car;
       unsigned idx;
       for (idx = 0 ; idx < len ; ) {
          idx += utf8_to_char((uint8_t*)&s[idx], &car);
@@ -5417,9 +5417,9 @@ static tr7_int_t decode_hexa(const char *s)
    return x;
 }
 
-static wint_t decode_character(const char *s)
+static tr7_char_t decode_character(const char *s)
 {
-   wint_t c;
+   tr7_char_t c;
    if (s[utf8_to_char((uint8_t*)s, &c)]) {
       c = WEOF;
       switch(*s) {
@@ -5458,7 +5458,7 @@ static wint_t decode_character(const char *s)
             c = '\t';
          break;
       case 'x':
-         c = (wint_t)decode_hexa(s + 1);
+         c = (tr7_char_t)decode_hexa(s + 1);
          if (c > UCHAR_MAX)
             c = WEOF;
          break;
@@ -5537,7 +5537,7 @@ static tr7_t mk_atom(tr7_engine_t tsc, const char *q, size_t length)
 /* make constant */
 static tr7_t mk_sharp_const(tr7_engine_t tsc, const char *name, size_t length)
 {
-   wint_t c;
+   tr7_char_t c;
    long x;
    char low[STRBUFFSIZE];
 
@@ -5639,7 +5639,7 @@ static int strbuff_stop_trim(tr7_engine_t tsc)
 * add the character 'car' to the current strbuff
 * returns 1 if okay or zero otherwise
 */
-static int strbuff_add(tr7_engine_t tsc, wint_t car)
+static int strbuff_add(tr7_engine_t tsc, tr7_char_t car)
 {
    int ret = strbuff_ensure(tsc, UTF8BUFFSIZE);
    if (ret) {
@@ -5684,9 +5684,9 @@ static tr7_t strbuff_string(tr7_engine_t tsc)
 *
 */
 /* read string like expression (")xxx...xxx" or (|)xxx...xxx| */
-static int read_str_like_exp_port(tr7_engine_t tsc, port_t *pt, wint_t term)
+static int read_str_like_exp_port(tr7_engine_t tsc, port_t *pt, tr7_char_t term)
 {
-   wint_t car;
+   tr7_char_t car;
    int num;
 
    strbuff_start(tsc);
@@ -5745,7 +5745,7 @@ escaping:
                else if (car != ';')
                   return 0;
             } while(car != ';');
-            car = (wint_t)num;
+            car = (tr7_char_t)num;
             break;
          default:
             break;
@@ -5762,7 +5762,7 @@ escaping:
  */
 static int read_directive(tr7_engine_t tsc, port_t *pt)
 {
-   wint_t car;
+   tr7_char_t car;
 
    strbuff_start(tsc);
    if (strbuff_add(tsc, '#') && strbuff_add(tsc, '!'))
@@ -5785,7 +5785,7 @@ static int read_directive(tr7_engine_t tsc, port_t *pt)
 
 static int skip_block_comment_port(tr7_engine_t tsc, port_t *pt)
 {
-   wint_t car;
+   tr7_char_t car;
    int state = 0, nest = 1;
    for(;;) {
       car = port_read_char(tsc, pt);
@@ -5838,7 +5838,7 @@ static int skip_block_comment_port(tr7_engine_t tsc, port_t *pt)
 #define TOK_COMDAT  15  /* #; comment data */
 #define TOK_COMMENT 16  /* COMMENT */
 
-static int is_a_delimiter(wint_t car)
+static int is_a_delimiter(tr7_char_t car)
 {
    switch (car) {
    case '(':
@@ -5860,7 +5860,7 @@ static int is_a_delimiter(wint_t car)
 /*
 * read non standard sharp expressions
 */
-static int read_other_sharp(tr7_engine_t tsc, port_t *pt, wint_t car)
+static int read_other_sharp(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
 {
    strbuff_start(tsc);
    if (strbuff_add(tsc, '#'))
@@ -5898,7 +5898,7 @@ static int skip_directive_port(tr7_engine_t tsc, port_t *pt)
 /* get token */
 static int read_token(tr7_engine_t tsc, port_t *pt)
 {
-   wint_t car;
+   tr7_char_t car;
    int idx, res;
    for(;;) {
       car = port_read_char(tsc, pt);
@@ -6349,7 +6349,7 @@ static void print_esc_string(tr7_engine_t tsc, port_t *pt, const char *p, int le
    port_write_char(tsc, pt, (char)delim);
 }
 
-static void write_character(tr7_engine_t tsc, port_t *pt, wint_t car)
+static void write_character(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
 {
    char buf[UTF8BUFFSIZE + 2];
    const char *str;
@@ -10723,7 +10723,7 @@ static eval_status_t op_is_char(tr7_engine_t tsc)
    return s_return_boolean(tsc, TR7_IS_CHAR(TR7_CAR(tsc->args)));
 }
 
-static eval_status_t do_char_cmp_fun(tr7_engine_t tsc, int cmpmsk, int (*cmpfun)(wint_t,wint_t))
+static eval_status_t do_char_cmp_fun(tr7_engine_t tsc, int cmpmsk, int (*cmpfun)(tr7_char_t,tr7_char_t))
 {
    tr7_t x = tsc->args;
    int oc, c = (int)TR7_TO_CHAR(TR7_CAR(x));
@@ -10801,7 +10801,7 @@ static eval_status_t op_is_string(tr7_engine_t tsc)
 static eval_status_t op_make_string(tr7_engine_t tsc)
 {
    tr7_uint_t len = (tr7_uint_t)tr7_to_int(TR7_CAR(tsc->args));
-   wint_t car = ' ';
+   tr7_char_t car = ' ';
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       car = TR7_TO_CHAR(TR7_CADR(tsc->args));
    return s_return_single_alloc(tsc, tr7_make_string_fill(tsc, car, len));
@@ -10850,8 +10850,8 @@ static eval_status_t op_string_length(tr7_engine_t tsc)
 /* implement 'string-ref' */
 static eval_status_t op_string_ref(tr7_engine_t tsc)
 {
-   wint_t car = tr7_string_ref(TR7_CAR(tsc->args), (size_t)tr7_to_int(TR7_CADR(tsc->args)));
-   if (car == (wint_t)WEOF)
+   tr7_char_t car = tr7_string_ref(TR7_CAR(tsc->args), (size_t)tr7_to_int(TR7_CADR(tsc->args)));
+   if (car == (tr7_char_t)WEOF)
       return error_out_of_bound(tsc);
    return s_return_single(tsc, TR7_FROM_CHAR(car));
 }
@@ -10861,7 +10861,7 @@ static eval_status_t op_string_set(tr7_engine_t tsc)
 {
    tr7_t string = TR7_CAR(tsc->args);
    size_t index = (tr7_uint_t)tr7_to_int(TR7_CADR(tsc->args));
-   wint_t car = TR7_TO_CHAR(TR7_CADDR(tsc->args));
+   tr7_char_t car = TR7_TO_CHAR(TR7_CADDR(tsc->args));
    if (tr7_is_immutable(string))
       return error_immutable(tsc);
    if (!tr7_string_set(tsc, string, index, car))
@@ -10869,10 +10869,10 @@ static eval_status_t op_string_set(tr7_engine_t tsc)
    return s_return_void(tsc);
 }
 
-static eval_status_t do_string_cmp(tr7_engine_t tsc, int cmp, int (*cmpfun)(wint_t,wint_t))
+static eval_status_t do_string_cmp(tr7_engine_t tsc, int cmp, int (*cmpfun)(tr7_char_t,tr7_char_t))
 {
    int c;
-   wint_t car, car2;
+   tr7_char_t car, car2;
    tr7_t x = tsc->args;
    const uint8_t *str2, *str = TR7_CONTENT_STRING(TR7_CAR(x));
    tr7_uint_t idx, idx2, len2, len = TR7_LENGTH_STRING(TR7_CAR(x));
@@ -11031,7 +11031,7 @@ static int get_substring_desc(tr7_t args, struct substring_desc *subd)
 /* implement 'string->list' */
 static eval_status_t op_string_to_list(tr7_engine_t tsc)
 {
-   wint_t car;
+   tr7_char_t car;
    tr7_t *l, r, x;
    struct substring_desc subd;
 
@@ -11127,7 +11127,7 @@ bound_error:
 static eval_status_t op_string_fill(tr7_engine_t tsc)
 {
    uint8_t buf[UTF8BUFFSIZE];
-   wint_t car;
+   tr7_char_t car;
    tr7_t args, to;
    uint8_t *cpy;
    size_t szc, nlen, olen, nc;
@@ -11309,10 +11309,10 @@ static eval_status_t op_string_ge_ci(tr7_engine_t tsc)
    return do_string_compare_ci(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
 
-static eval_status_t do_change_case(tr7_engine_t tsc, wint_t (*cvtfun)(wint_t))
+static eval_status_t do_change_case(tr7_engine_t tsc, tr7_char_t (*cvtfun)(tr7_char_t))
 {
    uint8_t *rstr;
-   wint_t car;
+   tr7_char_t car;
    tr7_t r, x = TR7_CAR(tsc->args);
    const uint8_t *str = TR7_CONTENT_STRING(x);
    size_t index, len2, len = TR7_LENGTH_STRING(x);
@@ -11609,7 +11609,7 @@ static eval_status_t op_vector_append(tr7_engine_t tsc)
 /* implement 'string->vector' */
 static eval_status_t op_string_to_vector(tr7_engine_t tsc)
 {
-   wint_t car;
+   tr7_char_t car;
    struct substring_desc subd;
    tr7_t res, *items;
 
@@ -12321,7 +12321,7 @@ static port_t *get_optional_outport(tr7_engine_t tsc, tr7_t args)
 static eval_status_t op_read_char(tr7_engine_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
-   wint_t car = port_read_char(tsc, pt);
+   tr7_char_t car = port_read_char(tsc, pt);
    if (car == WEOF)
       return s_return_EOF(tsc);
    return s_return_single(tsc, TR7_FROM_CHAR(car));
@@ -12331,7 +12331,7 @@ static eval_status_t op_read_char(tr7_engine_t tsc)
 static eval_status_t op_peek_char(tr7_engine_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
-   wint_t car = port_read_char(tsc, pt);
+   tr7_char_t car = port_read_char(tsc, pt);
    if (car == WEOF)
       return s_return_EOF(tsc);
    port_unread_char(tsc, pt, car);
@@ -12342,7 +12342,7 @@ static eval_status_t op_peek_char(tr7_engine_t tsc)
 static eval_status_t op_read_line(tr7_engine_t tsc)
 {
    tr7_t res;
-   wint_t car;
+   tr7_char_t car;
    int cr = 0;
    port_t *pt = get_optional_inport(tsc, tsc->args);
 
@@ -12391,7 +12391,7 @@ static eval_status_t op_is_char_ready(tr7_engine_t tsc)
 static eval_status_t op_read_string(tr7_engine_t tsc)
 {
    tr7_t res;
-   wint_t car;
+   tr7_char_t car;
    tr7_int_t idx, len = tr7_to_int(TR7_CAR(tsc->args));
    port_t *pt = get_optional_inport(tsc, TR7_CDR(tsc->args));
    strbuff_start(tsc);
@@ -12518,7 +12518,7 @@ static eval_status_t op_display(tr7_engine_t tsc)
 /* implementation of 'write-char' */
 static eval_status_t op_write_char(tr7_engine_t tsc)
 {
-   wint_t car = TR7_TO_CHAR(TR7_CAR(tsc->args));
+   tr7_char_t car = TR7_TO_CHAR(TR7_CAR(tsc->args));
    port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
    port_write_char(tsc, pt, car);
    return s_return_void(tsc);
