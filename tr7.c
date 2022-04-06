@@ -12006,7 +12006,7 @@ static eval_status_t op_strmap_then(tr7_engine_t tsc)
    idx = TR7_TO_INT(TR7_CAR(args));
    if (!TR7_IS_CHAR(tsc->value))
       return Error_0(tsc, "character expected as result of string-map proc");
-   TR7_CONTENT_STRING(str)[idx++] = (char)TR7_TO_CHAR(tsc->value);
+   TR7_CONTENT_STRING(str)[idx++] = (char)TR7_TO_CHAR(tsc->value); /*TODO fix bug here */
    TR7_CAR(args) = TR7_FROM_INT(idx);
    return strmap_aux(tsc, idx, TR7_CDR(args));
 }
