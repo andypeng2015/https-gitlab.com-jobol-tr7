@@ -40,6 +40,8 @@
 #define PROMPTVAR      "TR7_PROMPT"      /* for the prompt string */
 #endif
 
+#define NO_RAW_TTY 1 /* doesn't work at the moment */
+
 static int memo_is_tty = 0;
 static int memo_nrow = 0;
 static int memo_ncol = 0;
@@ -78,6 +80,7 @@ static void get_tty_size()
    }
 }
 
+#if !NO_RAW_TTY
 /* Windows 10 built-in VT100 emulation */
 #define __ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
 #define __ENABLE_VIRTUAL_TERMINAL_INPUT 0x0200
@@ -91,6 +94,7 @@ static void set_tty_raw()
    handle = (HANDLE)_get_osfhandle(1); /* corresponding output */
    SetConsoleMode(handle, ENABLE_PROCESSED_OUTPUT | ENABLE_WRAP_AT_EOL_OUTPUT | __ENABLE_VIRTUAL_TERMINAL_PROCESSING);
 }
+#endif
 
 #else
 
@@ -103,6 +107,7 @@ static void get_tty_size()
    }
 }
 
+#if !NO_RAW_TTY
 static struct termios oldtty;
 
 static void term_exit(void)
@@ -133,6 +138,7 @@ static void set_tty_raw()
 
     atexit(term_exit);
 }
+#endif
 
 #endif /* !_WIN32 */
 
@@ -141,10 +147,12 @@ static void on_sigint(int sig)
    exit(0); /* TODO: send a ^C */
 }
 
+#ifdef SIGWINCH
 static void on_sigwinch(int sig)
 {
    get_tty_size();
 }
+#endif
 
 static void init(tr7_engine_t tsc)
 {
@@ -155,14 +163,21 @@ static void init(tr7_engine_t tsc)
    tr7_register_C_func(tsc, "shell", 1, 1, TR7ARG_STRING, shell, 0);
    if (memo_is_tty) {
       setvbuf(stdin, NULL, _IONBF, 0);
-//      set_tty_raw();
+#if !NO_RAW_TTY
+      set_tty_raw();
+#endif
       get_tty_size();
       memset(&sa, 0, sizeof sa);
+#ifndef SA_RESTART
+#define SA_RESTART 0
+#endif
       sa.sa_flags = SA_RESTART;
       sa.sa_handler = on_sigint;
       sigaction(SIGINT, &sa, 0);
+#ifdef SIGWINCH
       sa.sa_handler = on_sigwinch;
       sigaction(SIGWINCH, &sa, 0);
+#endif
    }
 }
 
