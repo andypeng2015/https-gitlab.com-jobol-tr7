@@ -14125,6 +14125,14 @@ struct cpl_s {
    int    inlet;     /* ensure local variables */
 };
 /*
+* structure used for saving variables
+*/
+typedef struct cpl_vars_s cpl_vars_t;
+struct cpl_vars_s {
+   tr7_t  vars;      /* saved vars */
+   int    count;     /* saved count */
+};
+/*
 * compilation callbacks take 2 arguments:
 *  - the compilation context
 *  - the list expression to compile
@@ -14149,6 +14157,23 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_t upper)
    cpl->count.current = 0;
    cpl->count.needed = 0;
    cpl->inlet = upper != NULL;
+}
+/*
+* save the current state of variables of cpl in savars
+*/
+static void cpl_vars_save(cpl_t cpl, cpl_vars_t *savars)
+{
+   savars->vars = cpl->vars;
+   savars->count = cpl->count.current;
+}
+/*
+* restore state of variables of cpl from savars
+*/
+
+static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
+{
+   cpl->vars = savars->vars;
+   cpl->count.current = savars->count;
 }
 /*
 * find the symbol item in the compiled environment
@@ -14341,11 +14366,11 @@ static int compile_lambda(cpl_t cpl, tr7_t formals, tr7_t body)
 */
 static int compile_let_lambda(cpl_t cpl, tr7_t args)
 {
-   int old_var_count = cpl->count.current;
-   int old_vars = cpl->vars;
-
    int rc;
    tr7_t name, formals, exprs, body, decls, iter, bop, bind, *pfor, *pexp;
+   cpl_vars_t savars;
+
+   cpl_vars_save(cpl, &savars);
 
 #if 0 /* done upper */
    if (!TR7_IS_PAIR(args))
@@ -14416,9 +14441,9 @@ static int compile_let_lambda(cpl_t cpl, tr7_t args)
       rc = compile_expression(cpl, TR7_CAR(exprs));
       exprs = iter;
    }
-   cpl->count.current = old_var_count;
-   cpl->vars = old_vars;
+
    /* done */
+   cpl_vars_restore(cpl, &savars);
    return rc;
 }
 static int cpl_op_quote(cpl_t cpl, tr7_t args)
@@ -14906,21 +14931,19 @@ static int cpl_set_bindings(cpl_t cpl, tr7_t decls, int star, int base)
 
 static int cpl_let(cpl_t cpl, tr7_t args, int options)
 {
-   tr7_t newvars, oldvars;
-   int rc, newcount, oldcount;
+   int rc;
+   cpl_vars_t oldvars, newvars;
 
    /* create the vars */
    if (TR7_IS_NIL(args))
       return -1;
 
    cpl->inlet = 1;
-   oldvars = cpl->vars;
-   oldcount = cpl->count.current;
+   cpl_vars_save(cpl, &oldvars);
    rc = cpl_declare_bindings(cpl, TR7_CAR(args), options & CPL_LET_VALUES);
    if (rc < 0)
       return rc;
-   newvars = cpl->vars;
-   newcount = cpl->count.current;
+   cpl_vars_save(cpl, &newvars);
 
    /* compile body */
    rc = compile_body(cpl, TR7_CDR(args));
@@ -14928,17 +14951,12 @@ static int cpl_let(cpl_t cpl, tr7_t args, int options)
       return rc;
 
    /* assign the vars with expressions */
-   if (options & (CPL_LET_REC | CPL_LET_STAR)) {
-      cpl->vars = newvars;
-      cpl->count.current = newcount;
-   }
-   else {
-      cpl->vars = oldvars;
-      cpl->count.current = oldcount;
-   }
-   rc = cpl_set_bindings(cpl, TR7_CAR(args), options & CPL_LET_STAR, oldcount);
-   cpl->vars = oldvars;
-   cpl->count.current = oldcount;
+   if (options & (CPL_LET_REC | CPL_LET_STAR))
+      cpl_vars_restore(cpl, &newvars);
+   else
+      cpl_vars_restore(cpl, &oldvars);
+   rc = cpl_set_bindings(cpl, TR7_CAR(args), options & CPL_LET_STAR, oldvars.count);
+   cpl_vars_restore(cpl, &oldvars);
    cpl->inlet = cpl->upper != NULL;
    return rc < 0 ? rc : 0;
 }
@@ -15182,11 +15200,11 @@ static int cpl_op_cond_expand(cpl_t cpl, tr7_t args)
 
 static int cpl_op_do(cpl_t cpl, tr7_t args)
 {
-   int rc, oldcount;
-   tr7_t it, itspecs, ltr, commands, test, resu, locif, loctest, oldvars, def, name, init, step;
+   int rc;
+   tr7_t it, itspecs, ltr, commands, test, resu, locif, loctest, def, name, init, step;
+   cpl_vars_t savars;
 
-   oldvars = cpl->vars;
-   oldcount = cpl->count.current;
+   cpl_vars_save(cpl, &savars);
 
    if (!TR7_IS_PAIR(args))
       return -1;
@@ -15269,8 +15287,7 @@ static int cpl_op_do(cpl_t cpl, tr7_t args)
    }
 
    /* restore vars */
-   cpl->vars = oldvars;
-   cpl->count.current = oldcount;
+   cpl_vars_restore(cpl, &savars);
    return 0;
 }
 
@@ -15322,8 +15339,9 @@ static int cpl_op_parameterize(cpl_t cpl, tr7_t args)
 
 static int cpl_op_guard(cpl_t cpl, tr7_t args)
 {
-   tr7_t handler, body, cont, gvar, clauses, oldvars, guard;
-   int rc, oldcount;
+   tr7_t handler, body, cont, gvar, clauses, guard;
+   int rc;
+   cpl_vars_t savars;
 
    if (!TR7_IS_PAIR(args))
       return -1;
@@ -15336,16 +15354,14 @@ static int cpl_op_guard(cpl_t cpl, tr7_t args)
    if (!TR7_IS_SYMBOL(gvar))
       return -1;
 
-   oldvars = cpl->vars;
-   oldcount = cpl->count.current;
+   cpl_vars_save(cpl, &savars);
    compile_declare_var_local(cpl, gvar);
    cont = cpl->cont;
    rc = compile_cond_or_guard(cpl, clauses, gvar);
    if (rc < 0)
       return rc;
    guard = cpl->cont;
-   cpl->vars = oldvars;
-   cpl->count.current = oldcount;
+   cpl_vars_restore(cpl, &savars);
 
    cpl->cont = TR7_CONS2(cpl->tsc, BOP(UNGUARD), cont);
    rc = compile_body(cpl, body);
