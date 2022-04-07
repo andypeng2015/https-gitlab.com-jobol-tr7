@@ -17,7 +17,6 @@ fixes
  - check if text or binary
  - errror reporting when load/import/include
  - detecting errors in define-record-type
- - bug in map-string: handling wchars
 
 features
 --------

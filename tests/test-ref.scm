@@ -1148,6 +1148,18 @@ radix
    "studlycaps xxx"
    "ululululul")
 
+(string-map
+   (let ((kte (- (char->integer #\A) (char->integer #\0))))
+      (lambda (c)
+         (integer->char (+ kte (char->integer c)))))
+   "0123456789")
+
+(string-map
+   (let ((kte (- (char->integer #\x3b1) (char->integer #\0))))
+      (lambda (c)
+         (integer->char (+ kte (char->integer c)))))
+   "0123456789")
+
 (vector-map cadr '#((a b) (d e) (g h)))
 (vector-map (lambda (n) (expt n n)) '#(1 2 3 4 5))
 (vector-map + '#(1 2 3) '#(4 5 6 7))
@@ -1167,6 +1179,14 @@ radix
       (lambda (c) (set! v (cons (char->integer c) v)))
       "abcde")
    v)
+
+(let ((v '()))
+   (string-for-each
+      (lambda (c) (set! v (cons (char->integer c) v)))
+      "\x3b1;\x3b2;\x3b3;\x3b4;")
+   v)
+
+(string-for-each display "\x3b1;\x3b2;\x3b3;\x3b4;\n")
 
 (let ((v (make-list 5)))
    (vector-for-each

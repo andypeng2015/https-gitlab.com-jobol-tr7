@@ -2446,8 +2446,11 @@ tr7_t tr7_make_string_fill(tr7_engine_t tsc, tr7_char_t car, size_t ncars)
    char *mem = memalloc(tsc, 1 + length);
    if (!mem)
       return TR7_NIL;
-   for (i = 0 ; i < length ; i += clen)
-      memcpy(&mem[i], utf8, clen);
+   if (clen == 1)
+      memset(mem, utf8[0], length);
+   else
+      for (i = 0 ; i < length ; i += clen)
+         memcpy(&mem[i], utf8, clen);
    mem[length] = 0;
    return make_string(tsc, mem, length, 1);
 }
@@ -11941,7 +11944,7 @@ static int strmap_aux(tr7_engine_t tsc, tr7_int_t idx, tr7_t it)
 
    for (it = TR7_CDR(it) ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       str = TR7_CAR(it);
-      list = tr7_cons(tsc, TR7_FROM_CHAR(TR7_CONTENT_STRING(str)[idx]), list);
+      list = tr7_cons(tsc, TR7_FROM_CHAR(tr7_string_ref(str, idx)), list);
    }
    s_save(tsc, OP(STRMAP_THEN), tsc->args);
    return s_exec(tsc, it, list);
@@ -11960,12 +11963,12 @@ static eval_status_t op_strmap(tr7_engine_t tsc)
       x = TR7_CAR(args);
       args = TR7_CDR(args);
       ml = tr7_cons(tsc, x, ml);
-      len = TR7_LENGTH_STRING(x);
+      len = tr7_string_length(x);
       if (minlen < 0 || len < minlen)
          minlen = len;
    } while(TR7_IS_PAIR(args));
    ml = tr7_cons(tsc, TR7_FROM_INT(minlen), ml);
-   str = tr7_make_string(tsc, minlen);
+   str = tr7_make_string_fill(tsc, 0, minlen);
    tsc->args = TR7_CONS3(tsc, str, TR7_FROM_INT(0), ml);
    return strmap_aux(tsc, 0, ml);
 }
@@ -11979,7 +11982,7 @@ static eval_status_t op_strmap_then(tr7_engine_t tsc)
    idx = TR7_TO_INT(TR7_CAR(args));
    if (!TR7_IS_CHAR(tsc->value))
       return Error_0(tsc, "character expected as result of string-map proc");
-   TR7_CONTENT_STRING(str)[idx++] = (char)TR7_TO_CHAR(tsc->value); /*TODO fix bug here */
+   tr7_string_set(tsc, str, idx++, TR7_TO_CHAR(tsc->value));
    TR7_CAR(args) = TR7_FROM_INT(idx);
    return strmap_aux(tsc, idx, TR7_CDR(args));
 }
@@ -12073,9 +12076,9 @@ static int strforeach_aux(tr7_engine_t tsc, tr7_int_t idx, tr7_t it)
 
    for ( ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       str = TR7_CAR(it);
-      if (idx >= (tr7_int_t)TR7_LENGTH_STRING(str))
+      if (idx >= (tr7_int_t)tr7_string_length(str))
          return s_return(tsc);
-      list = tr7_cons(tsc, TR7_FROM_CHAR(TR7_CONTENT_STRING(str)[idx]), list);
+      list = tr7_cons(tsc, TR7_FROM_CHAR(tr7_string_ref(str, idx)), list);
    }
    s_save(tsc, OP(STRFOREACH_THEN), tsc->args);
    return s_exec(tsc, it, list);
