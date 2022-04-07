@@ -5373,10 +5373,10 @@ static tr7_int_t decode_decimal(const char *s)
          return x;
 }
 
-static tr7_int_t decode_hexa(const char *s)
+static tr7_uint_t decode_hexa(const char *s)
 {
    signed char c;
-   tr7_int_t x = 0;
+   tr7_uint_t x = 0;
    for (;;)
       if ((c = *s++) == '_')
          ;
@@ -5431,7 +5431,7 @@ static tr7_char_t decode_character(const char *s)
          break;
       case 'x':
          c = (tr7_char_t)decode_hexa(s + 1);
-         if (c > UCHAR_MAX)
+         if (c > TR7_CHAR_MAX)
             c = WEOF;
          break;
       default:

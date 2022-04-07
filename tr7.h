@@ -337,6 +337,8 @@ typedef tr7_pair_t tr7_t;
 #define TR7_VSP_VALUE(t)  (TR72I(t) >> TR7_WIDTH_VSP)
 #define TR7_VSP_UVALUE(t) (TR72U(t) >> TR7_WIDTH_VSP)
 #define TR7_MAKE_VSP(k,v) I2TR7(((intptr_t)(v) << TR7_WIDTH_VSP) | (intptr_t)TR7_TAG_VSP(k))
+#define TR7_VSP_VALUE_MAX  (INTPTR_MAX >> TR7_WIDTH_VSP)
+#define TR7_VSP_UVALUE_MAX (UINTPTR_MAX >> TR7_WIDTH_VSP)
 /*
 * Attribution of very special numbers
 */
@@ -383,10 +385,12 @@ typedef tr7_pair_t tr7_t;
 * TR7_IS_CHAR(t): returns true is tr7_t t wraps a characters
 * TR7_TO_CHAR(t): returns the tr7_char_t character wrapped by tr7_t t
 * TR7_FROM_CHAR(c): returns a tr7_t wrapping the tr7_char_t c
+* TR7_CHAR_MAX: maximum character code point
 */
 #define TR7_IS_CHAR(t)    TR7_IS_VSP(TR7_VSP_CHARACTER,t)
-#define TR7_TO_CHAR(t)    (tr7_char_t)TR7_VSP_UVALUE(t)
+#define TR7_TO_CHAR(t)    ((tr7_char_t)TR7_VSP_UVALUE(t))
 #define TR7_FROM_CHAR(c)  TR7_MAKE_VSP(TR7_VSP_CHARACTER,c)
+#define TR7_CHAR_MAX      ((tr7_char_t)TR7_VSP_UVALUE_MAX)
 /*
 * The VSP kind VSP_OPCODE
 * -----------------------
