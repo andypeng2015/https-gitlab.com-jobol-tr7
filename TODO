@@ -17,6 +17,7 @@ fixes
  - check if text or binary
  - errror reporting when load/import/include
  - detecting errors in define-record-type
+ - modify mk_atom to not use fold with fixed length
 
 features
 --------

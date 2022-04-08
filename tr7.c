@@ -814,10 +814,10 @@ static eval_status_t do_exec2(tr7_engine_t tsc, tr7_t oper, tr7_t args);
 static eval_status_t do_begin(tr7_engine_t tsc, tr7_t exprs);
 static eval_status_t do_eval(tr7_engine_t tsc, tr7_t expr);
 static int eval_cond_expand_cond(tr7_engine_t tsc, tr7_t cond);
-static eval_status_t do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok);
+static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok);
 static int check_args(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr, tr7_t argv[TR7_FF_NARGS_MAXIMUM]);
 static eval_status_t do_define_library_inner(tr7_engine_t tsc, tr7_t libexp, tr7_t aux);
-static eval_status_t do_read_all_with_datum(tr7_engine_t tsc, port_t *pt);
+static int do_read_all_with_datum(tr7_engine_t tsc, port_t *pt);
 
 /*
 **************************************************************************
@@ -5456,8 +5456,6 @@ static tr7_t mk_atom(tr7_engine_t tsc, const char *q, size_t length)
 
    if (tsc->loadflags & LOADF_FOLDCASE)
       q = fold(low, q);
-   else
-      q = q;
 
    p = q;
    c = *p++;
@@ -9963,7 +9961,7 @@ static eval_status_t op_exact(tr7_engine_t tsc)
       dd = *TR7_TO_DOUBLE(x);
       if (modf(dd, &dd) != 0.0)
          return Error_1(tsc, "not integral:", x);
-      if (dd > TR7_INT_MAX || dd < TR7_INT_MIN)
+      if (dd > (double)TR7_INT_MAX || dd < (double)TR7_INT_MIN)
          return Error_1(tsc, "out of range:", x);
       x = TR7_FROM_INT((tr7_int_t)dd);
    }
@@ -13479,34 +13477,34 @@ enum read_errors {
 
 
 
-static eval_status_t do_read_set(tr7_engine_t tsc, tr7_t item, int stsok)
+static int do_read_set(tr7_engine_t tsc, tr7_t item, int stsok)
 {
    tsc->value = item;
    return TR7_IS_NIL(item) ? read_error_oom : stsok;
 }
 
-static eval_status_t do_read_set_list2(tr7_engine_t tsc, tr7_t item, int stsok)
+static int do_read_set_list2(tr7_engine_t tsc, tr7_t item, int stsok)
 {
    return do_read_set(tsc, TR7_LIST2(tsc, item, tsc->value), stsok);
 }
 
-static eval_status_t do_read_set_list3(tr7_engine_t tsc, tr7_t item, tr7_t item2, int stsok)
+static int do_read_set_list3(tr7_engine_t tsc, tr7_t item, tr7_t item2, int stsok)
 {
    return do_read_set(tsc, TR7_LIST3(tsc, item, item2, tsc->value), stsok);
 }
 
-static eval_status_t do_read_mix_status(int prvsts, int newsts)
+static int do_read_mix_status(int prvsts, int newsts)
 {
    return prvsts < 0 ? prvsts : newsts < 0 ? newsts : prvsts > newsts ? prvsts : newsts;
 }
 
-static eval_status_t do_read(tr7_engine_t tsc, port_t *pt, int funq)
+static int do_read(tr7_engine_t tsc, port_t *pt, int funq)
 {
    int tok = read_token(tsc, pt);
    return do_read_with_token(tsc, pt, funq, tok);
 }
 
-static eval_status_t do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
+static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
 {
    tr7_t pair, head = TR7_NIL;
    tr7_t *prev = &head;
@@ -13560,7 +13558,7 @@ static eval_status_t do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
    return sts;
 }
 
-static eval_status_t do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
+static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
 {
    int sts;
 
@@ -13712,7 +13710,7 @@ static tr7_t solve_datums(tr7_t item, tr7_t datums)
    return item;
 }
 
-static eval_status_t do_read_with_datum(tr7_engine_t tsc, port_t *pt)
+static int do_read_with_datum(tr7_engine_t tsc, port_t *pt)
 {
    int sts, tok;
    tsc->datums = TR7_NIL;
@@ -13734,7 +13732,7 @@ static eval_status_t do_read_with_datum(tr7_engine_t tsc, port_t *pt)
    return sts;
 }
 
-static eval_status_t do_read_all_with_datum(tr7_engine_t tsc, port_t *pt)
+static int do_read_all_with_datum(tr7_engine_t tsc, port_t *pt)
 {
    tr7_t head = TR7_NIL, *tail = &head;
    for(;;) {
