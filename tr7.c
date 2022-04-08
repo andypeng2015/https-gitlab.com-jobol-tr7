@@ -12068,10 +12068,11 @@ static int strforeach_aux(tr7_engine_t tsc, tr7_int_t idx, tr7_t it)
 {
    tr7_t str, list = TR7_NIL;
 
-   for ( ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+   if (idx >= TR7_TO_INT(TR7_CAR(it)))
+      return s_return(tsc);
+
+   for (it = TR7_CDR(it) ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       str = TR7_CAR(it);
-      if (idx >= (tr7_int_t)tr7_string_length(str))
-         return s_return(tsc);
       list = tr7_cons(tsc, TR7_FROM_CHAR(tr7_string_ref(str, idx)), list);
    }
    s_save(tsc, OP(STRFOREACH_THEN), tsc->args);
@@ -12080,16 +12081,21 @@ static int strforeach_aux(tr7_engine_t tsc, tr7_int_t idx, tr7_t it)
 
 static eval_status_t op_strforeach(tr7_engine_t tsc)
 {
-   tr7_t args = tsc->args;
-   tr7_t ml = TR7_CAR(args);
-   args = TR7_CDR(args);
-   if (TR7_IS_NIL(args))
-      return s_exec_0(tsc, TR7_CAR(args));
+   tr7_int_t minlen, len;
+   tr7_t str;
+   tr7_t ml = TR7_CAR(tsc->args);
+   tr7_t args = TR7_CDR(tsc->args);
+   minlen = -1;
    do {
-      ml = tr7_cons(tsc, TR7_CAR(args), ml);
+      str = TR7_CAR(args);
       args = TR7_CDR(args);
+      ml = tr7_cons(tsc, str, ml);
+      len = tr7_string_length(str);
+      if (minlen < 0 || len < minlen)
+         minlen = len;
    } while(TR7_IS_PAIR(args));
-   tsc->args = tr7_cons(tsc, TR7_FROM_INT(0), ml);
+   ml = tr7_cons(tsc, TR7_FROM_INT(minlen), ml);
+   tsc->args = TR7_CONS2(tsc, TR7_FROM_INT(0), ml);
    return strforeach_aux(tsc, 0, ml);
 }
 
