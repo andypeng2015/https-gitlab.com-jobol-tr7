@@ -11917,8 +11917,6 @@ static eval_status_t op_map(tr7_engine_t tsc)
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
-   if (TR7_IS_NIL(args))
-      return s_exec_0(tsc, TR7_CAR(args));
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
@@ -11956,8 +11954,6 @@ static eval_status_t op_strmap(tr7_engine_t tsc)
    tr7_t x, str, ml, args = tsc->args;
    ml = TR7_CAR(args);
    args = TR7_CDR(args);
-   if (TR7_IS_NIL(args))
-      return s_exec_0(tsc, TR7_CAR(args));
    minlen = -1;
    do {
       x = TR7_CAR(args);
@@ -12009,8 +12005,6 @@ static eval_status_t op_vecmap(tr7_engine_t tsc)
    tr7_t x, vec, args = tsc->args;
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
-   if (TR7_IS_NIL(args))
-      return s_exec_0(tsc, TR7_CAR(args));
    minlen = -1;
    do {
       x = TR7_CAR(args);
@@ -14801,11 +14795,11 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    /*------- control ----------*/
    _PROC___(op_procedure_p, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
    _PROC___(op_apply, "apply", 1, INF_ARG, NULL, APPLY)
-   _PROC___(op_map, "map", 1, INF_ARG, TR7ARG_PROC TR7ARG_LIST, MAP)
+   _PROC___(op_map, "map", 2, INF_ARG, TR7ARG_PROC TR7ARG_LIST, MAP)
    ___OPER_(op_map_then, NULL, 0, 0, NULL, MAP_THEN)
-   _PROC___(op_strmap, "string-map", 1, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRMAP)
+   _PROC___(op_strmap, "string-map", 2, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRMAP)
    ___OPER_(op_strmap_then, NULL, 0, 0, NULL, STRMAP_THEN)
-   _PROC___(op_vecmap, "vector-map", 1, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECMAP)
+   _PROC___(op_vecmap, "vector-map", 2, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECMAP)
    ___OPER_(op_vecmap_then, NULL, 0, 0, NULL, VECMAP_THEN)
    _PROC___(op_foreach, "for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_LIST, FOREACH)
    ___OPER_(op_foreach_then, NULL, 0, 0, NULL, FOREACH_THEN)
