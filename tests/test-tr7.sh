@@ -12,7 +12,11 @@ for t in test-*.scm; do
   refe=${t%.scm}.reference
   resu=${t%.scm}.result
   tr7i $t >& $resu
-  diff $refe $resu || success=false
+  diff $refe $resu
+  sed '/^gc\./d' $refe > $refe.nogc
+  sed '/^gc\./d' $resu > $resu.nogc
+  cmp $refe.nogc $resu.nogc || success=false
+  rm $refe.nogc $resu.nogc
 done
 if $success; then
    echo SUCCESS
