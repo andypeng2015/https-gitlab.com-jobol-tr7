@@ -12,6 +12,7 @@ OFLAGS = -g -O0
 FFLAGS = -DDUMP_LAMBDAS=1
 EFLAGS =
 MFLAGS =
+TSTEXCL =
 SYSLIBS = -lm
 
 LIBSTA = libtr7.a
@@ -64,7 +65,7 @@ TAGS: tr7.h tr7.c examples/tr7i.c
 	etags $^
 
 test: $(TR7I)
-	tests/test-tr7.sh
+	TSTEXCL=$(TSTEXCL) tests/test-tr7.sh
 
 updtref:
 	tests/update-references.sh
