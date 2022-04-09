@@ -1,0 +1,145 @@
+;;; testing compilation
+
+(import (scheme write))
+
+(define test-cases '(
+
+   ; reference
+   a
+
+   ; quote
+   'a
+   '(a b)
+
+   ; quasiquote
+   `a
+   `,a
+   `(,a)
+   `(,a b)
+   `(a ,b)
+   `(a ,b c)
+   `(a ,b c d)
+   `(a ,@(action 1 2) c)
+   `(a ,b `(,c ,,d))
+
+   ; begin
+   (begin)
+   (begin 1)
+   (begin 1 2)
+   (begin 1 2 3)
+   (begin (a b) (c d (e)) (f))
+
+   ; if then else
+   (if a b)
+   (if a b c)
+   (if (not a) b c)
+   (begin 0 (if a b c) d)
+
+   ; unless
+   (unless a b c)
+
+   ; when
+   (when a b c)
+
+   ; or
+   (or)
+   (or a)
+   (or a b)
+   (or a b c)
+
+   ; and
+   (and)
+   (and a)
+   (and a b)
+   (and a b c)
+
+   ; cond
+   (cond (#t 1))
+   (cond (#t 1) (#f 6))
+   (cond (#t 1) (else 6))
+   (cond (#t 1) ((or #f #t) => x) (else 8))
+
+   ; case
+   (case a ((1 2 3) 1) ((4 5 6) 2) (else 3))
+   (case a ((1 2 3) => x) ((4 5 6) => y) (else => z))
+
+   ; let
+   (let () 5)
+   (let ((a u)(b a)) b a)
+   (let* ((a u)(b a)) b a)
+   (let ((a 5)) (let ((b a)) b) a)
+   (let-values (((a b) (values 5 6)))  b a)
+
+   ; named let
+   (let fact5 ((n 5)) (if (zero? n) 1 (* n (fact5 (- n 1)))))
+   (let fact5 ((n 5)(r 1)) (if (zero? n) r (fact5 (- n 1) (* n r))))
+
+   ; define
+   (define a 3)
+   (let () (define a 3))
+   (define (1+ x) (+ x 1))
+
+   ; define-values
+   (define-values (a b) (values 1 2))
+   (let () (define-values (a b) (values 1 2)))
+
+   ; set!
+   (set! a 5)
+   (let () (set! a 5))
+   (let ((a 1)(b 2)) (set! a 5))
+
+   ; lambda
+   (lambda () e)
+   (lambda (a b) e a)
+   (lambda (a . b) (lambda u (+ e a u)))
+
+   ; calling
+   (a)
+   (a b)
+   (a b c)
+   (a b c d)
+   (a (b c) d)
+   (a b (c d))
+   (a (b c d))
+   ((a b) c d)
+
+   ; do
+   (do () (#f))
+   (do () (#f 4))
+   (do ((i 1 (+ i 1))) ((> i 10)) (display i))
+   (do ((i 1 2)(j 3 4)) (5 6) 7 8)
+
+   ; delay
+   (+ 1 2)
+   (delay (+ 1 2))
+   (delay-force (+ 5 9))
+
+   ; cond-expand
+   (cond-expand (tr7 #f) (else #t))
+   (cond-expand (tr8 #f) (else #t))
+   (cond-expand ((not tr8) #f) (else #t))
+   (cond-expand ((and tr7 tr8) #f) (else #t))
+   (cond-expand ((or tr8 tr7) #f) (else #t))
+   (cond-expand (tr8 #f) (tr9 #f) (tr7 8) (else #t))
+
+   ; guard
+   (let () (guard (x (a => b) (x c) (else y)) u v w) ZZ)
+   (guard (x (a => b) (x c)) u v w)
+
+   ; case-lambda
+   (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
+
+   ; parameterize
+   (parameterize ((a 1)((b) 2)) u v)
+))
+
+(define (test expr)
+   (newline)
+   (write-shared expr)
+   (display "\n  ==> ")
+   (write-shared (compile expr))
+   (newline))
+
+(for-each test test-cases)
+
+; vim: noai ts=3 sw=3 expandtab

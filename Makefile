@@ -12,6 +12,7 @@ OFLAGS = -g -O0
 FFLAGS = -DDUMP_LAMBDAS=1
 EFLAGS =
 MFLAGS =
+TSTEXCL =
 SYSLIBS = -lm
 
 LIBSTA = libtr7.a
@@ -20,8 +21,13 @@ TR7I = tr7i
 
 ALL = $(LIBSTA) $(TR7I) tags
 
+ifeq ($(research),yes)
+  MFLAGS += -DRESEARCH=1
+else
+  TSTEXCL += compile
+endif
 ifeq ($(wchar),no)
-  MFLAGS += -DNO_WCHAR_T=1
+  MFLAGS += -DNO_WCHAR=1
 endif
 ifeq ($(dynlib),no)
   MFLAGS += -DUSE_DL=0
@@ -64,7 +70,7 @@ TAGS: tr7.h tr7.c examples/tr7i.c
 	etags $^
 
 test: $(TR7I)
-	tests/test-tr7.sh
+	TSTEXCL=$(TSTEXCL) tests/test-tr7.sh
 
 updtref:
 	tests/update-references.sh
@@ -96,7 +102,9 @@ allopts = \
 	USE_TRACING \
 	WITH_SHARP_HOOK \
 	AUTO_SHARP_TO_SYMBOL \
-	STACKED_GC
+	STACKED_GC \
+	NO_WCHAR \
+	RESEARCH
 
 chkallopts = $(addsuffix .ck, $(allopts))
 
