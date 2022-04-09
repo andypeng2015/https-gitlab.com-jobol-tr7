@@ -14099,7 +14099,7 @@ static void Eval_Cycle(tr7_engine_t tsc, opidx_t op)
 #endif
    }
 }
-
+#if RESEARCH
 /*
 **************************************************************************
 * SECTION COMPILE
@@ -15550,6 +15550,7 @@ static eval_status_t op_compile(tr7_engine_t tsc)
                            cpl.cont);
    return s_return_single(cpl.tsc, cpl.cont);
 }
+#endif
 /*
 **************************************************************************
 * SECTION FEATURING
@@ -15994,7 +15995,9 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(op_include, "include", 1, INF_ARG, TR7ARG_STRING, INCLUDE)
    _PROC___(op_include_ci, "include-ci", 1, INF_ARG, TR7ARG_STRING, INCLUDE_CI)
 
+#if RESEARCH
    _PROC___(op_compile, "compile", 1, 1, TR7ARG_ANY, COMPILE)
+#endif
 
    /*------- derived (4.2) ----------*/
 
