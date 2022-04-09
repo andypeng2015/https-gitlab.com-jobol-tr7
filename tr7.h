@@ -34,11 +34,7 @@ typedef union  tr7_cell *tr7_cell_t;
 typedef double          *tr7_double_t;
 typedef intptr_t         tr7_int_t;
 typedef uintptr_t        tr7_uint_t;
-#ifdef _WINT_T
-typedef wint_t           tr7_char_t;
-#else
-typedef int              tr7_char_t;
-#endif
+typedef unsigned int     tr7_char_t; /* compatible with wint_t */
 /*
 *****************************************************************************
 * Defining tr7_t
@@ -390,7 +386,7 @@ typedef tr7_pair_t tr7_t;
 #define TR7_IS_CHAR(t)    TR7_IS_VSP(TR7_VSP_CHARACTER,t)
 #define TR7_TO_CHAR(t)    ((tr7_char_t)TR7_VSP_UVALUE(t))
 #define TR7_FROM_CHAR(c)  TR7_MAKE_VSP(TR7_VSP_CHARACTER,c)
-#define TR7_CHAR_MAX      ((tr7_char_t)TR7_VSP_UVALUE_MAX)
+#define TR7_CHAR_MAX      (TR7_VSP_UVALUE_MAX > UINT_MAX ? UINT_MAX : TR7_VSP_UVALUE_MAX)
 /*
 * The VSP kind VSP_OPCODE
 * -----------------------

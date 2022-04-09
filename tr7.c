@@ -280,6 +280,7 @@
 */
 #include <string.h>
 #include <stdlib.h>
+#include <stdio.h>
 #include <limits.h>
 #include <float.h>
 #include <ctype.h>
@@ -288,18 +289,17 @@
 #  include <wchar.h>
 #  include <wctype.h>
 #else
-#  define _WINT_T  1
-#  define wint_t   int
-#  define iswalpha isalpha
-#  define iswdigit isdigit
-#  define iswspace isspace
-#  define iswupper isupper
-#  define iswlower islower
-#  define towlower tolower
-#  define towupper toupper
-#  define fgetwc   fgetc
-#  define fputwc   fputc
-#  define WEOF     ((wint_t)EOF)
+   typedef unsigned int wint_t;
+#  define WEOF ((wint_t)EOF)
+   static int iswalpha(wint_t c) { return isalpha((int)c); }
+   static int iswdigit(wint_t c) { return isdigit((int)c); }
+   static int iswspace(wint_t c) { return isspace((int)c); }
+   static int iswupper(wint_t c) { return isupper((int)c); }
+   static int iswlower(wint_t c) { return islower((int)c); }
+   static wint_t fgetwc(FILE *f) { return (wint_t)fgetc(f); }
+   static wint_t fputwc(wint_t c, FILE *f) { return (wint_t)fputc((int)c,f); }
+   static wint_t towlower(wint_t c) { return (wint_t)tolower((int)c); }
+   static wint_t towupper(wint_t c) { return (wint_t)toupper((int)c); }
 #endif
 #if USE_MATH
 #  include <math.h>
@@ -5438,8 +5438,10 @@ static tr7_char_t decode_character(const char *s)
          break;
       case 'x':
          c = (tr7_char_t)decode_hexa(s + 1);
+#if TR7_CHAR_MAX != UINT_MAX
          if (c > TR7_CHAR_MAX)
             c = WEOF;
+#endif
          break;
       default:
          get_control_code(s, &c);
@@ -15940,6 +15942,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("immutable", IMMUTABLE)
 #endif
 
+#if RESEARCH
    _SYMBOL_("__IF__", BOP_IF)
    _SYMBOL_("__ARG1__", BOP_ARG1)
    _SYMBOL_("__ARGN__", BOP_ARGN)
@@ -15963,6 +15966,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__PARAMETERIZE__", BOP_PARAMETERIZE)
    _SYMBOL_("__PARAMETER__", BOP_PARAMETER)
    _SYMBOL_("____", BOP_)
+#endif
 
 /*
 **************************************************************************
