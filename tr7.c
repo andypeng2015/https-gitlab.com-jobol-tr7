@@ -141,6 +141,7 @@
 *  USE_TRACING                : 1 : Allows to trace execution (for debugging)
 *  WITH_SHARP_HOOK            : 1 : Calls *sharp-hook* for processing unknown sharp expressions
 *  AUTO_SHARP_TO_SYMBOL       : 1 : Translate unknown sharp expression to symbol
+*  NO_WCHAR                   : 0 : Dont use wchar.h
 */
 #ifndef DUMP_LAMBDAS
 #define DUMP_LAMBDAS 0
@@ -171,6 +172,9 @@
 #endif
 #ifndef USE_RATIOS
 #define USE_RATIOS 0
+#endif
+#ifndef NO_WCHAR
+#define NO_WCHAR 0
 #endif
 
 #if USE_NO_FEATURES
@@ -280,7 +284,7 @@
 #include <float.h>
 #include <ctype.h>
 #include <time.h>
-#ifndef NO_WCHAR_T
+#if !NO_WCHAR
 #  include <wchar.h>
 #  include <wctype.h>
 #else
@@ -3973,7 +3977,7 @@ static void add_builtin_lib(tr7_engine_t tsc, const libdef_t *slib)
    /* aliases for (scheme base) */
    if (slib->head == (const opdesc_t*)&operations.lib_base) {
       add_builtin_op(tsc, SY(CALL_CC), OP(CALLCC), 0);
-#ifndef NO_WCHAR_T
+#if !NO_WCHAR
       add_builtin_op(tsc, SY(LAMBDA_CHAR), OP(LAMBDA), 1);
 #endif
    }
@@ -15911,7 +15915,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("call/cc", CALL_CC)
    _SYMBOL_("unquote", UNQUOTE)
    _SYMBOL_("unquote-splicing", UNQUOTE_SPLICING)
-#ifndef NO_WCHAR_T
+#if !NO_WCHAR
    _SYMBOL_("λ", LAMBDA_CHAR)
 #endif
    _SYMBOL_("else", ELSE)

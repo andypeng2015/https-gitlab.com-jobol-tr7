@@ -27,7 +27,7 @@ else
   TSTEXCL += compile
 endif
 ifeq ($(wchar),no)
-  MFLAGS += -DNO_WCHAR_T=1
+  MFLAGS += -DNO_WCHAR=1
 endif
 ifeq ($(dynlib),no)
   MFLAGS += -DUSE_DL=0
@@ -103,6 +103,7 @@ allopts = \
 	WITH_SHARP_HOOK \
 	AUTO_SHARP_TO_SYMBOL \
 	STACKED_GC \
+	NO_WCHAR \
 	RESEARCH
 
 chkallopts = $(addsuffix .ck, $(allopts))
