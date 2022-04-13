@@ -15296,10 +15296,41 @@ static int cpl_op_do(cpl_t cpl, tr7_t args)
 }
 
 
+static int cpl_op_parameterize_aux(cpl_t cpl, tr7_t setl)
+{
+   int rc;
+   tr7_t def, param, value;
+
+   if (TR7_IS_NIL(setl))
+      return 0;
+
+   if (!TR7_IS_PAIR(setl))
+      return -1;
+
+   rc = cpl_op_parameterize_aux(cpl, TR7_CDR(setl));
+   if (rc < 0)
+      return rc;
+
+   def = TR7_CAR(setl);
+   if (!TR7_IS_PAIR(def))
+      return -1;
+   param = TR7_CAR(def);
+   def = TR7_CDR(def);
+   if (!TR7_IS_PAIR(def))
+      return -1;
+   value = TR7_CAR(def);
+   cpl->cont = TR7_CONS2(cpl->tsc, BOP(PARAMETER), cpl->cont);
+   rc = compile_expression(cpl, param);
+   if (rc < 0)
+      return rc;
+   cpl->cont = TR7_CONS2(cpl->tsc, BOP(ARG1), cpl->cont);
+   return compile_expression(cpl, value);
+}
+
 static int cpl_op_parameterize(cpl_t cpl, tr7_t args)
 {
    int rc;
-   tr7_t setl, body, cont, def, param, value;
+   tr7_t setl, body, cont;
 
    if (!TR7_IS_PAIR(args))
       return -1;
@@ -15314,28 +15345,9 @@ static int cpl_op_parameterize(cpl_t cpl, tr7_t args)
    setl = TR7_CAR(args);
    if (!TR7_IS_PAIR(setl))
       return -1;
-   do {
-      def = TR7_CAR(setl);
-      if (!TR7_IS_PAIR(def))
-         return -1;
-      param = TR7_CAR(def);
-      def = TR7_CDR(def);
-      if (!TR7_IS_PAIR(def))
-         return -1;
-      value = TR7_CAR(def);
-      cpl->cont = TR7_CONS2(cpl->tsc, BOP(PARAMETER), cpl->cont);
-      rc = compile_expression(cpl, param);
-      if (rc < 0)
-         return rc;
-      cpl->cont = TR7_CONS2(cpl->tsc, BOP(ARG1), cpl->cont);
-      rc = compile_expression(cpl, value);
-      if (rc < 0)
-         return rc;
-
-      setl = TR7_CDR(setl);
-   } while (TR7_IS_PAIR(setl));
-   if (!TR7_IS_NIL(setl))
-      return -1;
+   rc = cpl_op_parameterize_aux(cpl, setl);
+   if (rc < 0)
+      return rc;
 
    cpl->cont = TR7_CONS3(cpl->tsc, BOP(PARAMETERIZE), cpl->cont, cont);
    return 0;
