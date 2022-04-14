@@ -14209,6 +14209,7 @@ static int compile_search(cpl_t cpl, tr7_t symbol, tr7_t *found)
 
 
 
+static int compile_expr(cpl_t cpl, tr7_t args, int predeclared);
 static int compile_expression(cpl_t cpl, tr7_t args);
 static int compile_body(cpl_t cpl, tr7_t args);
 #define CPL_LET_VALUES 4
@@ -15008,9 +15009,8 @@ static int cpl_op_lambda(cpl_t cpl, tr7_t args)
    return compile_lambda(cpl, TR7_CAR(args), TR7_CDR(args));
 }
 
-static int cpl_op_define(cpl_t cpl, tr7_t args)
+static int declare_define(cpl_t cpl, tr7_t args)
 {
-   int rc;
    tr7_t head, expr, name;
 
    if (!TR7_IS_PAIR(args))
@@ -15024,10 +15024,7 @@ static int cpl_op_define(cpl_t cpl, tr7_t args)
    if (TR7_IS_SYMBOL(head)) {
       /* declare a variable */
       compile_declare_var(cpl, head);
-      rc = compile_set_var(cpl, head);
-      if (rc >= 0)
-         rc = compile_expression(cpl, TR7_CAR(expr));
-      return rc;
+      return 0;
    }
 
    /* declare a lambda */
@@ -15039,10 +15036,35 @@ static int cpl_op_define(cpl_t cpl, tr7_t args)
       return -1;
 
    compile_declare_var(cpl, name);
+   return 0;
+}
+
+static int compile_define(cpl_t cpl, tr7_t args)
+{
+   int rc;
+   tr7_t head, expr, name;
+
+   head = TR7_CAR(args);
+   expr = TR7_CDR(args);
+   if (TR7_IS_SYMBOL(head)) {
+      /* declare a variable */
+      rc = compile_set_var(cpl, head);
+      if (rc >= 0)
+         rc = compile_expression(cpl, TR7_CAR(expr));
+      return rc;
+   }
+
+   name = TR7_CAR(head);
    rc = compile_set_var(cpl, name);
    if (rc >= 0)
       rc = compile_lambda(cpl, TR7_CDR(head), expr);
    return rc;
+}
+
+static int cpl_op_define(cpl_t cpl, tr7_t args)
+{
+   int rc = declare_define(cpl, args);
+   return rc < 0 ? rc : compile_define(cpl, args);
 }
 
 static int cpl_set_values(cpl_t cpl, tr7_t names)
@@ -15064,9 +15086,8 @@ static int cpl_set_values(cpl_t cpl, tr7_t names)
    return rc;
 }
 
-static int cpl_op_define_values(cpl_t cpl, tr7_t args)
+static int declare_define_values(cpl_t cpl, tr7_t args)
 {
-   int rc, count;
    tr7_t vars, expr, it, name;
 
    if (!TR7_IS_PAIR(args))
@@ -15088,6 +15109,17 @@ static int cpl_op_define_values(cpl_t cpl, tr7_t args)
    if (!TR7_IS_NIL(it))
       return -1;
 
+   return 0;
+}
+
+static int compile_define_values(cpl_t cpl, tr7_t args)
+{
+   int rc, count;
+   tr7_t vars, expr;
+
+   vars = TR7_CAR(args);
+   expr = TR7_CADR(args);
+
    /* set values */
    rc = cpl_set_values(cpl, vars);
    if (rc < 0)
@@ -15097,6 +15129,12 @@ static int cpl_op_define_values(cpl_t cpl, tr7_t args)
 
    /* compile the expression */
    return compile_expression(cpl, expr);
+}
+
+static int cpl_op_define_values(cpl_t cpl, tr7_t args)
+{
+   int rc = declare_define_values(cpl, args);
+   return rc < 0 ? rc : compile_define_values(cpl, args);
 }
 
 static int cpl_op_case_lambda(cpl_t cpl, tr7_t args)
@@ -15388,14 +15426,14 @@ static int cpl_op_guard(cpl_t cpl, tr7_t args)
    return 0;
 }
 
-static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
+static int declare_define_record_type(cpl_t cpl, tr7_t args)
 {
-   int rc, cons_count, fld_count, idx, valcount;
-   tr7_t iter, next;
-   tr7_t type, typname, parent;
+   int rc, cons_count, fld_count, idx;
+   tr7_t iter;
+   tr7_t type, typname;
    tr7_t constr, const_name, const_args;
    tr7_t predname;
-   tr7_t fields, flddef, fspec, fname, faccname, fmutname, mut;
+   tr7_t fields, flddef, fname, faccname, fmutname;
 
    /** extract name, constr, predname and fields */
    if (!TR7_IS_PAIR(args))
@@ -15413,16 +15451,13 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
    fld_count = tr7_list_length(fields);
 
    /* scan type to get typname and parent */
-   if (!TR7_IS_PAIR(type)) {
+   if (!TR7_IS_PAIR(type))
       typname = type;
-      parent = TR7_FALSE;
-   }
    else {
       typname = TR7_CAR(type);
       iter = TR7_CDR(type);
       if (!TR7_IS_PAIR(iter))
          return -1;
-      parent = TR7_CAR(iter);
       iter = TR7_CDR(iter);
       if (!TR7_IS_NIL(iter))
          return -1;
@@ -15493,10 +15528,10 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
          if (rc < 0)
             return rc;
          flddef = TR7_CDR(flddef);
-         if (TR7_IS_NIL(flddef))
-            mut = TR7_FALSE;
-         else if (!TR7_IS_PAIR(flddef))
-            return -1;
+         if (!TR7_IS_PAIR(flddef)) {
+            if (!TR7_IS_NIL(flddef))
+               return -1;
+         }
          else {
             fmutname = TR7_CAR(flddef);
             if (!TR7_IS_SYMBOL(fmutname))
@@ -15507,16 +15542,12 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
             flddef = TR7_CDR(flddef);
             if (!TR7_IS_NIL(flddef))
                return -1;
-            mut = TR7_TRUE;
          }
       }
    }
 
    /* validate fields */
-   if (cons_count == 0)
-      fspec = tr7_reverse(cpl->tsc, fields, TR7_NIL);
-   else {
-      fspec = TR7_NIL;
+   if (cons_count > 0) {
       for (idx = 0, iter = const_args ; TR7_IS_PAIR(iter) ; idx++) {
          fname = TR7_CAR(iter);
          if (!TR7_IS_SYMBOL(fname))
@@ -15534,12 +15565,69 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
          else {
             if (!TR7_IS_PAIR(flddef))
                return -1;
-            fspec = TR7_CONS(cpl->tsc, flddef, fspec);
          }
       }
    }
+   return 0;
+}
 
-   /* assign */
+static int compile_define_record_type(cpl_t cpl, tr7_t args)
+{
+   int rc, valcount;
+   tr7_t iter, next;
+   tr7_t type, typname, parent;
+   tr7_t constr, const_name, const_args;
+   tr7_t predname;
+   tr7_t fields, flddef, fspec, fname, faccname, fmutname, mut;
+
+   /** extract name, constr, predname and fields */
+   type = TR7_CAR(args);
+   iter = TR7_CDR(args);
+   constr = TR7_CAR(iter);
+   iter = TR7_CDR(iter);
+   predname = TR7_CAR(iter);
+   fields = TR7_CDR(iter);
+
+   /* scan type to get typname and parent */
+   if (!TR7_IS_PAIR(type)) {
+      typname = type;
+      parent = TR7_FALSE;
+   }
+   else {
+      typname = TR7_CAR(type);
+      iter = TR7_CDR(type);
+      parent = TR7_CAR(iter);
+   }
+
+   /* scan the constructor */
+   const_args = TR7_FALSE;
+   if (TR7_IS_FALSE(constr))
+      const_name = TR7_FALSE;
+   else if (!TR7_IS_PAIR(constr))
+      const_name = constr;
+   else {
+      const_name = TR7_CAR(constr);
+      const_args = TR7_CDR(constr);
+   }
+
+   /* get field spec */
+   if (TR7_IS_FALSE(const_args))
+      fspec = tr7_reverse(cpl->tsc, fields, TR7_NIL);
+   else {
+      fspec = TR7_NIL;
+      for (iter = const_args ; TR7_IS_PAIR(iter) ; ) {
+         fname = TR7_CAR(iter);
+         iter = TR7_CDR(iter);
+         flddef = tr7_assq(fname, fields);
+         if (TR7_IS_PAIR(flddef))
+            fspec = TR7_CONS(cpl->tsc, flddef, fspec);
+      }
+   }
+
+   /* assigns */
+   valcount = 0;
+
+   /* assign for fields */
    iter = fspec;
    fspec = TR7_NIL;
    while (TR7_IS_PAIR(iter)) {
@@ -15568,6 +15656,8 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
       fspec = iter;
       iter = next;
    }
+
+   /* assign for predicate */
    if (TR7_IS_FALSE(predname))
       fspec = TR7_CONS2(cpl->tsc, TR7_FALSE, fspec);
    else {
@@ -15577,6 +15667,8 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
       valcount++;
       fspec = TR7_CONS2(cpl->tsc, TR7_TRUE, fspec);
    }
+
+   /* assign for constructor */
    if (TR7_IS_FALSE(const_name))
       fspec = TR7_CONS2(cpl->tsc, TR7_FALSE, fspec);
    else {
@@ -15586,11 +15678,15 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
       valcount++;
       fspec = TR7_CONS2(cpl->tsc, TR7_TRUE, fspec);
    }
+
+   /* assign for type */
    rc = compile_set_var(cpl, typname);
    if (rc < 0)
       return rc;
    valcount++;
    fspec = TR7_CONS2(cpl->tsc, typname, fspec);
+
+   /* get values */
    cpl->cont = TR7_CONS3(cpl->tsc, BOP(MVAL), TR7_FROM_INT(valcount), cpl->cont);
 
    /* call creation */
@@ -15599,6 +15695,12 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
                      fspec,
                      cpl->cont);
    return compile_expression(cpl, parent);
+}
+
+static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
+{
+   int rc = declare_define_record_type(cpl, args);
+   return rc < 0 ? rc : compile_define_record_type(cpl, args);
 }
 
 static int cpl_op_let_syntax(cpl_t cpl, tr7_t args)
@@ -15700,19 +15802,102 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    return 0;
 }
 
-static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn)
+static int compile_body_sequence(cpl_t cpl, tr7_t args)
 {
-   cplcb_t cb = cplcbs[TR7_TO_SYNTAX(syn)];
+   tr7_t cdr = TR7_CDR(args);
+   if (TR7_IS_PAIR(cdr)) {
+      int rc = compile_body_sequence(cpl, cdr);
+      if (rc < 0)
+         return rc;
+   }
+   return compile_expr(cpl, TR7_CAR(args), 1);
+}
+
+static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn, int predeclared)
+{
+   cplcb_t cb;
+   if (predeclared) {
+      switch(TR7_TO_SYNTAX(syn)) {
+      case OP(DEFINE):
+         return compile_define(cpl, args);
+      case OP(DEFVAL):
+         return compile_define_values(cpl, args);
+      case OP(DEFSYN):
+         break;
+      case OP(BEGIN):
+         return compile_body_sequence(cpl, args);
+      case OP(DEFREC):
+         return compile_define_record_type(cpl, args);
+      default:
+         break;
+      }
+   }
+   cb = cplcbs[TR7_TO_SYNTAX(syn)];
    return cb(cpl, args);
+}
+
+static int declare_body_items(cpl_t cpl, tr7_t args)
+{
+   int rc = 0;
+   tr7_t expr, symb, found;
+   while (TR7_IS_PAIR(args)) {
+      expr = TR7_CAR(args);
+      if (!TR7_IS_PAIR(expr))
+         break;
+      symb = TR7_CAR(expr);
+      if (!TR7_IS_SYMBOL(symb))
+         break;
+      compile_search(cpl, symb, &found);
+      if (!TR7_IS_SYNTAX(found))
+         break;
+      expr = TR7_CDR(expr);
+      switch(TR7_TO_SYNTAX(found)) {
+      case OP(DEFINE):
+         rc = declare_define(cpl, expr);
+         break;
+      case OP(DEFVAL):
+         rc = declare_define_values(cpl, expr);
+         break;
+      case OP(DEFSYN):
+         break;
+      case OP(BEGIN):
+         if (!TR7_IS_PAIR(expr))
+            rc = -1;
+         else
+            rc = declare_body_items(cpl, expr);
+         break;
+      case OP(DEFREC):
+         rc = declare_define_record_type(cpl, expr);
+         break;
+      default:
+         break;
+      }
+      if (rc < 0)
+         break;
+      args = TR7_CDR(args);
+   }
+   return rc;
 }
 
 static int compile_body(cpl_t cpl, tr7_t args)
 {
-   /* TODO fix defines */
-   return compile_sequence(cpl, args);
+   int rc;
+   if (!TR7_IS_PAIR(args))
+      rc = -1;
+   else {
+      rc = declare_body_items(cpl, args);
+      if (rc >= 0)
+         rc = compile_body_sequence(cpl, args);
+   }
+   return rc;
 }
 
 static int compile_expression(cpl_t cpl, tr7_t args)
+{
+   return compile_expr(cpl, args, 0);
+}
+
+static int compile_expr(cpl_t cpl, tr7_t args, int predeclared)
 {
    tr7_pair_t pair;
    tr7_t head, found;
@@ -15734,7 +15919,7 @@ log_str(cpl->tsc, "\n");
          /* when symbol, look at it, is it syntax? */
          rc = compile_search(cpl, head, &found);
          if (TR7_IS_SYNTAX(found))
-            return compile_syntax(cpl, pair->cdr, found);
+            return compile_syntax(cpl, pair->cdr, found, predeclared);
          if (TR7_IS_TRANSFORM(found))
             {;}    /* syntax rule compile_transform(cpl, pair->cdr, found) */
          if (rc != 0)
@@ -16324,7 +16509,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    ___OPER_(op_define_library_include, NULL, 0, 0, NULL, IMPORT_LIBDECL)
 
    /*------- record ----------*/
-   _SYNTAX_(op_define_record_type, "define-record-type", 0, 0, NULL, TYPDEF)
+   _SYNTAX_(op_define_record_type, "define-record-type", 0, 0, NULL, DEFREC)
    ___OPER_(op_is_type, NULL, 0, 0, NULL, TYPP)
    ___OPER_(op_type_constructor, NULL, 0, 0, NULL, TYPCON)
    ___OPER_(op_type_accessor, NULL, 0, 0, NULL, TYPACC)
