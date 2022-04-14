@@ -15390,7 +15390,215 @@ static int cpl_op_guard(cpl_t cpl, tr7_t args)
 
 static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
 {
-   return 0;
+   int rc, cons_count, fld_count, idx, valcount;
+   tr7_t iter, next;
+   tr7_t type, typname, parent;
+   tr7_t constr, const_name, const_args;
+   tr7_t predname;
+   tr7_t fields, flddef, fspec, fname, faccname, fmutname, mut;
+
+   /** extract name, constr, predname and fields */
+   if (!TR7_IS_PAIR(args))
+      return -1;
+   type = TR7_CAR(args);
+   iter = TR7_CDR(args);
+   if (!TR7_IS_PAIR(iter))
+      return -1;
+   constr = TR7_CAR(iter);
+   iter = TR7_CDR(iter);
+   if (!TR7_IS_PAIR(iter))
+      return -1;
+   predname = TR7_CAR(iter);
+   fields = TR7_CDR(iter);
+   fld_count = tr7_list_length(fields);
+
+   /* scan type to get typname and parent */
+   if (!TR7_IS_PAIR(type)) {
+      typname = type;
+      parent = TR7_FALSE;
+   }
+   else {
+      typname = TR7_CAR(type);
+      iter = TR7_CDR(type);
+      if (!TR7_IS_PAIR(iter))
+         return -1;
+      parent = TR7_CAR(iter);
+      iter = TR7_CDR(iter);
+      if (!TR7_IS_NIL(iter))
+         return -1;
+   }
+
+   /* scan the constructor */
+   const_args = TR7_FALSE;
+   cons_count = 0;
+   if (TR7_IS_FALSE(constr))
+      const_name = TR7_FALSE;
+   else if (!TR7_IS_PAIR(constr))
+      const_name = constr;
+   else {
+      const_name = TR7_CAR(constr);
+      const_args = TR7_CDR(constr);
+      cons_count = tr7_list_length(const_args);
+   }
+
+   /* validate counts */
+   if (fld_count < 0)
+      return -1;
+   if (cons_count < 0)
+      return -1;
+   if (cons_count > 0 && fld_count > cons_count)
+      return -1;
+
+   /* validate and declare symbols */
+   if (!TR7_IS_SYMBOL(typname))
+      return -1;
+   rc = compile_declare_var(cpl, typname);
+   if (rc < 0)
+      return rc;
+   if (!TR7_IS_FALSE(const_name)) {
+      if (!TR7_IS_SYMBOL(const_name))
+         return -1;
+      rc = compile_declare_var(cpl, const_name);
+      if (rc < 0)
+         return rc;
+   }
+   if (!TR7_IS_FALSE(predname)) {
+      if (!TR7_IS_SYMBOL(predname))
+         return -1;
+      rc = compile_declare_var(cpl, predname);
+      if (rc < 0)
+         return rc;
+   }
+
+   /* validate and declare fields */
+   if (fld_count > 0) {
+      for (iter = fields ; TR7_IS_PAIR(iter) ; ) {
+         flddef = TR7_CAR(iter);
+         if (!TR7_IS_PAIR(flddef))
+            return -1;
+         fname =  TR7_CAR(flddef);
+         if (!TR7_IS_SYMBOL(fname))
+            return -1;
+         iter = TR7_CDR(iter);
+         if (tr7_assq_pair(fname, iter) != NULL)
+            return -1;
+
+         flddef = TR7_CDR(flddef);
+         if (!TR7_IS_PAIR(flddef))
+            return -1;
+         faccname =  TR7_CAR(flddef);
+         if (!TR7_IS_SYMBOL(faccname))
+            return -1;
+         rc = compile_declare_var(cpl, faccname);
+         if (rc < 0)
+            return rc;
+         flddef = TR7_CDR(flddef);
+         if (TR7_IS_NIL(flddef))
+            mut = TR7_FALSE;
+         else if (!TR7_IS_PAIR(flddef))
+            return -1;
+         else {
+            fmutname = TR7_CAR(flddef);
+            if (!TR7_IS_SYMBOL(fmutname))
+               return -1;
+            rc = compile_declare_var(cpl, fmutname);
+            if (rc < 0)
+               return rc;
+            flddef = TR7_CDR(flddef);
+            if (!TR7_IS_NIL(flddef))
+               return -1;
+            mut = TR7_TRUE;
+         }
+      }
+   }
+
+   /* validate fields */
+   if (cons_count == 0)
+      fspec = tr7_reverse(cpl->tsc, fields, TR7_NIL);
+   else {
+      fspec = TR7_NIL;
+      for (idx = 0, iter = const_args ; TR7_IS_PAIR(iter) ; idx++) {
+         fname = TR7_CAR(iter);
+         if (!TR7_IS_SYMBOL(fname))
+            return -1;
+         iter = TR7_CDR(iter);
+         
+         if (tr7_memq_pair(fname, iter) != NULL)
+            return -1;
+
+         flddef = tr7_assq(fname, fields);
+         if (idx < cons_count - fld_count) {
+            if (!TR7_IS_FALSE(flddef))
+               return -1;
+         }
+         else {
+            if (!TR7_IS_PAIR(flddef))
+               return -1;
+            fspec = TR7_CONS(cpl->tsc, flddef, fspec);
+         }
+      }
+   }
+
+   /* assign */
+   iter = fspec;
+   fspec = TR7_NIL;
+   while (TR7_IS_PAIR(iter)) {
+      next = TR7_CDR(iter);
+      flddef = TR7_CAR(iter);
+      fname =  TR7_CAR(flddef);
+      flddef = TR7_CDR(flddef);
+      faccname =  TR7_CAR(flddef);
+      flddef = TR7_CDR(flddef);
+      if (TR7_IS_NIL(flddef))
+         mut = TR7_FALSE;
+      else {
+         fmutname = TR7_CAR(flddef);
+         rc = compile_set_var(cpl, fmutname);
+         if (rc < 0)
+            return rc;
+         valcount++;
+         mut = TR7_TRUE;
+      }
+      rc = compile_set_var(cpl, faccname);
+      if (rc < 0)
+         return rc;
+      valcount++;
+      TR7_CDR(iter) = fspec;
+      TR7_CAR(iter) = TR7_CONS(cpl->tsc, mut, fname);
+      fspec = iter;
+      iter = next;
+   }
+   if (TR7_IS_FALSE(predname))
+      fspec = TR7_CONS2(cpl->tsc, TR7_FALSE, fspec);
+   else {
+      rc = compile_set_var(cpl, predname);
+      if (rc < 0)
+         return rc;
+      valcount++;
+      fspec = TR7_CONS2(cpl->tsc, TR7_TRUE, fspec);
+   }
+   if (TR7_IS_FALSE(const_name))
+      fspec = TR7_CONS2(cpl->tsc, TR7_FALSE, fspec);
+   else {
+      rc = compile_set_var(cpl, const_name);
+      if (rc < 0)
+         return rc;
+      valcount++;
+      fspec = TR7_CONS2(cpl->tsc, TR7_TRUE, fspec);
+   }
+   rc = compile_set_var(cpl, typname);
+   if (rc < 0)
+      return rc;
+   valcount++;
+   fspec = TR7_CONS2(cpl->tsc, typname, fspec);
+   cpl->cont = TR7_CONS3(cpl->tsc, BOP(MVAL), TR7_FROM_INT(valcount), cpl->cont);
+
+   /* call creation */
+   cpl->cont = TR7_CONS3(cpl->tsc,
+                     BOP(DEFREC),
+                     fspec,
+                     cpl->cont);
+   return compile_expression(cpl, parent);
 }
 
 static int cpl_op_let_syntax(cpl_t cpl, tr7_t args)
@@ -15576,13 +15784,19 @@ static eval_status_t op_compile(tr7_engine_t tsc)
 */
 static const char *feature_list[] = {
    "r7rs",
-   "tr7",
+#if RESEARCH
+   "research",
+#endif
 #if USE_MATH
    "tr7-use-math",
+#endif
+#if USE_SRFI_136
+   "tr7-srfi-136",
 #endif
 #if USE_RATIOS
    "ratios",
 #endif
+   "tr7"
 };
 /*
 * init the list of features
@@ -15977,6 +16191,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__UNGUARD__", BOP_UNGUARD)
    _SYMBOL_("__PARAMETERIZE__", BOP_PARAMETERIZE)
    _SYMBOL_("__PARAMETER__", BOP_PARAMETER)
+   _SYMBOL_("__DEFREC__", BOP_DEFREC)
    _SYMBOL_("____", BOP_)
 #endif
 
