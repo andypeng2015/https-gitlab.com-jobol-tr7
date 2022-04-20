@@ -7100,7 +7100,7 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
       depth = 0;
       while (depth + 1 < trf->depth) {
          i = TR7_FROM_INT(trf->indexes[depth++]);
-         y = tr7_assq(TR7_CDR(x), i);
+         y = tr7_assq(i, TR7_CDR(x));
          if (TR7_IS_FALSE(y)) {
             y = TR7_LIST1(trf->tsc, i);
             TR7_CDR(x) = tr7_cons(trf->tsc, y, TR7_CDR(x));
