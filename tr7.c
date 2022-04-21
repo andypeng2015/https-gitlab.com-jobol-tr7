@@ -14109,19 +14109,36 @@ static void Eval_Cycle(tr7_engine_t tsc, opidx_t op)
 * SECTION COMPILE
 * ---------------
 *
+* Predefinitions for compiling:
+*/
+typedef struct cpl_s *cpl_t;
+typedef struct cpl_vars_s cpl_vars_t;
+static int compile_expr(cpl_t cpl, tr7_t args, int predeclared);
+static int compile_expression(cpl_t cpl, tr7_t args);
+static int compile_body(cpl_t cpl, tr7_t args);
+#define CPL_LET_VALUES 4
+#define CPL_LET_REC    2
+#define CPL_LET_STAR   1
+/*
+* Some temporary macros. To be checked later (TODO)
+*/
+#define BOP(x)     SYMBOL(BOP_##x)        /* TODO: RENAMING? */
+#define KEY(k)     TR7_FROM_SYNTAX(OP(k)) /* TODO: RENAMING? */
+#define PROC(k)    TR7_FROM_OPER(OP(k))   /* TODO: RENAMING? */
+/*
 * Compilation occurs in reverse order, continuations are compiled first.
+* Sometime, it makes code harder to understand but generally that
+* is not the case.
 *
 * The structure cpl_t is used to hold a compiling context.
 * There is one context per lambda and if needed an extra context
 * for let.. at global scope.
 */
-typedef struct cpl_s *cpl_t;
 struct cpl_s {
    tr7_engine_t tsc; /* the engine */
    tr7_t  cont;      /* currently compiled continuation */
    tr7_t  vars;      /* list of pairs (symbol . index) */
    cpl_t  upper;     /* upper compilation context */
-   tr7_t  pendings;  /* pending lambdas for the context */
    struct {
       int current;   /* current count */
       int needed;    /* maximum count seen */
@@ -14131,7 +14148,6 @@ struct cpl_s {
 /*
 * structure used for saving variables
 */
-typedef struct cpl_vars_s cpl_vars_t;
 struct cpl_vars_s {
    tr7_t  vars;      /* saved vars */
    int    count;     /* saved count */
@@ -14143,12 +14159,6 @@ struct cpl_vars_s {
 */
 typedef int (*cplcb_t)(cpl_t, tr7_t);
 /*
-* Some temporary macros. To be checked later (TODO)
-*/
-#define BOP(x)     SYMBOL(BOP_##x)
-#define KEY(k)     TR7_FROM_SYNTAX(OP(k))
-#define PROC(k)    TR7_FROM_OPER(OP(k))
-/*
 * Initialisation of a compiling context for a given engine and upper.
 */
 static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_t upper)
@@ -14157,7 +14167,6 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_t upper)
    cpl->upper = upper;
    cpl->cont = TR7_NIL;
    cpl->vars = TR7_NIL;
-   cpl->pendings = TR7_NIL;
    cpl->count.current = 0;
    cpl->count.needed = 0;
    cpl->inlet = upper != NULL;
@@ -14181,7 +14190,7 @@ static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 }
 /*
 * find the symbol item in the compiled environment
-* return it and its level as below:
+* return its value in found and its level as below:
 *  -1 symbol not found
 *   0 means global level
 *   1 means current compilation level
@@ -14206,16 +14215,6 @@ static int compile_search(cpl_t cpl, tr7_t symbol, tr7_t *found)
    *found = TR7_VOID;
    return -1;
 }
-
-
-
-static int compile_expr(cpl_t cpl, tr7_t args, int predeclared);
-static int compile_expression(cpl_t cpl, tr7_t args);
-static int compile_body(cpl_t cpl, tr7_t args);
-#define CPL_LET_VALUES 4
-#define CPL_LET_REC    2
-#define CPL_LET_STAR   1
-
 /*
 * compile 'quote'
 */
