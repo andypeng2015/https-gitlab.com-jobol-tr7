@@ -134,7 +134,7 @@
    ; parameterize
    (parameterize ((a 1)((b) 2)) u v)
 
-   ;define-record-type
+   ; define-record-type
    (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))
    (define-record-type <pare> (kons x y) pare? (y kdr) (x kar set-kar!))
    (define-record-type <pare> kons       pare? (x kar set-kar!) (y kdr))
@@ -143,6 +143,40 @@
       (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))
       (define-record-type (<sub-pare> <pare>) sub-kons sub-pare? (sub sub set-sub!))
       <sub-pare>)
+
+   ; syntax
+   (let-syntax ((given-that (syntax-rules ()
+                   ((given-that test stmt)
+                        (if test stmt))
+                   ((given-that test stmt1 stmt2 ...)
+                        (if test
+                            (begin stmt1
+                                   stmt2 ...))))))
+        (let ((if #t))
+           (given-that if (set! if 'now))
+           if))
+   (let ((x 'outer))
+      (let-syntax ((m (syntax-rules () ((m) x))))
+         (let ((x 'inner))
+            (m))))
+   (letrec-syntax
+       ((my-or (syntax-rules ()
+                      ((my-or) #f)
+                      ((my-or e) e)
+                      ((my-or e1 e2 ...)
+                          (let ((temp e1))
+                             (if temp
+                                 temp
+                                 (my-or e2 ...)))))))
+      (let ((x #f)
+            (y 7)
+            (temp 8)
+            (let odd?)
+            (if even?))
+        (my-or x
+               (let temp)
+               (if y)
+               y)))
 ))
 
 (define (test expr)

@@ -924,6 +924,7 @@ struct tr7_transform {
 };
 #define TR7_IS_TRANSFORM(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_TRANSFORM)
 #define TR7_TO_TRANSFORM(t)       ((tr7_transform_t)TR7_TO_CELL(t))
+#define TR7_FROM_TRANSFORM(p)     TR7_FROM_CELL(p)
 /*
 **************************************************************************
 *

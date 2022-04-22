@@ -14172,6 +14172,9 @@ struct cpl_s {
    tr7_engine_t tsc; /* the engine */
    tr7_t  cont;      /* currently compiled continuation */
    tr7_t  vars;      /* list of pairs (symbol . index) */
+   tr7_t  vsyn;      /* list of pairs (syntax . vars) */
+   tr7_t  syinst;    /* list of syntax the pair identify the instance */
+   tr7_t  sysy;      /* list of (symbol syntax-instance . pseudo-loc) */
    cpl_t  upper;     /* upper compilation context */
    int    count;     /* count of variables */
    int    inlet;     /* ensure local variables */
@@ -14181,6 +14184,9 @@ struct cpl_s {
 */
 struct cpl_vars_s {
    tr7_t  vars;      /* saved vars */
+   tr7_t  vsyn;      /* list of pairs (syntax . vars) */
+   tr7_t  sysy;      /* saved sysy */
+   tr7_t  syinst;    /* saved syntax instances */
    int    inlet;     /* saved inlet */
 };
 /*
@@ -14198,6 +14204,9 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc)
    cpl->upper = NULL;
    cpl->cont = TR7_NIL;
    cpl->vars = TR7_NIL;
+   cpl->vsyn = TR7_NIL;
+   cpl->sysy = TR7_NIL;
+   cpl->syinst = TR7_NIL;
    cpl->count = 0;
    cpl->inlet = 0;
 }
@@ -14210,6 +14219,9 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
    cpl->upper = upper;
    cpl->cont = TR7_NIL;
    cpl->vars = TR7_NIL;
+   cpl->vsyn = TR7_NIL;
+   cpl->sysy = upper->sysy;
+   cpl->syinst = upper->syinst;
    cpl->count = 0;
    cpl->inlet = 1;
 }
@@ -14219,7 +14231,10 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
 static cpl_t cpl_vars_save(cpl_t cpl, cpl_vars_t *savars)
 {
    savars->vars = cpl->vars;
+   savars->vsyn = cpl->vsyn;
    savars->inlet = cpl->inlet;
+   savars->sysy = cpl->sysy;
+   savars->syinst = cpl->syinst;
    cpl->inlet = 1;
    return cpl;
 }
@@ -14230,7 +14245,10 @@ static cpl_t cpl_vars_save(cpl_t cpl, cpl_vars_t *savars)
 static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 {
    cpl->vars = savars->vars;
+   cpl->vsyn = savars->vsyn;
    cpl->inlet = savars->inlet;
+   cpl->sysy = savars->sysy;
+   cpl->syinst = savars->syinst;
 }
 /*
 */
@@ -14251,6 +14269,8 @@ static int cpl_emit3(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3)
 {
    return cpl_emit(cpl, TR7_CONS4(cpl->tsc, v1, v2, v3, cpl->cont));
 }
+/*
+*/
 static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
 {
    tr7_t prv = cpl->cont;
@@ -14258,46 +14278,85 @@ static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
    return prv;
 }
 /*
+*/
+static int cpl_is_symbol(cpl_t cpl, tr7_t item)
+{
+   return TR7_IS_SYMBOL(item) || tr7_memq_pair(item, cpl->sysy) != NULL;
+}
+/*
+* find the pseudo location of symbol in the compiled environment
+* return its value in found and its level as below:
+*   0 means global level
+*   1 means current compilation level
+*   2 means upper compilation level
+*   3 means upper upper compilation level
+*/
+static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc)
+{
+   int depth;
+   cpl_t it;
+   tr7_pair_t loc;
+   tr7_t plo;
+
+   /* search local bound symbol */
+   for (it = cpl, depth = 1 ; it != NULL ; it = it->upper, depth++) {
+      loc = tr7_assq_pair(symbol, it->vars);
+      if (loc != NULL) {
+         /* found local, return its pseudo-location and depth */
+         *pseudoloc = loc;
+         return depth;
+      }
+   }
+
+   /* is it a real symbol? */
+   if (TR7_IS_SYMBOL(symbol)) {
+      /* yes, search environment */
+      loc = environment_location(NULL, cpl->tsc->envir, symbol);
+      if (loc == NULL)
+         loc = environment_location(cpl->tsc, cpl->tsc->envir, symbol);
+      *pseudoloc = loc;
+      return 0;
+   }
+
+   /* comes from syntax expansion, get its pseudo location */
+   plo = TR7_CDDR(symbol);
+   *pseudoloc = TR7_TO_PAIR(plo);
+   /* search if locally bound */
+   for (it = cpl, depth = 1 ; it != NULL ; it = it->upper, depth++) {
+      loc = tr7_memq_pair(plo, it->vars);
+      if (loc != NULL)
+         return depth;
+   }
+   return 0;
+}
+/*
 * find the symbol item in the compiled environment
 * return its value in found and its level as below:
-*  -1 symbol not found
-*   0 means global level
+*  -1 symbol not found, returned found is the symbol
+*   0 means global level, return found is the symbol
 *   1 means current compilation level
 *   2 means upper
 *   3 means upper upper
 */
-static int compile_search(cpl_t cpl, tr7_t symbol, tr7_t *found)
+static int compile_search_value(cpl_t cpl, tr7_t symbol, tr7_t *value)
 {
-   int depth = 1;
-   cpl_t it = cpl;
-   while (it != NULL) {
-      tr7_pair_t pair = tr7_assq_pair(symbol, it->vars);
-      if (pair != NULL) {
-         *found = pair->cdr;
-         return depth;
-      }
-      depth++;
-      it = it->upper;
-   }
-   if (environment_get(cpl->tsc->envir, symbol, found))
-      return 0;
-   *found = TR7_VOID;
-   return -1;
+   tr7_pair_t loc;
+   int r = compile_search_pseudoloc(cpl, symbol, &loc);
+   *value = loc->cdr;
+   return r;
 }
 
-static int compile_declare_var_local(cpl_t cpl, tr7_t name)
+static int compile_is_value(cpl_t cpl, tr7_t symbol, tr7_t expected)
 {
-   int index = cpl->count;
-   int count = index + 1;
+   tr7_t value;
+   compile_search_value(cpl, symbol, &value);
+   return TR7EQ(value, expected);
+}
 
-   cpl->vars = TR7_CONS2(cpl->tsc,
-                  TR7_CONS2(cpl->tsc,
-                     name,
-                     TR7_FROM_INT(index)),
-                  cpl->vars);
-
-   cpl->count = count;
-
+static int compile_declare_var_local(cpl_t cpl, tr7_t symbol)
+{
+   tr7_t vardef = TR7_CONS2(cpl->tsc, symbol, TR7_FROM_INT(cpl->count++));
+   cpl->vars = TR7_CONS2(cpl->tsc, vardef, cpl->vars);
    return 0;
 }
 
@@ -14308,23 +14367,35 @@ static int compile_declare_var(cpl_t cpl, tr7_t name)
 
 static int compile_set_var(cpl_t cpl, tr7_t name)
 {
-   tr7_t found;
-   int rc = compile_search(cpl, name, &found);
-   if (rc > 0)
-      rc = cpl_emit3(cpl, BOP(SETL), TR7_FROM_INT(rc - 1), found);
-   else
-      rc = cpl_emit2(cpl, BOP(SETG), name);
+   tr7_pair_t loc;
+   int rc;
+   if (!cpl_is_symbol(cpl, name))
+      rc = -1;
+   else {
+      rc = compile_search_pseudoloc(cpl, name, &loc);
+      if (rc > 0)
+         rc = cpl_emit3(cpl, BOP(SETL), TR7_FROM_INT(rc - 1), loc->cdr);
+      else
+         rc = cpl_emit2(cpl, BOP(SETG), /*TR7_FROM_PAIR(loc));*/loc->car);
+   }
    return rc;
 }
 
 static int compile_get_var(cpl_t cpl, tr7_t name)
 {
-   tr7_t found;
-   int rc = compile_search(cpl, name, &found);
-   if (rc > 0)
-      rc = cpl_emit3(cpl, BOP(GETL), TR7_FROM_INT(rc - 1), found);
-   else
-      rc = cpl_emit2(cpl, BOP(GETG), name);
+   tr7_pair_t loc;
+   int rc;
+   if (!cpl_is_symbol(cpl, name))
+      rc = -1;
+   else {
+      rc = compile_search_pseudoloc(cpl, name, &loc);
+      if (TR7_IS_SYNTAX(loc->cdr) || TR7_IS_TRANSFORM(loc->cdr))
+         rc = -1;
+      else if (rc > 0)
+         rc = cpl_emit3(cpl, BOP(GETL), TR7_FROM_INT(rc - 1), loc->cdr);
+      else
+         rc = cpl_emit2(cpl, BOP(GETG), /*TR7_FROM_PAIR(loc));*/loc->car);
+   }
    return rc;
 }
 
@@ -14544,10 +14615,10 @@ static cpl_qq_type_t cpl_qq_get_type(cpl_t cpl, tr7_t item)
    if (TR7EQ(item, SYMBOL(UNQUOTE_SPLICING)))
       return cpl_qq_UnquoteSplicing;
 
-   compile_search(cpl, item, &item);
-   if (TR7EQ(item, KEY(QUASIQUOTE)))
-      return cpl_qq_QuasiQuote;
-
+   if (cpl_is_symbol(cpl, item)) {
+      if (compile_is_value(cpl, item, KEY(QUASIQUOTE)))
+         return cpl_qq_QuasiQuote;
+   }
    return cpl_qq_List;
 }
 
@@ -14646,7 +14717,7 @@ static int cpl_op_begin(cpl_t cpl, tr7_t args)
 static int cpl_op_if(cpl_t cpl, tr7_t args)
 {
    int rc;
-   tr7_t cond, iftrue, iffalse, cdr, cont, found;
+   tr7_t cond, iftrue, iffalse, cdr, cont;
 
    if (TR7_IS_NIL(args)) {
       /* bad if */
@@ -14671,9 +14742,8 @@ static int cpl_op_if(cpl_t cpl, tr7_t args)
    /* optimize the if-not */
    if (TR7_IS_PAIR(cond)) {
       tr7_t head = TR7_CAR(cond);
-      if (TR7_IS_SYMBOL(head)) {
-         compile_search(cpl, head, &found);
-         if (TR7EQ(found, PROC(NOT))) {
+      if (cpl_is_symbol(cpl, head)) {
+         if (compile_is_value(cpl, head,  PROC(NOT))) {
             cond = TR7_CADR(cond);
             head = iftrue;
             iftrue = iffalse;
@@ -14764,7 +14834,7 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
 
    /* end of condition clauses without else */
    if (TR7_IS_NIL(args)) {
-      if (!TR7_IS_SYMBOL(gvar))
+      if (!cpl_is_symbol(cpl, gvar))
          return 0;
       /* in a guard */
       rc = cpl_emit3(cpl, BOP(ARG1), BOP(PROCN), PROC(RAISECON));
@@ -14946,7 +15016,7 @@ static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
       }
       /* declare the variables */
       for(;;) {
-         if (!TR7_IS_SYMBOL(name))
+         if (!cpl_is_symbol(cpl, name))
             return -1;
          compile_declare_var_local(cpl, name);
          if (TR7_IS_NIL(vpart))
@@ -14975,10 +15045,10 @@ static int cpl_bind_values(cpl_t cpl, int base, int count)
    return cpl_emit2(cpl, BOP(MVAL), TR7_FROM_INT(count));
 }
 
-static int cpl_set_bindings(cpl_t cpl, tr7_t decls, int star, int base)
+static int cpl_set_bindings(cpl_t cpl, tr7_t decls, int options, int base)
 {
    tr7_t bind, vpart, epart;
-   int rc, count;
+   int rc, count, star = options & CPL_LET_STAR;
 
    if(TR7_IS_NIL(decls))
       rc = 0;
@@ -14990,7 +15060,7 @@ static int cpl_set_bindings(cpl_t cpl, tr7_t decls, int star, int base)
       epart = TR7_CADR(bind);
 
       /* set the values */
-      if (TR7_IS_PAIR(vpart)) {
+      if (options & CPL_LET_VALUES) {
          count = tr7_list_length(vpart);
          rc = cpl_set_bindings(cpl, TR7_CDR(decls), star, base + count);
          if (rc >= 0)
@@ -15384,8 +15454,9 @@ static int cpl_op_do(cpl_t upper, tr7_t args)
          if (!TR7_IS_PAIR(def))
             return -1;
          step = TR7_CAR(def);
-         compile_set_var(lcpl, name);
-         rc = compile_expression(lcpl, step);
+         rc = compile_set_var(lcpl, name);
+         if (rc >= 0)
+            rc = compile_expression(lcpl, step);
          if (rc < 0)
             return rc;
       }
@@ -15404,10 +15475,11 @@ static int cpl_op_do(cpl_t upper, tr7_t args)
    for (it = itspecs ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       def = TR7_CAR(it);
       name = TR7_CAR(def);
-      compile_set_var(lcpl, name);
       def = TR7_CDR(def);
       init = TR7_CAR(def);
-      rc = compile_expression(lcpl, init);
+      rc = compile_set_var(lcpl, name);
+      if (rc >= 0)
+         rc = compile_expression(lcpl, init);
       if (rc < 0)
          return rc;
    }
@@ -15791,25 +15863,809 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
    return rc < 0 ? rc : compile_define_record_type(cpl, args);
 }
 
-static int cpl_op_let_syntax(cpl_t cpl, tr7_t args)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#define TRANSFORM_DEPTH_MAX   8
+
+/*
+* The structure records items needed
+* for expansion of the transformer
+*/
+struct trfmr {
+   tr7_engine_t tsc;            /* the main scheme */
+   cpl_t cpl;                   /* main compiling context */
+   cpl_t cpltrf;                /* compiling context of the transform if any */
+   tr7_t dvars;              /* variables when definition occurs */
+   tr7_transform_t trf;         /* original transform */
+   tr7_t ellipsis;              /* given ellipsis */
+   tr7_t literals;              /* given literals */
+   tr7_t variables;             /* instanciation of matched variables */
+   tr7_t instance;              /* local bindings */
+   int indexes[TRANSFORM_DEPTH_MAX];              /* indexes */
+};
+/*
+* search the binding of a definition
+*/
+static tr7_t syntax_search_in_definition(struct trfmr *trf, tr7_t symbol)
 {
+   int found;
+   tr7_t value, vars;
+   if (trf->cpltrf == NULL)
+      found = environment_get(trf->trf->env, symbol, &value);
+   else {
+      vars = trf->cpltrf->vars;
+      trf->cpltrf->vars = trf->dvars;
+      found = compile_search_value(trf->cpltrf, symbol, &value) >= 0;
+      trf->cpltrf->vars = vars;
+   }
+   return found ? value : symbol;
+}
+
+static tr7_t syntax_search_for_expression(struct trfmr *trf, tr7_t symbol)
+{
+   tr7_t value;
+   int found = compile_search_value(trf->cpl, symbol, &value) >= 0;
+   return found ? value : symbol;
+}
+
+static tr7_t syntax_get_symbol(struct trfmr *trf, tr7_t symbol)
+{
+   tr7_t x, inst, sysy, vars;
+   tr7_pair_t pair;
+
+   /* ensure an existing instance exists */
+   inst = trf->instance;
+   if (TR7_IS_NIL(inst)) {
+      inst = TR7_CONS2(trf->tsc, TR7_FROM_TRANSFORM(trf->trf), trf->cpl->syinst);
+      trf->cpl->syinst = trf->instance = inst;
+   }
+
+   /* search existing symbol */
+   sysy = trf->cpl->sysy;
+   pair = tr7_assq_pair(symbol, sysy);
+   if (pair != NULL && TR7EQ(TR7_CAR(pair->cdr), inst))
+      /* found */
+      return TR7_FROM_PAIR(pair);
+
+   /* create the symbol, link it and return it */
+   if (trf->cpltrf != NULL) {
+      vars = trf->cpltrf->vars;
+      trf->cpltrf->vars = trf->dvars;
+      compile_search_pseudoloc(trf->cpltrf, symbol, &pair);
+      trf->cpltrf->vars = vars;
+   }
+   else {
+      pair = environment_location(NULL, trf->trf->env, symbol);
+      if (pair == NULL)
+         pair = environment_location(trf->cpl->tsc, trf->trf->env, symbol);
+   }
+   x = TR7_CONS3(trf->tsc, symbol, inst, TR7_FROM_PAIR(pair));
+   trf->cpl->sysy = TR7_CONS2(trf->tsc, x, sysy);
+   return x;
+}
+
+static int syntax_match_pattern(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth);
+static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth);
+static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth);
+static int syntax_match_vector(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth);
+
+/*
+* Matches a pattern with current scan, the capture depth is negative when no capture
+* is required or is the posistive or nul count of ellipsis of the match.
+* Returns 1 if matching, 0 if not matching, a negative code on error
+*/
+static int syntax_match_pattern(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
+{
+   /* match a symbols */
+   if (TR7_IS_SYMBOL(pattern))
+      return syntax_match_symbol(trf, pattern, scan, capture_depth);
+
+   /* match a lists */
+   if (TR7_IS_PAIR(pattern))
+      return syntax_match_pair(trf, pattern, scan, capture_depth);
+
+   /* match a vectors */
+   if (TR7_IS_VECTOR(pattern))
+      return syntax_match_vector(trf, pattern, scan, capture_depth);
+
+   /* match others */
+   return tr7_equal(pattern, scan);
+}
+
+#if 0
+static int hook_syntax_match_pattern(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
+{
+   int r = syntax_match_pattern(trf, pattern, scan, capture_depth);
+   log_str(trf->tsc, "\n---------------------   matching depth=");
+   log_item(trf->tsc, TR7_FROM_INT(capture_depth));
+   log_str(trf->tsc, "\n");
+   log_str(trf->tsc, "      matching expr:    ");
+   log_item(trf->tsc, scan);
+   log_str(trf->tsc, "\n");
+   log_str(trf->tsc, "      matching pattern: ");
+   log_item(trf->tsc, pattern);
+   log_str(trf->tsc, "\n");
+   log_str(trf->tsc, r ? "      YES  " : "      NO\n");
+   if (r) {
+      log_item(trf->tsc, trf->variables);
+      log_str(trf->tsc, "\n");
+   }
+   return r;
+}
+#define syntax_match_pattern hook_syntax_match_pattern
+#endif
+
+static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
+{
+   tr7_pair_t pair;
+   int depth;
+   tr7_t x, y, i;
+
+   /* case of underscore: always fit without capture */
+   if (TR7EQ(pattern, SYMBOL(UNDERSCORE)))
+      return 1;
+
+   /* literal ? */
+   pair = tr7_memq_pair(pattern, trf->literals); /* search in literals */
+   if (pair != NULL) {
+      /* if found, is a literal */
+      x = syntax_search_in_definition(trf, pattern);
+      y = syntax_search_for_expression(trf, scan);
+      return TR7EQ(x, y);
+   }
+
+   /* matches a non literal */
+   if (capture_depth >= 0) {
+
+      /* get the capture data */
+      pair = tr7_assq_pair(pattern, trf->variables);
+      if (pair != NULL)
+         x = pair->cdr; /* skip recorded depth */
+      else {
+         /* not found, add it */
+         x =  TR7_LIST1(trf->tsc, TR7_FROM_INT(capture_depth));
+         y = TR7_CONS2(trf->tsc, pattern, x);
+         trf->variables = tr7_cons(trf->tsc, y, trf->variables);
+      }
+
+      /* capture the value */
+      for (depth = 0 ; depth < capture_depth - 1 ; depth++) {
+         i = TR7_FROM_INT(trf->indexes[depth]);
+         y = tr7_assq(i, TR7_CDR(x));
+         if (TR7_IS_FALSE(y)) {
+            y = TR7_LIST1(trf->tsc, i);
+            TR7_CDR(x) = TR7_CONS2(trf->tsc, y, TR7_CDR(x));
+         }
+         x = y;
+      }
+      /* append capture at end */
+      while(!TR7_IS_NIL(TR7_CDR(x)))
+         x = TR7_CDR(x);
+      TR7_CDR(x) = TR7_LIST1(trf->tsc, scan);
+   }
+   return 1;
+}
+
+static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
+{
+   int found;
+   tr7_t y, i, pat;
+
+   /* match list */
+   do {
+      /* get the pattern head */
+      pat = TR7_CAR(pattern);
+      pattern = TR7_CDR(pattern);
+      /* check if ellipsis follows */
+      if (!TR7_IS_PAIR(pattern) || !TR7EQ(TR7_CAR(pattern), trf->ellipsis)) {
+         /* no ellipsis, check if pair matching */
+         if (!TR7_IS_PAIR(scan) || !syntax_match_pattern(trf, pat, TR7_CAR(scan), capture_depth))
+            return 0;
+         scan = TR7_CDR(scan);
+      } else {
+         /* ellipsis... advance pattern */
+         pattern = TR7_CDR(pattern);
+         /* match longuest prefix, without capturing */
+         i = y = scan;
+         found = syntax_match_pattern(trf, pattern, i, -1);
+         while (TR7_IS_PAIR(i) && syntax_match_pattern(trf, pat, TR7_CAR(i), -1)) {
+            i = TR7_CDR(i);
+            if (syntax_match_pattern(trf, pattern, i, -1) > 0) {
+               found = 1;
+               scan = i;
+            }
+         }
+         if (!found)
+            return 0;
+         if (capture_depth >= 0) {
+            /* check depth */
+            if (capture_depth >= (int)(sizeof trf->indexes / sizeof *trf->indexes))
+               return 0;
+            /* capturing... */
+            trf->indexes[capture_depth] = 0;
+            i = y;
+            while (!TR7EQ(i, scan)) {
+               syntax_match_pattern(trf, pat, TR7_CAR(i), capture_depth + 1);
+               i = TR7_CDR(i);
+               trf->indexes[capture_depth]++;
+            }
+         }
+      }
+   } while (TR7_IS_PAIR(pattern));
+   return syntax_match_pattern(trf, pattern, scan, capture_depth);
+}
+
+static int syntax_match_vector(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
+{
+   return 0; /* TODO TODO TODO */
+}
+
+
+
+
+
+
+
+static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7_t *result);
+static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t *result);
+static int syntax_apply_vector(struct trfmr *trf, tr7_t template, int depth, tr7_t *result);
+
+static int syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
+{
+   *result = TR7_NIL;
+   if (TR7_IS_SYMBOL(template))
+      return syntax_apply_symbol(trf, template, depth, result);
+
+   if (TR7_IS_PAIR(template))
+      return syntax_apply_pair(trf, template, depth, result);
+
+   if (TR7_IS_VECTOR(template))
+      return syntax_apply_vector(trf, template, depth, result);
+
+   /* transform others */
+   *result = template;
+   return 1;
+}
+
+#if 0
+static int hook_syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
+{
+   int r = syntax_apply_template(trf, template, depth, result);
+   log_str(trf->tsc, "\n---------------------   transform\n");
+   log_str(trf->tsc, "      from: ");
+   log_item(trf->tsc, template);
+   log_str(trf->tsc, "\n");
+   log_str(trf->tsc, "      to:   ");
+   log_item(trf->tsc, *result);
+   log_str(trf->tsc, "\n");
+   log_str(trf->tsc, r > 1 ? "      CAPTURE\n" : "      STOPPED\n");
+   return r;
+}
+#define syntax_apply_template hook_syntax_apply_template
+#endif
+
+static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
+{
+   tr7_pair_t pair;
+   int d, j, idth;
+   tr7_t x;
+
+   /* captured item? variable? */
+   pair = tr7_assq_pair(template, trf->variables);
+   if (pair == NULL) {
+      /* literal ? */
+      pair = tr7_memq_pair(template, trf->literals); /* search in literals */
+      if (pair != NULL)
+         x = template; /* yes -> the literal */
+      else
+         x = syntax_get_symbol(trf, template);
+      *result = x; /* yes -> its value */
+      return 1;
+   }
+
+   /* the captured item */
+   x = pair->cdr;
+   idth = TR7_TO_INT(TR7_CAR(x));
+   x = TR7_CDR(x);
+   d = 0;
+   while (d < idth - 1) {
+      if (d >= depth)
+         return TR7_NIL;
+      j = trf->indexes[d++];
+      pair = tr7_assq_pair(TR7_FROM_INT(j), x);
+      if (pair == NULL)
+         return -1;
+      x = pair->cdr;
+   }
+   j = idth ? trf->indexes[d] : 0;
+   while (j && TR7_IS_PAIR(x)) {
+      x = TR7_CDR(x);
+      j--;
+   }
+   if (!TR7_IS_PAIR(x))
+      return 0;
+   *result = TR7_CAR(x);
+   return 2;
+}
+
+static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
+{
+   int rc, d, substatus, status, updepth;
+   tr7_t x, y, item, next, head, *tail;
+
+   /* special case of an ellipsis at start */
+   item = TR7_CAR(template);
+   next = TR7_CDR(template);
+   if (TR7EQ(item, trf->ellipsis)) {
+      if (!TR7_IS_PAIR(next))
+         return -1;
+      if (!TR7_IS_NIL(TR7_CDR(next)))
+         return -1;
+      *result = TR7_CAR(next);
+      return 0;
+   }
+   /* make a list */
+   head = TR7_NIL;
+   tail = &head;
+   status = 0;
+   for (;;) {
+      substatus = 0;
+      /* advance depth of ellipsis */
+      updepth = depth;
+      while (TR7_IS_PAIR(next) && TR7EQ(TR7_CAR(next), trf->ellipsis)) {
+         updepth++;
+         next = TR7_CDR(next);
+      }
+      /* init iteration */
+      for (d = depth ; d < updepth ; d++)
+         trf->indexes[d] = 0;
+      /* iterate for depth */
+      for (;;) {
+         /* get a template instance */
+         rc = syntax_apply_template(trf, item, updepth, &x);
+         if (rc < 0)
+            return rc;
+         if (rc > 0) {
+            /* record instance in the list */
+            y = tr7_cons(trf->tsc, x, TR7_NIL);
+            *tail = y;
+            tail = &TR7_CDR(y);
+            /* next */
+            substatus |= rc;
+            if (depth == updepth)
+               break;
+            trf->indexes[updepth - 1]++;
+         }
+         else {
+            /* got none, iterate over next depths */
+            d = updepth - 1;
+            while (d > depth && trf->indexes[d] == 0)
+               d--;
+            if (d <= depth)
+               break; /* next, continue */
+            trf->indexes[d] = 0;
+            trf->indexes[d - 1]++;
+         }
+      }
+      if (substatus == 0)
+         return 0;
+      status |= substatus;
+      if (TR7_IS_PAIR(next)) {
+         item = TR7_CAR(next);
+         next = TR7_CDR(next);
+      }
+      else {
+         if (!TR7_IS_NIL(next)) {
+            rc = syntax_apply_template(trf, next, depth, &x);
+            if (rc <= 0)
+               return rc;
+            status |= rc;
+            *tail = x;
+         }
+         *result = head;
+         return status;
+      }
+   }
+}
+
+static int syntax_apply_vector(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
+{
+   /* TODO TODO TODO */
    return 0;
+}
+
+
+
+
+static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr, tr7_t *result)
+{
+   int rc;
+   tr7_transform_t t;
+   tr7_t pattern, rules, scanned, template;
+   struct trfmr trf;
+   tr7_pair_t pair = NULL;
+
+   /* retrieve the rules */
+   trf.tsc = cpl->tsc;
+   trf.cpl = cpl;
+   while (cpl != NULL && (pair = tr7_assq_pair(transformer, cpl->vsyn)) == NULL)
+      cpl = cpl->upper;
+   trf.cpltrf = cpl;
+   trf.dvars = pair == NULL ? TR7_NIL : pair->cdr;
+   t = TR7_TO_TRANSFORM(transformer);
+   trf.trf = t;
+   trf.ellipsis = t->ellipsis;
+   trf.literals = t->literals;
+   rules = t->rules;
+   scanned = TR7_CDR(expr);
+   while (!TR7_IS_NIL(rules)) {
+      /* inspect the rule */
+      pattern = TR7_CAAR(rules);
+      /* skip heads */
+#define DEBUG_SYNTAX 0
+#if DEBUG_SYNTAX
+      log_str(trf.tsc, "\nmatching\n");
+      log_str(trf.tsc, "      syntax match expr:    ");
+      log_item(trf.tsc, expr);
+      log_str(trf.tsc, "\n");
+      log_str(trf.tsc, "      syntax match pattern: ");
+      log_item(trf.tsc, pattern);
+      log_str(trf.tsc, "\n");
+#endif
+      pattern = TR7_CDR(pattern);
+      /* init match */
+      trf.variables = TR7_NIL;
+      if (syntax_match_pattern(&trf, pattern, scanned, -1)) {
+#if DEBUG_SYNTAX
+         log_str(trf.tsc, "      MATCHES\n");
+#endif
+         syntax_match_pattern(&trf, pattern, scanned, 0);
+#if DEBUG_SYNTAX
+         log_str(trf.tsc, "\n      CAPTURES: ");
+         log_item(trf.tsc, trf.variables);
+         log_str(trf.tsc, "\n\n");
+#endif
+         template = TR7_CADAR(rules);
+#if DEBUG_SYNTAX
+         log_str(trf.tsc, "      transform from ");
+         log_item(trf.tsc, template);
+         log_str(trf.tsc, "\n");
+#endif
+         trf.instance = TR7_NIL;
+         rc = syntax_apply_template(&trf, template, 0, result);
+#if DEBUG_SYNTAX
+         log_str(trf.tsc, "      transform to ");
+         log_item(trf.tsc, *result);
+         log_str(trf.tsc, "\n\n");
+#endif
+         return rc;
+      }
+#if DEBUG_SYNTAX
+      log_str(trf.tsc, "      NO MATCH\n");
+#endif
+      /* no match try next */
+      rules = TR7_CDR(rules);
+   }
+   return TR7_NIL;
+}
+#undef DEBUG_SYNTAX
+
+
+
+
+
+
+
+
+
+static int declare_transformer_spec(cpl_t cpl, tr7_t trfspec, tr7_t keyword, tr7_t *result)
+{
+   tr7_t ellipsis;
+   tr7_t literals;
+   tr7_t iter;
+   tr7_t rules;
+   tr7_t pattern;
+   tr7_t x;
+
+   /* check it is syntax-rules */
+   if (!TR7_IS_PAIR(trfspec))
+      return -1;
+   x = TR7_CAR(trfspec);
+   if (!TR7EQ(x, SYMBOL(SYNRULES)))
+      return -1;
+
+   /* get ellipsis */
+   iter = TR7_CDR(trfspec);
+   if (!TR7_IS_PAIR(iter))
+      return -1;
+   x = TR7_CAR(iter);
+   if (!TR7_IS_SYMBOL(x))
+      ellipsis = SYMBOL(ELLIPSIS);
+   else {
+      ellipsis = x;
+      iter = TR7_CDR(iter);
+      if (!TR7_IS_PAIR(iter))
+         return -1;
+      x = TR7_CAR(iter);
+   }
+   
+   /* get and check literals */
+   literals = x;
+   while (TR7_IS_PAIR(x)) {
+      if (!TR7_IS_SYMBOL(TR7_CAR(x)))
+         return -1;
+      x = TR7_CDR(x);
+   }
+   if (!TR7_IS_NIL(x))
+      return -1;
+
+   /* check disjoint ellispsis and literals */
+   if (tr7_memq_pair(ellipsis, literals) != NULL)
+      return -1;
+
+   /* get the rules */
+   iter = TR7_CDR(iter);
+   rules = iter;
+
+   /* check the rules */
+   for (; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      x = TR7_CAR(iter);
+      if (!TR7_IS_PAIR(x))
+         return -1;
+      pattern = TR7_CAR(x);
+      if (!TR7_IS_PAIR(pattern))
+         return -1;
+      x = TR7_CDR(x);
+      if (!TR7_IS_PAIR(x))
+         return -1;
+      x = TR7_CDR(x);
+      if (!TR7_IS_NIL(x))
+         return -1;
+   }
+   if (!TR7_IS_NIL(iter))
+      return -1;
+
+   /* record the rule */
+   *result = x = mk_transform(cpl->tsc, keyword, ellipsis, literals, rules, cpl->tsc->envir);
+   return TR7_IS_NIL(x) ? -1 : 0;
+}
+
+static int declare_define_syntax(cpl_t cpl, tr7_t args)
+{
+   tr7_t trfspec;
+   tr7_t keyword;
+
+   /* get the keyword */
+   if (!TR7_IS_PAIR(args))
+      return -1;
+   keyword = TR7_CAR(args);
+   if (!TR7_IS_SYMBOL(keyword))
+      return -1;
+
+   /* check the transformer spec */
+   trfspec = TR7_CDR(args);
+   if (!TR7_IS_NIL(TR7_CDR(trfspec)))
+      return -1;
+
+   /* declare it */
+   if (cpl->inlet) {
+      tr7_t vardef = TR7_CONS2(cpl->tsc, keyword, TR7_VOID);
+      cpl->vars = TR7_CONS2(cpl->tsc, vardef, cpl->vars);
+   }
+   else {
+      tr7_pair_t loc = environment_location(cpl->tsc, cpl->tsc->envir, keyword);
+      if (loc == NULL)
+         return -1;
+      loc->cdr = TR7_VOID;
+   }
+   return 0;
+}
+
+static int compile_define_syntax_wvars(cpl_t cpl, tr7_t args, tr7_t wvars)
+{
+   int rc;
+   tr7_t trfspec;
+   tr7_t trf;
+   tr7_t keyword;
+   tr7_pair_t loc;
+
+   /* build the syntax transformer */
+   keyword = TR7_CAR(args);
+   trfspec = TR7_CADR(args);
+   rc = declare_transformer_spec(cpl, trfspec, keyword, &trf);
+   if (rc < 0)
+      return rc;
+
+   /* record it now */
+   if (cpl->inlet) {
+      tr7_t vsyn = TR7_CONS2(cpl->tsc, trf, cpl->vars);
+      cpl->vsyn = TR7_CONS2(cpl->tsc, vsyn, cpl->vsyn);
+      loc = tr7_assq_pair(keyword, wvars);
+   }
+   else
+      loc = environment_location(cpl->tsc, cpl->tsc->envir, keyword);
+   if (loc == NULL)
+      return -1;
+   loc->cdr = trf;
+   return 0;
+}
+
+static int compile_define_syntax(cpl_t cpl, tr7_t args)
+{
+   return compile_define_syntax_wvars(cpl, args, cpl->vars);
+}
+
+static int cpl_let_syntax(cpl_t upper, tr7_t args, int isrec)
+{
+   int rc;
+   tr7_t bindings, it, svars, nvars;
+   cpl_vars_t oldvars;
+   cpl_t lcpl;
+
+   /* get the bindings */
+   if (!TR7_IS_PAIR(args))
+      return -1;
+   bindings = TR7_CAR(args);
+   if (!TR7_IS_PAIR(bindings))
+      return -1;
+
+   /* enter locals */
+   lcpl = cpl_vars_save(upper, &oldvars);
+
+   /* declare syntaxes */
+   svars = lcpl->vars;
+   for (it = bindings ; !TR7_IS_NIL(it) ; it = TR7_CDR(it)) {
+      rc = declare_define_syntax(lcpl, TR7_CAR(it));
+      if (rc < 0)
+         return rc;
+   }
+
+   /* is recursive ? */
+   nvars = lcpl->vars;
+   if (!isrec)
+      lcpl->vars = svars;
+
+   /* compile syntaxes */
+   for (it = bindings ; !TR7_IS_NIL(it) ; it = TR7_CDR(it)) {
+      rc = compile_define_syntax_wvars(lcpl, TR7_CAR(it), nvars);
+      if (rc < 0)
+         return rc;
+   }
+   lcpl->vars = nvars;
+
+   /* compile body */
+   rc = compile_body(lcpl, TR7_CDR(args));
+   cpl_vars_restore(upper, &oldvars);
+   return rc;
 }
 
 static int cpl_op_letrec_syntax(cpl_t cpl, tr7_t args)
 {
-   return 0;
+   return cpl_let_syntax(cpl, args, 1);
+}
+
+static int cpl_op_let_syntax(cpl_t cpl, tr7_t args)
+{
+   return cpl_let_syntax(cpl, args, 0);
 }
 
 static int cpl_op_define_syntax(cpl_t cpl, tr7_t args)
 {
-   return 0;
+   int rc = declare_define_syntax(cpl, args);
+   return rc < 0 ? rc : compile_define_syntax(cpl, args);
 }
 
 static int cpl_op_macro(cpl_t cpl, tr7_t args)
 {
-   return 0;
+   return -1; /* unsupported for ever */
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 static int cpl_op_define_library(cpl_t cpl, tr7_t args)
 {
@@ -15924,7 +16780,7 @@ static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn, int predeclared)
       case OP(DEFVAL):
          return compile_define_values(cpl, args);
       case OP(DEFSYN):
-         break;
+         return compile_define_syntax(cpl, args);
       case OP(BEGIN):
          return compile_body_sequence(cpl, args);
       case OP(DEFREC):
@@ -15940,19 +16796,19 @@ static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn, int predeclared)
 static int declare_body_items(cpl_t cpl, tr7_t args)
 {
    int rc = 0;
-   tr7_t expr, symb, found;
+   tr7_t expr, symb, vvalue;
    while (TR7_IS_PAIR(args)) {
       expr = TR7_CAR(args);
       if (!TR7_IS_PAIR(expr))
          break;
       symb = TR7_CAR(expr);
-      if (!TR7_IS_SYMBOL(symb))
+      if (!cpl_is_symbol(cpl, symb))
          break;
-      compile_search(cpl, symb, &found);
-      if (!TR7_IS_SYNTAX(found))
+      compile_search_value(cpl, symb, &vvalue);
+      if (!TR7_IS_SYNTAX(vvalue))
          break;
       expr = TR7_CDR(expr);
-      switch(TR7_TO_SYNTAX(found)) {
+      switch(TR7_TO_SYNTAX(vvalue)) {
       case OP(DEFINE):
          rc = declare_define(cpl, expr);
          break;
@@ -15960,6 +16816,7 @@ static int declare_body_items(cpl_t cpl, tr7_t args)
          rc = declare_define_values(cpl, expr);
          break;
       case OP(DEFSYN):
+         rc = declare_define_syntax(cpl, expr);
          break;
       case OP(BEGIN):
          if (!TR7_IS_PAIR(expr))
@@ -16001,7 +16858,7 @@ static int compile_expression(cpl_t cpl, tr7_t args)
 static int compile_expr(cpl_t cpl, tr7_t args, int predeclared)
 {
    tr7_pair_t pair;
-   tr7_t head, found;
+   tr7_t head, vvalue, trf;
    int rc;
 
 #if 0
@@ -16011,34 +16868,38 @@ log_str(cpl->tsc, "\n");
 #endif
 
    /* is it a pair? */
-   if (TR7_IS_PAIR(args)) {
+   if (TR7_IS_PAIR(args) && tr7_memq_pair(args, cpl->sysy) == NULL) {
       /* yes, get the head of the pair */
       pair = TR7_TO_PAIR(args);
       head = pair->car;
 
-      if (TR7_IS_SYMBOL(head)) {
+      if (cpl_is_symbol(cpl, head)) {
          /* when symbol, look at it, is it syntax? */
-         rc = compile_search(cpl, head, &found);
-         if (TR7_IS_SYNTAX(found))
-            return compile_syntax(cpl, pair->cdr, found, predeclared);
-         if (TR7_IS_TRANSFORM(found))
-            {;}    /* syntax rule compile_transform(cpl, pair->cdr, found) */
+         rc = compile_search_value(cpl, head, &vvalue);
+         if (TR7_IS_SYNTAX(vvalue))
+            return compile_syntax(cpl, pair->cdr, vvalue, predeclared);
+         if (TR7_IS_TRANSFORM(vvalue)) {
+            rc = eval_syntax_rules_transform(cpl, vvalue, args, &trf);
+            if (rc < 0)
+               return rc;
+            return compile_expr(cpl, trf, predeclared);
+         }
          if (rc != 0)
-            found = TR7_VOID;
+            vvalue = TR7_VOID;
       }
       else if (TR7_IS_PAIR(head))
-         found = TR7_VOID;
+         vvalue = TR7_VOID;
       else {
          /* if not pair and not symbol, it can't be a procedure */
          return -1;
       }
 
       /* compile a call */
-      return cpl_call(cpl, args, found);
+      return cpl_call(cpl, args, vvalue);
    }
 
    /* is it a symbol? */
-   if (TR7_IS_SYMBOL(args))
+   if (cpl_is_symbol(cpl, args))
       return compile_get_var(cpl, args);
 
    /* the value for itself */
@@ -16452,6 +17313,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 #endif
 
 #if RESEARCH
+   _SYMBOL_("syntax-rules", SYNRULES)
    _SYMBOL_("__IF__", BOP_IF)
 #if WITH_DOT_CALL
    _SYMBOL_("__ARGZ__", BOP_ARGZ)

@@ -123,7 +123,7 @@ a
   ==> (__LET__ 2 5 __SETL__ 0 0 __GETL__ 0 0 __SETL__ 0 1 __GETL__ 0 1 __GETL__ 0 0)
 
 (let-values (((a b) (values 5 6))) b a)
-  ==> (__LET__ 2 6 __ARG1__ 5 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1 __GETL__ 0 1 __GETL__ 0 0)
+  ==> (__LET__ 2 6 __ARG1__ 5 __ARGN__ __PROCN__ #<values> __SETL__ 0 0 __GETL__ 0 1 __GETL__ 0 0)
 
 (let fact5 ((n 5)) (if (zero? n) 1 (* n (fact5 (- n 1)))))
   ==> (__LET__ 1 5 __ARG1__ __LAMBDA__ (1 1 __GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (1) 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARG1__ __GETL__ 1 0 __CALLN__ __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*>) __SETL__ 0 0 __CALLN__)
@@ -259,3 +259,12 @@ a
 
 (let () (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr)) (define-record-type (<sub-pare> <pare>) sub-kons sub-pare? (sub sub set-sub!)) <sub-pare>)
   ==> (__LET__ 11 #f __DEFREC__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETL__ 0 0 __SETL__ 0 1 __SETL__ 0 2 __SETL__ 0 3 __SETL__ 0 4 __SETL__ 0 5 __GETL__ 0 0 __DEFREC__ (<sub-pare> #t #t (#t . sub)) __MVAL__ 5 __SETL__ 0 6 __SETL__ 0 7 __SETL__ 0 8 __SETL__ 0 9 __SETL__ 0 10 __GETL__ 0 6)
+
+(let-syntax ((given-that (syntax-rules () ((given-that test stmt) (if test stmt)) ((given-that test stmt1 stmt2 ...) (if test (begin stmt1 stmt2 ...)))))) (let ((if #t)) (given-that if (set! if 'now)) if))
+  ==> (__LET__ 1 #t __SETL__ 0 0 __GETL__ 0 0 __IF__ (now __SETL__ 0 0 . #1=(__GETL__ 0 0)) . #1#)
+
+(let ((x 'outer)) (let-syntax ((m (syntax-rules () ((m) x)))) (let ((x 'inner)) (m))))
+  ==> (__LET__ 2 outer __SETL__ 0 0 inner __SETL__ 0 1 __GETL__ 0 0)
+
+(letrec-syntax ((my-or (syntax-rules () ((my-or) #f) ((my-or e) e) ((my-or e1 e2 ...) (let ((temp e1)) (if temp temp (my-or e2 ...))))))) (let ((x #f) (y 7) (temp 8) (let odd?) (if even?)) (my-or x (let temp) (if y) y)))
+  ==> (__LET__ 8 #f __SETL__ 0 0 7 __SETL__ 0 1 8 __SETL__ 0 2 __GETG__ odd? __SETL__ 0 3 __GETG__ even? __SETL__ 0 4 __GETL__ 0 0 __SETL__ 0 5 __GETL__ 0 5 __IF__ (__GETL__ 0 5) __GETL__ 0 2 __ARG1__ __GETL__ 0 3 __CALLN__ __SETL__ 0 6 __GETL__ 0 6 __IF__ (__GETL__ 0 6) __GETL__ 0 1 __ARG1__ __GETL__ 0 4 __CALLN__ __SETL__ 0 7 __GETL__ 0 7 __IF__ (__GETL__ 0 7) __GETL__ 0 1)
