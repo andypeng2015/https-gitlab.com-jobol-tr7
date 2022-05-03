@@ -14147,6 +14147,7 @@ struct cpl_s {
 */
 struct cpl_vars_s {
    tr7_t  vars;      /* saved vars */
+   int    inlet;     /* saved inlet */
 };
 /*
 * compilation callbacks take 2 arguments:
@@ -14184,6 +14185,8 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
 static cpl_t cpl_vars_save(cpl_t cpl, cpl_vars_t *savars)
 {
    savars->vars = cpl->vars;
+   savars->inlet = cpl->inlet;
+   cpl->inlet = 1;
    return cpl;
 }
 /*
@@ -14193,6 +14196,7 @@ static cpl_t cpl_vars_save(cpl_t cpl, cpl_vars_t *savars)
 static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 {
    cpl->vars = savars->vars;
+   cpl->inlet = savars->inlet;
 }
 /*
 */
@@ -14990,7 +14994,6 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
    bindings = TR7_CAR(args);
 
    /* create the vars */
-   upper->inlet = 1;
    lcpl = cpl_vars_save(upper, &oldvars);
    base = lcpl->count;
    vars = lcpl->vars;
@@ -15008,7 +15011,6 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
       lcpl->vars = vars;
    rc = cpl_set_bindings(lcpl, bindings, options & CPL_LET_STAR, base);
    cpl_vars_restore(upper, &oldvars);
-   upper->inlet = upper->upper != NULL;
    return rc < 0 ? rc : 0;
 }
 
