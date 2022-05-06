@@ -188,6 +188,12 @@ a
 ((a b) c d)
   ==> (__GETG__ d __ARG1__ __GETG__ c __ARGN__ __GETG__ b __ARG1__ __GETG__ a __CALLN__ __CALLN__)
 
+(a b . c)
+  ==> (__GETG__ c __ARGZ__ __GETG__ b __ARGN__ __GETG__ a __CALLN__)
+
+(a b c . d)
+  ==> (__GETG__ d __ARGZ__ __GETG__ c __ARGN__ __GETG__ b __ARGN__ __GETG__ a __CALLN__)
+
 (do () (#f))
   ==> #1=(#f __IF__ () . #1#)
 

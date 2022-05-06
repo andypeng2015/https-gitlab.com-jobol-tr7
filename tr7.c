@@ -140,6 +140,7 @@
 *  USE_NO_FEATURES            : 0 : Removes all features (as setting each to 0)
 *  USE_TRACING                : 1 : Allows to trace execution (for debugging)
 *  WITH_SHARP_HOOK            : 1 : Calls *sharp-hook* for processing unknown sharp expressions
+*  WITH_DOT_CALL              : 1 : Allows calls with dot expression
 *  AUTO_SHARP_TO_SYMBOL       : 1 : Translate unknown sharp expression to symbol
 *  NO_WCHAR                   : 0 : Dont use wchar.h
 */
@@ -166,6 +167,9 @@
 #endif
 #ifndef WITH_SHARP_HOOK
 #define WITH_SHARP_HOOK 1
+#endif
+#ifndef WITH_DOT_CALL
+#define WITH_DOT_CALL 1
 #endif
 #ifndef AUTO_SHARP_TO_SYMBOL
 #define AUTO_SHARP_TO_SYMBOL 1
@@ -15848,7 +15852,7 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    }
 
    /* compile the args */
-   while (rc >= 0 && !TR7_IS_NIL(args)) {
+   while (rc >= 0 && TR7_IS_PAIR(args)) {
       cdr = TR7_CDR(args);
       bop = TR7_IS_NIL(cdr) ? BOP(ARG1) : BOP(ARGN);
       rc = cpl_emit1(cpl, bop);
@@ -15856,6 +15860,16 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
          rc = compile_expression(cpl, TR7_CAR(args));
       args = cdr;
    }
+   if (rc >= 0 && !TR7_IS_NIL(args)) {
+#if WITH_DOT_CALL
+      rc = cpl_emit1(cpl, BOP(ARGZ));
+      if (rc >= 0)
+         rc = compile_expression(cpl, args);
+#else
+      rc = -1;
+#endif
+   }
+
    return rc;
 }
 
@@ -16409,6 +16423,9 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 
 #if RESEARCH
    _SYMBOL_("__IF__", BOP_IF)
+#if WITH_DOT_CALL
+   _SYMBOL_("__ARGZ__", BOP_ARGZ)
+#endif
    _SYMBOL_("__ARG1__", BOP_ARG1)
    _SYMBOL_("__ARGN__", BOP_ARGN)
    _SYMBOL_("__CALL0__", BOP_CALL0)
