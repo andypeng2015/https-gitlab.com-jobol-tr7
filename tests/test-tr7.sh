@@ -14,6 +14,7 @@ for t in test-*.scm; do
     echo skip $t
   else
     echo test $t
+    echo "***" tr7i $t
     refe=${t%.scm}.reference
     resu=${t%.scm}.result
     tr7i $t >& $resu

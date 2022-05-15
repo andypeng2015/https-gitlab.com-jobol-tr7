@@ -3839,10 +3839,8 @@ static tr7_t oblist_all_symbols(tr7_engine_t tsc)
 * ========== Environment implementation  ==========
 *
 * In this implementation, each frame of the environment may be
-* a hash table: a vector of alists hashed by variable name.
+* a hash table: a vector of alists hashed by symbol pointer
 * In practice, we use a vector only for the initial frame;
-* subsequent frames are too small and transient for the lookup
-* speed to out-weigh the cost of making a new vector.
 */
 
 tr7_t mk_environment(tr7_engine_t tsc, tr7_t lower, int len)
@@ -3867,20 +3865,17 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
    tr7_t y;
    int count, location;
    tr7_environment_t e;
-   tr7_vector_t vec;
+   tr7_pair_t pair;
 
    for ( ; !TR7_IS_NIL(env) ; env = e->lower) {
       e = TR7_TO_ENVIRONMENT(env);
       count = (int)TR7_HEAD_VALUE(e->head);
       location = count == 1 ? 0 : hashptr(symbol) % count;
       y = e->items[location];
-      while (!TR7_IS_NIL(y)) {
-         vec = TR7_TO_VECTOR(y);
-         if (TR7EQ(vec->items[1], symbol)) {
-            *value = vec->items[2];
-            return 1;
-         }
-         y = vec->items[0];
+      pair = tr7_unsafe_assq_pair(symbol, y);
+      if (pair != NULL) {
+         *value = pair->cdr;
+         return 1;
       }
    }
    return 0;
@@ -3891,7 +3886,7 @@ static int environment_set(tr7_engine_t tsc, tr7_t symbol, tr7_t value, tr7_t en
    tr7_t h, y;
    int count, location;
    tr7_environment_t e;
-   tr7_vector_t vec;
+   tr7_pair_t pair;
 
    for ( ; !TR7_IS_NIL(env) ; env = e->lower) {
       e = TR7_TO_ENVIRONMENT(env);
@@ -3899,27 +3894,24 @@ static int environment_set(tr7_engine_t tsc, tr7_t symbol, tr7_t value, tr7_t en
       location = count == 1 ? 0 : hashptr(symbol) % count;
       /* TODO use assq_pair */
       y = h = e->items[location];
-      while (!TR7_IS_NIL(y)) {
-         vec = TR7_TO_VECTOR(y);
-         if (TR7EQ(vec->items[1], symbol)) {
-            vec->items[2] = value;
-            return 1;
-         }
-         y = vec->items[0];
+      pair = tr7_unsafe_assq_pair(symbol, y);
+      if (pair != NULL) {
+         pair->cdr = value;
+         return 1;
       }
       if (create) {
-         vec = get_cells(tsc, 4, 0);
-         if (vec == NULL)
-            break;
-         vec->head = TR7_MAKE_HEAD(3, TR7_HEAD_KIND_VECTOR);
-         vec->items[0] = h;
-         vec->items[1] = symbol;
-         vec->items[2] = value;
-         e->items[location] = TR7_FROM_VECTOR(vec);
+         y = TR7_CONS2(tsc, symbol, value);
+         h = TR7_CONS2(tsc, y, h);
+         e->items[location] = h;
          return 1;
       }
    }
    return 0;
+}
+
+static void new_slot_in_env(tr7_engine_t tsc, tr7_t variable, tr7_t value)
+{
+   environment_set(tsc, variable, value, tsc->envir, 1);
 }
 
 /**
@@ -3929,10 +3921,9 @@ static int environment_set(tr7_engine_t tsc, tr7_t symbol, tr7_t value, tr7_t en
 */
 static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *closure)
 {
-   tr7_t y;
+   tr7_t y, x;
    int count, idx, sts;
    tr7_environment_t e;
-   tr7_vector_t vec;
 
    for (sts = 0 ; sts == 0 && !TR7_IS_NIL(env) ; env = e->lower) {
       e = TR7_TO_ENVIRONMENT(env);
@@ -3940,18 +3931,13 @@ static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *
       for (idx = 0 ; !sts && idx < count ; idx++) {
          y = e->items[idx];
          while (sts == 0 && !TR7_IS_NIL(y)) {
-            vec = TR7_TO_VECTOR(y);
-            sts = fun(closure, vec->items[1], vec->items[2]);
-            y = vec->items[0];
+            x = TR7_CAR(y);
+            sts = fun(closure, TR7_CAR(x), TR7_CDR(x));
+            y = TR7_CDR(y);
          }
       }
    }
    return sts;
-}
-
-static void new_slot_in_env(tr7_engine_t tsc, tr7_t variable, tr7_t value)
-{
-   environment_set(tsc, variable, value, tsc->envir, 1);
 }
 /*
 **************************************************************************
