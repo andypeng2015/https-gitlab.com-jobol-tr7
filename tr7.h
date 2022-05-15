@@ -1259,6 +1259,9 @@ TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
 TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
 TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
 
+TR7_EXPORT tr7_pair_t tr7_unsafe_assq_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_unsafe_memq_pair(tr7_t x, tr7_t list);
+
 TR7_EXPORT tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
 TR7_EXPORT tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
 TR7_EXPORT tr7_pair_t tr7_assv_pair(tr7_t x, tr7_t list);

@@ -1899,6 +1899,35 @@ int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr)
    return i;
 }
 /*
+* Like scheme's assq but returns a pair pointer or NULL
+* unsafe because doesn't check loops but then faster
+*/
+tr7_pair_t tr7_unsafe_assq_pair(tr7_t x, tr7_t list)
+{
+   tr7_pair_t plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      tr7_pair_t pitem = TR7_AS_PAIR(plist->car);
+      if (pitem != NULL && TR7EQ(x, pitem->car))
+         return pitem;
+      plist = TR7_AS_PAIR(plist->cdr);
+   }
+   return plist;
+}
+/*
+* Like scheme's memq but returns a pair pointer or NULL
+* unsafe because doesn't check loops but then faster
+*/
+tr7_pair_t tr7_unsafe_memq_pair(tr7_t x, tr7_t list)
+{
+   tr7_pair_t plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      if (TR7EQ(x, plist->car))
+         return plist;
+      plist = TR7_AS_PAIR(plist->cdr);
+   }
+   return plist;
+}
+/*
 * Like scheme's assoc but returns a pair pointer or NULL
 */
 tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t))
