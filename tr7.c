@@ -3860,53 +3860,68 @@ static void new_environment(tr7_engine_t tsc, tr7_t lower)
 
 #define hashptr(p)  ((int)((((uintptr_t)(p))>>4) & 0x7ffffff))
 
-static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+static tr7_pair_t environment_location(tr7_engine_t tsc, tr7_t env, tr7_t symbol)
 {
-   tr7_t y;
-   int count, location;
+   tr7_t h, y;
+   int count, index;
    tr7_environment_t e;
    tr7_pair_t pair;
 
    for ( ; !TR7_IS_NIL(env) ; env = e->lower) {
       e = TR7_TO_ENVIRONMENT(env);
       count = (int)TR7_HEAD_VALUE(e->head);
-      location = count == 1 ? 0 : hashptr(symbol) % count;
-      y = e->items[location];
+      index = count == 1 ? 0 : hashptr(symbol) % count;
+      y = h = e->items[index];
       pair = tr7_unsafe_assq_pair(symbol, y);
-      if (pair != NULL) {
-         *value = pair->cdr;
-         return 1;
+      if (pair != NULL)
+         return pair;
+      if (tsc != NULL) {
+         pair = (tr7_pair_t)get_cells(tsc, 4, 0);
+         pair[0].car = symbol;
+         pair[0].cdr = TR7_VOID;
+         pair[1].car = TR7_FROM_PAIR(pair);
+         pair[1].cdr = h;
+         y = e->items[index] = TR7_FROM_PAIR(&pair[1]);
+         push_recent_alloc(tsc, y);
+         return pair;
       }
    }
-   return 0;
+   return NULL;
+}
+
+static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
+{
+   tr7_pair_t loc = environment_location(NULL, env, symbol);
+   if (loc == NULL)
+      return 0;
+   *value = loc->cdr;
+   return 1;
 }
 
 static int environment_set(tr7_engine_t tsc, tr7_t symbol, tr7_t value, tr7_t env, int create)
 {
-   tr7_t h, y;
-   int count, location;
-   tr7_environment_t e;
-   tr7_pair_t pair;
-
-   for ( ; !TR7_IS_NIL(env) ; env = e->lower) {
-      e = TR7_TO_ENVIRONMENT(env);
-      count = (int)TR7_HEAD_VALUE(e->head);
-      location = count == 1 ? 0 : hashptr(symbol) % count;
-      /* TODO use assq_pair */
-      y = h = e->items[location];
-      pair = tr7_unsafe_assq_pair(symbol, y);
-      if (pair != NULL) {
-         pair->cdr = value;
-         return 1;
-      }
-      if (create) {
-         y = TR7_CONS2(tsc, symbol, value);
-         h = TR7_CONS2(tsc, y, h);
-         e->items[location] = h;
-         return 1;
-      }
-   }
-   return 0;
+   tr7_pair_t loc = environment_location(create ? tsc : NULL, env, symbol);
+   if (loc == NULL)
+      return 0;
+   loc->cdr = value;
+   return 1;
 }
 
 static void new_slot_in_env(tr7_engine_t tsc, tr7_t variable, tr7_t value)
