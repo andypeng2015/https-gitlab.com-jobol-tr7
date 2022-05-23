@@ -15113,7 +15113,7 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
    /* assign the vars with expressions */
    if ((options & (CPL_LET_REC | CPL_LET_STAR)) == 0)
       lcpl->vars = vars;
-   rc = cpl_set_bindings(lcpl, bindings, options & CPL_LET_STAR, base);
+   rc = cpl_set_bindings(lcpl, bindings, options, base);
    cpl_vars_restore(upper, &oldvars);
    return rc < 0 ? rc : 0;
 }

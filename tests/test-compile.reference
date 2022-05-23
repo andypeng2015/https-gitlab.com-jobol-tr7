@@ -123,7 +123,7 @@ a
   ==> (__LET__ 2 5 __SETL__ 0 0 __GETL__ 0 0 __SETL__ 0 1 __GETL__ 0 1 __GETL__ 0 0)
 
 (let-values (((a b) (values 5 6))) b a)
-  ==> (__LET__ 2 6 __ARG1__ 5 __ARGN__ __PROCN__ #<values> __SETL__ 0 0 __GETL__ 0 1 __GETL__ 0 0)
+  ==> (__LET__ 2 6 __ARG1__ 5 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1 __GETL__ 0 1 __GETL__ 0 0)
 
 (let fact5 ((n 5)) (if (zero? n) 1 (* n (fact5 (- n 1)))))
   ==> (__LET__ 1 5 __ARG1__ __LAMBDA__ (1 1 __GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (1) 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARG1__ __GETL__ 1 0 __CALLN__ __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*>) __SETL__ 0 0 __CALLN__)
