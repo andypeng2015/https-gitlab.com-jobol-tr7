@@ -506,7 +506,6 @@ struct tr7_engine {
    tr7_t global_env;         /* tr7_t to global environment */
    tr7_t c_nest;             /* stack for nested calls from C */
    tr7_t held;               /* list of held values */
-   tr7_t features;           /* available features */
    tr7_t libraries;          /* available libraries */
 
    /* parameter implementation of standard ports */
@@ -1533,7 +1532,6 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->dump);
    mark(tsc, tsc->value);
    mark(tsc, tsc->params);
-   mark(tsc, tsc->features);
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
    mark(tsc, tsc->datums);
@@ -7446,6 +7444,56 @@ static tr7_t eval_transform(tr7_engine_t tsc, tr7_t transform, tr7_t expr)
 }
 #undef DEBUG_SYNTAX
 
+/*
+**************************************************************************
+* SECTION FEATURING
+* -----------------
+*
+* The feature list
+*/
+static const char *feature_list[] = {
+   "r7rs",
+#if RESEARCH
+   "research",
+#endif
+#if USE_MATH
+   "tr7-use-math",
+#endif
+#if USE_SRFI_136
+   "tr7-srfi-136",
+#endif
+#if USE_RATIOS
+   "ratios",
+#endif
+   "tr7"
+};
+/*
+* get feature's list
+*/
+static tr7_t get_features_list(tr7_engine_t tsc)
+{
+   tr7_t sym, res = TR7_NIL;
+   unsigned n = sizeof feature_list / sizeof *feature_list;
+   while (n) {
+      sym = tr7_get_symbol(tsc, feature_list[--n], 0);
+      res = tr7_cons(tsc, sym, res);
+   }
+   return res;
+}
+/*
+* check a feature
+*/
+static int has_feature(tr7_t sym)
+{
+   int res = 0;
+   if (TR7_IS_SYMBOL(sym)) {
+      const char *str = tr7_symbol_string(sym);
+      unsigned n = sizeof feature_list / sizeof *feature_list;
+      while (n > 0 && !res)
+         res = !strcmp(str, feature_list[--n]);
+   }
+   return res;
+}
 /* ========== Management of libraries ======================== */
 
 /* test if libname is valid */
@@ -13138,7 +13186,7 @@ static eval_status_t op_import(tr7_engine_t tsc)
 /* implement 'features' */
 static eval_status_t op_features(tr7_engine_t tsc)
 {
-   return s_return_single(tsc, tsc->features);
+   return s_return_single(tsc, get_features_list(tsc));
 }
 
 static int invalid_cond_expand_cond(tr7_engine_t tsc, tr7_t cond)
@@ -13161,7 +13209,7 @@ static int eval_cond_expand_cond(tr7_engine_t tsc, tr7_t cond)
 
    /* if symbol, check in features list */
    if (TR7_IS_SYMBOL(cond))
-      return s_return_boolean(tsc, tr7_memq_pair(cond, tsc->features) != NULL);
+      return s_return_boolean(tsc, has_feature(cond));
 
    /* otherwise, should be a list */
    if (!TR7_IS_PAIR(cond))
@@ -15333,7 +15381,7 @@ static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
          return -1;
       if (TR7EQ(req, SYMBOL(ELSE)))
          return 1;
-      return tr7_memq_pair(req, cpl->tsc->features) != NULL;
+      return has_feature(req);
    }
    head = TR7_CAR(req);
    rest = TR7_CDR(req);
@@ -16669,11 +16717,13 @@ static int cpl_op_macro(cpl_t cpl, tr7_t args)
 
 static int cpl_op_define_library(cpl_t cpl, tr7_t args)
 {
+   /* TODO TODO TODO */
    return 0;
 }
 
 static int cpl_op_import(cpl_t cpl, tr7_t args)
 {
+   /* TODO TODO TODO */
    return 0;
 }
 
@@ -16919,41 +16969,6 @@ static eval_status_t op_compile(tr7_engine_t tsc)
    return s_return_single(cpl.tsc, cpl.cont);
 }
 #endif
-/*
-**************************************************************************
-* SECTION FEATURING
-* -----------------
-*
-* The feature list
-*/
-static const char *feature_list[] = {
-   "r7rs",
-#if RESEARCH
-   "research",
-#endif
-#if USE_MATH
-   "tr7-use-math",
-#endif
-#if USE_SRFI_136
-   "tr7-srfi-136",
-#endif
-#if USE_RATIOS
-   "ratios",
-#endif
-   "tr7"
-};
-/*
-* init the list of features
-*/
-static void init_features(tr7_engine_t tsc)
-{
-   unsigned n = sizeof feature_list / sizeof *feature_list;
-   tsc->features = TR7_NIL;
-   while (n) {
-      tr7_t sf = tr7_get_symbol(tsc, feature_list[--n], 0);
-      tsc->features = tr7_cons(tsc, sf, tsc->features);
-   }
-}
 /* ========== Initialization of internals ========== */
 
 /* initialization of TR7 */
@@ -16977,7 +16992,6 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 #if STRESS_GC_RESILIENCE
    tsc->gc_resilience = 0;
 #endif
-   tsc->features = TR7_NIL;
    tsc->stdports[IDX_STDIN] = TR7_NIL;
    tsc->stdports[IDX_STDOUT] = TR7_NIL;
    tsc->stdports[IDX_STDERR] = TR7_NIL;
@@ -17032,7 +17046,6 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->global_env = mk_environment(tsc, TR7_NIL, SYMBOL_DICTIONARY_SIZE);
    tsc->envir = tsc->global_env;
    oblist_add_predefined_symbols(tsc);
-   init_features(tsc);
    init_stdports(tsc);
    init_opers(tsc);
    tsc->error_desc = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, 2);
