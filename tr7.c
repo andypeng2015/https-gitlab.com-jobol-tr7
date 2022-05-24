@@ -14314,6 +14314,24 @@ static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 }
 /*
 */
+static int cpl_syntax_error(cpl_t cpl, const char *text, tr7_t args)
+{
+   return -1;
+}
+/*
+*/
+static int cpl_validity_error(cpl_t cpl, const char *text, tr7_t args)
+{
+   return -1;
+}
+/*
+*/
+static int cpl_oom(cpl_t cpl)
+{
+   return -1;
+}
+/*
+*/
 static int cpl_emit(cpl_t cpl, tr7_t cont)
 {
    cpl->cont = cont;
