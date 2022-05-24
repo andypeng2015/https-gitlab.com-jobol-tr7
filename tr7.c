@@ -3872,23 +3872,6 @@ static void new_environment(tr7_engine_t tsc, tr7_t lower)
 
 #define hashptr(p)  ((int)((((uintptr_t)(p))>>4) & 0x7ffffff))
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 static tr7_pair_t environment_location(tr7_engine_t tsc, tr7_t env, tr7_t symbol)
 {
    tr7_t h, y;
@@ -15401,75 +15384,6 @@ static int cpl_op_case_lambda(cpl_t cpl, tr7_t args)
    return cpl_emit2(cpl, BOP(CASE_LAMBDA), cases);
 }
 
-static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
-{
-   int rc;
-   tr7_t head, rest;
-
-   if (TR7_IS_NIL(req))
-      return 0;
-   if (!TR7_IS_PAIR(req)) {
-      if (!TR7_IS_SYMBOL(req))
-         return -1;
-      if (TR7EQ(req, SYMBOL(ELSE)))
-         return 1;
-      return has_feature(req);
-   }
-   head = TR7_CAR(req);
-   rest = TR7_CDR(req);
-   if (TR7EQ(head, SYMBOL(NOT))) {
-      if (!TR7_IS_PAIR(rest))
-         return -1;
-      rc = cpl_eval_cond_expand(cpl, TR7_CAR(rest));
-      return rc < 0 ? rc : !rc;
-   }
-   if (TR7EQ(head, SYMBOL(OR))) {
-      while(TR7_IS_PAIR(rest)) {
-         rc = cpl_eval_cond_expand(cpl, TR7_CAR(rest));
-         if (rc != 0)
-            return rc;
-         rest = TR7_CDR(rest);
-      }
-      return 0;
-   }
-   if (TR7EQ(head, SYMBOL(AND))) {
-      while(TR7_IS_PAIR(rest)) {
-         rc = cpl_eval_cond_expand(cpl, TR7_CAR(rest));
-         if (rc <= 0)
-            return rc;
-         rest = TR7_CDR(rest);
-      }
-      return 1;
-   }
-   if (TR7EQ(head, SYMBOL(LIBRARY))) {
-      if (!TR7_IS_PAIR(rest))
-         return -1;
-      return 0; /* TODO: implement the test for libraries */
-   }
-   return -1;
-}
-
-static int cpl_op_cond_expand(cpl_t cpl, tr7_t args)
-{
-   int rc;
-   tr7_t clause, req, exprs;
-   for (; !TR7_IS_NIL(args) ; args = TR7_CDR(args)) {
-      if (!TR7_IS_PAIR(args))
-         return -1;
-      clause = TR7_CAR(args);
-      if (!TR7_IS_PAIR(clause))
-         return -1;
-      req = TR7_CAR(clause);
-      exprs = TR7_CDR(clause);
-      rc = cpl_eval_cond_expand(cpl, req);
-      if (rc < 0)
-         return rc;
-      if (rc > 0)
-         return compile_optional_sequence(cpl, exprs);
-   }
-   return 0;
-}
-
 static int cpl_op_do(cpl_t upper, tr7_t args)
 {
    int rc;
@@ -15663,6 +15577,32 @@ static int cpl_op_guard(cpl_t upper, tr7_t args)
       return rc;
 
    return cpl_emit2(upper, BOP(GUARD), guard);
+}
+
+static int compile_delay(cpl_t cpl, tr7_t args, tr7_t bop)
+{
+   int rc;
+   tr7_t cont;
+
+   if (!TR7_IS_PAIR(args))
+      return -1;
+
+   cont = cpl->cont;
+   cpl->cont = TR7_NIL;
+   rc = compile_expression(cpl, TR7_CAR(args));
+   if (rc >= 0)
+      rc = cpl_emit2(cpl, bop, cpl_swap_cont(cpl, cont));
+   return rc;
+}
+
+static int cpl_op_delay(cpl_t cpl, tr7_t args)
+{
+   return compile_delay(cpl, args, BOP(DELAY));
+}
+
+static int cpl_op_delay_force(cpl_t cpl, tr7_t args)
+{
+   return compile_delay(cpl, args, BOP(DELAYFORCE));
 }
 
 static int declare_define_record_type(cpl_t cpl, tr7_t args)
@@ -15943,70 +15883,6 @@ static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
    return rc < 0 ? rc : compile_define_record_type(cpl, args);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 #define TRANSFORM_DEPTH_MAX   8
 
 /*
@@ -16241,12 +16117,6 @@ static int syntax_match_vector(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
 {
    return 0; /* TODO TODO TODO */
 }
-
-
-
-
-
-
 
 static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7_t *result);
 static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t *result);
@@ -16492,14 +16362,6 @@ static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr,
 }
 #undef DEBUG_SYNTAX
 
-
-
-
-
-
-
-
-
 static int declare_transformer_spec(cpl_t cpl, tr7_t trfspec, tr7_t keyword, tr7_t *result)
 {
    tr7_t ellipsis;
@@ -16702,55 +16564,74 @@ static int cpl_op_macro(cpl_t cpl, tr7_t args)
    return -1; /* unsupported for ever */
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-static int cpl_op_define_library(cpl_t cpl, tr7_t args)
+static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
 {
-   /* TODO TODO TODO */
-   return 0;
+   int rc, rcs;
+   tr7_t head, rest;
+
+   if (TR7_IS_NIL(req))
+      return 0;
+   if (!TR7_IS_PAIR(req)) {
+      if (!TR7_IS_SYMBOL(req))
+         return -1;
+      if (TR7EQ(req, SYMBOL(ELSE)))
+         return 1;
+      return has_feature(req);
+   }
+
+   head = TR7_CAR(req);
+   rest = TR7_CDR(req);
+   if (TR7EQ(head, SYMBOL(NOT))) {
+      if (!TR7_IS_PAIR(rest))
+         return -1;
+      rc = cpl_eval_cond_expand(cpl, TR7_CAR(rest));
+      return rc < 0 ? rc : !rc;
+   }
+   if (TR7EQ(head, SYMBOL(LIBRARY))) {
+      if (!TR7_IS_PAIR(rest))
+         return -1;
+      return 0; /* TODO: implement the test for libraries */
+   }
+
+   if (TR7EQ(head, SYMBOL(OR)))
+      rc = 0;
+   else if (TR7EQ(head, SYMBOL(AND)))
+      rc = 1;
+   else
+      return -1;
+   while(TR7_IS_PAIR(rest)) {
+      rcs = cpl_eval_cond_expand(cpl, TR7_CAR(rest));
+      if (rcs != rc)
+         return rcs;
+      rest = TR7_CDR(rest);
+   }
+   return rc;
+}
+
+static int cpl_get_cond_expand(cpl_t cpl, tr7_t args, tr7_t *found)
+{
+   int rc = 0;
+   while (rc == 0 && TR7_IS_PAIR(args)) {
+      tr7_t clause = TR7_CAR(args);
+      if (!TR7_IS_PAIR(clause))
+         return -1;
+      rc = cpl_eval_cond_expand(cpl, TR7_CAR(clause));
+      if (rc > 0) {
+         *found = TR7_CDR(clause);
+         return 1;
+      }
+      args = TR7_CDR(args);
+   }
+   return -!TR7_IS_NIL(args);
+}
+
+static int cpl_op_cond_expand(cpl_t cpl, tr7_t args)
+{
+   tr7_t exprs;
+   int rc = cpl_get_cond_expand(cpl, args, &exprs);
+   if (rc <= 0)
+      return rc;
+   return compile_optional_sequence(cpl, exprs);
 }
 
 static int cpl_op_import(cpl_t cpl, tr7_t args)
@@ -16759,30 +16640,12 @@ static int cpl_op_import(cpl_t cpl, tr7_t args)
    return 0;
 }
 
-static int compile_delay(cpl_t cpl, tr7_t args, tr7_t bop)
+static int cpl_op_define_library(cpl_t cpl, tr7_t args)
 {
-   int rc;
-   tr7_t cont;
+   /* TODO TODO TODO */
+   return 0;
 
-   if (!TR7_IS_PAIR(args))
-      return -1;
 
-   cont = cpl->cont;
-   cpl->cont = TR7_NIL;
-   rc = compile_expression(cpl, TR7_CAR(args));
-   if (rc >= 0)
-      rc = cpl_emit2(cpl, bop, cpl_swap_cont(cpl, cont));
-   return rc;
-}
-
-static int cpl_op_delay(cpl_t cpl, tr7_t args)
-{
-   return compile_delay(cpl, args, BOP(DELAY));
-}
-
-static int cpl_op_delay_force(cpl_t cpl, tr7_t args)
-{
-   return compile_delay(cpl, args, BOP(DELAYFORCE));
 }
 
 /*
