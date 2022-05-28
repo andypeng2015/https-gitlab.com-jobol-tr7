@@ -13121,7 +13121,7 @@ struct import_add_s {
 };
 static int import_add_cb(void *closure, tr7_t sym, tr7_t val)
 {
-   struct import_rename_s *s = (struct import_rename_s*)closure;
+   struct import_add_s *s = (struct import_add_s*)closure;
    environment_set(s->tsc, sym, val, s->envir, 1);
    return 0;
 }
