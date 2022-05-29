@@ -379,7 +379,8 @@ typedef enum eval_status {
    Cycle_Goto,
    Cycle_Return,
    Cycle_Error,
-   Cycle_Exit
+   Cycle_Exit,
+   Cycle_OOM
 } eval_status_t;
 /*
 * Definition of ports
@@ -14147,37 +14148,53 @@ static int check_args_nv(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_
 /*****************************************************************************/
 
 /* kernel of this interpreter */
+static eval_status_t Eval_Op(tr7_engine_t tsc, opidx_t op)
+{
+   eval_status_t r;
+   const opdesc_t *pcd = opdesc_of_index(op);
+
+#if USE_TRACING
+   if (tsc->tracing) {
+      char msg[STRBUFFSIZE];
+      snprintf(msg, STRBUFFSIZE, "\n[OP %u%s%s]", (unsigned)op, pcd->hassymbol ? " " : "", pcd->hassymbol ? get_opname(op, "ILLEGAL!") : "");
+      log_str(tsc, msg);
+   }
+#endif
+   /* check arguments */
+   if (pcd->check
+   && 0 > check_args_nv(tsc, tsc->args, pcd->min_arity, pcd->max_arity, pcd->arg_tests_encoding))
+      r = do_raise(tsc, tsc->value, 0);
+   else
+      r = pcd->func(tsc);
+   if (tsc->no_memory) {
+      fprintf(stderr, "No memory!\n");
+      return Cycle_OOM;
+   }
+   ok_to_freely_gc(tsc);
+#if USE_TRACING
+   if (r == Cycle_Return && tsc->tracing) {
+      log_str(tsc, "\nReturns: ");
+      log_item(tsc, tsc->value);
+   }
+#endif
+   return r;
+}
+
+/* kernel of this interpreter */
 static void Eval_Cycle(tr7_engine_t tsc, opidx_t op)
 {
-   int r;
-
    tsc->curop = op;
    for (;;) {
-      const opdesc_t *pcd = opdesc_of_index(tsc->curop);
-#if USE_TRACING
-      if (tsc->tracing) {
-         char msg[STRBUFFSIZE];
-         snprintf(msg, STRBUFFSIZE, "\n[OP %u%s%s]", (unsigned)tsc->curop, pcd->hassymbol ? " " : "", pcd->hassymbol ? get_opname(tsc->curop, "ILLEGAL!") : "");
-         log_str(tsc, msg);
-      }
-#endif
-      /* check arguments */
-      if (pcd->check
-      && 0 > check_args_nv(tsc, tsc->args, pcd->min_arity, pcd->max_arity, pcd->arg_tests_encoding))
-         r = do_raise(tsc, tsc->value, 0);
-      else
-         r = pcd->func(tsc);
-      if (tsc->no_memory) {
-         fprintf(stderr, "No memory!\n");
+      eval_status_t r = Eval_Op(tsc, tsc->curop);
+      switch(r) {
+      case Cycle_Exit:
+      case Cycle_OOM:
+         return;
+      default:
          break;
       }
-      ok_to_freely_gc(tsc);
-      if (r == Cycle_Exit)
-         break;
-#if USE_TRACING
-      if (r == Cycle_Return && tsc->tracing) {
-         log_str(tsc, "\nReturns: ");
-         log_item(tsc, tsc->value);
+   }
+}
       }
 #endif
    }
