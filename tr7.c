@@ -3989,11 +3989,11 @@ static const char *get_opname(tr7_uint_t index, const char *defname)
    return ifo->hassymbol ? (const char*)predefined_symbols[ifo->symbolidx].content : defname;
 }
 
-static void add_builtin_op(tr7_engine_t tsc, symidx_t symbolidx, opidx_t opnum, int issyntax)
+static void add_builtin_op(tr7_engine_t tsc, tr7_t envir, symidx_t symbolidx, opidx_t opnum, int issyntax)
 {
    tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
    tr7_t sb = SYMBOL_AT(symbolidx);
-   new_slot_in_env(tsc, sb, op);
+   environment_set(tsc, sb, op, envir, 1);
 }
 /*
 * search the builtin library of name
@@ -4010,7 +4010,7 @@ static const libdef_t *search_builtin_lib(const char *name)
 /*
 * record operators of a builtin library
 */
-static void add_builtin_lib(tr7_engine_t tsc, const libdef_t *slib)
+static void add_builtin_lib(tr7_engine_t tsc, tr7_t envir, const libdef_t *slib)
 {
    const opdesc_t *cur = slib->head;
    const opdesc_t *end = &cur[slib->count];
@@ -4018,13 +4018,13 @@ static void add_builtin_lib(tr7_engine_t tsc, const libdef_t *slib)
 
    for ( ; cur != end ; opidx++, cur++)
       if (cur->named)
-         add_builtin_op(tsc, (symidx_t)cur->symbolidx, opidx, cur->syntax);
+         add_builtin_op(tsc, envir, (symidx_t)cur->symbolidx, opidx, cur->syntax);
 
    /* aliases for (scheme base) */
    if (slib->head == (const opdesc_t*)&operations.lib_base) {
-      add_builtin_op(tsc, SY(CALL_CC), OP(CALLCC), 0);
+      add_builtin_op(tsc, envir, SY(CALL_CC), OP(CALLCC), 0);
 #if !NO_WCHAR
-      add_builtin_op(tsc, SY(LAMBDA_CHAR), OP(LAMBDA), 1);
+      add_builtin_op(tsc, envir, SY(LAMBDA_CHAR), OP(LAMBDA), 1);
 #endif
    }
 }
@@ -4036,7 +4036,7 @@ static void init_opers(tr7_engine_t tsc)
    const libdef_t *it = builtin_libs;
    const libdef_t *end = &builtin_libs[sizeof builtin_libs / sizeof builtin_libs[0]];
    for( ; it != end ; it++)
-      add_builtin_lib(tsc, it);
+      add_builtin_lib(tsc, tsc->envir, it);
 }
 /*
 **************************************************************************
@@ -12963,7 +12963,7 @@ static int import_get_or_check(tr7_engine_t tsc, tr7_t libname, opidx_t op)
       if (op == OP(IMPORT_CHECK))
          return s_return_true(tsc);
       tsc->envir = mk_environment(tsc, tsc->global_env, 1);
-      add_builtin_lib(tsc, slib);
+      add_builtin_lib(tsc, tsc->envir, slib);
       tsc->libraries = tr7_cons(tsc, tr7_cons(tsc, libname, tsc->envir), tsc->libraries);
       return s_return_single(tsc, tsc->envir);
    }
