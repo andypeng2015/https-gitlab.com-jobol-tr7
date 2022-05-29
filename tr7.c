@@ -2673,6 +2673,20 @@ const char *tr7_symbol_string(tr7_t symbol)
    return (const char*)TR7_CONTENT_SYMBOL(symbol);
 }
 /*
+*/
+size_t tr7_symbol_size(tr7_t symbol)
+{
+   return TR7_LENGTH_SYMBOL(symbol);
+}
+/*
+*/
+size_t tr7_symbol_length(tr7_t symbol)
+{
+   const uint8_t *str = TR7_CONTENT_SYMBOL(symbol);
+   size_t length = TR7_LENGTH_SYMBOL(symbol);
+   return utf8str_nchars(str, length);
+}
+/*
 **************************************************************************
 * SECTION VECTOR
 * --------------
