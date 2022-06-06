@@ -14262,7 +14262,7 @@ typedef int (*cplcb_t)(cpl_t, tr7_t);
 */
 static void cpl_init(cpl_t cpl, tr7_engine_t tsc)
 {
-   cpl->tsc = tsc; /* when upper!=NULL it should be upper->tsc for sure */
+   cpl->tsc = tsc;
    cpl->upper = NULL;
    cpl->cont = TR7_NIL;
    cpl->vars = TR7_NIL;
@@ -15888,7 +15888,7 @@ static int compile_define_record_type(cpl_t cpl, tr7_t args)
       return rc;
 
    /* call creation */
-   rc = cpl_emit2(cpl, BOP(DEFREC), fspec);
+   rc = cpl_emit2(cpl, BOP(DEFRECORD), fspec);
    if (rc < 0)
       return rc;
    return compile_expression(cpl, parent);
@@ -17264,7 +17264,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__UNGUARD__", BOP_UNGUARD)
    _SYMBOL_("__PARAMETERIZE__", BOP_PARAMETERIZE)
    _SYMBOL_("__PARAMETER__", BOP_PARAMETER)
-   _SYMBOL_("__DEFREC__", BOP_DEFREC)
+   _SYMBOL_("__DEFRECORD__", BOP_DEFRECORD)
    _SYMBOL_("____", BOP_)
 #endif
 
