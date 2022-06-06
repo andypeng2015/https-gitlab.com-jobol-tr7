@@ -473,7 +473,7 @@ struct tr7_engine {
    tr7_t error_desc;         /* record descriptor of error */
    tr7_t read_error_desc;    /* record descriptor of read error */
    tr7_t file_error_desc;    /* record descriptor of file error */
-   tr7_t oblist;             /* tr7_t to symbol table */
+   tr7_t oblist;             /* symbol table */
 
    /* memory manager */
    memseg_t     *memsegs[ITEM_NSEGMENT];
@@ -4601,7 +4601,7 @@ static int define_record_type(tr7_engine_t tsc, tr7_t type, tr7_t constructor, t
 {
    int rc;
    int cnt;
-   int parent_field_count;   /* count of fields */
+   int parent_field_count;   /* count of parent fields */
    int field_count;   /* count of fields */
    int idx;
    tr7_t recdesc;
