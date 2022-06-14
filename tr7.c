@@ -6537,9 +6537,6 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
    tr7_cell_t cell;
    int lenstr;
 
-   if (TR7_IS_VOID(item))
-      return;
-
    switch (TR7_KIND(item)) {
 
    /* case of integers */
@@ -6562,7 +6559,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          case TR7_FALSE: str = "#f"; break;
          case TR7_TRUE:  str = "#t"; break;
          case TR7_EOF:   str = "#<EOF>";  break;
-         case TR7_VOID:  str = "#<VOID>"; break;
+         case TR7_VOID:  str = pflags ? "#<VOID>" : ""; break;
          default: /*TODO*/ break;
          }
          break;
@@ -6608,6 +6605,12 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
    /* case of pairs */
    case TR7_KIND_PAIR:
+      if (TR7_IS_VOID(item)) {
+         if (!pflags)
+            return;
+         str = "#<VOID>";
+         break;
+      }
       if (print_anchor(tsc, pt, item, anchors))
          return;
       print_pair(tsc, pt, pflags, TR7_TO_PAIR(item), anchors);
