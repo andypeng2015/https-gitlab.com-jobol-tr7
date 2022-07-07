@@ -586,7 +586,7 @@ typedef struct {
 #define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
 #endif
 
-static const struct tr7_buffer predefined_symbols[] = {
+static const struct tr7_buffer predefined_symbols[] __attribute__((aligned(8))) = {
 #include __FILE__
 };
 /*
