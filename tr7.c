@@ -1869,6 +1869,66 @@ tr7_t tr7_reverse_in_place(tr7_t head, tr7_t tail)
    return TR7_IS_NIL(head) ? tail : TR7_VOID;   /* signal an error if improper  list */
 }
 /*
+*/
+tr7_t tr7_append2(tr7_engine_t tsc, tr7_t first, tr7_t second)
+{
+   tr7_t head, tail;
+
+   if (TR7_IS_NIL(first))
+      return second;
+   if (TR7_IS_PAIR(first)) {
+      tail = head = TR7_CONS2(tsc, TR7_CAR(first), TR7_NIL);
+      while (TR7_IS_PAIR(tail)) {
+         first = TR7_CDR(first);
+         if (!TR7_IS_PAIR(first)) {
+            if (!TR7_IS_NIL(first))
+               break;
+            TR7_CDR(tail) = second;
+            return head;
+         }
+         TR7_CDR(tail) = TR7_CONS2(tsc, TR7_CAR(first), TR7_NIL);
+         tail = TR7_CDR(tail);
+      }
+   }
+   return TR7_FALSE;
+}
+/*
+*/
+tr7_t tr7_append3(tr7_engine_t tsc, tr7_t first, tr7_t second, tr7_t third)
+{
+   tr7_t tail = tr7_append2(tsc, second, third);
+   return TR7_IS_FALSE(tail) ? tail : tr7_append2(tsc, first, tail);
+}
+/*
+*/
+static tr7_t do_append(tr7_engine_t tsc, tr7_t list)
+{
+   tr7_t head = TR7_CAR(list);
+   tr7_t tail = TR7_CDR(list);
+   if (!TR7_IS_PAIR(tail) || (!TR7_IS_PAIR(head) && !TR7_IS_NIL(head)))
+      return TR7_FALSE;
+   if (TR7_IS_NIL(TR7_CDR(tail)))
+      tail = TR7_CAR(tail);
+   else {
+      tail = do_append(tsc, tail);
+      if (!TR7_IS_PAIR(tail))
+         return TR7_FALSE;
+   }
+   return tr7_append2(tsc, head, tail);
+}
+/*
+*/
+tr7_t tr7_append(tr7_engine_t tsc, tr7_t list)
+{
+   if (TR7_IS_NIL(list))
+      return TR7_NIL;
+   if (!TR7_IS_PAIR(list))
+      return TR7_FALSE;
+   if (TR7_IS_NIL(TR7_CDR(list)))
+      return TR7_CAR(list);
+   return do_append(tsc, list);
+}
+/*
 * Get, at max, 'count' pairs of the 'list' in 'pairs' and return the found count
 */
 int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
@@ -10362,20 +10422,10 @@ static eval_status_t op_length(tr7_engine_t tsc)
 /* implement 'append' */
 static eval_status_t op_append(tr7_engine_t tsc)
 {
-   tr7_t v = TR7_NIL;
-   tr7_t x = tsc->args;
-   if (TR7EQ(x, v))
-      return s_return_single(tsc, v);
-
-   /* TR7_CDR() in the while condition is not a typo. If TR7_CAR() */
-   /* is used (append '() 'a) will return the wrong result. */
-   while (!TR7_IS_NIL(TR7_CDR(x))) {
-      v = tr7_reverse(tsc, TR7_CAR(x), v);
-      if (TR7_IS_VOID(v))
-         return error_invalid_argument(tsc);
-      x = TR7_CDR(x);
-   }
-   return s_return_single(tsc, tr7_reverse_in_place(v, TR7_CAR(x))); /* TODO: avoid reversing */
+   tr7_t r = tr7_append(tsc, tsc->args);
+   if (TR7_IS_FALSE(r))
+      return error_invalid_argument(tsc);
+   return s_return_single(tsc, r);
 }
 
 /* implement 'reverse' */
