@@ -3832,27 +3832,6 @@ static tr7_t oblist_initial_value(tr7_engine_t tsc, int size)
    return tr7_make_vector_fill(tsc, TR7_NIL, size);
 }
 
-static void oblist_add_one_predefined_symbol(tr7_engine_t tsc, tr7_t symbol)
-{
-   const uint8_t *string = TR7_CONTENT_SYMBOL(symbol);
-   size_t length = TR7_LENGTH_SYMBOL(symbol);
-   int location = utf8str_hash(string, length) % TR7_LENGTH_VECTOR(tsc->oblist);
-   tr7_t x = TR7_ITEM_VECTOR(tsc->oblist, location);
-   TR7_ITEM_VECTOR(tsc->oblist, location) = tr7_cons(tsc, symbol, x);
-}
-
-/* init the list of predefined symbols */
-static void oblist_add_predefined_symbols(tr7_engine_t tsc)
-{
-   int i, n = sizeof predefined_symbols / sizeof *predefined_symbols;
-   for(i = 0 ; i < n ; i++) {
-#if SHOW_OPCODES
-      if (memcmp(predefined_symbols[i].content, OPCODE_PREFIX, strlen(OPCODE_PREFIX)))
-#endif
-         oblist_add_one_predefined_symbol(tsc, TR7_FROM_SYMBOL(&predefined_symbols[i]));
-   }
-}
-
 static tr7_t oblist_get_length(tr7_engine_t tsc, const char *name, size_t length, int copy, int create)
 {
    int location;
@@ -3883,6 +3862,27 @@ tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy)
 tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy)
 {
    return oblist_get_length(tsc, name, length, copy, 1);
+}
+
+static void oblist_add_one_predefined_symbol(tr7_engine_t tsc, tr7_t symbol)
+{
+   const uint8_t *string = TR7_CONTENT_SYMBOL(symbol);
+   size_t length = TR7_LENGTH_SYMBOL(symbol);
+   int location = utf8str_hash(string, length) % TR7_LENGTH_VECTOR(tsc->oblist);
+   tr7_t x = TR7_ITEM_VECTOR(tsc->oblist, location);
+   TR7_ITEM_VECTOR(tsc->oblist, location) = tr7_cons(tsc, symbol, x);
+}
+
+/* init the list of predefined symbols */
+static void oblist_add_predefined_symbols(tr7_engine_t tsc)
+{
+   int i, n = sizeof predefined_symbols / sizeof *predefined_symbols;
+   for(i = 0 ; i < n ; i++) {
+#if SHOW_OPCODES
+      if (memcmp(predefined_symbols[i].content, OPCODE_PREFIX, strlen(OPCODE_PREFIX)))
+#endif
+         oblist_add_one_predefined_symbol(tsc, TR7_FROM_SYMBOL(&predefined_symbols[i]));
+   }
 }
 
 static tr7_t oblist_all_symbols(tr7_engine_t tsc)
