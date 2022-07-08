@@ -14813,21 +14813,21 @@ static int cpl_error(cpl_t cpl, const char *text, tr7_t args, int kind)
 /*
 * report a syntax error
 */
-static int cpl_syntax_error(cpl_t cpl, const char *text, tr7_t args)
+static int cpl_error_syntax(cpl_t cpl, const char *text, tr7_t args)
 {
    return cpl_error(cpl, text, args, CPL_ERROR_SYNTAX);
 }
 /*
 * report a validity error
 */
-static int cpl_validity_error(cpl_t cpl, const char *text, tr7_t args)
+static int cpl_error_validity(cpl_t cpl, const char *text, tr7_t args)
 {
    return cpl_error(cpl, text, args, CPL_ERROR_VALIDITY);
 }
 /*
 * report an internal error
 */
-static int cpl_internal_error(cpl_t cpl, const char *text, tr7_t args)
+static int cpl_error_internal(cpl_t cpl, const char *text, tr7_t args)
 {
    return cpl_error(cpl, text, args, CPL_ERROR_INTERNAL);
 }
@@ -14836,14 +14836,14 @@ static int cpl_internal_error(cpl_t cpl, const char *text, tr7_t args)
 */
 static int cpl_oom(cpl_t cpl)
 {
-   return cpl_internal_error(cpl, "out of memory", TR7_VOID);
+   return cpl_error_internal(cpl, "out of memory", TR7_VOID);
 }
 /*
 * report improper list
 */
 static int cpl_error_improper_list(cpl_t cpl, tr7_t args)
 {
-   return cpl_syntax_error(cpl, "improper list", args);
+   return cpl_error_syntax(cpl, "improper list", args);
 }
 /*
 */
@@ -17165,12 +17165,12 @@ static int cpl_load_library(cpl_t cpl, tr7_t libname)
 
    /* validate the name */
    if (!is_valid_libname(libname))
-      return cpl_validity_error(cpl, "invalid library name", libname);
+      return cpl_error_validity(cpl, "invalid library name", libname);
 
    /* convert libname to basename */
    len = get_libname(libname, basename, (int)sizeof basename);
    if (len > BASENAME_SIZE)
-      return cpl_validity_error(cpl, "library name too long", libname);
+      return cpl_error_validity(cpl, "library name too long", libname);
 
    /* prepare environment */
    env = mk_environment(cpl->tsc, cpl->tsc->global_env, 1);
@@ -17186,7 +17186,7 @@ static int cpl_load_library(cpl_t cpl, tr7_t libname)
    else {
       /* load the file */
       if (!load_enter_search_import(cpl->tsc, basename, len))
-         rc = cpl_validity_error(cpl, "unable to locate library", libname);
+         rc = cpl_error_validity(cpl, "unable to locate library", libname);
       else {
          save_from_C_call(cpl->tsc);
          cpl->tsc->dump = TR7_NIL;
@@ -17230,7 +17230,7 @@ static int cpl_get_library(cpl_t cpl, tr7_t libname, tr7_t *libenv)
       /* check if loaded */
       pair = tr7_asse_pair(libname, cpl->tsc->libraries);
       if (pair == NULL)
-         return cpl_validity_error(cpl, "library not found (mismatch of names?)", libname);
+         return cpl_error_validity(cpl, "library not found (mismatch of names?)", libname);
    }
    /* found */
    *libenv = pair->cdr;
@@ -17325,7 +17325,7 @@ static int cpl_import_list(cpl_t cpl, tr7_t set, cpl_import_cb_t importer, void 
    /* from set==(key subset args) extracts subset and args */
    args = TR7_CDR(set);
    if (!TR7_IS_PAIR(args))
-      return cpl_syntax_error(cpl, "bad import set", set);
+      return cpl_error_syntax(cpl, "bad import set", set);
    subset = TR7_CAR(args);
    args = TR7_CDR(args);
 
@@ -17335,14 +17335,14 @@ static int cpl_import_list(cpl_t cpl, tr7_t set, cpl_import_cb_t importer, void 
       if (isrename) {
          if (!TR7_IS_PAIR(sym) || !TR7_IS_PAIR(TR7_CDR(sym))
           || !TR7_IS_NIL(TR7_CDDR(sym)) || !TR7_IS_SYMBOL(TR7_CADR(sym)))
-            return cpl_syntax_error(cpl, "bad rename spec", sym);
+            return cpl_error_syntax(cpl, "bad rename spec", sym);
          sym = TR7_CAR(sym);
       }
       if (!TR7_IS_SYMBOL(sym))
-         return cpl_syntax_error(cpl, "not a symbol", sym);
+         return cpl_error_syntax(cpl, "not a symbol", sym);
    }
    if (!TR7_IS_NIL(iter))
-         return cpl_syntax_error(cpl, "improper import", args);
+         return cpl_error_syntax(cpl, "improper import", args);
 
    /* process */
    s.callback = importer;
@@ -17359,7 +17359,7 @@ static int cpl_import_list(cpl_t cpl, tr7_t set, cpl_import_cb_t importer, void 
       if (tr7_memq_pair(sym, s.done) == NULL)
          nfound = TR7_CONS2(cpl->tsc, sym, nfound);
    }
-   return cpl_validity_error(cpl, "imported symbol(s) not found", nfound);
+   return cpl_error_validity(cpl, "imported symbol(s) not found", nfound);
 }
 /*
 * import prefixed symbol
@@ -17371,7 +17371,7 @@ static int cpl_import_prefix_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
    const char *post = tr7_symbol_string(sym);
    size_t length = tr7_symbol_length(sym);
    if (length + s->offset >= sizeof s->buffer)
-      return cpl_validity_error(cpl, "prefixed too long", sym);
+      return cpl_error_validity(cpl, "prefixed too long", sym);
    memcpy(&s->buffer[s->offset], post, length);
    nsym = tr7_get_symbol_length(cpl->tsc, s->buffer, length + s->offset, 1);
    if (TR7_IS_NIL(nsym))
@@ -17391,20 +17391,20 @@ static int cpl_import_prefix(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, vo
    /* from set==(prefix subset pre) extracts subset and pre */
    pre = TR7_CDR(set);
    if (!TR7_IS_PAIR(pre))
-      return cpl_syntax_error(cpl, "bad import set", set);
+      return cpl_error_syntax(cpl, "bad import set", set);
    subset = TR7_CAR(pre);
    pre = TR7_CDR(pre);
    if (!TR7_IS_PAIR(pre) || !TR7_IS_NIL(TR7_CDR(pre)))
-      return cpl_syntax_error(cpl, "bad import set", set);
+      return cpl_error_syntax(cpl, "bad import set", set);
    pre = TR7_CAR(pre);
    if (!TR7_IS_SYMBOL(pre))
-      return cpl_syntax_error(cpl, "bad import set", set);
+      return cpl_error_syntax(cpl, "bad import set", set);
 
    /* extract and copy prefix string */
    prestr = tr7_symbol_string(pre);
    prelen = tr7_symbol_length(pre);
    if (prelen >= sizeof s.buffer)
-      return cpl_validity_error(cpl, "prefix too long", pre);
+      return cpl_error_validity(cpl, "prefix too long", pre);
 
    s.offset = (unsigned)prelen;
    memcpy(s.buffer, prestr, prelen);
@@ -17428,7 +17428,7 @@ static int cpl_importset(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, void *
    struct cpl_importset_s s;
 
    if (!TR7_IS_PAIR(set))
-      return cpl_syntax_error(cpl, "bad import set", set);
+      return cpl_error_syntax(cpl, "bad import set", set);
    head = TR7_CAR(set);
 
    if (TR7EQ(head, SYMBOL(ONLY)))
@@ -17467,9 +17467,9 @@ static int cpl_op_import(cpl_t cpl, tr7_t args)
          return rc;
    }
    if (!TR7_IS_NIL(args))
-      return cpl_syntax_error(cpl, "bad import set", iter);
+      return cpl_error_syntax(cpl, "bad import set", iter);
    if (iter == args)
-      return cpl_validity_error(cpl, "empty import set", args);
+      return cpl_error_validity(cpl, "empty import set", args);
    return 0;
 }
 
@@ -17527,7 +17527,7 @@ static int cpl_get_cond_expand(cpl_t cpl, tr7_t args, tr7_t *found)
       else {
          tr7_t clause = TR7_CAR(args);
          if (!TR7_IS_PAIR(clause))
-            return cpl_syntax_error(cpl, "invalid cond-expand clause", clause);
+            return cpl_error_syntax(cpl, "invalid cond-expand clause", clause);
          else if (cpl_eval_cond_expand(cpl, TR7_CAR(clause)) > 0) {
             *found = TR7_CDR(clause);
             return 1;
@@ -17607,7 +17607,7 @@ static int cpl_read(cpl_t cpl, port_t *pt, int (*fun)(cpl_t,tr7_t,void*), void *
    for(;;) {
       rc = do_read_with_datum(cpl->tsc, pt);
       if (rc < 0)
-         return cpl_syntax_error(cpl, "read error", TR7_FROM_INT(-rc));
+         return cpl_error_syntax(cpl, "read error", TR7_FROM_INT(-rc));
       value = cpl->tsc->value;
       if (TR7_IS_EOF(value))
          return 0;
@@ -17629,7 +17629,7 @@ static int cpl_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*fun)(c
    for(iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
       head = TR7_CAR(iter);
       if (!TR7_IS_STRING(head))
-         return cpl_validity_error(cpl, "not a string", head);
+         return cpl_error_validity(cpl, "not a string", head);
       base = (const char*)TR7_CONTENT_STRING(head);
       if (cpl->tsc->loadflags & LOADF_SHOW_LOAD) {
          log_str(cpl->tsc, "Loading ");
@@ -17637,7 +17637,7 @@ static int cpl_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*fun)(c
          log_str(cpl->tsc, "\n");
       }
       if (!load_enter_search_include(cpl->tsc, base, ci_loadflag))
-         return cpl_validity_error(cpl, "unable to open", head);
+         return cpl_error_validity(cpl, "unable to open", head);
       pt = TR7__PORT__PORT(cpl->tsc->loadport);
       rc = cpl_read(cpl, pt, fun, closure);
       load_leave(cpl->tsc);
@@ -17645,7 +17645,7 @@ static int cpl_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*fun)(c
          return rc;
    }
    if (!TR7_IS_NIL(iter))
-      return cpl_validity_error(cpl, "imporper list", iter);
+      return cpl_error_validity(cpl, "imporper list", iter);
    return 0;
 }
 
@@ -17731,7 +17731,7 @@ static int cpl_deflib_splice_expand(cpl_t cpl, tr7_t indecls, tr7_t *outdecls)
    else if (TR7_IS_NIL(indecls))
       *outdecls = indecls;
    else
-      return cpl_syntax_error(cpl, "improper library definition", indecls);
+      return cpl_error_syntax(cpl, "improper library definition", indecls);
    return 0;
 }
 
@@ -17744,7 +17744,7 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
    for (iter = decls; rc >= 0 && TR7_IS_PAIR(iter); iter = TR7_CDR(iter)) {
       head = TR7_CAR(iter);
       if (!TR7_IS_PAIR(head))
-         return cpl_syntax_error(cpl, "unexpected content in library definition", first);
+         return cpl_error_syntax(cpl, "unexpected content in library definition", first);
       first = TR7_CAR(head);
       args = TR7_CDR(head);
 
@@ -17768,7 +17768,7 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
 
       /* unexpected */
       else
-         rc = cpl_syntax_error(cpl, "unexpected define library item", head);
+         rc = cpl_error_syntax(cpl, "unexpected define library item", head);
    }
    return rc;
 }
@@ -17787,17 +17787,17 @@ static int cpl_export(cpl_t cpl, tr7_t args, tr7_t fromenv, tr7_t toenv)
          rc = tr7_get_list_cars(exports[1], 3, exports, NULL);
          if (rc != 3 || !TR7EQ(exports[0], SYMBOL(RENAME))
             || !TR7_IS_SYMBOL(exports[1]) ||   !TR7_IS_SYMBOL(exports[2]))
-            return cpl_syntax_error(cpl, "invalid export", TR7_CAR(it));
+            return cpl_error_syntax(cpl, "invalid export", TR7_CAR(it));
       }
       rc = environment_get(fromenv, exports[1], &value);
       if (!rc)
-         return cpl_validity_error(cpl, "export symbol not found", exports[1]);
+         return cpl_error_validity(cpl, "export symbol not found", exports[1]);
       rc = environment_set(cpl->tsc, exports[2], value, toenv, 1);
       if (!rc)
          return cpl_oom(cpl);
    }
    if (!TR7_IS_NIL(it))
-      return cpl_syntax_error(cpl, "improper export", it);
+      return cpl_error_syntax(cpl, "improper export", it);
    return 0;
 }
 
@@ -17824,22 +17824,22 @@ static int cpl_op_define_library(cpl_t cpl, tr7_t args)
 
    /* get the library name */
    if (!TR7_IS_PAIR(args))
-      return cpl_syntax_error(cpl, "missing library name", args);
+      return cpl_error_syntax(cpl, "missing library name", args);
    libname = TR7_CAR(args);
 
    /* check library name */
    if (!is_valid_libname(libname))
-      return cpl_validity_error(cpl, "bad library name", libname);
+      return cpl_error_validity(cpl, "bad library name", libname);
 
    /* check if already defined */
    if (NULL != tr7_asse_pair(libname, cpl->tsc->libraries))
-      return cpl_validity_error(cpl, "already defined library", libname);
+      return cpl_error_validity(cpl, "already defined library", libname);
 
    /* retrieves the specifications of the library */
    libdcls = TR7_CDR(args);
    rc = tr7_list_length(libdcls);
    if (rc <= 0)
-      return cpl_validity_error(cpl, "invalid library specification", args);
+      return cpl_error_validity(cpl, "invalid library specification", args);
 
    /* expands cond expands and include */
    rc = cpl_deflib_splice_expand(cpl, libdcls, &libexp);
