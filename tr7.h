@@ -1130,6 +1130,12 @@ struct tr7_ff {
 #define TR7_NARGS_MIN_FF(t)       TR7_FF_NARGS_MIN(TR7_TO_FF(t))
 #define TR7_NARGS_MAX_FF(t)       TR7_FF_NARGS_MAX(TR7_TO_FF(t))
 
+#if RESEARCH
+#define TR7_HEAD_KIND_NEW_LAMBDA  31
+#define TR7_IS_NEW_LAMBDA(t)      TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_NEW_LAMBDA)
+#endif
+
+
 /*
 *****************************************************************************
 */

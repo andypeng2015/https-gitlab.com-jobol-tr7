@@ -343,6 +343,9 @@
 /*
 * Definition of opidx_t, the operation codes enumeration
 */
+#if RESEARCH
+#define PSRUN 1
+#endif
 #define _BEGIN_LIBRARY_(ID,NAME)
 #define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)
@@ -444,7 +447,7 @@ struct memseg {
    uint32_t      *flags;      /* bit array for flags (mark & final) */
    union tr7_cell cells[];    /* cells of the memory segment
                                * on 32 bits, alignment to 8 bytes boundaries
-			       * is ensured if memseg is on 8 bytes itself */
+                               * is ensured if memseg is on 8 bytes itself */
 };
 /*
 * The list of successives free cells.
@@ -474,6 +477,9 @@ struct tr7_engine {
    tr7_t read_error_desc;    /* record descriptor of read error */
    tr7_t file_error_desc;    /* record descriptor of file error */
    tr7_t oblist;             /* symbol table */
+#if RESEARCH
+   tr7_t locals;             /* stack of locals */
+#endif
 
    /* memory manager */
    memseg_t     *memsegs[ITEM_NSEGMENT];
@@ -1417,8 +1423,8 @@ static void gc_collect(tr7_engine_t tsc)
                (long) (tsc->free_cells - prev),
                (long) ((sizeof(union tr7_cell)) * (tsc->free_cells - prev)),
                (long) tsc->free_cells,
-	       (long) (tsc->free_cells * (long) sizeof(union tr7_cell)),
-	       (long) (tsc->nmemseg * (long) sizeof(union tr7_cell) * count)
+               (long) (tsc->free_cells * (long) sizeof(union tr7_cell)),
+               (long) (tsc->nmemseg * (long) sizeof(union tr7_cell) * count)
           );
 #endif
       log_str(tsc, msg);
@@ -1541,6 +1547,9 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->file_error_desc);
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
       mark(tsc, tsc->stdports[i]);
+#if RESEARCH
+   mark(tsc, tsc->locals);
+#endif
 
    /* Mark recent objects the interpreter doesn't know about yet. */
    for (i = tsc->recent_count ; i ;)
@@ -4576,6 +4585,69 @@ const char *tr7_record_typename_string(tr7_t item)
       return tr7_record_desc_name_string(TR7_RECORD_ITEM(rec, RECORD_RECID));
    return "?";
 }
+
+#if RESEARCH
+/* implementation of make record-type */
+static tr7_t make_record_type_compiled(tr7_engine_t tsc, tr7_t desc, tr7_t parent)
+{
+   int mutable;
+   int field_count;   /* count of fields */
+   int parent_field_count;   /* count of parent fields */
+   int idx, hascons, haspred;
+   tr7_t typename;
+   tr7_t recdesc;
+   tr7_t iter, fields;
+   tr7_t field_name;  /* name of a field */
+   tr7_t head, *tail;
+
+   /* get typename, cons and pred */
+   typename = TR7_CAR(desc);
+   iter = TR7_CDR(desc);
+   hascons = !TR7_IS_FALSE(TR7_CAR(iter));
+   iter = TR7_CDR(iter);
+   haspred = !TR7_IS_FALSE(TR7_CAR(iter));
+   fields = TR7_CDR(iter);
+
+   /* check fields */
+   field_count = tr7_list_length(fields);
+   parent_field_count = tr7_is_record_desc(parent) ? record_desc_field_count(parent) : 0;
+
+   /* create the record descriptor */
+   recdesc = mk_record_desc(tsc, typename, parent, field_count);
+   head = TR7_LIST1(tsc, recdesc);
+   tail = &TR7_CDR(head);
+
+   /* creates constructor if required */
+   if (hascons) {
+      *tail = TR7_LIST1(tsc, mk_record_constructor(tsc, recdesc));
+      tail = &TR7_CDR(*tail);
+   }
+
+   /* creates predicates if required */
+   if (haspred) {
+      *tail = TR7_LIST1(tsc, mk_record_predicate(tsc, recdesc));
+      tail = &TR7_CDR(*tail);
+   }
+
+   /* iterate over fields */
+   for (idx = 0 ; !TR7_IS_NIL(fields) ; idx++, fields = TR7_CDR(fields)) {
+      iter = TR7_CAR(fields);
+      mutable = !TR7_IS_FALSE(TR7_CAR(iter));
+      field_name = TR7_CDR(iter);
+      if (!record_desc_put_field(tsc, recdesc, idx, field_name, mutable)) {
+         /* unexpected error */
+         return TR7_VOID;
+      }
+      *tail = TR7_LIST1(tsc, mk_record_accessor(tsc, recdesc, idx + parent_field_count));
+      tail = &TR7_CDR(*tail);
+      if (mutable) {
+         *tail = TR7_LIST1(tsc, mk_record_modifier(tsc, recdesc, idx + parent_field_count));
+         tail = &TR7_CDR(*tail);
+      }
+   }
+   return head;
+}
+#endif
 
 #if USE_SRFI_136
 static tr7_t record_desc_fields_srfi136(tr7_engine_t tsc, tr7_t recdesc)
@@ -14248,11 +14320,354 @@ static void Eval_Cycle(tr7_engine_t tsc, opidx_t op)
       }
    }
 }
+#if RESEARCH
+/*
+**************************************************************************
+* SECTION EXECUTE
+* ---------------
+*
+*/
+/*
+* Some temporary macros. To be checked later (TODO)
+*/
+#define BOP(x)     SYMBOL(BOP_##x)        /* TODO: RENAMING? */
+#define KEYWORD(k) TR7_FROM_SYNTAX(OP(k)) /* TODO: RENAMING? */
+#define PROC(k)    TR7_FROM_OPER(OP(k))   /* TODO: RENAMING? */
+
+/*
+*/
+static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, tr7_t args)
+{
+   tsc->args = args;
+   tsc->curop = TR7_TO_OPER(proc);
+   return Eval_Op(tsc, tsc->curop);
+}
+/*
+*/
+static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, tr7_t args)
+{
+   int nrarg, nlocals, idx, dotted;
+   tr7_t x, z, zz, locals;
+   tr7_cell_t cell;
+   tr7_closure_t closure;
+   tr7_vector_t vec;
+
+#if USE_TRACING
+   if (tsc->tracing) {
+      log_str(tsc, "\nApply ");
+      log_item(tsc, oper);
+      log_str(tsc, " to: ");
+      log_item(tsc, args);
+   }
+#endif
+
+   /* PROCEDURE ? */
+   if (TR7_IS_OPER(oper))
+      return execute_proc(tsc, oper, args);
+
+   if (TR7_IS_CELL(oper)) {
+      cell = TR7_TO_CELL(oper);
+      switch (TR7_CELL_KIND(cell)) {
+
+      /* LAMBDA */
+      case TR7_HEAD_KIND_LAMBDA:
+         /* make environment */
+         closure = (tr7_closure_t)cell;
+         new_environment(tsc, closure->env);
+         z = closure->expr;
+         x = TR7_CAR(z);
+         switch (bind_list(tsc, x, args)) {
+         case BIND_LIST_OK:
+            break;
+         case BIND_LIST_MORE:
+            /* return Error_0(tsc,"too many arguments"); */
+            break;
+         case BIND_LIST_MISS:
+            return Error_0(tsc, "not enough arguments");
+         case BIND_LIST_BAD:
+            return Error_1(tsc, "bad parameter list: ", x);
+         }
+         return s_begin(tsc, TR7_CDR(z));
+
+      case TR7_HEAD_KIND_NEW_LAMBDA:
+         closure = (tr7_closure_t)cell;
+         z = closure->expr;
+         x = TR7_CAR(z);
+         nrarg = (int)TR7_TO_INT(x);
+         if (nrarg >= 0)
+            dotted = 0;
+         else {
+            dotted = 1;
+            nrarg = 1 - nrarg;
+         }
+         z = TR7_CDR(z);
+         x = TR7_CAR(z);
+         nlocals = (int)TR7_TO_INT(x);
+         locals = alloc_vector(tsc, 1 + nlocals);
+         vec = TR7_TO_VECTOR(locals);
+         idx = 0;
+         x = args;
+         while (idx < nrarg) {
+            if (!TR7_IS_PAIR(x))
+               return Error_0(tsc, "not enough arguments");
+            TR7_VECTOR_ITEM(vec, ++idx) = TR7_CAR(x);
+            x = TR7_CDR(x);
+         }
+         if (dotted)
+            TR7_VECTOR_ITEM(vec, ++idx) = x;
+         else if (!TR7_IS_NIL(x))
+            /* return Error_0(tsc,"too many arguments"); */{}
+         while (idx < nlocals)
+            TR7_VECTOR_ITEM(vec, ++idx) = TR7_VOID;
+         TR7_VECTOR_ITEM(vec, 0) = TR7_CAR(closure->env);
+         tsc->locals = locals;
+         tsc->envir = TR7_CDR(closure->env);
+         z = TR7_CDR(z);
+#if PSRUN
+         z = TR7_CONS2(tsc, KEYWORD(SRUN), z);
+#endif
+#if 0
+log_str(tsc, "entering lambda ");
+log_item(tsc, args);
+log_str(tsc, " with locals ");
+log_item(tsc, tsc->locals);
+log_str(tsc, " eval ");
+log_item(tsc, z);
+log_str(tsc, "\n");
+#endif
+         return s_eval(tsc, z);
+
+      /* FOREIGN FUNCTION */
+      case TR7_HEAD_KIND_FOREIGN:
+         return exec_ff(tsc, args,  TR7_TO_FF(oper));
+
+      /* CONTINUATION */
+      case TR7_HEAD_KIND_CONTINUATION:
+         x = tsc->dump;
+         tsc->dump = TR7_TO_CONTINUATION(oper)->dump;
+         s_save(tsc, OP(XRETURN), args);
+         tsc->dump = dynawind_compute_actions(tsc, x, tsc->dump);
+         return s_return(tsc);
+
+      /* PARAMETER */
+      case TR7_HEAD_KIND_PARAMETER:
+         x = args;
+         if (TR7_IS_NIL(x))
+            return s_return_single(tsc, parameter_get(tsc, oper));
+         if (!TR7_IS_PAIR(x) || !TR7_IS_NIL(TR7_CDR(x)))
+            return Error_0(tsc, "wrong parameter argument");
+         zz = TR7_TO_PARAMETER(oper)->converter;
+         if (TR7_IS_NIL(zz)) {
+            x = TR7_CAR(x);
+            parameter_set(tsc, oper, x);
+            return s_return_single(tsc, x);
+         }
+         s_save(tsc, OP(PARAMCVT), oper);
+         return s_exec(tsc, zz, x);
+
+      /* ELSE */
+      default:
+         break;
+      }
+   }
+
+   return Error_0(tsc, "illegal function");
+}
+/*
+*/
+static eval_status_t execute(tr7_engine_t tsc, tr7_t code, tr7_t args, tr7_t pargs)
+{
+   /*eval_status_t status;*/
+   int inest, iloc, cnt, mval = 0;
+   tr7_t item, proc, locals, val;
+   tr7_pair_t loc;
+   while(!TR7_IS_NIL(code)) {
+      item = TR7_CAR(code);
+      code = TR7_CDR(code);
+
+#if 0
+log_str(tsc, "execute ");
+log_item(tsc, item);
+log_str(tsc, " with args ");
+log_item(tsc, args);
+log_str(tsc, " and ");
+log_item(tsc, pargs);
+log_str(tsc, " for locals ");
+log_item(tsc, tsc->locals);
+log_str(tsc, "\n");
+#endif
+
+      if (TR7EQ(item, BOP(ARG1))) {
+         pargs = TR7_CONS2(tsc, args, pargs);
+         args = TR7_CONS2(tsc, tsc->value, TR7_NIL);
+      }
+
+      else if (TR7EQ(item, BOP(ARGN))) {
+         args = TR7_CONS2(tsc, tsc->value, args);
+      }
+
+#if WITH_DOT_CALL
+      else if (TR7EQ(item, BOP(ARGZ))) {
+         pargs = TR7_CONS2(tsc, args, pargs);
+         args = tsc->value;
       }
 #endif
+      else if (TR7EQ(item, BOP(CALL0))) {
+         if (!TR7_IS_NIL(code)) {
+            pargs = TR7_CONS2(tsc, args, pargs);
+            s_save(tsc, OP(XRUN), TR7_CONS3(tsc, tsc->locals, pargs, code));
+         }
+         return execute_call(tsc, tsc->value, TR7_NIL);
+      }
+      else if (TR7EQ(item, BOP(CALLN))) {
+         if (!TR7_IS_NIL(code))
+            s_save(tsc, OP(XRUN), TR7_CONS3(tsc, tsc->locals, pargs, code));
+         return execute_call(tsc, tsc->value, args);
+      }
+      else if (TR7EQ(item, BOP(PROC0))) {
+         proc = TR7_CAR(code);
+         code = TR7_CDR(code);
+         if (!TR7_IS_NIL(code)) {
+            pargs = TR7_CONS2(tsc, args, pargs);
+            s_save(tsc, OP(XRUN), TR7_CONS3(tsc, tsc->locals, pargs, code));
+         }
+         return execute_proc(tsc, proc, TR7_NIL);
+      }
+      else if (TR7EQ(item, BOP(PROCN))) {
+         proc = TR7_CAR(code);
+         code = TR7_CDR(code);
+         if (!TR7_IS_NIL(code))
+            s_save(tsc, OP(XRUN), TR7_CONS3(tsc, tsc->locals, pargs, code));
+         return execute_proc(tsc, proc, args);
+      }
+      else if (TR7EQ(item, BOP(GETG))) {
+         val = TR7_CAR(code);
+         loc = environment_location(NULL, tsc->envir, val);
+         tsc->value = loc->cdr;
+         code = TR7_CDR(code);
+      }
+      else if (TR7EQ(item, BOP(SETG))) {
+         val = TR7_CAR(code);
+         loc = environment_location(NULL, tsc->envir, val);
+         if (mval == 0)
+            val = tsc->value;
+         else {
+            mval--;
+            val = tsc->values;
+            if (TR7_IS_PAIR(val)) {
+               tsc->values = TR7_CDR(val);
+               val = TR7_CAR(val);
+            }
+         }
+         loc->cdr = val;
+         code = TR7_CDR(code);
+      }
+      else if (TR7EQ(item, BOP(GETL))) {
+         locals = tsc->locals;
+         inest = TR7_TO_INT(TR7_CAR(code));
+         while(inest > 0) {
+            locals = TR7_ITEM_VECTOR(locals, 0);
+            inest--;
+         }
+         code = TR7_CDR(code);
+         iloc = TR7_TO_INT(TR7_CAR(code));
+         tsc->value = TR7_ITEM_VECTOR(locals, iloc + 1);
+         code = TR7_CDR(code);
+      }
+      else if (TR7EQ(item, BOP(SETL))) {
+         if (mval == 0)
+            val = tsc->value;
+         else {
+            mval--;
+            val = tsc->values;
+            if (TR7_IS_PAIR(val)) {
+               tsc->values = TR7_CDR(val);
+               val = TR7_CAR(val);
+            }
+         }
+         locals = tsc->locals;
+         inest = TR7_TO_INT(TR7_CAR(code));
+         while(inest > 0) {
+            locals = TR7_ITEM_VECTOR(locals, 0);
+            inest--;
+         }
+         code = TR7_CDR(code);
+         iloc = TR7_TO_INT(TR7_CAR(code));
+         TR7_ITEM_VECTOR(locals, iloc + 1) = val;
+         code = TR7_CDR(code);
+      }
+
+      else if (TR7EQ(item, BOP(LET))) {
+         cnt = TR7_TO_INT(TR7_CAR(code));
+         locals = tr7_make_vector_fill(tsc, TR7_VOID, cnt + 1);
+         TR7_ITEM_VECTOR(locals, 0) = tsc->locals;
+         tsc->locals = locals;
+         code = TR7_CDR(code);
+      }
+
+      else if (TR7EQ(item, BOP(IF))) {
+         code = TR7_IS_FALSE(tsc->value) ? TR7_CDR(code) : TR7_CAR(code);
+      }
+
+      else if (TR7EQ(item, BOP(CASE))) {
+         if (tr7_memv_pair(tsc->value, TR7_CAR(code)) != NULL)
+            code = TR7_CADR(code);
+         else
+            code = TR7_CDDR(code);
+      }
+      else if (TR7EQ(item, BOP(LAMBDA))) {
+         tsc->value = mk_closure(tsc, TR7_CAR(code), TR7_CONS2(tsc, tsc->locals, tsc->envir), TR7_HEAD_KIND_NEW_LAMBDA);
+         code = TR7_CDR(code);
+      }
+      else if (TR7EQ(item, BOP(CASE_LAMBDA))) {
+      }
+      else if (TR7EQ(item, BOP(MVAL))) {
+         mval = TR7_TO_INT(TR7_CAR(code));
+         code = TR7_CDR(code);
+      }
+      else if (TR7EQ(item, BOP(DELAY))) {
+      }
+      else if (TR7EQ(item, BOP(DELAYFORCE))) {
+      }
+      else if (TR7EQ(item, BOP(GUARD))) {
+      }
+      else if (TR7EQ(item, BOP(UNGUARD))) {
+      }
+      else if (TR7EQ(item, BOP(PARAMETERIZE))) {
+      }
+      else if (TR7EQ(item, BOP(PARAMETER))) {
+      }
+      else if (TR7EQ(item, BOP(DEFRECORD))) {
+         item = TR7_CAR(code);
+         code = TR7_CDR(code);
+         tsc->values = make_record_type_compiled(tsc, item, tsc->value);
+         tsc->value = TR7_CAR(tsc->values);
+#if 0
+log_str(tsc, "defrec ");
+log_item(tsc, tsc->value);
+log_str(tsc, "\n");
+#endif
+      }
+      else {
+         tsc->value = item;
+      }
    }
+   if (TR7_IS_VECTOR(tsc->locals))
+      tsc->locals = TR7_ITEM_VECTOR(tsc->locals, 0);
+   return s_return(tsc);
 }
-#if RESEARCH
+#if PSRUN
+static eval_status_t op_run(tr7_engine_t tsc)
+{
+   return execute(tsc, tsc->args, TR7_NIL, TR7_NIL);
+}
+static eval_status_t op_xrun(tr7_engine_t tsc)
+{
+   tr7_t args = TR7_CDR(tsc->args);
+   tsc->locals = TR7_CAR(tsc->args);
+   return execute(tsc, TR7_CDR(args), TR7_CAAR(args), TR7_CDAR(args));
+}
+#endif
 /*
 **************************************************************************
 * SECTION COMPILE
@@ -14260,20 +14675,14 @@ static void Eval_Cycle(tr7_engine_t tsc, opidx_t op)
 *
 * Predefinitions for compiling:
 */
-typedef struct cpl_s *cpl_t;
-typedef struct cpl_vars_s cpl_vars_t;
-static int compile_expr(cpl_t cpl, tr7_t args, int predeclared);
+typedef struct cpl_s       *cpl_t;
+typedef struct cpl_vars_s   cpl_vars_t;
+typedef struct cpl_error_s  cpl_error_t;
 static int compile_expression(cpl_t cpl, tr7_t args);
 static int compile_body(cpl_t cpl, tr7_t args);
 #define CPL_LET_VALUES 4
 #define CPL_LET_REC    2
 #define CPL_LET_STAR   1
-/*
-* Some temporary macros. To be checked later (TODO)
-*/
-#define BOP(x)     SYMBOL(BOP_##x)        /* TODO: RENAMING? */
-#define KEY(k)     TR7_FROM_SYNTAX(OP(k)) /* TODO: RENAMING? */
-#define PROC(k)    TR7_FROM_OPER(OP(k))   /* TODO: RENAMING? */
 /*
 * Compilation occurs in reverse order, continuations are compiled first.
 * Sometime, it makes code harder to understand but generally that
@@ -14284,18 +14693,37 @@ static int compile_body(cpl_t cpl, tr7_t args);
 * for let.. at global scope.
 */
 struct cpl_s {
-   tr7_engine_t tsc; /* the engine */
-   tr7_t  cont;      /* currently compiled continuation */
-   tr7_t  vars;      /* list of pairs (symbol . index) */
-   tr7_t  vsyn;      /* list of pairs (syntax . vars) */
-   tr7_t  syinst;    /* list of syntax the pair identify the instance */
-   tr7_t  sysy;      /* list of (symbol syntax-instance . pseudo-loc) */
-   cpl_t  upper;     /* upper compilation context */
-   int    count;     /* count of variables */
-   int    inlet;     /* ensure local variables */
+   tr7_engine_t tsc;     /* the engine */
+   tr7_t        cont;    /* currently compiled continuation */
+   tr7_t        vars;    /* list of pairs (symbol . index) */
+   tr7_t        vsyn;    /* list of pairs (syntax . vars) */
+   tr7_t        syinst;  /* list of syntax the pair identify the instance */
+   tr7_t        sysy;    /* list of (symbol syntax-instance . pseudo-loc) */
+   cpl_t        upper;   /* upper compilation context */
+   int          count;   /* count of variables */
+   int          inlet;   /* ensure local variables */
+   cpl_error_t *error;   /* error reporting */
 };
 /*
-* structure used for saving variables
+* kind of compile error reported
+*/
+enum cpl_error_kind {
+   CPL_ERROR_NONE,     /* no error */
+   CPL_ERROR_SYNTAX,   /* syntax error */
+   CPL_ERROR_VALIDITY, /* validity error */
+   CPL_ERROR_INTERNAL  /* internal error */
+};
+/*
+* structure for reporting compiling errors
+*/
+struct cpl_error_s {
+   const char *text;   /* text explaining the error */
+   tr7_t       args;   /* arguments of the error */
+   tr7_t       expr;   /* compiled expression */
+   int         kind;   /* kind of error if any */
+};
+/*
+* structure used for saving context of variables
 */
 struct cpl_vars_s {
    tr7_t  vars;      /* saved vars */
@@ -14313,7 +14741,7 @@ typedef int (*cplcb_t)(cpl_t, tr7_t);
 /*
 * Initialisation of a compiling context for a given engine and upper.
 */
-static void cpl_init(cpl_t cpl, tr7_engine_t tsc)
+static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
 {
    cpl->tsc = tsc;
    cpl->upper = NULL;
@@ -14324,13 +14752,19 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc)
    cpl->syinst = TR7_NIL;
    cpl->count = 0;
    cpl->inlet = 0;
+   cpl->error = error;
+   error->text = NULL;
+   error->args = TR7_VOID;
+   error->expr = TR7_VOID;
+   error->kind = CPL_ERROR_NONE;
 }
 /*
-* Initialisation of a compiling context for a given engine and upper.
+* Initialisation of a compiling context for a given engine
+* and upper compiling context.
 */
 static void cpl_enter(cpl_t cpl, cpl_t upper)
 {
-   cpl->tsc = upper->tsc; /* when upper!=NULL it should be upper->tsc for sure */
+   cpl->tsc = upper->tsc;
    cpl->upper = upper;
    cpl->cont = TR7_NIL;
    cpl->vars = TR7_NIL;
@@ -14339,6 +14773,7 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
    cpl->syinst = upper->syinst;
    cpl->count = 0;
    cpl->inlet = 1;
+   cpl->error = upper->error;
 }
 /*
 * save the current state of variables of cpl in savars
@@ -14366,29 +14801,49 @@ static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
    cpl->syinst = savars->syinst;
 }
 /*
+* report a compilation error
+*/
+static int cpl_error(cpl_t cpl, const char *text, tr7_t args, int kind)
+{
+   cpl->error->text = text;
+   cpl->error->args = args;
+   cpl->error->kind = kind;
+   return -1;
+}
+/*
+* report a syntax error
 */
 static int cpl_syntax_error(cpl_t cpl, const char *text, tr7_t args)
 {
-   return -1;
+   return cpl_error(cpl, text, args, CPL_ERROR_SYNTAX);
 }
 /*
+* report a validity error
 */
 static int cpl_validity_error(cpl_t cpl, const char *text, tr7_t args)
 {
-   return -1;
+   return cpl_error(cpl, text, args, CPL_ERROR_VALIDITY);
 }
 /*
+* report an internal error
+*/
+static int cpl_internal_error(cpl_t cpl, const char *text, tr7_t args)
+{
+   return cpl_error(cpl, text, args, CPL_ERROR_INTERNAL);
+}
+/*
+* report a out of memory error
 */
 static int cpl_oom(cpl_t cpl)
 {
-   return -1;
+   return cpl_internal_error(cpl, "out of memory", TR7_VOID);
 }
 /*
 */
 static int cpl_emit(cpl_t cpl, tr7_t cont)
 {
    cpl->cont = cont;
-   return -TR7_IS_NIL(cont);
+   return TR7_IS_NIL(cont) ? cpl_oom(cpl) : 0;
 }
 static int cpl_emit1(cpl_t cpl, tr7_t v1)
 {
@@ -14749,7 +15204,7 @@ static cpl_qq_type_t cpl_qq_get_type(cpl_t cpl, tr7_t item)
       return cpl_qq_UnquoteSplicing;
 
    if (cpl_is_symbol(cpl, item)) {
-      if (compile_is_value(cpl, item, KEY(QUASIQUOTE)))
+      if (compile_is_value(cpl, item, KEYWORD(QUASIQUOTE)))
          return cpl_qq_QuasiQuote;
    }
    return cpl_qq_List;
@@ -15648,7 +16103,9 @@ static int cpl_op_guard(cpl_t upper, tr7_t args)
 
    return cpl_emit2(upper, BOP(GUARD), guard);
 }
-
+/*
+* common compilation of 'delay' and 'delay-force'
+*/
 static int compile_delay(cpl_t cpl, tr7_t args, tr7_t bop)
 {
    int rc;
@@ -15802,7 +16259,7 @@ static int declare_define_record_type(cpl_t cpl, tr7_t args)
          if (!TR7_IS_SYMBOL(fname))
             return -1;
          iter = TR7_CDR(iter);
-         
+
          if (tr7_memq_pair(fname, iter) != NULL)
             return -1;
 
@@ -16462,7 +16919,7 @@ static int declare_transformer_spec(cpl_t cpl, tr7_t trfspec, tr7_t keyword, tr7
          return -1;
       x = TR7_CAR(iter);
    }
-   
+
    /* get and check literals */
    literals = x;
    while (TR7_IS_PAIR(x)) {
@@ -16634,6 +17091,381 @@ static int cpl_op_macro(cpl_t cpl, tr7_t args)
    return -1; /* unsupported for ever */
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+void save_from_C_call(tr7_engine_t tsc);
+void restore_from_C_call(tr7_engine_t tsc);
+
+/*
+* load a library
+*/
+static int cpl_load_library(cpl_t cpl, tr7_t libname)
+{
+   char basename[BASENAME_SIZE + 1];
+   const libdef_t *slib;
+   tr7_t env, memo, iter;
+   int rc, len;
+
+   /* validate the name */
+   if (!is_valid_libname(libname))
+      return cpl_validity_error(cpl, "invalid library name", libname);
+
+   /* convert libname to basename */
+   len = get_libname(libname, basename, (int)sizeof basename);
+   if (len > BASENAME_SIZE)
+      return cpl_validity_error(cpl, "library name too long", libname);
+
+   /* prepare environment */
+   env = mk_environment(cpl->tsc, cpl->tsc->global_env, 1);
+   memo = tr7_cons(cpl->tsc, libname, env);
+   cpl->tsc->libraries = tr7_cons(cpl->tsc, memo, cpl->tsc->libraries);
+
+   /* search a standard library */
+   rc = 0;
+   basename[len] = 0;
+   slib = search_builtin_lib(basename);
+   if (slib)
+      add_builtin_lib(cpl->tsc, env, slib);
+   else {
+      /* load the file */
+      if (!load_enter_search_import(cpl->tsc, basename, len))
+         rc = cpl_validity_error(cpl, "unable to locate library", libname);
+      else {
+         save_from_C_call(cpl->tsc);
+         cpl->tsc->dump = TR7_NIL;
+         cpl->tsc->envir = env;
+         cpl->tsc->retcode = 0;
+         Eval_Cycle(cpl->tsc, OP(REPL_READ));
+         restore_from_C_call(cpl->tsc);
+         rc = cpl->tsc->retcode;
+      }
+   }
+   if (rc < 0) {
+      /* clean environment on error */
+      iter = cpl->tsc->libraries;
+      if (TR7EQ(memo, TR7_CAR(iter)))
+         cpl->tsc->libraries = TR7_CDR(iter);
+      else {
+         while (!TR7EQ(memo, TR7_CADR(iter)))
+            iter = TR7_CDR(iter);
+         TR7_CDR(iter) = TR7_CDDR(iter);
+      }
+   }
+   return rc;
+}
+
+/*
+* search the library and return its environment
+*/
+static int cpl_get_library(cpl_t cpl, tr7_t libname, tr7_t *libenv)
+{
+   tr7_pair_t pair;
+   int rc;
+
+   /* check if already here */
+   pair = tr7_asse_pair(libname, cpl->tsc->libraries);
+   if (pair == NULL) {
+      /* load the library */
+      rc = cpl_load_library(cpl, libname);
+      if (rc < 0)
+         return rc;
+
+      /* check if loaded */
+      pair = tr7_asse_pair(libname, cpl->tsc->libraries);
+      if (pair == NULL)
+         return cpl_validity_error(cpl, "library not found (mismatch of names?)", libname);
+   }
+   /* found */
+   *libenv = pair->cdr;
+   return 0;
+}
+/*
+* check if library is available
+*/
+static int cpl_has_library(cpl_t cpl, tr7_t libname)
+{
+   tr7_t libenv;
+   return cpl_get_library(cpl, libname, &libenv) >= 0;
+}
+
+typedef int (*cpl_import_cb_t)(cpl_t cpl, tr7_t sym, tr7_t val, void *closure);
+
+#define SIZE_PREFIXING_BUFFER 200
+
+struct cpl_importset_s {
+   cpl_import_cb_t callback;
+   void *closure;
+   cpl_t cpl;
+};
+
+struct cpl_importset_list_s {
+   cpl_import_cb_t callback;
+   void *closure;
+   tr7_t list;
+   tr7_t done;
+};
+
+struct cpl_importset_prefix_s {
+   cpl_import_cb_t callback;
+   void *closure;
+   unsigned offset;
+   char buffer[SIZE_PREFIXING_BUFFER];
+};
+
+static int cpl_importset(cpl_t cpl,  tr7_t set, cpl_import_cb_t import, void *closure);
+/*
+* import symbol value to environment
+*/
+static int cpl_importset_add_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
+{
+   tr7_t envir = (tr7_t)closure;
+   return environment_set(cpl->tsc, sym, val, envir, 1) ? 0 : cpl_oom(cpl);
+}
+/*
+* import possibly renamed symbol
+*/
+static int cpl_importset_rename_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
+{
+   struct cpl_importset_list_s *s = (struct cpl_importset_list_s*)closure;
+   tr7_pair_t ren = tr7_assq_pair(sym, s->list);
+   if (ren != NULL) {
+      s->done = TR7_CONS(cpl->tsc, sym, s->done);
+      sym = TR7_CAR(ren->cdr);
+   }
+   return s->callback(cpl, sym, val, s->closure);
+}
+/*
+* import only symbols
+*/
+static int cpl_importset_only_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
+{
+   struct cpl_importset_list_s *s = (struct cpl_importset_list_s*)closure;
+   if (tr7_memq_pair(sym, s->list) == NULL)
+      return 0;
+   s->done = TR7_CONS(cpl->tsc, sym, s->done);
+   return s->callback(cpl, sym, val, s->closure);
+}
+/*
+* import except symbols
+*/
+static int cpl_importset_except_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
+{
+   struct cpl_importset_list_s *s = (struct cpl_importset_list_s*)closure;
+   if (tr7_memq_pair(sym, s->list) == NULL)
+      return s->callback(cpl, sym, val, s->closure);
+   s->done = TR7_CONS(cpl->tsc, sym, s->done);
+   return 0;
+}
+/*
+* common processing for import only, except, rename
+*/
+static int cpl_import_list(cpl_t cpl, tr7_t set, cpl_import_cb_t importer, void *closure, cpl_import_cb_t process, int isrename)
+{
+   int rc;
+   tr7_t args, subset, iter, nfound, sym;
+   struct cpl_importset_list_s s;
+
+   /* from set==(key subset args) extracts subset and args */
+   args = TR7_CDR(set);
+   if (!TR7_IS_PAIR(args))
+      return cpl_syntax_error(cpl, "bad import set", set);
+   subset = TR7_CAR(args);
+   args = TR7_CDR(args);
+
+   /* check arguments */
+   for (iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      sym = TR7_CAR(iter);
+      if (isrename) {
+         if (!TR7_IS_PAIR(sym) || !TR7_IS_PAIR(TR7_CDR(sym))
+          || !TR7_IS_NIL(TR7_CDDR(sym)) || !TR7_IS_SYMBOL(TR7_CADR(sym)))
+            return cpl_syntax_error(cpl, "bad rename spec", sym);
+         sym = TR7_CAR(sym);
+      }
+      if (!TR7_IS_SYMBOL(sym))
+         return cpl_syntax_error(cpl, "not a symbol", sym);
+   }
+   if (!TR7_IS_NIL(iter))
+         return cpl_syntax_error(cpl, "improper import", args);
+
+   /* process */
+   s.callback = importer;
+   s.closure = closure;
+   s.list = args;
+   s.done = TR7_NIL;
+   rc = cpl_importset(cpl, subset, process, &s);
+   if (rc < 0 || tr7_list_length(s.done) == tr7_list_length(s.list))
+      return rc;
+
+   /* some symbol not found */
+   for (nfound = TR7_NIL, iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      sym = isrename ? TR7_CAAR(iter) : TR7_CAR(iter);
+      if (tr7_memq_pair(sym, s.done) == NULL)
+         nfound = TR7_CONS2(cpl->tsc, sym, nfound);
+   }
+   return cpl_validity_error(cpl, "imported symbol(s) not found", nfound);
+}
+/*
+* import prefixed symbol
+*/
+static int cpl_import_prefix_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
+{
+   tr7_t nsym;
+   struct cpl_importset_prefix_s *s = (struct cpl_importset_prefix_s*)closure;
+   const char *post = tr7_symbol_string(sym);
+   size_t length = tr7_symbol_length(sym);
+   if (length + s->offset >= sizeof s->buffer)
+      return cpl_validity_error(cpl, "prefixed too long", sym);
+   memcpy(&s->buffer[s->offset], post, length);
+   nsym = tr7_get_symbol_length(cpl->tsc, s->buffer, length + s->offset, 1);
+   if (TR7_IS_NIL(nsym))
+      return cpl_oom(cpl);
+   return s->callback(cpl, nsym, val, s->closure);
+}
+/*
+* prepare importing prefixed symbols
+*/
+static int cpl_import_prefix(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, void *closure)
+{
+   struct cpl_importset_prefix_s s;
+   const char *prestr;
+   size_t prelen;
+   tr7_t pre, subset;
+
+   /* from set==(prefix subset pre) extracts subset and pre */
+   pre = TR7_CDR(set);
+   if (!TR7_IS_PAIR(pre))
+      return cpl_syntax_error(cpl, "bad import set", set);
+   subset = TR7_CAR(pre);
+   pre = TR7_CDR(pre);
+   if (!TR7_IS_PAIR(pre) || !TR7_IS_NIL(TR7_CDR(pre)))
+      return cpl_syntax_error(cpl, "bad import set", set);
+   pre = TR7_CAR(pre);
+   if (!TR7_IS_SYMBOL(pre))
+      return cpl_syntax_error(cpl, "bad import set", set);
+
+   /* extract and copy prefix string */
+   prestr = tr7_symbol_string(pre);
+   prelen = tr7_symbol_length(pre);
+   if (prelen >= sizeof s.buffer)
+      return cpl_validity_error(cpl, "prefix too long", pre);
+
+   s.offset = (unsigned)prelen;
+   memcpy(s.buffer, prestr, prelen);
+   return cpl_importset(cpl, subset, cpl_import_prefix_cb, &s);
+}
+/*
+* adapt env-enum callback to import callback
+*/
+static int cpl_importset_cb(void *closure, tr7_t sym, tr7_t val)
+{
+   struct cpl_importset_s *s = (struct cpl_importset_s *)closure;
+   return s->callback(s->cpl, sym, val, s->closure);
+}
+/*
+* import any import set
+*/
+static int cpl_importset(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, void *closure)
+{
+   int rc;
+   tr7_t head, env;
+   struct cpl_importset_s s;
+
+   if (!TR7_IS_PAIR(set))
+      return cpl_syntax_error(cpl, "bad import set", set);
+   head = TR7_CAR(set);
+
+   if (TR7EQ(head, SYMBOL(ONLY)))
+      return cpl_import_list(cpl, set, importer, closure, cpl_importset_only_cb, 0);
+
+   if (TR7EQ(head, SYMBOL(EXCEPT)))
+      return cpl_import_list(cpl, set, importer, closure, cpl_importset_except_cb, 0);
+
+   if (TR7EQ(head, SYMBOL(RENAME)))
+      return cpl_import_list(cpl, set, importer, closure, cpl_importset_rename_cb, 1);
+
+   if (TR7EQ(head, SYMBOL(PREFIX)))
+      return cpl_import_prefix(cpl, set, importer, closure);
+
+   rc = cpl_get_library(cpl, set, &env);
+   if (rc >= 0) {
+      s.callback = importer;
+      s.closure = closure;
+      s.cpl = cpl;
+      rc = environment_enumerate(env, cpl_importset_cb, &s);
+   }
+   return rc;
+}
+/*
+* compile import: does not produce code but add symbols to current global environment
+*/
+static int cpl_op_import(cpl_t cpl, tr7_t args)
+{
+   int rc;
+   tr7_t iter, set;
+
+   for (iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      set = TR7_CAR(args);
+      rc = cpl_importset(cpl, set, cpl_importset_add_cb, &cpl->tsc->envir);
+      if (rc < 0)
+         return rc;
+   }
+   if (!TR7_IS_NIL(args))
+      return cpl_syntax_error(cpl, "bad import set", iter);
+   if (iter == args)
+      return cpl_validity_error(cpl, "empty import set", args);
+   return 0;
+}
+
 static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
 {
    int rc, rcs;
@@ -16660,7 +17492,7 @@ static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
    if (TR7EQ(head, SYMBOL(LIBRARY))) {
       if (!TR7_IS_PAIR(rest))
          return -1;
-      return 0; /* TODO: implement the test for libraries */
+      return cpl_has_library(cpl, TR7_CAR(rest));
    }
 
    if (TR7EQ(head, SYMBOL(OR)))
@@ -16704,23 +17536,360 @@ static int cpl_op_cond_expand(cpl_t cpl, tr7_t args)
    return compile_optional_sequence(cpl, exprs);
 }
 
-static int cpl_op_import(cpl_t cpl, tr7_t args)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+static int cpl_read(cpl_t cpl, port_t *pt, int (*fun)(cpl_t,tr7_t,void*), void *closure)
 {
-   /* TODO TODO TODO */
+   int rc;
+   tr7_t value;
+   for(;;) {
+      rc = do_read_with_datum(cpl->tsc, pt);
+      if (rc < 0)
+         return cpl_syntax_error(cpl, "read error", TR7_FROM_INT(-rc));
+      value = cpl->tsc->value;
+      if (TR7_IS_EOF(value))
+         return 0;
+      rc = fun(cpl, value, closure);
+      if (rc < 0)
+         return rc;
+   }
+}
+
+/*
+* helper to implement 'include', 'include-ci' and 'include-library-declarations'
+*/
+static int cpl_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*fun)(cpl_t,tr7_t,void*), void *closure)
+{
+   const char *base;
+   int rc;
+   tr7_t iter, head;
+   port_t *pt;
+   for(iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      head = TR7_CAR(iter);
+      if (!TR7_IS_STRING(head))
+         return cpl_validity_error(cpl, "not a string", head);
+      base = (const char*)TR7_CONTENT_STRING(head);
+      if (cpl->tsc->loadflags & LOADF_SHOW_LOAD) {
+         log_str(cpl->tsc, "Loading ");
+         log_str(cpl->tsc, base);
+         log_str(cpl->tsc, "\n");
+      }
+      if (!load_enter_search_include(cpl->tsc, base, ci_loadflag))
+         return cpl_validity_error(cpl, "unable to open", head);
+      pt = TR7__PORT__PORT(cpl->tsc->loadport);
+      rc = cpl_read(cpl, pt, fun, closure);
+      load_leave(cpl->tsc);
+      if (rc < 0)
+         return rc;
+   }
+   if (!TR7_IS_NIL(iter))
+      return cpl_validity_error(cpl, "imporper list", iter);
    return 0;
+}
+
+/*
+* return a list containing included files
+*/
+static int cpl_get_include_list_cb(cpl_t cpl, tr7_t value, void *closure)
+{
+   tr7_t **tail = closure, item = TR7_CONS2(cpl->tsc, value, TR7_NIL);
+   **tail = item;
+   *tail = &TR7_CDR(item); /* TODO safe when alloc fails */
+   return 0;
+}
+static int cpl_get_include_list(cpl_t cpl, tr7_t args, int flags, tr7_t *found)
+{
+   tr7_t head = TR7_NIL, *queue = &head;
+   return cpl_include(cpl, args, flags, cpl_get_include_list_cb, &queue);
+}
+static int cpl_do_include(cpl_t cpl, tr7_t args, int flags)
+{
+   tr7_t value;
+   int rc = cpl_get_include_list(cpl, args, flags, &value);
+   return rc < 0 ? rc : compile_body(cpl, value);
+}
+/*
+* splice expand of cond-expand in define-library
+*/
+static int cpl_deflib_splice_expand(cpl_t cpl, tr7_t indecls, tr7_t *outdecls)
+{
+   int rc;
+   tr7_t result, exhead, head, exnext, next;
+
+   if (TR7_IS_PAIR(indecls)) {
+      /* pair */
+      head = TR7_CAR(indecls);
+      next = TR7_CDR(indecls);
+
+      /* recursive expand of tail */
+      rc = cpl_deflib_splice_expand(cpl, next, &exnext);
+      if (rc < 0)
+         return rc;
+
+      /* check if (cond-expand ...) or (include-library-declarations ...) */
+      exhead = head;
+      if (TR7_IS_PAIR(head)) {
+         tr7_t first = TR7_CAR(head);
+
+         /* cond-expand ? */
+         if (TR7EQ(first, SYMBOL(COND_EXPAND)))
+            rc = cpl_get_cond_expand(cpl, TR7_CDR(head), &exhead);
+
+         /* include-library-declarations ? */
+         else if (TR7EQ(first, SYMBOL(INCLUDE_LIB_DECL)))
+            rc = cpl_get_include_list(cpl, TR7_CDR(head), 0, &exhead);
+
+         if (rc < 0)
+            return rc;
+      }
+
+      /* is head changed? */
+      if (!TR7EQ(exhead, head)) {
+         /* yes, first recursive expansion */
+         rc = cpl_deflib_splice_expand(cpl, exhead, &result);
+         if (rc < 0)
+            return rc;
+         /* then, append lists as spliced */
+         result = tr7_append2(cpl->tsc, result, exnext);
+         if (TR7_IS_FALSE(result))
+            return cpl_oom(cpl);
+      }
+      else {
+         /* no, head unchanged, is tail changed? */
+         if (TR7EQ(exnext, next))
+            result = indecls; /* no, result is unchanged input */
+         else {
+            result = TR7_CONS2(cpl->tsc, head, exnext);
+            if (TR7_IS_NIL(result))
+               return cpl_oom(cpl);
+         }
+      }
+      *outdecls = result;
+   }
+   else if (TR7_IS_NIL(indecls))
+      *outdecls = indecls;
+   else
+      return cpl_syntax_error(cpl, "improper library definition", indecls);
+   return 0;
+}
+
+static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
+{
+   int rc = 0;
+   tr7_t iter, first, head, args;
+
+   /* iterate over the list */
+   for (iter = decls; rc >= 0 && TR7_IS_PAIR(iter); iter = TR7_CDR(iter)) {
+      head = TR7_CAR(iter);
+      if (!TR7_IS_PAIR(head))
+         return cpl_syntax_error(cpl, "unexpected content in library definition", first);
+      first = TR7_CAR(head);
+      args = TR7_CDR(head);
+
+      /* importing */
+      if (TR7EQ(first, SYMBOL(IMPORT)))
+         rc = cpl_op_import(cpl, args);
+
+      /* definitions */
+      else if (TR7EQ(first, SYMBOL(BEGIN)))
+         rc = compile_body(cpl, args);
+
+      /* includes */
+      else if (TR7EQ(first, SYMBOL(INCLUDE)))
+         rc = cpl_do_include(cpl, args, 0);
+      else if (TR7EQ(first, SYMBOL(INCLUDE_CI)))
+         rc = cpl_do_include(cpl, args, LOADF_FOLDCASE);
+
+      /* deferred export */
+      else if (TR7EQ(first, SYMBOL(EXPORT)))
+         rc = 0;
+
+      /* unexpected */
+      else
+         rc = cpl_syntax_error(cpl, "unexpected define library item", head);
+   }
+   return rc;
+}
+
+/* helper for define library exports */
+static int cpl_export(cpl_t cpl, tr7_t args, tr7_t fromenv, tr7_t toenv)
+{
+   tr7_t exports[3], value, it;
+   int rc;
+
+   for(it = args ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      exports[1] = TR7_CAR(it);
+      if (TR7_IS_SYMBOL(exports[1]))
+         exports[2] = exports[1];
+      else {
+         rc = tr7_get_list_cars(exports[1], 3, exports, NULL);
+         if (rc != 3 || !TR7EQ(exports[0], SYMBOL(RENAME))
+            || !TR7_IS_SYMBOL(exports[1]) ||   !TR7_IS_SYMBOL(exports[2]))
+            return cpl_syntax_error(cpl, "invalid export", TR7_CAR(it));
+      }
+      rc = environment_get(fromenv, exports[1], &value);
+      if (!rc)
+         return cpl_validity_error(cpl, "export symbol not found", exports[1]);
+      rc = environment_set(cpl->tsc, exports[2], value, toenv, 1);
+      if (!rc)
+         return cpl_oom(cpl);
+   }
+   if (!TR7_IS_NIL(it))
+      return cpl_syntax_error(cpl, "improper export", it);
+   return 0;
+}
+
+static int cpl_deflib_export(cpl_t cpl, tr7_t decls, tr7_t fromenv, tr7_t toenv)
+{
+   int rc = 0;
+   tr7_t iter, first, head;
+
+   /* iterate over the list for processing exports */
+   for (iter = decls; rc >= 0 && TR7_IS_PAIR(iter); iter = TR7_CDR(iter)) {
+      head = TR7_CAR(iter);
+      first = TR7_CAR(head);
+      if (TR7EQ(first, SYMBOL(EXPORT)))
+         rc = cpl_export(cpl, TR7_CDR(head), fromenv, toenv);
+   }
+   return rc;
 }
 
 static int cpl_op_define_library(cpl_t cpl, tr7_t args)
 {
-   /* TODO TODO TODO */
-   return 0;
+   tr7_t libname, libdcls, libexp, libdsc, libenv, expenv, curenv;
+   struct cpl_s lcpl;
+   int rc;
 
+   /* get the library name */
+   if (!TR7_IS_PAIR(args))
+      return cpl_syntax_error(cpl, "missing library name", args);
+   libname = TR7_CAR(args);
 
+   /* check library name */
+   if (!is_valid_libname(libname))
+      return cpl_validity_error(cpl, "bad library name", libname);
+
+   /* check if already defined */
+   if (NULL != tr7_asse_pair(libname, cpl->tsc->libraries))
+      return cpl_validity_error(cpl, "already defined library", libname);
+
+   /* retrieves the specifications of the library */
+   libdcls = TR7_CDR(args);
+   rc = tr7_list_length(libdcls);
+   if (rc <= 0)
+      return cpl_validity_error(cpl, "invalid library specification", args);
+
+   /* expands cond expands and include */
+   rc = cpl_deflib_splice_expand(cpl, libdcls, &libexp);
+   if (rc <= 0)
+      return rc;
+
+   cpl_init(&lcpl, cpl->tsc, cpl->error);
+   curenv = lcpl.tsc->envir;
+   libenv = mk_environment(lcpl.tsc, lcpl.tsc->global_env, 1);
+   expenv = mk_environment(lcpl.tsc, TR7_NIL, 1);
+   libdsc = tr7_cons(lcpl.tsc, libname, expenv);
+   lcpl.tsc->libraries = tr7_cons(lcpl.tsc, libdsc, lcpl.tsc->libraries);
+
+   /* process definitions of expanded content */
+   lcpl.tsc->envir = libenv;
+   rc = cpl_deflib_defines(&lcpl, libexp);
+   lcpl.tsc->envir = curenv;
+   if (rc <= 0)
+      return rc;
+   rc = cpl_deflib_export(cpl, libexp, libenv, expenv);
+   return rc;
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 /*
 * Definition of opidx_t, the operation codes enumeration
 */
+#if PSRUN
+static int cpl_op_run(cpl_t cpl, tr7_t args){return -1;}
+#endif
 #define _BEGIN_LIBRARY_(ID,NAME)
 #define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)
@@ -16774,16 +17943,8 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    return rc;
 }
 
-static int compile_body_sequence(cpl_t cpl, tr7_t args)
-{
-   tr7_t cdr = TR7_CDR(args);
-   if (TR7_IS_PAIR(cdr)) {
-      int rc = compile_body_sequence(cpl, cdr);
-      if (rc < 0)
-         return rc;
-   }
-   return compile_expr(cpl, TR7_CAR(args), 1);
-}
+static int compile_expr(cpl_t cpl, tr7_t args, int predeclared);
+static int compile_body_sequence(cpl_t cpl, tr7_t args);
 
 static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn, int predeclared)
 {
@@ -16852,6 +18013,17 @@ static int declare_body_items(cpl_t cpl, tr7_t args)
    return rc;
 }
 
+static int compile_body_sequence(cpl_t cpl, tr7_t args)
+{
+   tr7_t cdr = TR7_CDR(args);
+   if (TR7_IS_PAIR(cdr)) {
+      int rc = compile_body_sequence(cpl, cdr);
+      if (rc < 0)
+         return rc;
+   }
+   return compile_expr(cpl, TR7_CAR(args), 1);
+}
+
 static int compile_body(cpl_t cpl, tr7_t args)
 {
    int rc;
@@ -16865,12 +18037,7 @@ static int compile_body(cpl_t cpl, tr7_t args)
    return rc;
 }
 
-static int compile_expression(cpl_t cpl, tr7_t args)
-{
-   return compile_expr(cpl, args, 0);
-}
-
-static int compile_expr(cpl_t cpl, tr7_t args, int predeclared)
+static int compile_expr_checked(cpl_t cpl, tr7_t expr, int predeclared)
 {
    tr7_pair_t pair;
    tr7_t head, vvalue, trf;
@@ -16878,14 +18045,14 @@ static int compile_expr(cpl_t cpl, tr7_t args, int predeclared)
 
 #if 0
 log_str(cpl->tsc, "compiling: ");
-log_item(cpl->tsc, args);
+log_item(cpl->tsc, expr);
 log_str(cpl->tsc, "\n");
 #endif
 
    /* is it a pair? */
-   if (TR7_IS_PAIR(args) && tr7_memq_pair(args, cpl->sysy) == NULL) {
+   if (TR7_IS_PAIR(expr) && tr7_memq_pair(expr, cpl->sysy) == NULL) {
       /* yes, get the head of the pair */
-      pair = TR7_TO_PAIR(args);
+      pair = TR7_TO_PAIR(expr);
       head = pair->car;
 
       if (cpl_is_symbol(cpl, head)) {
@@ -16894,7 +18061,7 @@ log_str(cpl->tsc, "\n");
          if (TR7_IS_SYNTAX(vvalue))
             return compile_syntax(cpl, pair->cdr, vvalue, predeclared);
          if (TR7_IS_TRANSFORM(vvalue)) {
-            rc = eval_syntax_rules_transform(cpl, vvalue, args, &trf);
+            rc = eval_syntax_rules_transform(cpl, vvalue, expr, &trf);
             if (rc < 0)
                return rc;
             return compile_expr(cpl, trf, predeclared);
@@ -16910,15 +18077,28 @@ log_str(cpl->tsc, "\n");
       }
 
       /* compile a call */
-      return cpl_call(cpl, args, vvalue);
+      return cpl_call(cpl, expr, vvalue);
    }
 
    /* is it a symbol? */
-   if (cpl_is_symbol(cpl, args))
-      return compile_get_var(cpl, args);
+   if (cpl_is_symbol(cpl, expr))
+      return compile_get_var(cpl, expr);
 
    /* the value for itself */
-   return cpl_emit1(cpl, args);
+   return cpl_emit1(cpl, expr);
+}
+
+static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared)
+{
+   int rc = compile_expr_checked(cpl, expr, predeclared);
+   if (rc < 0 && TR7_IS_VOID(cpl->error->expr))
+      cpl->error->expr = expr;
+   return rc;
+}
+
+static int compile_expression(cpl_t cpl, tr7_t expr)
+{
+   return compile_expr(cpl, expr, 0);
 }
 
 /* operation 'compile' */
@@ -16926,11 +18106,16 @@ static eval_status_t op_compile(tr7_engine_t tsc)
 {
    int rc;
    struct cpl_s cpl;
-   cpl_init(&cpl, tsc);
+   struct cpl_error_s error;
+   cpl_init(&cpl, tsc, &error);
    rc = compile_expression(&cpl, TR7_CAR(cpl.tsc->args));
    /* emit let if needed */
    if (rc >= 0 && cpl.count > 0)
       rc = cpl_emit2(&cpl, BOP(LET), TR7_FROM_INT(cpl.count));
+#if PSRUN
+   if (rc >= 0)
+      rc = cpl_emit1(&cpl, KEYWORD(SRUN));
+#endif
    return s_return_single(cpl.tsc, cpl.cont);
 }
 #endif
@@ -16972,6 +18157,9 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->dump = TR7_NIL;
 #if OPTIMIZE_NO_CALLCC
    tsc->savestack = TR7_NIL;
+#endif
+#if RESEARCH
+   tsc->locals = TR7_NIL;
 #endif
    tsc->values = TR7_NIL;
    tsc->value = TR7_NIL;
@@ -17038,6 +18226,9 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->dump = TR7_NIL;
 #if OPTIMIZE_NO_CALLCC
    tsc->savestack = TR7_NIL;
+#endif
+#if RESEARCH
+   tsc->locals = TR7_NIL;
 #endif
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
@@ -17330,6 +18521,13 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 /*================= (scheme base) ====================*/
 _BEGIN_LIBRARY_(base, "scheme/base")
 
+#if RESEARCH
+#if PSRUN
+   _SYNTAX_(op_run, "#_RUN_", 0, 0, NULL, SRUN)
+   ___OPER_(op_run, NULL, 0, 0, NULL, PRUN)
+   ___OPER_(op_xrun, NULL, 0, 0, NULL, XRUN)
+#endif
+#endif
    /*------- primitive (4.1) ----------*/
    ___OPER_(op_ieval, NULL, 0, 0, NULL, IEVAL)
    ___OPER_(op_e0args, NULL, 0, 0, NULL, E0ARGS)

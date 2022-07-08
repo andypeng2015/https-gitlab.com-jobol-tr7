@@ -2,6 +2,21 @@
 
 (import (scheme write))
 
+(define a '<a>)
+(define b '<b>)
+(define c '<c>)
+(define d '<d>)
+(define e '<e>)
+(define f '<f>)
+(define u '<u>)
+(define v '<v>)
+(define w '<w>)
+(define x '<x>)
+(define y '<y>)
+(define z '<z>)
+(define (action x y) (list x y))
+(define pass list)
+
 (define test-cases '(
 
    ; reference
@@ -27,7 +42,7 @@
    (begin 1)
    (begin 1 2)
    (begin 1 2 3)
-   (begin (a b) (c d (e)) (f))
+   ;(begin (a b) (c d (e)) (f))
 
    ; if then else
    (if a b)
@@ -61,12 +76,13 @@
 
    ; case
    (case a ((1 2 3) 1) ((4 5 6) 2) (else 3))
-   (case a ((1 2 3) => x) ((4 5 6) => y) (else => z))
+   (case a ((1 2 3) 1) ((4 <a> 6) 2) (else 3))
+   (case a ((1 2 3) => x) ((4 5 6) => y) (else => pass))
 
    ; let
    (let () 5)
-   (let ((a u)(b a)) b a)
-   (let* ((a u)(b a)) b a)
+   (let ((a u)(b a)) a b)
+   (let* ((a u)(b a)) a b)
    (let ((a 5)) (let ((b a)) b) a)
    (let-values (((a b) (values 5 6)))  b a)
 
@@ -76,39 +92,39 @@
 
    ; define
    (define a 3)
-   (let () (define a 3))
+   (let () (define a 4))
    (define (1+ x) (+ x 1))
 
    ; define-values
-   (define-values (a b) (values 1 2))
-   (let () (define-values (a b) (values 1 2)))
+   (define-values (a b) (values 5 6))
+   (let () (define-values (a b) (values 7 8)))
 
    ; set!
-   (set! a 5)
-   (let () (set! a 5))
-   (let ((a 1)(b 2)) (set! a 5))
+   (set! a 9)
+   (let () (set! a 15))
+   (let ((a 1)(b 2)) (set! a 20))
 
    ; lambda
    (lambda () e)
    (lambda (a b) e a)
-   (lambda (a . b) (lambda u (+ e a u)))
+   (lambda (a . b) (lambda u (+ e a c)))
 
    ; calling
-   (a)
-   (a b)
-   (a b c)
-   (a b c d)
-   (a (b c) d)
-   (a b (c d))
-   (a (b c d))
-   ((a b) c d)
-   (a b . c)
-   (a b c . d)
+   (pass a)
+   (pass a b)
+   (pass a b c)
+   (pass a b c d)
+   (pass a (pass b c) d)
+   (pass a b (pass c d))
+   (pass a (pass b c d))
+   ((car (pass pass)) c d)
+   (pass a b . c)
+   (pass a b c . d)
 
    ; do
-   (do () (#f))
-   (do () (#f 4))
-   (do ((i 1 (+ i 1))) ((> i 10)) (display i))
+   (do () (#t))
+   (do () (#t 4))
+   (do ((i 1 (+ i 1))) ((> i 10)) (display i) (newline))
    (do ((i 1 2)(j 3 4)) (5 6) 7 8)
 
    ; delay
@@ -125,7 +141,7 @@
    (cond-expand (tr8 #f) (tr9 #f) (tr7 8) (else #t))
 
    ; guard
-   (let () (guard (x (a => b) (x c) (else y)) u v w) ZZ)
+   (let () (guard (x (a => b) (x c) (else y)) u v w) z)
    (guard (x (a => b) (x c)) u v w)
 
    ; case-lambda
@@ -184,6 +200,8 @@
    (write-shared expr)
    (display "\n  ==> ")
    (write-shared (compile expr))
+   (display "\n  ... ")
+   (write-shared (eval (compile expr)))
    (newline))
 
 (for-each test test-cases)

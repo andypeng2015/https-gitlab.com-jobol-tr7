@@ -22,6 +22,7 @@ TR7I = tr7i
 
 ALL = $(LIBSTA) $(TR7I) tags
 
+research=yes
 ifeq ($(research),yes)
   MFLAGS += -DRESEARCH=1
 else
