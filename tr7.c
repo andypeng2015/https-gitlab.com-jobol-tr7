@@ -14839,6 +14839,13 @@ static int cpl_oom(cpl_t cpl)
    return cpl_internal_error(cpl, "out of memory", TR7_VOID);
 }
 /*
+* report improper list
+*/
+static int cpl_error_improper_list(cpl_t cpl, tr7_t args)
+{
+   return cpl_syntax_error(cpl, "improper list", args);
+}
+/*
 */
 static int cpl_emit(cpl_t cpl, tr7_t cont)
 {
@@ -17512,28 +17519,28 @@ static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
 
 static int cpl_get_cond_expand(cpl_t cpl, tr7_t args, tr7_t *found)
 {
-   int rc = 0;
-   while (rc == 0 && TR7_IS_PAIR(args)) {
-      tr7_t clause = TR7_CAR(args);
-      if (!TR7_IS_PAIR(clause))
-         return -1;
-      rc = cpl_eval_cond_expand(cpl, TR7_CAR(clause));
-      if (rc > 0) {
-         *found = TR7_CDR(clause);
-         return 1;
+   for(;; args = TR7_CDR(args) ) {
+      if (TR7_IS_NIL(args))
+         return 0;
+      else if (!TR7_IS_PAIR(args))
+         return cpl_error_improper_list(cpl, args);
+      else {
+         tr7_t clause = TR7_CAR(args);
+         if (!TR7_IS_PAIR(clause))
+            return cpl_syntax_error(cpl, "invalid cond-expand clause", clause);
+         else if (cpl_eval_cond_expand(cpl, TR7_CAR(clause)) > 0) {
+            *found = TR7_CDR(clause);
+            return 1;
+         }
       }
-      args = TR7_CDR(args);
    }
-   return -!TR7_IS_NIL(args);
 }
 
 static int cpl_op_cond_expand(cpl_t cpl, tr7_t args)
 {
    tr7_t exprs;
    int rc = cpl_get_cond_expand(cpl, args, &exprs);
-   if (rc <= 0)
-      return rc;
-   return compile_optional_sequence(cpl, exprs);
+   return rc <= 0 ? rc : compile_optional_sequence(cpl, exprs);
 }
 
 
