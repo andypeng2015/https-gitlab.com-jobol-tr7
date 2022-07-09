@@ -7294,7 +7294,13 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
    }
 
    /* match vector */
-   /* TODO */
+   if (TR7_IS_VECTOR(pattern)) {
+      if (!TR7_IS_VECTOR(scan))
+         return 0;
+      x = tr7_vector_to_list(trf->tsc, pattern);
+      y = tr7_vector_to_list(trf->tsc, scan);
+      return matching_transform(trf, x, y);
+   }
 
    /* match others */
 #if 0
@@ -7464,7 +7470,11 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
    }
 
    /* transform vector */
-   /* TODO */
+   if (TR7_IS_VECTOR(template)) {
+      x = tr7_vector_to_list(trf->tsc, template);
+      y = apply_transform(trf, x);
+      return tr7_list_to_vector(trf->tsc, y);
+   }
 
    /* transform others */
    return template;

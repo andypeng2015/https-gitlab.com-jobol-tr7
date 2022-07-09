@@ -243,7 +243,7 @@
      TR7 implementation of R7RS small has few holes:
 
        - 'scheme-report-environment' and 'null-environment' aren't implemented
-       - 'define-syntax' is not 100% hygienic and does not handle arrays
+       - 'define-syntax' is not 100% hygienic
        - immutability of pairs is not managed
        - built-in (scheme ...) libraries are always in the environment
        - reported jiffies are not very accurate
