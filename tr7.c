@@ -2801,6 +2801,42 @@ tr7_t tr7_vector_set(tr7_t vec, int ielem, tr7_t a)
    return TR7_ITEM_VECTOR(vec, ielem) = a;
 }
 /*
+*/
+tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list)
+{
+   tr7_t vec = TR7_NIL, *items;
+   tr7_uint_t len, idx;
+   int i = tr7_list_length(list);
+   if (i >= 0) {
+      len = (tr7_uint_t)i;
+      vec = tr7_make_vector(tsc, len);
+      if (!TR7_IS_NIL(vec)) {
+         items = TR7_ITEMS_VECTOR(vec);
+         for (idx = 0; idx < len ; list = TR7_CDR(list))
+            items[idx++] = TR7_CAR(list);
+      }
+   }
+   return vec;
+}
+/*
+*/
+tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector)
+{
+   tr7_t head = TR7_NIL;
+   tr7_vector_t vec = TR7_AS_VECTOR(vector);
+   if (vec != NULL) {
+      tr7_t *tail = &head;
+      tr7_uint_t idx = 0, len = TR7_VECTOR_LENGTH(vec);
+      while(idx < len) {
+         *tail = TR7_LIST1(tsc, TR7_VECTOR_ITEM(vec, idx++));
+         if (!TR7_IS_PAIR(*tail))
+            return TR7_NIL;
+         tail = &TR7_CDR(*tail);
+      }
+   }
+   return head;
+}
+/*
 **************************************************************************
 *
 * File search
@@ -11470,26 +11506,9 @@ static eval_status_t op_is_vector(tr7_engine_t tsc)
    return s_return_boolean(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
 }
 /*  */
-static tr7_t list_to_vector(tr7_engine_t tsc, tr7_t list)
-{
-   tr7_t vec = TR7_NIL, *items;
-   tr7_uint_t len, idx;
-   int i = tr7_list_length(list);
-   if (i >= 0) {
-      len = (tr7_uint_t)i;
-      vec = tr7_make_vector(tsc, len);
-      if (!TR7_IS_NIL(vec)) {
-         items = TR7_ITEMS_VECTOR(vec);
-         for (idx = 0; idx < len ; list = TR7_CDR(list))
-            items[idx++] = TR7_CAR(list);
-      }
-   }
-   return vec;
-}
-/*  */
 static eval_status_t do_list_to_vector(tr7_engine_t tsc, tr7_t list)
 {
-   tr7_t vec = list_to_vector(tsc, list);
+   tr7_t vec = tr7_list_to_vector(tsc, list);
    if (!TR7_IS_NIL(vec))
       return s_return_single(tsc, vec);
    if (tr7_list_length(list) < 0)
@@ -13719,7 +13738,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
    case TOK_VEC: /* #( */
       sts = do_read_list(tsc, pt, funq);
       if (sts == 0)
-         sts = do_read_set(tsc, list_to_vector(tsc, tsc->value), 0);
+         sts = do_read_set(tsc, tr7_list_to_vector(tsc, tsc->value), 0);
       else if (sts > 0) {
          sts = do_read_set_list2(tsc, SYMBOL(QUASIQUOTE), sts);
          sts = do_read_set_list3(tsc, SYMBOL(APPLY), SYMBOL(VECTOR), sts);
@@ -13756,7 +13775,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
       case TOK_VEC: /* `#( */
          sts = do_read_list(tsc, pt, funq + 1);
          if (sts == 0)
-            sts = do_read_set(tsc, list_to_vector(tsc, tsc->value), 0);
+            sts = do_read_set(tsc, tr7_list_to_vector(tsc, tsc->value), 0);
          else if (sts > 0) {
             sts = do_read_set_list2(tsc, SYMBOL(QUASIQUOTE), sts - 1);
             sts = do_read_set_list3(tsc, SYMBOL(APPLY), SYMBOL(VECTOR), sts);

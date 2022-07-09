@@ -1319,6 +1319,8 @@ TR7_EXPORT tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy);
 TR7_EXPORT tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy);
 
 
+TR7_EXPORT tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list);
+TR7_EXPORT tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector);
 
 
 TR7_EXPORT tr7_t tr7_make_vector_copy(tr7_engine_t tsc, tr7_t *items, size_t len);
