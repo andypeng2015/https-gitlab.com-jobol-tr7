@@ -9526,6 +9526,12 @@ static eval_status_t op_letrec_syntax(tr7_engine_t tsc)
    return do_let_syntax(tsc, 1);
 }
 
+/* implement 'syntax-error' */
+static eval_status_t op_syntax_error(tr7_engine_t tsc)
+{
+   return Error_1(tsc, "syntax-error report", tsc->args);
+}
+
 /* operate 'define' or 'macro' */
 static eval_status_t do_define_or_macro(tr7_engine_t tsc, opidx_t nextop)
 {
@@ -17093,6 +17099,11 @@ static int cpl_op_define_syntax(cpl_t cpl, tr7_t args)
    return rc < 0 ? rc : compile_define_syntax(cpl, args);
 }
 
+static int cpl_op_syntax_error(cpl_t cpl, tr7_t args)
+{
+   return cpl_error_syntax(cpl, "syntax-error reporting", args);
+}
+
 static int cpl_op_macro(cpl_t cpl, tr7_t args)
 {
    return -1; /* unsupported for ever */
@@ -18627,6 +18638,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    /*------- macro (4.3) ----------*/
    _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, NULL, LET0SYN)
    _SYNTAX_(op_letrec_syntax, "letrec-syntax", 0, 0, NULL, LET0SYNREC)
+   _SYNTAX_(op_syntax_error, "syntax-error", 0, 0, NULL, SYNERR)
 
    _SYNTAX_(op_macro, "macro", 0, 0, NULL, MACRO)
    ___OPER_(op_macro_next, NULL, 0, 0, NULL, MACRO_NEXT)
