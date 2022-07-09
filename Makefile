@@ -4,7 +4,9 @@
 
 MAJOR = 0
 MINOR = 3
-VERSION = $(MAJOR).$(MINOR)
+RELEASE = 1
+VERSION = $(MAJOR).$(MINOR).$(RELEASE)
+VFLAGS = '-DVERSION="${VERSION}"'
 
 PFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-unused-parameter # -Wno-unused-function
@@ -33,7 +35,7 @@ ifneq ($(shared),no)
   ALL += $(LIBSO)
 endif
 
-CFLAGS := $(CFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
+CFLAGS := ${VFLAGS} $(CFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
 
 all: $(ALL)
 

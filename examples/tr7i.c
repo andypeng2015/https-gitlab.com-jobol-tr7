@@ -21,7 +21,7 @@
 #ifndef INITFILE
 #define INITFILE       "tr7-init.scm"
 #endif
-#define BANNER         "Tiny R7RS interpreter TR7 0.01\n"
+#define BANNER         "Tiny R7RS interpreter TR7 " VERSION "\n"
 #define PROMPT         "tr7> "
 
 #ifndef PATHVAR
