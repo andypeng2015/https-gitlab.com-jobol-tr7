@@ -8,7 +8,7 @@ VERSION = $(MAJOR).$(MINOR)
 
 PFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-unused-parameter # -Wno-unused-function
-OFLAGS = -g -O0
+OFLAGS = -Os
 FFLAGS = -DDUMP_LAMBDAS=1
 EFLAGS =
 MFLAGS =
