@@ -1,4 +1,4 @@
-                          TR7 Version 0.0
+                          TR7 Version 0.3
 
      "La perfection est atteinte, non pas lorsqu'il n'y a plus rien à ajouter,
                 mais lorsqu'il n'y a plus rien à retirer."
@@ -9,18 +9,12 @@
 
 -------------------------------------------------------------------------------
 
-     This TR7 Scheme interpreter is based on TinySCHEME Version 1.41
-     TinyScheme interpreter is based on MiniSCHEME version 0.85k4
-
-     Whose is the next?
-
--------------------------------------------------------------------------------
-
      What is TR7?
      ------------
 
      TR7 is a lightweight Scheme interpreter that implements the revision
      R7RS small of scheme programming language.
+
      It is meant to be used as an embedded scripting interpreter for
      other programs. As such, it does not offer IDEs or extensive toolkits.
      A lot of functionality in TR7 is included conditionally, to allow
@@ -32,7 +26,16 @@
      can be defined in the Scheme environment. Being a quite small program,
      it is easy to comprehend, get to grips with, and use.
 
+     This version, v1.0, is the first implementing pseudo copiling
+     of the code in order to improve performance and conformity to
+     standard (Scheme is normally compiled)
+
      Download TR7 at https://gitlab.com/jobol/tr7
+
+     Report of issue at https://gitlab.com/jobol/tr7
+
+     Help (very welcome) at https://gitlab.com/jobol/tr7
+
 
 
      Scheme Reference
@@ -225,4 +228,12 @@
      or whatever. Currently, it should be a procedure receiving a string made
      of all the characters from the sharp (included) to the end of the line
      (excluded).
+
+
+     conformity
+     ----------
+
+     TR7 implementation of R7RS small has few holes:
+
+       - TODO...
 

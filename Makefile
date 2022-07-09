@@ -2,8 +2,9 @@
 
 .PHONY: all test chkopt clean updtref
 
-MAJOR = 0
-MINOR = 2
+MAJOR = 1
+MINOR = 0
+RELEASE = 0
 VERSION = $(MAJOR).$(MINOR)
 
 PFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
