@@ -7366,7 +7366,13 @@ static int matching_transform(struct trf *trf, tr7_t pattern, tr7_t scan)
    }
 
    /* match vector */
-   /* TODO */
+   if (TR7_IS_VECTOR(pattern)) {
+      if (!TR7_IS_VECTOR(scan))
+         return 0;
+      x = tr7_vector_to_list(trf->tsc, pattern);
+      y = tr7_vector_to_list(trf->tsc, scan);
+      return matching_transform(trf, x, y);
+   }
 
    /* match others */
 #if 0
@@ -7536,7 +7542,11 @@ static tr7_t apply_transform(struct trf *trf, tr7_t template)
    }
 
    /* transform vector */
-   /* TODO */
+   if (TR7_IS_VECTOR(template)) {
+      x = tr7_vector_to_list(trf->tsc, template);
+      y = apply_transform(trf, x);
+      return tr7_list_to_vector(trf->tsc, y);
+   }
 
    /* transform others */
    return template;
@@ -16686,7 +16696,13 @@ static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int c
 
 static int syntax_match_vector(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
 {
-   return 0; /* TODO TODO TODO */
+   if (!TR7_IS_VECTOR(scan))
+      return 0;
+   else {
+      tr7_t lpat = tr7_vector_to_list(trf->tsc, pattern);
+      tr7_t lscan = tr7_vector_to_list(trf->tsc, scan);
+      return syntax_match_pattern(trf, lpat, lscan, capture_depth);
+   }
 }
 
 static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7_t *result);
@@ -16853,12 +16869,12 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t
 
 static int syntax_apply_vector(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
 {
-   /* TODO TODO TODO */
-   return 0;
+   tr7_t res, ltemp = tr7_vector_to_list(trf->tsc, template);
+   int rc = syntax_apply_template(trf, ltemp, depth, &res);
+   if (rc > 0)
+      *result = tr7_list_to_vector(trf->tsc, res);
+   return rc;
 }
-
-
-
 
 static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr, tr7_t *result)
 {
