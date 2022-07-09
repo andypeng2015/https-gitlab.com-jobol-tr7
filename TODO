@@ -4,7 +4,7 @@ TODO LIST
 conformity
 ----------
  - implement 'scheme-report-environment' and 'null-environment'
- - fix define-syntax (hygienic macro) and implement 'syntax-error'
+ - fix define-syntax (hygienic macro)
  - handle array pattern and templates in macro syntaxes
  - implement immutable pairs, improve management of immutables
  - finalize import of built-in (scheme ...) libraries (today always in the environment)
