@@ -14726,7 +14726,7 @@ struct cpl_error_s {
    const char *text;   /* text explaining the error */
    tr7_t       args;   /* arguments of the error */
    tr7_t       expr;   /* compiled expression */
-   int         kind;   /* kind of error if any */
+   enum cpl_error_kind kind;   /* kind of error if any */
 };
 /*
 * structure used for saving context of variables
@@ -14809,7 +14809,7 @@ static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 /*
 * report a compilation error
 */
-static int cpl_error(cpl_t cpl, const char *text, tr7_t args, int kind)
+static int cpl_error(cpl_t cpl, const char *text, tr7_t args, enum cpl_error_kind kind)
 {
    cpl->error->text = text;
    cpl->error->args = args;
@@ -14852,25 +14852,37 @@ static int cpl_error_improper_list(cpl_t cpl, tr7_t args)
    return cpl_error_syntax(cpl, "improper list", args);
 }
 /*
+* set the given CONT
+* raise out-of-memory error if cont is TR7_NIL
 */
 static int cpl_emit(cpl_t cpl, tr7_t cont)
 {
    cpl->cont = cont;
    return TR7_IS_NIL(cont) ? cpl_oom(cpl) : 0;
 }
+/*
+* prepend v1 in front of current CONT
+*/
 static int cpl_emit1(cpl_t cpl, tr7_t v1)
 {
    return cpl_emit(cpl, TR7_CONS2(cpl->tsc, v1, cpl->cont));
 }
+/*
+* prepend v1, v2 in front of current CONT
+*/
 static int cpl_emit2(cpl_t cpl, tr7_t v1, tr7_t v2)
 {
    return cpl_emit(cpl, TR7_CONS3(cpl->tsc, v1, v2, cpl->cont));
 }
+/*
+* prepend v1, v2, v3 in front of current CONT
+*/
 static int cpl_emit3(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3)
 {
    return cpl_emit(cpl, TR7_CONS4(cpl->tsc, v1, v2, v3, cpl->cont));
 }
 /*
+* utility for swapping CONT, set it to 'cont' and returns prevous value
 */
 static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
 {
