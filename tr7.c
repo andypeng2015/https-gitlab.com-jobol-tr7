@@ -14827,7 +14827,6 @@ static cpl_t cpl_vars_save(cpl_t cpl, cpl_vars_t *savars)
 /*
 * restore state of variables of cpl from savars
 */
-
 static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 {
    cpl->vars = savars->vars;
@@ -14921,18 +14920,24 @@ static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
    return prv;
 }
 /*
+* check wether an item is a symbol for compiling
+* natural symbols are symbols obviously but also
+* members of the list sysy that olds symbols in syntaxic
+* environment
 */
 static int cpl_is_symbol(cpl_t cpl, tr7_t item)
 {
    return TR7_IS_SYMBOL(item) || tr7_memq_pair(item, cpl->sysy) != NULL;
 }
 /*
-* find the pseudo location of symbol in the compiled environment
+* find the pseudo location of symbol in the compiling environment
 * return its value in found and its level as below:
 *   0 means global level
 *   1 means current compilation level
 *   2 means upper compilation level
 *   3 means upper upper compilation level
+*  ...
+* requires: cpl_is_symbol(symbol) != 0
 */
 static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc)
 {
@@ -14941,7 +14946,7 @@ static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudol
    tr7_pair_t loc;
    tr7_t plo;
 
-   /* search local bound symbol */
+   /* search locally bound symbol */
    for (it = cpl, depth = 1 ; it != NULL ; it = it->upper, depth++) {
       loc = tr7_assq_pair(symbol, it->vars);
       if (loc != NULL) {
@@ -14956,6 +14961,7 @@ static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudol
       /* yes, search environment */
       loc = environment_location(NULL, cpl->tsc->envir, symbol);
       if (loc == NULL)
+         /* not existing already, force its creation */
          loc = environment_location(cpl->tsc, cpl->tsc->envir, symbol);
       *pseudoloc = loc;
       return 0;
@@ -14973,13 +14979,14 @@ static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudol
    return 0;
 }
 /*
-* find the symbol item in the compiled environment
+* find the symbol item in the compiling environment
 * return its value in found and its level as below:
-*  -1 symbol not found, returned found is the symbol
-*   0 means global level, return found is the symbol
+*   0 means global level
 *   1 means current compilation level
 *   2 means upper
 *   3 means upper upper
+*  ...
+* requires: cpl_is_symbol(symbol) != 0
 */
 static int compile_search_value(cpl_t cpl, tr7_t symbol, tr7_t *value)
 {
@@ -14988,6 +14995,12 @@ static int compile_search_value(cpl_t cpl, tr7_t symbol, tr7_t *value)
    *value = loc->cdr;
    return r;
 }
+/*
+* find the symbol item in the compiling environment
+* compare its current value with the expected one
+* returns 1 if the values matches or 0 otherwise
+* requires: cpl_is_symbol(symbol) != 0
+*/
 
 static int compile_is_value(cpl_t cpl, tr7_t symbol, tr7_t expected)
 {
@@ -15244,8 +15257,9 @@ typedef enum {
    cpl_qq_Unquote,
    cpl_qq_UnquoteSplicing
 } cpl_qq_type_t;
-
-/* type of item for quasiquoting */
+/*
+* type of item for quasiquoting
+*/
 static cpl_qq_type_t cpl_qq_get_type(cpl_t cpl, tr7_t item)
 {
    if (!TR7_IS_PAIR(item))
