@@ -289,6 +289,7 @@
 #include <float.h>
 #include <ctype.h>
 #include <time.h>
+#include <stdalign.h>
 #if !NO_WCHAR
 #  include <wchar.h>
 #  include <wctype.h>
@@ -586,7 +587,7 @@ typedef struct {
 #define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
 #endif
 
-static const struct tr7_buffer predefined_symbols[] __attribute__((aligned(8))) = {
+static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 #include __FILE__
 };
 /*
