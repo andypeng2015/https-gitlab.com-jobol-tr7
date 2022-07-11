@@ -272,6 +272,13 @@
 #ifndef STACKED_GC
 # define STACKED_GC 1
 #endif
+/*
+* in progress research
+*/
+#if RESEARCH
+# define PSRUN 1
+# define REPLCPL 1
+#endif
 /*************************************************************************
 * SECTION INCLUDING
 * -----------------
@@ -344,9 +351,6 @@
 /*
 * Definition of opidx_t, the operation codes enumeration
 */
-#if RESEARCH
-#define PSRUN 1
-#endif
 #define _BEGIN_LIBRARY_(ID,NAME)
 #define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)
@@ -529,8 +533,9 @@ struct tr7_engine {
 #define LOADF_SHOW_EVAL          2
 #define LOADF_SHOW_RESULT        4
 #define LOADF_SHOW_LOAD          8
-#define LOADF_FOLDCASE          16
-#define LOADF_NESTING           32
+#define LOADF_SHOW_COMPILE      16
+#define LOADF_FOLDCASE          32
+#define LOADF_NESTING           64
 #define LOADF_INTERACTIVE (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
 
    const char *strings[__Tr7_StrID_Count__];
@@ -14069,10 +14074,34 @@ static eval_status_t op_repl_read(tr7_engine_t tsc)
 
    /* Set up another iteration of REPL */
    tsc->loadflags &= LOADF_NESTING - 1;
+#if REPLCPL
+   s_save_nil(tsc, OP(REPL_COMPILE));
+#else
    s_save_nil(tsc, OP(REPL_EVAL));
+#endif
    push_stdport(tsc, tsc->loadport, IDX_STDIN);
    return s_goto(tsc, OP(READ_INTERNAL));
 }
+
+#if REPLCPL
+/* implement repl, part compile */
+static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
+static eval_status_t op_repl_compile(tr7_engine_t tsc)
+{
+   tr7_t x = tsc->value;
+   /* If we reached the end of file, this loop is done. */
+   if (TR7_IS_EOF(x)) {
+      load_leave(tsc);
+      return s_return(tsc);
+   }
+   if (tsc->loadflags & LOADF_SHOW_EVAL) {
+      tr7_write(tsc, x);
+      tr7_display_string(tsc, "\n");
+   }
+   s_save_nil(tsc, OP(REPL_EVAL));
+   return do_compile(tsc, x);
+}
+#endif
 
 /* implement repl, part eval */
 static eval_status_t op_repl_eval(tr7_engine_t tsc)
@@ -14085,7 +14114,11 @@ static eval_status_t op_repl_eval(tr7_engine_t tsc)
       load_leave(tsc);
       return s_return(tsc);
    }
+#if REPLCPL
+   if (tsc->loadflags & LOADF_SHOW_COMPILE) {
+#else
    if (tsc->loadflags & LOADF_SHOW_EVAL) {
+#endif
       tr7_write(tsc, x);
       tr7_display_string(tsc, "\n");
    }
@@ -18185,13 +18218,13 @@ static int compile_expression(cpl_t cpl, tr7_t expr)
 }
 
 /* operation 'compile' */
-static eval_status_t op_compile(tr7_engine_t tsc)
+static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 {
    int rc;
    struct cpl_s cpl;
    struct cpl_error_s error;
    cpl_init(&cpl, tsc, &error);
-   rc = compile_expression(&cpl, TR7_CAR(cpl.tsc->args));
+   rc = compile_expression(&cpl, expr);
    /* emit let if needed */
    if (rc >= 0 && cpl.count > 0)
       rc = cpl_emit2(&cpl, BOP(LET), TR7_FROM_INT(cpl.count));
@@ -18200,6 +18233,12 @@ static eval_status_t op_compile(tr7_engine_t tsc)
       rc = cpl_emit1(&cpl, KEYWORD(SRUN));
 #endif
    return s_return_single(cpl.tsc, cpl.cont);
+}
+
+/* operation 'compile' */
+static eval_status_t op_compile(tr7_engine_t tsc)
+{
+   return do_compile(tsc, TR7_CAR(tsc->args));
 }
 #endif
 /* ========== Initialization of internals ========== */
@@ -19245,6 +19284,9 @@ _END_LIBRARY_(tr7_trace)
 
 _BEGIN_LIBRARY_(tr7_repl, "tr7/repl")
    ___OPER_(op_repl_read, NULL, 0, 0, NULL, REPL_READ)
+#if REPLCPL
+   ___OPER_(op_repl_compile, NULL, 0, 0, NULL, REPL_COMPILE)
+#endif
    ___OPER_(op_repl_eval, NULL, 0, 0, NULL, REPL_EVAL)
    ___OPER_(op_repl_print, NULL, 0, 0, NULL, REPL_PRINT)
    ___OPER_(op_repl_guard, NULL, 0, 0, NULL, REPL_GUARD)
