@@ -663,8 +663,100 @@ static const libdef_t builtin_libs[] = {
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
 #define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
 #include __FILE__
-
 };
+
+
+/*
+* Predefinitions for compiling:
+*/
+#if RESEARCH
+typedef struct cpl_s       *cpl_t;
+typedef struct cpl_vars_s   cpl_vars_t;
+typedef struct cpl_error_s  cpl_error_t;
+static int compile_expression(cpl_t cpl, tr7_t args);
+static int compile_body(cpl_t cpl, tr7_t args);
+#define CPL_LET_VALUES 4
+#define CPL_LET_REC    2
+#define CPL_LET_STAR   1
+/*
+* Compilation occurs in reverse order, continuations are compiled first.
+* Sometime, it makes code harder to understand but generally that
+* is not the case.
+*
+* The structure cpl_t is used to hold a compiling context.
+* There is one context per lambda and if needed an extra context
+* for let.. at global scope.
+*/
+struct cpl_s {
+   tr7_engine_t tsc;     /* the engine */
+   tr7_t        cont;    /* currently compiled continuation */
+   tr7_t        vars;    /* list of pairs (symbol . index) */
+   tr7_t        vsyn;    /* list of pairs (syntax . vars) */
+   tr7_t        syinst;  /* list of syntax the pair identify the instance */
+   tr7_t        sysy;    /* list of (symbol syntax-instance . pseudo-loc) */
+   cpl_t        upper;   /* upper compilation context */
+   int          count;   /* count of variables */
+   int          inlet;   /* ensure local variables */
+   cpl_error_t *error;   /* error reporting */
+};
+/*
+* kind of compile error reported
+*/
+enum cpl_error_kind {
+   CPL_ERROR_NONE,     /* no error */
+   CPL_ERROR_SYNTAX,   /* syntax error */
+   CPL_ERROR_VALIDITY, /* validity error */
+   CPL_ERROR_INTERNAL  /* internal error */
+};
+/*
+* structure for reporting compiling errors
+*/
+struct cpl_error_s {
+   const char *text;   /* text explaining the error */
+   tr7_t       args;   /* arguments of the error */
+   tr7_t       expr;   /* compiled expression */
+   enum cpl_error_kind kind;   /* kind of error if any */
+};
+/*
+* structure used for saving context of variables
+*/
+struct cpl_vars_s {
+   tr7_t  vars;      /* saved vars */
+   tr7_t  vsyn;      /* list of pairs (syntax . vars) */
+   tr7_t  sysy;      /* saved sysy */
+   tr7_t  syinst;    /* saved syntax instances */
+   int    inlet;     /* saved inlet */
+};
+/*
+* compilation callbacks take 2 arguments:
+*  - the compilation context
+*  - the list expression to compile
+*/
+typedef int (*cplcb_t)(cpl_t, tr7_t);
+/*
+* Definition of opidx_t, the operation codes enumeration
+*/
+#define _BEGIN_LIBRARY_(ID,NAME)
+#define _END_LIBRARY_(ID)
+#define _SYMBOL_(NAME,CODE)
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  static int cpl_##FUNC(cpl_t cpl, tr7_t args);
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#include __FILE__
+/*
+* Definition of opidx_t, the operation codes enumeration
+*/
+#define _BEGIN_LIBRARY_(ID,NAME)
+#define _END_LIBRARY_(ID)
+#define _SYMBOL_(NAME,CODE)
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  cpl_##FUNC,
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  NULL,
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  NULL,
+static cplcb_t cplcbs[] = {
+#include __FILE__
+};
+#endif
+
 /*
 * for (scheme r5rs)
 */
@@ -14744,69 +14836,6 @@ static eval_status_t op_xrun(tr7_engine_t tsc)
 *
 * Predefinitions for compiling:
 */
-typedef struct cpl_s       *cpl_t;
-typedef struct cpl_vars_s   cpl_vars_t;
-typedef struct cpl_error_s  cpl_error_t;
-static int compile_expression(cpl_t cpl, tr7_t args);
-static int compile_body(cpl_t cpl, tr7_t args);
-#define CPL_LET_VALUES 4
-#define CPL_LET_REC    2
-#define CPL_LET_STAR   1
-/*
-* Compilation occurs in reverse order, continuations are compiled first.
-* Sometime, it makes code harder to understand but generally that
-* is not the case.
-*
-* The structure cpl_t is used to hold a compiling context.
-* There is one context per lambda and if needed an extra context
-* for let.. at global scope.
-*/
-struct cpl_s {
-   tr7_engine_t tsc;     /* the engine */
-   tr7_t        cont;    /* currently compiled continuation */
-   tr7_t        vars;    /* list of pairs (symbol . index) */
-   tr7_t        vsyn;    /* list of pairs (syntax . vars) */
-   tr7_t        syinst;  /* list of syntax the pair identify the instance */
-   tr7_t        sysy;    /* list of (symbol syntax-instance . pseudo-loc) */
-   cpl_t        upper;   /* upper compilation context */
-   int          count;   /* count of variables */
-   int          inlet;   /* ensure local variables */
-   cpl_error_t *error;   /* error reporting */
-};
-/*
-* kind of compile error reported
-*/
-enum cpl_error_kind {
-   CPL_ERROR_NONE,     /* no error */
-   CPL_ERROR_SYNTAX,   /* syntax error */
-   CPL_ERROR_VALIDITY, /* validity error */
-   CPL_ERROR_INTERNAL  /* internal error */
-};
-/*
-* structure for reporting compiling errors
-*/
-struct cpl_error_s {
-   const char *text;   /* text explaining the error */
-   tr7_t       args;   /* arguments of the error */
-   tr7_t       expr;   /* compiled expression */
-   enum cpl_error_kind kind;   /* kind of error if any */
-};
-/*
-* structure used for saving context of variables
-*/
-struct cpl_vars_s {
-   tr7_t  vars;      /* saved vars */
-   tr7_t  vsyn;      /* list of pairs (syntax . vars) */
-   tr7_t  sysy;      /* saved sysy */
-   tr7_t  syinst;    /* saved syntax instances */
-   int    inlet;     /* saved inlet */
-};
-/*
-* compilation callbacks take 2 arguments:
-*  - the compilation context
-*  - the list expression to compile
-*/
-typedef int (*cplcb_t)(cpl_t, tr7_t);
 /*
 * Initialisation of a compiling context for a given engine and upper.
 */
@@ -17999,22 +18028,9 @@ static int cpl_op_define_library(cpl_t cpl, tr7_t args)
 
 
 
-
-/*
-* Definition of opidx_t, the operation codes enumeration
-*/
 #if PSRUN
 static int cpl_op_run(cpl_t cpl, tr7_t args){return -1;}
 #endif
-#define _BEGIN_LIBRARY_(ID,NAME)
-#define _END_LIBRARY_(ID)
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  cpl_##FUNC,
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  NULL,
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  NULL,
-static cplcb_t cplcbs[] = {
-#include __FILE__
-};
 
 static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
 {
