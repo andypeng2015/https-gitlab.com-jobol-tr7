@@ -311,6 +311,8 @@ tr7> (be-like-begin sequence)
 #t
 tr7> (sequence 1 2 3 4)
 4
+tr7> (let-syntax ((simple-let (syntax-rules () ((_ (head ... ((x . y) val) . tail) body1 body2 ...) (syntax-error "expected an identifier but got" (x . y))) ((_ ((name val) ...) body1 body2 ...) ((lambda (name ...) body1 body2 ...) val ...))))) (simple-let (z ((2 3) 4) 9) body))
+Error: (test-ref.scm : 462) syntax-error: syntax-error report: ("expected an identifier but got" (2 3))
 tr7> (define add3 (lambda (x) (+ x 3)))
 add3
 tr7> (add3 3)
@@ -683,13 +685,13 @@ tr7> (car '((a) b c d))
 tr7> (car '(1 . 2))
 1
 tr7> (car '())
-Error: (test-ref.scm : 745) car: argument 1 must be pair: (())
+Error: (test-ref.scm : 753) car: argument 1 must be pair: (())
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
-Error: (test-ref.scm : 749) cdr: argument 1 must be pair: (())
+Error: (test-ref.scm : 757) cdr: argument 1 must be pair: (())
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -841,7 +843,7 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (test-ref.scm : 858) list-copy: invalid argument: (#1=(a b a b . #1#))
+Error: (test-ref.scm : 866) list-copy: invalid argument: (#1=(a b a b . #1#))
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1439,5 +1441,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 8059 items were recovered (64472), 39902 free now (319216/360192).
+gc...done: 8359 items were recovered (66872), 39936 free now (319488/360192).
 tr7> 

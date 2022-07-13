@@ -453,6 +453,14 @@ radix
 (be-like-begin sequence)
 (sequence 1 2 3 4)
 
+(let-syntax ((simple-let
+                (syntax-rules ()
+                   ((_ (head ... ((x . y) val) . tail) body1 body2 ...)
+                       (syntax-error "expected an identifier but got" (x . y)))
+                   ((_ ((name val) ...) body1 body2 ...)
+                       ((lambda (name ...) body1 body2 ...) val ...)))))
+    (simple-let (z ((2 3) 4) 9) body)) 
+
 ;;;; section 5.3
 
 (define add3
