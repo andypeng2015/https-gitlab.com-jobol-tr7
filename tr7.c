@@ -7786,7 +7786,7 @@ static eval_status_t s_return_EOF(tr7_engine_t tsc)
 
 static eval_status_t s_return_boolean(tr7_engine_t tsc, int value)
 {
-   return value ? s_return_true(tsc) : s_return_false(tsc);
+   return s_return_single(tsc, value ? TR7_TRUE : TR7_FALSE);
 }
 
 static eval_status_t s_return_values(tr7_engine_t tsc, tr7_t a)
