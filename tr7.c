@@ -332,10 +332,10 @@
 * Acces to symbols and operations by name
 *
 * - OP(code)      expand to the index of the operation of code
-* - SY(code)      expand to the index of the symbol of code
+* - SYMBOLID(code)      expand to the index of the symbol of code
 */
 #define OP(CODE)   OP_##CODE
-#define SY(CODE)   SY_##CODE
+#define SYMBOLID(CODE)   SYMBOLID_##CODE
 /*
 */
 #if SHOW_OPCODES
@@ -355,22 +355,22 @@ typedef enum {
    OP(MAXDEFINED)
 } opidx_t;
 /*
-* Definition of symidx_t, the symbol codes enumeration
+* Definition of symbolid_t, the symbol codes enumeration
 */
 #define _BEGIN_LIBRARY_(ID,NAME)
 #define _END_LIBRARY_(ID)
-#define _SYMBOL_(NAME,CODE)                   SY(CODE),
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  SY(CODE),
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  SY(CODE),
+#define _SYMBOL_(NAME,CODE)                   SYMBOLID(CODE),
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  SYMBOLID(CODE),
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  SYMBOLID(CODE),
 #if SHOW_OPCODES
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  SY(CODE),
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  SYMBOLID(CODE),
 #else
 #define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
 #endif
 typedef enum {
 #include __FILE__
-   SY(MAXDEFINED)
-} symidx_t;
+   SYMBOLID(MAXDEFINED)
+} symbolid_t;
 /*
 * Definition of eval status
 * -------------------------
@@ -551,7 +551,7 @@ typedef struct {
    unsigned max_arity:13;
 #define INF_ARG 0x1fff
    unsigned hassymbol:1;
-   unsigned symbolidx:9;
+   unsigned symbolid:9;
    char *arg_tests_encoding;
    tr7_opfunc_t func;
 } opdesc_t;
@@ -597,7 +597,7 @@ static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 * - SYMBOL(code)      return the tr7_t value for the symbol of code
 */
 #define SYMBOL_AT(IDX)    TR7_FROM_SYMBOL(&predefined_symbols[IDX])
-#define SYMBOL(CODE)      SYMBOL_AT(SY(CODE))
+#define SYMBOL(CODE)      SYMBOL_AT(SYMBOLID(CODE))
 /*
 * table/structure of predefined operations
 *
@@ -630,10 +630,10 @@ static const struct {
 #define _BEGIN_LIBRARY_(ID,NAME) {
 #define _END_LIBRARY_(ID)  },
 #define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,1,1,MIN,MAX,1,SY(CODE),TYP,FUNC},
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,0,MIN,MAX,1,SY(CODE),TYP,FUNC},
+#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,1,1,MIN,MAX,1,SYMBOLID(CODE),TYP,FUNC},
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,0,MIN,MAX,1,SYMBOLID(CODE),TYP,FUNC},
 #if SHOW_OPCODES
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,1,SY(CODE),TYP,FUNC},
+#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,1,SYMBOLID(CODE),TYP,FUNC},
 #else
 #define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,0,0,TYP,FUNC},
 #endif
@@ -4067,13 +4067,13 @@ static const opdesc_t *opdesc_of_index(opidx_t index)
 static const char *get_opname(tr7_uint_t index, const char *defname)
 {
    const opdesc_t *ifo = opdesc_of_index((unsigned)index);
-   return ifo->hassymbol ? (const char*)predefined_symbols[ifo->symbolidx].content : defname;
+   return ifo->hassymbol ? (const char*)predefined_symbols[ifo->symbolid].content : defname;
 }
 
-static void add_builtin_op(tr7_engine_t tsc, tr7_t envir, symidx_t symbolidx, opidx_t opnum, int issyntax)
+static void add_builtin_op(tr7_engine_t tsc, tr7_t envir, symbolid_t symbolid, opidx_t opnum, int issyntax)
 {
    tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
-   tr7_t sb = SYMBOL_AT(symbolidx);
+   tr7_t sb = SYMBOL_AT(symbolid);
    environment_set(tsc, sb, op, envir, 1);
 }
 /*
@@ -4099,13 +4099,13 @@ static void add_builtin_lib(tr7_engine_t tsc, tr7_t envir, const libdef_t *slib)
 
    for ( ; cur != end ; opidx++, cur++)
       if (cur->named)
-         add_builtin_op(tsc, envir, (symidx_t)cur->symbolidx, opidx, cur->syntax);
+         add_builtin_op(tsc, envir, (symbolid_t)cur->symbolid, opidx, cur->syntax);
 
    /* aliases for (scheme base) */
    if (slib->head == (const opdesc_t*)&operations.lib_base) {
-      add_builtin_op(tsc, envir, SY(CALL_CC), OP(CALLCC), 0);
+      add_builtin_op(tsc, envir, SYMBOLID(CALL_CC), OP(CALLCC), 0);
 #if !NO_WCHAR
-      add_builtin_op(tsc, envir, SY(LAMBDA_CHAR), OP(LAMBDA), 1);
+      add_builtin_op(tsc, envir, SYMBOLID(LAMBDA_CHAR), OP(LAMBDA), 1);
 #endif
    }
 }
