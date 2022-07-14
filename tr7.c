@@ -8566,31 +8566,31 @@ static eval_status_t do_eval(tr7_engine_t tsc, tr7_t expr)
 }
 
 /* implement OP(EXEC) */
-static eval_status_t op_exec(tr7_engine_t tsc)
+static eval_status_t _oper_exec(tr7_engine_t tsc)
 {
    return do_exec2(tsc, tsc->oper, tsc->args);
 }
 
 /* implement OP(THUNK) */
-static eval_status_t op_thunk(tr7_engine_t tsc)
+static eval_status_t _oper_thunk(tr7_engine_t tsc)
 {
    return do_exec2(tsc, tsc->args, TR7_NIL);
 }
 
 /* implement OP(IEVAL) */
-static eval_status_t op_ieval(tr7_engine_t tsc)
+static eval_status_t _oper_ieval(tr7_engine_t tsc)
 {
    return do_eval(tsc, tsc->args);
 }
 
 /* implement OP(E0ARGS): eval action */
-static eval_status_t op_e0args(tr7_engine_t tsc)
+static eval_status_t _oper_e0args(tr7_engine_t tsc)
 {
    return do_e0args(tsc, tsc->value, tsc->args);
 }
 
 /* implement OP(E1ARGS): eval arguments */
-static eval_status_t op_e1args(tr7_engine_t tsc)
+static eval_status_t _oper_e1args(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t todo = TR7_CAR(args);
@@ -8599,14 +8599,14 @@ static eval_status_t op_e1args(tr7_engine_t tsc)
 }
 
 /* implement OP(E2ARGS): eval arguments end */
-static eval_status_t op_e2args(tr7_engine_t tsc)
+static eval_status_t _oper_e2args(tr7_engine_t tsc)
 {
    return do_e2args(tsc, tsc->args, tsc->value);
 }
 
 #if OPTIMIZE_NO_CALLCC
 /* implement OP(E1ARGS_NOCC): eval arguments */
-static eval_status_t op_e1args_nocc(tr7_engine_t tsc)
+static eval_status_t _oper_e1args_nocc(tr7_engine_t tsc)
 {
    tr7_t done = tsc->args;
    tr7_t todo = TR7_CAR(done);
@@ -8616,7 +8616,7 @@ static eval_status_t op_e1args_nocc(tr7_engine_t tsc)
 }
 
 /* implement OP(E2ARGS_NOCC): eval arguments end */
-static eval_status_t op_e2args_nocc(tr7_engine_t tsc)
+static eval_status_t _oper_e2args_nocc(tr7_engine_t tsc)
 {
    return do_e2args_nocc(tsc, tsc->args, tsc->value);
 }
@@ -8625,7 +8625,7 @@ static eval_status_t op_e2args_nocc(tr7_engine_t tsc)
 /* ========== Evaluation Cycle ========== */
 
 /* implement 'quote' */
-static eval_status_t op_quote(tr7_engine_t tsc)
+static eval_status_t syn_quote(tr7_engine_t tsc)
 {
    return s_return_single(tsc, TR7_CAR(tsc->args));
 }
@@ -8688,45 +8688,45 @@ static eval_status_t do_qq(tr7_engine_t tsc, int depth, tr7_t item, tr7_t value)
 }
 
 /* implement 'quasiquote' */
-static eval_status_t op_quasiquote(tr7_engine_t tsc)
+static eval_status_t syn_quasiquote(tr7_engine_t tsc)
 {
    return do_quasiquote(tsc, 0, TR7_CAR(tsc->args));
 }
 
 /* implement 'quasiquote' depth 0 */
-static eval_status_t op_qq_0(tr7_engine_t tsc)
+static eval_status_t _oper_qq_0(tr7_engine_t tsc)
 {
    return do_qq(tsc, 0, tsc->args, tsc->value);
 }
 
 /* implement 'quasiquote' depth 1 */
-static eval_status_t op_qq_1(tr7_engine_t tsc)
+static eval_status_t _oper_qq_1(tr7_engine_t tsc)
 {
    return do_qq(tsc, 1, tsc->args, tsc->value);
 }
 
 /* implement 'quasiquote' depth 2 */
-static eval_status_t op_qq_2(tr7_engine_t tsc)
+static eval_status_t _oper_qq_2(tr7_engine_t tsc)
 {
    return do_qq(tsc, 2, tsc->args, tsc->value);
 }
 
 /* implement 'quasiquote' depth n */
-static eval_status_t op_qq_n(tr7_engine_t tsc)
+static eval_status_t _oper_qq_n(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    return do_qq(tsc, TR7_TO_INT(TR7_CAR(args)), TR7_CDR(args), tsc->value);
 }
 
 /* implement 'quasiquote' append */
-static eval_status_t op_qq_append(tr7_engine_t tsc)
+static eval_status_t _oper_qq_append(tr7_engine_t tsc)
 {
    s_save(tsc, OP(QQ_APPEND_NEXT), tsc->value);
    return s_eval(tsc, tsc->args);
 }
 
 /* implement 'quasiquote' append next */
-static eval_status_t op_qq_append_next(tr7_engine_t tsc)
+static eval_status_t _oper_qq_append_next(tr7_engine_t tsc)
 {
    /* TODO: optimize */
    tr7_t rev = tr7_reverse(tsc, tsc->value, TR7_NIL);
@@ -8735,14 +8735,14 @@ static eval_status_t op_qq_append_next(tr7_engine_t tsc)
 }
 
 /* implement 'quasiquote' cons */
-static eval_status_t op_qq_cons(tr7_engine_t tsc)
+static eval_status_t _oper_qq_cons(tr7_engine_t tsc)
 {
    tr7_t value = tr7_cons(tsc, tsc->args, tsc->value);
    return s_return_single(tsc, value);
 }
 
 /* implement 'quasiquote' consif */
-static eval_status_t op_qq_consif(tr7_engine_t tsc)
+static eval_status_t _oper_qq_consif(tr7_engine_t tsc)
 {
    tr7_t value, args = tsc->args;
    if (TR7EQ(TR7_CDR(args), tsc->value))
@@ -8759,7 +8759,7 @@ static eval_status_t do_lambda(tr7_engine_t tsc, tr7_t expr, tr7_t env)
 }
 
 /* implement 'lambda' */
-static eval_status_t op_lambda(tr7_engine_t tsc)
+static eval_status_t syn_lambda(tr7_engine_t tsc)
 {
    tr7_t x, expr = tsc->args, env = tsc->envir;
    if (!environment_get(env, SYMBOL(COMPILE_HOOK), &x))
@@ -8770,7 +8770,7 @@ static eval_status_t op_lambda(tr7_engine_t tsc)
 }
 
 /* implement 'lambda' next */
-static eval_status_t op_lambda_next(tr7_engine_t tsc)
+static eval_status_t _oper_lambda_next(tr7_engine_t tsc)
 {
    return do_lambda(tsc, tsc->value, tsc->envir);
 }
@@ -8787,7 +8787,7 @@ static eval_status_t do_case_lambda(tr7_engine_t tsc, tr7_t expr, tr7_t env)
 }
 
 /* implement 'case-lambda' */
-static eval_status_t op_case_lambda(tr7_engine_t tsc)
+static eval_status_t syn_case_lambda(tr7_engine_t tsc)
 {
    tr7_t x, expr = tsc->args, env = tsc->envir;
    if (!environment_get(env, SYMBOL(COMPILE_HOOK), &x))
@@ -8798,7 +8798,7 @@ static eval_status_t op_case_lambda(tr7_engine_t tsc)
 }
 
 /* implement 'case-lambda' next */
-static eval_status_t op_case_lambda_next(tr7_engine_t tsc)
+static eval_status_t _oper_case_lambda_next(tr7_engine_t tsc)
 {
    tr7_t x, expr = tsc->args, env = tsc->envir;
    tr7_t next = TR7_CAR(expr);
@@ -8811,7 +8811,7 @@ static eval_status_t op_case_lambda_next(tr7_engine_t tsc)
 #endif
 
 /* implement 'if' */
-static eval_status_t op_if(tr7_engine_t tsc)
+static eval_status_t syn_if(tr7_engine_t tsc)
 {
    tr7_t next, expr = tsc->args;
    if (!TR7_IS_PAIR(expr))
@@ -8824,7 +8824,7 @@ static eval_status_t op_if(tr7_engine_t tsc)
 }
 
 /* implement 'if' next */
-static eval_status_t op_if_next(tr7_engine_t tsc)
+static eval_status_t _oper_if_next(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    if (TR7_IS_FALSE(tsc->value)) {
@@ -8836,7 +8836,7 @@ static eval_status_t op_if_next(tr7_engine_t tsc)
 }
 
 /* implement 'set!' */
-static eval_status_t op_set(tr7_engine_t tsc)
+static eval_status_t syn_set(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    s_save(tsc, OP(SET_NEXT), TR7_CAR(expr));
@@ -8845,7 +8845,7 @@ static eval_status_t op_set(tr7_engine_t tsc)
 }
 
 /* implement 'set!' next */
-static eval_status_t op_set_next(tr7_engine_t tsc)
+static eval_status_t _oper_set_next(tr7_engine_t tsc)
 {
    if (!environment_set(tsc, tsc->args, tsc->value, tsc->envir, 0))
       return error_unbound(tsc, tsc->args);
@@ -8854,7 +8854,7 @@ static eval_status_t op_set_next(tr7_engine_t tsc)
 }
 
 /* implement 'begin' */
-static eval_status_t op_begin(tr7_engine_t tsc)
+static eval_status_t syn_begin(tr7_engine_t tsc)
 {
    return TR7_IS_NIL(tsc->args) ? s_return_void(tsc) : do_begin(tsc, tsc->args);
 }
@@ -8875,19 +8875,19 @@ static eval_status_t do_cond(tr7_engine_t tsc, tr7_t clauses)
 }
 
 /* calls returned value with given args */
-static eval_status_t op_xapply(tr7_engine_t tsc)
+static eval_status_t _oper_xapply(tr7_engine_t tsc)
 {
    return s_exec(tsc, tsc->value, tsc->args);
 }
 
 /* evaluate returned value */
-static eval_status_t op_xeval(tr7_engine_t tsc)
+static eval_status_t _oper_xeval(tr7_engine_t tsc)
 {
    return s_eval(tsc, tsc->value);
 }
 
 /* calls returned value with given args */
-static eval_status_t op_xreturn(tr7_engine_t tsc)
+static eval_status_t _oper_xreturn(tr7_engine_t tsc)
 {
    return do_xreturn(tsc, tsc->args);
 }
@@ -8910,13 +8910,13 @@ static eval_status_t do_begin_or_feed_to(tr7_engine_t tsc, tr7_t exprs)
 }
 
 /* implement 'cond' */
-static eval_status_t op_cond(tr7_engine_t tsc)
+static eval_status_t syn_cond(tr7_engine_t tsc)
 {
    return do_cond(tsc, tsc->args);
 }
 
 /* implement 'cond' next */
-static eval_status_t op_cond_next(tr7_engine_t tsc)
+static eval_status_t _oper_cond_next(tr7_engine_t tsc)
 {
    tr7_t clauses = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
@@ -8925,14 +8925,14 @@ static eval_status_t op_cond_next(tr7_engine_t tsc)
 }
 
 /* implement 'case' */
-static eval_status_t op_case(tr7_engine_t tsc)
+static eval_status_t syn_case(tr7_engine_t tsc)
 {
    s_save(tsc, OP(CASE_NEXT), TR7_CDR(tsc->args));
    return s_eval(tsc, TR7_CAR(tsc->args));
 }
 
 /* implement 'case' next */
-static eval_status_t op_case_next(tr7_engine_t tsc)
+static eval_status_t _oper_case_next(tr7_engine_t tsc)
 {
    tr7_t cl, datums, clauses = tsc->args;
    for (; TR7_IS_PAIR(clauses) ; clauses = TR7_CDR(clauses)) {
@@ -8969,7 +8969,7 @@ static eval_status_t do_and(tr7_engine_t tsc, tr7_t exprs)
 }
 
 /* implement 'and' */
-static eval_status_t op_and(tr7_engine_t tsc)
+static eval_status_t syn_and(tr7_engine_t tsc)
 {
    if (TR7_IS_NIL(tsc->args))
       return s_return_true(tsc);
@@ -8977,7 +8977,7 @@ static eval_status_t op_and(tr7_engine_t tsc)
 }
 
 /* implement 'and' next */
-static eval_status_t op_and_next(tr7_engine_t tsc)
+static eval_status_t _oper_and_next(tr7_engine_t tsc)
 {
    if (TR7_IS_FALSE(tsc->value))
       return s_return(tsc);
@@ -8991,7 +8991,7 @@ static eval_status_t do_or(tr7_engine_t tsc, tr7_t exprs)
 }
 
 /* implement 'or' */
-static eval_status_t op_or(tr7_engine_t tsc)
+static eval_status_t syn_or(tr7_engine_t tsc)
 {
    if (TR7_IS_NIL(tsc->args))
       return s_return_false(tsc);
@@ -8999,7 +8999,7 @@ static eval_status_t op_or(tr7_engine_t tsc)
 }
 
 /* implement 'or' next */
-static eval_status_t op_or_next(tr7_engine_t tsc)
+static eval_status_t _oper_or_next(tr7_engine_t tsc)
 {
    if (!TR7_IS_FALSE(tsc->value))
       return s_return(tsc);
@@ -9007,7 +9007,7 @@ static eval_status_t op_or_next(tr7_engine_t tsc)
 }
 
 /* implement 'when' */
-static eval_status_t op_when(tr7_engine_t tsc)
+static eval_status_t syn_when(tr7_engine_t tsc)
 {
    tr7_t test, exprs = tsc->args;
    if (!TR7_IS_PAIR(exprs))
@@ -9021,13 +9021,13 @@ static eval_status_t op_when(tr7_engine_t tsc)
 }
 
 /* implement 'when' next */
-static eval_status_t op_when_next(tr7_engine_t tsc)
+static eval_status_t _oper_when_next(tr7_engine_t tsc)
 {
    return TR7_IS_FALSE(tsc->value) ? s_return(tsc) : s_begin(tsc, tsc->args);
 }
 
 /* implement 'unless' */
-static eval_status_t op_unless(tr7_engine_t tsc)
+static eval_status_t syn_unless(tr7_engine_t tsc)
 {
    tr7_t test, exprs = tsc->args;
    if (!TR7_IS_PAIR(exprs))
@@ -9041,7 +9041,7 @@ static eval_status_t op_unless(tr7_engine_t tsc)
 }
 
 /* implement 'unless' next */
-static eval_status_t op_unless_next(tr7_engine_t tsc)
+static eval_status_t _oper_unless_next(tr7_engine_t tsc)
 {
    return TR7_IS_FALSE(tsc->value) ? s_begin(tsc, tsc->args) : s_return(tsc);
 }
@@ -9064,7 +9064,7 @@ static eval_status_t do_let1(tr7_engine_t tsc, opidx_t op, tr7_t value)
 }
 
 /* implement 'let' */
-static eval_status_t op_let(tr7_engine_t tsc)
+static eval_status_t syn_let(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    tr7_t env = mk_environment(tsc, tsc->envir, 1);
@@ -9081,12 +9081,12 @@ static eval_status_t op_let(tr7_engine_t tsc)
    return do_let(tsc, OP(LET1), expr, TR7_NIL);
 }
 
-static eval_status_t op_let1(tr7_engine_t tsc)
+static eval_status_t _oper_let1(tr7_engine_t tsc)
 {
    return do_let1(tsc, OP(LET1), tsc->value);
 }
 
-static eval_status_t op_let2(tr7_engine_t tsc)
+static eval_status_t _oper_let2(tr7_engine_t tsc)
 {
    tr7_t name, value, list = tsc->value;
    while (!TR7_IS_NIL(list)) {
@@ -9100,7 +9100,7 @@ static eval_status_t op_let2(tr7_engine_t tsc)
 }
 
 /* implement 'letrec' */
-static eval_status_t op_letrec(tr7_engine_t tsc)
+static eval_status_t syn_letrec(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    tr7_t env = mk_environment(tsc, tsc->envir, 1);
@@ -9113,13 +9113,13 @@ static eval_status_t op_letrec(tr7_engine_t tsc)
    return do_let(tsc, OP(LET1), expr, TR7_NIL);
 }
 
-static eval_status_t op_let1val(tr7_engine_t tsc)
+static eval_status_t _oper_let1val(tr7_engine_t tsc)
 {
    return do_let1(tsc, OP(LET1VAL), get_values(tsc));
 }
 
 /* implement 'let-values' */
-static eval_status_t op_let_values(tr7_engine_t tsc)
+static eval_status_t syn_let_values(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    tr7_t env = mk_environment(tsc, tsc->envir, 1);
@@ -9130,7 +9130,7 @@ static eval_status_t op_let_values(tr7_engine_t tsc)
    return do_let(tsc, OP(LET1VAL), expr, TR7_NIL);
 }
 
-static eval_status_t op_let2val(tr7_engine_t tsc)
+static eval_status_t _oper_let2val(tr7_engine_t tsc)
 {
    tr7_t names, values, list = tsc->value;
    while (!TR7_IS_NIL(list)) {
@@ -9143,7 +9143,7 @@ static eval_status_t op_let2val(tr7_engine_t tsc)
    return s_begin(tsc, TR7_CDR(tsc->args));
 }
 
-static eval_status_t op_let3(tr7_engine_t tsc)
+static eval_status_t _oper_let3(tr7_engine_t tsc)
 {
    tr7_t name, value, lambda;
    tr7_t list = tsc->value;
@@ -9176,7 +9176,7 @@ static eval_status_t do_let1star(tr7_engine_t tsc, opidx_t op, tr7_t binds)
 }
 
 /* implement 'let*' */
-static eval_status_t op_letstar(tr7_engine_t tsc)
+static eval_status_t syn_letstar(tr7_engine_t tsc)
 {
    tr7_t binds, expr = tsc->args;
 
@@ -9191,7 +9191,7 @@ static eval_status_t op_letstar(tr7_engine_t tsc)
 }
 
 /* let* (calculate parameters) */
-static eval_status_t op_let1star(tr7_engine_t tsc)
+static eval_status_t _oper_let1star(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    new_slot_in_env(tsc, TR7_CAAR(expr), tsc->value);
@@ -9199,7 +9199,7 @@ static eval_status_t op_let1star(tr7_engine_t tsc)
 }
 
 /* implement 'letrec*' */
-static eval_status_t op_letrecstar(tr7_engine_t tsc)
+static eval_status_t syn_letrecstar(tr7_engine_t tsc)
 {
    tr7_t binds, expr = tsc->args;
 
@@ -9215,7 +9215,7 @@ static eval_status_t op_letrecstar(tr7_engine_t tsc)
 }
 
 /* implement 'let-values*' */
-static eval_status_t op_letstarval(tr7_engine_t tsc)
+static eval_status_t syn_letstarval(tr7_engine_t tsc)
 {
    tr7_t binds, expr = tsc->args;
 
@@ -9230,7 +9230,7 @@ static eval_status_t op_letstarval(tr7_engine_t tsc)
 }
 
 /* let* (calculate parameters) */
-static eval_status_t op_let1starval(tr7_engine_t tsc)
+static eval_status_t _oper_let1starval(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    tr7_t values = get_values(tsc);
@@ -9241,7 +9241,7 @@ static eval_status_t op_let1starval(tr7_engine_t tsc)
 /* ========== parameter ========== */
 
 /* implement 'make-parameter' */
-static eval_status_t op_mkparam(tr7_engine_t tsc)
+static eval_status_t proc_mkparam(tr7_engine_t tsc)
 {
    tr7_t args, param, ini, cvt;
 
@@ -9261,13 +9261,13 @@ static eval_status_t op_mkparam(tr7_engine_t tsc)
    return s_exec_1(tsc, cvt, ini);
 }
 
-static eval_status_t op_mkparamcvt(tr7_engine_t tsc)
+static eval_status_t _oper_mkparamcvt(tr7_engine_t tsc)
 {
    TR7_TO_PARAMETER(tsc->args)->value = tsc->value;
    return s_return_single(tsc, tsc->args);
 }
 
-static eval_status_t op_paramcvt(tr7_engine_t tsc)
+static eval_status_t _oper_paramcvt(tr7_engine_t tsc)
 {
    parameter_set(tsc, tsc->args, tsc->value);
    return s_return(tsc);
@@ -9294,7 +9294,7 @@ static eval_status_t do_param(tr7_engine_t tsc, tr7_t list_params)
 }
 
 /* implement 'parameterize' */
-static eval_status_t op_parameterize(tr7_engine_t tsc)
+static eval_status_t syn_parameterize(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t params = TR7_CAR(args); /* list of params */
@@ -9313,12 +9313,12 @@ static eval_status_t op_parameterize(tr7_engine_t tsc)
    return do_param(tsc, params);
 }
 
-static eval_status_t op_param1(tr7_engine_t tsc)
+static eval_status_t _oper_param1(tr7_engine_t tsc)
 {
    return do_param(tsc, tsc->args);
 }
 
-static eval_status_t op_param2(tr7_engine_t tsc)
+static eval_status_t _oper_param2(tr7_engine_t tsc)
 {
    tr7_t param = tsc->value;
    tsc->params = tr7_cons(tsc, tr7_cons(tsc, param, TR7_NIL), tsc->params);
@@ -9398,7 +9398,7 @@ error:
    return TR7_NIL;
 }
 
-static eval_status_t op_do(tr7_engine_t tsc)
+static eval_status_t syn_do(tr7_engine_t tsc)
 {
    tr7_t t = trf_do(tsc, tsc->args);
    return TR7_IS_NIL(t) ? Cycle_Error : s_eval(tsc, t);
@@ -9407,7 +9407,7 @@ static eval_status_t op_do(tr7_engine_t tsc)
 /* ========== exception ========== */
 
 /* implement 'guard' */
-static eval_status_t op_guard(tr7_engine_t tsc)
+static eval_status_t syn_guard(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    if (TR7_IS_PAIR(expr)) {
@@ -9433,7 +9433,7 @@ static eval_status_t do_guard_cond(tr7_engine_t tsc, tr7_t clauses)
    return do_raise(tsc, TR7_FALSE, 1); /* TODO: FALSE? tsc->value */
 }
 
-static eval_status_t op_guard_cond(tr7_engine_t tsc)
+static eval_status_t _oper_guard_cond(tr7_engine_t tsc)
 {
    tr7_t clauses = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
@@ -9443,7 +9443,7 @@ static eval_status_t op_guard_cond(tr7_engine_t tsc)
    return do_begin_or_feed_to(tsc, TR7_CDAR(clauses));
 }
 
-static eval_status_t op_with_exception_handler(tr7_engine_t tsc)
+static eval_status_t proc_with_exception_handler(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->args;
    tr7_t handler = TR7_CAR(expr);
@@ -9489,62 +9489,62 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
 }
 
 /* implement 'raise' */
-static eval_status_t op_raise(tr7_engine_t tsc)
+static eval_status_t proc_raise(tr7_engine_t tsc)
 {
    return do_raise(tsc, TR7_CAR(tsc->args), 0);
 }
 
 /* implement 'raise-continuable' */
-static eval_status_t op_raise_continuable(tr7_engine_t tsc)
+static eval_status_t proc_raise_continuable(tr7_engine_t tsc)
 {
    return do_raise(tsc, TR7_CAR(tsc->args), 1);
 }
 
 /* implement OP(RERAISE) */
-static eval_status_t op_reraise(tr7_engine_t tsc)
+static eval_status_t _oper_reraise(tr7_engine_t tsc)
 {
    return do_raise(tsc, tsc->args, 0);
 }
 
 /* implement 'error' */
-static eval_status_t op_error(tr7_engine_t tsc)
+static eval_status_t proc_error(tr7_engine_t tsc)
 {
    tr7_t err = mk_error_instance(tsc, tsc->error_desc, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
    return do_raise(tsc, err, 0);
 }
 
 /* implement 'error-object?' */
-static eval_status_t op_is_error_object(tr7_engine_t tsc)
+static eval_status_t proc_is_error_object(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_error(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'error-object-message' */
-static eval_status_t op_error_msg(tr7_engine_t tsc)
+static eval_status_t proc_error_msg(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tr7_error_message(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'error-object-irritants' */
-static eval_status_t op_error_irritants(tr7_engine_t tsc)
+static eval_status_t proc_error_irritants(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tr7_error_irritants(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'read-error?' */
-static eval_status_t op_is_read_error(tr7_engine_t tsc)
+static eval_status_t proc_is_read_error(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_read_error(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'file-error?' */
-static eval_status_t op_is_file_error(tr7_engine_t tsc)
+static eval_status_t proc_is_file_error(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_file_error(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'dynamic-wind' */
-static eval_status_t op_dynamic_wind(tr7_engine_t tsc)
+static eval_status_t proc_dynamic_wind(tr7_engine_t tsc)
 {
    tr7_t cars[3];
    tr7_get_list_cars(tsc->args, 3, cars, NULL);
@@ -9559,21 +9559,21 @@ static eval_status_t op_dynamic_wind(tr7_engine_t tsc)
 */
 #if USE_SCHEME_LAZY
 /* implement 'delay' */
-static eval_status_t op_delay(tr7_engine_t tsc)
+static eval_status_t syn_delay(tr7_engine_t tsc)
 {
    tr7_t x = mk_promise(tsc, 0, tsc->args, tsc->envir);
    return s_return_single(tsc, x);
 }
 
 /* implement 'delay-force' */
-static eval_status_t op_delay_force(tr7_engine_t tsc)
+static eval_status_t syn_delay_force(tr7_engine_t tsc)
 {
    tr7_t x = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, tsc->args, tsc->envir);
    return s_return_single(tsc, x);
 }
 
 /* implement 'promise?' */
-static eval_status_t op_is_promise(tr7_engine_t tsc)
+static eval_status_t proc_is_promise(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_PROMISE(TR7_CAR(tsc->args)));
 }
@@ -9589,7 +9589,7 @@ static eval_status_t do_force(tr7_engine_t tsc, tr7_t promise)
 
 
 /* implement 'force' */
-static eval_status_t op_force(tr7_engine_t tsc)
+static eval_status_t proc_force(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (!TR7_IS_PROMISE(x))
@@ -9600,14 +9600,14 @@ static eval_status_t op_force(tr7_engine_t tsc)
 }
 
 /* implement 'force' next */
-static eval_status_t op_save_forced(tr7_engine_t tsc)
+static eval_status_t _oper_save_forced(tr7_engine_t tsc)
 {
    tr7_promise_set_value(tsc->args, tsc->value);
    return s_return(tsc);
 }
 
 /* implement 'delay-force' next */
-static eval_status_t op_force_delayed(tr7_engine_t tsc)
+static eval_status_t _oper_force_delayed(tr7_engine_t tsc)
 {
    tr7_t y = tsc->args;
    tr7_t x = tsc->value;
@@ -9624,7 +9624,7 @@ static eval_status_t op_force_delayed(tr7_engine_t tsc)
 }
 
 /* implement 'make-promise' */
-static eval_status_t op_make_promise(tr7_engine_t tsc)
+static eval_status_t proc_make_promise(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (!TR7_IS_PROMISE(x))
@@ -9659,19 +9659,19 @@ static eval_status_t do_let_syntax(tr7_engine_t tsc, int isrec)
 }
 
 /* implement 'let-syntax' */
-static eval_status_t op_let_syntax(tr7_engine_t tsc)
+static eval_status_t syn_let_syntax(tr7_engine_t tsc)
 {
    return do_let_syntax(tsc, 0);
 }
 
 /* implement 'letrec-syntax' */
-static eval_status_t op_letrec_syntax(tr7_engine_t tsc)
+static eval_status_t syn_letrec_syntax(tr7_engine_t tsc)
 {
    return do_let_syntax(tsc, 1);
 }
 
 /* implement 'syntax-error' */
-static eval_status_t op_syntax_error(tr7_engine_t tsc)
+static eval_status_t syn_syntax_error(tr7_engine_t tsc)
 {
    return Error_1(tsc, "syntax-error report", tsc->args);
 }
@@ -9706,33 +9706,33 @@ static eval_status_t do_define_or_macro(tr7_engine_t tsc, opidx_t nextop)
 }
 
 /* implement 'define' */
-static eval_status_t op_define(tr7_engine_t tsc)
+static eval_status_t syn_define(tr7_engine_t tsc)
 {
    return do_define_or_macro(tsc, OP(DEFINE_NEXT));
 }
 
 /* implement 'define' next */
-static eval_status_t op_define_next(tr7_engine_t tsc)
+static eval_status_t _oper_define_next(tr7_engine_t tsc)
 {
    new_slot_in_env(tsc, tsc->args, tsc->value);
    return s_return_single(tsc, tsc->args);
 }
 
 /* implement 'macro' */
-static eval_status_t op_macro(tr7_engine_t tsc)
+static eval_status_t syn_macro(tr7_engine_t tsc)
 {
    return do_define_or_macro(tsc, OP(MACRO_NEXT));
 }
 
 /* implement 'macro' next */
-static eval_status_t op_macro_next(tr7_engine_t tsc)
+static eval_status_t _oper_macro_next(tr7_engine_t tsc)
 {
    new_slot_in_env(tsc, tsc->args, mk_macro(tsc, tsc->value));
    return s_return_single(tsc, tsc->args);
 }
 
 /* implement 'define-values' */
-static eval_status_t op_define_values(tr7_engine_t tsc)
+static eval_status_t syn_define_values(tr7_engine_t tsc)
 {
    tr7_t x, y;
 
@@ -9750,14 +9750,14 @@ static eval_status_t op_define_values(tr7_engine_t tsc)
 }
 
 /* implement 'define-values' next */
-static eval_status_t op_define_values_next(tr7_engine_t tsc)
+static eval_status_t _oper_define_values_next(tr7_engine_t tsc)
 {
    bind_list(tsc, tsc->args, get_values(tsc));
    return s_return_single(tsc, tsc->args);
 }
 
 /* implement 'define-syntax' */
-static eval_status_t op_define_syntax(tr7_engine_t tsc)
+static eval_status_t syn_define_syntax(tr7_engine_t tsc)
 {
    if (!declare_transform(tsc, tsc->envir, tsc->args))
       return Error_1(tsc, "bad transformer spec", tsc->args);
@@ -9767,7 +9767,7 @@ static eval_status_t op_define_syntax(tr7_engine_t tsc)
 /*================= record type ====================*/
 
 /* implement 'define-record-type' */
-static eval_status_t op_define_record_type(tr7_engine_t tsc)
+static eval_status_t syn_define_record_type(tr7_engine_t tsc)
 {
    tr7_pair_t pairs[3];
    int cnt = tr7_get_list_pairs(tsc->args, 3, pairs);
@@ -9780,7 +9780,7 @@ static eval_status_t op_define_record_type(tr7_engine_t tsc)
 }
 
 /* implement record-type predicate (OP(TYPP) TYPE TARGET) */
-static eval_status_t op_is_type(tr7_engine_t tsc)
+static eval_status_t _oper_is_type(tr7_engine_t tsc)
 {
    tr7_t recid = TR7_CAR(tsc->args);
    tr7_t target = TR7_CADR(tsc->args);
@@ -9788,7 +9788,7 @@ static eval_status_t op_is_type(tr7_engine_t tsc)
 }
 
 /* implement record-type constructor (OP(TYPCON) TYPE VALUES...) */
-static eval_status_t op_type_constructor(tr7_engine_t tsc)
+static eval_status_t _oper_type_constructor(tr7_engine_t tsc)
 {
    tr7_t recid = TR7_CAR(tsc->args);
    tr7_t values = TR7_CDR(tsc->args);
@@ -9799,7 +9799,7 @@ static eval_status_t op_type_constructor(tr7_engine_t tsc)
 }
 
 /* implement record-type accessor (OP(TYPACC) TYPE INDEX TARGET) */
-static eval_status_t op_type_accessor(tr7_engine_t tsc)
+static eval_status_t _oper_type_accessor(tr7_engine_t tsc)
 {
    tr7_record_t rec;
    tr7_t index, target, args = tsc->args;
@@ -9817,7 +9817,7 @@ static eval_status_t op_type_accessor(tr7_engine_t tsc)
 }
 
 /* implement record-type modifier (OP(TYPMOD) TYPE INDEX TARGET VALUE) */
-static eval_status_t op_type_modifier(tr7_engine_t tsc)
+static eval_status_t _oper_type_modifier(tr7_engine_t tsc)
 {
    tr7_record_t rec;
    tr7_t index, target, value, args = tsc->args;
@@ -9841,49 +9841,49 @@ static eval_status_t op_type_modifier(tr7_engine_t tsc)
 
 #if USE_SRFI_136
 /* implement 'record?' */
-static eval_status_t op_is_record(tr7_engine_t tsc)
+static eval_status_t proc_is_record(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_record(TR7_CAR(tsc->args)));
 }
 
 /* implement 'record-type-descriptor?' */
-static eval_status_t op_is_record_desc(tr7_engine_t tsc)
+static eval_status_t proc_is_record_desc(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_record_desc(TR7_CAR(tsc->args)));
 }
 
 /* implement 'record-type-descriptor' */
-static eval_status_t op_record_desc(tr7_engine_t tsc)
+static eval_status_t proc_record_desc(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tr7_record_desc(TR7_CAR(tsc->args)));
 }
 
 /* implement 'record-type-predicate' */
-static eval_status_t op_record_desc_pred(tr7_engine_t tsc)
+static eval_status_t proc_record_desc_pred(tr7_engine_t tsc)
 {
    return s_return_single(tsc, mk_record_predicate(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'record-type-name' */
-static eval_status_t op_record_desc_name(tr7_engine_t tsc)
+static eval_status_t proc_record_desc_name(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tr7_record_desc_name(TR7_CAR(tsc->args)));
 }
 
 /* implement 'record-type-parent' */
-static eval_status_t op_record_desc_parent(tr7_engine_t tsc)
+static eval_status_t proc_record_desc_parent(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tr7_record_desc_parent(TR7_CAR(tsc->args)));
 }
 
 /* implement 'record-type-fields' */
-static eval_status_t op_record_desc_fields(tr7_engine_t tsc)
+static eval_status_t proc_record_desc_fields(tr7_engine_t tsc)
 {
    return s_return_single(tsc, record_desc_fields_srfi136(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implement 'make-record-type-descriptor' */
-static eval_status_t op_make_record_desc(tr7_engine_t tsc)
+static eval_status_t proc_make_record_desc(tr7_engine_t tsc)
 {
    tr7_t resu, fields, parent, name, args = tsc->args;
    name = TR7_CAR(args);
@@ -9901,7 +9901,7 @@ static eval_status_t op_make_record_desc(tr7_engine_t tsc)
 }
 
 /* implement 'make-record' */
-static eval_status_t op_make_record(tr7_engine_t tsc)
+static eval_status_t proc_make_record(tr7_engine_t tsc)
 {
    tr7_t re = mk_record_instance(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args));
    if (TR7_IS_VOID(re))
@@ -9913,19 +9913,19 @@ static eval_status_t op_make_record(tr7_engine_t tsc)
 /* ========== equivalence ========== */
 
 /* implement 'eq?' */
-static eval_status_t op_eq(tr7_engine_t tsc)
+static eval_status_t proc_eq(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7EQ(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
 
 /* implement 'eqv?' */
-static eval_status_t op_eqv(tr7_engine_t tsc)
+static eval_status_t proc_eqv(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_eqv(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
 
 /* implement 'equal?' */
-static eval_status_t op_equal(tr7_engine_t tsc)
+static eval_status_t proc_equal(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_equal(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
@@ -9933,55 +9933,55 @@ static eval_status_t op_equal(tr7_engine_t tsc)
 /* ========== number ========== */
 
 /* implement 'number?' */
-static eval_status_t op_is_number(tr7_engine_t tsc)
+static eval_status_t proc_is_number(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_number(TR7_CAR(tsc->args)));
 }
 
 /* implement 'integer?' */
-static eval_status_t op_is_integer(tr7_engine_t tsc)
+static eval_status_t proc_is_integer(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
 }
 
 /* implement 'real?' */
-static eval_status_t op_is_real(tr7_engine_t tsc)
+static eval_status_t proc_is_real(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_number(TR7_CAR(tsc->args)));      /* All numbers are real */
 }
 
 /* implement 'complex?' */
-static eval_status_t op_is_complex(tr7_engine_t tsc)
+static eval_status_t proc_is_complex(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_number(TR7_CAR(tsc->args)));
 }
 
 /* implement 'rational?' */
-static eval_status_t op_is_rational(tr7_engine_t tsc)
+static eval_status_t proc_is_rational(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
 }
 
 /* implement 'exact?' */
-static eval_status_t op_is_exact(tr7_engine_t tsc)
+static eval_status_t proc_is_exact(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_exact(TR7_CAR(tsc->args)));
 }
 
 /* implement 'inexact?' */
-static eval_status_t op_is_inexact(tr7_engine_t tsc)
+static eval_status_t proc_is_inexact(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, !tr7_is_exact(TR7_CAR(tsc->args)));
 }
 
 /* implement 'exact-integer?' */
-static eval_status_t op_is_exact_int(tr7_engine_t tsc)
+static eval_status_t proc_is_exact_int(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_exact_integer(TR7_CAR(tsc->args)));
 }
 
 /* implement 'zero?' */
-static eval_status_t op_is_zero(tr7_engine_t tsc)
+static eval_status_t proc_is_zero(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x))
@@ -9990,7 +9990,7 @@ static eval_status_t op_is_zero(tr7_engine_t tsc)
 }
 
 /* implement 'positive?' */
-static eval_status_t op_is_positive(tr7_engine_t tsc)
+static eval_status_t proc_is_positive(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x))
@@ -9999,7 +9999,7 @@ static eval_status_t op_is_positive(tr7_engine_t tsc)
 }
 
 /* implement 'negative?' */
-static eval_status_t op_is_negative(tr7_engine_t tsc)
+static eval_status_t proc_is_negative(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x))
@@ -10008,14 +10008,14 @@ static eval_status_t op_is_negative(tr7_engine_t tsc)
 }
 
 /* implement 'odd?' */
-static eval_status_t op_is_odd(tr7_engine_t tsc)
+static eval_status_t proc_is_odd(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_boolean(tsc, 0 != (TR7_TO_INT(x) & 1));
 }
 
 /* implement 'even?' */
-static eval_status_t op_is_even(tr7_engine_t tsc)
+static eval_status_t proc_is_even(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_boolean(tsc, 0 == (TR7_TO_INT(x) & 1));
@@ -10038,31 +10038,31 @@ static eval_status_t do_number_compare(tr7_engine_t tsc, int comp)
 }
 
 /* implement '=' */
-static eval_status_t op_number_eq(tr7_engine_t tsc)
+static eval_status_t proc_number_eq(tr7_engine_t tsc)
 {
    return do_number_compare(tsc, TR7_CMP_EQUAL);
 }
 
 /* implement '<' */
-static eval_status_t op_number_lt(tr7_engine_t tsc)
+static eval_status_t proc_number_lt(tr7_engine_t tsc)
 {
    return do_number_compare(tsc, TR7_CMP_LESSER);
 }
 
 /* implement '>' */
-static eval_status_t op_number_gt(tr7_engine_t tsc)
+static eval_status_t proc_number_gt(tr7_engine_t tsc)
 {
    return do_number_compare(tsc, TR7_CMP_GREATER);
 }
 
 /* implement '<=' */
-static eval_status_t op_number_le(tr7_engine_t tsc)
+static eval_status_t proc_number_le(tr7_engine_t tsc)
 {
    return do_number_compare(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
 }
 
 /* implement '>=' */
-static eval_status_t op_number_ge(tr7_engine_t tsc)
+static eval_status_t proc_number_ge(tr7_engine_t tsc)
 {
    return do_number_compare(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
@@ -10078,19 +10078,19 @@ static eval_status_t do_max_min(tr7_engine_t tsc, void (*func)(tr7_num_t*, tr7_t
 }
 
 /* implement 'max' */
-static eval_status_t op_max(tr7_engine_t tsc)
+static eval_status_t proc_max(tr7_engine_t tsc)
 {
    return do_max_min(tsc, tr7_num_max);
 }
 
 /* implement 'min' */
-static eval_status_t op_min(tr7_engine_t tsc)
+static eval_status_t proc_min(tr7_engine_t tsc)
 {
    return do_max_min(tsc, tr7_num_min);
 }
 
 /* implement '+' */
-static eval_status_t op_add(tr7_engine_t tsc)
+static eval_status_t proc_add(tr7_engine_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -10103,7 +10103,7 @@ static eval_status_t op_add(tr7_engine_t tsc)
 }
 
 /* implement '-' */
-static eval_status_t op_sub(tr7_engine_t tsc)
+static eval_status_t proc_sub(tr7_engine_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -10119,7 +10119,7 @@ static eval_status_t op_sub(tr7_engine_t tsc)
 }
 
 /* implement '*' */
-static eval_status_t op_mul(tr7_engine_t tsc)
+static eval_status_t proc_mul(tr7_engine_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -10132,7 +10132,7 @@ static eval_status_t op_mul(tr7_engine_t tsc)
 }
 
 /* implement '/' */
-static eval_status_t op_div(tr7_engine_t tsc)
+static eval_status_t proc_div(tr7_engine_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -10150,7 +10150,7 @@ static eval_status_t op_div(tr7_engine_t tsc)
 }
 
 /* implement 'abs' */
-static eval_status_t op_abs(tr7_engine_t tsc)
+static eval_status_t proc_abs(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x)) {
@@ -10165,7 +10165,7 @@ static eval_status_t op_abs(tr7_engine_t tsc)
 }
 
 /* implement 'floor/' */
-static eval_status_t op_floor_div(tr7_engine_t tsc)
+static eval_status_t proc_floor_div(tr7_engine_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -10177,7 +10177,7 @@ static eval_status_t op_floor_div(tr7_engine_t tsc)
 }
 
 /* implement 'floor-quotient' */
-static eval_status_t op_floor_quotient(tr7_engine_t tsc)
+static eval_status_t proc_floor_quotient(tr7_engine_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -10188,7 +10188,7 @@ static eval_status_t op_floor_quotient(tr7_engine_t tsc)
 }
 
 /* implement 'floor-remainder' / 'modulo' */
-static eval_status_t op_floor_rem(tr7_engine_t tsc)
+static eval_status_t proc_floor_rem(tr7_engine_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -10199,7 +10199,7 @@ static eval_status_t op_floor_rem(tr7_engine_t tsc)
 }
 
 /* implement 'truncate/' */
-static eval_status_t op_truncate_div(tr7_engine_t tsc)
+static eval_status_t proc_truncate_div(tr7_engine_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -10211,7 +10211,7 @@ static eval_status_t op_truncate_div(tr7_engine_t tsc)
 }
 
 /* implement 'truncate-quotient' / 'quotient' */
-static eval_status_t op_truncate_quotient(tr7_engine_t tsc)
+static eval_status_t proc_truncate_quotient(tr7_engine_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -10222,7 +10222,7 @@ static eval_status_t op_truncate_quotient(tr7_engine_t tsc)
 }
 
 /* implement 'truncate-remainder' / 'remainder' */
-static eval_status_t op_truncate_rem(tr7_engine_t tsc)
+static eval_status_t proc_truncate_rem(tr7_engine_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -10233,7 +10233,7 @@ static eval_status_t op_truncate_rem(tr7_engine_t tsc)
 }
 
 /* implement 'gcd' */
-static eval_status_t op_gcd(tr7_engine_t tsc)
+static eval_status_t proc_gcd(tr7_engine_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -10246,7 +10246,7 @@ static eval_status_t op_gcd(tr7_engine_t tsc)
 }
 
 /* implement 'lcm' */
-static eval_status_t op_lcm(tr7_engine_t tsc)
+static eval_status_t proc_lcm(tr7_engine_t tsc)
 {
    tr7_num_t n;
    tr7_t x = tsc->args;
@@ -10259,7 +10259,7 @@ static eval_status_t op_lcm(tr7_engine_t tsc)
 }
 
 /* implement 'number->string' */
-static eval_status_t op_num2str(tr7_engine_t tsc)
+static eval_status_t proc_num2str(tr7_engine_t tsc)
 {
    char buf[140]; /* enough for 128 bits */
    int len;
@@ -10275,7 +10275,7 @@ static eval_status_t op_num2str(tr7_engine_t tsc)
 }
 
 /* implement 'string->number' */
-static eval_status_t op_str2num(tr7_engine_t tsc)
+static eval_status_t proc_str2num(tr7_engine_t tsc)
 {
    tr7_t r;
    long long iv;
@@ -10301,7 +10301,7 @@ static eval_status_t op_str2num(tr7_engine_t tsc)
 }
 
 /* implement 'exact-integer-sqrt' */
-static eval_status_t op_int_sqrt(tr7_engine_t tsc)
+static eval_status_t proc_int_sqrt(tr7_engine_t tsc)
 {
    tr7_num_t n, nn;
    tr7_t x = tsc->args;
@@ -10312,7 +10312,7 @@ static eval_status_t op_int_sqrt(tr7_engine_t tsc)
 }
 
 /* implement 'square' */
-static eval_status_t op_square(tr7_engine_t tsc)
+static eval_status_t proc_square(tr7_engine_t tsc)
 {
    tr7_num_t n;
    tr7_t x = TR7_CAR(tsc->args);
@@ -10324,7 +10324,7 @@ static eval_status_t op_square(tr7_engine_t tsc)
 #if USE_MATH
 
 /* implement 'exact' */
-static eval_status_t op_exact(tr7_engine_t tsc)
+static eval_status_t proc_exact(tr7_engine_t tsc)
 {
    double dd;
    tr7_t x = TR7_CAR(tsc->args);
@@ -10340,7 +10340,7 @@ static eval_status_t op_exact(tr7_engine_t tsc)
 }
 
 /* implement 'inexact' */
-static eval_status_t op_inexact(tr7_engine_t tsc)
+static eval_status_t proc_inexact(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x))
@@ -10349,7 +10349,7 @@ static eval_status_t op_inexact(tr7_engine_t tsc)
 }
 
 /* implement 'expt' */
-static eval_status_t op_expt(tr7_engine_t tsc)
+static eval_status_t proc_expt(tr7_engine_t tsc)
 {
    double result;
    int real_result = 1;
@@ -10376,21 +10376,21 @@ static eval_status_t op_expt(tr7_engine_t tsc)
 }
 
 /* implement 'floor' */
-static eval_status_t op_floor(tr7_engine_t tsc)
+static eval_status_t proc_floor(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, floor(tr7_to_double(x)));
 }
 
 /* implement 'ceiling' */
-static eval_status_t op_ceiling(tr7_engine_t tsc)
+static eval_status_t proc_ceiling(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, ceil(tr7_to_double(x)));
 }
 
 /* implement 'truncate' */
-static eval_status_t op_truncate(tr7_engine_t tsc)
+static eval_status_t proc_truncate(tr7_engine_t tsc)
 {
    double r = tr7_to_double(TR7_CAR(tsc->args));
    r = r > 0 ? floor(r) : ceil(r);
@@ -10398,7 +10398,7 @@ static eval_status_t op_truncate(tr7_engine_t tsc)
 }
 
 /* implement 'round' */
-static eval_status_t op_round(tr7_engine_t tsc)
+static eval_status_t proc_round(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (TR7_IS_INT(x))
@@ -10413,75 +10413,75 @@ static eval_status_t op_round(tr7_engine_t tsc)
 */
 #if USE_SCHEME_INEXACT
 /* implement 'finite?' */
-static eval_status_t op_is_finite(tr7_engine_t tsc)
+static eval_status_t proc_is_finite(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_finite(TR7_CAR(tsc->args)));
 }
 
 /* implement 'infinite?' */
-static eval_status_t op_is_infinite(tr7_engine_t tsc)
+static eval_status_t proc_is_infinite(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_infinite(TR7_CAR(tsc->args)));
 }
 
 /* implement 'nan?' */
-static eval_status_t op_is_nan(tr7_engine_t tsc)
+static eval_status_t proc_is_nan(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_NaN(TR7_CAR(tsc->args)));
 }
 
 #if USE_MATH
 /* implement 'exp' */
-static eval_status_t op_exp(tr7_engine_t tsc)
+static eval_status_t proc_exp(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, exp(tr7_to_double(x)));
 }
 
 /* implement 'log' */
-static eval_status_t op_log(tr7_engine_t tsc)
+static eval_status_t proc_log(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, log(tr7_to_double(x)));
 }
 
 /* implement 'sin' */
-static eval_status_t op_sin(tr7_engine_t tsc)
+static eval_status_t proc_sin(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, sin(tr7_to_double(x)));
 }
 
 /* implement 'cos' */
-static eval_status_t op_cos(tr7_engine_t tsc)
+static eval_status_t proc_cos(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, cos(tr7_to_double(x)));
 }
 
 /* implement 'tan' */
-static eval_status_t op_tan(tr7_engine_t tsc)
+static eval_status_t proc_tan(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, tan(tr7_to_double(x)));
 }
 
 /* implement 'asin' */
-static eval_status_t op_asin(tr7_engine_t tsc)
+static eval_status_t proc_asin(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, asin(tr7_to_double(x)));
 }
 
 /* implement 'acos' */
-static eval_status_t op_acos(tr7_engine_t tsc)
+static eval_status_t proc_acos(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, acos(tr7_to_double(x)));
 }
 
 /* implement 'atan' */
-static eval_status_t op_atan(tr7_engine_t tsc)
+static eval_status_t proc_atan(tr7_engine_t tsc)
 {
    double dd;
    tr7_t x = tsc->args;
@@ -10493,7 +10493,7 @@ static eval_status_t op_atan(tr7_engine_t tsc)
 }
 
 /* implement 'sqrt' */
-static eval_status_t op_sqrt(tr7_engine_t tsc)
+static eval_status_t proc_sqrt(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    return s_return_double(tsc, sqrt(tr7_to_double(x)));
@@ -10502,19 +10502,19 @@ static eval_status_t op_sqrt(tr7_engine_t tsc)
 #endif
 
 /* implement 'boolean?' */
-static eval_status_t op_is_boolean(tr7_engine_t tsc)
+static eval_status_t proc_is_boolean(tr7_engine_t tsc)
 {
       return s_return_boolean(tsc, TR7_IS_BOOLEAN(TR7_CAR(tsc->args)));
 }
 
 /* implement 'not' */
-static eval_status_t op_not(tr7_engine_t tsc)
+static eval_status_t proc_not(tr7_engine_t tsc)
 {
       return s_return_boolean(tsc, TR7_IS_FALSE(TR7_CAR(tsc->args)));
 }
 
 /* implement 'boolean=?' */
-static eval_status_t op_boolean_eq(tr7_engine_t tsc)
+static eval_status_t proc_boolean_eq(tr7_engine_t tsc)
 {
    tr7_t x = tsc->args;
    tr7_t v = TR7_CAR(x);
@@ -10527,31 +10527,31 @@ static eval_status_t op_boolean_eq(tr7_engine_t tsc)
 }
 
 /* implement 'pair?' */
-static eval_status_t op_is_pair(tr7_engine_t tsc)
+static eval_status_t proc_is_pair(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_PAIR(TR7_CAR(tsc->args)));
 }
 
 /* implement 'cons' */
-static eval_status_t op_cons(tr7_engine_t tsc)
+static eval_status_t proc_cons(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tr7_cons(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
 }
 
 /* implement 'car' */
-static eval_status_t op_car(tr7_engine_t tsc)
+static eval_status_t proc_car(tr7_engine_t tsc)
 {
    return s_return_single(tsc, TR7_CAAR(tsc->args));
 }
 
 /* implement 'cdr' */
-static eval_status_t op_cdr(tr7_engine_t tsc)
+static eval_status_t proc_cdr(tr7_engine_t tsc)
 {
    return s_return_single(tsc, TR7_CDAR(tsc->args));
 }
 
 /* implement 'set-car!' */
-static eval_status_t op_set_car(tr7_engine_t tsc)
+static eval_status_t proc_set_car(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (tr7_is_immutable(x))
@@ -10561,7 +10561,7 @@ static eval_status_t op_set_car(tr7_engine_t tsc)
 }
 
 /* implement 'set-cdr!' */
-static eval_status_t op_set_cdr(tr7_engine_t tsc)
+static eval_status_t proc_set_cdr(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
    if (tr7_is_immutable(x))
@@ -10579,43 +10579,43 @@ static eval_status_t do_cxr(tr7_engine_t tsc, tr7_t (*cxr)(tr7_t))
 }
 
 /* implement 'caar' */
-static eval_status_t op_caar(tr7_engine_t tsc)
+static eval_status_t proc_caar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_caar_or_void);
 }
 
 /* implement 'cadr' */
-static eval_status_t op_cadr(tr7_engine_t tsc)
+static eval_status_t proc_cadr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cadr_or_void);
 }
 
 /* implement 'cdar' */
-static eval_status_t op_cdar(tr7_engine_t tsc)
+static eval_status_t proc_cdar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cdar_or_void);
 }
 
 /* implement 'cddr' */
-static eval_status_t op_cddr(tr7_engine_t tsc)
+static eval_status_t proc_cddr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cddr_or_void);
 }
 
 /* implement 'null?' */
-static eval_status_t op_is_null(tr7_engine_t tsc)
+static eval_status_t proc_is_null(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_NIL(TR7_CAR(tsc->args)));
 }
 
 /* implement 'list?' */
-static eval_status_t op_is_list(tr7_engine_t tsc)
+static eval_status_t proc_is_list(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_list_length(TR7_CAR(tsc->args)) >= 0);
 }
 
 /* implement 'make-list' */
-static eval_status_t op_make_list(tr7_engine_t tsc)
+static eval_status_t proc_make_list(tr7_engine_t tsc)
 {
    tr7_t v, x = tsc->args;
    tr7_int_t n = TR7_TO_INT(TR7_CAR(x));
@@ -10627,13 +10627,13 @@ static eval_status_t op_make_list(tr7_engine_t tsc)
 }
 
 /* implement 'list' */
-static eval_status_t op_list(tr7_engine_t tsc)
+static eval_status_t proc_list(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tsc->args);
 }
 
 /* implement 'length' */
-static eval_status_t op_length(tr7_engine_t tsc)
+static eval_status_t proc_length(tr7_engine_t tsc)
 {
    tr7_int_t n = (tr7_int_t)tr7_list_length(TR7_CAR(tsc->args));
    if (n < 0)
@@ -10642,7 +10642,7 @@ static eval_status_t op_length(tr7_engine_t tsc)
 }
 
 /* implement 'append' */
-static eval_status_t op_append(tr7_engine_t tsc)
+static eval_status_t proc_append(tr7_engine_t tsc)
 {
    tr7_t r = tr7_append(tsc, tsc->args);
    if (TR7_IS_FALSE(r))
@@ -10651,14 +10651,14 @@ static eval_status_t op_append(tr7_engine_t tsc)
 }
 
 /* implement 'reverse' */
-static eval_status_t op_reverse(tr7_engine_t tsc)
+static eval_status_t proc_reverse(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tr7_reverse(tsc, TR7_CAR(tsc->args), TR7_NIL));
 
 }
 
 /* implement 'list-tail' */
-static eval_status_t op_list_tail(tr7_engine_t tsc)
+static eval_status_t proc_list_tail(tr7_engine_t tsc)
 {
    tr7_t x = tsc->args;
    tr7_t v = TR7_CAR(x);
@@ -10670,7 +10670,7 @@ static eval_status_t op_list_tail(tr7_engine_t tsc)
 }
 
 /* implement 'list-ref' */
-static eval_status_t op_list_ref(tr7_engine_t tsc)
+static eval_status_t proc_list_ref(tr7_engine_t tsc)
 {
    tr7_int_t n;
    tr7_t x = tsc->args;
@@ -10684,7 +10684,7 @@ static eval_status_t op_list_ref(tr7_engine_t tsc)
 }
 
 /* implement 'list-set!' */
-static eval_status_t op_list_set(tr7_engine_t tsc)
+static eval_status_t proc_list_set(tr7_engine_t tsc)
 {
    tr7_int_t n;
    tr7_t x = tsc->args;
@@ -10700,7 +10700,7 @@ static eval_status_t op_list_set(tr7_engine_t tsc)
 }
 
 /* implement 'list-copy' */
-static eval_status_t op_list_copy(tr7_engine_t tsc)
+static eval_status_t proc_list_copy(tr7_engine_t tsc)
 {
    tr7_t v, x = TR7_CAR(tsc->args);
    if (!TR7_IS_PAIR(x))
@@ -10737,14 +10737,14 @@ static eval_status_t op_list_copy(tr7_engine_t tsc)
 
 
 /* implement 'memq' */
-static eval_status_t op_memq(tr7_engine_t tsc)
+static eval_status_t proc_memq(tr7_engine_t tsc)
 {
    tr7_t x = tsc->args;
    return s_return_single(tsc, tr7_memq(TR7_CAR(x), TR7_CADR(x)));
 }
 
 /* implement 'memv' */
-static eval_status_t op_memv(tr7_engine_t tsc)
+static eval_status_t proc_memv(tr7_engine_t tsc)
 {
    tr7_t x = tsc->args;
    return s_return_single(tsc, tr7_memv(TR7_CAR(x), TR7_CADR(x)));
@@ -10774,7 +10774,7 @@ static int member_test(tr7_engine_t tsc)
 }
 
 /* implement 'member' */
-static eval_status_t op_member(tr7_engine_t tsc)
+static eval_status_t proc_member(tr7_engine_t tsc)
 {
    tr7_t item, list, cmp, res, x = tsc->args;
    item = TR7_CAR(x);
@@ -10796,7 +10796,7 @@ static eval_status_t op_member(tr7_engine_t tsc)
 }
 
 /* helper to implement 'member' */
-static eval_status_t op_member_then(tr7_engine_t tsc)
+static eval_status_t _oper_member_then(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t list = TR7_CAR(args);
@@ -10807,14 +10807,14 @@ static eval_status_t op_member_then(tr7_engine_t tsc)
 }
 
 /* implement 'assq' */
-static eval_status_t op_assq(tr7_engine_t tsc)
+static eval_status_t proc_assq(tr7_engine_t tsc)
 {
    tr7_t x = tsc->args;
    return s_return_single(tsc, tr7_assq(TR7_CAR(x), TR7_CADR(x)));
 }
 
 /* implement 'assv' */
-static eval_status_t op_assv(tr7_engine_t tsc)
+static eval_status_t proc_assv(tr7_engine_t tsc)
 {
    tr7_t x = tsc->args;
    return s_return_single(tsc, tr7_assv(TR7_CAR(x), TR7_CADR(x)));
@@ -10850,7 +10850,7 @@ static int assoc_test(tr7_engine_t tsc)
 }
 
 /* implement 'assoc' */
-static eval_status_t op_assoc(tr7_engine_t tsc)
+static eval_status_t proc_assoc(tr7_engine_t tsc)
 {
    tr7_t item, list, cmp, res, x = tsc->args;
    item = TR7_CAR(x);
@@ -10872,7 +10872,7 @@ static eval_status_t op_assoc(tr7_engine_t tsc)
 }
 
 /* helper to implement 'assoc' */
-static eval_status_t op_assoc_then(tr7_engine_t tsc)
+static eval_status_t _oper_assoc_then(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t list = TR7_CAR(args);
@@ -10888,122 +10888,122 @@ static eval_status_t op_assoc_then(tr7_engine_t tsc)
 */
 #if USE_SCHEME_CXR
 
-static eval_status_t op_caaar(tr7_engine_t tsc)
+static eval_status_t proc_caaar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_caaar_or_void);
 }
 
-static eval_status_t op_caadr(tr7_engine_t tsc)
+static eval_status_t proc_caadr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_caadr_or_void);
 }
 
-static eval_status_t op_cadar(tr7_engine_t tsc)
+static eval_status_t proc_cadar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cadar_or_void);
 }
 
-static eval_status_t op_caddr(tr7_engine_t tsc)
+static eval_status_t proc_caddr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_caddr_or_void);
 }
 
-static eval_status_t op_cdaar(tr7_engine_t tsc)
+static eval_status_t proc_cdaar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cdaar_or_void);
 }
 
-static eval_status_t op_cdadr(tr7_engine_t tsc)
+static eval_status_t proc_cdadr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cdadr_or_void);
 }
 
-static eval_status_t op_cddar(tr7_engine_t tsc)
+static eval_status_t proc_cddar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cddar_or_void);
 }
 
-static eval_status_t op_cdddr(tr7_engine_t tsc)
+static eval_status_t proc_cdddr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cdddr_or_void);
 }
 
-static eval_status_t op_caaaar(tr7_engine_t tsc)
+static eval_status_t proc_caaaar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_caaaar_or_void);
 }
 
-static eval_status_t op_caaadr(tr7_engine_t tsc)
+static eval_status_t proc_caaadr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_caaadr_or_void);
 }
 
-static eval_status_t op_caadar(tr7_engine_t tsc)
+static eval_status_t proc_caadar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_caadar_or_void);
 }
 
-static eval_status_t op_caaddr(tr7_engine_t tsc)
+static eval_status_t proc_caaddr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_caaddr_or_void);
 }
 
-static eval_status_t op_cadaar(tr7_engine_t tsc)
+static eval_status_t proc_cadaar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cadaar_or_void);
 }
 
-static eval_status_t op_cadadr(tr7_engine_t tsc)
+static eval_status_t proc_cadadr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cadadr_or_void);
 }
 
-static eval_status_t op_caddar(tr7_engine_t tsc)
+static eval_status_t proc_caddar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_caddar_or_void);
 }
 
-static eval_status_t op_cadddr(tr7_engine_t tsc)
+static eval_status_t proc_cadddr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cadddr_or_void);
 }
 
-static eval_status_t op_cdaaar(tr7_engine_t tsc)
+static eval_status_t proc_cdaaar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cdaaar_or_void);
 }
 
-static eval_status_t op_cdaadr(tr7_engine_t tsc)
+static eval_status_t proc_cdaadr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cdaadr_or_void);
 }
 
-static eval_status_t op_cdadar(tr7_engine_t tsc)
+static eval_status_t proc_cdadar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cdadar_or_void);
 }
 
-static eval_status_t op_cdaddr(tr7_engine_t tsc)
+static eval_status_t proc_cdaddr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cdaddr_or_void);
 }
 
-static eval_status_t op_cddaar(tr7_engine_t tsc)
+static eval_status_t proc_cddaar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cddaar_or_void);
 }
 
-static eval_status_t op_cddadr(tr7_engine_t tsc)
+static eval_status_t proc_cddadr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cddadr_or_void);
 }
 
-static eval_status_t op_cdddar(tr7_engine_t tsc)
+static eval_status_t proc_cdddar(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cdddar_or_void);
 }
 
-static eval_status_t op_cddddr(tr7_engine_t tsc)
+static eval_status_t proc_cddddr(tr7_engine_t tsc)
 {
    return do_cxr(tsc, tr7_cddddr_or_void);
 }
@@ -11011,13 +11011,13 @@ static eval_status_t op_cddddr(tr7_engine_t tsc)
 /* ========== symbol ========== */
 
 /* implement 'symbol?' */
-static eval_status_t op_is_symbol(tr7_engine_t tsc)
+static eval_status_t proc_is_symbol(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_SYMBOL(TR7_CAR(tsc->args)));
 }
 
 /* implement 'symbol=?' */
-static eval_status_t op_is_symbol_eq(tr7_engine_t tsc)
+static eval_status_t proc_is_symbol_eq(tr7_engine_t tsc)
 {
    tr7_t x = tsc->args;
    tr7_t v = TR7_CAR(x);
@@ -11031,7 +11031,7 @@ static eval_status_t op_is_symbol_eq(tr7_engine_t tsc)
 }
 
 /* implement 'string->symbol' */
-static eval_status_t op_str2sym(tr7_engine_t tsc)
+static eval_status_t proc_str2sym(tr7_engine_t tsc)
 {
    tr7_t s = TR7_CAR(tsc->args);
    const char *v = (char *)TR7_CONTENT_STRING(s);
@@ -11040,7 +11040,7 @@ static eval_status_t op_str2sym(tr7_engine_t tsc)
 }
 
 /* implement 'symbol->string' */
-static eval_status_t op_sym2str(tr7_engine_t tsc)
+static eval_status_t proc_sym2str(tr7_engine_t tsc)
 {
    tr7_t s = TR7_CAR(tsc->args);
    const char *v = (char *)TR7_CONTENT_SYMBOL(s);
@@ -11052,7 +11052,7 @@ static eval_status_t op_sym2str(tr7_engine_t tsc)
 /* ========== char ========== */
 
 /* implement 'char?' */
-static eval_status_t op_is_char(tr7_engine_t tsc)
+static eval_status_t proc_is_char(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_CHAR(TR7_CAR(tsc->args)));
 }
@@ -11076,44 +11076,44 @@ static eval_status_t do_char_cmp(tr7_engine_t tsc, int cmpmsk)
 }
 
 /* implement 'char=?' */
-static eval_status_t op_char_eq(tr7_engine_t tsc)
+static eval_status_t proc_char_eq(tr7_engine_t tsc)
 {
    return do_char_cmp(tsc, TR7_CMP_EQUAL);
 }
 
 /* implement 'char<?' */
-static eval_status_t op_char_lt(tr7_engine_t tsc)
+static eval_status_t proc_char_lt(tr7_engine_t tsc)
 {
    return do_char_cmp(tsc, TR7_CMP_LESSER);
 }
 
 /* implement 'char>?' */
-static eval_status_t op_char_gt(tr7_engine_t tsc)
+static eval_status_t proc_char_gt(tr7_engine_t tsc)
 {
    return do_char_cmp(tsc, TR7_CMP_GREATER);
 }
 
 /* implement 'char<=?' */
-static eval_status_t op_char_le(tr7_engine_t tsc)
+static eval_status_t proc_char_le(tr7_engine_t tsc)
 {
    return do_char_cmp(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char>=?' */
-static eval_status_t op_char_ge(tr7_engine_t tsc)
+static eval_status_t proc_char_ge(tr7_engine_t tsc)
 {
    return do_char_cmp(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char->integer' */
-static eval_status_t op_char2int(tr7_engine_t tsc)
+static eval_status_t proc_char2int(tr7_engine_t tsc)
 {
    tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
    return s_return_integer(tsc, c);
 }
 
 /* implement 'integer->char' */
-static eval_status_t op_int2char(tr7_engine_t tsc)
+static eval_status_t proc_int2char(tr7_engine_t tsc)
 {
    int c = tr7_to_int(TR7_CAR(tsc->args));
    return s_return_single(tsc, TR7_FROM_CHAR(c));
@@ -11126,13 +11126,13 @@ static eval_status_t op_int2char(tr7_engine_t tsc)
 /* ========== string ========== */
 
 /* implement 'string?' */
-static eval_status_t op_is_string(tr7_engine_t tsc)
+static eval_status_t proc_is_string(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_string(TR7_CAR(tsc->args)));
 }
 
 /* implement 'make-string' */
-static eval_status_t op_make_string(tr7_engine_t tsc)
+static eval_status_t proc_make_string(tr7_engine_t tsc)
 {
    tr7_uint_t len = (tr7_uint_t)tr7_to_int(TR7_CAR(tsc->args));
    tr7_char_t car = ' ';
@@ -11164,25 +11164,25 @@ static eval_status_t do_list_to_string(tr7_engine_t tsc, tr7_t lst)
 }
 
 /* implement 'string' */
-static eval_status_t op_string(tr7_engine_t tsc)
+static eval_status_t proc_string(tr7_engine_t tsc)
 {
    return do_list_to_string(tsc, tsc->args);
 }
 
 /* implement 'list->string' */
-static eval_status_t op_list_to_string(tr7_engine_t tsc)
+static eval_status_t proc_list_to_string(tr7_engine_t tsc)
 {
    return do_list_to_string(tsc, TR7_CAR(tsc->args));
 }
 
 /* implement 'string-length' */
-static eval_status_t op_string_length(tr7_engine_t tsc)
+static eval_status_t proc_string_length(tr7_engine_t tsc)
 {
    return s_return_integer(tsc, tr7_string_length(TR7_CAR(tsc->args)));
 }
 
 /* implement 'string-ref' */
-static eval_status_t op_string_ref(tr7_engine_t tsc)
+static eval_status_t proc_string_ref(tr7_engine_t tsc)
 {
    tr7_char_t car = tr7_string_ref(TR7_CAR(tsc->args), (size_t)tr7_to_int(TR7_CADR(tsc->args)));
    if (car == (tr7_char_t)WEOF)
@@ -11191,7 +11191,7 @@ static eval_status_t op_string_ref(tr7_engine_t tsc)
 }
 
 /* implement 'string-set!' */
-static eval_status_t op_string_set(tr7_engine_t tsc)
+static eval_status_t proc_string_set(tr7_engine_t tsc)
 {
    tr7_t string = TR7_CAR(tsc->args);
    size_t index = (tr7_uint_t)tr7_to_int(TR7_CADR(tsc->args));
@@ -11241,37 +11241,37 @@ static eval_status_t do_string_compare(tr7_engine_t tsc, int cmp)
 }
 
 /* implement 'string=?' */
-static eval_status_t op_string_eq(tr7_engine_t tsc)
+static eval_status_t proc_string_eq(tr7_engine_t tsc)
 {
    return do_string_compare(tsc, TR7_CMP_EQUAL);
 }
 
 /* implement 'string<?' */
-static eval_status_t op_string_lt(tr7_engine_t tsc)
+static eval_status_t proc_string_lt(tr7_engine_t tsc)
 {
    return do_string_compare(tsc, TR7_CMP_LESSER);
 }
 
 /* implement 'string>?' */
-static eval_status_t op_string_gt(tr7_engine_t tsc)
+static eval_status_t proc_string_gt(tr7_engine_t tsc)
 {
    return do_string_compare(tsc, TR7_CMP_GREATER);
 }
 
 /* implement 'string<=?' */
-static eval_status_t op_string_le(tr7_engine_t tsc)
+static eval_status_t proc_string_le(tr7_engine_t tsc)
 {
    return do_string_compare(tsc, TR7_CMP_LESSER |TR7_CMP_EQUAL);
 }
 
 /* implement 'string>=?' */
-static eval_status_t op_string_ge(tr7_engine_t tsc)
+static eval_status_t proc_string_ge(tr7_engine_t tsc)
 {
    return do_string_compare(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
 
 /* implement 'string-append' */
-static eval_status_t op_string_append(tr7_engine_t tsc)
+static eval_status_t proc_string_append(tr7_engine_t tsc)
 {
    uint8_t *str;
    tr7_t x, r;
@@ -11363,7 +11363,7 @@ static int get_substring_desc(tr7_t args, struct substring_desc *subd)
 }
 
 /* implement 'string->list' */
-static eval_status_t op_string_to_list(tr7_engine_t tsc)
+static eval_status_t proc_string_to_list(tr7_engine_t tsc)
 {
    tr7_char_t car;
    tr7_t *l, r, x;
@@ -11387,7 +11387,7 @@ bound_error:
 }
 
 /* implement 'substring' and 'string-copy' */
-static eval_status_t op_string_copy(tr7_engine_t tsc)
+static eval_status_t proc_string_copy(tr7_engine_t tsc)
 {
    tr7_t res;
    struct substring_desc subd;
@@ -11398,7 +11398,7 @@ static eval_status_t op_string_copy(tr7_engine_t tsc)
 }
 
 /* implement 'string-copy!' */
-static eval_status_t op_string_copy_to(tr7_engine_t tsc)
+static eval_status_t proc_string_copy_to(tr7_engine_t tsc)
 {
    tr7_t args, to;
    uint8_t *str, *cpy;
@@ -11458,7 +11458,7 @@ bound_error:
 }
 
 /* implement 'string-fill!' */
-static eval_status_t op_string_fill(tr7_engine_t tsc)
+static eval_status_t proc_string_fill(tr7_engine_t tsc)
 {
    uint8_t buf[UTF8BUFFSIZE];
    tr7_char_t car;
@@ -11524,67 +11524,67 @@ static eval_status_t do_char_cmp_ci(tr7_engine_t tsc, int cmpmsk)
 }
 
 /* implement 'char-ci=?' */
-static eval_status_t op_char_eq_ci(tr7_engine_t tsc)
+static eval_status_t proc_char_eq_ci(tr7_engine_t tsc)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_EQUAL);
 }
 
 /* implement 'char-ci<?' */
-static eval_status_t op_char_lt_ci(tr7_engine_t tsc)
+static eval_status_t proc_char_lt_ci(tr7_engine_t tsc)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_LESSER);
 }
 
 /* implement 'char-ci>?' */
-static eval_status_t op_char_gt_ci(tr7_engine_t tsc)
+static eval_status_t proc_char_gt_ci(tr7_engine_t tsc)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_GREATER);
 }
 
 /* implement 'char-ci<=?' */
-static eval_status_t op_char_le_ci(tr7_engine_t tsc)
+static eval_status_t proc_char_le_ci(tr7_engine_t tsc)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char-ci>=?' */
-static eval_status_t op_char_ge_ci(tr7_engine_t tsc)
+static eval_status_t proc_char_ge_ci(tr7_engine_t tsc)
 {
    return do_char_cmp_ci(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char-alphabetic?' */
-static eval_status_t op_char_is_alpha(tr7_engine_t tsc)
+static eval_status_t proc_char_is_alpha(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, iswalpha(TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-numeric?' */
-static eval_status_t op_char_is_num(tr7_engine_t tsc)
+static eval_status_t proc_char_is_num(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, iswdigit(TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-whitespace?' */
-static eval_status_t op_char_is_space(tr7_engine_t tsc)
+static eval_status_t proc_char_is_space(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, iswspace(TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-upper-case?' */
-static eval_status_t op_char_is_upper(tr7_engine_t tsc)
+static eval_status_t proc_char_is_upper(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, iswupper(TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-lower-case?' */
-static eval_status_t op_char_is_lower(tr7_engine_t tsc)
+static eval_status_t proc_char_is_lower(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, iswlower(TR7_TO_CHAR(TR7_CAR(tsc->args))));
 }
 
 /* implement 'char-upcase' */
-static eval_status_t op_char_upcase(tr7_engine_t tsc)
+static eval_status_t proc_char_upcase(tr7_engine_t tsc)
 {
    tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
    c = towupper(c);
@@ -11592,7 +11592,7 @@ static eval_status_t op_char_upcase(tr7_engine_t tsc)
 }
 
 /* implement 'char-downcase' and 'char-foldcase' */
-static eval_status_t op_char_downcase(tr7_engine_t tsc)
+static eval_status_t proc_char_downcase(tr7_engine_t tsc)
 {
    tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
    c = towlower(c);
@@ -11600,7 +11600,7 @@ static eval_status_t op_char_downcase(tr7_engine_t tsc)
 }
 
 /* implement 'digit-value' */
-static eval_status_t op_char_digit_value(tr7_engine_t tsc)
+static eval_status_t proc_char_digit_value(tr7_engine_t tsc)
 {
    tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
    int value = (int)(c - '0');
@@ -11615,31 +11615,31 @@ static eval_status_t do_string_compare_ci(tr7_engine_t tsc, int cmp)
 }
 
 /* implement 'string-ci=?' */
-static eval_status_t op_string_eq_ci(tr7_engine_t tsc)
+static eval_status_t proc_string_eq_ci(tr7_engine_t tsc)
 {
    return do_string_compare_ci(tsc, TR7_CMP_EQUAL);
 }
 
 /* implement 'string-ci<?' */
-static eval_status_t op_string_lt_ci(tr7_engine_t tsc)
+static eval_status_t proc_string_lt_ci(tr7_engine_t tsc)
 {
    return do_string_compare_ci(tsc, TR7_CMP_LESSER);
 }
 
 /* implement 'string-ci>?' */
-static eval_status_t op_string_gt_ci(tr7_engine_t tsc)
+static eval_status_t proc_string_gt_ci(tr7_engine_t tsc)
 {
    return do_string_compare_ci(tsc, TR7_CMP_GREATER);
 }
 
 /* implement 'string-ci<=?' */
-static eval_status_t op_string_le_ci(tr7_engine_t tsc)
+static eval_status_t proc_string_le_ci(tr7_engine_t tsc)
 {
    return do_string_compare_ci(tsc, TR7_CMP_LESSER |TR7_CMP_EQUAL);
 }
 
 /* implement 'string-ci>=?' */
-static eval_status_t op_string_ge_ci(tr7_engine_t tsc)
+static eval_status_t proc_string_ge_ci(tr7_engine_t tsc)
 {
    return do_string_compare_ci(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
@@ -11667,13 +11667,13 @@ static eval_status_t do_change_case(tr7_engine_t tsc, tr7_char_t (*cvtfun)(tr7_c
 }
 
 /* implement 'string-upcase' */
-static eval_status_t op_string_upcase(tr7_engine_t tsc)
+static eval_status_t proc_string_upcase(tr7_engine_t tsc)
 {
    return do_change_case(tsc, towupper);
 }
 
 /* implement 'string-downcase' and 'string-foldcase' */
-static eval_status_t op_string_downcase(tr7_engine_t tsc)
+static eval_status_t proc_string_downcase(tr7_engine_t tsc)
 {
    return do_change_case(tsc, towlower);
 }
@@ -11684,7 +11684,7 @@ static eval_status_t op_string_downcase(tr7_engine_t tsc)
 *
 * implement 'vector?'
 */
-static eval_status_t op_is_vector(tr7_engine_t tsc)
+static eval_status_t proc_is_vector(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_VECTOR(TR7_CAR(tsc->args)));
 }
@@ -11701,21 +11701,21 @@ static eval_status_t do_list_to_vector(tr7_engine_t tsc, tr7_t list)
 /*
 * implement 'vector'
 */
-static eval_status_t op_vector(tr7_engine_t tsc)
+static eval_status_t proc_vector(tr7_engine_t tsc)
 {
    return do_list_to_vector(tsc, tsc->args);
 }
 /*
 * implement 'list->vector'
 */
-static eval_status_t op_list_to_vector(tr7_engine_t tsc)
+static eval_status_t proc_list_to_vector(tr7_engine_t tsc)
 {
    return do_list_to_vector(tsc, TR7_CAR(tsc->args));
 }
 /*
 * implement 'make-vector'
 */
-static eval_status_t op_make_vector(tr7_engine_t tsc)
+static eval_status_t proc_make_vector(tr7_engine_t tsc)
 {
    tr7_t item, vec, args = tsc->args;
    tr7_uint_t len = (tr7_uint_t)tr7_to_int(TR7_CAR(args));
@@ -11727,14 +11727,14 @@ static eval_status_t op_make_vector(tr7_engine_t tsc)
 /*
 * implement 'vector-length'
 */
-static eval_status_t op_vector_length(tr7_engine_t tsc)
+static eval_status_t proc_vector_length(tr7_engine_t tsc)
 {
    return s_return_integer(tsc, TR7_LENGTH_VECTOR(TR7_CAR(tsc->args)));
 }
 /*
 * implement 'vector-ref'
 */
-static eval_status_t op_vector_ref(tr7_engine_t tsc)
+static eval_status_t proc_vector_ref(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t vec = TR7_CAR(args);
@@ -11745,7 +11745,7 @@ static eval_status_t op_vector_ref(tr7_engine_t tsc)
 }
 
 /* implement 'vector-set!' */
-static eval_status_t op_vector_set(tr7_engine_t tsc)
+static eval_status_t proc_vector_set(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t vec = TR7_CAR(args);
@@ -11795,7 +11795,7 @@ static int get_subvector_desc(tr7_t args, struct subvector_desc *subd)
 
 
 /* implement 'vector->list' */
-static eval_status_t op_vector_to_list(tr7_engine_t tsc)
+static eval_status_t proc_vector_to_list(tr7_engine_t tsc)
 {
    tr7_t l = TR7_NIL;
    struct subvector_desc subd;
@@ -11809,7 +11809,7 @@ static eval_status_t op_vector_to_list(tr7_engine_t tsc)
 }
 
 /* implement 'vector->string' */
-static eval_status_t op_vector_to_string(tr7_engine_t tsc)
+static eval_status_t proc_vector_to_string(tr7_engine_t tsc)
 {
    struct subvector_desc subd;
    tr7_t res, car;
@@ -11839,7 +11839,7 @@ static eval_status_t op_vector_to_string(tr7_engine_t tsc)
 }
 
 /* implement 'vector-copy' */
-static eval_status_t op_vector_copy(tr7_engine_t tsc)
+static eval_status_t proc_vector_copy(tr7_engine_t tsc)
 {
    struct subvector_desc subd;
    tr7_t res;
@@ -11852,7 +11852,7 @@ static eval_status_t op_vector_copy(tr7_engine_t tsc)
 }
 
 /* implement 'vector-copy!' */
-static eval_status_t op_vector_copy_to(tr7_engine_t tsc)
+static eval_status_t proc_vector_copy_to(tr7_engine_t tsc)
 {
    struct subvector_desc subd;
    tr7_vector_t vecto;
@@ -11878,7 +11878,7 @@ static eval_status_t op_vector_copy_to(tr7_engine_t tsc)
 }
 
 /* implement 'vector-fill!' */
-static eval_status_t op_vector_fill(tr7_engine_t tsc)
+static eval_status_t proc_vector_fill(tr7_engine_t tsc)
 {
    struct subvector_desc subd;
    tr7_t args, vec, fill;
@@ -11897,7 +11897,7 @@ static eval_status_t op_vector_fill(tr7_engine_t tsc)
 }
 
 /* implement 'vector-append' */
-static eval_status_t op_vector_append(tr7_engine_t tsc)
+static eval_status_t proc_vector_append(tr7_engine_t tsc)
 {
    tr7_t *to, *from;
    tr7_t args, res;
@@ -11925,7 +11925,7 @@ static eval_status_t op_vector_append(tr7_engine_t tsc)
 }
 
 /* implement 'string->vector' */
-static eval_status_t op_string_to_vector(tr7_engine_t tsc)
+static eval_status_t proc_string_to_vector(tr7_engine_t tsc)
 {
    tr7_char_t car;
    struct substring_desc subd;
@@ -11953,13 +11953,13 @@ static eval_status_t op_string_to_vector(tr7_engine_t tsc)
 * ---------------------
 */
 /* implement 'bytevector?' */
-static eval_status_t op_is_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_is_bytevector(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_BYTEVECTOR(TR7_CAR(tsc->args)));
 }
 
 /* implement 'bytevector-length' */
-static eval_status_t op_bytevector_length(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_length(tr7_engine_t tsc)
 {
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(TR7_CAR(tsc->args));
    tr7_uint_t length = TR7_BUFFER_LENGTH(bv);
@@ -11968,7 +11968,7 @@ static eval_status_t op_bytevector_length(tr7_engine_t tsc)
 /*
 * implement 'make-bytevector'
 */
-static eval_status_t op_make_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_make_bytevector(tr7_engine_t tsc)
 {
    int i;
    tr7_t vec, args = tsc->args;
@@ -12006,7 +12006,7 @@ static tr7_t list_to_bytevector(tr7_engine_t tsc, tr7_t list)
 /*
 * implement 'bytevector'
 */
-static eval_status_t op_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_bytevector(tr7_engine_t tsc)
 {
    tr7_t bv = list_to_bytevector(tsc, tsc->args);
    if (!TR7_IS_NIL(bv))
@@ -12018,7 +12018,7 @@ static eval_status_t op_bytevector(tr7_engine_t tsc)
 /*
 * implement 'bytevector-u8-ref'
 */
-static eval_status_t op_bytevector_u8_ref(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_u8_ref(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(TR7_CAR(args));
@@ -12029,7 +12029,7 @@ static eval_status_t op_bytevector_u8_ref(tr7_engine_t tsc)
 }
 
 /* implement 'bytevector-u8-set!' */
-static eval_status_t op_bytevector_u8_set(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_u8_set(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t vec = TR7_CAR(args);
@@ -12079,7 +12079,7 @@ static int get_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd)
 }
 
 /* implement 'bytevector-copy' */
-static eval_status_t op_bytevector_copy(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_copy(tr7_engine_t tsc)
 {
    struct subbytevector_desc subd;
    tr7_t res;
@@ -12092,7 +12092,7 @@ static eval_status_t op_bytevector_copy(tr7_engine_t tsc)
 }
 
 /* implement 'bytevector-copy!' */
-static eval_status_t op_bytevector_copy_to(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_copy_to(tr7_engine_t tsc)
 {
    struct subbytevector_desc subd;
    tr7_buffer_t vecto;
@@ -12118,7 +12118,7 @@ static eval_status_t op_bytevector_copy_to(tr7_engine_t tsc)
 }
 
 /* implement 'bytevector-fill!' */
-static eval_status_t op_bytevector_fill(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_fill(tr7_engine_t tsc)
 {
    struct subbytevector_desc subd;
    tr7_t args, vec;
@@ -12137,7 +12137,7 @@ static eval_status_t op_bytevector_fill(tr7_engine_t tsc)
 }
 
 /* implement 'bytevector-append' */
-static eval_status_t op_bytevector_append(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_append(tr7_engine_t tsc)
 {
    tr7_buffer_t vec, from;
    tr7_t args, res;
@@ -12166,7 +12166,7 @@ static eval_status_t op_bytevector_append(tr7_engine_t tsc)
 
 
 /* implement 'utf8->string' */
-static eval_status_t op_utf8_to_string(tr7_engine_t tsc)
+static eval_status_t proc_utf8_to_string(tr7_engine_t tsc)
 {
    struct subbytevector_desc subd;
    tr7_t res;
@@ -12182,7 +12182,7 @@ static eval_status_t op_utf8_to_string(tr7_engine_t tsc)
 }
 
 /* implement 'string->utf8' */
-static eval_status_t op_string_to_utf8(tr7_engine_t tsc)
+static eval_status_t proc_string_to_utf8(tr7_engine_t tsc)
 {
    tr7_t res;
    struct substring_desc subd;
@@ -12198,38 +12198,38 @@ static eval_status_t op_string_to_utf8(tr7_engine_t tsc)
 }
 
 /* implement 'procedure?' */
-static eval_status_t op_procedure_p(tr7_engine_t tsc)
+static eval_status_t proc_procedure_p(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_proc(TR7_CAR(tsc->args)));
 }
 
 /* implement 'apply' */
-static eval_status_t op_apply(tr7_engine_t tsc)
+static eval_status_t proc_apply(tr7_engine_t tsc)
 {
    return s_exec(tsc, TR7_CAR(tsc->args), list_star(tsc, TR7_CDR(tsc->args)));
 }
 
 /* implement 'call-with-current-continuation' */
-static eval_status_t op_callcc(tr7_engine_t tsc)
+static eval_status_t proc_callcc(tr7_engine_t tsc)
 {
    return s_exec_1(tsc, TR7_CAR(tsc->args), mk_continuation(tsc, tsc->dump));
 }
 
 /* implement 'values' */
-static eval_status_t op_values(tr7_engine_t tsc)
+static eval_status_t proc_values(tr7_engine_t tsc)
 {
    return s_return_values(tsc, tsc->args);
 }
 
 /* implement 'call-with-values' (main) */
-static eval_status_t op_callvals(tr7_engine_t tsc)
+static eval_status_t proc_callvals(tr7_engine_t tsc)
 {
    s_save(tsc, OP(CALLVALS_THEN), TR7_CADR(tsc->args));
    return s_exec_0(tsc, TR7_CAR(tsc->args));
 }
 
 /* implement 'call-with-values' (then) */
-static eval_status_t op_callvals_then(tr7_engine_t tsc)
+static eval_status_t _oper_callvals_then(tr7_engine_t tsc)
 {
    return s_exec(tsc, tsc->args, get_values(tsc));
 }
@@ -12254,7 +12254,7 @@ static int map_aux(tr7_engine_t tsc, tr7_t it)
    return s_exec(tsc, it, list);
 }
 
-static eval_status_t op_map(tr7_engine_t tsc)
+static eval_status_t proc_map(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
@@ -12267,7 +12267,7 @@ static eval_status_t op_map(tr7_engine_t tsc)
    return map_aux(tsc, ml);
 }
 
-static eval_status_t op_map_then(tr7_engine_t tsc)
+static eval_status_t _oper_map_then(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    TR7_CAR(args) = tr7_cons(tsc, tsc->value, TR7_CAR(args));
@@ -12290,7 +12290,7 @@ static int strmap_aux(tr7_engine_t tsc, tr7_int_t idx, tr7_t it)
    return s_exec(tsc, it, list);
 }
 
-static eval_status_t op_strmap(tr7_engine_t tsc)
+static eval_status_t proc_strmap(tr7_engine_t tsc)
 {
    tr7_int_t minlen, len;
    tr7_t x, str, ml, args = tsc->args;
@@ -12311,7 +12311,7 @@ static eval_status_t op_strmap(tr7_engine_t tsc)
    return strmap_aux(tsc, 0, ml);
 }
 
-static eval_status_t op_strmap_then(tr7_engine_t tsc)
+static eval_status_t _oper_strmap_then(tr7_engine_t tsc)
 {
    tr7_int_t idx;
    tr7_t args = tsc->args;
@@ -12341,7 +12341,7 @@ static int vecmap_aux(tr7_engine_t tsc, tr7_int_t idx, tr7_t it)
    return s_exec(tsc, it, list);
 }
 
-static eval_status_t op_vecmap(tr7_engine_t tsc)
+static eval_status_t proc_vecmap(tr7_engine_t tsc)
 {
    tr7_int_t minlen, len;
    tr7_t x, vec, args = tsc->args;
@@ -12362,7 +12362,7 @@ static eval_status_t op_vecmap(tr7_engine_t tsc)
    return vecmap_aux(tsc, 0, ml);
 }
 
-static eval_status_t op_vecmap_then(tr7_engine_t tsc)
+static eval_status_t _oper_vecmap_then(tr7_engine_t tsc)
 {
    tr7_int_t idx;
    tr7_t args = tsc->args;
@@ -12375,7 +12375,7 @@ static eval_status_t op_vecmap_then(tr7_engine_t tsc)
 }
 
 /* implementation of 'for-each' */
-static eval_status_t op_foreach_then(tr7_engine_t tsc)
+static eval_status_t _oper_foreach_then(tr7_engine_t tsc)
 {
    tr7_t it = tsc->args;
    tr7_t list = TR7_NIL;
@@ -12390,7 +12390,7 @@ static eval_status_t op_foreach_then(tr7_engine_t tsc)
    return s_exec(tsc, it, list);
 }
 
-static eval_status_t op_foreach(tr7_engine_t tsc)
+static eval_status_t proc_foreach(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
@@ -12402,7 +12402,7 @@ static eval_status_t op_foreach(tr7_engine_t tsc)
       args = TR7_CDR(args);
    } while(TR7_IS_PAIR(args));
    tsc->args = ml;
-   return op_foreach_then(tsc);
+   return _oper_foreach_then(tsc);
 }
 
 /* implementation of 'string-foreach' */
@@ -12421,7 +12421,7 @@ static int strforeach_aux(tr7_engine_t tsc, tr7_int_t idx, tr7_t it)
    return s_exec(tsc, it, list);
 }
 
-static eval_status_t op_strforeach(tr7_engine_t tsc)
+static eval_status_t proc_strforeach(tr7_engine_t tsc)
 {
    tr7_int_t minlen, len;
    tr7_t str;
@@ -12441,7 +12441,7 @@ static eval_status_t op_strforeach(tr7_engine_t tsc)
    return strforeach_aux(tsc, 0, ml);
 }
 
-static eval_status_t op_strforeach_then(tr7_engine_t tsc)
+static eval_status_t _oper_strforeach_then(tr7_engine_t tsc)
 {
    tr7_int_t idx;
    tr7_t args = tsc->args;
@@ -12465,7 +12465,7 @@ static int vecforeach_aux(tr7_engine_t tsc, tr7_int_t idx, tr7_t it)
    return s_exec(tsc, it, list);
 }
 
-static eval_status_t op_vecforeach(tr7_engine_t tsc)
+static eval_status_t proc_vecforeach(tr7_engine_t tsc)
 {
    tr7_t args = tsc->args;
    tr7_t ml = TR7_CAR(args);
@@ -12480,7 +12480,7 @@ static eval_status_t op_vecforeach(tr7_engine_t tsc)
    return vecforeach_aux(tsc, 0, ml);
 }
 
-static eval_status_t op_vecforeach_then(tr7_engine_t tsc)
+static eval_status_t _oper_vecforeach_then(tr7_engine_t tsc)
 {
    tr7_int_t idx;
    tr7_t args = tsc->args;
@@ -12504,7 +12504,7 @@ static tr7_t do_open_file_arg(tr7_engine_t tsc, int prop)
 }
 
 /* implementation of 'call-with-port' */
-static eval_status_t op_call_with_port(tr7_engine_t tsc)
+static eval_status_t proc_call_with_port(tr7_engine_t tsc)
 {
    return do_call_with_port(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args));
 }
@@ -12520,58 +12520,58 @@ static eval_status_t do_with_port(tr7_engine_t tsc, tr7_t port, int idx, tr7_t t
 }
 
 /* implementation of 'input-port?' */
-static eval_status_t op_is_input_port(tr7_engine_t tsc)
+static eval_status_t proc_is_input_port(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_input_port(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'output-port?' */
-static eval_status_t op_is_output_port(tr7_engine_t tsc)
+static eval_status_t proc_is_output_port(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_output_port(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'textual-port?' */
-static eval_status_t op_is_textual_port(tr7_engine_t tsc)
+static eval_status_t proc_is_textual_port(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_textual_port(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'binary-port?' */
-static eval_status_t op_is_binary_port(tr7_engine_t tsc)
+static eval_status_t proc_is_binary_port(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_binary_port(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'port?' */
-static eval_status_t op_is_port(tr7_engine_t tsc)
+static eval_status_t proc_is_port(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_PORT(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'close-port' */
-static eval_status_t op_close_port(tr7_engine_t tsc)
+static eval_status_t proc_close_port(tr7_engine_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_input|port_output);
    return s_return(tsc);
 }
 
 /* implementation of 'close-input-port' */
-static eval_status_t op_close_input_port(tr7_engine_t tsc)
+static eval_status_t proc_close_input_port(tr7_engine_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_input);
    return s_return(tsc);
 }
 
 /* implementation of 'close-output-port' */
-static eval_status_t op_close_output_port(tr7_engine_t tsc)
+static eval_status_t proc_close_output_port(tr7_engine_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_output);
    return s_return(tsc);
 }
 
 /* implementation of 'open-input-string' */
-static eval_status_t op_open_input_string(tr7_engine_t tsc)
+static eval_status_t proc_open_input_string(tr7_engine_t tsc)
 {
    tr7_t string = TR7_CAR(tsc->args);
    tr7_t p = port_from_string(tsc, string, TR7_CONTENT_STRING(string), NULL);
@@ -12579,19 +12579,19 @@ static eval_status_t op_open_input_string(tr7_engine_t tsc)
 }
 
 /* implementation of 'open-output-string' */
-static eval_status_t op_open_output_string(tr7_engine_t tsc)
+static eval_status_t proc_open_output_string(tr7_engine_t tsc)
 {
    return s_return_single(tsc, port_from_scratch(tsc, port_string));
 }
 
 /* implementation of 'get-output-string' */
-static eval_status_t op_get_output_string(tr7_engine_t tsc)
+static eval_status_t proc_get_output_string(tr7_engine_t tsc)
 {
    return s_return_single(tsc, port_get_string(tsc, TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'open-input-bytevector' */
-static eval_status_t op_open_input_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_open_input_bytevector(tr7_engine_t tsc)
 {
    tr7_t bytevector = TR7_CAR(tsc->args);
    tr7_t p = port_from_bytevector(tsc, bytevector);
@@ -12599,13 +12599,13 @@ static eval_status_t op_open_input_bytevector(tr7_engine_t tsc)
 }
 
 /* implementation of 'open-output-bytevector' */
-static eval_status_t op_open_output_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_open_output_bytevector(tr7_engine_t tsc)
 {
    return s_return_single(tsc, port_from_scratch(tsc, port_bytevector | port_binary));
 }
 
 /* implementation of 'get-output-bytevector' */
-static eval_status_t op_get_output_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_get_output_bytevector(tr7_engine_t tsc)
 {
    return s_return_single(tsc, port_get_bytevector(tsc, TR7_CAR(tsc->args)));
 }
@@ -12636,7 +12636,7 @@ static port_t *get_optional_outport(tr7_engine_t tsc, tr7_t args)
 }
 
 /* implementation of 'read-char' */
-static eval_status_t op_read_char(tr7_engine_t tsc)
+static eval_status_t proc_read_char(tr7_engine_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    tr7_char_t car = port_read_char(tsc, pt);
@@ -12646,7 +12646,7 @@ static eval_status_t op_read_char(tr7_engine_t tsc)
 }
 
 /* implementation of 'peek-char' */
-static eval_status_t op_peek_char(tr7_engine_t tsc)
+static eval_status_t proc_peek_char(tr7_engine_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    tr7_char_t car = port_read_char(tsc, pt);
@@ -12657,7 +12657,7 @@ static eval_status_t op_peek_char(tr7_engine_t tsc)
 }
 
 /* implementation of 'read-line' */
-static eval_status_t op_read_line(tr7_engine_t tsc)
+static eval_status_t proc_read_line(tr7_engine_t tsc)
 {
    tr7_t res;
    tr7_char_t car;
@@ -12686,19 +12686,19 @@ static eval_status_t op_read_line(tr7_engine_t tsc)
 }
 
 /* implementation of 'eof-object?' */
-static eval_status_t op_is_eof_object(tr7_engine_t tsc)
+static eval_status_t proc_is_eof_object(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_EOF(TR7_CAR(tsc->args)));
 }
 
 /* implementation of 'eof-object' */
-static eval_status_t op_eof_object(tr7_engine_t tsc)
+static eval_status_t proc_eof_object(tr7_engine_t tsc)
 {
    return s_return_EOF(tsc);
 }
 
 /* implementation of 'char-ready?' */
-static eval_status_t op_is_char_ready(tr7_engine_t tsc)
+static eval_status_t proc_is_char_ready(tr7_engine_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int ready = port_has_char(tsc, pt);
@@ -12706,7 +12706,7 @@ static eval_status_t op_is_char_ready(tr7_engine_t tsc)
 }
 
 /* implementation of 'read-string' */
-static eval_status_t op_read_string(tr7_engine_t tsc)
+static eval_status_t proc_read_string(tr7_engine_t tsc)
 {
    tr7_t res;
    tr7_char_t car;
@@ -12725,7 +12725,7 @@ static eval_status_t op_read_string(tr7_engine_t tsc)
 }
 
 /* implementation of 'read-u8' */
-static eval_status_t op_read_u8(tr7_engine_t tsc)
+static eval_status_t proc_read_u8(tr7_engine_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int byte = port_read_byte(tsc, pt);
@@ -12735,7 +12735,7 @@ static eval_status_t op_read_u8(tr7_engine_t tsc)
 }
 
 /* implementation of 'peek-u8' */
-static eval_status_t op_peek_u8(tr7_engine_t tsc)
+static eval_status_t proc_peek_u8(tr7_engine_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int byte = port_read_byte(tsc, pt);
@@ -12746,7 +12746,7 @@ static eval_status_t op_peek_u8(tr7_engine_t tsc)
 }
 
 /* implementation of 'u8-ready?' */
-static eval_status_t op_is_u8_ready(tr7_engine_t tsc)
+static eval_status_t proc_is_u8_ready(tr7_engine_t tsc)
 {
    port_t *pt = get_optional_inport(tsc, tsc->args);
    int ready = port_has_byte(tsc, pt);
@@ -12754,7 +12754,7 @@ static eval_status_t op_is_u8_ready(tr7_engine_t tsc)
 }
 
 /* implementation of 'read-bytevector' */
-static eval_status_t op_read_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_read_bytevector(tr7_engine_t tsc)
 {
    tr7_t res;
    uint8_t *content;
@@ -12773,7 +12773,7 @@ static eval_status_t op_read_bytevector(tr7_engine_t tsc)
 }
 
 /* implementation of 'read-bytevector!' */
-static eval_status_t op_read_bytevector_to(tr7_engine_t tsc)
+static eval_status_t proc_read_bytevector_to(tr7_engine_t tsc)
 {
    port_t *pt;
    struct subbytevector_desc subd;
@@ -12809,32 +12809,32 @@ static eval_status_t do_write(tr7_engine_t tsc, int pflags)
 }
 
 /* implementation of 'write' */
-static eval_status_t op_write(tr7_engine_t tsc)
+static eval_status_t proc_write(tr7_engine_t tsc)
 {
    return do_write(tsc, PRTFLG_LOOPS | PRTFLG_ESCAPE);
 }
 
 /* implementation of 'write-simple' */
-static eval_status_t op_write_simple(tr7_engine_t tsc)
+static eval_status_t proc_write_simple(tr7_engine_t tsc)
 {
    return do_write(tsc, PRTFLG_ESCAPE);
 }
 
 /* implementation of 'write-shared' */
-static eval_status_t op_write_shared(tr7_engine_t tsc)
+static eval_status_t proc_write_shared(tr7_engine_t tsc)
 {
    return do_write(tsc, PRTFLG_SHAREDS | PRTFLG_ESCAPE);
 }
 
 /* implementation of 'display' */
-static eval_status_t op_display(tr7_engine_t tsc)
+static eval_status_t proc_display(tr7_engine_t tsc)
 {
    return do_write(tsc, PRTFLG_LOOPS);
 }
 #endif
 
 /* implementation of 'write-char' */
-static eval_status_t op_write_char(tr7_engine_t tsc)
+static eval_status_t proc_write_char(tr7_engine_t tsc)
 {
    tr7_char_t car = TR7_TO_CHAR(TR7_CAR(tsc->args));
    port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
@@ -12843,7 +12843,7 @@ static eval_status_t op_write_char(tr7_engine_t tsc)
 }
 
 /* implementation of 'newline' */
-static eval_status_t op_write_newline(tr7_engine_t tsc)
+static eval_status_t proc_write_newline(tr7_engine_t tsc)
 {
    port_t *pt = get_optional_outport(tsc, tsc->args);
    port_write_char(tsc, pt, '\n');
@@ -12851,7 +12851,7 @@ static eval_status_t op_write_newline(tr7_engine_t tsc)
 }
 
 /* implementation of 'write-string' */
-static eval_status_t op_write_string(tr7_engine_t tsc)
+static eval_status_t proc_write_string(tr7_engine_t tsc)
 {
    struct substring_desc subd;
    tr7_t args = tsc->args;
@@ -12868,7 +12868,7 @@ static eval_status_t op_write_string(tr7_engine_t tsc)
 }
 
 /* implementation of 'write-u8' */
-static eval_status_t op_write_u8(tr7_engine_t tsc)
+static eval_status_t proc_write_u8(tr7_engine_t tsc)
 {
    uint8_t byte = (uint8_t)TR7_TO_INT(TR7_CAR(tsc->args));
    port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
@@ -12877,7 +12877,7 @@ static eval_status_t op_write_u8(tr7_engine_t tsc)
 }
 
 /* implementation of 'write-bytevector' */
-static eval_status_t op_write_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_write_bytevector(tr7_engine_t tsc)
 {
    struct subbytevector_desc subd;
    tr7_t args = tsc->args;
@@ -12894,7 +12894,7 @@ static eval_status_t op_write_bytevector(tr7_engine_t tsc)
 }
 
 /* implementation of 'flush-output-port' */
-static eval_status_t op_flush_output_port(tr7_engine_t tsc)
+static eval_status_t proc_flush_output_port(tr7_engine_t tsc)
 {
    port_t *pt = get_optional_outport(tsc, tsc->args);
    port_flush(tsc, pt);
@@ -12935,7 +12935,7 @@ tr7_t tr7_command_line(tr7_engine_t tsc)
 }
 
 /* implementation of 'command-line' */
-static eval_status_t op_command_line(tr7_engine_t tsc)
+static eval_status_t proc_command_line(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tr7_command_line(tsc));
 }
@@ -12963,19 +12963,19 @@ static eval_status_t do_exit(tr7_engine_t tsc, int urge)
 }
 
 /* implementation of 'exit' */
-static eval_status_t op_exit(tr7_engine_t tsc)
+static eval_status_t proc_exit(tr7_engine_t tsc)
 {
    return do_exit(tsc, 0);
 }
 
 /* implementation of 'emergency-exit' */
-static eval_status_t op_emergency_exit(tr7_engine_t tsc)
+static eval_status_t proc_emergency_exit(tr7_engine_t tsc)
 {
    return do_exit(tsc, 1);
 }
 
 /* implementation of 'get-environment-variable' */
-static eval_status_t op_get_env_var(tr7_engine_t tsc)
+static eval_status_t proc_get_env_var(tr7_engine_t tsc)
 {
    /* TODO: avoid copy and make immutable */
    char *str = getenv((const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args)));
@@ -12984,7 +12984,7 @@ static eval_status_t op_get_env_var(tr7_engine_t tsc)
 }
 
 /* implementation of 'get-environment-variables' */
-static eval_status_t op_get_env_vars(tr7_engine_t tsc)
+static eval_status_t proc_get_env_vars(tr7_engine_t tsc)
 {
    /* TODO: avoid copy and make immutable */
    tr7_t tn, tv, res = TR7_NIL;
@@ -13016,13 +13016,13 @@ tr7_t tr7_command_line(tr7_engine_t tsc) { return TR7_NIL; }
 #if USE_SCHEME_TIME
 
 /* implement 'current-second' */
-static eval_status_t op_current_second(tr7_engine_t tsc)
+static eval_status_t proc_current_second(tr7_engine_t tsc)
 {
    return s_return_double(tsc, (double)time(NULL));
 }
 
 /* implement 'current-jiffy' */
-static eval_status_t op_current_jiffy(tr7_engine_t tsc)
+static eval_status_t proc_current_jiffy(tr7_engine_t tsc)
 {
    static time_t base = 0;
    time_t t = time(NULL);
@@ -13032,7 +13032,7 @@ static eval_status_t op_current_jiffy(tr7_engine_t tsc)
 }
 
 /* implement 'jiffies-per-second' */
-static eval_status_t op_jiffies_per_second(tr7_engine_t tsc)
+static eval_status_t proc_jiffies_per_second(tr7_engine_t tsc)
 {
    return s_return_integer(tsc, 1);
 }
@@ -13044,7 +13044,7 @@ static eval_status_t op_jiffies_per_second(tr7_engine_t tsc)
 */
 #if USE_SCHEME_LOAD
 /* implement 'load' */
-static eval_status_t op_load(tr7_engine_t tsc)
+static eval_status_t proc_load(tr7_engine_t tsc)
 {
    tr7_t x = tsc->args;
    tr7_t y = TR7_CAR(x);
@@ -13063,14 +13063,14 @@ static eval_status_t op_load(tr7_engine_t tsc)
 */
 #if USE_SCHEME_FILE
 /* implement 'file-exists?' */
-static eval_status_t op_file_exists(tr7_engine_t tsc)
+static eval_status_t proc_file_exists(tr7_engine_t tsc)
 {
    const char *filename = (const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args));
    return s_return_boolean(tsc, access(filename, F_OK) == 0);
 }
 
 /* implement 'delete-file' */
-static eval_status_t op_delete_file(tr7_engine_t tsc)
+static eval_status_t proc_delete_file(tr7_engine_t tsc)
 {
    const char *filename = (const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args));
    if (unlink(filename) < 0) /* TODO: file-error */
@@ -13079,49 +13079,49 @@ static eval_status_t op_delete_file(tr7_engine_t tsc)
 }
 
 /* implementation of 'open-input-file' */
-static eval_status_t op_open_input_file(tr7_engine_t tsc)
+static eval_status_t proc_open_input_file(tr7_engine_t tsc)
 {
    return do_open_file(tsc, port_input);
 }
 
 /* implementation of 'open-binary-input-file' */
-static eval_status_t op_open_binary_input_file(tr7_engine_t tsc)
+static eval_status_t proc_open_binary_input_file(tr7_engine_t tsc)
 {
    return do_open_file(tsc, port_input | port_binary);
 }
 
 /* implementation of 'open-output-file' */
-static eval_status_t op_open_output_file(tr7_engine_t tsc)
+static eval_status_t proc_open_output_file(tr7_engine_t tsc)
 {
    return do_open_file(tsc, port_output);
 }
 
 /* implementation of 'open-binary-output-file' */
-static eval_status_t op_open_binary_output_file(tr7_engine_t tsc)
+static eval_status_t proc_open_binary_output_file(tr7_engine_t tsc)
 {
    return do_open_file(tsc, port_output | port_binary);
 }
 
 /* implementation of 'call-with-input-file' */
-static eval_status_t op_call_with_input_file(tr7_engine_t tsc)
+static eval_status_t proc_call_with_input_file(tr7_engine_t tsc)
 {
    return do_call_with_port(tsc, do_open_file_arg(tsc, port_input), TR7_CADR(tsc->args));
 }
 
 /* implementation of 'call-with-output-file' */
-static eval_status_t op_call_with_output_file(tr7_engine_t tsc)
+static eval_status_t proc_call_with_output_file(tr7_engine_t tsc)
 {
    return do_call_with_port(tsc, do_open_file_arg(tsc, port_output), TR7_CADR(tsc->args));
 }
 
 /* implementation of 'with-input-from-file' */
-static eval_status_t op_with_input_file(tr7_engine_t tsc)
+static eval_status_t proc_with_input_file(tr7_engine_t tsc)
 {
    return do_with_port(tsc, do_open_file_arg(tsc, port_input), IDX_STDIN, TR7_CADR(tsc->args));
 }
 
 /* implementation of 'with-output-to-file' */
-static eval_status_t op_with_output_file(tr7_engine_t tsc)
+static eval_status_t proc_with_output_file(tr7_engine_t tsc)
 {
    return do_with_port(tsc, do_open_file_arg(tsc, port_output), IDX_STDOUT, TR7_CADR(tsc->args));
 }
@@ -13149,25 +13149,25 @@ static eval_status_t do_include(tr7_engine_t tsc, unsigned ci_loadflag, opidx_t 
 }
 
 /* implement 'include' */
-static eval_status_t op_include(tr7_engine_t tsc)
+static eval_status_t proc_include(tr7_engine_t tsc)
 {
    return do_include(tsc, 0, OP(INCLUDE));
 }
 
 /* implement 'include-ci' */
-static eval_status_t op_include_ci(tr7_engine_t tsc)
+static eval_status_t proc_include_ci(tr7_engine_t tsc)
 {
    return do_include(tsc, LOADF_FOLDCASE, OP(INCLUDE_CI));
 }
 
 /* push a boolean status of importing the library */
-static eval_status_t op_import_check(tr7_engine_t tsc)
+static eval_status_t _oper_import_check(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_asse_pair(tsc->args, tsc->libraries) != NULL);
 }
 
 /* push the environment of the library of name libname */
-static eval_status_t op_import_get(tr7_engine_t tsc)
+static eval_status_t _oper_import_get(tr7_engine_t tsc)
 {
    tr7_t libname = tsc->args;
    tr7_pair_t pair = tr7_asse_pair(libname, tsc->libraries);
@@ -13247,7 +13247,7 @@ static eval_status_t check_import_args(tr7_engine_t tsc, tr7_t envir, tr7_t list
 }
 
 /* apply import-only */
-static eval_status_t op_import_only(tr7_engine_t tsc)
+static eval_status_t _oper_import_only(tr7_engine_t tsc)
 {
    tr7_t sym, value;
    tr7_t env_out = mk_environment(tsc, TR7_NIL, 1);
@@ -13278,7 +13278,7 @@ static int import_except_cb(void *closure, tr7_t sym, tr7_t val)
       environment_set(s->tsc, sym, val, s->envir, 1);
    return 0;
 }
-static eval_status_t op_import_except(tr7_engine_t tsc)
+static eval_status_t _oper_import_except(tr7_engine_t tsc)
 {
    struct import_except_s s;
    int sts = check_import_args(tsc, tsc->value, tsc->args, 0);
@@ -13315,7 +13315,7 @@ static int import_prefix_cb(void *closure, tr7_t sym, tr7_t val)
    environment_set(s->tsc, nsym, val, s->envir, 1);
    return 0;
 }
-static eval_status_t op_import_prefix(tr7_engine_t tsc)
+static eval_status_t _oper_import_prefix(tr7_engine_t tsc)
 {
    struct import_prefix_s s;
    const char *prestr;
@@ -13355,7 +13355,7 @@ static int import_rename_cb(void *closure, tr7_t sym, tr7_t val)
    environment_set(s->tsc, name, val, s->envir, 1);
    return 0;
 }
-static eval_status_t op_import_rename(tr7_engine_t tsc)
+static eval_status_t _oper_import_rename(tr7_engine_t tsc)
 {
    struct import_rename_s s;
    int sts = check_import_args(tsc, tsc->value, tsc->args, 1);
@@ -13381,7 +13381,7 @@ static int import_add_cb(void *closure, tr7_t sym, tr7_t val)
    environment_set(s->tsc, sym, val, s->envir, 1);
    return 0;
 }
-static eval_status_t op_import_add(tr7_engine_t tsc)
+static eval_status_t _oper_import_add(tr7_engine_t tsc)
 {
    struct import_add_s s;
 
@@ -13422,7 +13422,7 @@ static int import_importset(tr7_engine_t tsc, tr7_t set)
 }
 
 /* implement 'import' */
-static eval_status_t op_import(tr7_engine_t tsc)
+static eval_status_t syn_import(tr7_engine_t tsc)
 {
    tr7_t x, set;
 
@@ -13440,7 +13440,7 @@ static eval_status_t op_import(tr7_engine_t tsc)
 }
 
 /* implement 'features' */
-static eval_status_t op_features(tr7_engine_t tsc)
+static eval_status_t proc_features(tr7_engine_t tsc)
 {
    return s_return_single(tsc, get_features_list(tsc));
 }
@@ -13508,19 +13508,19 @@ static int eval_cond_expand_cond(tr7_engine_t tsc, tr7_t cond)
    return invalid_cond_expand_cond(tsc, cond);
 }
 
-static eval_status_t op_cond_expand_not(tr7_engine_t tsc)
+static eval_status_t _oper_cond_expand_not(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, !!TR7_IS_FALSE(tsc->value));
 }
 
-static eval_status_t op_cond_expand_and(tr7_engine_t tsc)
+static eval_status_t _oper_cond_expand_and(tr7_engine_t tsc)
 {
    if (TR7_IS_FALSE(tsc->value))
       return s_return(tsc);
    return eval_cond_expand_args(tsc, tsc->args, OP(COND_EXPAND_AND));
 }
 
-static eval_status_t op_cond_expand_or(tr7_engine_t tsc)
+static eval_status_t _oper_cond_expand_or(tr7_engine_t tsc)
 {
    if (!TR7_IS_FALSE(tsc->value))
       return s_return(tsc);
@@ -13553,13 +13553,13 @@ static int cond_expand_do(tr7_engine_t tsc, tr7_t next, opidx_t op)
 }
 
 /* implement 'cond-expand' */
-static eval_status_t op_cond_expand(tr7_engine_t tsc)
+static eval_status_t syn_cond_expand(tr7_engine_t tsc)
 {
    return cond_expand_do(tsc, tsc->args, OP(COND_EXPAND_THEN));
 }
 
 /* implement 'cond-expand' after evaluation of cond */
-static eval_status_t op_cond_expand_then(tr7_engine_t tsc)
+static eval_status_t _oper_cond_expand_then(tr7_engine_t tsc)
 {
    tr7_t x = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
@@ -13568,7 +13568,7 @@ static eval_status_t op_cond_expand_then(tr7_engine_t tsc)
 }
 
 /* helper for define library exports */
-static eval_status_t op_define_library_export(tr7_engine_t tsc)
+static eval_status_t _oper_define_library_export(tr7_engine_t tsc)
 {
    tr7_t y, libexp, libdsc, argdcl, exports[3], value, it;
    int sts;
@@ -13599,7 +13599,7 @@ static eval_status_t op_define_library_export(tr7_engine_t tsc)
 }
 
 /* implement 'cond-expand' after evaluation of cond */
-static eval_status_t op_define_library_cond(tr7_engine_t tsc)
+static eval_status_t _oper_define_library_cond(tr7_engine_t tsc)
 {
    tr7_t x = tsc->args;
    if (TR7_IS_FALSE(tsc->value))
@@ -13635,7 +13635,7 @@ static eval_status_t do_define_library_include(tr7_engine_t tsc, tr7_t libexp, t
 }
 
 /* helper for 'include-library-declarations' */
-static eval_status_t op_define_library_include(tr7_engine_t tsc)
+static eval_status_t _oper_define_library_include(tr7_engine_t tsc)
 {
    return do_define_library_include(tsc, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
 }
@@ -13675,13 +13675,13 @@ static eval_status_t do_define_library_inner(tr7_engine_t tsc, tr7_t libexp, tr7
       else if (TR7EQ(symbol, SYMBOL(INCLUDE))) {
          s_save_deflib(tsc, OP(DEFLIB_INNER), libexp, cont);
          tsc->args = argdcl;
-         return op_include(tsc);
+         return proc_include(tsc);
       }
       /* include-ci */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE_CI))) {
          s_save_deflib(tsc, OP(DEFLIB_INNER), libexp, cont);
          tsc->args = argdcl;
-         return op_include_ci(tsc);
+         return proc_include_ci(tsc);
       }
       /* include-library-declaration */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE_LIB_DECL))) {
@@ -13698,13 +13698,13 @@ static eval_status_t do_define_library_inner(tr7_engine_t tsc, tr7_t libexp, tr7
 }
 
 /* helper for define library */
-static eval_status_t op_define_library_inner(tr7_engine_t tsc)
+static eval_status_t _oper_define_library_inner(tr7_engine_t tsc)
 {
    return do_define_library_inner(tsc, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
 }
 
 /* implement 'define-library' */
-static eval_status_t op_define_library(tr7_engine_t tsc)
+static eval_status_t syn_define_library(tr7_engine_t tsc)
 {
    tr7_t name, libdsc, libexp, x = tsc->args;
    if (!TR7_IS_PAIR(x))
@@ -13728,7 +13728,7 @@ static eval_status_t op_define_library(tr7_engine_t tsc)
 
 #if USE_SCHEME_EVAL
 /* implement 'eval' */
-static eval_status_t op_eval(tr7_engine_t tsc)
+static eval_status_t proc_eval(tr7_engine_t tsc)
 {
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       tsc->envir = TR7_CADR(tsc->args);
@@ -13736,7 +13736,7 @@ static eval_status_t op_eval(tr7_engine_t tsc)
 }
 
 /* implement 'environment' */
-static eval_status_t op_environment(tr7_engine_t tsc)
+static eval_status_t proc_environment(tr7_engine_t tsc)
 {
    s_save(tsc, OP(CURR_ENV), TR7_NIL);
    tsc->envir = mk_environment(tsc, TR7_NIL, 1);
@@ -13750,27 +13750,27 @@ static eval_status_t op_environment(tr7_engine_t tsc)
 */
 #if USE_SCHEME_REPL
 /* implement 'interaction-environment' */
-static eval_status_t op_interaction_environment(tr7_engine_t tsc)
+static eval_status_t proc_interaction_environment(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tsc->global_env);
 }
 #endif
 
 /* operation 'environment?' */
-static eval_status_t op_is_environment(tr7_engine_t tsc)
+static eval_status_t proc_is_environment(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
 }
 
 /* operation 'defined?' */
-static eval_status_t op_is_defined(tr7_engine_t tsc)
+static eval_status_t proc_is_defined(tr7_engine_t tsc)
 {
    tr7_t x, env = TR7_IS_NIL(TR7_CDR(tsc->args)) ? tsc->envir : TR7_CADR(tsc->args);
    return s_return_boolean(tsc, environment_get(env, TR7_CAR(tsc->args), &x));
 }
 
 /* operation 'new-segment' */
-static eval_status_t op_new_segment(tr7_engine_t tsc)
+static eval_status_t proc_new_segment(tr7_engine_t tsc)
 {
    int nr = TR7_IS_NIL(tsc->args) ? 1 : (int)tr7_to_int(TR7_CAR(tsc->args));
    memseg_multi_alloc(tsc, nr, ITEM_SEGSIZE);
@@ -13778,20 +13778,20 @@ static eval_status_t op_new_segment(tr7_engine_t tsc)
 }
 
 /* operation 'oblist' */
-static eval_status_t op_oblist(tr7_engine_t tsc)
+static eval_status_t proc_oblist(tr7_engine_t tsc)
 {
    return s_return_single(tsc, oblist_all_symbols(tsc));
 }
 
 /* operation 'current-environment' */
-static eval_status_t op_current_environment(tr7_engine_t tsc)
+static eval_status_t proc_current_environment(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tsc->envir);
 }
 
 #if USE_DL
 /* operation 'load-extension' */
-static eval_status_t op_load_extension(tr7_engine_t tsc)
+static eval_status_t proc_load_extension(tr7_engine_t tsc)
 {
    if (!dl_load_ext(tsc, (const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args))))
       return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
@@ -14102,7 +14102,7 @@ static int do_read_all_with_datum(tr7_engine_t tsc, port_t *pt)
 * SECTION
 * ------------
 */
-static eval_status_t op_sharp(tr7_engine_t tsc)
+static eval_status_t _oper_sharp(tr7_engine_t tsc)
 {
 #if WITH_SHARP_HOOK
    tr7_t x;
@@ -14119,7 +14119,7 @@ static eval_status_t op_sharp(tr7_engine_t tsc)
 }
 
 #if USE_SCHEME_READ
-static eval_status_t op_read(tr7_engine_t tsc)
+static eval_status_t proc_read(tr7_engine_t tsc)
 {
    if (tsc->loadflags >= LOADF_NESTING) {
       int n = tsc->loadflags / LOADF_NESTING;
@@ -14135,7 +14135,7 @@ static eval_status_t op_read(tr7_engine_t tsc)
 #endif
 
 /* implement internal read */
-static eval_status_t op_read_internal(tr7_engine_t tsc)
+static eval_status_t _oper_read_internal(tr7_engine_t tsc)
 {
    int sts;
    port_t *pt;
@@ -14148,7 +14148,7 @@ static eval_status_t op_read_internal(tr7_engine_t tsc)
 }
 
 /* implement repl, part read */
-static eval_status_t op_repl_read(tr7_engine_t tsc)
+static eval_status_t _oper_repl_read(tr7_engine_t tsc)
 {
 
    /* If interactive, be nice to user. */
@@ -14178,7 +14178,7 @@ static eval_status_t op_repl_read(tr7_engine_t tsc)
 #if REPLCPL
 /* implement repl, part compile */
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
-static eval_status_t op_repl_compile(tr7_engine_t tsc)
+static eval_status_t _oper_repl_compile(tr7_engine_t tsc)
 {
    tr7_t x = tsc->value;
    /* If we reached the end of file, this loop is done. */
@@ -14196,7 +14196,7 @@ static eval_status_t op_repl_compile(tr7_engine_t tsc)
 #endif
 
 /* implement repl, part eval */
-static eval_status_t op_repl_eval(tr7_engine_t tsc)
+static eval_status_t _oper_repl_eval(tr7_engine_t tsc)
 {
    tr7_t x;
 
@@ -14220,7 +14220,7 @@ static eval_status_t op_repl_eval(tr7_engine_t tsc)
 }
 
 /* implement repl, part print */
-static eval_status_t op_repl_print(tr7_engine_t tsc)
+static eval_status_t _oper_repl_print(tr7_engine_t tsc)
 {
 
    /* OP(REPL_PRINT) is always pushed, because when changing from
@@ -14238,7 +14238,7 @@ static eval_status_t op_repl_print(tr7_engine_t tsc)
 }
 
 /* implement repl, part guard */
-static eval_status_t op_repl_guard(tr7_engine_t tsc)
+static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
 {
    tr7_t x;
 
@@ -14268,7 +14268,7 @@ static eval_status_t op_repl_guard(tr7_engine_t tsc)
 }
 
 /* operation 'tr7-tracing' */
-static eval_status_t op_tracing(tr7_engine_t tsc)
+static eval_status_t proc_tracing(tr7_engine_t tsc)
 {
 #if USE_TRACING
    tr7_t x = tr7_from_int(tsc, tsc->tracing);
@@ -14280,7 +14280,7 @@ static eval_status_t op_tracing(tr7_engine_t tsc)
 }
 
 /* operation 'tr7-gc' */
-static eval_status_t op_gc(tr7_engine_t tsc)
+static eval_status_t proc_gc(tr7_engine_t tsc)
 {
    int was = tsc->gc_verbose;
    if (TR7_IS_PAIR(tsc->args))
@@ -14291,7 +14291,7 @@ static eval_status_t op_gc(tr7_engine_t tsc)
 }
 
 /* operation 'tr7-gc-verbose' */
-static eval_status_t op_gc_verbose(tr7_engine_t tsc)
+static eval_status_t proc_gc_verbose(tr7_engine_t tsc)
 {
    int was = tsc->gc_verbose;
    if (TR7_IS_PAIR(tsc->args))
@@ -14313,19 +14313,19 @@ static eval_status_t do_show(tr7_engine_t tsc, tr7_uint_t flag)
 }
 
 /* operation 'tr7-show-prompt */
-static eval_status_t op_show_prompt(tr7_engine_t tsc)
+static eval_status_t proc_show_prompt(tr7_engine_t tsc)
 {
    return do_show(tsc, LOADF_SHOW_PROMPT);
 }
 
 /* operation 'tr7-show-eval */
-static eval_status_t op_show_eval(tr7_engine_t tsc)
+static eval_status_t proc_show_eval(tr7_engine_t tsc)
 {
    return do_show(tsc, LOADF_SHOW_EVAL);
 }
 
 /* operation 'tr7-show-result */
-static eval_status_t op_show_result(tr7_engine_t tsc)
+static eval_status_t proc_show_result(tr7_engine_t tsc)
 {
    return do_show(tsc, LOADF_SHOW_RESULT);
 }
@@ -14341,7 +14341,7 @@ static int env2list_cb(void *closure, tr7_t sym, tr7_t val)
    s->list = tr7_cons(s->tsc, sym, s->list);
    return 0;
 }
-static eval_status_t op_environment_list(tr7_engine_t tsc)
+static eval_status_t proc_environment_list(tr7_engine_t tsc)
 {
    struct env2list_s s;
    s.tsc = tsc;
@@ -14818,11 +14818,11 @@ log_str(tsc, "\n");
    return s_return(tsc);
 }
 #if PSRUN
-static eval_status_t op_run(tr7_engine_t tsc)
+static eval_status_t syn_run(tr7_engine_t tsc)
 {
    return execute(tsc, tsc->args, TR7_NIL, TR7_NIL);
 }
-static eval_status_t op_xrun(tr7_engine_t tsc)
+static eval_status_t _oper_xrun(tr7_engine_t tsc)
 {
    tr7_t args = TR7_CDR(tsc->args);
    tsc->locals = TR7_CAR(tsc->args);
@@ -15305,7 +15305,7 @@ static int compile_let_lambda(cpl_t upper, tr7_t args)
    cpl_vars_restore(upper, &savars);
    return rc;
 }
-static int cpl_op_quote(cpl_t cpl, tr7_t args)
+static int cpl_syn_quote(cpl_t cpl, tr7_t args)
 {
    if (!TR7_IS_PAIR(args) || !TR7_IS_NIL(TR7_CDR(args)))
       return -1;
@@ -15421,19 +15421,19 @@ static int compile_quasiquote(cpl_t cpl, tr7_t item, int depth, cpl_qq_type_t ty
    }
 }
 
-static int cpl_op_quasiquote(cpl_t cpl, tr7_t args)
+static int cpl_syn_quasiquote(cpl_t cpl, tr7_t args)
 {
    tr7_t item = TR7_CAR(args);
    cpl_qq_type_t type = cpl_qq_get_type(cpl, item);
    return compile_quasiquote(cpl, item, 0, type);
 }
 
-static int cpl_op_begin(cpl_t cpl, tr7_t args)
+static int cpl_syn_begin(cpl_t cpl, tr7_t args)
 {
    return compile_sequence(cpl, args);
 }
 
-static int cpl_op_if(cpl_t cpl, tr7_t args)
+static int cpl_syn_if(cpl_t cpl, tr7_t args)
 {
    int rc;
    tr7_t cond, iftrue, iffalse, cdr, cont;
@@ -15490,7 +15490,7 @@ static int cpl_op_if(cpl_t cpl, tr7_t args)
    return rc < 0 ? rc : compile_expression(cpl, cond);
 }
 
-static int cpl_op_and(cpl_t cpl, tr7_t args)
+static int cpl_syn_and(cpl_t cpl, tr7_t args)
 {
    int rc;
    tr7_t expr, cdr, cont;
@@ -15501,12 +15501,12 @@ static int cpl_op_and(cpl_t cpl, tr7_t args)
    if (TR7_IS_NIL(cdr))
       return compile_expression(cpl, expr);
    cont = cpl->cont;
-   cpl_op_and(cpl, cdr);
+   cpl_syn_and(cpl, cdr);
    rc = cpl_emit2(cpl, BOP(IF), cpl_swap_cont(cpl, cont));
    return rc < 0 ? rc : compile_expression(cpl, expr);
 }
 
-static int cpl_op_or(cpl_t cpl, tr7_t args)
+static int cpl_syn_or(cpl_t cpl, tr7_t args)
 {
    int rc;
    tr7_t expr, cdr, cont;
@@ -15517,12 +15517,12 @@ static int cpl_op_or(cpl_t cpl, tr7_t args)
    if (TR7_IS_NIL(cdr))
       return compile_expression(cpl, expr);
    cont = cpl->cont;
-   cpl_op_or(cpl, cdr);
+   cpl_syn_or(cpl, cdr);
    rc = cpl_emit2(cpl, BOP(IF), cont);
    return rc < 0 ? rc : compile_expression(cpl, expr);
 }
 
-static int cpl_op_when(cpl_t cpl, tr7_t args)
+static int cpl_syn_when(cpl_t cpl, tr7_t args)
 {
    tr7_t cont = cpl->cont;
    int rc = compile_sequence(cpl, TR7_CDR(args));
@@ -15534,7 +15534,7 @@ static int cpl_op_when(cpl_t cpl, tr7_t args)
    return rc;
 }
 
-static int cpl_op_unless(cpl_t cpl, tr7_t args)
+static int cpl_syn_unless(cpl_t cpl, tr7_t args)
 {
    tr7_t cont = cpl->cont;
    int rc = compile_sequence(cpl, TR7_CDR(args));
@@ -15611,7 +15611,7 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
    return rc < 0 ? rc : compile_expression(cpl, cond);
 }
 
-static int cpl_op_cond(cpl_t cpl, tr7_t args)
+static int cpl_syn_cond(cpl_t cpl, tr7_t args)
 {
    return compile_cond_or_guard(cpl, args, TR7_VOID);
 }
@@ -15668,7 +15668,7 @@ static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
    return rc;
 }
 
-static int cpl_op_case(cpl_t cpl, tr7_t args)
+static int cpl_syn_case(cpl_t cpl, tr7_t args)
 {
    int rc;
    tr7_t expr, cases;
@@ -15685,7 +15685,7 @@ static int cpl_op_case(cpl_t cpl, tr7_t args)
    return rc;
 }
 
-static int cpl_op_set(cpl_t cpl, tr7_t args)
+static int cpl_syn_set(cpl_t cpl, tr7_t args)
 {
    int rc;
    tr7_t name, expr;
@@ -15837,7 +15837,7 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
    return rc < 0 ? rc : 0;
 }
 
-static int cpl_op_let(cpl_t cpl, tr7_t args)
+static int cpl_syn_let(cpl_t cpl, tr7_t args)
 {
    if (!TR7_IS_PAIR(args))
       return -1;
@@ -15848,32 +15848,32 @@ static int cpl_op_let(cpl_t cpl, tr7_t args)
    return cpl_let(cpl, args, 0);
 }
 
-static int cpl_op_letstar(cpl_t cpl, tr7_t args)
+static int cpl_syn_letstar(cpl_t cpl, tr7_t args)
 {
    return cpl_let(cpl, args, CPL_LET_STAR);
 }
 
-static int cpl_op_letrec(cpl_t cpl, tr7_t args)
+static int cpl_syn_letrec(cpl_t cpl, tr7_t args)
 {
    return cpl_let(cpl, args, CPL_LET_REC);
 }
 
-static int cpl_op_letrecstar(cpl_t cpl, tr7_t args)
+static int cpl_syn_letrecstar(cpl_t cpl, tr7_t args)
 {
-   return cpl_op_letrec(cpl, args);
+   return cpl_syn_letrec(cpl, args);
 }
 
-static int cpl_op_let_values(cpl_t cpl, tr7_t args)
+static int cpl_syn_let_values(cpl_t cpl, tr7_t args)
 {
    return cpl_let(cpl, args, CPL_LET_VALUES);
 }
 
-static int cpl_op_letstarval(cpl_t cpl, tr7_t args)
+static int cpl_syn_letstarval(cpl_t cpl, tr7_t args)
 {
    return cpl_let(cpl, args, CPL_LET_VALUES | CPL_LET_STAR);
 }
 
-static int cpl_op_lambda(cpl_t cpl, tr7_t args)
+static int cpl_syn_lambda(cpl_t cpl, tr7_t args)
 {
    if (!TR7_IS_PAIR(args))
       return -1;
@@ -15932,7 +15932,7 @@ static int compile_define(cpl_t cpl, tr7_t args)
    return rc;
 }
 
-static int cpl_op_define(cpl_t cpl, tr7_t args)
+static int cpl_syn_define(cpl_t cpl, tr7_t args)
 {
    int rc = declare_define(cpl, args);
    return rc < 0 ? rc : compile_define(cpl, args);
@@ -16004,13 +16004,13 @@ static int compile_define_values(cpl_t cpl, tr7_t args)
    return compile_expression(cpl, expr);
 }
 
-static int cpl_op_define_values(cpl_t cpl, tr7_t args)
+static int cpl_syn_define_values(cpl_t cpl, tr7_t args)
 {
    int rc = declare_define_values(cpl, args);
    return rc < 0 ? rc : compile_define_values(cpl, args);
 }
 
-static int cpl_op_case_lambda(cpl_t cpl, tr7_t args)
+static int cpl_syn_case_lambda(cpl_t cpl, tr7_t args)
 {
    int rc;
    tr7_t cases, proc, *last, formals, body, clause;
@@ -16040,7 +16040,7 @@ static int cpl_op_case_lambda(cpl_t cpl, tr7_t args)
    return cpl_emit2(cpl, BOP(CASE_LAMBDA), cases);
 }
 
-static int cpl_op_do(cpl_t upper, tr7_t args)
+static int cpl_syn_do(cpl_t upper, tr7_t args)
 {
    int rc;
    tr7_t it, itspecs, ltr, commands, test, resu, locif, loctest, def, name, init, step;
@@ -16175,7 +16175,7 @@ static int cpl_op_parameterize_aux(cpl_t cpl, tr7_t setl)
    return compile_expression(cpl, value);
 }
 
-static int cpl_op_parameterize(cpl_t cpl, tr7_t args)
+static int cpl_syn_parameterize(cpl_t cpl, tr7_t args)
 {
    int rc;
    tr7_t setl, body, cont;
@@ -16200,7 +16200,7 @@ static int cpl_op_parameterize(cpl_t cpl, tr7_t args)
    return cpl_emit2(cpl, BOP(PARAMETERIZE), cpl_swap_cont(cpl, cont));
 }
 
-static int cpl_op_guard(cpl_t upper, tr7_t args)
+static int cpl_syn_guard(cpl_t upper, tr7_t args)
 {
    tr7_t handler, body, cont, gvar, clauses, guard;
    int rc;
@@ -16256,12 +16256,12 @@ static int compile_delay(cpl_t cpl, tr7_t args, tr7_t bop)
    return rc;
 }
 
-static int cpl_op_delay(cpl_t cpl, tr7_t args)
+static int cpl_syn_delay(cpl_t cpl, tr7_t args)
 {
    return compile_delay(cpl, args, BOP(DELAY));
 }
 
-static int cpl_op_delay_force(cpl_t cpl, tr7_t args)
+static int cpl_syn_delay_force(cpl_t cpl, tr7_t args)
 {
    return compile_delay(cpl, args, BOP(DELAYFORCE));
 }
@@ -16538,7 +16538,7 @@ static int compile_define_record_type(cpl_t cpl, tr7_t args)
    return compile_expression(cpl, parent);
 }
 
-static int cpl_op_define_record_type(cpl_t cpl, tr7_t args)
+static int cpl_syn_define_record_type(cpl_t cpl, tr7_t args)
 {
    int rc = declare_define_record_type(cpl, args);
    return rc < 0 ? rc : compile_define_record_type(cpl, args);
@@ -17210,28 +17210,28 @@ static int cpl_let_syntax(cpl_t upper, tr7_t args, int isrec)
    return rc;
 }
 
-static int cpl_op_letrec_syntax(cpl_t cpl, tr7_t args)
+static int cpl_syn_letrec_syntax(cpl_t cpl, tr7_t args)
 {
    return cpl_let_syntax(cpl, args, 1);
 }
 
-static int cpl_op_let_syntax(cpl_t cpl, tr7_t args)
+static int cpl_syn_let_syntax(cpl_t cpl, tr7_t args)
 {
    return cpl_let_syntax(cpl, args, 0);
 }
 
-static int cpl_op_define_syntax(cpl_t cpl, tr7_t args)
+static int cpl_syn_define_syntax(cpl_t cpl, tr7_t args)
 {
    int rc = declare_define_syntax(cpl, args);
    return rc < 0 ? rc : compile_define_syntax(cpl, args);
 }
 
-static int cpl_op_syntax_error(cpl_t cpl, tr7_t args)
+static int cpl_syn_syntax_error(cpl_t cpl, tr7_t args)
 {
    return cpl_error_syntax(cpl, "syntax-error reporting", args);
 }
 
-static int cpl_op_macro(cpl_t cpl, tr7_t args)
+static int cpl_syn_macro(cpl_t cpl, tr7_t args)
 {
    return -1; /* unsupported for ever */
 }
@@ -17593,7 +17593,7 @@ static int cpl_importset(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, void *
 /*
 * compile import: does not produce code but add symbols to current global environment
 */
-static int cpl_op_import(cpl_t cpl, tr7_t args)
+static int cpl_syn_import(cpl_t cpl, tr7_t args)
 {
    int rc;
    tr7_t iter, set;
@@ -17674,7 +17674,7 @@ static int cpl_get_cond_expand(cpl_t cpl, tr7_t args, tr7_t *found)
    }
 }
 
-static int cpl_op_cond_expand(cpl_t cpl, tr7_t args)
+static int cpl_syn_cond_expand(cpl_t cpl, tr7_t args)
 {
    tr7_t exprs;
    int rc = cpl_get_cond_expand(cpl, args, &exprs);
@@ -17888,7 +17888,7 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
 
       /* importing */
       if (TR7EQ(first, SYMBOL(IMPORT)))
-         rc = cpl_op_import(cpl, args);
+         rc = cpl_syn_import(cpl, args);
 
       /* definitions */
       else if (TR7EQ(first, SYMBOL(BEGIN)))
@@ -17954,7 +17954,7 @@ static int cpl_deflib_export(cpl_t cpl, tr7_t decls, tr7_t fromenv, tr7_t toenv)
    return rc;
 }
 
-static int cpl_op_define_library(cpl_t cpl, tr7_t args)
+static int cpl_syn_define_library(cpl_t cpl, tr7_t args)
 {
    tr7_t libname, libdcls, libexp, libdsc, libenv, expenv, curenv;
    struct cpl_s lcpl;
@@ -18029,7 +18029,7 @@ static int cpl_op_define_library(cpl_t cpl, tr7_t args)
 
 
 #if PSRUN
-static int cpl_op_run(cpl_t cpl, tr7_t args){return -1;}
+static int cpl_syn_run(cpl_t cpl, tr7_t args){return -1;}
 #endif
 
 static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
@@ -18252,7 +18252,7 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 }
 
 /* operation 'compile' */
-static eval_status_t op_compile(tr7_engine_t tsc)
+static eval_status_t proc_compile(tr7_engine_t tsc)
 {
    return do_compile(tsc, TR7_CAR(tsc->args));
 }
@@ -18661,405 +18661,405 @@ _BEGIN_LIBRARY_(base, "scheme/base")
 
 #if RESEARCH
 #if PSRUN
-   _SYNTAX_(op_run, "#_RUN_", 0, 0, NULL, SRUN)
-   ___OPER_(op_run, NULL, 0, 0, NULL, PRUN)
-   ___OPER_(op_xrun, NULL, 0, 0, NULL, XRUN)
+   _SYNTAX_(syn_run, "#_RUN_", 0, 0, NULL, SRUN)
+   ___OPER_(syn_run, NULL, 0, 0, NULL, PRUN)
+   ___OPER_(_oper_xrun, NULL, 0, 0, NULL, XRUN)
 #endif
 #endif
    /*------- primitive (4.1) ----------*/
-   ___OPER_(op_ieval, NULL, 0, 0, NULL, IEVAL)
-   ___OPER_(op_e0args, NULL, 0, 0, NULL, E0ARGS)
+   ___OPER_(_oper_ieval, NULL, 0, 0, NULL, IEVAL)
+   ___OPER_(_oper_e0args, NULL, 0, 0, NULL, E0ARGS)
 #if OPTIMIZE_NO_CALLCC
-   ___OPER_(op_e1args_nocc, NULL, 0, 0, NULL, E1ARGS_NOCC)
-   ___OPER_(op_e2args_nocc, NULL, 0, 0, NULL, E2ARGS_NOCC)
+   ___OPER_(_oper_e1args_nocc, NULL, 0, 0, NULL, E1ARGS_NOCC)
+   ___OPER_(_oper_e2args_nocc, NULL, 0, 0, NULL, E2ARGS_NOCC)
 #endif
-   ___OPER_(op_e1args, NULL, 0, 0, NULL, E1ARGS)
-   ___OPER_(op_e2args, NULL, 0, 0, NULL, E2ARGS)
-   ___OPER_(op_exec, NULL, 0, 0, NULL, EXEC)
-   ___OPER_(op_thunk, NULL, 0, 0, NULL, THUNK)
-   ___OPER_(op_xapply, NULL, 0, 0, NULL, XAPPLY)
-   ___OPER_(op_xeval, NULL, 0, 0, NULL, XEVAL)
-   ___OPER_(op_xreturn, NULL, 0, 0, NULL, XRETURN)
-   _SYNTAX_(op_quote, "quote", 0, 0, NULL, QUOTE)
-   _SYNTAX_(op_lambda, "lambda", 0, 0, NULL, LAMBDA)
-   ___OPER_(op_lambda_next, NULL, 0, 0, NULL, LAMBDA_NEXT)
-   _SYNTAX_(op_if, "if", 0, 0, NULL, IF)
-   ___OPER_(op_if_next, NULL, 0, 0, NULL, IF_NEXT)
-   _SYNTAX_(op_set, "set!", 0, 0, NULL, SET)
-   ___OPER_(op_set_next, NULL, 0, 0, NULL, SET_NEXT)
-   _PROC___(op_include, "include", 1, INF_ARG, TR7ARG_STRING, INCLUDE)
-   _PROC___(op_include_ci, "include-ci", 1, INF_ARG, TR7ARG_STRING, INCLUDE_CI)
+   ___OPER_(_oper_e1args, NULL, 0, 0, NULL, E1ARGS)
+   ___OPER_(_oper_e2args, NULL, 0, 0, NULL, E2ARGS)
+   ___OPER_(_oper_exec, NULL, 0, 0, NULL, EXEC)
+   ___OPER_(_oper_thunk, NULL, 0, 0, NULL, THUNK)
+   ___OPER_(_oper_xapply, NULL, 0, 0, NULL, XAPPLY)
+   ___OPER_(_oper_xeval, NULL, 0, 0, NULL, XEVAL)
+   ___OPER_(_oper_xreturn, NULL, 0, 0, NULL, XRETURN)
+   _SYNTAX_(syn_quote, "quote", 0, 0, NULL, QUOTE)
+   _SYNTAX_(syn_lambda, "lambda", 0, 0, NULL, LAMBDA)
+   ___OPER_(_oper_lambda_next, NULL, 0, 0, NULL, LAMBDA_NEXT)
+   _SYNTAX_(syn_if, "if", 0, 0, NULL, IF)
+   ___OPER_(_oper_if_next, NULL, 0, 0, NULL, IF_NEXT)
+   _SYNTAX_(syn_set, "set!", 0, 0, NULL, SET)
+   ___OPER_(_oper_set_next, NULL, 0, 0, NULL, SET_NEXT)
+   _PROC___(proc_include, "include", 1, INF_ARG, TR7ARG_STRING, INCLUDE)
+   _PROC___(proc_include_ci, "include-ci", 1, INF_ARG, TR7ARG_STRING, INCLUDE_CI)
 
 #if RESEARCH
-   _PROC___(op_compile, "compile", 1, 1, TR7ARG_ANY, COMPILE)
+   _PROC___(proc_compile, "compile", 1, 1, TR7ARG_ANY, COMPILE)
 #endif
 
    /*------- derived (4.2) ----------*/
 
-   _SYNTAX_(op_cond, "cond", 0, 0, NULL, COND)
-   ___OPER_(op_cond_next, NULL, 0, 0, NULL, COND_NEXT)
-   _SYNTAX_(op_case, "case", 0, 0, NULL, CASE)
-   ___OPER_(op_case_next, NULL, 0, 0, NULL, CASE_NEXT)
+   _SYNTAX_(syn_cond, "cond", 0, 0, NULL, COND)
+   ___OPER_(_oper_cond_next, NULL, 0, 0, NULL, COND_NEXT)
+   _SYNTAX_(syn_case, "case", 0, 0, NULL, CASE)
+   ___OPER_(_oper_case_next, NULL, 0, 0, NULL, CASE_NEXT)
 
-   _SYNTAX_(op_and, "and", 0, 0, NULL, AND)
-   ___OPER_(op_and_next, NULL, 0, 0, NULL, AND_NEXT)
-   _SYNTAX_(op_or, "or", 0, 0, NULL, OR)
-   ___OPER_(op_or_next, NULL, 0, 0, NULL, OR_NEXT)
+   _SYNTAX_(syn_and, "and", 0, 0, NULL, AND)
+   ___OPER_(_oper_and_next, NULL, 0, 0, NULL, AND_NEXT)
+   _SYNTAX_(syn_or, "or", 0, 0, NULL, OR)
+   ___OPER_(_oper_or_next, NULL, 0, 0, NULL, OR_NEXT)
 
-   _SYNTAX_(op_when, "when", 0, 0, NULL, WHEN)
-   ___OPER_(op_when_next, NULL, 0, 0, NULL, WHEN_NEXT)
-   _SYNTAX_(op_unless, "unless", 0, 0, NULL, UNLESS)
-   ___OPER_(op_unless_next, NULL, 0, 0, NULL, UNLESS_NEXT)
+   _SYNTAX_(syn_when, "when", 0, 0, NULL, WHEN)
+   ___OPER_(_oper_when_next, NULL, 0, 0, NULL, WHEN_NEXT)
+   _SYNTAX_(syn_unless, "unless", 0, 0, NULL, UNLESS)
+   ___OPER_(_oper_unless_next, NULL, 0, 0, NULL, UNLESS_NEXT)
 
-   _SYNTAX_(op_cond_expand, "cond-expand", 0, 0, NULL, COND_EXPAND)
-   ___OPER_(op_cond_expand_then, NULL, 0, 0, NULL, COND_EXPAND_THEN)
-   ___OPER_(op_cond_expand_and, NULL, 0, 0, NULL, COND_EXPAND_AND)
-   ___OPER_(op_cond_expand_or, NULL, 0, 0, NULL, COND_EXPAND_OR)
-   ___OPER_(op_cond_expand_not, NULL, 0, 0, NULL, COND_EXPAND_NOT)
+   _SYNTAX_(syn_cond_expand, "cond-expand", 0, 0, NULL, COND_EXPAND)
+   ___OPER_(_oper_cond_expand_then, NULL, 0, 0, NULL, COND_EXPAND_THEN)
+   ___OPER_(_oper_cond_expand_and, NULL, 0, 0, NULL, COND_EXPAND_AND)
+   ___OPER_(_oper_cond_expand_or, NULL, 0, 0, NULL, COND_EXPAND_OR)
+   ___OPER_(_oper_cond_expand_not, NULL, 0, 0, NULL, COND_EXPAND_NOT)
 
-   _SYNTAX_(op_let, "let", 0, 0, NULL, LET0)
-   ___OPER_(op_let1, NULL, 0, 0, NULL, LET1)
-   ___OPER_(op_let2, NULL, 0, 0, NULL, LET2)
-   _SYNTAX_(op_letrec, "letrec", 0, 0, NULL, LET0REC)
-   _SYNTAX_(op_let_values, "let-values", 0, 0, NULL, LET0VAL)
-   ___OPER_(op_let1val, NULL, 0, 0, NULL, LET1VAL)
-   ___OPER_(op_let2val, NULL, 0, 0, NULL, LET2VAL)
-   ___OPER_(op_let3, NULL, 0, 0, NULL, LET3)
+   _SYNTAX_(syn_let, "let", 0, 0, NULL, LET0)
+   ___OPER_(_oper_let1, NULL, 0, 0, NULL, LET1)
+   ___OPER_(_oper_let2, NULL, 0, 0, NULL, LET2)
+   _SYNTAX_(syn_letrec, "letrec", 0, 0, NULL, LET0REC)
+   _SYNTAX_(syn_let_values, "let-values", 0, 0, NULL, LET0VAL)
+   ___OPER_(_oper_let1val, NULL, 0, 0, NULL, LET1VAL)
+   ___OPER_(_oper_let2val, NULL, 0, 0, NULL, LET2VAL)
+   ___OPER_(_oper_let3, NULL, 0, 0, NULL, LET3)
 
-   _SYNTAX_(op_letstar, "let*", 0, 0, NULL, LET0STAR)
-   ___OPER_(op_let1star, NULL, 0, 0, NULL, LET1STAR)
-   _SYNTAX_(op_letrecstar, "letrec*", 0, 0, NULL, LET0STARREC)
-   _SYNTAX_(op_letstarval, "let*-values", 0, 0, NULL, LET0STARVAL)
-   ___OPER_(op_let1starval, NULL, 0, 0, NULL, LET1STARVAL)
+   _SYNTAX_(syn_letstar, "let*", 0, 0, NULL, LET0STAR)
+   ___OPER_(_oper_let1star, NULL, 0, 0, NULL, LET1STAR)
+   _SYNTAX_(syn_letrecstar, "letrec*", 0, 0, NULL, LET0STARREC)
+   _SYNTAX_(syn_letstarval, "let*-values", 0, 0, NULL, LET0STARVAL)
+   ___OPER_(_oper_let1starval, NULL, 0, 0, NULL, LET1STARVAL)
 
-   _SYNTAX_(op_begin, "begin", 0, 0, NULL, BEGIN)
-   _SYNTAX_(op_do, "do", 0, 0, NULL, DO)
+   _SYNTAX_(syn_begin, "begin", 0, 0, NULL, BEGIN)
+   _SYNTAX_(syn_do, "do", 0, 0, NULL, DO)
 
-   _PROC___(op_mkparam, "make-parameter", 1, 2, TR7ARG_ANY TR7ARG_PROC, MKPARAM)
-   ___OPER_(op_mkparamcvt, NULL, 0, 0, NULL, MKPARAMCVT)
-   ___OPER_(op_paramcvt, NULL, 0, 0, NULL, PARAMCVT)
-   _SYNTAX_(op_parameterize, "parameterize", 1, INF_ARG, TR7ARG_LIST TR7ARG_ANY, PARAM0)
-   ___OPER_(op_param1, NULL, 0, 0, NULL, PARAM1)
-   ___OPER_(op_param2, NULL, 0, 0, NULL, PARAM2)
+   _PROC___(proc_mkparam, "make-parameter", 1, 2, TR7ARG_ANY TR7ARG_PROC, MKPARAM)
+   ___OPER_(_oper_mkparamcvt, NULL, 0, 0, NULL, MKPARAMCVT)
+   ___OPER_(_oper_paramcvt, NULL, 0, 0, NULL, PARAMCVT)
+   _SYNTAX_(syn_parameterize, "parameterize", 1, INF_ARG, TR7ARG_LIST TR7ARG_ANY, PARAM0)
+   ___OPER_(_oper_param1, NULL, 0, 0, NULL, PARAM1)
+   ___OPER_(_oper_param2, NULL, 0, 0, NULL, PARAM2)
 
-   _SYNTAX_(op_guard, "guard", 0, 0, NULL, GUARD)
-   ___OPER_(op_guard_cond, NULL, 0, 0, NULL, GUARD_COND)
+   _SYNTAX_(syn_guard, "guard", 0, 0, NULL, GUARD)
+   ___OPER_(_oper_guard_cond, NULL, 0, 0, NULL, GUARD_COND)
 
-   _SYNTAX_(op_quasiquote, "quasiquote", 0, 0, NULL, QUASIQUOTE)
-   ___OPER_(op_qq_0, NULL, 0, 0, NULL, QQ_0)
-   ___OPER_(op_qq_1, NULL, 0, 0, NULL, QQ_1)
-   ___OPER_(op_qq_2, NULL, 0, 0, NULL, QQ_2)
-   ___OPER_(op_qq_n, NULL, 0, 0, NULL, QQ_N)
-   ___OPER_(op_qq_append, NULL, 0, 0, NULL, QQ_APPEND)
-   ___OPER_(op_qq_append_next, NULL, 0, 0, NULL, QQ_APPEND_NEXT)
-   ___OPER_(op_qq_cons, NULL, 0, 0, NULL, QQ_CONS)
-   ___OPER_(op_qq_consif, NULL, 0, 0, NULL, QQ_CONSIF)
+   _SYNTAX_(syn_quasiquote, "quasiquote", 0, 0, NULL, QUASIQUOTE)
+   ___OPER_(_oper_qq_0, NULL, 0, 0, NULL, QQ_0)
+   ___OPER_(_oper_qq_1, NULL, 0, 0, NULL, QQ_1)
+   ___OPER_(_oper_qq_2, NULL, 0, 0, NULL, QQ_2)
+   ___OPER_(_oper_qq_n, NULL, 0, 0, NULL, QQ_N)
+   ___OPER_(_oper_qq_append, NULL, 0, 0, NULL, QQ_APPEND)
+   ___OPER_(_oper_qq_append_next, NULL, 0, 0, NULL, QQ_APPEND_NEXT)
+   ___OPER_(_oper_qq_cons, NULL, 0, 0, NULL, QQ_CONS)
+   ___OPER_(_oper_qq_consif, NULL, 0, 0, NULL, QQ_CONSIF)
 
    /*------- macro (4.3) ----------*/
-   _SYNTAX_(op_let_syntax, "let-syntax", 0, 0, NULL, LET0SYN)
-   _SYNTAX_(op_letrec_syntax, "letrec-syntax", 0, 0, NULL, LET0SYNREC)
-   _SYNTAX_(op_syntax_error, "syntax-error", 0, 0, NULL, SYNERR)
+   _SYNTAX_(syn_let_syntax, "let-syntax", 0, 0, NULL, LET0SYN)
+   _SYNTAX_(syn_letrec_syntax, "letrec-syntax", 0, 0, NULL, LET0SYNREC)
+   _SYNTAX_(syn_syntax_error, "syntax-error", 0, 0, NULL, SYNERR)
 
-   _SYNTAX_(op_macro, "macro", 0, 0, NULL, MACRO)
-   ___OPER_(op_macro_next, NULL, 0, 0, NULL, MACRO_NEXT)
+   _SYNTAX_(syn_macro, "macro", 0, 0, NULL, MACRO)
+   ___OPER_(_oper_macro_next, NULL, 0, 0, NULL, MACRO_NEXT)
 
-   _SYNTAX_(op_import, "import", 0, 0, NULL, IMPORT)
-   ___OPER_(op_import_only, NULL, 0, 0, NULL, IMPORT_ONLY)
-   ___OPER_(op_import_except, NULL, 0, 0, NULL, IMPORT_EXCEPT)
-   ___OPER_(op_import_prefix, NULL, 0, 0, NULL, IMPORT_PREFIX)
-   ___OPER_(op_import_rename, NULL, 0, 0, NULL, IMPORT_RENAME)
-   ___OPER_(op_import_add, NULL, 0, 0, NULL, IMPORT_ADD)
-   ___OPER_(op_import_check, NULL, 0, 0, NULL, IMPORT_CHECK)
-   ___OPER_(op_import_get, NULL, 0, 0, NULL, IMPORT_GET)
+   _SYNTAX_(syn_import, "import", 0, 0, NULL, IMPORT)
+   ___OPER_(_oper_import_only, NULL, 0, 0, NULL, IMPORT_ONLY)
+   ___OPER_(_oper_import_except, NULL, 0, 0, NULL, IMPORT_EXCEPT)
+   ___OPER_(_oper_import_prefix, NULL, 0, 0, NULL, IMPORT_PREFIX)
+   ___OPER_(_oper_import_rename, NULL, 0, 0, NULL, IMPORT_RENAME)
+   ___OPER_(_oper_import_add, NULL, 0, 0, NULL, IMPORT_ADD)
+   ___OPER_(_oper_import_check, NULL, 0, 0, NULL, IMPORT_CHECK)
+   ___OPER_(_oper_import_get, NULL, 0, 0, NULL, IMPORT_GET)
 
-   _SYNTAX_(op_define, "define", 0, 0, NULL, DEFINE)
-   ___OPER_(op_define_next, NULL, 0, 0, NULL, DEFINE_NEXT)
+   _SYNTAX_(syn_define, "define", 0, 0, NULL, DEFINE)
+   ___OPER_(_oper_define_next, NULL, 0, 0, NULL, DEFINE_NEXT)
 
-   _SYNTAX_(op_define_values, "define-values", 0, 0, NULL, DEFVAL)
-   ___OPER_(op_define_values_next, NULL, 0, 0, NULL, DEFVAL_NEXT)
+   _SYNTAX_(syn_define_values, "define-values", 0, 0, NULL, DEFVAL)
+   ___OPER_(_oper_define_values_next, NULL, 0, 0, NULL, DEFVAL_NEXT)
 
-   _SYNTAX_(op_define_syntax, "define-syntax", 0, 0, NULL, DEFSYN)
+   _SYNTAX_(syn_define_syntax, "define-syntax", 0, 0, NULL, DEFSYN)
 
-   _SYNTAX_(op_define_library, "define-library", 0, 0, NULL, DEFLIB)
-   ___OPER_(op_define_library_inner, NULL, 0, 0, NULL, DEFLIB_INNER)
-   ___OPER_(op_define_library_export, NULL, 0, 0, NULL, DEFLIB_EXPORT)
-   ___OPER_(op_define_library_cond, NULL, 0, 0, NULL, DEFLIB_COND)
-   ___OPER_(op_define_library_include, NULL, 0, 0, NULL, IMPORT_LIBDECL)
+   _SYNTAX_(syn_define_library, "define-library", 0, 0, NULL, DEFLIB)
+   ___OPER_(_oper_define_library_inner, NULL, 0, 0, NULL, DEFLIB_INNER)
+   ___OPER_(_oper_define_library_export, NULL, 0, 0, NULL, DEFLIB_EXPORT)
+   ___OPER_(_oper_define_library_cond, NULL, 0, 0, NULL, DEFLIB_COND)
+   ___OPER_(_oper_define_library_include, NULL, 0, 0, NULL, IMPORT_LIBDECL)
 
    /*------- record ----------*/
-   _SYNTAX_(op_define_record_type, "define-record-type", 0, 0, NULL, DEFREC)
-   ___OPER_(op_is_type, NULL, 0, 0, NULL, TYPP)
-   ___OPER_(op_type_constructor, NULL, 0, 0, NULL, TYPCON)
-   ___OPER_(op_type_accessor, NULL, 0, 0, NULL, TYPACC)
-   ___OPER_(op_type_modifier, NULL, 0, 0, NULL, TYPMOD)
+   _SYNTAX_(syn_define_record_type, "define-record-type", 0, 0, NULL, DEFREC)
+   ___OPER_(_oper_is_type, NULL, 0, 0, NULL, TYPP)
+   ___OPER_(_oper_type_constructor, NULL, 0, 0, NULL, TYPCON)
+   ___OPER_(_oper_type_accessor, NULL, 0, 0, NULL, TYPACC)
+   ___OPER_(_oper_type_modifier, NULL, 0, 0, NULL, TYPMOD)
 
    /*------- equivalence ----------*/
-   _PROC___(op_eq, "eq?", 2, 2, TR7ARG_ANY, EQ)
-   _PROC___(op_eqv, "eqv?", 2, 2, TR7ARG_ANY, EQV)
-   _PROC___(op_equal, "equal?", 2, 2, TR7ARG_ANY, EQUAL)
+   _PROC___(proc_eq, "eq?", 2, 2, TR7ARG_ANY, EQ)
+   _PROC___(proc_eqv, "eqv?", 2, 2, TR7ARG_ANY, EQV)
+   _PROC___(proc_equal, "equal?", 2, 2, TR7ARG_ANY, EQUAL)
 
    /*------- number ----------*/
-   _PROC___(op_is_number, "number?", 1, 1, TR7ARG_ANY, NUMBERP)
-   _PROC___(op_is_complex, "complex?", 1, 1, TR7ARG_ANY, COMPLEXP)
-   _PROC___(op_is_real, "real?", 1, 1, TR7ARG_ANY, REALP)
-   _PROC___(op_is_rational, "rational?", 1, 1, TR7ARG_ANY, RATIONALP)
-   _PROC___(op_is_integer, "integer?", 1, 1, TR7ARG_ANY, INTEGERP)
+   _PROC___(proc_is_number, "number?", 1, 1, TR7ARG_ANY, NUMBERP)
+   _PROC___(proc_is_complex, "complex?", 1, 1, TR7ARG_ANY, COMPLEXP)
+   _PROC___(proc_is_real, "real?", 1, 1, TR7ARG_ANY, REALP)
+   _PROC___(proc_is_rational, "rational?", 1, 1, TR7ARG_ANY, RATIONALP)
+   _PROC___(proc_is_integer, "integer?", 1, 1, TR7ARG_ANY, INTEGERP)
 
-   _PROC___(op_is_exact, "exact?", 1, 1, TR7ARG_NUMBER, EXACTP)
-   _PROC___(op_is_inexact, "inexact?", 1, 1, TR7ARG_NUMBER, INEXACTP)
-   _PROC___(op_is_exact_int, "exact-integer?", 1, 1, TR7ARG_NUMBER, EXACTINTP)
+   _PROC___(proc_is_exact, "exact?", 1, 1, TR7ARG_NUMBER, EXACTP)
+   _PROC___(proc_is_inexact, "inexact?", 1, 1, TR7ARG_NUMBER, INEXACTP)
+   _PROC___(proc_is_exact_int, "exact-integer?", 1, 1, TR7ARG_NUMBER, EXACTINTP)
 
-   _PROC___(op_is_zero, "zero?", 1, 1, TR7ARG_NUMBER, ZEROP)
-   _PROC___(op_is_positive, "positive?", 1, 1, TR7ARG_NUMBER, POSITIVEP)
-   _PROC___(op_is_negative, "negative?", 1, 1, TR7ARG_NUMBER, NEGATIVEP)
-   _PROC___(op_is_odd, "odd?", 1, 1, TR7ARG_INTEGER, ODDP)
-   _PROC___(op_is_even, "even?", 1, 1, TR7ARG_INTEGER, EVENP)
+   _PROC___(proc_is_zero, "zero?", 1, 1, TR7ARG_NUMBER, ZEROP)
+   _PROC___(proc_is_positive, "positive?", 1, 1, TR7ARG_NUMBER, POSITIVEP)
+   _PROC___(proc_is_negative, "negative?", 1, 1, TR7ARG_NUMBER, NEGATIVEP)
+   _PROC___(proc_is_odd, "odd?", 1, 1, TR7ARG_INTEGER, ODDP)
+   _PROC___(proc_is_even, "even?", 1, 1, TR7ARG_INTEGER, EVENP)
 
-   _PROC___(op_number_eq, "=", 2, INF_ARG, TR7ARG_NUMBER, NUMEQ)
-   _PROC___(op_number_lt, "<", 2, INF_ARG, TR7ARG_NUMBER, LESS)
-   _PROC___(op_number_gt, ">", 2, INF_ARG, TR7ARG_NUMBER, GRE)
-   _PROC___(op_number_le, "<=", 2, INF_ARG, TR7ARG_NUMBER, LEQ)
-   _PROC___(op_number_ge, ">=", 2, INF_ARG, TR7ARG_NUMBER, GEQ)
+   _PROC___(proc_number_eq, "=", 2, INF_ARG, TR7ARG_NUMBER, NUMEQ)
+   _PROC___(proc_number_lt, "<", 2, INF_ARG, TR7ARG_NUMBER, LESS)
+   _PROC___(proc_number_gt, ">", 2, INF_ARG, TR7ARG_NUMBER, GRE)
+   _PROC___(proc_number_le, "<=", 2, INF_ARG, TR7ARG_NUMBER, LEQ)
+   _PROC___(proc_number_ge, ">=", 2, INF_ARG, TR7ARG_NUMBER, GEQ)
 
-   _PROC___(op_max, "max", 1, INF_ARG, TR7ARG_NUMBER, MAX)
-   _PROC___(op_min, "min", 1, INF_ARG, TR7ARG_NUMBER, MIN)
+   _PROC___(proc_max, "max", 1, INF_ARG, TR7ARG_NUMBER, MAX)
+   _PROC___(proc_min, "min", 1, INF_ARG, TR7ARG_NUMBER, MIN)
 
-   _PROC___(op_add, "+", 0, INF_ARG, TR7ARG_NUMBER, ADD)
-   _PROC___(op_mul, "*", 0, INF_ARG, TR7ARG_NUMBER, MUL)
-   _PROC___(op_sub, "-", 1, INF_ARG, TR7ARG_NUMBER, SUB)
-   _PROC___(op_div, "/", 1, INF_ARG, TR7ARG_NUMBER, DIV)
+   _PROC___(proc_add, "+", 0, INF_ARG, TR7ARG_NUMBER, ADD)
+   _PROC___(proc_mul, "*", 0, INF_ARG, TR7ARG_NUMBER, MUL)
+   _PROC___(proc_sub, "-", 1, INF_ARG, TR7ARG_NUMBER, SUB)
+   _PROC___(proc_div, "/", 1, INF_ARG, TR7ARG_NUMBER, DIV)
 
-   _PROC___(op_abs, "abs", 1, 1, TR7ARG_NUMBER, ABS)
+   _PROC___(proc_abs, "abs", 1, 1, TR7ARG_NUMBER, ABS)
 
-   _PROC___(op_floor_div, "floor/", 2, 2, TR7ARG_INTEGER, FLOOR_DIV)
-   _PROC___(op_floor_quotient, "floor-quotient", 2, 2, TR7ARG_INTEGER, FLOOR_QUO)
-   _PROC___(op_floor_rem, "floor-remainder", 2, 2, TR7ARG_INTEGER, FLOOR_REM)
-   _PROC___(op_floor_rem, "modulo", 2, 2, TR7ARG_INTEGER, MOD) /* TODO ALIAS? */
-   _PROC___(op_truncate_div, "truncate/", 2, 2, TR7ARG_INTEGER, TRUNC_DIV)
-   _PROC___(op_truncate_quotient, "truncate-quotient", 2, 2, TR7ARG_INTEGER, TRUNC_QUO)
-   _PROC___(op_truncate_quotient, "quotient", 2, 2, TR7ARG_INTEGER, INTDIV) /* TODO ALIAS? */
-   _PROC___(op_truncate_rem, "truncate-remainder", 2, 2, TR7ARG_INTEGER, TRUNC_REM)
-   _PROC___(op_truncate_rem, "remainder", 2, 2, TR7ARG_INTEGER, REM) /* TODO ALIAS? */
+   _PROC___(proc_floor_div, "floor/", 2, 2, TR7ARG_INTEGER, FLOOR_DIV)
+   _PROC___(proc_floor_quotient, "floor-quotient", 2, 2, TR7ARG_INTEGER, FLOOR_QUO)
+   _PROC___(proc_floor_rem, "floor-remainder", 2, 2, TR7ARG_INTEGER, FLOOR_REM)
+   _PROC___(proc_floor_rem, "modulo", 2, 2, TR7ARG_INTEGER, MOD) /* TODO ALIAS? */
+   _PROC___(proc_truncate_div, "truncate/", 2, 2, TR7ARG_INTEGER, TRUNC_DIV)
+   _PROC___(proc_truncate_quotient, "truncate-quotient", 2, 2, TR7ARG_INTEGER, TRUNC_QUO)
+   _PROC___(proc_truncate_quotient, "quotient", 2, 2, TR7ARG_INTEGER, INTDIV) /* TODO ALIAS? */
+   _PROC___(proc_truncate_rem, "truncate-remainder", 2, 2, TR7ARG_INTEGER, TRUNC_REM)
+   _PROC___(proc_truncate_rem, "remainder", 2, 2, TR7ARG_INTEGER, REM) /* TODO ALIAS? */
 
-   _PROC___(op_gcd, "gcd", 0, INF_ARG, TR7ARG_INTEGER, GCD)
-   _PROC___(op_lcm, "lcm", 0, INF_ARG, TR7ARG_INTEGER, LCM)
+   _PROC___(proc_gcd, "gcd", 0, INF_ARG, TR7ARG_INTEGER, GCD)
+   _PROC___(proc_lcm, "lcm", 0, INF_ARG, TR7ARG_INTEGER, LCM)
 
-   _PROC___(op_square, "square", 1, 1, TR7ARG_NUMBER, SQUARE)
+   _PROC___(proc_square, "square", 1, 1, TR7ARG_NUMBER, SQUARE)
 
-   _PROC___(op_int_sqrt, "exact-integer-sqrt", 1, 1, TR7ARG_NUMBER, EXACT_SQRT)
+   _PROC___(proc_int_sqrt, "exact-integer-sqrt", 1, 1, TR7ARG_NUMBER, EXACT_SQRT)
 
 #if USE_RATIOS
-/*   _PROC___(op_numerator, "numerator", 1, 1, TR7ARG_NUMBER, NUMERATOR) */
-/*   _PROC___(op_denominator, "denominator", 1, 1, TR7ARG_NUMBER, DENOMINATOR) */
-/*   _PROC___(op_rationalize, "rationalize", 2, 2, TR7ARG_NUMBER, RATIONALIZE) */
+/*   _PROC___(_oper_numerator, "numerator", 1, 1, TR7ARG_NUMBER, NUMERATOR) */
+/*   _PROC___(_oper_denominator, "denominator", 1, 1, TR7ARG_NUMBER, DENOMINATOR) */
+/*   _PROC___(_oper_rationalize, "rationalize", 2, 2, TR7ARG_NUMBER, RATIONALIZE) */
 #endif
 
-   _PROC___(op_num2str, "number->string", 1, 2, TR7ARG_NUMBER TR7ARG_INTEGER, NUM2STR)
-   _PROC___(op_str2num, "string->number", 1, 2, TR7ARG_STRING TR7ARG_INTEGER, STR2NUM)
+   _PROC___(proc_num2str, "number->string", 1, 2, TR7ARG_NUMBER TR7ARG_INTEGER, NUM2STR)
+   _PROC___(proc_str2num, "string->number", 1, 2, TR7ARG_STRING TR7ARG_INTEGER, STR2NUM)
 
 #if USE_MATH
-   _PROC___(op_floor, "floor", 1, 1, TR7ARG_NUMBER, FLOOR)
-   _PROC___(op_truncate, "truncate", 1, 1, TR7ARG_NUMBER, TRUNCATE)
-   _PROC___(op_ceiling, "ceiling", 1, 1, TR7ARG_NUMBER, CEILING)
-   _PROC___(op_round, "round", 1, 1, TR7ARG_NUMBER, ROUND)
+   _PROC___(proc_floor, "floor", 1, 1, TR7ARG_NUMBER, FLOOR)
+   _PROC___(proc_truncate, "truncate", 1, 1, TR7ARG_NUMBER, TRUNCATE)
+   _PROC___(proc_ceiling, "ceiling", 1, 1, TR7ARG_NUMBER, CEILING)
+   _PROC___(proc_round, "round", 1, 1, TR7ARG_NUMBER, ROUND)
 
-   _PROC___(op_expt, "expt", 2, 2, TR7ARG_NUMBER, EXPT)
+   _PROC___(proc_expt, "expt", 2, 2, TR7ARG_NUMBER, EXPT)
 
-   _PROC___(op_exact, "exact", 1, 1, TR7ARG_NUMBER, INEX2EX)
-   _PROC___(op_inexact, "inexact", 1, 1, TR7ARG_NUMBER, EX2INEX)
+   _PROC___(proc_exact, "exact", 1, 1, TR7ARG_NUMBER, INEX2EX)
+   _PROC___(proc_inexact, "inexact", 1, 1, TR7ARG_NUMBER, EX2INEX)
 #endif
 
    /*------- boolean ----------*/
-   _PROC___(op_is_boolean, "boolean?", 1, 1, NULL, BOOLP)
-   _PROC___(op_not, "not", 1, 1, NULL, NOT)
-   _PROC___(op_boolean_eq, "boolean=?", 1, INF_ARG, NULL, BOOLEQP)
+   _PROC___(proc_is_boolean, "boolean?", 1, 1, NULL, BOOLP)
+   _PROC___(proc_not, "not", 1, 1, NULL, NOT)
+   _PROC___(proc_boolean_eq, "boolean=?", 1, INF_ARG, NULL, BOOLEQP)
 
    /*------- pair and list ----------*/
-   _PROC___(op_is_pair, "pair?", 1, 1, TR7ARG_ANY, PAIRP)
-   _PROC___(op_cons, "cons", 2, 2, NULL, CONS)
-   _PROC___(op_car, "car", 1, 1, TR7ARG_PAIR, CAR)
-   _PROC___(op_cdr, "cdr", 1, 1, TR7ARG_PAIR, CDR)
-   _PROC___(op_set_car, "set-car!", 2, 2, TR7ARG_PAIR TR7ARG_ANY, SETCAR)
-   _PROC___(op_set_cdr, "set-cdr!", 2, 2, TR7ARG_PAIR TR7ARG_ANY, SETCDR)
-   _PROC___(op_caar, "caar", 1, 1, TR7ARG_PAIR, CAAR)
-   _PROC___(op_cadr, "cadr", 1, 1, TR7ARG_PAIR, CADR)
-   _PROC___(op_cdar, "cdar", 1, 1, TR7ARG_PAIR, CDAR)
-   _PROC___(op_cddr, "cddr", 1, 1, TR7ARG_PAIR, CDDR)
-   _PROC___(op_is_null, "null?", 1, 1, NULL, NULLP)
-   _PROC___(op_is_list, "list?", 1, 1, TR7ARG_ANY, LISTP)
-   _PROC___(op_make_list, "make-list", 1, 2, TR7ARG_NATURAL TR7ARG_ANY, MKLIST)
-   _PROC___(op_list, "list", 0, INF_ARG, TR7ARG_ANY, LIST)
-   _PROC___(op_length, "length", 1, 1, TR7ARG_LIST, LIST_LENGTH)
-   _PROC___(op_append, "append", 0, INF_ARG, NULL, APPEND)
-   _PROC___(op_reverse, "reverse", 1, 1, TR7ARG_LIST, REVERSE)
-   _PROC___(op_list_tail, "list-tail", 2, 2, TR7ARG_LIST TR7ARG_NATURAL, LISTTAIL)
-   _PROC___(op_list_ref, "list-ref", 2, 2, TR7ARG_LIST TR7ARG_NATURAL, LISTREF)
-   _PROC___(op_list_set, "list-set!", 3, 3, TR7ARG_LIST TR7ARG_NATURAL TR7ARG_ANY, LISTSET)
-   _PROC___(op_memq, "memq", 2, 2, TR7ARG_ANY TR7ARG_LIST, MEMQ)
-   _PROC___(op_memv, "memv", 2, 2, TR7ARG_ANY TR7ARG_LIST, MEMV)
-   _PROC___(op_member, "member", 2, 3, TR7ARG_ANY TR7ARG_LIST TR7ARG_PROC, MEMBER)
-   ___OPER_(op_member_then, NULL, 0, 0, NULL, MEMBER_THEN)
-   _PROC___(op_assq, "assq", 2, 2, TR7ARG_ANY TR7ARG_LIST, ASSQ)
-   _PROC___(op_assv, "assv", 2, 2, TR7ARG_ANY TR7ARG_LIST, ASSV)
-   _PROC___(op_assoc, "assoc", 2, 3, TR7ARG_ANY TR7ARG_LIST TR7ARG_PROC, ASSOC)
-   ___OPER_(op_assoc_then, NULL, 0, 0, NULL, ASSOC_THEN)
-   _PROC___(op_list_copy, "list-copy", 1, 1, TR7ARG_ANY, LISTCOPY)
+   _PROC___(proc_is_pair, "pair?", 1, 1, TR7ARG_ANY, PAIRP)
+   _PROC___(proc_cons, "cons", 2, 2, NULL, CONS)
+   _PROC___(proc_car, "car", 1, 1, TR7ARG_PAIR, CAR)
+   _PROC___(proc_cdr, "cdr", 1, 1, TR7ARG_PAIR, CDR)
+   _PROC___(proc_set_car, "set-car!", 2, 2, TR7ARG_PAIR TR7ARG_ANY, SETCAR)
+   _PROC___(proc_set_cdr, "set-cdr!", 2, 2, TR7ARG_PAIR TR7ARG_ANY, SETCDR)
+   _PROC___(proc_caar, "caar", 1, 1, TR7ARG_PAIR, CAAR)
+   _PROC___(proc_cadr, "cadr", 1, 1, TR7ARG_PAIR, CADR)
+   _PROC___(proc_cdar, "cdar", 1, 1, TR7ARG_PAIR, CDAR)
+   _PROC___(proc_cddr, "cddr", 1, 1, TR7ARG_PAIR, CDDR)
+   _PROC___(proc_is_null, "null?", 1, 1, NULL, NULLP)
+   _PROC___(proc_is_list, "list?", 1, 1, TR7ARG_ANY, LISTP)
+   _PROC___(proc_make_list, "make-list", 1, 2, TR7ARG_NATURAL TR7ARG_ANY, MKLIST)
+   _PROC___(proc_list, "list", 0, INF_ARG, TR7ARG_ANY, LIST)
+   _PROC___(proc_length, "length", 1, 1, TR7ARG_LIST, LIST_LENGTH)
+   _PROC___(proc_append, "append", 0, INF_ARG, NULL, APPEND)
+   _PROC___(proc_reverse, "reverse", 1, 1, TR7ARG_LIST, REVERSE)
+   _PROC___(proc_list_tail, "list-tail", 2, 2, TR7ARG_LIST TR7ARG_NATURAL, LISTTAIL)
+   _PROC___(proc_list_ref, "list-ref", 2, 2, TR7ARG_LIST TR7ARG_NATURAL, LISTREF)
+   _PROC___(proc_list_set, "list-set!", 3, 3, TR7ARG_LIST TR7ARG_NATURAL TR7ARG_ANY, LISTSET)
+   _PROC___(proc_memq, "memq", 2, 2, TR7ARG_ANY TR7ARG_LIST, MEMQ)
+   _PROC___(proc_memv, "memv", 2, 2, TR7ARG_ANY TR7ARG_LIST, MEMV)
+   _PROC___(proc_member, "member", 2, 3, TR7ARG_ANY TR7ARG_LIST TR7ARG_PROC, MEMBER)
+   ___OPER_(_oper_member_then, NULL, 0, 0, NULL, MEMBER_THEN)
+   _PROC___(proc_assq, "assq", 2, 2, TR7ARG_ANY TR7ARG_LIST, ASSQ)
+   _PROC___(proc_assv, "assv", 2, 2, TR7ARG_ANY TR7ARG_LIST, ASSV)
+   _PROC___(proc_assoc, "assoc", 2, 3, TR7ARG_ANY TR7ARG_LIST TR7ARG_PROC, ASSOC)
+   ___OPER_(_oper_assoc_then, NULL, 0, 0, NULL, ASSOC_THEN)
+   _PROC___(proc_list_copy, "list-copy", 1, 1, TR7ARG_ANY, LISTCOPY)
 
    /*------- symbol ----------*/
-   _PROC___(op_is_symbol, "symbol?", 1, 1, TR7ARG_ANY, SYMBOLP)
-   _PROC___(op_is_symbol_eq, "symbol=?", 1, INF_ARG, TR7ARG_ANY, SYMBOLEQP)
-   _PROC___(op_sym2str, "symbol->string", 1, 1, TR7ARG_SYMBOL, SYM2STR)
-   _PROC___(op_str2sym, "string->symbol", 1, 1, TR7ARG_STRING, STR2SYM)
+   _PROC___(proc_is_symbol, "symbol?", 1, 1, TR7ARG_ANY, SYMBOLP)
+   _PROC___(proc_is_symbol_eq, "symbol=?", 1, INF_ARG, TR7ARG_ANY, SYMBOLEQP)
+   _PROC___(proc_sym2str, "symbol->string", 1, 1, TR7ARG_SYMBOL, SYM2STR)
+   _PROC___(proc_str2sym, "string->symbol", 1, 1, TR7ARG_STRING, STR2SYM)
 
    /*------- char ----------*/
-   _PROC___(op_is_char, "char?", 1, 1, TR7ARG_ANY, CHARP)
-   _PROC___(op_char_eq, "char=?", 2, INF_ARG, TR7ARG_CHAR, CHAREQP)
-   _PROC___(op_char_lt, "char<?", 2, INF_ARG, TR7ARG_CHAR, CHARLTP)
-   _PROC___(op_char_gt, "char>?", 2, INF_ARG, TR7ARG_CHAR, CHARGTP)
-   _PROC___(op_char_le, "char<=?", 2, INF_ARG, TR7ARG_CHAR, CHARLEP)
-   _PROC___(op_char_ge, "char>=?", 2, INF_ARG, TR7ARG_CHAR, CHARGEP)
-   _PROC___(op_char2int, "char->integer", 1, 1, TR7ARG_CHAR, CHAR2INT)
-   _PROC___(op_int2char, "integer->char", 1, 1, TR7ARG_NATURAL, INT2CHAR)
+   _PROC___(proc_is_char, "char?", 1, 1, TR7ARG_ANY, CHARP)
+   _PROC___(proc_char_eq, "char=?", 2, INF_ARG, TR7ARG_CHAR, CHAREQP)
+   _PROC___(proc_char_lt, "char<?", 2, INF_ARG, TR7ARG_CHAR, CHARLTP)
+   _PROC___(proc_char_gt, "char>?", 2, INF_ARG, TR7ARG_CHAR, CHARGTP)
+   _PROC___(proc_char_le, "char<=?", 2, INF_ARG, TR7ARG_CHAR, CHARLEP)
+   _PROC___(proc_char_ge, "char>=?", 2, INF_ARG, TR7ARG_CHAR, CHARGEP)
+   _PROC___(proc_char2int, "char->integer", 1, 1, TR7ARG_CHAR, CHAR2INT)
+   _PROC___(proc_int2char, "integer->char", 1, 1, TR7ARG_NATURAL, INT2CHAR)
 
    /*------- string ----------*/
-   _PROC___(op_is_string, "string?", 1, 1, TR7ARG_ANY, STRINGP)
-   _PROC___(op_make_string, "make-string", 1, 2, TR7ARG_NATURAL TR7ARG_CHAR, MKSTRING)
-   _PROC___(op_string, "string", 0, INF_ARG, TR7ARG_CHAR, STRING)
-   _PROC___(op_string_length, "string-length", 1, 1, TR7ARG_STRING, STRLEN)
-   _PROC___(op_string_ref, "string-ref", 2, 2, TR7ARG_STRING TR7ARG_NATURAL, STRREF)
-   _PROC___(op_string_set, "string-set!", 3, 3, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_CHAR, STRSET)
-   _PROC___(op_string_eq, "string=?", 2, INF_ARG, TR7ARG_STRING, STRING_EQP)
-   _PROC___(op_string_lt, "string<?", 2, INF_ARG, TR7ARG_STRING, STRING_LTP)
-   _PROC___(op_string_gt, "string>?", 2, INF_ARG, TR7ARG_STRING, STRING_GTP)
-   _PROC___(op_string_le, "string<=?", 2, INF_ARG, TR7ARG_STRING, STRING_LEP)
-   _PROC___(op_string_ge, "string>=?", 2, INF_ARG, TR7ARG_STRING, STRING_GEP)
-   _PROC___(op_string_append, "string-append", 0, INF_ARG, TR7ARG_STRING, STRAPPEND)
-   _PROC___(op_string_to_list, "string->list", 1, 3, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_NATURAL, STR2LST)
-   _PROC___(op_list_to_string, "list->string", 1, 1, TR7ARG_LIST, LST2STR)
-   _PROC___(op_string_copy, "substring", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, SUBSTR)
-   _PROC___(op_string_copy, "string-copy", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRCPY)
-   _PROC___(op_string_copy_to, "string-copy!", 3, 5, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_STRING TR7ARG_NATURAL, STRCPYSET)
-   _PROC___(op_string_fill, "string-fill!", 2, 4, TR7ARG_STRING TR7ARG_CHAR TR7ARG_NATURAL, STRFILL)
+   _PROC___(proc_is_string, "string?", 1, 1, TR7ARG_ANY, STRINGP)
+   _PROC___(proc_make_string, "make-string", 1, 2, TR7ARG_NATURAL TR7ARG_CHAR, MKSTRING)
+   _PROC___(proc_string, "string", 0, INF_ARG, TR7ARG_CHAR, STRING)
+   _PROC___(proc_string_length, "string-length", 1, 1, TR7ARG_STRING, STRLEN)
+   _PROC___(proc_string_ref, "string-ref", 2, 2, TR7ARG_STRING TR7ARG_NATURAL, STRREF)
+   _PROC___(proc_string_set, "string-set!", 3, 3, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_CHAR, STRSET)
+   _PROC___(proc_string_eq, "string=?", 2, INF_ARG, TR7ARG_STRING, STRING_EQP)
+   _PROC___(proc_string_lt, "string<?", 2, INF_ARG, TR7ARG_STRING, STRING_LTP)
+   _PROC___(proc_string_gt, "string>?", 2, INF_ARG, TR7ARG_STRING, STRING_GTP)
+   _PROC___(proc_string_le, "string<=?", 2, INF_ARG, TR7ARG_STRING, STRING_LEP)
+   _PROC___(proc_string_ge, "string>=?", 2, INF_ARG, TR7ARG_STRING, STRING_GEP)
+   _PROC___(proc_string_append, "string-append", 0, INF_ARG, TR7ARG_STRING, STRAPPEND)
+   _PROC___(proc_string_to_list, "string->list", 1, 3, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_NATURAL, STR2LST)
+   _PROC___(proc_list_to_string, "list->string", 1, 1, TR7ARG_LIST, LST2STR)
+   _PROC___(proc_string_copy, "substring", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, SUBSTR)
+   _PROC___(proc_string_copy, "string-copy", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRCPY)
+   _PROC___(proc_string_copy_to, "string-copy!", 3, 5, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_STRING TR7ARG_NATURAL, STRCPYSET)
+   _PROC___(proc_string_fill, "string-fill!", 2, 4, TR7ARG_STRING TR7ARG_CHAR TR7ARG_NATURAL, STRFILL)
 
    /*------- vector ----------*/
-   _PROC___(op_is_vector, "vector?", 1, 1, TR7ARG_ANY, VECTORP)
-   _PROC___(op_make_vector, "make-vector", 1, 2, TR7ARG_NATURAL TR7ARG_ANY, MKVECTOR)
-   _PROC___(op_vector, "vector", 0, INF_ARG, NULL, VECTOR)
-   _PROC___(op_vector_length, "vector-length", 1, 1, TR7ARG_VECTOR, VECLEN)
-   _PROC___(op_vector_ref, "vector-ref", 2, 2, TR7ARG_VECTOR TR7ARG_NATURAL, VECREF)
-   _PROC___(op_vector_set, "vector-set!", 3, 3, TR7ARG_VECTOR TR7ARG_NATURAL TR7ARG_ANY, VECSET)
-   _PROC___(op_vector_to_list, "vector->list", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VEC2LST)
-   _PROC___(op_list_to_vector, "list->vector", 1, 1, TR7ARG_LIST, LST2VEC)
-   _PROC___(op_vector_to_string, "vector->string", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VEC2STR)
-   _PROC___(op_string_to_vector, "string->vector", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STR2VEC)
-   _PROC___(op_vector_copy, "vector-copy", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VECCPY)
-   _PROC___(op_vector_copy_to, "vector-copy!", 3, 5, TR7ARG_VECTOR TR7ARG_NATURAL TR7ARG_VECTOR TR7ARG_NATURAL, VECCPYSET)
-   _PROC___(op_vector_append, "vector-append", 1, INF_ARG, TR7ARG_VECTOR, VECAPPEND)
-   _PROC___(op_vector_fill, "vector-fill!", 2, 4, TR7ARG_VECTOR TR7ARG_ANY TR7ARG_NATURAL, VECFILL)
+   _PROC___(proc_is_vector, "vector?", 1, 1, TR7ARG_ANY, VECTORP)
+   _PROC___(proc_make_vector, "make-vector", 1, 2, TR7ARG_NATURAL TR7ARG_ANY, MKVECTOR)
+   _PROC___(proc_vector, "vector", 0, INF_ARG, NULL, VECTOR)
+   _PROC___(proc_vector_length, "vector-length", 1, 1, TR7ARG_VECTOR, VECLEN)
+   _PROC___(proc_vector_ref, "vector-ref", 2, 2, TR7ARG_VECTOR TR7ARG_NATURAL, VECREF)
+   _PROC___(proc_vector_set, "vector-set!", 3, 3, TR7ARG_VECTOR TR7ARG_NATURAL TR7ARG_ANY, VECSET)
+   _PROC___(proc_vector_to_list, "vector->list", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VEC2LST)
+   _PROC___(proc_list_to_vector, "list->vector", 1, 1, TR7ARG_LIST, LST2VEC)
+   _PROC___(proc_vector_to_string, "vector->string", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VEC2STR)
+   _PROC___(proc_string_to_vector, "string->vector", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STR2VEC)
+   _PROC___(proc_vector_copy, "vector-copy", 1, 3, TR7ARG_VECTOR TR7ARG_NATURAL, VECCPY)
+   _PROC___(proc_vector_copy_to, "vector-copy!", 3, 5, TR7ARG_VECTOR TR7ARG_NATURAL TR7ARG_VECTOR TR7ARG_NATURAL, VECCPYSET)
+   _PROC___(proc_vector_append, "vector-append", 1, INF_ARG, TR7ARG_VECTOR, VECAPPEND)
+   _PROC___(proc_vector_fill, "vector-fill!", 2, 4, TR7ARG_VECTOR TR7ARG_ANY TR7ARG_NATURAL, VECFILL)
 
    /*------- bytevector ----------*/
-   _PROC___(op_is_bytevector, "bytevector?", 1, 1, TR7ARG_ANY, BYTEVECP)
-   _PROC___(op_bytevector, "bytevector", 0, INF_ARG, NULL, BYTEVECTOR)
-   _PROC___(op_make_bytevector, "make-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_BYTE, MKBYTEVEC)
-   _PROC___(op_bytevector_length, "bytevector-length", 1, 1, TR7ARG_BYTEVEC, BYTEVECLEN)
-   _PROC___(op_bytevector_u8_ref, "bytevector-u8-ref", 2, 2, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECREF)
-   _PROC___(op_bytevector_u8_set, "bytevector-u8-set!", 3, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTE, BYTEVECSET)
-   _PROC___(op_bytevector_copy, "bytevector-copy", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPY)
-   _PROC___(op_bytevector_copy_to, "bytevector-copy!", 3, 5, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPYSET)
-   _PROC___(op_bytevector_append, "bytevector-append", 1, INF_ARG, TR7ARG_BYTEVEC, BYTEVECAPPEND)
-   _PROC___(op_bytevector_fill, "bytevector-fill!", 2, 4, TR7ARG_BYTEVEC TR7ARG_BYTE TR7ARG_NATURAL, BYTEVECFILL)
-   _PROC___(op_utf8_to_string, "utf8->string", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECSTRING)
-   _PROC___(op_string_to_utf8, "string->utf8", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRINGBYTEVEC)
+   _PROC___(proc_is_bytevector, "bytevector?", 1, 1, TR7ARG_ANY, BYTEVECP)
+   _PROC___(proc_bytevector, "bytevector", 0, INF_ARG, NULL, BYTEVECTOR)
+   _PROC___(proc_make_bytevector, "make-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_BYTE, MKBYTEVEC)
+   _PROC___(proc_bytevector_length, "bytevector-length", 1, 1, TR7ARG_BYTEVEC, BYTEVECLEN)
+   _PROC___(proc_bytevector_u8_ref, "bytevector-u8-ref", 2, 2, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECREF)
+   _PROC___(proc_bytevector_u8_set, "bytevector-u8-set!", 3, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTE, BYTEVECSET)
+   _PROC___(proc_bytevector_copy, "bytevector-copy", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPY)
+   _PROC___(proc_bytevector_copy_to, "bytevector-copy!", 3, 5, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPYSET)
+   _PROC___(proc_bytevector_append, "bytevector-append", 1, INF_ARG, TR7ARG_BYTEVEC, BYTEVECAPPEND)
+   _PROC___(proc_bytevector_fill, "bytevector-fill!", 2, 4, TR7ARG_BYTEVEC TR7ARG_BYTE TR7ARG_NATURAL, BYTEVECFILL)
+   _PROC___(proc_utf8_to_string, "utf8->string", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECSTRING)
+   _PROC___(proc_string_to_utf8, "string->utf8", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRINGBYTEVEC)
 
    /*------- control ----------*/
-   _PROC___(op_procedure_p, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
-   _PROC___(op_apply, "apply", 1, INF_ARG, NULL, APPLY)
-   _PROC___(op_map, "map", 2, INF_ARG, TR7ARG_PROC TR7ARG_LIST, MAP)
-   ___OPER_(op_map_then, NULL, 0, 0, NULL, MAP_THEN)
-   _PROC___(op_strmap, "string-map", 2, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRMAP)
-   ___OPER_(op_strmap_then, NULL, 0, 0, NULL, STRMAP_THEN)
-   _PROC___(op_vecmap, "vector-map", 2, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECMAP)
-   ___OPER_(op_vecmap_then, NULL, 0, 0, NULL, VECMAP_THEN)
-   _PROC___(op_foreach, "for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_LIST, FOREACH)
-   ___OPER_(op_foreach_then, NULL, 0, 0, NULL, FOREACH_THEN)
-   _PROC___(op_strforeach, "string-for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRFOREACH)
-   ___OPER_(op_strforeach_then, NULL, 0, 0, NULL, STRFOREACH_THEN)
-   _PROC___(op_vecforeach, "vector-for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECFOREACH)
-   ___OPER_(op_vecforeach_then, NULL, 0, 0, NULL, VECFOREACH_THEN)
-   _PROC___(op_callcc, "call-with-current-continuation", 1, 1, NULL, CALLCC)
-   _PROC___(op_values, "values", 0, INF_ARG, TR7ARG_ANY, VALUES)
-   _PROC___(op_callvals, "call-with-values", 2, 2, TR7ARG_ANY, CALLVALS)
-   ___OPER_(op_callvals_then, NULL, 0, 0, NULL, CALLVALS_THEN)
-   _PROC___(op_dynamic_wind, "dynamic-wind", 3, 3, TR7ARG_PROC, DYNWIND)
+   _PROC___(proc_procedure_p, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
+   _PROC___(proc_apply, "apply", 1, INF_ARG, NULL, APPLY)
+   _PROC___(proc_map, "map", 2, INF_ARG, TR7ARG_PROC TR7ARG_LIST, MAP)
+   ___OPER_(_oper_map_then, NULL, 0, 0, NULL, MAP_THEN)
+   _PROC___(proc_strmap, "string-map", 2, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRMAP)
+   ___OPER_(_oper_strmap_then, NULL, 0, 0, NULL, STRMAP_THEN)
+   _PROC___(proc_vecmap, "vector-map", 2, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECMAP)
+   ___OPER_(_oper_vecmap_then, NULL, 0, 0, NULL, VECMAP_THEN)
+   _PROC___(proc_foreach, "for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_LIST, FOREACH)
+   ___OPER_(_oper_foreach_then, NULL, 0, 0, NULL, FOREACH_THEN)
+   _PROC___(proc_strforeach, "string-for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRFOREACH)
+   ___OPER_(_oper_strforeach_then, NULL, 0, 0, NULL, STRFOREACH_THEN)
+   _PROC___(proc_vecforeach, "vector-for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECFOREACH)
+   ___OPER_(_oper_vecforeach_then, NULL, 0, 0, NULL, VECFOREACH_THEN)
+   _PROC___(proc_callcc, "call-with-current-continuation", 1, 1, NULL, CALLCC)
+   _PROC___(proc_values, "values", 0, INF_ARG, TR7ARG_ANY, VALUES)
+   _PROC___(proc_callvals, "call-with-values", 2, 2, TR7ARG_ANY, CALLVALS)
+   ___OPER_(_oper_callvals_then, NULL, 0, 0, NULL, CALLVALS_THEN)
+   _PROC___(proc_dynamic_wind, "dynamic-wind", 3, 3, TR7ARG_PROC, DYNWIND)
 
    /*------- exception ----------*/
-   _PROC___(op_with_exception_handler, "with-exception-handler", 2, 2, TR7ARG_PROC, WITH_EXC_HNDL)
-   _PROC___(op_raise, "raise", 1, 1, NULL, RAISE)
-   _PROC___(op_raise_continuable, "raise-continuable", 1, 1, NULL, RAISECON)
-   ___OPER_(op_reraise, NULL, 0, 0, NULL, RERAISE)
-   _PROC___(op_error, "error", 1, INF_ARG, TR7ARG_STRING TR7ARG_ANY, ERROR)
-   _PROC___(op_is_error_object, "error-object?", 1, 1, NULL, ERROROBJP)
-   _PROC___(op_error_msg, "error-object-message", 1, 1, TR7ARG_ERROBJ, ERRORMSG)
-   _PROC___(op_error_irritants, "error-object-irritants", 1, 1, TR7ARG_ERROBJ, ERRORIRRIT)
+   _PROC___(proc_with_exception_handler, "with-exception-handler", 2, 2, TR7ARG_PROC, WITH_EXC_HNDL)
+   _PROC___(proc_raise, "raise", 1, 1, NULL, RAISE)
+   _PROC___(proc_raise_continuable, "raise-continuable", 1, 1, NULL, RAISECON)
+   ___OPER_(_oper_reraise, NULL, 0, 0, NULL, RERAISE)
+   _PROC___(proc_error, "error", 1, INF_ARG, TR7ARG_STRING TR7ARG_ANY, ERROR)
+   _PROC___(proc_is_error_object, "error-object?", 1, 1, NULL, ERROROBJP)
+   _PROC___(proc_error_msg, "error-object-message", 1, 1, TR7ARG_ERROBJ, ERRORMSG)
+   _PROC___(proc_error_irritants, "error-object-irritants", 1, 1, TR7ARG_ERROBJ, ERRORIRRIT)
 
-   _PROC___(op_is_read_error, "read-error?", 1, 1, NULL, READERRP)
-   _PROC___(op_is_file_error, "file-error?", 1, 1, NULL, FILEERRP)
+   _PROC___(proc_is_read_error, "read-error?", 1, 1, NULL, READERRP)
+   _PROC___(proc_is_file_error, "file-error?", 1, 1, NULL, FILEERRP)
 
    /*------- port ----------*/
-   _PROC___(op_call_with_port, "call-with-port", 2, 2, TR7ARG_PORT TR7ARG_PROC, CALLWPORT)
+   _PROC___(proc_call_with_port, "call-with-port", 2, 2, TR7ARG_PORT TR7ARG_PROC, CALLWPORT)
 
-   _PROC___(op_is_input_port, "input-port?", 1, 1, TR7ARG_ANY, INPORTP)
-   _PROC___(op_is_output_port, "output-port?", 1, 1, TR7ARG_ANY, OUTPORTP)
-   _PROC___(op_is_textual_port, "textual-port?", 1, 1, TR7ARG_ANY, TXTPORTP)
-   _PROC___(op_is_binary_port, "binary-port?", 1, 1, TR7ARG_ANY, BINPORTP)
-   _PROC___(op_is_port, "port?", 1, 1, TR7ARG_ANY, PORTP)
+   _PROC___(proc_is_input_port, "input-port?", 1, 1, TR7ARG_ANY, INPORTP)
+   _PROC___(proc_is_output_port, "output-port?", 1, 1, TR7ARG_ANY, OUTPORTP)
+   _PROC___(proc_is_textual_port, "textual-port?", 1, 1, TR7ARG_ANY, TXTPORTP)
+   _PROC___(proc_is_binary_port, "binary-port?", 1, 1, TR7ARG_ANY, BINPORTP)
+   _PROC___(proc_is_port, "port?", 1, 1, TR7ARG_ANY, PORTP)
 
-   _PROC___(op_is_input_port, "input-port-open?", 1, 1, TR7ARG_PORT, INPORTOPENP) /* ALIAS */
-   _PROC___(op_is_output_port, "output-port-open?", 1, 1, TR7ARG_PORT, OUTPORTOPENP) /* ALIAS */
+   _PROC___(proc_is_input_port, "input-port-open?", 1, 1, TR7ARG_PORT, INPORTOPENP) /* ALIAS */
+   _PROC___(proc_is_output_port, "output-port-open?", 1, 1, TR7ARG_PORT, OUTPORTOPENP) /* ALIAS */
 
-   _PROC___(op_close_port, "close-port", 1, 1, TR7ARG_PORT, CLOSE_PORT)
-   _PROC___(op_close_input_port, "close-input-port", 1, 1, TR7ARG_INPORT, CLOSE_INPORT)
-   _PROC___(op_close_output_port, "close-output-port", 1, 1, TR7ARG_OUTPORT, CLOSE_OUTPORT)
+   _PROC___(proc_close_port, "close-port", 1, 1, TR7ARG_PORT, CLOSE_PORT)
+   _PROC___(proc_close_input_port, "close-input-port", 1, 1, TR7ARG_INPORT, CLOSE_INPORT)
+   _PROC___(proc_close_output_port, "close-output-port", 1, 1, TR7ARG_OUTPORT, CLOSE_OUTPORT)
 
-   _PROC___(op_open_input_string, "open-input-string", 1, 1, TR7ARG_STRING, OPEN_INSTRING)
-   _PROC___(op_open_output_string, "open-output-string", 0, 0, NULL, OPEN_OUTSTRING)
-   _PROC___(op_get_output_string, "get-output-string", 1, 1, TR7ARG_OUTPORT, GET_OUTSTRING)
+   _PROC___(proc_open_input_string, "open-input-string", 1, 1, TR7ARG_STRING, OPEN_INSTRING)
+   _PROC___(proc_open_output_string, "open-output-string", 0, 0, NULL, OPEN_OUTSTRING)
+   _PROC___(proc_get_output_string, "get-output-string", 1, 1, TR7ARG_OUTPORT, GET_OUTSTRING)
 
-   _PROC___(op_open_input_bytevector, "open-input-bytevector", 1, 1, TR7ARG_BYTEVEC, OPEN_INBYTEVEC)
-   _PROC___(op_open_output_bytevector, "open-output-bytevector", 0, 0, NULL, OPEN_OUTBYTEVEC)
-   _PROC___(op_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_OUTPORT, GET_OUTBYTEVEC)
+   _PROC___(proc_open_input_bytevector, "open-input-bytevector", 1, 1, TR7ARG_BYTEVEC, OPEN_INBYTEVEC)
+   _PROC___(proc_open_output_bytevector, "open-output-bytevector", 0, 0, NULL, OPEN_OUTBYTEVEC)
+   _PROC___(proc_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_OUTPORT, GET_OUTBYTEVEC)
 
    /*------- input ----------*/
-   _PROC___(op_read_char, "read-char", 0, 1, TR7ARG_INPORT, READ_CHAR)
-   _PROC___(op_peek_char, "peek-char", 0, 1, TR7ARG_INPORT, PEEK_CHAR)
-   _PROC___(op_read_line, "read-line", 0, 1, TR7ARG_INPORT, READ_LINE)
-   _PROC___(op_is_eof_object, "eof-object?", 1, 1, NULL, EOFOBJP)
-   _PROC___(op_eof_object, "eof-object", 0, 0, NULL, EOFOBJ)
-   _PROC___(op_is_char_ready, "char-ready?", 0, 1, TR7ARG_INPORT, CHAR_READY)
-   _PROC___(op_read_string, "read-string", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_STRING)
-   _PROC___(op_read_u8, "read-u8", 0, 1, TR7ARG_INPORT, READ_BYTE)
-   _PROC___(op_peek_u8, "peek-u8", 0, 1, TR7ARG_INPORT, PEEK_BYTE)
-   _PROC___(op_is_u8_ready, "u8-ready?", 0, 1, TR7ARG_INPORT, BYTE_READY)
-   _PROC___(op_read_bytevector, "read-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_BYTEVEC)
-   _PROC___(op_read_bytevector_to, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_INPORT TR7ARG_NATURAL, READ_BYTEVEC_SET)
+   _PROC___(proc_read_char, "read-char", 0, 1, TR7ARG_INPORT, READ_CHAR)
+   _PROC___(proc_peek_char, "peek-char", 0, 1, TR7ARG_INPORT, PEEK_CHAR)
+   _PROC___(proc_read_line, "read-line", 0, 1, TR7ARG_INPORT, READ_LINE)
+   _PROC___(proc_is_eof_object, "eof-object?", 1, 1, NULL, EOFOBJP)
+   _PROC___(proc_eof_object, "eof-object", 0, 0, NULL, EOFOBJ)
+   _PROC___(proc_is_char_ready, "char-ready?", 0, 1, TR7ARG_INPORT, CHAR_READY)
+   _PROC___(proc_read_string, "read-string", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_STRING)
+   _PROC___(proc_read_u8, "read-u8", 0, 1, TR7ARG_INPORT, READ_BYTE)
+   _PROC___(proc_peek_u8, "peek-u8", 0, 1, TR7ARG_INPORT, PEEK_BYTE)
+   _PROC___(proc_is_u8_ready, "u8-ready?", 0, 1, TR7ARG_INPORT, BYTE_READY)
+   _PROC___(proc_read_bytevector, "read-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_BYTEVEC)
+   _PROC___(proc_read_bytevector_to, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_INPORT TR7ARG_NATURAL, READ_BYTEVEC_SET)
 
    /*------- output ----------*/
-   _PROC___(op_write_char, "write-char", 1, 2, TR7ARG_CHAR TR7ARG_OUTPORT, WRITE_CHAR)
-   _PROC___(op_write_newline, "newline", 0, 1, TR7ARG_OUTPORT, NEWLINE)
-   _PROC___(op_write_string, "write-string", 1, 4, TR7ARG_STRING TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_STRING)
-   _PROC___(op_write_u8, "write-u8", 1, 2, TR7ARG_NATURAL TR7ARG_OUTPORT, WRITE_U8)
-   _PROC___(op_write_bytevector, "write-bytevector", 1, 4, TR7ARG_BYTEVEC TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_BYTEVEC)
-   _PROC___(op_flush_output_port, "flush-output-port", 0, 1, TR7ARG_OUTPORT, FLUSH_OUTPORT)
+   _PROC___(proc_write_char, "write-char", 1, 2, TR7ARG_CHAR TR7ARG_OUTPORT, WRITE_CHAR)
+   _PROC___(proc_write_newline, "newline", 0, 1, TR7ARG_OUTPORT, NEWLINE)
+   _PROC___(proc_write_string, "write-string", 1, 4, TR7ARG_STRING TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_STRING)
+   _PROC___(proc_write_u8, "write-u8", 1, 2, TR7ARG_NATURAL TR7ARG_OUTPORT, WRITE_U8)
+   _PROC___(proc_write_bytevector, "write-bytevector", 1, 4, TR7ARG_BYTEVEC TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_BYTEVEC)
+   _PROC___(proc_flush_output_port, "flush-output-port", 0, 1, TR7ARG_OUTPORT, FLUSH_OUTPORT)
 
    /*------- feature ----------*/
-   _PROC___(op_features, "features", 0, 0, NULL, FEATURES)
+   _PROC___(proc_features, "features", 0, 0, NULL, FEATURES)
 _END_LIBRARY_(base)
 
 /*================= (scheme case-lambda) ====================*/
 #if USE_SCHEME_CASE_LAMBDA
 _BEGIN_LIBRARY_(case_lambda, "scheme/case-lambda")
-   _SYNTAX_(op_case_lambda, "case-lambda", 0, 0, NULL, CASE_LAMBDA)
-   ___OPER_(op_case_lambda_next, NULL, 0, 0, NULL, CASE_LAMBDA_NEXT)
+   _SYNTAX_(syn_case_lambda, "case-lambda", 0, 0, NULL, CASE_LAMBDA)
+   ___OPER_(_oper_case_lambda_next, NULL, 0, 0, NULL, CASE_LAMBDA_NEXT)
 _END_LIBRARY_(case_lambda)
 #endif
 
@@ -19067,117 +19067,117 @@ _END_LIBRARY_(case_lambda)
 #if USE_SCHEME_CHAR
 _BEGIN_LIBRARY_(char, "scheme/char")
    /* char */
-   _PROC___(op_char_eq_ci, "char-ci=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIEQP)
-   _PROC___(op_char_lt_ci, "char-ci<?", 2, INF_ARG, TR7ARG_CHAR, CHARCILTP)
-   _PROC___(op_char_gt_ci, "char-ci>?", 2, INF_ARG, TR7ARG_CHAR, CHARCIGTP)
-   _PROC___(op_char_le_ci, "char-ci<=?", 2, INF_ARG, TR7ARG_CHAR, CHARCILEP)
-   _PROC___(op_char_ge_ci, "char-ci>=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIGEP)
-   _PROC___(op_char_is_alpha, "char-alphabetic?", 1, 1, TR7ARG_CHAR, CHARALPHAP)
-   _PROC___(op_char_is_num, "char-numeric?", 1, 1, TR7ARG_CHAR, CHARNUMP)
-   _PROC___(op_char_is_space, "char-whitespace?", 1, 1, TR7ARG_CHAR, CHARWHITEP)
-   _PROC___(op_char_is_upper, "char-upper-case?", 1, 1, TR7ARG_CHAR, CHARUPPERP)
-   _PROC___(op_char_is_lower, "char-lower-case?", 1, 1, TR7ARG_CHAR, CHARLOWERP)
-   _PROC___(op_char_digit_value, "digit-value", 1, 1, TR7ARG_CHAR, DIGVAL)
-   _PROC___(op_char_upcase, "char-upcase", 1, 1, TR7ARG_CHAR, CHARUP)
-   _PROC___(op_char_downcase, "char-downcase", 1, 1, TR7ARG_CHAR, CHARDOWN)
-   _PROC___(op_char_downcase, "char-foldcase", 1, 1, TR7ARG_CHAR, CHARFOLD)
+   _PROC___(proc_char_eq_ci, "char-ci=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIEQP)
+   _PROC___(proc_char_lt_ci, "char-ci<?", 2, INF_ARG, TR7ARG_CHAR, CHARCILTP)
+   _PROC___(proc_char_gt_ci, "char-ci>?", 2, INF_ARG, TR7ARG_CHAR, CHARCIGTP)
+   _PROC___(proc_char_le_ci, "char-ci<=?", 2, INF_ARG, TR7ARG_CHAR, CHARCILEP)
+   _PROC___(proc_char_ge_ci, "char-ci>=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIGEP)
+   _PROC___(proc_char_is_alpha, "char-alphabetic?", 1, 1, TR7ARG_CHAR, CHARALPHAP)
+   _PROC___(proc_char_is_num, "char-numeric?", 1, 1, TR7ARG_CHAR, CHARNUMP)
+   _PROC___(proc_char_is_space, "char-whitespace?", 1, 1, TR7ARG_CHAR, CHARWHITEP)
+   _PROC___(proc_char_is_upper, "char-upper-case?", 1, 1, TR7ARG_CHAR, CHARUPPERP)
+   _PROC___(proc_char_is_lower, "char-lower-case?", 1, 1, TR7ARG_CHAR, CHARLOWERP)
+   _PROC___(proc_char_digit_value, "digit-value", 1, 1, TR7ARG_CHAR, DIGVAL)
+   _PROC___(proc_char_upcase, "char-upcase", 1, 1, TR7ARG_CHAR, CHARUP)
+   _PROC___(proc_char_downcase, "char-downcase", 1, 1, TR7ARG_CHAR, CHARDOWN)
+   _PROC___(proc_char_downcase, "char-foldcase", 1, 1, TR7ARG_CHAR, CHARFOLD)
    /* string */
-   _PROC___(op_string_eq_ci, "string-ci=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_EQP)
-   _PROC___(op_string_lt_ci, "string-ci<?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LTP)
-   _PROC___(op_string_gt_ci, "string-ci>?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_GTP)
-   _PROC___(op_string_le_ci, "string-ci<=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LEP)
-   _PROC___(op_string_ge_ci, "string-ci>=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_GEP)
-   _PROC___(op_string_upcase, "string-upcase", 1, 1, TR7ARG_STRING, STRUP)
-   _PROC___(op_string_downcase, "string-downcase", 1, 1, TR7ARG_STRING, STRDOWN)
-   _PROC___(op_string_downcase, "string-foldcase", 1, 1, TR7ARG_STRING, STRFOLD)
+   _PROC___(proc_string_eq_ci, "string-ci=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_EQP)
+   _PROC___(proc_string_lt_ci, "string-ci<?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LTP)
+   _PROC___(proc_string_gt_ci, "string-ci>?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_GTP)
+   _PROC___(proc_string_le_ci, "string-ci<=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LEP)
+   _PROC___(proc_string_ge_ci, "string-ci>=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_GEP)
+   _PROC___(proc_string_upcase, "string-upcase", 1, 1, TR7ARG_STRING, STRUP)
+   _PROC___(proc_string_downcase, "string-downcase", 1, 1, TR7ARG_STRING, STRDOWN)
+   _PROC___(proc_string_downcase, "string-foldcase", 1, 1, TR7ARG_STRING, STRFOLD)
 _END_LIBRARY_(char)
 #endif
 
 /*================= (scheme complex) ====================*/
 #if USE_SCHEME_COMPLEX
 _BEGIN_LIBRARY_(complex, "scheme/complex")
-/*   _PROC___(op_make_rectangular, "make-rectangular", 2, 2, TR7ARG_NUMBER, CPLX_MKREC) */
-/*   _PROC___(op_make_polar, "make-polar", 2, 2, TR7ARG_NUMBER, CPLX_MKPOL) */
-/*   _PROC___(op_real_part, "real-part", 1, 1, TR7ARG_NUMBER, CPLX_REAL) */
-/*   _PROC___(op_imag_part, "imag-part", 1, 1, TR7ARG_NUMBER, CPLX_IMAG) */
-/*   _PROC___(op_magnitude, "magnitude", 1, 1, TR7ARG_NUMBER, CPLX_MAGN) */
-/*   _PROC___(op_angle, "angle", 1, 1, TR7ARG_NUMBER, CPLX_ANGLE) */
+/*   _PROC___(_oper_make_rectangular, "make-rectangular", 2, 2, TR7ARG_NUMBER, CPLX_MKREC) */
+/*   _PROC___(_oper_make_polar, "make-polar", 2, 2, TR7ARG_NUMBER, CPLX_MKPOL) */
+/*   _PROC___(_oper_real_part, "real-part", 1, 1, TR7ARG_NUMBER, CPLX_REAL) */
+/*   _PROC___(_oper_imag_part, "imag-part", 1, 1, TR7ARG_NUMBER, CPLX_IMAG) */
+/*   _PROC___(_oper_magnitude, "magnitude", 1, 1, TR7ARG_NUMBER, CPLX_MAGN) */
+/*   _PROC___(_oper_angle, "angle", 1, 1, TR7ARG_NUMBER, CPLX_ANGLE) */
 _END_LIBRARY_(complex)
 #endif
 
 /*================= (scheme cxr) ====================*/
 #if USE_SCHEME_CXR
 _BEGIN_LIBRARY_(cxr, "scheme/cxr")
-   _PROC___(op_caaar, "caaar", 1, 1, TR7ARG_PAIR, CAAAR)
-   _PROC___(op_caadr, "caadr", 1, 1, TR7ARG_PAIR, CAADR)
-   _PROC___(op_cadar, "cadar", 1, 1, TR7ARG_PAIR, CADAR)
-   _PROC___(op_caddr, "caddr", 1, 1, TR7ARG_PAIR, CADDR)
-   _PROC___(op_cdaar, "cdaar", 1, 1, TR7ARG_PAIR, CDAAR)
-   _PROC___(op_cdadr, "cdadr", 1, 1, TR7ARG_PAIR, CDADR)
-   _PROC___(op_cddar, "cddar", 1, 1, TR7ARG_PAIR, CDDAR)
-   _PROC___(op_cdddr, "cdddr", 1, 1, TR7ARG_PAIR, CDDDR)
-   _PROC___(op_caaaar, "caaaar", 1, 1, TR7ARG_PAIR, CAAAAR)
-   _PROC___(op_caaadr, "caaadr", 1, 1, TR7ARG_PAIR, CAAADR)
-   _PROC___(op_caadar, "caadar", 1, 1, TR7ARG_PAIR, CAADAR)
-   _PROC___(op_caaddr, "caaddr", 1, 1, TR7ARG_PAIR, CAADDR)
-   _PROC___(op_cadaar, "cadaar", 1, 1, TR7ARG_PAIR, CADAAR)
-   _PROC___(op_cadadr, "cadadr", 1, 1, TR7ARG_PAIR, CADADR)
-   _PROC___(op_caddar, "caddar", 1, 1, TR7ARG_PAIR, CADDAR)
-   _PROC___(op_cadddr, "cadddr", 1, 1, TR7ARG_PAIR, CADDDR)
-   _PROC___(op_cdaaar, "cdaaar", 1, 1, TR7ARG_PAIR, CDAAAR)
-   _PROC___(op_cdaadr, "cdaadr", 1, 1, TR7ARG_PAIR, CDAADR)
-   _PROC___(op_cdadar, "cdadar", 1, 1, TR7ARG_PAIR, CDADAR)
-   _PROC___(op_cdaddr, "cdaddr", 1, 1, TR7ARG_PAIR, CDADDR)
-   _PROC___(op_cddaar, "cddaar", 1, 1, TR7ARG_PAIR, CDDAAR)
-   _PROC___(op_cddadr, "cddadr", 1, 1, TR7ARG_PAIR, CDDADR)
-   _PROC___(op_cdddar, "cdddar", 1, 1, TR7ARG_PAIR, CDDDAR)
-   _PROC___(op_cddddr, "cddddr", 1, 1, TR7ARG_PAIR, CDDDDR)
+   _PROC___(proc_caaar, "caaar", 1, 1, TR7ARG_PAIR, CAAAR)
+   _PROC___(proc_caadr, "caadr", 1, 1, TR7ARG_PAIR, CAADR)
+   _PROC___(proc_cadar, "cadar", 1, 1, TR7ARG_PAIR, CADAR)
+   _PROC___(proc_caddr, "caddr", 1, 1, TR7ARG_PAIR, CADDR)
+   _PROC___(proc_cdaar, "cdaar", 1, 1, TR7ARG_PAIR, CDAAR)
+   _PROC___(proc_cdadr, "cdadr", 1, 1, TR7ARG_PAIR, CDADR)
+   _PROC___(proc_cddar, "cddar", 1, 1, TR7ARG_PAIR, CDDAR)
+   _PROC___(proc_cdddr, "cdddr", 1, 1, TR7ARG_PAIR, CDDDR)
+   _PROC___(proc_caaaar, "caaaar", 1, 1, TR7ARG_PAIR, CAAAAR)
+   _PROC___(proc_caaadr, "caaadr", 1, 1, TR7ARG_PAIR, CAAADR)
+   _PROC___(proc_caadar, "caadar", 1, 1, TR7ARG_PAIR, CAADAR)
+   _PROC___(proc_caaddr, "caaddr", 1, 1, TR7ARG_PAIR, CAADDR)
+   _PROC___(proc_cadaar, "cadaar", 1, 1, TR7ARG_PAIR, CADAAR)
+   _PROC___(proc_cadadr, "cadadr", 1, 1, TR7ARG_PAIR, CADADR)
+   _PROC___(proc_caddar, "caddar", 1, 1, TR7ARG_PAIR, CADDAR)
+   _PROC___(proc_cadddr, "cadddr", 1, 1, TR7ARG_PAIR, CADDDR)
+   _PROC___(proc_cdaaar, "cdaaar", 1, 1, TR7ARG_PAIR, CDAAAR)
+   _PROC___(proc_cdaadr, "cdaadr", 1, 1, TR7ARG_PAIR, CDAADR)
+   _PROC___(proc_cdadar, "cdadar", 1, 1, TR7ARG_PAIR, CDADAR)
+   _PROC___(proc_cdaddr, "cdaddr", 1, 1, TR7ARG_PAIR, CDADDR)
+   _PROC___(proc_cddaar, "cddaar", 1, 1, TR7ARG_PAIR, CDDAAR)
+   _PROC___(proc_cddadr, "cddadr", 1, 1, TR7ARG_PAIR, CDDADR)
+   _PROC___(proc_cdddar, "cdddar", 1, 1, TR7ARG_PAIR, CDDDAR)
+   _PROC___(proc_cddddr, "cddddr", 1, 1, TR7ARG_PAIR, CDDDDR)
 _END_LIBRARY_(cxr)
 #endif
 
 /*================= (scheme eval) ====================*/
 #if USE_SCHEME_EVAL
 _BEGIN_LIBRARY_(eval, "scheme/eval")
-   _PROC___(op_environment, "environment", 0, INF_ARG, NULL, ENV)
-   _PROC___(op_eval, "eval", 1, 2, TR7ARG_ANY TR7ARG_ENVIRONMENT, EVAL)
+   _PROC___(proc_environment, "environment", 0, INF_ARG, NULL, ENV)
+   _PROC___(proc_eval, "eval", 1, 2, TR7ARG_ANY TR7ARG_ENVIRONMENT, EVAL)
 _END_LIBRARY_(eval)
 #endif
 
 /*================= (scheme file) ====================*/
 #if USE_SCHEME_FILE
 _BEGIN_LIBRARY_(file, "scheme/file")
-   _PROC___(op_call_with_input_file, "call-with-input-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWINFILE)
-   _PROC___(op_call_with_output_file, "call-with-output-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWOUTFILE)
-   _PROC___(op_delete_file, "delete-file", 1, 1, TR7ARG_STRING, DELETE_FILE)
-   _PROC___(op_file_exists, "file-exists?", 1, 1, TR7ARG_STRING, FILE_EXISTS_P)
+   _PROC___(proc_call_with_input_file, "call-with-input-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWINFILE)
+   _PROC___(proc_call_with_output_file, "call-with-output-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWOUTFILE)
+   _PROC___(proc_delete_file, "delete-file", 1, 1, TR7ARG_STRING, DELETE_FILE)
+   _PROC___(proc_file_exists, "file-exists?", 1, 1, TR7ARG_STRING, FILE_EXISTS_P)
 
-   _PROC___(op_open_binary_input_file, "open-binary-input-file", 1, 1, TR7ARG_STRING, OPEN_BININFILE)
-   _PROC___(op_open_binary_output_file, "open-binary-output-file", 1, 1, TR7ARG_STRING, OPEN_BINOUTFILE)
-   _PROC___(op_open_input_file, "open-input-file", 1, 1, TR7ARG_STRING, OPEN_INFILE)
-   _PROC___(op_open_output_file, "open-output-file", 1, 1, TR7ARG_STRING, OPEN_OUTFILE)
+   _PROC___(proc_open_binary_input_file, "open-binary-input-file", 1, 1, TR7ARG_STRING, OPEN_BININFILE)
+   _PROC___(proc_open_binary_output_file, "open-binary-output-file", 1, 1, TR7ARG_STRING, OPEN_BINOUTFILE)
+   _PROC___(proc_open_input_file, "open-input-file", 1, 1, TR7ARG_STRING, OPEN_INFILE)
+   _PROC___(proc_open_output_file, "open-output-file", 1, 1, TR7ARG_STRING, OPEN_OUTFILE)
 
-   _PROC___(op_with_input_file, "with-input-from-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHINFILE)
-   _PROC___(op_with_output_file, "with-output-to-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHOUTFILE)
+   _PROC___(proc_with_input_file, "with-input-from-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHINFILE)
+   _PROC___(proc_with_output_file, "with-output-to-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHOUTFILE)
 _END_LIBRARY_(file)
 #endif
 
 /*================= (scheme inexact) ====================*/
 #if USE_SCHEME_INEXACT
 _BEGIN_LIBRARY_(inexact, "scheme/inexact")
-   _PROC___(op_is_finite, "finite?", 1, 1, TR7ARG_NUMBER, FINITEP)
-   _PROC___(op_is_infinite, "infinite?", 1, 1, TR7ARG_NUMBER, INFINITEP)
-   _PROC___(op_is_nan, "nan?", 1, 1, TR7ARG_NUMBER, NANP)
+   _PROC___(proc_is_finite, "finite?", 1, 1, TR7ARG_NUMBER, FINITEP)
+   _PROC___(proc_is_infinite, "infinite?", 1, 1, TR7ARG_NUMBER, INFINITEP)
+   _PROC___(proc_is_nan, "nan?", 1, 1, TR7ARG_NUMBER, NANP)
 
 #if USE_MATH
-   _PROC___(op_exp, "exp", 1, 1, TR7ARG_NUMBER, EXP)
-   _PROC___(op_log, "log", 1, 1, TR7ARG_NUMBER, LOG) /* 1, 2!! */
-   _PROC___(op_sin, "sin", 1, 1, TR7ARG_NUMBER, SIN)
-   _PROC___(op_cos, "cos", 1, 1, TR7ARG_NUMBER, COS)
-   _PROC___(op_tan, "tan", 1, 1, TR7ARG_NUMBER, TAN)
-   _PROC___(op_asin, "asin", 1, 1, TR7ARG_NUMBER, ASIN)
-   _PROC___(op_acos, "acos", 1, 1, TR7ARG_NUMBER, ACOS)
-   _PROC___(op_atan, "atan", 1, 2, TR7ARG_NUMBER, ATAN)
-   _PROC___(op_sqrt, "sqrt", 1, 1, TR7ARG_NUMBER, SQRT)
+   _PROC___(proc_exp, "exp", 1, 1, TR7ARG_NUMBER, EXP)
+   _PROC___(proc_log, "log", 1, 1, TR7ARG_NUMBER, LOG) /* 1, 2!! */
+   _PROC___(proc_sin, "sin", 1, 1, TR7ARG_NUMBER, SIN)
+   _PROC___(proc_cos, "cos", 1, 1, TR7ARG_NUMBER, COS)
+   _PROC___(proc_tan, "tan", 1, 1, TR7ARG_NUMBER, TAN)
+   _PROC___(proc_asin, "asin", 1, 1, TR7ARG_NUMBER, ASIN)
+   _PROC___(proc_acos, "acos", 1, 1, TR7ARG_NUMBER, ACOS)
+   _PROC___(proc_atan, "atan", 1, 2, TR7ARG_NUMBER, ATAN)
+   _PROC___(proc_sqrt, "sqrt", 1, 1, TR7ARG_NUMBER, SQRT)
 #endif
 _END_LIBRARY_(inexact)
 #endif
@@ -19185,127 +19185,127 @@ _END_LIBRARY_(inexact)
 /*================= (scheme lazy) ====================*/
 #if USE_SCHEME_LAZY
 _BEGIN_LIBRARY_(lazy, "scheme/lazy")
-   _SYNTAX_(op_delay, "delay", 0, 0, NULL, DELAY)
-   _PROC___(op_is_promise, "promise?", 1, 1, TR7ARG_ANY, PROMISEP)
-   _PROC___(op_force, "force", 1, 1, TR7ARG_ANY, FORCE)
-   _SYNTAX_(op_delay_force, "delay-force", 1, 1, TR7ARG_ANY, DELAYFORCE)
-   ___OPER_(op_save_forced, NULL, 0, 0, NULL, SAVE_FORCED)
-   ___OPER_(op_force_delayed, NULL, 0, 0, NULL, FORCE_DELAYED)
-   _PROC___(op_make_promise, "make-promise", 1, 1, TR7ARG_ANY, MKPROMISE)
+   _SYNTAX_(syn_delay, "delay", 0, 0, NULL, DELAY)
+   _PROC___(proc_is_promise, "promise?", 1, 1, TR7ARG_ANY, PROMISEP)
+   _PROC___(proc_force, "force", 1, 1, TR7ARG_ANY, FORCE)
+   _SYNTAX_(syn_delay_force, "delay-force", 1, 1, TR7ARG_ANY, DELAYFORCE)
+   ___OPER_(_oper_save_forced, NULL, 0, 0, NULL, SAVE_FORCED)
+   ___OPER_(_oper_force_delayed, NULL, 0, 0, NULL, FORCE_DELAYED)
+   _PROC___(proc_make_promise, "make-promise", 1, 1, TR7ARG_ANY, MKPROMISE)
 _END_LIBRARY_(lazy)
 #endif
 
 /*================= (scheme load) ====================*/
 #if USE_SCHEME_LOAD
 _BEGIN_LIBRARY_(load, "scheme/load")
-   _PROC___(op_load, "load", 1, 2, TR7ARG_STRING TR7ARG_ENVIRONMENT, LOAD)
+   _PROC___(proc_load, "load", 1, 2, TR7ARG_STRING TR7ARG_ENVIRONMENT, LOAD)
 _END_LIBRARY_(load)
 #endif
 
 /*================= (scheme process-context) ====================*/
 #if USE_SCHEME_PROCESS_CONTEXT
 _BEGIN_LIBRARY_(process_context, "scheme/process-context")
-   _PROC___(op_command_line, "command-line", 0, 0, NULL, CMDLINE)
-   _PROC___(op_exit, "exit", 0, 1, NULL, EXIT)
-   _PROC___(op_emergency_exit, "emergency-exit", 0, 1, NULL, EMERGEXIT)
-   _PROC___(op_get_env_var, "get-environment-variable", 1, 1, TR7ARG_STRING, GETENVVAR)
-   _PROC___(op_get_env_vars, "get-environment-variables", 0, 0, NULL, GETENVVARS)
+   _PROC___(proc_command_line, "command-line", 0, 0, NULL, CMDLINE)
+   _PROC___(proc_exit, "exit", 0, 1, NULL, EXIT)
+   _PROC___(proc_emergency_exit, "emergency-exit", 0, 1, NULL, EMERGEXIT)
+   _PROC___(proc_get_env_var, "get-environment-variable", 1, 1, TR7ARG_STRING, GETENVVAR)
+   _PROC___(proc_get_env_vars, "get-environment-variables", 0, 0, NULL, GETENVVARS)
 _END_LIBRARY_(process_context)
 #endif
 
 /*================= (scheme read) ====================*/
 #if USE_SCHEME_READ
 _BEGIN_LIBRARY_(read, "scheme/read")
-   _PROC___(op_read, "read", 0, 1, TR7ARG_INPORT, READ)
+   _PROC___(proc_read, "read", 0, 1, TR7ARG_INPORT, READ)
 _END_LIBRARY_(read)
 #endif
 
 /*================= (scheme repl) ====================*/
 #if USE_SCHEME_REPL
 _BEGIN_LIBRARY_(repl, "scheme/repl")
-   _PROC___(op_interaction_environment, "interaction-environment", 0, 0, NULL, INT_ENV)
+   _PROC___(proc_interaction_environment, "interaction-environment", 0, 0, NULL, INT_ENV)
 _END_LIBRARY_(repl)
 #endif
 
 /*================= (scheme time) ====================*/
 #if USE_SCHEME_TIME
 _BEGIN_LIBRARY_(time, "scheme/time")
-   _PROC___(op_current_second, "current-second", 0, 0, NULL, CURRENT_SECOND)
-   _PROC___(op_current_jiffy, "current-jiffy", 0, 0, NULL, CURRENT_JIFFY)
-   _PROC___(op_jiffies_per_second, "jiffies-per-second", 0, 0, NULL, JIFFIES_PER_SECOND)
+   _PROC___(proc_current_second, "current-second", 0, 0, NULL, CURRENT_SECOND)
+   _PROC___(proc_current_jiffy, "current-jiffy", 0, 0, NULL, CURRENT_JIFFY)
+   _PROC___(proc_jiffies_per_second, "jiffies-per-second", 0, 0, NULL, JIFFIES_PER_SECOND)
 _END_LIBRARY_(time)
 #endif
 
 /*================= (scheme write) ====================*/
 #if USE_SCHEME_WRITE
 _BEGIN_LIBRARY_(write, "scheme/write")
-   _PROC___(op_write, "write", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE)
-   _PROC___(op_write_shared, "write-shared", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SHARED)
-   _PROC___(op_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SIMPLE)
-   _PROC___(op_display, "display", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, DISPLAY)
+   _PROC___(proc_write, "write", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE)
+   _PROC___(proc_write_shared, "write-shared", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SHARED)
+   _PROC___(proc_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SIMPLE)
+   _PROC___(proc_display, "display", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, DISPLAY)
 _END_LIBRARY_(write)
 #endif
 
 /*================= (srfi 136) ====================*/
 #if USE_SRFI_136
 _BEGIN_LIBRARY_(srfi_136, "srfi/136")
-   _PROC___(op_is_record, "record?", 1, 1, TR7ARG_ANY, RECORDP)
-   _PROC___(op_is_record_desc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECDESCP)
-   _PROC___(op_record_desc, "record-type-descriptor", 1, 1, TR7ARG_RECORD, RECDESC)
-   _PROC___(op_record_desc_pred, "record-type-predicate", 1, 1, TR7ARG_RECORD_DESC, RECDESCPRED)
-   _PROC___(op_record_desc_name, "record-type-name", 1, 1, TR7ARG_RECORD_DESC, RECDESCNAME)
-   _PROC___(op_record_desc_parent, "record-type-parent", 1, 1, TR7ARG_RECORD_DESC, RECDESCPARENT)
-   _PROC___(op_record_desc_fields, "record-type-fields", 1, 1, TR7ARG_RECORD_DESC, RECDESCFIELDS)
-   _PROC___(op_make_record_desc, "make-record-type-descriptor", 2, 3, TR7ARG_SYMBOL TR7ARG_LIST TR7ARG_ANY, MKRECDESC)
-   _PROC___(op_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MKRECORD)
+   _PROC___(proc_is_record, "record?", 1, 1, TR7ARG_ANY, RECORDP)
+   _PROC___(proc_is_record_desc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECDESCP)
+   _PROC___(proc_record_desc, "record-type-descriptor", 1, 1, TR7ARG_RECORD, RECDESC)
+   _PROC___(proc_record_desc_pred, "record-type-predicate", 1, 1, TR7ARG_RECORD_DESC, RECDESCPRED)
+   _PROC___(proc_record_desc_name, "record-type-name", 1, 1, TR7ARG_RECORD_DESC, RECDESCNAME)
+   _PROC___(proc_record_desc_parent, "record-type-parent", 1, 1, TR7ARG_RECORD_DESC, RECDESCPARENT)
+   _PROC___(proc_record_desc_fields, "record-type-fields", 1, 1, TR7ARG_RECORD_DESC, RECDESCFIELDS)
+   _PROC___(proc_make_record_desc, "make-record-type-descriptor", 2, 3, TR7ARG_SYMBOL TR7ARG_LIST TR7ARG_ANY, MKRECDESC)
+   _PROC___(proc_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MKRECORD)
 _END_LIBRARY_(srfi_136)
 #endif
 
 /*================= not standard ====================*/
 _BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
-   _PROC___(op_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
-   _PROC___(op_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
-   _PROC___(op_oblist, "oblist", 0, 0, NULL, OBLIST)
-   _PROC___(op_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
-   _PROC___(op_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
+   _PROC___(proc_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
+   _PROC___(proc_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
+   _PROC___(proc_oblist, "oblist", 0, 0, NULL, OBLIST)
+   _PROC___(proc_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
+   _PROC___(proc_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
 #if USE_SCHEME_R5RS
-/*   _PROC___(op_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
-/*   _PROC___(op_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
+/*   _PROC___(_oper_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
+/*   _PROC___(_oper_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
 #endif
 _END_LIBRARY_(tr7_environment)
 
 #if USE_DL
 _BEGIN_LIBRARY_(tr7_extension, "tr7/extension")
-   _PROC___(op_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
+   _PROC___(proc_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
 _END_LIBRARY_(tr7_extension)
 #endif
 
 _BEGIN_LIBRARY_(tr7_sharp, "tr7/sharp")
-   ___OPER_(op_sharp, NULL, 0, 0, NULL, SHARP)
-   ___OPER_(op_read_internal, NULL, 0, 0, NULL, READ_INTERNAL)
+   ___OPER_(_oper_sharp, NULL, 0, 0, NULL, SHARP)
+   ___OPER_(_oper_read_internal, NULL, 0, 0, NULL, READ_INTERNAL)
 _END_LIBRARY_(tr7_sharp)
 
 _BEGIN_LIBRARY_(tr7_gc, "tr7/gc")
-   _PROC___(op_gc, "tr7-gc", 0, 1, NULL, GC)
-   _PROC___(op_gc_verbose, "tr7-gc-verbose", 0, 1, NULL, GCVERB)
-   _PROC___(op_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
+   _PROC___(proc_gc, "tr7-gc", 0, 1, NULL, GC)
+   _PROC___(proc_gc_verbose, "tr7-gc-verbose", 0, 1, NULL, GCVERB)
+   _PROC___(proc_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
 _END_LIBRARY_(tr7_gc)
 
 _BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
-   _PROC___(op_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
-   _PROC___(op_show_prompt, "tr7-show-prompt", 0, 1, NULL, SHOW_PROMPT)
-   _PROC___(op_show_eval, "tr7-show-eval", 0, 1, NULL, SHOW_EVAL)
-   _PROC___(op_show_result, "tr7-show-result", 0, 1, NULL, SHOW_RESULT)
+   _PROC___(proc_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
+   _PROC___(proc_show_prompt, "tr7-show-prompt", 0, 1, NULL, SHOW_PROMPT)
+   _PROC___(proc_show_eval, "tr7-show-eval", 0, 1, NULL, SHOW_EVAL)
+   _PROC___(proc_show_result, "tr7-show-result", 0, 1, NULL, SHOW_RESULT)
 _END_LIBRARY_(tr7_trace)
 
 _BEGIN_LIBRARY_(tr7_repl, "tr7/repl")
-   ___OPER_(op_repl_read, NULL, 0, 0, NULL, REPL_READ)
+   ___OPER_(_oper_repl_read, NULL, 0, 0, NULL, REPL_READ)
 #if REPLCPL
-   ___OPER_(op_repl_compile, NULL, 0, 0, NULL, REPL_COMPILE)
+   ___OPER_(_oper_repl_compile, NULL, 0, 0, NULL, REPL_COMPILE)
 #endif
-   ___OPER_(op_repl_eval, NULL, 0, 0, NULL, REPL_EVAL)
-   ___OPER_(op_repl_print, NULL, 0, 0, NULL, REPL_PRINT)
-   ___OPER_(op_repl_guard, NULL, 0, 0, NULL, REPL_GUARD)
+   ___OPER_(_oper_repl_eval, NULL, 0, 0, NULL, REPL_EVAL)
+   ___OPER_(_oper_repl_print, NULL, 0, 0, NULL, REPL_PRINT)
+   ___OPER_(_oper_repl_guard, NULL, 0, 0, NULL, REPL_GUARD)
 _END_LIBRARY_(tr7_repl)
 
 /*================= tuning ====================*/
