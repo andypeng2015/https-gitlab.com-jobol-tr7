@@ -13182,7 +13182,7 @@ static int import_get_or_check(tr7_engine_t tsc, tr7_t libname, operid_t op)
    char basename[BASENAME_SIZE + 1];
    const libdef_t *slib;
    tr7_pair_t pair;
-   int sts;
+   int sts, len;
 
    /* validate the name */
    if (!is_valid_libname(libname))
@@ -13194,12 +13194,12 @@ static int import_get_or_check(tr7_engine_t tsc, tr7_t libname, operid_t op)
       return s_return_single(tsc, pair->cdr);
 
    /* convert libname to basename */
-   sts = get_libname(libname, basename, (int)sizeof basename);
-   if (sts > BASENAME_SIZE)
+   len = get_libname(libname, basename, (int)sizeof basename);
+   if (len > BASENAME_SIZE)
       return Error_1(tsc, "invalid import name", libname); /* invalid libname */
 
    /* search a standard library */
-   basename[sts] = 0;
+   basename[len] = 0;
    slib = search_builtin_lib(basename);
    if (slib) {
       if (op == OPERID(IMPORT_CHECK))
@@ -13216,7 +13216,10 @@ static int import_get_or_check(tr7_engine_t tsc, tr7_t libname, operid_t op)
     || !load_enter_string(tsc, (uint8_t*)deflib_r5rs, (uint8_t*)&deflib_r5rs[sizeof deflib_r5rs - 1], 0))
 #endif
    /* load the file */
-   if (!load_enter_search_import(tsc, basename, sts))
+   sts = load_enter_search_import(tsc, basename, len);
+   if (op == OPERID(IMPORT_CHECK))
+      return s_return_boolean(tsc, sts);
+   if (!sts)
       return Error_1(tsc, "unable to import", libname);
    s_save(tsc, op, libname);
    tsc->envir = mk_environment(tsc, tsc->global_env, 1);
