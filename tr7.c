@@ -16162,6 +16162,9 @@ static int cpl_op_guard(cpl_t upper, tr7_t args)
    rc = compile_cond_or_guard(lcpl, clauses, gvar);
    if (rc < 0)
       return rc;
+   rc = compile_set_var(lcpl, gvar);
+   if (rc < 0)
+      return rc;
    guard = lcpl->cont;
    cpl_vars_restore(upper, &savars);
 
