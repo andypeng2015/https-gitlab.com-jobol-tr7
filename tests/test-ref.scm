@@ -1,7 +1,9 @@
 #! ./tr7 -1
 ;
 ; vim: noai ts=3 sw=3 expandtab
+;(tr7-tracing 1)
 (tr7-show-eval #t)
+;(tr7-show-compile #t)
 (tr7-show-result #t)
 (tr7-show-prompt #t)
 ;;;; section 2.1 and 2.2

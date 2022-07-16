@@ -24,11 +24,6 @@ TR7I = tr7i
 ALL = $(LIBSTA) $(TR7I) tags
 
 research=yes
-ifeq ($(research),yes)
-  MFLAGS += -DRESEARCH=1
-else
-  TSTEXCL += compile
-endif
 ifeq ($(wchar),no)
   MFLAGS += -DNO_WCHAR=1
 endif
@@ -106,8 +101,7 @@ allopts = \
 	WITH_SHARP_HOOK \
 	AUTO_SHARP_TO_SYMBOL \
 	STACKED_GC \
-	NO_WCHAR \
-	RESEARCH
+	NO_WCHAR
 
 chkallopts = $(addsuffix .ck, $(allopts))
 
