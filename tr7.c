@@ -12833,9 +12833,15 @@ static eval_status_t proc_with_output_file(tr7_engine_t tsc)
 /* helper to implement 'include' and 'include-ci' */
 static eval_status_t do_include(tr7_engine_t tsc, unsigned ci_loadflag, operid_t op)
 {
-   tr7_t x = tsc->args;
-   tr7_t y = TR7_CAR(x);
-   const char *base = (const char*)TR7_CONTENT_STRING(y);
+   tr7_t x, y;
+   const char *base;
+   x = tsc->args;
+   if (!TR7_IS_PAIR(x))
+      return Error_0(tsc, "expects arguments");
+   y = TR7_CAR(x);
+   if (!TR7_IS_STRING(y))
+      return Error_1(tsc, "string expected", y);
+   base = (const char*)TR7_CONTENT_STRING(y);
    x = TR7_CDR(x);
    if (!TR7_IS_NIL(x))
       s_save(tsc, op, x);
@@ -14538,8 +14544,8 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    ___OPER_(_oper_if_next, NULL, 0, 0, NULL, IF_NEXT)
    _SYNTAX_(syn_set, "set!", 0, 0, NULL, SET)
    ___OPER_(_oper_set_next, NULL, 0, 0, NULL, SET_NEXT)
-   _PROC___(proc_include, "include", 1, INF_ARG, TR7ARG_STRING, INCLUDE)
-   _PROC___(proc_include_ci, "include-ci", 1, INF_ARG, TR7ARG_STRING, INCLUDE_CI)
+   _SYNTAX_(proc_include, "include", 1, 0, 0, INCLUDE)
+   _SYNTAX_(proc_include_ci, "include-ci", 1, 0, 0, INCLUDE_CI)
 
    /*------- derived (4.2) ----------*/
 
