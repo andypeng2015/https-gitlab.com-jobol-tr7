@@ -12856,13 +12856,13 @@ static eval_status_t do_include(tr7_engine_t tsc, unsigned ci_loadflag, operid_t
 }
 
 /* implement 'include' */
-static eval_status_t proc_include(tr7_engine_t tsc)
+static eval_status_t syn_include(tr7_engine_t tsc)
 {
    return do_include(tsc, 0, OPERID(INCLUDE));
 }
 
 /* implement 'include-ci' */
-static eval_status_t proc_include_ci(tr7_engine_t tsc)
+static eval_status_t syn_include_ci(tr7_engine_t tsc)
 {
    return do_include(tsc, LOADF_FOLDCASE, OPERID(INCLUDE_CI));
 }
@@ -13380,13 +13380,13 @@ static eval_status_t do_define_library_inner(tr7_engine_t tsc, tr7_t libexp, tr7
       else if (TR7EQ(symbol, SYMBOL(INCLUDE))) {
          s_save_deflib(tsc, OPERID(DEFLIB_INNER), libexp, cont);
          tsc->args = argdcl;
-         return proc_include(tsc);
+         return syn_include(tsc);
       }
       /* include-ci */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE_CI))) {
          s_save_deflib(tsc, OPERID(DEFLIB_INNER), libexp, cont);
          tsc->args = argdcl;
-         return proc_include_ci(tsc);
+         return syn_include_ci(tsc);
       }
       /* include-library-declaration */
       else if (TR7EQ(symbol, SYMBOL(INCLUDE_LIB_DECL))) {
@@ -14544,8 +14544,8 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    ___OPER_(_oper_if_next, NULL, 0, 0, NULL, IF_NEXT)
    _SYNTAX_(syn_set, "set!", 0, 0, NULL, SET)
    ___OPER_(_oper_set_next, NULL, 0, 0, NULL, SET_NEXT)
-   _SYNTAX_(proc_include, "include", 1, 0, 0, INCLUDE)
-   _SYNTAX_(proc_include_ci, "include-ci", 1, 0, 0, INCLUDE_CI)
+   _SYNTAX_(syn_include, "include", 1, 0, 0, INCLUDE)
+   _SYNTAX_(syn_include_ci, "include-ci", 1, 0, 0, INCLUDE_CI)
 
    /*------- derived (4.2) ----------*/
 
