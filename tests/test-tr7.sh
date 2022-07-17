@@ -6,8 +6,16 @@ cd $testdir
 export PATH=..:$PATH
 export TR7_LIB_PATH=$(dirname $PWD)
 
+list=
+for x in "$@"; do
+  list="$list test-$x.scm"
+done
+if [ -z "$list" ]; then
+  list=test-*.scm
+fi
+
 success=true
-for t in test-*.scm; do
+for t in $list; do
   u=${t#test-}
   u=${u%.scm}
   if echo $TSTEXCL | grep -q "\\<$u\\>"; then
