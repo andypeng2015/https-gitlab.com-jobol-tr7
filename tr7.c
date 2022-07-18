@@ -13113,7 +13113,7 @@ static int cpl_set_bindings(cpl_t cpl, tr7_t decls, int options, int base)
       /* set the values */
       if (options & CPL_LET_VALUES) {
          count = tr7_list_length(vpart);
-         rc = cpl_set_bindings(cpl, TR7_CDR(decls), star, base + count);
+         rc = cpl_set_bindings(cpl, TR7_CDR(decls), star | CPL_LET_VALUES, base + count);
          if (rc >= 0)
             rc = cpl_bind_values(cpl, base, count);
       }
