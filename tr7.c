@@ -11889,7 +11889,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, tr7_t args)
             dotted = 0;
          else {
             dotted = 1;
-            nrarg = 1 - nrarg;
+            nrarg = -(1 + nrarg);
          }
          z = TR7_CDR(z);
          x = TR7_CAR(z);
