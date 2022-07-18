@@ -12033,6 +12033,8 @@ log_str(tsc, "\n");
          val = TR7_CAR(code);
          loc = environment_location(NULL, tsc->envir, val);
          tsc->value = loc->cdr;
+         if (TR7_IS_VOID(tsc->value))
+            return Error_1(tsc, "unbound variable", val);
          code = TR7_CDR(code);
       }
       else if (TR7EQ(item, BOP(SETG))) {
