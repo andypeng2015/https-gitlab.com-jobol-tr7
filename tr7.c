@@ -141,7 +141,6 @@
 *  WITH_DOT_CALL              : 1 : Allows calls with dot expression
 *  AUTO_SHARP_TO_SYMBOL       : 1 : Translate unknown sharp expression to symbol
 *  NO_WCHAR                   : 0 : Dont use wchar.h
-*  DEFINE_AS_NAME             : 1 : The result of 'define' is the name, not the value
 */
 #ifndef DUMP_LAMBDAS
 #define DUMP_LAMBDAS 0
@@ -178,9 +177,6 @@
 #endif
 #ifndef NO_WCHAR
 #define NO_WCHAR 0
-#endif
-#ifndef DEFINE_AS_NAME
-#define DEFINE_AS_NAME 1
 #endif
 
 #if USE_NO_FEATURES
@@ -12050,6 +12046,7 @@ log_str(tsc, "\n");
          }
          loc->cdr = val;
          code = TR7_CDR(code);
+         tsc->value = tsc->values = TR7_VOID;
       }
       else if (TR7EQ(item, BOP(GETL))) {
          locals = tsc->stof_locals;
@@ -13256,11 +13253,6 @@ static int compile_define(cpl_t cpl, tr7_t args)
    expr = TR7_CDR(args);
    if (TR7_IS_SYMBOL(head)) {
       /* declare a variable */
-#if DEFINE_AS_NAME
-      rc = cpl_emit1(cpl, head);
-      if (rc < 0)
-         return rc;
-#endif
       rc = compile_set_var(cpl, head);
       if (rc >= 0)
          rc = compile_expression(cpl, TR7_CAR(expr));
