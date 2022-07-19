@@ -13381,10 +13381,10 @@ static int syn_do(cpl_t upper, tr7_t args)
 {
    int rc;
    tr7_t it, itspecs, ltr, commands, test, resu, locif, loctest, def, name, init, step;
-   cpl_vars_t savars;
+   cpl_vars_t savarup, savardo;
    cpl_t lcpl;
 
-   lcpl = cpl_vars_save(upper, &savars);
+   lcpl = cpl_vars_save(upper, &savarup);
 
    if (!TR7_IS_PAIR(args))
       return -1;
@@ -13413,6 +13413,7 @@ static int syn_do(cpl_t upper, tr7_t args)
    }
    if (!TR7_IS_NIL(it))
       return -1;
+   cpl_vars_save(lcpl, &savardo);
 
    /* emits the result */
    rc = compile_optional_sequence(lcpl, resu);
@@ -13464,15 +13465,18 @@ static int syn_do(cpl_t upper, tr7_t args)
       name = TR7_CAR(def);
       def = TR7_CDR(def);
       init = TR7_CAR(def);
+      cpl_vars_restore(lcpl, &savardo);
       rc = compile_set_var(lcpl, name);
-      if (rc >= 0)
-         rc = compile_expression(lcpl, init);
+      if (rc >= 0) {
+         cpl_vars_restore(upper, &savarup);
+         rc = compile_expression(upper, init);
+      }
       if (rc < 0)
          return rc;
    }
 
    /* restore vars */
-   cpl_vars_restore(upper, &savars);
+   cpl_vars_restore(upper, &savarup);
    return 0;
 }
 
