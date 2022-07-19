@@ -7682,17 +7682,15 @@ static eval_status_t proc_is_promise(tr7_engine_t tsc)
    return s_return_boolean(tsc, TR7_IS_PROMISE(TR7_CAR(tsc->args)));
 }
 
-static eval_status_t s_begin(tr7_engine_t tsc, tr7_t promise)
-{
-   return Error_not_yet_implemented(tsc);
-}
 static eval_status_t do_force(tr7_engine_t tsc, tr7_t promise)
 {
    operid_t op = promise_is_delay_force(promise)
                                ? OPERID(FORCE_DELAYED) : OPERID(SAVE_FORCED);
    s_save(tsc, op, promise);
    new_environment(tsc, promise_env(promise));
-   return s_begin(tsc, promise_code(promise));
+   tsc->stof_locals = TR7_CAR(promise_env(promise));
+   tsc->envir = TR7_CDR(promise_env(promise));
+   return s_run(tsc, promise_code(promise));
 }
 
 
@@ -12108,7 +12106,8 @@ log_str(tsc, "\n");
             code = TR7_CDDR(code);
       }
       else if (TR7EQ(item, BOP(LAMBDA))) {
-         tsc->value = mk_closure(tsc, TR7_CAR(code), TR7_CONS2(tsc, tsc->stof_locals, tsc->envir), TR7_HEAD_KIND_LAMBDA);
+         val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
+         tsc->value = mk_closure(tsc, TR7_CAR(code), val, TR7_HEAD_KIND_LAMBDA);
          code = TR7_CDR(code);
       }
       else if (TR7EQ(item, BOP(CASE_LAMBDA))) {
@@ -12118,8 +12117,14 @@ log_str(tsc, "\n");
          code = TR7_CDR(code);
       }
       else if (TR7EQ(item, BOP(DELAY))) {
+         val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
+         tsc->value = mk_promise(tsc, 0, TR7_CAR(code), val);
+         code = TR7_CDR(code);
       }
       else if (TR7EQ(item, BOP(DELAYFORCE))) {
+         val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
+         tsc->value = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, TR7_CAR(code), val);
+         code = TR7_CDR(code);
       }
       else if (TR7EQ(item, BOP(GUARD))) {
          guard_push_guard(tsc, TR7_CAR(code));
