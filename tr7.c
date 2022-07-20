@@ -6647,19 +6647,24 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
 
       case TR7_HEAD_KIND_LAMBDA:
+         str = "#<LAMBDA>";
 #if DUMP_LAMBDAS
-         port_write_utf8(tsc, pt, "#<LAMBDA ");
+         port_write_utf8(tsc, pt, str);
          print_item(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr, anchors);
          port_write_utf8(tsc, pt, ">");
          return;
-#else
-         str = "#<LAMBDA>";
-         break;
 #endif
+         break;
 
 #if USE_SCHEME_CASE_LAMBDA
       case TR7_HEAD_KIND_CASE_LAMBDA:
          str = "#<CASE-LAMBDA>";
+#if DUMP_LAMBDAS
+         port_write_utf8(tsc, pt, str);
+         print_item(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr, anchors);
+         port_write_utf8(tsc, pt, ">");
+         return;
+#endif
          break;
 #endif
 
