@@ -1035,7 +1035,9 @@ mark_cell:
 
    case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_LAMBDA:
+#if USE_SCHEME_CASE_LAMBDA
    case TR7_HEAD_KIND_CASE_LAMBDA:
+#endif
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
    case TR7_HEAD_KIND_PARAMSAVE:
@@ -1193,7 +1195,9 @@ mark_cell:
 
    case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_LAMBDA:
+#if USE_SCHEME_CASE_LAMBDA
    case TR7_HEAD_KIND_CASE_LAMBDA:
+#endif
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
    case TR7_HEAD_KIND_PARAMSAVE:
@@ -6584,9 +6588,11 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
 #endif
 
+#if USE_SCHEME_CASE_LAMBDA
       case TR7_HEAD_KIND_CASE_LAMBDA:
          str = "#<CASE-LAMBDA>";
          break;
+#endif
 
       case TR7_HEAD_KIND_PROMISE:
          str = "#<PROMISE>";
@@ -7430,12 +7436,6 @@ static eval_status_t _oper_ieval(tr7_engine_t tsc)
 
 /* ========== Evaluation Cycle ========== */
 
-/*************************************************************************
-* SECTION SCHEME_CASE_LAMBDA
-* --------------------------
-*/
-#if USE_SCHEME_CASE_LAMBDA
-#endif
 
 /* calls returned value with given args */
 static eval_status_t _oper_xreturn(tr7_engine_t tsc)
@@ -11849,13 +11849,63 @@ static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, tr7_t args)
 }
 /*
 */
-static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, tr7_t args)
+static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, tr7_t args, tr7_t expr)
 {
    int nrarg, nlocals, idx, dotted;
-   tr7_t x, z, zz, locals;
+   tr7_t x, z, locals;
+   tr7_vector_t vec;
+
+   z = expr;
+   x = TR7_CAR(z);
+   nrarg = (int)TR7_TO_INT(x);
+   if (nrarg >= 0)
+      dotted = 0;
+   else {
+      dotted = 1;
+      nrarg = -(1 + nrarg);
+   }
+   z = TR7_CDR(z);
+   x = TR7_CAR(z);
+   nlocals = (int)TR7_TO_INT(x);
+   locals = alloc_vector(tsc, 1 + nlocals);
+   vec = TR7_TO_VECTOR(locals);
+   idx = 0;
+   x = args;
+   while (idx < nrarg) {
+      if (!TR7_IS_PAIR(x))
+         return Error_0(tsc, "not enough arguments");
+      TR7_VECTOR_ITEM(vec, ++idx) = TR7_CAR(x);
+      x = TR7_CDR(x);
+   }
+   if (dotted)
+      TR7_VECTOR_ITEM(vec, ++idx) = x;
+   else if (!TR7_IS_NIL(x))
+      /* return Error_0(tsc,"too many arguments"); */{}
+   while (idx < nlocals)
+      TR7_VECTOR_ITEM(vec, ++idx) = TR7_VOID;
+   TR7_VECTOR_ITEM(vec, 0) = TR7_CAR(closure->env);
+   tsc->stof_locals = locals;
+   tsc->envir = TR7_CDR(closure->env);
+   z = TR7_CDR(z);
+#if 0
+log_str(tsc, "entering lambda ");
+log_item(tsc, args);
+log_str(tsc, " with locals ");
+log_item(tsc, tsc->stof_locals);
+log_str(tsc, " eval ");
+log_item(tsc, z);
+log_str(tsc, "\n");
+#endif
+   return s_run(tsc, z);
+}
+/*
+*/
+static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, tr7_t args)
+{
+   int nrarg, idx;
+   tr7_t x, z, zz;
    tr7_cell_t cell;
    tr7_closure_t closure;
-   tr7_vector_t vec;
 
 #if USE_TRACING
    if (tsc->tracing) {
@@ -11876,48 +11926,23 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, tr7_t args)
 
       case TR7_HEAD_KIND_LAMBDA:
          closure = (tr7_closure_t)cell;
+         return execute_lambda(tsc, closure, args, closure->expr);
+
+#if USE_SCHEME_CASE_LAMBDA
+      case TR7_HEAD_KIND_CASE_LAMBDA:
+         nrarg = tr7_list_length(args);
+         /* TODO? proper list ? nrargs < 0 */
+         closure = (tr7_closure_t)cell;
          z = closure->expr;
-         x = TR7_CAR(z);
-         nrarg = (int)TR7_TO_INT(x);
-         if (nrarg >= 0)
-            dotted = 0;
-         else {
-            dotted = 1;
-            nrarg = -(1 + nrarg);
+         while(TR7_IS_PAIR(z)) {
+            x = TR7_CAR(z);
+            idx = (int)TR7_TO_INT(TR7_CAR(x));
+            if (idx >= 0 ? idx == nrarg : -(1 + idx) <= nrarg)
+               return execute_lambda(tsc, closure, args, x);
+            z = TR7_CDR(z);
          }
-         z = TR7_CDR(z);
-         x = TR7_CAR(z);
-         nlocals = (int)TR7_TO_INT(x);
-         locals = alloc_vector(tsc, 1 + nlocals);
-         vec = TR7_TO_VECTOR(locals);
-         idx = 0;
-         x = args;
-         while (idx < nrarg) {
-            if (!TR7_IS_PAIR(x))
-               return Error_0(tsc, "not enough arguments");
-            TR7_VECTOR_ITEM(vec, ++idx) = TR7_CAR(x);
-            x = TR7_CDR(x);
-         }
-         if (dotted)
-            TR7_VECTOR_ITEM(vec, ++idx) = x;
-         else if (!TR7_IS_NIL(x))
-            /* return Error_0(tsc,"too many arguments"); */{}
-         while (idx < nlocals)
-            TR7_VECTOR_ITEM(vec, ++idx) = TR7_VOID;
-         TR7_VECTOR_ITEM(vec, 0) = TR7_CAR(closure->env);
-         tsc->stof_locals = locals;
-         tsc->envir = TR7_CDR(closure->env);
-         z = TR7_CDR(z);
-#if 0
-log_str(tsc, "entering lambda ");
-log_item(tsc, args);
-log_str(tsc, " with locals ");
-log_item(tsc, tsc->stof_locals);
-log_str(tsc, " eval ");
-log_item(tsc, z);
-log_str(tsc, "\n");
+         return Error_0(tsc, "unbound case-lambda");
 #endif
-         return s_run(tsc, z);
 
       /* FOREIGN FUNCTION */
       case TR7_HEAD_KIND_FOREIGN:
@@ -12107,8 +12132,13 @@ log_str(tsc, "\n");
          tsc->value = mk_closure(tsc, TR7_CAR(code), val, TR7_HEAD_KIND_LAMBDA);
          code = TR7_CDR(code);
       }
+#if USE_SCHEME_CASE_LAMBDA
       else if (TR7EQ(item, BOP(CASE_LAMBDA))) {
+         val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
+         tsc->value = mk_closure(tsc, TR7_CAR(code), val, TR7_HEAD_KIND_CASE_LAMBDA);
+         code = TR7_CDR(code);
       }
+#endif
       else if (TR7EQ(item, BOP(MVAL))) {
          mval = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
@@ -13344,6 +13374,7 @@ static int syn_define_values(cpl_t cpl, tr7_t args)
    return rc < 0 ? rc : compile_define_values(cpl, args);
 }
 
+#if USE_SCHEME_CASE_LAMBDA
 static int syn_case_lambda(cpl_t cpl, tr7_t args)
 {
    int rc;
@@ -13373,6 +13404,7 @@ static int syn_case_lambda(cpl_t cpl, tr7_t args)
    /* done */
    return cpl_emit2(cpl, BOP(CASE_LAMBDA), cases);
 }
+#endif
 
 static int syn_do(cpl_t upper, tr7_t args)
 {
@@ -15998,7 +16030,9 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__DELAY__", BOP_DELAY)
    _SYMBOL_("__DELAYFORCE__", BOP_DELAYFORCE)
    _SYMBOL_("__LAMBDA__", BOP_LAMBDA)
+#if USE_SCHEME_CASE_LAMBDA
    _SYMBOL_("__CASE_LAMBDA__", BOP_CASE_LAMBDA)
+#endif
    _SYMBOL_("__CASE__", BOP_CASE)
    _SYMBOL_("__GUARD__", BOP_GUARD)
    _SYMBOL_("__UNGUARD__", BOP_UNGUARD)
