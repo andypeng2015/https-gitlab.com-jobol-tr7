@@ -926,7 +926,9 @@ mark_cell:
 
    case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_LAMBDA:
+#if USE_SCHEME_CASE_LAMBDA
    case TR7_HEAD_KIND_CASE_LAMBDA:
+#endif
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
    case TR7_HEAD_KIND_PARAMSAVE:
@@ -1084,7 +1086,9 @@ mark_cell:
 
    case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_LAMBDA:
+#if USE_SCHEME_CASE_LAMBDA
    case TR7_HEAD_KIND_CASE_LAMBDA:
+#endif
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
    case TR7_HEAD_KIND_PARAMSAVE:
@@ -6653,9 +6657,11 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
 #endif
 
+#if USE_SCHEME_CASE_LAMBDA
       case TR7_HEAD_KIND_CASE_LAMBDA:
          str = "#<CASE-LAMBDA>";
          break;
+#endif
 
       case TR7_HEAD_KIND_PROMISE:
          str = "#<PROMISE>";
@@ -8077,7 +8083,8 @@ static eval_status_t do_exec2(tr7_engine_t tsc, tr7_t oper, tr7_t args)
       return s_begin(tsc, TR7_CDR(z));
    }
 
-   /* LAMBDA or MACRO? */
+#if USE_SCHEME_CASE_LAMBDA
+   /* CASE-LAMBDA? */
    if (TR7_IS_CASE_LAMBDA(oper)) {
       /* make environment */
       new_environment(tsc, TR7_TO_CLOSURE(oper)->env);
@@ -8094,6 +8101,7 @@ static eval_status_t do_exec2(tr7_engine_t tsc, tr7_t oper, tr7_t args)
       }
       return Error_0(tsc, "unbound case-lambda");
    }
+#endif
 
    /* FOREIGN FUNCTION ? */
    if (TR7_IS_FF(oper))
