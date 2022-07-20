@@ -23,7 +23,6 @@ TR7I = tr7i
 
 ALL = $(LIBSTA) $(TR7I) tags
 
-research=yes
 ifeq ($(wchar),no)
   MFLAGS += -DNO_WCHAR=1
 endif
@@ -59,7 +58,7 @@ examples/tr7i.o: examples/tr7i.c tr7.h
 	$(CC) -I. $(CFLAGS) -c -o $@ $<
 
 clean:
-	$(RM) $(ALL) *.o */*.o tests/*.result
+	$(RM) tr7i libtr7.* *.o */*.o tests/*.result
 
 tags: tr7.h tr7.c examples/tr7i.c
 	ctags $^
