@@ -12342,6 +12342,13 @@ static int cpl_emit3(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3)
    return cpl_emit(cpl, TR7_CONS4(cpl->tsc, v1, v2, v3, cpl->cont));
 }
 /*
+* prepend v1, v2, v3, v4 in front of current CONT
+*/
+static int cpl_emit4(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3, tr7_t v4)
+{
+   return cpl_emit(cpl, TR7_CONS5(cpl->tsc, v1, v2, v3, v4, cpl->cont));
+}
+/*
 * utility for swapping CONT, set it to 'cont' and returns prevous value
 */
 static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
@@ -12681,120 +12688,171 @@ static int syn_quote(cpl_t cpl, tr7_t args)
    return compile_quote(cpl, TR7_CAR(args));
 }
 
+/*
+* type of item for quasiquoting
+*/
 typedef enum {
    cpl_qq_Other,
    cpl_qq_List,
+   cpl_qq_Vector,
    cpl_qq_QuasiQuote,
    cpl_qq_Unquote,
    cpl_qq_UnquoteSplicing
 } cpl_qq_type_t;
-/*
-* type of item for quasiquoting
-*/
-static cpl_qq_type_t cpl_qq_get_type(cpl_t cpl, tr7_t item)
+
+static int cpl_qq_is_valid(tr7_t item)
 {
-   if (!TR7_IS_PAIR(item))
-      return cpl_qq_Other;
+   tr7_t cdr = TR7_CDR(item);
+   return TR7_IS_PAIR(cdr) && TR7_IS_NIL(TR7_CDR(cdr));
+}
 
-   item = TR7_CAR(item);
-   if (TR7EQ(item, SYMBOL(UNQUOTE)))
-      return cpl_qq_Unquote;
+static cpl_qq_type_t cpl_qq_get_pair_type(cpl_t cpl, tr7_t item)
+{
+   if (cpl_qq_is_valid(item)) {
+      item = TR7_CAR(item);
+      if (TR7EQ(item, SYMBOL(UNQUOTE)))
+         return cpl_qq_Unquote;
 
-   if (TR7EQ(item, SYMBOL(UNQUOTE_SPLICING)))
-      return cpl_qq_UnquoteSplicing;
+      if (TR7EQ(item, SYMBOL(UNQUOTE_SPLICING)))
+         return cpl_qq_UnquoteSplicing;
 
-   if (cpl_is_symbol(cpl, item)) {
-      if (compile_is_value(cpl, item, KEYWORD(QUASIQUOTE)))
-         return cpl_qq_QuasiQuote;
+      if (cpl_is_symbol(cpl, item)) {
+         if (compile_is_value(cpl, item, KEYWORD(QUASIQUOTE)))
+            return cpl_qq_QuasiQuote;
+      }
    }
    return cpl_qq_List;
 }
 
+static cpl_qq_type_t cpl_qq_get_type(cpl_t cpl, tr7_t item)
+{
+   if (TR7_IS_PAIR(item))
+      return cpl_qq_get_pair_type(cpl, item);
+   if (TR7_IS_VECTOR(item))
+      return cpl_qq_Vector;
+   return cpl_qq_Other;
+}
+
 static int cpl_qq_can_quote(cpl_t cpl, tr7_t item, int depth)
 {
-   cpl_qq_type_t type = cpl_qq_get_type(cpl, item);
-
-   if (type == cpl_qq_Other)
+   tr7_int_t idx;
+   switch (cpl_qq_get_type(cpl, item)) {
+   default:
+   case cpl_qq_Other:
       return 1;
 
-   if (type == cpl_qq_List) {
-      while(TR7_IS_PAIR(item)) {
+   case cpl_qq_List:
+      while (TR7_IS_PAIR(item)) {
          if (!cpl_qq_can_quote(cpl, TR7_CAR(item), depth))
             return 0;
          item = TR7_CDR(item);
       }
       return cpl_qq_can_quote(cpl, item, depth);
-   }
 
-   if (type == cpl_qq_QuasiQuote)
-      depth++;
-   else if (depth > 0)
-      depth--;
-   else
-      return 0;
-   return cpl_qq_can_quote(cpl, TR7_CADR(item), depth);
+   case cpl_qq_Vector:
+      idx = TR7_LENGTH_VECTOR(item);
+      while (idx) {
+         idx--;
+         if (!cpl_qq_can_quote(cpl, TR7_ITEM_VECTOR(item, idx), depth))
+            return 0;
+      }
+      return 1;
+
+   case cpl_qq_QuasiQuote:
+      return cpl_qq_can_quote(cpl, TR7_CADR(item), depth + 1);
+
+   case cpl_qq_Unquote:
+   case cpl_qq_UnquoteSplicing:
+      return depth ? cpl_qq_can_quote(cpl, TR7_CADR(item), depth - 1) : 0;
+   }
 }
 
-static int compile_quasiquote(cpl_t cpl, tr7_t item, int depth, cpl_qq_type_t type)
+static int compile_quasiquote(cpl_t cpl, tr7_t item, int depth);
+
+static int compile_qq(cpl_t cpl, tr7_t item, int depth)
 {
-   tr7_t head, tail;
    int rc;
+   tr7_int_t idx;
+   tr7_t head, tail;
+   cpl_qq_type_t type;
 
-   if (type == cpl_qq_Other || cpl_qq_can_quote(cpl, item, depth))
-         return compile_quote(cpl, item);
+   type = cpl_qq_get_type(cpl, item);
+   switch (type) {
+   default:
+   case cpl_qq_Other:
+      return -1; /* should not hapen */
+//      return compile_quote(cpl, item);
 
-   if (type != cpl_qq_List) {
-      if (!TR7_IS_PAIR(TR7_CDR(item)) || !TR7_IS_NIL(TR7_CDDR(item)))
-         return -1;
+   case cpl_qq_List:
+      break;
 
-      if (type == cpl_qq_QuasiQuote)
-         depth++;
-      else if (depth > 0)
-         depth--;
-      else
-         return compile_expression(cpl, TR7_CADR(item));
-   }
-
-   for (;;) {
-      /* item is a pair because otherwise, quoted above */
-      tail = TR7_CDR(item);
-      head = TR7_CAR(item);
-      type = cpl_qq_get_type(cpl, head);
-
-      /* prepare the build operation */
-      if (type == cpl_qq_UnquoteSplicing && depth == 0) {
-         if (TR7_IS_NIL(tail))
-            rc = 0;
-         else
-            rc = cpl_emit3(cpl, BOP(ARGN), BOP(PROCN), PROC(APPEND));
+   case cpl_qq_Vector:
+      idx = TR7_LENGTH_VECTOR(item);
+      if (idx == 0)
+         return cpl_emit4(cpl, TR7_FROM_INT(0), BOP(ARG1), BOP(PROCN), PROC(MKVECTOR));
+   
+      rc = cpl_emit4(cpl, TR7_NIL, BOP(ARGN), BOP(PROCN), PROC(LST2VEC));
+      while (rc >= 0 && idx > 0) {
+         rc = cpl_emit1(cpl, --idx ? BOP(ARGN) : BOP(ARG1));
+         if (rc >= 0)
+            rc = compile_quasiquote(cpl, TR7_ITEM_VECTOR(item, idx), depth);
       }
-      else if (TR7_IS_NIL(tail))
-         rc = cpl_emit3(cpl, BOP(ARG1), BOP(PROCN), PROC(LIST));
-      else
-         rc = cpl_emit3(cpl, BOP(ARGN), BOP(PROCN), PROC(CONS));
-      if (rc < 0)
-         return rc;
+      return rc < 0 ? rc : 0;
 
-      /* build the head first */
-      rc = compile_quasiquote(cpl, head, depth, type);
-      if (rc < 0 || TR7_IS_NIL(tail))
-         return rc;
+   case cpl_qq_QuasiQuote:
+      depth++;
+      break;
 
-      /* build the remaining then */
-      rc = cpl_emit1(cpl, BOP(ARG1));
-      if (rc < 0)
-         return rc;
-      item = tail;
-      if (cpl_qq_can_quote(cpl, item, depth))
-         return compile_quote(cpl, item);
+   case cpl_qq_Unquote:
+   case cpl_qq_UnquoteSplicing:
+      if (depth == 0)
+         return compile_expression(cpl, TR7_CADR(item));
+      depth--;
+      break;
    }
+
+   /* item is a pair because otherwise, quoted above */
+   tail = TR7_CDR(item);
+   head = TR7_CAR(item);
+   type = cpl_qq_get_type(cpl, head);
+
+   /* prepare the build operation */
+   if (type == cpl_qq_UnquoteSplicing && depth == 0) {
+      if (TR7_IS_NIL(tail))
+         rc = 0;
+      else
+         rc = cpl_emit3(cpl, BOP(ARGN), BOP(PROCN), PROC(APPEND));
+   }
+   else if (TR7_IS_NIL(tail))
+      rc = cpl_emit3(cpl, BOP(ARG1), BOP(PROCN), PROC(LIST));
+   else
+      rc = cpl_emit3(cpl, BOP(ARGN), BOP(PROCN), PROC(CONS));
+   if (rc < 0)
+      return rc;
+
+   /* build the head first */
+   rc = compile_quasiquote(cpl, head, depth);
+   if (rc < 0 || TR7_IS_NIL(tail))
+      return rc;
+
+   /* build the remaining then */
+   rc = cpl_emit1(cpl, BOP(ARG1));
+   if (rc < 0)
+      return rc;
+   return compile_quasiquote(cpl, tail, depth);
+}
+
+static int compile_quasiquote(cpl_t cpl, tr7_t item, int depth)
+{
+   return cpl_qq_can_quote(cpl, item, depth)
+      ? compile_quote(cpl, item)
+      : compile_qq(cpl, item, depth);
 }
 
 static int syn_quasiquote(cpl_t cpl, tr7_t args)
 {
    tr7_t item = TR7_CAR(args);
-   cpl_qq_type_t type = cpl_qq_get_type(cpl, item);
-   return compile_quasiquote(cpl, item, 0, type);
+   return compile_quasiquote(cpl, item, 0);
 }
 
 static int syn_begin(cpl_t cpl, tr7_t args)
