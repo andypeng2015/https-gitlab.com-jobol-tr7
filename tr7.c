@@ -768,6 +768,13 @@ static int compile_body(cpl_t cpl, tr7_t args);
 #define CPL_LET_REC    2
 #define CPL_LET_STAR   1
 /*
+* Some temporary macros. To be checked later (TODO)
+*/
+#define BOP(x)     SYMBOL(BOP_##x)        /* TODO: RENAMING? */
+#define KEYWORD(k) TR7_FROM_SYNTAX(SYNTAXID(k)) /* TODO: RENAMING? */
+#define PROC(k)    TR7_FROM_OPER(OPERID(k))   /* TODO: RENAMING? */
+
+/*
 **************************************************************************
 * SECTION DECLARATION
 * -------------------
@@ -4442,22 +4449,74 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
 
 static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 {
-   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS3(tsc, TR7_FROM_OPER(OPERID(TYPCON)), recdesc, SYMBOL(UNDERSCORE))), tsc->envir);
+   return mk_lambda(tsc,
+      TR7_LIST10(tsc,
+         TR7_FROM_INT(-1),
+         TR7_FROM_INT(0),
+         BOP(GETL),
+         TR7_FROM_INT(0),
+         TR7_FROM_INT(0),
+         BOP(ARGZ),
+         recdesc,
+         BOP(ARGN),
+         BOP(PROCN),
+         PROC(TYPCON)),
+      tsc->envir);
 }
 
 static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 {
-   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS3(tsc, TR7_FROM_OPER(OPERID(TYPP)), recdesc, SYMBOL(UNDERSCORE))), tsc->envir);
+   return mk_lambda(tsc,
+      TR7_LIST10(tsc,
+         TR7_FROM_INT(-1),
+         TR7_FROM_INT(0),
+         BOP(GETL),
+         TR7_FROM_INT(0),
+         TR7_FROM_INT(0),
+         BOP(ARGZ),
+         recdesc,
+         BOP(ARGN),
+         BOP(PROCN),
+         PROC(TYPP)),
+      tsc->envir);
 }
 
 static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
-   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS4(tsc, TR7_FROM_OPER(OPERID(TYPACC)), recdesc, TR7_FROM_INT(idx + RECORD_FIELD_OFFSET), SYMBOL(UNDERSCORE))), tsc->envir);
+   return mk_lambda(tsc,
+      TR7_LIST12(tsc,
+         TR7_FROM_INT(-1),
+         TR7_FROM_INT(0),
+         BOP(GETL),
+         TR7_FROM_INT(0),
+         TR7_FROM_INT(0),
+         BOP(ARGZ),
+         TR7_FROM_INT(idx + RECORD_FIELD_OFFSET),
+         BOP(ARGN),
+         recdesc,
+         BOP(ARGN),
+         BOP(PROCN),
+         PROC(TYPACC)),
+      tsc->envir);
 }
 
 static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
-   return mk_lambda(tsc, TR7_LIST2(tsc, SYMBOL(UNDERSCORE), TR7_CONS4(tsc, TR7_FROM_OPER(OPERID(TYPMOD)), recdesc, TR7_FROM_INT(idx + RECORD_FIELD_OFFSET), SYMBOL(UNDERSCORE))), tsc->envir);
+   return mk_lambda(tsc,
+      TR7_LIST12(tsc,
+         TR7_FROM_INT(-1),
+         TR7_FROM_INT(0),
+         BOP(GETL),
+         TR7_FROM_INT(0),
+         TR7_FROM_INT(0),
+         BOP(ARGZ),
+         TR7_FROM_INT(idx + RECORD_FIELD_OFFSET),
+         BOP(ARGN),
+         recdesc,
+         BOP(ARGN),
+         BOP(PROCN),
+         PROC(TYPMOD)),
+      tsc->envir);
 }
 /*
 * Is 'item' a record?
@@ -8754,12 +8813,12 @@ static eval_status_t proc_member(tr7_engine_t tsc)
    x = TR7_CDR(x);
    list = TR7_CAR(x);
    x = TR7_CDR(x);
-   cmp = TR7_IS_NIL(x) ? TR7_FROM_OPER(OPERID(EQUAL)) : TR7_CAR(x);
-   if (TR7EQ(cmp, TR7_FROM_OPER(OPERID(EQUAL))))
+   cmp = TR7_IS_NIL(x) ? PROC(EQUAL) : TR7_CAR(x);
+   if (TR7EQ(cmp, PROC(EQUAL)))
       res = tr7_meme(item, list);
-   else if (TR7EQ(cmp, TR7_FROM_OPER(OPERID(EQV))))
+   else if (TR7EQ(cmp, PROC(EQV)))
       res = tr7_memv(item, list);
-   else if (TR7EQ(cmp, TR7_FROM_OPER(OPERID(EQ))))
+   else if (TR7EQ(cmp, PROC(EQ)))
       res = tr7_memq(item, list);
    else {
          tsc->args = TR7_LIST6(tsc, list, TR7_FROM_INT(0), list, cmp, item, TR7_NIL);
@@ -8830,12 +8889,12 @@ static eval_status_t proc_assoc(tr7_engine_t tsc)
    x = TR7_CDR(x);
    list = TR7_CAR(x);
    x = TR7_CDR(x);
-   cmp = TR7_IS_NIL(x) ? TR7_FROM_OPER(OPERID(EQUAL)) : TR7_CAR(x);
-   if (TR7EQ(cmp, TR7_FROM_OPER(OPERID(EQUAL))))
+   cmp = TR7_IS_NIL(x) ? PROC(EQUAL) : TR7_CAR(x);
+   if (TR7EQ(cmp, PROC(EQUAL)))
       res = tr7_asse(item, list);
-   else if (TR7EQ(cmp, TR7_FROM_OPER(OPERID(EQV))))
+   else if (TR7EQ(cmp, PROC(EQV)))
       res = tr7_assv(item, list);
-   else if (TR7EQ(cmp, TR7_FROM_OPER(OPERID(EQ))))
+   else if (TR7EQ(cmp, PROC(EQ)))
       res = tr7_assq(item, list);
    else {
          tsc->args = TR7_LIST6(tsc, list, TR7_FROM_INT(0), list, cmp, item, TR7_NIL);
@@ -11525,7 +11584,7 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
          tr7_display_string(tsc, tsc->strings[Tr7_StrID_Prompt]);
    }
 
-   guard_push(tsc, TR7_FROM_OPER(OPERID(REPL_GUARD)), Guard_Type_Root);
+   guard_push(tsc, PROC(REPL_GUARD), Guard_Type_Root);
 
    /* Set up another iteration of REPL */
    tsc->loadflags &= LOADF_NESTING - 1;
@@ -11846,13 +11905,6 @@ static void Eval_Cycle(tr7_engine_t tsc, operid_t op)
 *
 */
 /*
-* Some temporary macros. To be checked later (TODO)
-*/
-#define BOP(x)     SYMBOL(BOP_##x)        /* TODO: RENAMING? */
-#define KEYWORD(k) TR7_FROM_SYNTAX(SYNTAXID(k)) /* TODO: RENAMING? */
-#define PROC(k)    TR7_FROM_OPER(OPERID(k))   /* TODO: RENAMING? */
-
-/*
 */
 static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, tr7_t args)
 {
@@ -12026,12 +12078,10 @@ log_str(tsc, "\n");
          args = TR7_CONS2(tsc, tsc->value, args);
       }
 
-#if WITH_DOT_CALL
       else if (TR7EQ(item, BOP(ARGZ))) {
          pargs = TR7_CONS2(tsc, args, pargs);
          args = tsc->value;
       }
-#endif
 
       else if (TR7EQ(item, BOP(CALL0))) {
          if (!TR7_IS_NIL(code)) {
@@ -16125,9 +16175,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 
    _SYMBOL_("syntax-rules", SYNRULES)
    _SYMBOL_("__IF__", BOP_IF)
-#if WITH_DOT_CALL
    _SYMBOL_("__ARGZ__", BOP_ARGZ)
-#endif
    _SYMBOL_("__ARG1__", BOP_ARG1)
    _SYMBOL_("__ARGN__", BOP_ARGN)
    _SYMBOL_("__CALL0__", BOP_CALL0)

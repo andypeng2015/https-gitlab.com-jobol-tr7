@@ -257,9 +257,9 @@ typedef tr7_pair_t tr7_t;
 */
 #define TR7_IS_INT(t)     ((TR72I(t) & TR7_MASK_INT) == TR7_TAG_INT)
 #define TR7_TO_INT(t)     (((tr7_int_t)TR72I(t)) >> TR7_WIDTH_INT)
-#define TR7_FROM_INT(i)   TR7_MAKE_EQ((i) << TR7_WIDTH_INT, TR7_TAG_INT)
+#define TR7_FROM_INT(i)   TR7_MAKE_EQ(((tr7_uint_t)(tr7_int_t)(i)) << TR7_WIDTH_INT, TR7_TAG_INT)
 #define TR7_TO_UINT(t)    (((tr7_uint_t)TR72I(t)) >> TR7_WIDTH_INT)
-#define TR7_FROM_UINT(u)  TR7_MAKE_EQ((u) << TR7_WIDTH_INT, TR7_TAG_INT)
+#define TR7_FROM_UINT(u)  TR7_MAKE_EQ(((tr7_uint_t)(u)) << TR7_WIDTH_INT, TR7_TAG_INT)
 /*
 * The limits of the integer in that system are:
 */
@@ -1216,6 +1216,18 @@ TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
 #define TR7_LIST5(tsc,a,b,c,d,e)        TR7_CONS6(tsc,a,b,c,d,e,TR7_NIL)
 #define TR7_LIST6(tsc,a,b,c,d,e,f)      TR7_CONS7(tsc,a,b,c,d,e,f,TR7_NIL)
 #define TR7_LIST7(tsc,a,b,c,d,e,f,g)    TR7_CONS8(tsc,a,b,c,d,e,f,g,TR7_NIL)
+
+#define TR7_CONS9(tsc,a,b,c,d,e,f,g,h,i)          tr7_cons_n(tsc,8,(tr7_t[8]){a,b,c,d,e,f,g,h},i)
+#define TR7_CONS10(tsc,a,b,c,d,e,f,g,h,i,j)       tr7_cons_n(tsc,9,(tr7_t[9]){a,b,c,d,e,f,g,h,i},j)
+#define TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,k)     tr7_cons_n(tsc,10,(tr7_t[10]){a,b,c,d,e,f,g,h,i,j},k)
+#define TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,l)   tr7_cons_n(tsc,11,(tr7_t[11]){a,b,c,d,e,f,g,h,i,j,k},l)
+#define TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,m) tr7_cons_n(tsc,12,(tr7_t[12]){a,b,c,d,e,f,g,h,i,j,k,l},m)
+
+#define TR7_LIST8(tsc,a,b,c,d,e,f,g,h)          TR7_CONS9(tsc,a,b,c,d,e,f,g,h,TR7_NIL)
+#define TR7_LIST9(tsc,a,b,c,d,e,f,g,h,i)        TR7_CONS10(tsc,a,b,c,d,e,f,g,h,i,TR7_NIL)
+#define TR7_LIST10(tsc,a,b,c,d,e,f,g,h,i,j)     TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,TR7_NIL)
+#define TR7_LIST11(tsc,a,b,c,d,e,f,g,h,i,j,k)   TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,TR7_NIL)
+#define TR7_LIST12(tsc,a,b,c,d,e,f,g,h,i,j,k,l) TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,TR7_NIL)
 
 TR7_EXPORT tr7_t tr7_car_or_void(tr7_t t);
 TR7_EXPORT tr7_t tr7_cdr_or_void(tr7_t t);
