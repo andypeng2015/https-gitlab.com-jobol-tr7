@@ -93,7 +93,6 @@ tr7> (define x 2)
 tr7> (+ x 1)
 3
 tr7> (set! x 4)
-4
 tr7> (+ x 1)
 5
 tr7> (cond ((> 3 2) 'greater) ((< 3 2) 'less))
@@ -105,7 +104,7 @@ tr7> (cond ((assv 'b '((a 1) (b 2))) => cadr) (else #f))
 tr7> (case (* 2 3) ((2 3 5 7) 'prime) ((1 4 6 8 9) 'composite))
 composite
 tr7> (case (car '(c d)) ((a) 'a) ((b) 'b))
-()
+c
 tr7> (case (car '(c d)) ((a e i o u) 'vowel) ((w y) 'semivowel) (else => (lambda (x) x)))
 c
 tr7> (and (= 2 2) (> 2 1))

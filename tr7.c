@@ -7057,10 +7057,26 @@ static eval_status_t s_return(tr7_engine_t tsc)
    return Cycle_Exit;
 }
 
-static eval_status_t s_return_single(tr7_engine_t tsc, tr7_t a)
+static void set_value(tr7_engine_t tsc, tr7_t a)
 {
    tsc->value = a;
-   tsc->values = TR7_NIL;
+   tsc->values = TR7_VOID;
+}
+
+static void set_values(tr7_engine_t tsc, tr7_t a)
+{
+   tsc->values = a;
+   tsc->value = TR7_IS_PAIR(a) ? TR7_CAR(a) : a;
+}
+
+static tr7_t get_values(tr7_engine_t tsc)
+{
+   return TR7_IS_PAIR(tsc->values) ? tsc->values : TR7_IS_VOID(tsc->value) ? TR7_NIL : TR7_LIST1(tsc, tsc->value);
+}
+
+static eval_status_t s_return_single(tr7_engine_t tsc, tr7_t a)
+{
+   set_value(tsc, a);
    return s_return(tsc);
 }
 
@@ -7106,14 +7122,8 @@ static eval_status_t s_return_boolean(tr7_engine_t tsc, int value)
 
 static eval_status_t s_return_values(tr7_engine_t tsc, tr7_t a)
 {
-   tsc->values = a;
-   tsc->value = TR7_IS_PAIR(a) ? TR7_CAR(a) : a;
+   set_values(tsc, a);
    return s_return(tsc);
-}
-
-static tr7_t get_values(tr7_engine_t tsc)
-{
-   return TR7_IS_NIL(tsc->values) ? TR7_LIST1(tsc, tsc->value) : tsc->values;
 }
 
 static tr7_t mk_stack(tr7_engine_t tsc, operid_t op, tr7_t args, tr7_t env, tr7_t dump)
@@ -11989,7 +11999,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code, tr7_t args, tr7_t par
 {
    /*eval_status_t status;*/
    int inest, iloc, cnt, mval = 0;
-   tr7_t item, proc, locals, val;
+   tr7_t item, proc, locals, val, mlvals = TR7_NIL;
    tr7_pair_t loc;
    while(!TR7_IS_NIL(code)) {
       item = TR7_CAR(code);
@@ -12066,9 +12076,9 @@ log_str(tsc, "\n");
             val = tsc->value;
          else {
             mval--;
-            val = tsc->values;
+            val = mlvals;
             if (TR7_IS_PAIR(val)) {
-               tsc->values = TR7_CDR(val);
+               mlvals = TR7_CDR(val);
                val = TR7_CAR(val);
             }
          }
@@ -12094,9 +12104,9 @@ log_str(tsc, "\n");
             val = tsc->value;
          else {
             mval--;
-            val = tsc->values;
+            val = mlvals;
             if (TR7_IS_PAIR(val)) {
-               tsc->values = TR7_CDR(val);
+               mlvals = TR7_CDR(val);
                val = TR7_CAR(val);
             }
          }
@@ -12145,6 +12155,7 @@ log_str(tsc, "\n");
       else if (TR7EQ(item, BOP(MVAL))) {
          mval = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
+         mlvals = get_values(tsc);
       }
       else if (TR7EQ(item, BOP(DELAY))) {
          val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
@@ -15752,7 +15763,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 #endif
    tsc->stof_locals = TR7_NIL;
    tsc->stof_guards = TR7_NIL;
-   tsc->values = TR7_NIL;
+   tsc->values = TR7_VOID;
    tsc->value = TR7_NIL;
    tsc->oblist = TR7_NIL;
    tsc->c_nest = TR7_NIL;
@@ -15824,7 +15835,7 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->oper = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->value = TR7_NIL;
-   tsc->values = TR7_NIL;
+   tsc->values = TR7_VOID;
    tsc->loadport = TR7_NIL;
    tsc->stdports[IDX_STDIN] = TR7_NIL;
    tsc->stdports[IDX_STDOUT] = TR7_NIL;
