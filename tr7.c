@@ -13480,8 +13480,8 @@ static int syn_case_lambda(cpl_t cpl, tr7_t args)
 
 static int syn_do(cpl_t upper, tr7_t args)
 {
-   int rc;
-   tr7_t it, itspecs, ltr, commands, test, resu, locif, loctest, def, name, init, step;
+   int rc, n;
+   tr7_t it, itspecs, ltr, commands, test, resu, locif, loctest, def, name, init, step, vars;
    cpl_vars_t savarup, savardo;
    cpl_t lcpl;
 
@@ -13531,7 +13531,9 @@ static int syn_do(cpl_t upper, tr7_t args)
       return rc;
    loctest = lcpl->cont;
 
-   /* emit steps */
+   /* list variables set */
+   vars = TR7_NIL;
+   n = 0;
    for (it = itspecs ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       def = TR7_CAR(it);
       name = TR7_CAR(def);
@@ -13542,12 +13544,37 @@ static int syn_do(cpl_t upper, tr7_t args)
       if (!TR7_IS_NIL(def)) {
          if (!TR7_IS_PAIR(def))
             return -1;
-         step = TR7_CAR(def);
-         rc = compile_set_var(lcpl, name);
-         if (rc >= 0)
-            rc = compile_expression(lcpl, step);
+         vars = TR7_CONS2(lcpl->tsc, name, vars);
+         n++;
+      }
+   }
+
+   /* set iterated variables */
+   if (n > 0) {
+      /* emit setting of variables */
+      for (it = vars ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+         rc = compile_set_var(lcpl, TR7_CAR(it));
          if (rc < 0)
             return rc;
+      }
+      rc = cpl_emit4(lcpl, BOP(PROCN), PROC(VALUES), BOP(MVAL), TR7_FROM_INT(n));
+      if (rc < 0)
+         return rc;
+
+      /* steps compute */
+      for (it = itspecs ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+         def = TR7_CAR(it);
+         name = TR7_CAR(def);
+         def = TR7_CDDR(def);
+         if (!TR7_IS_NIL(def)) {
+            step = TR7_CAR(def);
+            rc = cpl_emit1(lcpl, --n ? BOP(ARGN) : BOP(ARG1));
+            if (rc < 0)
+               return rc;
+            rc = compile_expression(lcpl, step);
+            if (rc < 0)
+               return rc;
+         }
       }
    }
 
