@@ -417,8 +417,7 @@ radix
         (given-that if (set! if 'now))
         if))
 
-;(let ((x 'outer)); TODO: fix me!
-(let ((x ''outer))
+(let ((x 'outer))
    (let-syntax ((m (syntax-rules () ((m) x))))
       (let ((x 'inner))
           (m))))
