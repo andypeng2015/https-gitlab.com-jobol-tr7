@@ -12175,8 +12175,22 @@ log_str(tsc, "\n");
          guard_pop(tsc);
       }
       else if (TR7EQ(item, BOP(PARAMETERIZE))) {
+         if (!TR7_IS_NIL(TR7_CDR(code))) {
+            pargs = TR7_CONS2(tsc, args, pargs);
+            s_save(tsc, OPERID(XRUN), TR7_CONS3(tsc, tsc->stof_locals, pargs, TR7_CDR(code)));
+         }
+         parameters_save(tsc);
+         code = TR7_CAR(code);
       }
       else if (TR7EQ(item, BOP(PARAMETER))) {
+         if (!TR7_IS_PARAMETER(tsc->value))
+            return Error_1(tsc, "not a parameter", tsc->value);
+         if (!TR7_IS_NIL(code)) {
+            s_save(tsc, OPERID(XRUN), TR7_CONS3(tsc, tsc->stof_locals, pargs, code));
+            val = tr7_cons(tsc, tsc->value, TR7_TO_PARAMETER(tsc->value)->value);
+            tsc->params = tr7_cons(tsc, val, tsc->params);
+            return execute_call(tsc, tsc->value, args);
+         }
       }
       else if (TR7EQ(item, BOP(DEFRECORD))) {
          item = TR7_CAR(code);
