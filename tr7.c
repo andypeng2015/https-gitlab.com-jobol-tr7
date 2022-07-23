@@ -14409,10 +14409,8 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t
    item = TR7_CAR(template);
    next = TR7_CDR(template);
    if (TR7EQ(item, trf->ellipsis)) {
-      if (!TR7_IS_PAIR(next))
-         return -1;
-      if (!TR7_IS_NIL(TR7_CDR(next)))
-         return -1;
+      if (!TR7_IS_PAIR(next) || !TR7_IS_NIL(TR7_CDR(next)))
+         return cpl_error_validity(trf->cpl, "wrong ellipsis escape", template);
       *result = TR7_CAR(next);
       return 0;
    }
@@ -14459,8 +14457,6 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t
             trf->indexes[d - 1]++;
          }
       }
-      if (substatus == 0)
-         return 0;
       status |= substatus;
       if (TR7_IS_PAIR(next)) {
          item = TR7_CAR(next);
@@ -14641,15 +14637,15 @@ static int declare_define_syntax(cpl_t cpl, tr7_t args)
 
    /* get the keyword */
    if (!TR7_IS_PAIR(args))
-      return -1;
+      return cpl_error_syntax(cpl, "argument expected", args);
    keyword = TR7_CAR(args);
-   if (!TR7_IS_SYMBOL(keyword))
-      return -1;
+   if (!cpl_is_symbol(cpl, keyword))
+      return cpl_error_syntax(cpl, "name expected", args);
 
    /* check the transformer spec */
    trfspec = TR7_CDR(args);
    if (!TR7_IS_NIL(TR7_CDR(trfspec)))
-      return -1;
+      return cpl_error_syntax(cpl, "transformer expected", args);
 
    /* declare it */
    if (cpl->inlet) {
