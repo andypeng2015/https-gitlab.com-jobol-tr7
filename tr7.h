@@ -1492,6 +1492,7 @@ TR7_EXPORT void tr7_write_simple(tr7_engine_t tsc, tr7_t item);
 TR7_EXPORT void tr7_write_shared(tr7_engine_t tsc, tr7_t item);
 TR7_EXPORT void tr7_display(tr7_engine_t tsc, tr7_t item);
 TR7_EXPORT int tr7_display_string(tr7_engine_t tsc, const char *s);
+TR7_EXPORT void tr7_flush(tr7_engine_t tsc);
 
 /*
 **************************************************************************

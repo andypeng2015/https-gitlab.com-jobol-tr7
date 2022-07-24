@@ -6739,6 +6739,12 @@ int tr7_display_string(tr7_engine_t tsc, const char *s)
    return port_write_utf8(tsc, pt, s);
 }
 
+void tr7_flush(tr7_engine_t tsc)
+{
+   port_t *pt = TR7__PORT__PORT(get_stdport(tsc,IDX_STDOUT));
+   port_flush(tsc, pt);
+}
+
 static void print_to(tr7_engine_t tsc, tr7_t item, int pflags, int idxport)
 {
    port_t *pt = TR7__PORT__PORT(get_stdport(tsc, idxport));
@@ -10928,8 +10934,7 @@ static eval_status_t proc_write_bytevector(tr7_engine_t tsc)
 /* implementation of 'flush-output-port' */
 static eval_status_t proc_flush_output_port(tr7_engine_t tsc)
 {
-   port_t *pt = get_optional_outport(tsc, tsc->args);
-   port_flush(tsc, pt);
+   tr7_flush(tsc);
    return s_return_void(tsc);
 }
 /*
@@ -11643,6 +11648,7 @@ static eval_status_t _oper_repl_print(tr7_engine_t tsc)
       if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
          tr7_write(tsc, tsc->value);
          tr7_display_string(tsc, "\n");
+         tr7_flush(tsc);
       }
    }
    return s_return(tsc);
