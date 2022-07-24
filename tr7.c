@@ -15129,7 +15129,7 @@ static int syn_import(cpl_t cpl, tr7_t args)
 
    for (iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
       set = TR7_CAR(args);
-      rc = cpl_importset(cpl, set, cpl_importset_add_cb, &cpl->tsc->envir);
+      rc = cpl_importset(cpl, set, cpl_importset_add_cb, (void*)cpl->tsc->envir);
       if (rc < 0)
          return rc;
    }
