@@ -4197,7 +4197,8 @@ static tr7_t mk_closure(tr7_engine_t tsc, tr7_t expr, tr7_t env, int kind)
 /* make lambda. */
 static tr7_t mk_lambda(tr7_engine_t tsc, tr7_t expr, tr7_t env)
 {
-   return mk_closure(tsc, expr, env, TR7_HEAD_KIND_LAMBDA);
+   tr7_t locenv = TR7_CONS2(tsc, TR7_NIL, env);
+   return mk_closure(tsc, expr, locenv, TR7_HEAD_KIND_LAMBDA);
 }
 
 /*
@@ -4452,7 +4453,7 @@ static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
    return mk_lambda(tsc,
       TR7_LIST10(tsc,
          TR7_FROM_INT(-1),
-         TR7_FROM_INT(0),
+         TR7_FROM_INT(1),
          BOP(GETL),
          TR7_FROM_INT(0),
          TR7_FROM_INT(0),
@@ -4469,7 +4470,7 @@ static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
    return mk_lambda(tsc,
       TR7_LIST10(tsc,
          TR7_FROM_INT(-1),
-         TR7_FROM_INT(0),
+         TR7_FROM_INT(1),
          BOP(GETL),
          TR7_FROM_INT(0),
          TR7_FROM_INT(0),
@@ -4486,7 +4487,7 @@ static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
    return mk_lambda(tsc,
       TR7_LIST12(tsc,
          TR7_FROM_INT(-1),
-         TR7_FROM_INT(0),
+         TR7_FROM_INT(1),
          BOP(GETL),
          TR7_FROM_INT(0),
          TR7_FROM_INT(0),
@@ -4505,7 +4506,7 @@ static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
    return mk_lambda(tsc,
       TR7_LIST12(tsc,
          TR7_FROM_INT(-1),
-         TR7_FROM_INT(0),
+         TR7_FROM_INT(1),
          BOP(GETL),
          TR7_FROM_INT(0),
          TR7_FROM_INT(0),
@@ -11926,6 +11927,7 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, tr7
    tr7_t x, z, locals;
    tr7_vector_t vec;
 
+   /* get argument count and dotted status */
    z = expr;
    x = TR7_CAR(z);
    nrarg = (int)TR7_TO_INT(x);
@@ -11935,11 +11937,16 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, tr7
       dotted = 1;
       nrarg = -(1 + nrarg);
    }
+
+   /* get count of locals and allocate it */
    z = TR7_CDR(z);
    x = TR7_CAR(z);
    nlocals = (int)TR7_TO_INT(x);
    locals = alloc_vector(tsc, 1 + nlocals);
+   /* TODO CHECK!!! */
    vec = TR7_TO_VECTOR(locals);
+
+   /* set locals with arguments */
    idx = 0;
    x = args;
    while (idx < nrarg) {
@@ -11952,11 +11959,15 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, tr7
       TR7_VECTOR_ITEM(vec, ++idx) = x;
    else if (!TR7_IS_NIL(x))
       /* return Error_0(tsc,"too many arguments"); */{}
-   while (idx < nlocals)
+   while (idx < nlocals) /* ERROR? */
       TR7_VECTOR_ITEM(vec, ++idx) = TR7_VOID;
+
+   /* link locals with parents */
    TR7_VECTOR_ITEM(vec, 0) = TR7_CAR(closure->env);
    tsc->stof_locals = locals;
    tsc->envir = TR7_CDR(closure->env);
+
+   /* evaluate the expresion in the current context */
    z = TR7_CDR(z);
 #if 0
 log_str(tsc, "entering lambda ");
