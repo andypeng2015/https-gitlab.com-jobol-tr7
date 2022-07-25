@@ -1040,17 +1040,17 @@ mark_cell:
       exmark = 1;
       break;
 
-   case TR7_HEAD_KIND_MACRO:
-   case TR7_HEAD_KIND_LAMBDA:
-#if USE_SCHEME_CASE_LAMBDA
-   case TR7_HEAD_KIND_CASE_LAMBDA:
-#endif
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
    case TR7_HEAD_KIND_PARAMSAVE:
       exmark = 2;
       break;
 
+   case TR7_HEAD_KIND_MACRO:
+   case TR7_HEAD_KIND_LAMBDA:
+#if USE_SCHEME_CASE_LAMBDA
+   case TR7_HEAD_KIND_CASE_LAMBDA:
+#endif
    case TR7_HEAD_KIND_GUARD:
    case TR7_HEAD_KIND_STACK:
       exmark = 3;
@@ -4184,21 +4184,15 @@ static eval_status_t exec_ff(tr7_engine_t tsc, tr7_t args, tr7_ff_t ff)
 */
 
 /* make closure. */
-static tr7_t mk_closure(tr7_engine_t tsc, tr7_t expr, tr7_t env, int kind)
+static tr7_t mk_closure(tr7_engine_t tsc, tr7_t expr, tr7_t env, tr7_t stlocs, int kind)
 {
    tr7_closure_t x = GET_CELLS(tsc, x, 0);
 
    x->head = kind;
    x->expr = expr;
    x->env = env;
+   x->stlocs = stlocs;
    return push_recent_cell(tsc, x);
-}
-
-/* make lambda. */
-static tr7_t mk_lambda(tr7_engine_t tsc, tr7_t expr, tr7_t env)
-{
-   tr7_t locenv = TR7_CONS2(tsc, TR7_NIL, env);
-   return mk_closure(tsc, expr, locenv, TR7_HEAD_KIND_LAMBDA);
 }
 
 /*
@@ -4450,7 +4444,7 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
 
 static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 {
-   return mk_lambda(tsc,
+   return mk_closure(tsc,
       TR7_LIST10(tsc,
          TR7_FROM_INT(-1),
          TR7_FROM_INT(1),
@@ -4462,12 +4456,14 @@ static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
          BOP(ARGN),
          BOP(PROCN),
          PROC(TYPCON)),
-      tsc->envir);
+      tsc->envir,
+      TR7_NIL,
+      TR7_HEAD_KIND_LAMBDA);
 }
 
 static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 {
-   return mk_lambda(tsc,
+   return mk_closure(tsc,
       TR7_LIST10(tsc,
          TR7_FROM_INT(-1),
          TR7_FROM_INT(1),
@@ -4479,12 +4475,14 @@ static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
          BOP(ARGN),
          BOP(PROCN),
          PROC(TYPP)),
-      tsc->envir);
+      tsc->envir,
+      TR7_NIL,
+      TR7_HEAD_KIND_LAMBDA);
 }
 
 static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
-   return mk_lambda(tsc,
+   return mk_closure(tsc,
       TR7_LIST12(tsc,
          TR7_FROM_INT(-1),
          TR7_FROM_INT(1),
@@ -4498,12 +4496,14 @@ static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
          BOP(ARGN),
          BOP(PROCN),
          PROC(TYPACC)),
-      tsc->envir);
+      tsc->envir,
+      TR7_NIL,
+      TR7_HEAD_KIND_LAMBDA);
 }
 
 static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
-   return mk_lambda(tsc,
+   return mk_closure(tsc,
       TR7_LIST12(tsc,
          TR7_FROM_INT(-1),
          TR7_FROM_INT(1),
@@ -4517,7 +4517,9 @@ static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
          BOP(ARGN),
          BOP(PROCN),
          PROC(TYPMOD)),
-      tsc->envir);
+      tsc->envir,
+      TR7_NIL,
+      TR7_HEAD_KIND_LAMBDA);
 }
 /*
 * Is 'item' a record?
@@ -11963,9 +11965,9 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, tr7
       TR7_VECTOR_ITEM(vec, ++idx) = TR7_VOID;
 
    /* link locals with parents */
-   TR7_VECTOR_ITEM(vec, 0) = TR7_CAR(closure->env);
+   TR7_VECTOR_ITEM(vec, 0) = closure->stlocs;
    tsc->stof_locals = locals;
-   tsc->envir = TR7_CDR(closure->env);
+   tsc->envir = closure->env;
 
    /* evaluate the expresion in the current context */
    z = TR7_CDR(z);
@@ -12208,14 +12210,12 @@ log_str(tsc, "\n");
             code = TR7_CDDR(code);
       }
       else if (TR7EQ(item, BOP(LAMBDA))) {
-         val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
-         tsc->value = mk_closure(tsc, TR7_CAR(code), val, TR7_HEAD_KIND_LAMBDA);
+         tsc->value = mk_closure(tsc, TR7_CAR(code), tsc->envir, tsc->stof_locals, TR7_HEAD_KIND_LAMBDA);
          code = TR7_CDR(code);
       }
 #if USE_SCHEME_CASE_LAMBDA
       else if (TR7EQ(item, BOP(CASE_LAMBDA))) {
-         val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
-         tsc->value = mk_closure(tsc, TR7_CAR(code), val, TR7_HEAD_KIND_CASE_LAMBDA);
+         tsc->value = mk_closure(tsc, TR7_CAR(code), tsc->envir, tsc->stof_locals, TR7_HEAD_KIND_CASE_LAMBDA);
          code = TR7_CDR(code);
       }
 #endif
