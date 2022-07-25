@@ -139,7 +139,6 @@ tr7> (letrec ((even? (lambda (n) (if (zero? n) #t (odd? (- n 1))))) (odd? (lambd
 tr7> (letrec* ((p (lambda (x) (+ 1 (q (- x 1))))) (q (lambda (y) (if (zero? y) 0 (+ 1 (p (- y 1)))))) (x (p 5)) (y x)) y)
 5
 tr7> (define-syntax values->list (syntax-rules () ((values->list expr) (call-with-values (lambda () expr) list))))
-#t
 tr7> (let again ((i 0)) (write (values->list (exact-integer-sqrt i))) (newline) (unless (> i 20) (again (+ i 1))))
 (0 0)
 (1 0)
@@ -287,7 +286,6 @@ outer
 tr7> (letrec-syntax ((my-or (syntax-rules () ((my-or) #f) ((my-or e) e) ((my-or e1 e2 ...) (let ((temp e1)) (if temp temp (my-or e2 ...))))))) (let ((x #f) (y 7) (temp 8) (let odd?) (if even?)) (my-or x (let temp) (if y) y)))
 7
 tr7> (define-syntax be-like-begin (syntax-rules () ((be-like-begin name) (define-syntax name (syntax-rules () ((name expr (... ...)) (begin expr (... ...))))))))
-#t
 tr7> (be-like-begin sequence)
 #t
 tr7> (sequence 1 2 3 4)

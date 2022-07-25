@@ -7039,41 +7039,6 @@ static int get_libname(tr7_t libname, char buffer[], int size)
 
 /* ========== Evaluation Cycle: handling stack ========== */
 
-static eval_status_t s_goto(tr7_engine_t tsc, operid_t op)
-{
-   tsc->curop = op;
-   return Cycle_Goto;
-}
-
-static eval_status_t s_exec(tr7_engine_t tsc, tr7_t oper, tr7_t args)
-{
-   tsc->oper = oper;
-   tsc->args = args;
-   return s_goto(tsc, OPERID(EXEC));
-}
-
-static eval_status_t s_exec_0(tr7_engine_t tsc, tr7_t oper)
-{
-   return s_exec(tsc, oper, TR7_NIL);
-}
-
-static eval_status_t s_exec_1(tr7_engine_t tsc, tr7_t oper, tr7_t arg1)
-{
-   return s_exec(tsc, oper, TR7_LIST1(tsc, arg1));
-}
-
-static eval_status_t s_eval(tr7_engine_t tsc, tr7_t expr)
-{
-   tsc->args = expr;
-   return s_goto(tsc, OPERID(IEVAL));
-}
-
-static eval_status_t s_run(tr7_engine_t tsc, tr7_t expr)
-{
-   tsc->args = expr;
-   return s_goto(tsc, OPERID(RUN));
-}
-
 /* exit the current frame */
 static eval_status_t s_return(tr7_engine_t tsc)
 {
@@ -7242,6 +7207,43 @@ static void s_save_cons(tr7_engine_t tsc, operid_t op, tr7_t car, tr7_t cdr)
 static void s_save_arg1(tr7_engine_t tsc, operid_t op, tr7_t arg1)
 {
    s_save_cons(tsc, op, arg1, TR7_NIL);
+}
+
+static eval_status_t s_goto(tr7_engine_t tsc, operid_t op)
+{
+   tsc->curop = op;
+   return Cycle_Goto;
+}
+
+static eval_status_t s_exec(tr7_engine_t tsc, tr7_t oper, tr7_t args)
+{
+   tsc->oper = oper;
+   tsc->args = args;
+   return s_goto(tsc, OPERID(EXEC));
+}
+
+static eval_status_t s_exec_0(tr7_engine_t tsc, tr7_t oper)
+{
+   return s_exec(tsc, oper, TR7_NIL);
+}
+
+static eval_status_t s_exec_1(tr7_engine_t tsc, tr7_t oper, tr7_t arg1)
+{
+   return s_exec(tsc, oper, TR7_LIST1(tsc, arg1));
+}
+
+static eval_status_t s_eval(tr7_engine_t tsc, tr7_t expr)
+{
+   tsc->args = expr;
+   return s_goto(tsc, OPERID(IEVAL));
+}
+
+static eval_status_t s_run(tr7_engine_t tsc, tr7_t expr)
+{
+   if (TR7_IS_VOID(expr))
+      return s_return_void(tsc);
+   tsc->args = expr;
+   return s_goto(tsc, OPERID(RUN));
 }
 
 /* ========== Evaluation Cycle: handling dynamic wind ========== */
@@ -15815,8 +15817,13 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
    struct cpl_error_s error;
    cpl_init(&cpl, tsc, &error);
    rc = compile_expression(&cpl, expr);
+   if (rc < 0) /* TODO: check if error exists */
+      return s_return(cpl.tsc);
+   /* no return when only syntaxic */
+   if (TR7_IS_NIL(cpl.cont))
+      return s_return_void(cpl.tsc);
    /* emit let if needed */
-   if (rc >= 0 && cpl.count > 0)
+   if (cpl.count > 0)
       rc = cpl_emit2(&cpl, BOP(LET), TR7_FROM_INT(cpl.count));
    return s_return_single(cpl.tsc, cpl.cont);
 }
