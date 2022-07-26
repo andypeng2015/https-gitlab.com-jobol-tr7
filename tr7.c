@@ -6128,6 +6128,9 @@ static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
    if (TR7_IS_PAIR(item)
 #if DUMP_LAMBDAS
     || TR7_IS_LAMBDA(item)
+#if USE_SCHEME_CASE_LAMBDA
+    || TR7_IS_CASE_LAMBDA(item)
+#endif
 #endif
     || TR7_IS_VECTOR(item)) {
       /* yes, to be checked.
@@ -6159,7 +6162,11 @@ static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
             anchors = do_scan_loops(tsc, TR7_CDR(item), anchors, trail);
          }
 #if DUMP_LAMBDAS
+#if USE_SCHEME_CASE_LAMBDA
+         else if (TR7_IS_LAMBDA(item) || TR7_IS_CASE_LAMBDA(item)) {
+#else
          else if (TR7_IS_LAMBDA(item)) {
+#endif
             anchors = do_scan_loops(tsc, TR7_TO_CLOSURE(item)->expr, anchors, trail);
          }
 #endif
@@ -6195,6 +6202,9 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
    if (TR7_IS_PAIR(item)
 #if DUMP_LAMBDAS
     || TR7_IS_LAMBDA(item)
+#if USE_SCHEME_CASE_LAMBDA
+    || TR7_IS_CASE_LAMBDA(item)
+#endif
 #endif
     || TR7_IS_VECTOR(item)) {
       /* yes, to be checked.
@@ -6212,7 +6222,11 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
             set = do_scan_shareds(tsc, TR7_CDR(item), set);
          }
 #if DUMP_LAMBDAS
+#if USE_SCHEME_CASE_LAMBDA
+         else if (TR7_IS_LAMBDA(item) || TR7_IS_CASE_LAMBDA(item)) {
+#else
          else if (TR7_IS_LAMBDA(item)) {
+#endif
             set = do_scan_shareds(tsc, TR7_TO_CLOSURE(item)->expr, set);
          }
 #endif
