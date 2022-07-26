@@ -7569,6 +7569,7 @@ enum guard_index {
    Guard_Handler,
    Guard_Type,
    Guard_Locals,
+   Guard_Dump,
    Guard_Args,
    Guard_Params,
    Guard_DynWind,
@@ -7595,6 +7596,7 @@ static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
    TR7_ITEM_VECTOR(item, Guard_Handler) = handler;    /* guard */
    TR7_ITEM_VECTOR(item, Guard_Type) = TR7_FROM_INT(type);    /* type */
    TR7_ITEM_VECTOR(item, Guard_Locals) = tsc->stof_locals; /* locals */
+   TR7_ITEM_VECTOR(item, Guard_Dump) = tsc->dump; /* continuation */
    TR7_ITEM_VECTOR(item, Guard_Args) = TR7_NIL; /* args */
    TR7_ITEM_VECTOR(item, Guard_Params) = TR7_NIL; /* params */
    TR7_ITEM_VECTOR(item, Guard_DynWind) = TR7_NIL; /* dyn-wind */
@@ -7616,8 +7618,10 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
 {
    tr7_t handler;
    tr7_t guard;
+   tr7_t dump;
    enum guard_type type;
 
+   dump = tsc->dump;
    for(;;) {
       guard = tsc->stof_guards;
       if (TR7_IS_NIL(guard)) {
@@ -7625,9 +7629,10 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
          return Cycle_Exit;
       }
       /* inspect the found guard */
-      tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Previous) = tsc->stof_guards;
+      tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Previous);
       handler = TR7_ITEM_VECTOR(guard, Guard_Handler);
       type = TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Type));
+      tsc->dump = TR7_ITEM_VECTOR(guard, Guard_Dump);
       tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Locals);
 /*
       TR7_ITEM_VECTOR(guard, Guard_Args);
@@ -7638,14 +7643,22 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
       case Guard_Type_Guard:
          set_value(tsc, errobj);
          return s_run(tsc, handler);
-      case Guard_Type_Root:
       case Guard_Type_Handler:
+         guard_push(tsc, tsc->stof_guards, Guard_Type_Repeat);
+         if (continuable)
+            tsc->dump = dump;
+         else
+            s_save(tsc, OPERID(RERAISE), errobj);
+         return s_exec_1(tsc, handler, errobj);
+      case Guard_Type_Root:
          return s_exec_1(tsc, handler, errobj);
       case Guard_Type_Repeat:
          tsc->stof_guards = handler;
          break;
       }
 /*
+   return guard_push(tsc, handler, Guard_Type_Guard);
+
       gkind = TR7_HEAD_UVALUE(guard->head);
       if (gkind & TR7_GUARD_KIND_REPEAT)
          guard = s_get_guard(tsc, guard->env);
@@ -7662,10 +7675,6 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
                s_save(tsc, OPERID(RERAISE), errobj);
             return s_exec_1(tsc, guard->expr, errobj);
          }
-
-         expr = guard->expr;
-         new_slot_in_env(tsc, TR7_CAR(expr), errobj);
-         return do_guard_cond(tsc, TR7_CDR(expr));
       }
 */
    }
@@ -7676,7 +7685,6 @@ static eval_status_t proc_with_exception_handler(tr7_engine_t tsc)
    tr7_t expr = tsc->args;
    tr7_t handler = TR7_CAR(expr);
    tr7_t thunk = TR7_CADR(expr);
-   s_save(tsc, OPERID(RERAISE), TR7_NIL);
    guard_push_handler(tsc, handler);
    return s_exec_0(tsc, thunk);
 }
