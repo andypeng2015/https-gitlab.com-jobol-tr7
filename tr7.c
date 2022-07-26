@@ -7604,12 +7604,12 @@ static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
 
 static int guard_push_handler(tr7_engine_t tsc, tr7_t handler)
 {
-   return guard_push(tsc, handler, Guard_Type_Guard);
+   return guard_push(tsc, handler, Guard_Type_Handler);
 }
 
 static int guard_push_guard(tr7_engine_t tsc, tr7_t handler)
 {
-   return guard_push(tsc, handler, Guard_Type_Handler);
+   return guard_push(tsc, handler, Guard_Type_Guard);
 }
 
 static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
@@ -7636,8 +7636,10 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
 */
       switch (type) {
       case Guard_Type_Guard:
-      case Guard_Type_Handler:
+         set_value(tsc, errobj);
+         return s_run(tsc, handler);
       case Guard_Type_Root:
+      case Guard_Type_Handler:
          return s_exec_1(tsc, handler, errobj);
       case Guard_Type_Repeat:
          tsc->stof_guards = handler;
@@ -12404,6 +12406,20 @@ static int cpl_error_improper_list(cpl_t cpl, tr7_t args)
    return cpl_error_syntax(cpl, "improper list", args);
 }
 /*
+* report not a pair
+*/
+static int cpl_error_not_a_pair(cpl_t cpl, tr7_t args)
+{
+   return cpl_error_syntax(cpl, "not a pair", args);
+}
+/*
+* report not a symbol
+*/
+static int cpl_error_not_a_symbol(cpl_t cpl, tr7_t args)
+{
+   return cpl_error_syntax(cpl, "not a symbol", args);
+}
+/*
 * set the given CONT
 * raise out-of-memory error if cont is TR7_NIL
 */
@@ -12599,7 +12615,7 @@ static int compile_optional_sequence(cpl_t cpl, tr7_t args)
    if (TR7_IS_NIL(args))
       rc = 0;
    else if (!TR7_IS_PAIR(args))
-      rc = -1;
+      rc = cpl_error_not_a_pair(cpl, args);
    else {
       rc = compile_optional_sequence(cpl, TR7_CDR(args));
       if (rc >= 0)
@@ -12611,8 +12627,10 @@ static int compile_optional_sequence(cpl_t cpl, tr7_t args)
 static int compile_sequence(cpl_t cpl, tr7_t args)
 {
    int rc;
-   if (!TR7_IS_PAIR(args))
-      rc = -1;
+   if (TR7_IS_NIL(args))
+      rc = cpl_error_syntax(cpl, "empty sequence", args);
+   else if (!TR7_IS_PAIR(args))
+      rc = cpl_error_not_a_pair(cpl, args);
    else {
       rc = compile_optional_sequence(cpl, TR7_CDR(args));
       if (rc >= 0)
@@ -13065,37 +13083,41 @@ static int syn_unless(cpl_t cpl, tr7_t args)
    return rc;
 }
 
+/*
+* compiling either 'cond' or 'guard' handler
+*/
 static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
 {
-   int rc;
    tr7_t clause, rem, cond, action, cont, iffalse;
+   int rc;
 
    /* end of condition clauses without else */
    if (TR7_IS_NIL(args)) {
-      if (!cpl_is_symbol(cpl, gvar))
-         return 0;
-      /* in a guard */
+      if (TR7_IS_VOID(gvar))
+         return 0; /* in cond */
+      /* in a guard, emit raise continuable */
       rc = cpl_emit3(cpl, BOP(ARG1), BOP(PROCN), PROC(RAISECON));
-      return compile_get_var(cpl, gvar);
+      return rc < 0 ? rc : compile_get_var(cpl, gvar);
    }
 
-   /* not a list?! */
-   if (!TR7_IS_PAIR(args))
-      return -1;
-
    /* extract first clause and remaining clauses */
+   if (!TR7_IS_PAIR(args))
+      return cpl_error_not_a_pair(cpl, args);
    clause = TR7_CAR(args);
    rem = TR7_CDR(args);
 
    /* check the clause */
    if (!TR7_IS_PAIR(clause))
-      return -1;
+      return cpl_error_not_a_pair(cpl, clause);
    cond = TR7_CAR(clause);
    action = TR7_CDR(clause);
+
+   /* process else clause */
    if (TR7EQ(cond, SYMBOL(ELSE))) {
       /* else clause must be the last */
       if (!TR7_IS_NIL(rem))
-         return -1;
+         return cpl_error_syntax(cpl, "else isn't last clause", args);
+      /* compile the action */
       return compile_sequence(cpl, action);
    }
 
@@ -13110,9 +13132,10 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
    cpl->cont = cont;
    if (!TR7_IS_PAIR(action)
     || !TR7EQ(TR7_CAR(action), SYMBOL(FEED_TO)))
-      rc = compile_sequence(cpl, action);
+      /* not feeding to */
+      rc = compile_optional_sequence(cpl, action);
    else if (!TR7_IS_PAIR(TR7_CDR(action)))
-      rc = -1;
+      rc = cpl_error_not_a_pair(cpl, TR7_CDR(action));
    else {
       /* with feed-to => */
       rc = cpl_emit1(cpl, BOP(CALLN));
@@ -13751,42 +13774,54 @@ static int syn_parameterize(cpl_t cpl, tr7_t args)
 
    return cpl_emit2(cpl, BOP(PARAMETERIZE), cpl_swap_cont(cpl, cont));
 }
-
+/*
+* compiling 'guard'
+*/
 static int syn_guard(cpl_t upper, tr7_t args)
 {
    tr7_t handler, body, cont, gvar, clauses, guard;
-   int rc;
    cpl_vars_t savars;
    cpl_t lcpl;
+   int rc;
 
+   /* get the handler and the body */
    if (!TR7_IS_PAIR(args))
-      return -1;
+      return cpl_error_not_a_pair(upper, args);
    handler = TR7_CAR(args);
    body = TR7_CDR(args);
+
+   /* get the variable and the clauses */
    if (!TR7_IS_PAIR(handler))
-      return -1;
+      return cpl_error_not_a_pair(upper, handler);
    gvar = TR7_CAR(handler);
    clauses = TR7_CDR(handler);
-   if (!TR7_IS_SYMBOL(gvar))
-      return -1;
+   if (!cpl_is_symbol(upper, gvar))
+      return cpl_error_not_a_symbol(upper, gvar);
 
+   /* enter context of the handler */
    lcpl = cpl_vars_save(upper, &savars);
    compile_declare_var_local(lcpl, gvar);
    cont = lcpl->cont;
+
+   /* compile the handler */
    rc = compile_cond_or_guard(lcpl, clauses, gvar);
    if (rc < 0)
       return rc;
    rc = compile_set_var(lcpl, gvar);
    if (rc < 0)
       return rc;
+
+   /* restore context of the body */
    guard = lcpl->cont;
    cpl_vars_restore(upper, &savars);
-
    upper->cont = TR7_CONS2(upper->tsc, BOP(UNGUARD), cont);
+
+   /* compile the body */
    rc = compile_body(upper, body);
    if (rc < 0)
       return rc;
 
+   /* enter the guard */
    return cpl_emit2(upper, BOP(GUARD), guard);
 }
 /*
@@ -15817,8 +15852,12 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
    struct cpl_error_s error;
    cpl_init(&cpl, tsc, &error);
    rc = compile_expression(&cpl, expr);
-   if (rc < 0) /* TODO: check if error exists */
-      return s_return(cpl.tsc);
+   if (rc < 0) {
+      if (error.kind == CPL_ERROR_NONE)
+         cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
+      /* TODO: improve further reporting */
+      return Error_1(tsc, error.text, error.args);
+   }
    /* no return when only syntaxic */
    if (TR7_IS_NIL(cpl.cont))
       return s_return_void(cpl.tsc);

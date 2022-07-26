@@ -1307,13 +1307,9 @@ tr7> (define-record-type (<kind1> <root>) kind1 kind1? (value1 kind1-get1 kind1-
 tr7> (define-record-type (<kind2> <root>) kind2 kind2? (value1 kind2-get1 kind2-set1!) (value2 kind2-get2))
 tr7> (define-record-type (<kind22> <kind2>) kind22 kind22? (value22 kind22-get))
 tr7> (define r (root 1))
-r
 tr7> (define k1 (kind1 11 12 13))
-k1
 tr7> (define k2 (kind2 21 22 23))
-k2
 tr7> (define k22 (kind22 221 222 223 224))
-k22
 tr7> (root? r)
 #t
 tr7> (root? k1)
