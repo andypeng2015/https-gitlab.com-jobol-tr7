@@ -38,11 +38,9 @@
    `(a ,b `(,c ,,d))
 
    ; begin
-   ;(begin)
    (begin 1)
    (begin 1 2)
    (begin 1 2 3)
-   ;(begin (a b) (c d (e)) (f))
 
    ; if then else
    (if a b)
@@ -148,7 +146,9 @@
    (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
 
    ; parameterize
-   (parameterize ((a 1)((b) 2)) u v)
+   (let ((a (make-parameter 8))
+         (b (make-parameter 9)))
+         (cons (parameterize ((a 1)(b 2)) (cons (a) (b))) (cons (a) (b))))
 
    ; define-record-type
    (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))

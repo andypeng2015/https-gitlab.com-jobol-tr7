@@ -1,274 +1,270 @@
 
 a
-  ==> (#<#_RUN_> __GETG__ a)
+  ==> (__GETG__ a)
   ... <a>
 
 'a
-  ==> (#<#_RUN_> a)
+  ==> (a)
   ... a
 
 '(a b)
-  ==> (#<#_RUN_> (a b))
+  ==> ((a b))
   ... (a b)
 
 'a
-  ==> (#<#_RUN_> a)
+  ==> (a)
   ... a
 
 `,a
-  ==> (#<#_RUN_> __GETG__ a)
+  ==> (__GETG__ a)
   ... <a>
 
 `(,a)
-  ==> (#<#_RUN_> __GETG__ a __ARG1__ __PROCN__ #<list>)
+  ==> (__GETG__ a __ARG1__ __PROCN__ #<list>)
   ... (<a>)
 
 `(,a b)
-  ==> (#<#_RUN_> (b) __ARG1__ __GETG__ a __ARGN__ __PROCN__ #<cons>)
+  ==> ((b) __ARG1__ __GETG__ a __ARGN__ __PROCN__ #<cons>)
   ... (<a> b)
 
 `(a ,b)
-  ==> (#<#_RUN_> __GETG__ b __ARG1__ __PROCN__ #<list> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
+  ==> (__GETG__ b __ARG1__ __PROCN__ #<list> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
   ... (a <b>)
 
 `(a ,b c)
-  ==> (#<#_RUN_> (c) __ARG1__ __GETG__ b __ARGN__ __PROCN__ #<cons> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
+  ==> ((c) __ARG1__ __GETG__ b __ARGN__ __PROCN__ #<cons> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
   ... (a <b> c)
 
 `(a ,b c d)
-  ==> (#<#_RUN_> (c d) __ARG1__ __GETG__ b __ARGN__ __PROCN__ #<cons> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
+  ==> ((c d) __ARG1__ __GETG__ b __ARGN__ __PROCN__ #<cons> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
   ... (a <b> c d)
 
 `(a ,@(action 1 2) c)
-  ==> (#<#_RUN_> (c) __ARG1__ 2 __ARG1__ 1 __ARGN__ __GETG__ action __CALLN__ __ARGN__ __PROCN__ #<append> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
+  ==> ((c) __ARG1__ 2 __ARG1__ 1 __ARGN__ __GETG__ action __CALLN__ __ARGN__ __PROCN__ #<append> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
   ... (a 1 2 c)
 
 `(a ,b `(,c ,,d))
-  ==> (#<#_RUN_> __GETG__ d __ARG1__ __PROCN__ #<list> __ARG1__ unquote __ARGN__ __PROCN__ #<cons> __ARG1__ __PROCN__ #<list> __ARG1__ ,c __ARGN__ __PROCN__ #<cons> __ARG1__ __PROCN__ #<list> __ARG1__ quasiquote __ARGN__ __PROCN__ #<cons> __ARG1__ __PROCN__ #<list> __ARG1__ __GETG__ b __ARGN__ __PROCN__ #<cons> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
+  ==> (__GETG__ d __ARG1__ __PROCN__ #<list> __ARG1__ unquote __ARGN__ __PROCN__ #<cons> __ARG1__ __PROCN__ #<list> __ARG1__ ,c __ARGN__ __PROCN__ #<cons> __ARG1__ __PROCN__ #<list> __ARG1__ quasiquote __ARGN__ __PROCN__ #<cons> __ARG1__ __PROCN__ #<list> __ARG1__ __GETG__ b __ARGN__ __PROCN__ #<cons> __ARG1__ a __ARGN__ __PROCN__ #<cons>)
   ... (a <b> `(,c ,<d>))
 
-(begin)
-  ==> ()
-  ... ()
-
 (begin 1)
-  ==> (#<#_RUN_> 1)
+  ==> (1)
   ... 1
 
 (begin 1 2)
-  ==> (#<#_RUN_> 1 2)
+  ==> (1 2)
   ... 2
 
 (begin 1 2 3)
-  ==> (#<#_RUN_> 1 2 3)
+  ==> (1 2 3)
   ... 3
 
 (if a b)
-  ==> (#<#_RUN_> __GETG__ a __IF__ (__GETG__ b))
+  ==> (__GETG__ a __IF__ (__GETG__ b))
   ... <b>
 
 (if a b c)
-  ==> (#<#_RUN_> __GETG__ a __IF__ (__GETG__ b) __GETG__ c)
+  ==> (__GETG__ a __IF__ (__GETG__ b) __GETG__ c)
   ... <b>
 
 (if (not a) b c)
-  ==> (#<#_RUN_> __GETG__ a __IF__ (__GETG__ c) __GETG__ b)
+  ==> (__GETG__ a __IF__ (__GETG__ c) __GETG__ b)
   ... <c>
 
 (begin 0 (if a b c) d)
-  ==> (#<#_RUN_> 0 __GETG__ a __IF__ (__GETG__ b . #1=(__GETG__ d)) __GETG__ c . #1#)
+  ==> (0 __GETG__ a __IF__ (__GETG__ b . #1=(__GETG__ d)) __GETG__ c . #1#)
   ... <d>
 
 (unless a b c)
-  ==> (#<#_RUN_> __GETG__ a __IF__ () __GETG__ b __GETG__ c)
+  ==> (__GETG__ a __IF__ () __GETG__ b __GETG__ c)
   ... <a>
 
 (when a b c)
-  ==> (#<#_RUN_> __GETG__ a __IF__ (__GETG__ b __GETG__ c))
+  ==> (__GETG__ a __IF__ (__GETG__ b __GETG__ c))
   ... <c>
 
 (or)
-  ==> (#<#_RUN_> #f)
+  ==> (#f)
   ... #f
 
 (or a)
-  ==> (#<#_RUN_> __GETG__ a)
+  ==> (__GETG__ a)
   ... <a>
 
 (or a b)
-  ==> (#<#_RUN_> __GETG__ a __IF__ () __GETG__ b)
+  ==> (__GETG__ a __IF__ () __GETG__ b)
   ... <a>
 
 (or a b c)
-  ==> (#<#_RUN_> __GETG__ a __IF__ () __GETG__ b __IF__ () __GETG__ c)
+  ==> (__GETG__ a __IF__ () __GETG__ b __IF__ () __GETG__ c)
   ... <a>
 
 (and)
-  ==> (#<#_RUN_> #t)
+  ==> (#t)
   ... #t
 
 (and a)
-  ==> (#<#_RUN_> __GETG__ a)
+  ==> (__GETG__ a)
   ... <a>
 
 (and a b)
-  ==> (#<#_RUN_> __GETG__ a __IF__ (__GETG__ b))
+  ==> (__GETG__ a __IF__ (__GETG__ b))
   ... <b>
 
 (and a b c)
-  ==> (#<#_RUN_> __GETG__ a __IF__ (__GETG__ b __IF__ (__GETG__ c)))
+  ==> (__GETG__ a __IF__ (__GETG__ b __IF__ (__GETG__ c)))
   ... <c>
 
 (cond (#t 1))
-  ==> (#<#_RUN_> #t __IF__ (1))
+  ==> (#t __IF__ (1))
   ... 1
 
 (cond (#t 1) (#f 6))
-  ==> (#<#_RUN_> #t __IF__ (1) #f __IF__ (6))
+  ==> (#t __IF__ (1) #f __IF__ (6))
   ... 1
 
 (cond (#t 1) (else 6))
-  ==> (#<#_RUN_> #t __IF__ (1) 6)
+  ==> (#t __IF__ (1) 6)
   ... 1
 
 (cond (#t 1) ((or #f #t) => x) (else 8))
-  ==> (#<#_RUN_> #t __IF__ (1) #f __IF__ #1=(__IF__ (__ARG1__ __GETG__ x __CALLN__) 8) #t . #1#)
+  ==> (#t __IF__ (1) #f __IF__ #1=(__IF__ (__ARG1__ __GETG__ x __CALLN__) 8) #t . #1#)
   ... 1
 
 (case a ((1 2 3) 1) ((4 5 6) 2) (else 3))
-  ==> (#<#_RUN_> __GETG__ a __CASE__ (1 2 3) (1) __CASE__ (4 5 6) (2) 3)
+  ==> (__GETG__ a __CASE__ (1 2 3) (1) __CASE__ (4 5 6) (2) 3)
   ... 3
 
 (case a ((1 2 3) 1) ((4 <a> 6) 2) (else 3))
-  ==> (#<#_RUN_> __GETG__ a __CASE__ (1 2 3) (1) __CASE__ (4 <a> 6) (2) 3)
+  ==> (__GETG__ a __CASE__ (1 2 3) (1) __CASE__ (4 <a> 6) (2) 3)
   ... 2
 
 (case a ((1 2 3) => x) ((4 5 6) => y) (else => pass))
-  ==> (#<#_RUN_> __GETG__ a __CASE__ (1 2 3) (__ARG1__ __GETG__ x __CALLN__) __CASE__ (4 5 6) (__ARG1__ __GETG__ y __CALLN__) __ARG1__ __GETG__ pass __CALLN__)
+  ==> (__GETG__ a __CASE__ (1 2 3) (__ARG1__ __GETG__ x __CALLN__) __CASE__ (4 5 6) (__ARG1__ __GETG__ y __CALLN__) __ARG1__ __GETG__ pass __CALLN__)
   ... (<a>)
 
 (let () 5)
-  ==> (#<#_RUN_> 5)
+  ==> (5)
   ... 5
 
 (let ((a u) (b a)) a b)
-  ==> (#<#_RUN_> __LET__ 2 __GETG__ u __SETL__ 0 0 __GETG__ a __SETL__ 0 1 __GETL__ 0 0 __GETL__ 0 1)
+  ==> (__LET__ 2 __GETG__ u __SETL__ 0 0 __GETG__ a __SETL__ 0 1 __GETL__ 0 0 __GETL__ 0 1)
   ... <a>
 
 (let* ((a u) (b a)) a b)
-  ==> (#<#_RUN_> __LET__ 2 __GETG__ u __SETL__ 0 0 __GETL__ 0 0 __SETL__ 0 1 __GETL__ 0 0 __GETL__ 0 1)
+  ==> (__LET__ 2 __GETG__ u __SETL__ 0 0 __GETL__ 0 0 __SETL__ 0 1 __GETL__ 0 0 __GETL__ 0 1)
   ... <u>
 
 (let ((a 5)) (let ((b a)) b) a)
-  ==> (#<#_RUN_> __LET__ 2 5 __SETL__ 0 0 __GETL__ 0 0 __SETL__ 0 1 __GETL__ 0 1 __GETL__ 0 0)
+  ==> (__LET__ 2 5 __SETL__ 0 0 __GETL__ 0 0 __SETL__ 0 1 __GETL__ 0 1 __GETL__ 0 0)
   ... 5
 
 (let-values (((a b) (values 5 6))) b a)
-  ==> (#<#_RUN_> __LET__ 2 6 __ARG1__ 5 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1 __GETL__ 0 1 __GETL__ 0 0)
+  ==> (__LET__ 2 6 __ARG1__ 5 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1 __GETL__ 0 1 __GETL__ 0 0)
   ... 5
 
 (let fact5 ((n 5)) (if (zero? n) 1 (* n (fact5 (- n 1)))))
-  ==> (#<#_RUN_> __LET__ 1 5 __ARG1__ __LAMBDA__ (1 1 __GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (1) 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARG1__ __GETL__ 1 0 __CALLN__ __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*>) __SETL__ 0 0 __CALLN__)
+  ==> (__LET__ 1 5 __ARG1__ __LAMBDA__ (1 1 __GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (1) 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARG1__ __GETL__ 1 0 __CALLN__ __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*>) __SETL__ 0 0 __CALLN__)
   ... 120
 
 (let fact5 ((n 5) (r 1)) (if (zero? n) r (fact5 (- n 1) (* n r))))
-  ==> (#<#_RUN_> __LET__ 1 1 __ARG1__ 5 __ARGN__ __LAMBDA__ (2 2 __GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (__GETL__ 0 1) __GETL__ 0 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*> __ARG1__ 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARGN__ __GETL__ 1 0 __CALLN__) __SETL__ 0 0 __CALLN__)
+  ==> (__LET__ 1 1 __ARG1__ 5 __ARGN__ __LAMBDA__ (2 2 __GETL__ 0 0 __ARG1__ __PROCN__ #<zero?> __IF__ (__GETL__ 0 1) __GETL__ 0 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<*> __ARG1__ 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<-> __ARGN__ __GETL__ 1 0 __CALLN__) __SETL__ 0 0 __CALLN__)
   ... 120
 
 (define a 3)
-  ==> (#<#_RUN_> 3 __SETG__ a)
-  ... 3
+  ==> (3 __SETG__ a)
+  ... #<VOID>
 
 (let () (define a 4))
-  ==> (#<#_RUN_> __LET__ 1 4 __SETL__ 0 0)
+  ==> (__LET__ 1 4 __SETL__ 0 0)
   ... 4
 
 (define (1+ x) (+ x 1))
-  ==> (#<#_RUN_> __LAMBDA__ (1 1 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<+>) __SETG__ 1+)
-  ... #<?>
+  ==> (__LAMBDA__ (1 1 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<+>) __SETG__ 1+)
+  ... #<VOID>
 
 (define-values (a b) (values 5 6))
-  ==> (#<#_RUN_> 6 __ARG1__ 5 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETG__ a __SETG__ b)
-  ... 5
+  ==> (6 __ARG1__ 5 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETG__ a __SETG__ b)
+  ... #<VOID>
 
 (let () (define-values (a b) (values 7 8)))
-  ==> (#<#_RUN_> __LET__ 2 8 __ARG1__ 7 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1)
+  ==> (__LET__ 2 8 __ARG1__ 7 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1)
   ... 7
 
 (set! a 9)
-  ==> (#<#_RUN_> 9 __SETG__ a)
-  ... 9
+  ==> (9 __SETG__ a)
+  ... #<VOID>
 
 (let () (set! a 15))
-  ==> (#<#_RUN_> 15 __SETG__ a)
-  ... 15
+  ==> (15 __SETG__ a)
+  ... #<VOID>
 
 (let ((a 1) (b 2)) (set! a 20))
-  ==> (#<#_RUN_> __LET__ 2 1 __SETL__ 0 0 2 __SETL__ 0 1 20 __SETL__ 0 0)
+  ==> (__LET__ 2 1 __SETL__ 0 0 2 __SETL__ 0 1 20 __SETL__ 0 0)
   ... 20
 
 (lambda () e)
-  ==> (#<#_RUN_> __LAMBDA__ (0 0 __GETG__ e))
-  ... #<?>
+  ==> (__LAMBDA__ (0 0 __GETG__ e))
+  ... #<LAMBDA (0 0 __GETG__ e)>
 
 (lambda (a b) e a)
-  ==> (#<#_RUN_> __LAMBDA__ (2 2 __GETG__ e __GETL__ 0 0))
-  ... #<?>
+  ==> (__LAMBDA__ (2 2 __GETG__ e __GETL__ 0 0))
+  ... #<LAMBDA (2 2 __GETG__ e __GETL__ 0 0)>
 
 (lambda (a . b) (lambda u (+ e a c)))
-  ==> (#<#_RUN_> __LAMBDA__ (-2 2 __LAMBDA__ (-1 1 __GETG__ c __ARG1__ __GETL__ 1 0 __ARGN__ __GETG__ e __ARGN__ __PROCN__ #<+>)))
-  ... #<?>
+  ==> (__LAMBDA__ (-2 2 __LAMBDA__ (-1 1 __GETG__ c __ARG1__ __GETL__ 1 0 __ARGN__ __GETG__ e __ARGN__ __PROCN__ #<+>)))
+  ... #<LAMBDA (-2 2 __LAMBDA__ (-1 1 __GETG__ c __ARG1__ __GETL__ 1 0 __ARGN__ __GETG__ e __ARGN__ __PROCN__ #<+>))>
 
 (pass a)
-  ==> (#<#_RUN_> __GETG__ a __ARG1__ __PROCN__ #<list>)
+  ==> (__GETG__ a __ARG1__ __PROCN__ #<list>)
   ... (15)
 
 (pass a b)
-  ==> (#<#_RUN_> __GETG__ b __ARG1__ __GETG__ a __ARGN__ __PROCN__ #<list>)
+  ==> (__GETG__ b __ARG1__ __GETG__ a __ARGN__ __PROCN__ #<list>)
   ... (15 6)
 
 (pass a b c)
-  ==> (#<#_RUN_> __GETG__ c __ARG1__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
+  ==> (__GETG__ c __ARG1__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
   ... (15 6 <c>)
 
 (pass a b c d)
-  ==> (#<#_RUN_> __GETG__ d __ARG1__ __GETG__ c __ARGN__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
+  ==> (__GETG__ d __ARG1__ __GETG__ c __ARGN__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
   ... (15 6 <c> <d>)
 
 (pass a (pass b c) d)
-  ==> (#<#_RUN_> __GETG__ d __ARG1__ __GETG__ c __ARG1__ __GETG__ b __ARGN__ __PROCN__ #<list> __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
+  ==> (__GETG__ d __ARG1__ __GETG__ c __ARG1__ __GETG__ b __ARGN__ __PROCN__ #<list> __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
   ... (15 (6 <c>) <d>)
 
 (pass a b (pass c d))
-  ==> (#<#_RUN_> __GETG__ d __ARG1__ __GETG__ c __ARGN__ __PROCN__ #<list> __ARG1__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
+  ==> (__GETG__ d __ARG1__ __GETG__ c __ARGN__ __PROCN__ #<list> __ARG1__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
   ... (15 6 (<c> <d>))
 
 (pass a (pass b c d))
-  ==> (#<#_RUN_> __GETG__ d __ARG1__ __GETG__ c __ARGN__ __GETG__ b __ARGN__ __PROCN__ #<list> __ARG1__ __GETG__ a __ARGN__ __PROCN__ #<list>)
+  ==> (__GETG__ d __ARG1__ __GETG__ c __ARGN__ __GETG__ b __ARGN__ __PROCN__ #<list> __ARG1__ __GETG__ a __ARGN__ __PROCN__ #<list>)
   ... (15 (6 <c> <d>))
 
 ((car (pass pass)) c d)
-  ==> (#<#_RUN_> __GETG__ d __ARG1__ __GETG__ c __ARGN__ __GETG__ pass __ARG1__ __PROCN__ #<list> __ARG1__ __PROCN__ #<car> __CALLN__)
+  ==> (__GETG__ d __ARG1__ __GETG__ c __ARGN__ __GETG__ pass __ARG1__ __PROCN__ #<list> __ARG1__ __PROCN__ #<car> __CALLN__)
   ... (<c> <d>)
 
 (pass a b . c)
-  ==> (#<#_RUN_> __GETG__ c __ARGZ__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
+  ==> (__GETG__ c __ARGZ__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
   ... (15 6 . <c>)
 
 (pass a b c . d)
-  ==> (#<#_RUN_> __GETG__ d __ARGZ__ __GETG__ c __ARGN__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
+  ==> (__GETG__ d __ARGZ__ __GETG__ c __ARGN__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
   ... (15 6 <c> . <d>)
 
 (do () (#t))
-  ==> (#<#_RUN_> . #1=(#t __IF__ () . #1#))
+  ==> #1=(#t __IF__ () . #1#)
   ... #t
 
 (do () (#t 4))
-  ==> (#<#_RUN_> . #1=(#t __IF__ (4) . #1#))
+  ==> #1=(#t __IF__ (4) . #1#)
   ... 4
 
 (do ((i 1 (+ i 1))) ((> i 10)) (display i) (newline))
-  ==> (#<#_RUN_> __LET__ 1 1 __SETL__ 0 0 . #1=(10 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<>> __IF__ () __GETL__ 0 0 __ARG1__ __PROCN__ #<display> __PROC0__ #<newline> 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<+> __SETL__ 0 0 . #1#))
+  ==> (__LET__ 1 1 __SETL__ 0 0 . #1=(10 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<>> __IF__ () __GETL__ 0 0 __ARG1__ __PROCN__ #<display> __PROC0__ #<newline> 1 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<+> __ARG1__ __PROCN__ #<values> __MVAL__ 1 __SETL__ 0 0 . #1#))
   ... 1
 2
 3
@@ -282,89 +278,89 @@ a
 #t
 
 (do ((i 1 2) (j 3 4)) (5 6) 7 8)
-  ==> (#<#_RUN_> __LET__ 2 3 __SETL__ 0 1 1 __SETL__ 0 0 . #1=(5 __IF__ (6) 7 8 4 __SETL__ 0 1 2 __SETL__ 0 0 . #1#))
+  ==> (__LET__ 2 3 __SETL__ 0 1 1 __SETL__ 0 0 . #1=(5 __IF__ (6) 7 8 4 __ARG1__ 2 __ARGN__ __PROCN__ #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1 . #1#))
   ... 6
 
 (+ 1 2)
-  ==> (#<#_RUN_> 2 __ARG1__ 1 __ARGN__ __PROCN__ #<+>)
+  ==> (2 __ARG1__ 1 __ARGN__ __PROCN__ #<+>)
   ... 3
 
 (delay (+ 1 2))
-  ==> (#<#_RUN_> __DELAY__ (2 __ARG1__ 1 __ARGN__ __PROCN__ #<+>))
-  ... (2 __ARG1__ 1 __ARGN__ __PROCN__ #<+>)
+  ==> (__DELAY__ (2 __ARG1__ 1 __ARGN__ __PROCN__ #<+>))
+  ... #<PROMISE>
 
 (delay-force (+ 5 9))
-  ==> (#<#_RUN_> __DELAYFORCE__ (9 __ARG1__ 5 __ARGN__ __PROCN__ #<+>))
-  ... (9 __ARG1__ 5 __ARGN__ __PROCN__ #<+>)
+  ==> (__DELAYFORCE__ (9 __ARG1__ 5 __ARGN__ __PROCN__ #<+>))
+  ... #<PROMISE>
 
 (cond-expand (tr7 #f) (else #t))
-  ==> (#<#_RUN_> #f)
+  ==> (#f)
   ... #f
 
 (cond-expand (tr8 #f) (else #t))
-  ==> (#<#_RUN_> #t)
+  ==> (#t)
   ... #t
 
 (cond-expand ((not tr8) #f) (else #t))
-  ==> (#<#_RUN_> #f)
+  ==> (#f)
   ... #f
 
 (cond-expand ((and tr7 tr8) #f) (else #t))
-  ==> (#<#_RUN_> #t)
+  ==> (#t)
   ... #t
 
 (cond-expand ((or tr8 tr7) #f) (else #t))
-  ==> (#<#_RUN_> #f)
+  ==> (#f)
   ... #f
 
 (cond-expand (tr8 #f) (tr9 #f) (tr7 8) (else #t))
-  ==> (#<#_RUN_> 8)
+  ==> (8)
   ... 8
 
 (let () (guard (x (a => b) (x c) (else y)) u v w) z)
-  ==> (#<#_RUN_> __LET__ 1 __GUARD__ (__GETG__ a __IF__ (__ARG1__ __GETG__ b __CALLN__ . #1=(__GETG__ z)) __GETL__ 0 0 __IF__ (__GETG__ c . #1#) __GETG__ y . #1#) __GETG__ u __GETG__ v __GETG__ w __UNGUARD__ . #1#)
+  ==> (__LET__ 1 __GUARD__ (__SETL__ 0 0 __GETG__ a __IF__ (__ARG1__ __GETG__ b __CALLN__ . #1=(__GETG__ z)) __GETL__ 0 0 __IF__ (__GETG__ c . #1#) __GETG__ y . #1#) __GETG__ u __GETG__ v __GETG__ w __UNGUARD__ . #1#)
   ... <z>
 
 (guard (x (a => b) (x c)) u v w)
-  ==> (#<#_RUN_> __LET__ 1 __GUARD__ (__GETG__ a __IF__ (__ARG1__ __GETG__ b __CALLN__) __GETL__ 0 0 __IF__ (__GETG__ c) __GETL__ 0 0 __ARG1__ __PROCN__ #<raise-continuable>) __GETG__ u __GETG__ v __GETG__ w __UNGUARD__)
+  ==> (__LET__ 1 __GUARD__ (__SETL__ 0 0 __GETG__ a __IF__ (__ARG1__ __GETG__ b __CALLN__) __GETL__ 0 0 __IF__ (__GETG__ c) __GETL__ 0 0 __ARG1__ __PROCN__ #<raise-continuable>) __GETG__ u __GETG__ v __GETG__ w __UNGUARD__)
   ... <w>
 
 (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
-  ==> (#<#_RUN_> __CASE_LAMBDA__ ((1 1 __GETL__ 0 0) (2 2 __GETL__ 0 1) (3 3 __GETL__ 0 2) (-1 1 __GETL__ 0 0)))
-  ... ((1 1 __GETL__ 0 0) (2 2 __GETL__ 0 1) (3 3 __GETL__ 0 2) (-1 1 __GETL__ 0 0))
+  ==> (__CASE_LAMBDA__ ((1 1 __GETL__ 0 0) (2 2 __GETL__ 0 1) (3 3 __GETL__ 0 2) (-1 1 __GETL__ 0 0)))
+  ... #<CASE-LAMBDA ((1 1 __GETL__ 0 0) (2 2 __GETL__ 0 1) (3 3 __GETL__ 0 2) (-1 1 __GETL__ 0 0))>
 
-(parameterize ((a 1) ((b) 2)) u v)
-  ==> (#<#_RUN_> __PARAMETERIZE__ (1 __ARG1__ __GETG__ a __PARAMETER__ 2 __ARG1__ __GETG__ b __CALL0__ __PARAMETER__ __GETG__ u __GETG__ v))
-  ... (1 __ARG1__ __GETG__ a __PARAMETER__ 2 __ARG1__ __GETG__ b __CALL0__ __PARAMETER__ __GETG__ u __GETG__ v)
+(let ((a (make-parameter 8)) (b (make-parameter 9))) (cons (parameterize ((a 1) (b 2)) (cons (a) (b))) (cons (a) (b))))
+  ==> (__LET__ 2 8 __ARG1__ __PROCN__ #<make-parameter> __SETL__ 0 0 9 __ARG1__ __PROCN__ #<make-parameter> __SETL__ 0 1 __GETL__ 0 1 __CALL0__ __ARG1__ __GETL__ 0 0 __CALL0__ __ARGN__ __PROCN__ #<cons> __ARG1__ __PARAMETERIZE__ (1 __ARG1__ __GETL__ 0 0 __PARAMETER__ 2 __ARG1__ __GETL__ 0 1 __PARAMETER__ __GETL__ 0 1 __CALL0__ __ARG1__ __GETL__ 0 0 __CALL0__ __ARGN__ __PROCN__ #<cons>) __ARGN__ __PROCN__ #<cons>)
+  ... ((1 . 2) 8 . 9)
 
 (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))
-  ==> (#<#_RUN_> #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
-  ... #<RECORD-DESC <pare>>
+  ==> (#f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
+  ... #<VOID>
 
 (define-record-type <pare> (kons x y) pare? (y kdr) (x kar set-kar!))
-  ==> (#<#_RUN_> #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
-  ... #<RECORD-DESC <pare>>
+  ==> (#f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
+  ... #<VOID>
 
 (define-record-type <pare> kons pare? (x kar set-kar!) (y kdr))
-  ==> (#<#_RUN_> #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
-  ... #<RECORD-DESC <pare>>
+  ==> (#f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
+  ... #<VOID>
 
 (define-record-type <pare> #f #f (x kar set-kar!) (y kdr))
-  ==> (#<#_RUN_> #f __DEFRECORD__ (<pare> #f #f (#t . x) (#f . y)) __MVAL__ 4 __SETG__ <pare> __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
-  ... #<RECORD-DESC <pare>>
+  ==> (#f __DEFRECORD__ (<pare> #f #f (#t . x) (#f . y)) __MVAL__ 4 __SETG__ <pare> __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
+  ... #<VOID>
 
 (let () (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr)) (define-record-type (<sub-pare> <pare>) sub-kons sub-pare? (sub sub set-sub!)) <sub-pare>)
-  ==> (#<#_RUN_> __LET__ 11 #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETL__ 0 0 __SETL__ 0 1 __SETL__ 0 2 __SETL__ 0 3 __SETL__ 0 4 __SETL__ 0 5 __GETL__ 0 0 __DEFRECORD__ (<sub-pare> #t #t (#t . sub)) __MVAL__ 5 __SETL__ 0 6 __SETL__ 0 7 __SETL__ 0 8 __SETL__ 0 9 __SETL__ 0 10 __GETL__ 0 6)
+  ==> (__LET__ 11 #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETL__ 0 0 __SETL__ 0 1 __SETL__ 0 2 __SETL__ 0 3 __SETL__ 0 4 __SETL__ 0 5 __GETL__ 0 0 __DEFRECORD__ (<sub-pare> #t #t (#t . sub)) __MVAL__ 5 __SETL__ 0 6 __SETL__ 0 7 __SETL__ 0 8 __SETL__ 0 9 __SETL__ 0 10 __GETL__ 0 6)
   ... #<RECORD-DESC <sub-pare>>
 
 (let-syntax ((given-that (syntax-rules () ((given-that test stmt) (if test stmt)) ((given-that test stmt1 stmt2 ...) (if test (begin stmt1 stmt2 ...)))))) (let ((if #t)) (given-that if (set! if 'now)) if))
-  ==> (#<#_RUN_> __LET__ 1 #t __SETL__ 0 0 __GETL__ 0 0 __IF__ (now __SETL__ 0 0 . #1=(__GETL__ 0 0)) . #1#)
+  ==> (__LET__ 1 #t __SETL__ 0 0 __GETL__ 0 0 __IF__ (now __SETL__ 0 0 . #1=(__GETL__ 0 0)) . #1#)
   ... now
 
 (let ((x 'outer)) (let-syntax ((m (syntax-rules () ((m) x)))) (let ((x 'inner)) (m))))
-  ==> (#<#_RUN_> __LET__ 2 outer __SETL__ 0 0 inner __SETL__ 0 1 __GETL__ 0 0)
+  ==> (__LET__ 2 outer __SETL__ 0 0 inner __SETL__ 0 1 __GETL__ 0 0)
   ... outer
 
 (letrec-syntax ((my-or (syntax-rules () ((my-or) #f) ((my-or e) e) ((my-or e1 e2 ...) (let ((temp e1)) (if temp temp (my-or e2 ...))))))) (let ((x #f) (y 7) (temp 8) (let odd?) (if even?)) (my-or x (let temp) (if y) y)))
-  ==> (#<#_RUN_> __LET__ 8 #f __SETL__ 0 0 7 __SETL__ 0 1 8 __SETL__ 0 2 __GETG__ odd? __SETL__ 0 3 __GETG__ even? __SETL__ 0 4 __GETL__ 0 0 __SETL__ 0 5 __GETL__ 0 5 __IF__ (__GETL__ 0 5) __GETL__ 0 2 __ARG1__ __GETL__ 0 3 __CALLN__ __SETL__ 0 6 __GETL__ 0 6 __IF__ (__GETL__ 0 6) __GETL__ 0 1 __ARG1__ __GETL__ 0 4 __CALLN__ __SETL__ 0 7 __GETL__ 0 7 __IF__ (__GETL__ 0 7) __GETL__ 0 1)
+  ==> (__LET__ 8 #f __SETL__ 0 0 7 __SETL__ 0 1 8 __SETL__ 0 2 __GETG__ odd? __SETL__ 0 3 __GETG__ even? __SETL__ 0 4 __GETL__ 0 0 __SETL__ 0 5 __GETL__ 0 5 __IF__ (__GETL__ 0 5) __GETL__ 0 2 __ARG1__ __GETL__ 0 3 __CALLN__ __SETL__ 0 6 __GETL__ 0 6 __IF__ (__GETL__ 0 6) __GETL__ 0 1 __ARG1__ __GETL__ 0 4 __CALLN__ __SETL__ 0 7 __GETL__ 0 7 __IF__ (__GETL__ 0 7) __GETL__ 0 1)
   ... 7
