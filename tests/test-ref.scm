@@ -1297,7 +1297,6 @@ radix
   (newline)
   (get-output-string (current-output-port)))
 
-(exit)
 (let* ((twp (lambda (port)
                  (guard (err ((read-error? err) "read-error")
                              ((file-error? err) "file-error")
