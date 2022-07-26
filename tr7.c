@@ -14904,7 +14904,6 @@ static int cpl_load_library(cpl_t cpl, tr7_t libname)
 {
    char basename[BASENAME_SIZE + 1];
    const libdef_t *slib;
-   tr7_t env, memo, iter;
    int rc, len;
 
    /* validate the name */
@@ -14916,17 +14915,16 @@ static int cpl_load_library(cpl_t cpl, tr7_t libname)
    if (len > BASENAME_SIZE)
       return cpl_error_validity(cpl, "library name too long", libname);
 
-   /* prepare environment */
-   env = mk_environment(cpl->tsc, cpl->tsc->global_env, 1);
-   memo = tr7_cons(cpl->tsc, libname, env);
-   cpl->tsc->libraries = tr7_cons(cpl->tsc, memo, cpl->tsc->libraries);
-
    /* search a standard library */
    rc = 0;
    basename[len] = 0;
    slib = search_builtin_lib(basename);
-   if (slib)
+   if (slib) {
+      tr7_t env = mk_environment(cpl->tsc, TR7_NIL, 1);
+      tr7_t libdsc = tr7_cons(cpl->tsc, libname, env);
+      cpl->tsc->libraries = tr7_cons(cpl->tsc, libdsc, cpl->tsc->libraries);
       add_builtin_lib(cpl->tsc, env, slib);
+   }
    else {
       /* load the file */
       if (!load_enter_search_import(cpl->tsc, basename, len))
@@ -14934,22 +14932,10 @@ static int cpl_load_library(cpl_t cpl, tr7_t libname)
       else {
          save_from_C_call(cpl->tsc);
          cpl->tsc->dump = TR7_NIL;
-         cpl->tsc->envir = env;
          cpl->tsc->retcode = 0;
          Eval_Cycle(cpl->tsc, OPERID(REPL_READ));
          restore_from_C_call(cpl->tsc);
          rc = cpl->tsc->retcode;
-      }
-   }
-   if (rc < 0) {
-      /* clean environment on error */
-      iter = cpl->tsc->libraries;
-      if (TR7EQ(memo, TR7_CAR(iter)))
-         cpl->tsc->libraries = TR7_CDR(iter);
-      else {
-         while (!TR7EQ(memo, TR7_CADR(iter)))
-            iter = TR7_CDR(iter);
-         TR7_CDR(iter) = TR7_CDDR(iter);
       }
    }
    return rc;
@@ -15210,7 +15196,7 @@ static int syn_import(cpl_t cpl, tr7_t args)
       if (rc < 0)
          return rc;
    }
-   if (!TR7_IS_NIL(args))
+   if (!TR7_IS_NIL(iter))
       return cpl_error_syntax(cpl, "bad import set", iter);
    if (iter == args)
       return cpl_error_validity(cpl, "empty import set", args);
@@ -15398,9 +15384,12 @@ static int cpl_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*fun)(c
 */
 static int cpl_get_include_list_cb(cpl_t cpl, tr7_t value, void *closure)
 {
-   tr7_t **tail = closure, item = TR7_CONS2(cpl->tsc, value, TR7_NIL);
-   **tail = item;
-   *tail = &TR7_CDR(item); /* TODO safe when alloc fails */
+   tr7_t **tail = closure;
+   tr7_t *last = *tail;
+   tr7_t item = TR7_CONS2(cpl->tsc, value, TR7_NIL);
+   *last = item;
+   last = &TR7_CDR(item);
+   *tail = last; /* TODO safe when alloc fails */
    return 0;
 }
 static int cpl_get_include_list(cpl_t cpl, tr7_t args, int flags, tr7_t *found)
@@ -15489,6 +15478,7 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
       head = TR7_CAR(iter);
       if (!TR7_IS_PAIR(head))
          return cpl_error_syntax(cpl, "unexpected content in library definition", first);
+
       first = TR7_CAR(head);
       args = TR7_CDR(head);
 
@@ -15587,23 +15577,28 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
 
    /* expands cond expands and include */
    rc = cpl_deflib_splice_expand(cpl, libdcls, &libexp);
-   if (rc <= 0)
+   if (rc < 0)
       return rc;
 
+   /* enter the new environment */
    cpl_init(&lcpl, cpl->tsc, cpl->error);
-   curenv = lcpl.tsc->envir;
    libenv = mk_environment(lcpl.tsc, lcpl.tsc->global_env, 1);
-   expenv = mk_environment(lcpl.tsc, TR7_NIL, 1);
-   libdsc = tr7_cons(lcpl.tsc, libname, expenv);
-   lcpl.tsc->libraries = tr7_cons(lcpl.tsc, libdsc, lcpl.tsc->libraries);
-
-   /* process definitions of expanded content */
+   curenv = lcpl.tsc->envir;
    lcpl.tsc->envir = libenv;
+
+   /* process definitions of expanded content and restore environement */
    rc = cpl_deflib_defines(&lcpl, libexp);
    lcpl.tsc->envir = curenv;
-   if (rc <= 0)
-      return rc;
-   rc = cpl_deflib_export(cpl, libexp, libenv, expenv);
+
+   /* export the environment */
+   if (rc >= 0) {
+      expenv = mk_environment(lcpl.tsc, TR7_NIL, 1);
+      rc = cpl_deflib_export(cpl, libexp, libenv, expenv);
+      if (rc >= 0) {
+         libdsc = tr7_cons(lcpl.tsc, libname, expenv);
+         lcpl.tsc->libraries = tr7_cons(lcpl.tsc, libdsc, lcpl.tsc->libraries);
+      }
+   }
    return rc;
 }
 
