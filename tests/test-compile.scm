@@ -38,7 +38,7 @@
    `(a ,b `(,c ,,d))
 
    ; begin
-   (begin)
+   ;(begin)
    (begin 1)
    (begin 1 2)
    (begin 1 2 3)
@@ -201,7 +201,7 @@
    (display "\n  ==> ")
    (write-shared (compile expr))
    (display "\n  ... ")
-   (write-shared (eval (compile expr)))
+   (write-shared (eval expr))
    (newline))
 
 (for-each test test-cases)

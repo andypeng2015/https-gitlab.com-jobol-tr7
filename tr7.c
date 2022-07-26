@@ -814,6 +814,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable);
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok);
 static int check_args(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr, tr7_t argv[TR7_FF_NARGS_MAXIMUM]);
+static int compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, tr7_t args);
 
@@ -7246,12 +7247,6 @@ static eval_status_t s_exec_1(tr7_engine_t tsc, tr7_t oper, tr7_t arg1)
    return s_exec(tsc, oper, TR7_LIST1(tsc, arg1));
 }
 
-static eval_status_t s_eval(tr7_engine_t tsc, tr7_t expr)
-{
-   tsc->args = expr;
-   return s_goto(tsc, OPERID(IEVAL));
-}
-
 static eval_status_t s_run(tr7_engine_t tsc, tr7_t expr)
 {
    if (TR7_IS_VOID(expr))
@@ -7527,8 +7522,8 @@ static eval_status_t _oper_thunk(tr7_engine_t tsc)
 /* implement OPERID(IEVAL) */
 static eval_status_t _oper_ieval(tr7_engine_t tsc)
 {
-   eval_status_t sts = do_compile(tsc, TR7_CAR(tsc->args));
-   return sts == Cycle_Continue ? s_run(tsc, tsc->value) : sts;
+   int rc = compile(tsc, tsc->args);
+   return rc >= 0 ? s_run(tsc, tsc->value) : do_raise(tsc, tsc->value, 0);
 }
 
 /* ========== Evaluation Cycle ========== */
@@ -11212,7 +11207,8 @@ static eval_status_t proc_eval(tr7_engine_t tsc)
 {
    if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
       tsc->envir = TR7_CADR(tsc->args);
-   return s_eval(tsc, TR7_CAR(tsc->args));
+   tsc->args = TR7_CAR(tsc->args);
+   return s_goto(tsc, OPERID(IEVAL));
 }
 
 /* implement 'environment' */
@@ -12306,6 +12302,11 @@ log_str(tsc, "\n");
 }
 static eval_status_t _oper_run(tr7_engine_t tsc)
 {
+#if 0
+log_str(tsc, "execute ");
+log_item(tsc, tsc->args);
+log_str(tsc, "\n");
+#endif
    return execute(tsc, tsc->args, TR7_NIL, TR7_NIL);
 }
 static eval_status_t _oper_xrun(tr7_engine_t tsc)
@@ -15867,26 +15868,42 @@ static int compile_expression(cpl_t cpl, tr7_t expr)
 }
 
 /* operation 'compile' */
-static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
+static int compile(tr7_engine_t tsc, tr7_t expr)
 {
    int rc;
    struct cpl_s cpl;
    struct cpl_error_s error;
    cpl_init(&cpl, tsc, &error);
    rc = compile_expression(&cpl, expr);
-   if (rc < 0) {
+   /* emit let if needed */
+   if (rc >= 0 && cpl.count > 0)
+      rc = cpl_emit2(&cpl, BOP(LET), TR7_FROM_INT(cpl.count));
+#if 0
+log_str(tsc, "compiling ");
+log_item(tsc, expr);
+log_str(tsc, " -> ");
+log_item(tsc, TR7_FROM_INT(rc));
+log_str(tsc, " / ");
+log_item(tsc, cpl.cont);
+log_str(tsc, "\n");
+#endif
+   if (rc >= 0)
+      set_value(tsc, TR7_IS_NIL(cpl.cont) ? TR7_VOID : cpl.cont);
+   else {
       if (error.kind == CPL_ERROR_NONE)
          cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
-      /* TODO: improve further reporting */
-      return Error_1(tsc, error.text, error.args);
+      set_value(tsc, mk_error_1(tsc, error.text, error.args, tsc->error_desc));
    }
-   /* no return when only syntaxic */
-   if (TR7_IS_NIL(cpl.cont))
-      return s_return_void(cpl.tsc);
-   /* emit let if needed */
-   if (cpl.count > 0)
-      rc = cpl_emit2(&cpl, BOP(LET), TR7_FROM_INT(cpl.count));
-   return s_return_single(cpl.tsc, cpl.cont);
+   return rc;
+}
+
+/* operation 'compile' */
+static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
+{
+   int rc = compile(tsc, expr);
+   if (rc < 0)
+      return do_raise(tsc, tsc->value, 0);
+   return s_return(tsc);
 }
 
 /* operation 'compile' */
