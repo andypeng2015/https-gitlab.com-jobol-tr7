@@ -12122,7 +12122,7 @@ static eval_status_t proc_foreach(tr7_engine_t tsc)
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
    if (TR7_IS_NIL(args))
-      return s_exec_0(tsc, TR7_CAR(args));
+      return s_exec_0(tsc, ml);
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
@@ -12197,7 +12197,7 @@ static eval_status_t proc_vecforeach(tr7_engine_t tsc)
    tr7_t ml = TR7_CAR(args);
    args = TR7_CDR(args);
    if (TR7_IS_NIL(args))
-      return s_exec_0(tsc, TR7_CAR(args));
+      return s_exec_0(tsc, ml);
    do {
       ml = tr7_cons(tsc, TR7_CAR(args), ml);
       args = TR7_CDR(args);
