@@ -12279,21 +12279,21 @@ static eval_status_t proc_is_port(tr7_engine_t tsc)
 static eval_status_t proc_close_port(tr7_engine_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_input|port_output);
-   return s_return(tsc);
+   return s_return_void(tsc);
 }
 
 /* implementation of 'close-input-port' */
 static eval_status_t proc_close_input_port(tr7_engine_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_input);
-   return s_return(tsc);
+   return s_return_void(tsc);
 }
 
 /* implementation of 'close-output-port' */
 static eval_status_t proc_close_output_port(tr7_engine_t tsc)
 {
    port_close(tsc, TR7_CAR(tsc->args), port_output);
-   return s_return(tsc);
+   return s_return_void(tsc);
 }
 
 /* implementation of 'open-input-string' */
