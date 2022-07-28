@@ -15140,6 +15140,8 @@ static int cpl_import_prefix(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, vo
 
    s.offset = (unsigned)prelen;
    memcpy(s.buffer, prestr, prelen);
+   s.callback = importer;
+   s.closure = closure;
    return cpl_importset(cpl, subset, cpl_import_prefix_cb, &s);
 }
 /*
