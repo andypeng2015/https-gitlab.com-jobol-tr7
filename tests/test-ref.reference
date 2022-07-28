@@ -29,7 +29,7 @@ tr7> (let ((x (list 'a 'b 'c))) (set-cdr! (cddr x) x) x)
 tr7> '#1=(a b c . #1#)
 #1=(a b c . #1#)
 tr7> '((a b) (5 3) (5 3) (a b) ((a b) (5 3)))
-((a b) (5 3) (5 3) (a b) ((a b) (5 3)))
+(#1=(a b) #2=(5 3) #2# #1# (#1# #2#))
 tr7> (define x 28)
 x
 tr7> x
@@ -1441,5 +1441,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 8359 items were recovered (66872), 39936 free now (319488/360192).
+gc...done: 11078 items were recovered (88624), 39936 free now (319488/360192).
 tr7> 

@@ -678,6 +678,10 @@ static const libdef_t builtin_libs[] = {
 */
 #define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
 
+#define PRTFLG_ESCAPE   1
+#define PRTFLG_LOOPS    2
+#define PRTFLG_SHAREDS  4
+
 static void log_str(tr7_engine_t tsc, const char *string);
 static void log_item(tr7_engine_t tsc, tr7_t item);
 static void log_item_string(tr7_engine_t tsc, tr7_t item);
@@ -6664,7 +6668,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          port_write_utf8(tsc, pt, "#<LAMBDA");
 #if DUMP_LAMBDAS
          port_write_char(tsc, pt, ' ');
-         print_item(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr, anchors);
+         print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->expr, anchors);
 #endif
          port_write_utf8(tsc, pt, ">");
          return;
@@ -6674,7 +6678,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          port_write_utf8(tsc, pt, "#<CASE-LAMBDA");
 #if DUMP_LAMBDAS
          port_write_char(tsc, pt, ' ');
-         print_item(tsc, pt, 1, TR7_TO_CLOSURE(item)->expr, anchors);
+         print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->expr, anchors);
 #endif
          port_write_utf8(tsc, pt, ">");
          return;
@@ -6739,10 +6743,6 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
    }
    port_write_utf8(tsc, pt, str);
 }
-
-#define PRTFLG_ESCAPE   1
-#define PRTFLG_LOOPS    2
-#define PRTFLG_SHAREDS  4
 
 static void do_print(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t obj)
 {
@@ -13932,7 +13932,7 @@ static eval_status_t _oper_repl_print(tr7_engine_t tsc)
       if (tsc->tracing)
          log_str(tsc, "\nGives: ");
       if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
-         tr7_write(tsc, tsc->value);
+         tr7_write_shared(tsc, tsc->value);
          tr7_display_string(tsc, "\n");
       }
    }
