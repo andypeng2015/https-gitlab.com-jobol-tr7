@@ -203,10 +203,12 @@
 *  NOMEM_LEVEL                :    20 : Count of cell raising no_memory
 */
 #ifndef ITEM_NSEGMENT
-#define ITEM_NSEGMENT   10
+//#define ITEM_NSEGMENT   10
+#define ITEM_NSEGMENT   1
 #endif
 #ifndef ITEM_SEGSIZE
-#define ITEM_SEGSIZE    15000
+//#define ITEM_SEGSIZE    15000
+#define ITEM_SEGSIZE    150000000
 #endif
 #ifndef NSEGMENT_INITIAL
 #define NSEGMENT_INITIAL 3
