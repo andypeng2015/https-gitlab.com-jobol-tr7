@@ -28,7 +28,7 @@ for t in $list; do
     tr7i $t >& $resu
     sed '/^gc\./d' $refe > $refe.nogc
     sed '/^gc\./d' $resu > $resu.nogc
-    diff $refe.nogc $resu.nogc || success=false
+    diff -Z $refe.nogc $resu.nogc || success=false
     rm $refe.nogc $resu.nogc
   fi
 done

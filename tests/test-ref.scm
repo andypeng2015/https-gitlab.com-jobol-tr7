@@ -1,4 +1,4 @@
-#! ./tr7 -1
+;#! ./tr7 -1
 ;
 ; vim: noai ts=3 sw=3 expandtab
 ;(tr7-tracing 1)
