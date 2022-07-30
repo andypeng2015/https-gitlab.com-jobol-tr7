@@ -3880,7 +3880,8 @@ static tr7_t oblist_get_length(tr7_engine_t tsc, const char *name, size_t length
    h = x = TR7_ITEM_VECTOR(tsc->oblist, location);
    for ( ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
       s = TR7_CAR(x);
-      if (strcmp(name, tr7_symbol_string(s)) == 0)
+      if (length == tr7_symbol_size(s)
+       && strncmp(name, tr7_symbol_string(s), length) == 0)
          return s;
    }
    if (!create)
@@ -3900,7 +3901,8 @@ tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy)
 
 tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy)
 {
-   return oblist_get_length(tsc, name, length, copy, 1);
+   tr7_t result = oblist_get_length(tsc, name, length, copy, 1);
+   return result;
 }
 
 static void oblist_add_one_predefined_symbol(tr7_engine_t tsc, tr7_t symbol)
@@ -4029,13 +4031,13 @@ static void new_slot_in_env(tr7_engine_t tsc, tr7_t variable, tr7_t value)
 * and call the function 'fun' with closure, name and value
 * until it returns a non zero value.
 */
-static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *closure)
+static int environment_enumerate_depth(tr7_t env, int fun(void*, tr7_t, tr7_t), void *closure, int depth)
 {
    tr7_t y, x;
    int count, idx, sts;
    tr7_environment_t e;
 
-   for (sts = 0 ; sts == 0 && !TR7_IS_NIL(env) ; env = e->lower) {
+   for (sts = 0 ; sts == 0 && !TR7_IS_NIL(env) && depth > 0 ; env = e->lower, depth--) {
       e = TR7_TO_ENVIRONMENT(env);
       count = (int)TR7_HEAD_VALUE(e->head);
       for (idx = 0 ; !sts && idx < count ; idx++) {
@@ -4048,6 +4050,15 @@ static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *
       }
    }
    return sts;
+}
+/**
+* enumerate all the values of the given environment
+* and call the function 'fun' with closure, name and value
+* until it returns a non zero value.
+*/
+static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *closure)
+{
+   return environment_enumerate_depth(env, fun, closure, INT_MAX);
 }
 /*
 **************************************************************************
@@ -15408,7 +15419,8 @@ static int cpl_do_include(cpl_t cpl, tr7_t args, int flags)
    return rc < 0 ? rc : compile_body(cpl, value);
 }
 /*
-* splice expand of cond-expand in define-library
+* splice expand of cond-expand and include-library-declarations
+* in define-library
 */
 static int cpl_deflib_splice_expand(cpl_t cpl, tr7_t indecls, tr7_t *outdecls)
 {
@@ -15471,11 +15483,10 @@ static int cpl_deflib_splice_expand(cpl_t cpl, tr7_t indecls, tr7_t *outdecls)
       return cpl_error_syntax(cpl, "improper library definition", indecls);
    return 0;
 }
-
 static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
 {
    int rc = 0;
-   tr7_t iter, first, head, args;
+   tr7_t iter, first, head, args, code;
 
    /* iterate over the list */
    for (iter = decls; rc >= 0 && TR7_IS_PAIR(iter); iter = TR7_CDR(iter)) {
@@ -15507,6 +15518,14 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
       /* unexpected */
       else
          rc = cpl_error_syntax(cpl, "unexpected define library item", head);
+
+      /* execution ? */
+      code = cpl->cont;
+      if (rc >= 0 && !TR7_IS_NIL(code)) {
+         cpl->cont = TR7_NIL;
+         cpl->tsc->dump = TR7_NIL;
+         rc = execute(cpl->tsc, code, TR7_NIL, TR7_NIL);
+      }
    }
    return rc;
 }
@@ -15556,7 +15575,7 @@ static int cpl_deflib_export(cpl_t cpl, tr7_t decls, tr7_t fromenv, tr7_t toenv)
 
 static int syn_define_library(cpl_t cpl, tr7_t args)
 {
-   tr7_t libname, libdcls, libexp, libdsc, libenv, expenv, curenv;
+   tr7_t libname, libdcls, libexp, libdsc, libenv, expenv;
    struct cpl_s lcpl;
    int rc;
 
@@ -15587,12 +15606,12 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
    /* enter the new environment */
    cpl_init(&lcpl, cpl->tsc, cpl->error);
    libenv = mk_environment(lcpl.tsc, lcpl.tsc->global_env, 1);
-   curenv = lcpl.tsc->envir;
-   lcpl.tsc->envir = libenv;
 
    /* process definitions of expanded content and restore environement */
+   save_from_C_call(cpl->tsc);
+   lcpl.tsc->envir = libenv;
    rc = cpl_deflib_defines(&lcpl, libexp);
-   lcpl.tsc->envir = curenv;
+   restore_from_C_call(cpl->tsc);
 
    /* export the environment */
    if (rc >= 0) {
