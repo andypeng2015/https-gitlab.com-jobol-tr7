@@ -14473,7 +14473,7 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7
    /* captured item? variable? */
    pair = tr7_assq_pair(template, trf->variables);
    if (pair == NULL) {
-      /* literal ? */
+      /* not a capture. literal ? */
       pair = tr7_memq_pair(template, trf->literals); /* search in literals */
       if (pair != NULL)
          x = template; /* yes -> the literal */
@@ -14520,7 +14520,7 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t
       if (!TR7_IS_PAIR(next) || !TR7_IS_NIL(TR7_CDR(next)))
          return cpl_error_validity(trf->cpl, "wrong ellipsis escape", template);
       *result = TR7_CAR(next);
-      return 0;
+      return 1;
    }
    /* make a list */
    head = TR7_NIL;
