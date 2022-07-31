@@ -3,7 +3,7 @@
 .PHONY: all test chkopt clean updtref
 
 MAJOR = 1
-MINOR = 0
+MINOR = 00
 RELEASE = wip
 VERSION = $(MAJOR).$(MINOR).$(RELEASE)
 VFLAGS = '-DVERSION="${VERSION}"'
