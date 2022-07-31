@@ -422,8 +422,6 @@ typedef struct cpl_s {
    tr7_t         cont;    /* currently compiled continuation */
    tr7_t         vars;    /* list of pairs (symbol . index) */
    tr7_t         vsyn;    /* list of pairs (syntax . vars) */
-   tr7_t         syinst;  /* list of syntax the pair identify the instance */
-   tr7_t         sysy;    /* list of (symbol syntax-instance . pseudo-loc) */
    struct cpl_s *upper;   /* upper compilation context */
    int           count;   /* count of variables */
    int           inlet;   /* ensure local variables */
@@ -435,8 +433,6 @@ typedef struct cpl_s {
 typedef struct cpl_vars_s {
    tr7_t  vars;      /* saved vars */
    tr7_t  vsyn;      /* list of pairs (syntax . vars) */
-   tr7_t  sysy;      /* saved sysy */
-   tr7_t  syinst;    /* saved syntax instances */
    int    inlet;     /* saved inlet */
 } cpl_vars_t;
 /*
@@ -551,6 +547,7 @@ struct tr7_engine {
    tr7_t typdesc_error;      /* record descriptor of error */
    tr7_t typdesc_read_error; /* record descriptor of read error */
    tr7_t typdesc_file_error; /* record descriptor of file error */
+   tr7_t typdesc_syntax_var; /* record descriptor of instances of syntax variables */
    tr7_t oblist;             /* symbol table */
 
    /* memory manager */
@@ -1541,6 +1538,7 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->typdesc_error);
    mark(tsc, tsc->typdesc_read_error);
    mark(tsc, tsc->typdesc_file_error);
+   mark(tsc, tsc->typdesc_syntax_var);
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
       mark(tsc, tsc->stdports[i]);
    mark(tsc, tsc->stof_locals);
@@ -12351,8 +12349,6 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    cpl->cont = TR7_NIL;
    cpl->vars = TR7_NIL;
    cpl->vsyn = TR7_NIL;
-   cpl->sysy = TR7_NIL;
-   cpl->syinst = TR7_NIL;
    cpl->count = 0;
    cpl->inlet = 0;
    cpl->error = error;
@@ -12372,8 +12368,6 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
    cpl->cont = TR7_NIL;
    cpl->vars = TR7_NIL;
    cpl->vsyn = TR7_NIL;
-   cpl->sysy = upper->sysy;
-   cpl->syinst = upper->syinst;
    cpl->count = 0;
    cpl->inlet = 1;
    cpl->error = upper->error;
@@ -12386,8 +12380,6 @@ static cpl_t cpl_vars_save(cpl_t cpl, cpl_vars_t *savars)
    savars->vars = cpl->vars;
    savars->vsyn = cpl->vsyn;
    savars->inlet = cpl->inlet;
-   savars->sysy = cpl->sysy;
-   savars->syinst = cpl->syinst;
    cpl->inlet = 1;
    return cpl;
 }
@@ -12399,8 +12391,6 @@ static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
    cpl->vars = savars->vars;
    cpl->vsyn = savars->vsyn;
    cpl->inlet = savars->inlet;
-   cpl->sysy = savars->sysy;
-   cpl->syinst = savars->syinst;
 }
 /*
 * report a compilation error
@@ -12507,28 +12497,32 @@ static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
    cpl->cont = cont;
    return prv;
 }
+#define MAKE_SYNVAR(tsc,name,loc) \
+                  mk_record_instance((tsc), (tsc)->typdesc_syntax_var, \
+                        TR7_LIST2((tsc), name, loc))
+#define IS_SYNVAR(tsc,item)   tr7_is_record_type((item), (tsc)->typdesc_syntax_var)
+#define SYNVAR_NAME(item)     TR7_ITEM_RECORD((item),RECORD_FIELD_OFFSET)
+#define SYNVAR_LOC(item)      TR7_ITEM_RECORD((item),(RECORD_FIELD_OFFSET + 1))
 /*
 * get the name of the possibly pseudo symbol
 */
 static tr7_t cpl_get_pseudo_symbol_name(cpl_t cpl, tr7_t item)
 {
    while (!TR7_IS_SYMBOL(item)) {
-      tr7_pair_t pair = tr7_memq_pair(item, cpl->sysy);
-      if (pair == NULL)
+      if (!IS_SYNVAR(cpl->tsc, item))
          return TR7_VOID;
-      item = pair->car;
+      item = SYNVAR_NAME(item);
    }
    return item;
 }
 /*
-* check wether an item is a symbol for compiling
+* check if an item is a symbol for compiling.
 * natural symbols are symbols obviously but also
-* members of the list sysy that olds symbols in syntaxic
-* environment
+* are members of instances of syntaxic expansions
 */
 static int cpl_is_symbol(cpl_t cpl, tr7_t item)
 {
-   return TR7_IS_SYMBOL(item) || tr7_memq_pair(item, cpl->sysy) != NULL;
+   return TR7_IS_SYMBOL(item) || IS_SYNVAR(cpl->tsc, item);
 }
 /*
 * check wether an item represents the given keyword
@@ -12538,7 +12532,7 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
    return TR7EQ(cpl_get_pseudo_symbol_name(cpl, item), keyword);
 }
 /*
-* find the pseudo location of symbol in the compiling environment
+* find the pseudo location of symbol in a given environment
 * return its value in found and its level as below:
 *   0 means global level
 *   1 means current compilation level
@@ -12547,7 +12541,7 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
 *  ...
 * requires: cpl_is_symbol(symbol) != 0
 */
-static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc)
+static int compile_search_pseudoloc_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc, tr7_t env)
 {
    int depth;
    cpl_t it;
@@ -12567,16 +12561,16 @@ static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudol
    /* is it a real symbol? */
    if (TR7_IS_SYMBOL(symbol)) {
       /* yes, search environment */
-      loc = environment_location(NULL, cpl->tsc->envir, symbol);
+      loc = environment_location(NULL, env, symbol);
       if (loc == NULL)
          /* not existing already, force its creation */
-         loc = environment_location(cpl->tsc, cpl->tsc->envir, symbol);
+         loc = environment_location(cpl->tsc, env, symbol);
       *pseudoloc = loc;
       return 0;
    }
 
    /* comes from syntax expansion, get its pseudo location */
-   plo = TR7_CDDR(symbol);
+   plo = SYNVAR_LOC(symbol);
    *pseudoloc = TR7_TO_PAIR(plo);
    /* search if locally bound */
    for (it = cpl, depth = 1 ; it != NULL ; it = it->upper, depth++) {
@@ -12585,6 +12579,20 @@ static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudol
          return depth;
    }
    return 0;
+}
+/*
+* find the pseudo location of symbol in the compiling environment
+* return its value in found and its level as below:
+*   0 means global level
+*   1 means current compilation level
+*   2 means upper compilation level
+*   3 means upper upper compilation level
+*  ...
+* requires: cpl_is_symbol(symbol) != 0
+*/
+static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc)
+{
+   return compile_search_pseudoloc_env(cpl, symbol, pseudoloc, cpl->tsc->envir);
 }
 /*
 * find the symbol item in the compiling environment
@@ -14196,7 +14204,7 @@ struct trfmr {
    tr7_engine_t tsc;            /* the main scheme */
    cpl_t cpl;                   /* main compiling context */
    cpl_t cpltrf;                /* compiling context of the transform if any */
-   tr7_t dvars;              /* variables when definition occurs */
+   tr7_t dvars;                 /* variables when definition occurs */
    tr7_transform_t trf;         /* original transform */
    tr7_t ellipsis;              /* given ellipsis */
    tr7_t literals;              /* given literals */
@@ -14234,39 +14242,29 @@ static tr7_t syntax_search_for_expression(struct trfmr *trf, tr7_t symbol)
 */
 static tr7_t syntax_get_symbol(struct trfmr *trf, tr7_t symbol)
 {
-   tr7_t resu, inst, vars;
+   tr7_t resu, inst, vars, symb;
    tr7_pair_t pair;
 
-   /* get the syntax instanciation index */
-   inst = trf->instance;
-   if (TR7_IS_NIL(inst)) {
-      /* lazyly ensure it exists */
-      inst = TR7_CONS2(trf->tsc, TR7_FROM_TRANSFORM(trf->trf), trf->cpl->syinst);
-      trf->cpl->syinst = trf->instance = inst;
+   /* search in the syntax instanciation list */
+   for (inst = trf->instance ; TR7_IS_PAIR(inst) ; inst = TR7_CDR(inst)) {
+      resu = TR7_CAR(inst);
+      symb = SYNVAR_NAME(resu);
+      if (TR7EQ(symbol, symb))
+         return resu;
    }
-
-   /* search an existing pseudo-symbol for symbol and inst */
-   pair = tr7_assq_pair(symbol, trf->cpl->sysy);
-   if (pair != NULL && TR7EQ(TR7_CAR(pair->cdr), inst))
-      /* found */
-      resu = TR7_FROM_PAIR(pair);
+   /* not found, create the symbol, link it and return it */
+   if (trf->cpltrf == NULL)
+      compile_search_pseudoloc_env(trf->cpl, symbol, &pair, trf->trf->env);
    else {
-      /* not found, create the symbol, link it and return it */
-      if (trf->cpltrf != NULL) {
-         vars = trf->cpltrf->vars;
-         trf->cpltrf->vars = trf->dvars;
-         compile_search_pseudoloc(trf->cpltrf, symbol, &pair);
-         trf->cpltrf->vars = vars;
-      }
-      else {
-         pair = environment_location(NULL, trf->trf->env, symbol);
-         if (pair == NULL)
-            pair = environment_location(trf->cpl->tsc, trf->trf->env, symbol);
-      }
-      /* create the pseudo-symbol and link it */
-      resu = TR7_CONS3(trf->tsc, symbol, inst, TR7_FROM_PAIR(pair));
-      trf->cpl->sysy = TR7_CONS2(trf->tsc, resu, trf->cpl->sysy);
+      vars = trf->cpltrf->vars;
+      trf->cpltrf->vars = trf->dvars;
+      compile_search_pseudoloc(trf->cpltrf, symbol, &pair);
+      trf->cpltrf->vars = vars;
    }
+   /* create the pseudo-symbol and link it */
+   resu = MAKE_SYNVAR(trf->tsc, symbol, TR7_FROM_PAIR(pair));
+   inst = TR7_CONS2(trf->tsc, resu, trf->instance);
+   trf->instance = inst;
    return resu;
 }
 
@@ -14328,7 +14326,7 @@ static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
    tr7_t x, y, i;
 
    /* case of underscore: always fit without capture */
-   if (TR7EQ(pattern, SYMBOL(UNDERSCORE)))
+   if (cpl_is_the_keyword(trf->cpl, pattern, SYMBOL(UNDERSCORE)))
       return 1;
 
    /* literal ? */
@@ -14685,7 +14683,7 @@ static int declare_transformer_spec(cpl_t cpl, tr7_t trfspec, tr7_t keyword, tr7
    if (!TR7_IS_PAIR(trfspec))
       return -1;
    x = TR7_CAR(trfspec);
-   if (!TR7EQ(x, SYMBOL(SYNRULES)))
+   if (!cpl_is_the_keyword(cpl, x, SYMBOL(SYNRULES)))
       return -1;
 
    /* get ellipsis */
@@ -14769,7 +14767,7 @@ static int declare_define_syntax(cpl_t cpl, tr7_t args)
    else {
       tr7_pair_t loc = environment_location(cpl->tsc, cpl->tsc->envir, keyword);
       if (loc == NULL)
-         return -1;
+         return cpl_oom(cpl);
       loc->cdr = TR7_VOID;
    }
    return 0;
@@ -14799,7 +14797,7 @@ static int compile_define_syntax_wvars(cpl_t cpl, tr7_t args, tr7_t wvars)
    else
       loc = environment_location(cpl->tsc, cpl->tsc->envir, keyword);
    if (loc == NULL)
-      return -1;
+      return cpl_oom(cpl);
    loc->cdr = trf;
    return 0;
 }
@@ -14866,7 +14864,9 @@ static int syn_let_syntax(cpl_t cpl, tr7_t args)
 static int syn_define_syntax(cpl_t cpl, tr7_t args)
 {
    int rc = declare_define_syntax(cpl, args);
-   return rc < 0 ? rc : compile_define_syntax(cpl, args);
+   if (rc >= 0)
+      rc = compile_define_syntax(cpl, args);
+   return rc;
 }
 
 static int syn_syntax_error(cpl_t cpl, tr7_t args)
@@ -15851,7 +15851,7 @@ log_str(cpl->tsc, "\n");
 #endif
 
    /* is it a pair? */
-   if (TR7_IS_PAIR(expr) && tr7_memq_pair(expr, cpl->sysy) == NULL) {
+   if (TR7_IS_PAIR(expr)) {
       /* yes, get the head of the pair */
       pair = TR7_TO_PAIR(expr);
       head = pair->car;
@@ -15864,6 +15864,10 @@ log_str(cpl->tsc, "compiling symbol ");
 log_item(cpl->tsc, head);
 log_str(cpl->tsc, " -> ");
 log_item(cpl->tsc, vvalue);
+log_str(cpl->tsc, " is-syntax? ");
+log_item(cpl->tsc, TR7_IS_SYNTAX(vvalue) ? TR7_TRUE : TR7_FALSE);
+log_str(cpl->tsc, " predeclared? ");
+log_item(cpl->tsc, predeclared ? TR7_TRUE : TR7_FALSE);
 log_str(cpl->tsc, "\n");
 #endif
          if (TR7_IS_SYNTAX(vvalue))
@@ -16038,6 +16042,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->typdesc_error = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, 2);
    tsc->typdesc_read_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
    tsc->typdesc_file_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
+   tsc->typdesc_syntax_var = mk_record_desc(tsc, SYMBOL(SYNVAR), TR7_FALSE, 2);
 
    /* init else */
    new_slot_in_env(tsc, SYMBOL(ELSE), TR7_TRUE);    /* should really else be #t ? yes evals to true */
@@ -16315,6 +16320,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("immutable", IMMUTABLE)
 #endif
 
+   _SYMBOL_("<synvar>", SYNVAR)
    _SYMBOL_("syntax-rules", SYNRULES)
    _SYMBOL_("__IF__", BOP_IF)
    _SYMBOL_("__ARGZ__", BOP_ARGZ)
