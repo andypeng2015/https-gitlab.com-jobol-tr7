@@ -3,7 +3,6 @@
 (tr7-show-prompt #t)
 #f
 tr7> (import (srfi 1))
-#<ENVIRONMENT>
 tr7> (xcons '(b c) 'a)
 (a b c)
 tr7> (cons* 1 2 3 4)
@@ -86,7 +85,7 @@ tr7> (pair-for-each (lambda (pair) (display pair) (newline)) '(a b c))
 (a b c)
 (b c)
 (c)
-#f
+#t
 tr7> (filter-map (lambda (x) (and (number? x) (* x x))) '(a 1 b 3 c 7))
 (1 9 49)
 tr7> (filter even? '(0 7 8 8 43 -4))
