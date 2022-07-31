@@ -12502,6 +12502,19 @@ static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
    return prv;
 }
 /*
+* get the name of the possibly pseudo symbol
+*/
+static tr7_t cpl_get_pseudo_symbol_name(cpl_t cpl, tr7_t item)
+{
+   while (!TR7_IS_SYMBOL(item)) {
+      tr7_pair_t pair = tr7_memq_pair(item, cpl->sysy);
+      if (pair == NULL)
+         return TR7_VOID;
+      item = pair->car;
+   }
+   return item;
+}
+/*
 * check wether an item is a symbol for compiling
 * natural symbols are symbols obviously but also
 * members of the list sysy that olds symbols in syntaxic
@@ -12510,6 +12523,13 @@ static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
 static int cpl_is_symbol(cpl_t cpl, tr7_t item)
 {
    return TR7_IS_SYMBOL(item) || tr7_memq_pair(item, cpl->sysy) != NULL;
+}
+/*
+* check wether an item represents the given keyword
+*/
+static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
+{
+   return TR7EQ(cpl_get_pseudo_symbol_name(cpl, item), keyword);
 }
 /*
 * find the pseudo location of symbol in the compiling environment
@@ -12583,14 +12603,15 @@ static int compile_search_value(cpl_t cpl, tr7_t symbol, tr7_t *value)
 * returns 1 if the values matches or 0 otherwise
 * requires: cpl_is_symbol(symbol) != 0
 */
-
 static int compile_is_value(cpl_t cpl, tr7_t symbol, tr7_t expected)
 {
    tr7_t value;
    compile_search_value(cpl, symbol, &value);
    return TR7EQ(value, expected);
 }
-
+/*
+* declare a local variable of the given name
+*/
 static int compile_declare_var_local(cpl_t cpl, tr7_t symbol)
 {
    tr7_t vardef = TR7_CONS2(cpl->tsc, symbol, TR7_FROM_INT(cpl->count++));
@@ -12608,7 +12629,7 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
    tr7_pair_t loc;
    int rc;
    if (!cpl_is_symbol(cpl, name))
-      rc = -1;
+      rc = cpl_error_not_a_symbol(cpl, name);
    else {
       rc = compile_search_pseudoloc(cpl, name, &loc);
       if (rc > 0)
@@ -12624,11 +12645,11 @@ static int compile_get_var(cpl_t cpl, tr7_t name)
    tr7_pair_t loc;
    int rc;
    if (!cpl_is_symbol(cpl, name))
-      rc = -1;
+      rc = cpl_error_not_a_symbol(cpl, name);
    else {
       rc = compile_search_pseudoloc(cpl, name, &loc);
       if (TR7_IS_SYNTAX(loc->cdr) || TR7_IS_TRANSFORM(loc->cdr))
-         rc = -1;
+         rc = cpl_error_validity(cpl, "symbol is a syntax", name);
       else if (rc > 0)
          rc = cpl_emit3(cpl, BOP(GETL), TR7_FROM_INT(rc - 1), loc->cdr);
       else
@@ -12690,14 +12711,14 @@ static int compile_lambda_body(cpl_t upper, tr7_t formals, tr7_t body, tr7_t *pr
    /* declare formals */
    for (nfor = 0 ; TR7_IS_PAIR(formals) ; formals = TR7_CDR(formals)) {
       name = TR7_CAR(formals);
-      if (!TR7_IS_SYMBOL(name))
-         return -1;
+      if (!cpl_is_symbol(&lcpl, name))
+         return cpl_error_not_a_symbol(&lcpl, name);
       rc = compile_declare_var_local(&lcpl, name);
       if (rc < 0)
          return rc;
       nfor++;
    }
-   if (TR7_IS_SYMBOL(formals)) {
+   if (cpl_is_symbol(&lcpl, formals)) {
       dot = 1;
       rc = compile_declare_var_local(&lcpl, formals);
       if (rc < 0)
@@ -12707,7 +12728,7 @@ static int compile_lambda_body(cpl_t upper, tr7_t formals, tr7_t body, tr7_t *pr
    else if (TR7_IS_NIL(formals))
       dot = 0;
    else
-      return -1;
+      return cpl_error_syntax(&lcpl, "invalid formals", formals);
 
    /* compile the body */
    rc = compile_body(&lcpl, body);
@@ -12752,14 +12773,6 @@ static int compile_let_lambda(cpl_t upper, tr7_t args)
 
    lcpl = cpl_vars_save(upper, &savars);
 
-#if 0 /* done upper */
-   if (!TR7_IS_PAIR(args))
-      return -1;
-
-   if (!TR7_IS_SYMBOL(TR7_CAR(args)))
-      return -1;
-#endif
-
    name = TR7_CAR(args);
    iter = TR7_CDR(args);
    if (!TR7_IS_PAIR(iter))
@@ -12783,7 +12796,7 @@ static int compile_let_lambda(cpl_t upper, tr7_t args)
       bind = TR7_CAR(iter);
       if (!TR7_IS_PAIR(bind))
          rc = -1;
-      else if (!TR7_IS_SYMBOL(TR7_CAR(bind)))
+      else if (!cpl_is_symbol(lcpl, TR7_CAR(bind)))
          rc = -1;
       else if (!TR7_IS_PAIR(TR7_CDR(bind)))
          rc = -1;
@@ -12856,10 +12869,10 @@ static cpl_qq_type_t cpl_qq_get_pair_type(cpl_t cpl, tr7_t item)
 {
    if (cpl_qq_is_valid(item)) {
       item = TR7_CAR(item);
-      if (TR7EQ(item, SYMBOL(UNQUOTE)))
+      if (cpl_is_the_keyword(cpl, item, SYMBOL(UNQUOTE)))
          return cpl_qq_Unquote;
 
-      if (TR7EQ(item, SYMBOL(UNQUOTE_SPLICING)))
+      if (cpl_is_the_keyword(cpl, item, SYMBOL(UNQUOTE_SPLICING)))
          return cpl_qq_UnquoteSplicing;
 
       if (cpl_is_symbol(cpl, item)) {
@@ -13149,7 +13162,7 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
    action = TR7_CDR(clause);
 
    /* process else clause */
-   if (TR7EQ(cond, SYMBOL(ELSE))) {
+   if (cpl_is_the_keyword(cpl, cond, SYMBOL(ELSE))) {
       /* else clause must be the last */
       if (!TR7_IS_NIL(rem))
          return cpl_error_syntax(cpl, "else isn't last clause", args);
@@ -13167,7 +13180,7 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
    /* compile the if true sequence */
    cpl->cont = cont;
    if (!TR7_IS_PAIR(action)
-    || !TR7EQ(TR7_CAR(action), SYMBOL(FEED_TO)))
+    || !cpl_is_the_keyword(cpl, TR7_CAR(action), SYMBOL(FEED_TO)))
       /* not feeding to */
       rc = compile_optional_sequence(cpl, action);
    else if (!TR7_IS_PAIR(TR7_CDR(action)))
@@ -13215,7 +13228,7 @@ static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
 
    if (!TR7_IS_PAIR(action))
       return -1;
-   if (TR7EQ(cond, SYMBOL(ELSE)) && !TR7_IS_NIL(rem))
+   if (cpl_is_the_keyword(cpl, cond, SYMBOL(ELSE)) && !TR7_IS_NIL(rem))
       return -1;
 
    cont = cpl->cont;
@@ -13226,7 +13239,7 @@ static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
    iffalse = cpl->cont;
    cpl->cont = cont;
 
-   if (!TR7EQ(TR7_CAR(action), SYMBOL(FEED_TO)))
+   if (!cpl_is_the_keyword(cpl, TR7_CAR(action), SYMBOL(FEED_TO)))
       rc = compile_sequence(cpl, action);
    else if (!TR7_IS_PAIR(TR7_CDR(action)))
       rc = -1;
@@ -13241,7 +13254,7 @@ static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
    if (rc < 0)
       return rc;
 
-   if (!TR7EQ(cond, SYMBOL(ELSE)))
+   if (!cpl_is_the_keyword(cpl, cond, SYMBOL(ELSE)))
       rc = cpl_emit3(cpl, BOP(CASE), cond, cpl_swap_cont(cpl, iffalse));
    return rc;
 }
@@ -13420,7 +13433,7 @@ static int syn_let(cpl_t cpl, tr7_t args)
    if (!TR7_IS_PAIR(args))
       return -1;
 
-   if (TR7_IS_SYMBOL(TR7_CAR(args)))
+   if (cpl_is_symbol(cpl, TR7_CAR(args)))
       return compile_let_lambda(cpl, args);
 
    return cpl_let(cpl, args, 0);
@@ -13470,7 +13483,7 @@ static int declare_define(cpl_t cpl, tr7_t args)
    if (!TR7_IS_PAIR(expr))
       return -1;
 
-   if (TR7_IS_SYMBOL(head)) {
+   if (cpl_is_symbol(cpl, head)) {
       /* declare a variable */
       compile_declare_var(cpl, head);
       return 0;
@@ -13481,7 +13494,7 @@ static int declare_define(cpl_t cpl, tr7_t args)
       return -1;
 
    name = TR7_CAR(head);
-   if (!TR7_IS_SYMBOL(name))
+   if (!cpl_is_symbol(cpl, name))
       return -1;
 
    compile_declare_var(cpl, name);
@@ -13495,7 +13508,7 @@ static int compile_define(cpl_t cpl, tr7_t args)
 
    head = TR7_CAR(args);
    expr = TR7_CDR(args);
-   if (TR7_IS_SYMBOL(head)) {
+   if (cpl_is_symbol(cpl, head)) {
       /* declare a variable */
       rc = compile_set_var(cpl, head);
       if (rc >= 0)
@@ -13523,7 +13536,7 @@ static int cpl_set_values(cpl_t cpl, tr7_t names)
       return 0;
    if (!TR7_IS_PAIR(names))
       return -1;
-   if (!TR7_IS_SYMBOL(TR7_CAR(names)))
+   if (!cpl_is_symbol(cpl, TR7_CAR(names)))
       return -1;
    rc = cpl_set_values(cpl, TR7_CDR(names));
    if (rc >= 0) {
@@ -13551,7 +13564,7 @@ static int declare_define_values(cpl_t cpl, tr7_t args)
    /* declare variables */
    for (it = vars ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       name = TR7_CAR(it);
-      if (!TR7_IS_SYMBOL(name))
+      if (!cpl_is_symbol(cpl, name))
          return -1;
       compile_declare_var(cpl, name);
    }
@@ -13650,7 +13663,7 @@ static int syn_do(cpl_t upper, tr7_t args)
       if (!TR7_IS_PAIR(def))
          return -1;
       name = TR7_CAR(def);
-      if (!TR7_IS_SYMBOL(name))
+      if (!cpl_is_symbol(lcpl, name))
          return -1;
       compile_declare_var_local(lcpl, name);
    }
@@ -13948,20 +13961,20 @@ static int declare_define_record_type(cpl_t cpl, tr7_t args)
       return -1;
 
    /* validate and declare symbols */
-   if (!TR7_IS_SYMBOL(typname))
+   if (!cpl_is_symbol(cpl, typname))
       return -1;
    rc = compile_declare_var(cpl, typname);
    if (rc < 0)
       return rc;
    if (!TR7_IS_FALSE(const_name)) {
-      if (!TR7_IS_SYMBOL(const_name))
+      if (!cpl_is_symbol(cpl, const_name))
          return -1;
       rc = compile_declare_var(cpl, const_name);
       if (rc < 0)
          return rc;
    }
    if (!TR7_IS_FALSE(predname)) {
-      if (!TR7_IS_SYMBOL(predname))
+      if (!cpl_is_symbol(cpl, predname))
          return -1;
       rc = compile_declare_var(cpl, predname);
       if (rc < 0)
@@ -13975,7 +13988,7 @@ static int declare_define_record_type(cpl_t cpl, tr7_t args)
          if (!TR7_IS_PAIR(flddef))
             return -1;
          fname =  TR7_CAR(flddef);
-         if (!TR7_IS_SYMBOL(fname))
+         if (!cpl_is_symbol(cpl, fname))
             return -1;
          iter = TR7_CDR(iter);
          if (tr7_assq_pair(fname, iter) != NULL)
@@ -13985,7 +13998,7 @@ static int declare_define_record_type(cpl_t cpl, tr7_t args)
          if (!TR7_IS_PAIR(flddef))
             return -1;
          faccname =  TR7_CAR(flddef);
-         if (!TR7_IS_SYMBOL(faccname))
+         if (!cpl_is_symbol(cpl, faccname))
             return -1;
          rc = compile_declare_var(cpl, faccname);
          if (rc < 0)
@@ -13997,7 +14010,7 @@ static int declare_define_record_type(cpl_t cpl, tr7_t args)
          }
          else {
             fmutname = TR7_CAR(flddef);
-            if (!TR7_IS_SYMBOL(fmutname))
+            if (!cpl_is_symbol(cpl, fmutname))
                return -1;
             rc = compile_declare_var(cpl, fmutname);
             if (rc < 0)
@@ -14013,7 +14026,7 @@ static int declare_define_record_type(cpl_t cpl, tr7_t args)
    if (cons_count > 0) {
       for (idx = 0, iter = const_args ; TR7_IS_PAIR(iter) ; idx++) {
          fname = TR7_CAR(iter);
-         if (!TR7_IS_SYMBOL(fname))
+         if (!cpl_is_symbol(cpl, fname))
             return -1;
          iter = TR7_CDR(iter);
 
@@ -14209,41 +14222,46 @@ static tr7_t syntax_search_for_expression(struct trfmr *trf, tr7_t symbol)
    int found = compile_search_value(trf->cpl, symbol, &value) >= 0;
    return found ? value : symbol;
 }
-
+/*
+* delivers for the given pseudo-symbol 'symbol' the pseudo-symbol
+* representing it for the current syntax instanciation given by 'trf'
+*/
 static tr7_t syntax_get_symbol(struct trfmr *trf, tr7_t symbol)
 {
-   tr7_t x, inst, sysy, vars;
+   tr7_t resu, inst, vars;
    tr7_pair_t pair;
 
-   /* ensure an existing instance exists */
+   /* get the syntax instanciation index */
    inst = trf->instance;
    if (TR7_IS_NIL(inst)) {
+      /* lazyly ensure it exists */
       inst = TR7_CONS2(trf->tsc, TR7_FROM_TRANSFORM(trf->trf), trf->cpl->syinst);
       trf->cpl->syinst = trf->instance = inst;
    }
 
-   /* search existing symbol */
-   sysy = trf->cpl->sysy;
-   pair = tr7_assq_pair(symbol, sysy);
+   /* search an existing pseudo-symbol for symbol and inst */
+   pair = tr7_assq_pair(symbol, trf->cpl->sysy);
    if (pair != NULL && TR7EQ(TR7_CAR(pair->cdr), inst))
       /* found */
-      return TR7_FROM_PAIR(pair);
-
-   /* create the symbol, link it and return it */
-   if (trf->cpltrf != NULL) {
-      vars = trf->cpltrf->vars;
-      trf->cpltrf->vars = trf->dvars;
-      compile_search_pseudoloc(trf->cpltrf, symbol, &pair);
-      trf->cpltrf->vars = vars;
-   }
+      resu = TR7_FROM_PAIR(pair);
    else {
-      pair = environment_location(NULL, trf->trf->env, symbol);
-      if (pair == NULL)
-         pair = environment_location(trf->cpl->tsc, trf->trf->env, symbol);
+      /* not found, create the symbol, link it and return it */
+      if (trf->cpltrf != NULL) {
+         vars = trf->cpltrf->vars;
+         trf->cpltrf->vars = trf->dvars;
+         compile_search_pseudoloc(trf->cpltrf, symbol, &pair);
+         trf->cpltrf->vars = vars;
+      }
+      else {
+         pair = environment_location(NULL, trf->trf->env, symbol);
+         if (pair == NULL)
+            pair = environment_location(trf->cpl->tsc, trf->trf->env, symbol);
+      }
+      /* create the pseudo-symbol and link it */
+      resu = TR7_CONS3(trf->tsc, symbol, inst, TR7_FROM_PAIR(pair));
+      trf->cpl->sysy = TR7_CONS2(trf->tsc, resu, trf->cpl->sysy);
    }
-   x = TR7_CONS3(trf->tsc, symbol, inst, TR7_FROM_PAIR(pair));
-   trf->cpl->sysy = TR7_CONS2(trf->tsc, x, sysy);
-   return x;
+   return resu;
 }
 
 static int syntax_match_pattern(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth);
@@ -14259,7 +14277,7 @@ static int syntax_match_vector(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
 static int syntax_match_pattern(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
 {
    /* match a symbols */
-   if (TR7_IS_SYMBOL(pattern))
+   if (cpl_is_symbol(trf->cpl, pattern))
       return syntax_match_symbol(trf, pattern, scan, capture_depth);
 
    /* match a lists */
@@ -14415,7 +14433,7 @@ static int syntax_apply_vector(struct trfmr *trf, tr7_t template, int depth, tr7
 static int syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
 {
    *result = TR7_NIL;
-   if (TR7_IS_SYMBOL(template))
+   if (cpl_is_symbol(trf->cpl, template))
       return syntax_apply_symbol(trf, template, depth, result);
 
    if (TR7_IS_PAIR(template))
@@ -14669,7 +14687,7 @@ static int declare_transformer_spec(cpl_t cpl, tr7_t trfspec, tr7_t keyword, tr7
    if (!TR7_IS_PAIR(iter))
       return -1;
    x = TR7_CAR(iter);
-   if (!TR7_IS_SYMBOL(x))
+   if (!cpl_is_symbol(cpl, x))
       ellipsis = SYMBOL(ELLIPSIS);
    else {
       ellipsis = x;
@@ -14682,7 +14700,7 @@ static int declare_transformer_spec(cpl_t cpl, tr7_t trfspec, tr7_t keyword, tr7
    /* get and check literals */
    literals = x;
    while (TR7_IS_PAIR(x)) {
-      if (!TR7_IS_SYMBOL(TR7_CAR(x)))
+      if (!cpl_is_symbol(cpl, TR7_CAR(x)))
          return -1;
       x = TR7_CDR(x);
    }
@@ -15077,11 +15095,11 @@ static int cpl_import_list(cpl_t cpl, tr7_t set, cpl_import_cb_t importer, void 
       sym = TR7_CAR(iter);
       if (isrename) {
          if (!TR7_IS_PAIR(sym) || !TR7_IS_PAIR(TR7_CDR(sym))
-          || !TR7_IS_NIL(TR7_CDDR(sym)) || !TR7_IS_SYMBOL(TR7_CADR(sym)))
+          || !TR7_IS_NIL(TR7_CDDR(sym)) || !cpl_is_symbol(cpl, TR7_CADR(sym)))
             return cpl_error_syntax(cpl, "bad rename spec", sym);
          sym = TR7_CAR(sym);
       }
-      if (!TR7_IS_SYMBOL(sym))
+      if (!cpl_is_symbol(cpl, sym))
          return cpl_error_syntax(cpl, "not a symbol", sym);
    }
    if (!TR7_IS_NIL(iter))
@@ -15140,7 +15158,7 @@ static int cpl_import_prefix(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, vo
    if (!TR7_IS_PAIR(pre) || !TR7_IS_NIL(TR7_CDR(pre)))
       return cpl_error_syntax(cpl, "bad import set", set);
    pre = TR7_CAR(pre);
-   if (!TR7_IS_SYMBOL(pre))
+   if (!cpl_is_symbol(cpl, pre))
       return cpl_error_syntax(cpl, "bad import set", set);
 
    /* extract and copy prefix string */
@@ -15226,7 +15244,7 @@ static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
    if (TR7_IS_NIL(req))
       return 0;
    if (!TR7_IS_PAIR(req)) {
-      if (!TR7_IS_SYMBOL(req))
+      if (!cpl_is_symbol(cpl, req))
          return -1;
       if (TR7EQ(req, SYMBOL(ELSE)))
          return 1;
@@ -15492,7 +15510,7 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
    for (iter = decls; rc >= 0 && TR7_IS_PAIR(iter); iter = TR7_CDR(iter)) {
       head = TR7_CAR(iter);
       if (!TR7_IS_PAIR(head))
-         return cpl_error_syntax(cpl, "unexpected content in library definition", first);
+         return cpl_error_syntax(cpl, "unexpected content in library definition", iter);
 
       first = TR7_CAR(head);
       args = TR7_CDR(head);
@@ -15538,12 +15556,12 @@ static int cpl_export(cpl_t cpl, tr7_t args, tr7_t fromenv, tr7_t toenv)
 
    for(it = args ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       exports[1] = TR7_CAR(it);
-      if (TR7_IS_SYMBOL(exports[1]))
+      if (cpl_is_symbol(cpl, exports[1]))
          exports[2] = exports[1];
       else {
          rc = tr7_get_list_cars(exports[1], 3, exports, NULL);
          if (rc != 3 || !TR7EQ(exports[0], SYMBOL(RENAME))
-            || !TR7_IS_SYMBOL(exports[1]) ||   !TR7_IS_SYMBOL(exports[2]))
+            || !cpl_is_symbol(cpl, exports[1]) ||   !cpl_is_symbol(cpl, exports[2]))
             return cpl_error_syntax(cpl, "invalid export", TR7_CAR(it));
       }
       rc = environment_get(fromenv, exports[1], &value);
