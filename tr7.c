@@ -535,12 +535,13 @@ struct freecells {
 */
 struct tr7_engine {
    tr7_t args;               /* register for arguments of function */
-   tr7_t stof_locals;             /* stack of locals */
-   tr7_t stof_guards;             /* stack of guards */
+   tr7_t stof_locals;        /* stack of locals */
+   tr7_t stof_guards;        /* stack of guards */
+   tr7_t stof_args;          /* stack of arguments */
    tr7_t envir;              /* stack register for current environment */
    tr7_t oper;               /* temporary operation when returning EXEC */
    tr7_t dump;               /* stack register for next evaluation */
-   operid_t curop;            /* current operation index */
+   operid_t curop;           /* current operation index */
    tr7_t value;              /* returned value */
    tr7_t values;             /* returned values */
 #if OPTIMIZE_NO_CALLCC
@@ -1544,6 +1545,7 @@ static void collect_garbage(tr7_engine_t tsc)
       mark(tsc, tsc->stdports[i]);
    mark(tsc, tsc->stof_locals);
    mark(tsc, tsc->stof_guards);
+   mark(tsc, tsc->stof_args);
 
    /* Mark recent objects the interpreter doesn't know about yet. */
    for (i = tsc->recent_count ; i ;)
@@ -7619,7 +7621,7 @@ static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
    TR7_ITEM_VECTOR(item, Guard_Type) = TR7_FROM_INT(type);    /* type */
    TR7_ITEM_VECTOR(item, Guard_Locals) = tsc->stof_locals; /* locals */
    TR7_ITEM_VECTOR(item, Guard_Dump) = tsc->dump; /* continuation */
-   TR7_ITEM_VECTOR(item, Guard_Args) = TR7_NIL; /* args */
+   TR7_ITEM_VECTOR(item, Guard_Args) = tsc->stof_args; /* args */
    TR7_ITEM_VECTOR(item, Guard_Params) = TR7_NIL; /* params */
    TR7_ITEM_VECTOR(item, Guard_DynWind) = TR7_NIL; /* dyn-wind */
    tsc->stof_guards = item;
@@ -7656,8 +7658,8 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
       type = TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Type));
       tsc->dump = TR7_ITEM_VECTOR(guard, Guard_Dump);
       tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Locals);
+      tsc->stof_args = TR7_ITEM_VECTOR(guard, Guard_Args);
 /*
-      TR7_ITEM_VECTOR(guard, Guard_Args);
       TR7_ITEM_VECTOR(guard, Guard_Params);
       TR7_ITEM_VECTOR(guard, Guard_DynWind);
 */
@@ -15987,6 +15989,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->savestack = TR7_NIL;
 #endif
    tsc->stof_locals = TR7_NIL;
+   tsc->stof_args = TR7_NIL;
    tsc->stof_guards = TR7_NIL;
    tsc->values = TR7_VOID;
    tsc->value = TR7_NIL;
@@ -16055,6 +16058,7 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->savestack = TR7_NIL;
 #endif
    tsc->stof_locals = TR7_NIL;
+   tsc->stof_args = TR7_NIL;
    tsc->stof_guards = TR7_NIL;
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
