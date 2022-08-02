@@ -548,9 +548,9 @@ struct tr7_engine {
    tr7_t savestack;          /* saved stack */
 #endif
    tr7_t params;             /* head of parameters a-list */
-   tr7_t error_desc;         /* record descriptor of error */
-   tr7_t read_error_desc;    /* record descriptor of read error */
-   tr7_t file_error_desc;    /* record descriptor of file error */
+   tr7_t typdesc_error;      /* record descriptor of error */
+   tr7_t typdesc_read_error; /* record descriptor of read error */
+   tr7_t typdesc_file_error; /* record descriptor of file error */
    tr7_t oblist;             /* symbol table */
 
    /* memory manager */
@@ -1538,9 +1538,9 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
    mark(tsc, tsc->datums);
-   mark(tsc, tsc->error_desc);
-   mark(tsc, tsc->read_error_desc);
-   mark(tsc, tsc->file_error_desc);
+   mark(tsc, tsc->typdesc_error);
+   mark(tsc, tsc->typdesc_read_error);
+   mark(tsc, tsc->typdesc_file_error);
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
       mark(tsc, tsc->stdports[i]);
    mark(tsc, tsc->stof_locals);
@@ -7378,25 +7378,25 @@ static void parameter_push(tr7_engine_t tsc, tr7_t param, tr7_t value)
 /* test if item is an error */
 int tr7_is_error(tr7_engine_t tsc, tr7_t item)
 {
-   return tr7_is_record_type(item, tsc->error_desc);
+   return tr7_is_record_type(item, tsc->typdesc_error);
 }
 
 /* test if item is a read error */
 int tr7_is_read_error(tr7_engine_t tsc, tr7_t item)
 {
-   return tr7_is_record_type(item, tsc->read_error_desc);
+   return tr7_is_record_type(item, tsc->typdesc_read_error);
 }
 
 /* test if item is a file error */
 int tr7_is_file_error(tr7_engine_t tsc, tr7_t item)
 {
-   return tr7_is_record_type(item, tsc->file_error_desc);
+   return tr7_is_record_type(item, tsc->typdesc_file_error);
 }
 
 /* helper for accessing error-object items */
 static tr7_t error_item(tr7_engine_t tsc, tr7_t errobj, int index)
 {
-   tr7_record_t rec = tr7_as_record_cond(errobj, tsc->error_desc);
+   tr7_record_t rec = tr7_as_record_cond(errobj, tsc->typdesc_error);
    return rec->items[index];
 }
 
@@ -7456,7 +7456,7 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
 
 static eval_status_t Error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   tr7_t e = mk_error_1(tsc, s, a, tsc->error_desc);
+   tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_error);
    return do_raise(tsc, e, 0);
 }
 
@@ -7500,13 +7500,13 @@ static eval_status_t s_return_single_alloc(tr7_engine_t tsc, tr7_t value)
 
 static eval_status_t read_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   tr7_t e = mk_error_1(tsc, s, a, tsc->read_error_desc);
+   tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_read_error);
    return do_raise(tsc, e, 0);
 }
 
 static eval_status_t file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   tr7_t e = mk_error_1(tsc, s, a, tsc->file_error_desc);
+   tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_file_error);
    return do_raise(tsc, e, 0);
 }
 
@@ -7741,7 +7741,7 @@ static eval_status_t _oper_reraise(tr7_engine_t tsc)
 /* implement 'error' */
 static eval_status_t proc_error(tr7_engine_t tsc)
 {
-   tr7_t err = mk_error_instance(tsc, tsc->error_desc, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
+   tr7_t err = mk_error_instance(tsc, tsc->typdesc_error, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
    return do_raise(tsc, err, 0);
 }
 
@@ -11704,7 +11704,7 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
    /* TODO TODO TODO TODO */
    x = tsc->args;
    x = TR7_IS_PAIR(x) ? TR7_CAR(x) : x;
-   tr7_record_t err = tr7_as_record_cond(x, tsc->error_desc);
+   tr7_record_t err = tr7_as_record_cond(x, tsc->typdesc_error);
    if (err != NULL) {
       log_str(tsc, "Error: ");
       log_item_string(tsc, err->items[1]);
@@ -11884,7 +11884,7 @@ static int check_args(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_arg
    }
    return i;
 error:
-   tsc->value = mk_error_1(tsc, msg, arglist, tsc->error_desc);
+   tsc->value = mk_error_1(tsc, msg, arglist, tsc->typdesc_error);
    return -1;
 }
 
@@ -15930,7 +15930,7 @@ log_str(tsc, "\n");
    else {
       if (error.kind == CPL_ERROR_NONE)
          cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
-      set_value(tsc, mk_error_1(tsc, error.text, error.args, tsc->error_desc));
+      set_value(tsc, mk_error_1(tsc, error.text, error.args, tsc->typdesc_error));
    }
    return rc;
 }
@@ -16031,9 +16031,9 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    oblist_add_predefined_symbols(tsc);
    init_stdports(tsc);
    init_opers(tsc);
-   tsc->error_desc = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, 2);
-   tsc->read_error_desc = mk_record_desc(tsc, SYMBOL(ERROR), tsc->error_desc, 0);
-   tsc->file_error_desc = mk_record_desc(tsc, SYMBOL(ERROR), tsc->error_desc, 0);
+   tsc->typdesc_error = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, 2);
+   tsc->typdesc_read_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
+   tsc->typdesc_file_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
 
    /* init else */
    new_slot_in_env(tsc, SYMBOL(ELSE), TR7_TRUE);    /* should really else be #t ? yes evals to true */
