@@ -6731,6 +6731,10 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          else {
             port_write_utf8(tsc, pt, "#<RECORD ");
             port_write_utf8(tsc, pt, tr7_record_typename_string(item));
+            for (tr7_uint_t i = 1 ; i < TR7_LENGTH_RECORD(item) ; i++) {
+               port_write_utf8(tsc, pt, " ");
+               print_item(tsc, pt, pflags, TR7_ITEM_RECORD(item, i), anchors);
+            }
          }
          port_write_utf8(tsc, pt, ">");
          return;
