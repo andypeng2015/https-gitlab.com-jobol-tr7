@@ -116,8 +116,6 @@
    (pass a b (pass c d))
    (pass a (pass b c d))
    ((car (pass pass)) c d)
-   (pass a b . c)
-   (pass a b c . d)
 
    ; do
    (do () (#t))

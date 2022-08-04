@@ -82,7 +82,7 @@ tr7> ((lambda x x) 3 4 5 6)
 tr7> ((lambda (x y . z) z) 3 4 5 6)
 (5 6)
 tr7> ((lambda x (list 'hello . x)) 3 4 5 6)
-(hello 3 4 5 6)
+Error: (test-ref.scm : 96) OP_REPL_COMPILE: dotted call is forbidden: x
 tr7> (if (> 3 2) 'yes 'no)
 yes
 tr7> (if (> 2 3) 'yes 'no)
@@ -1403,5 +1403,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 64718 items were recovered (517744), 149986043 free now (1199888344/1200000000).
+gc...done: 64673 items were recovered (517384), 149986063 free now (1199888504/1200000000).
 tr7> 

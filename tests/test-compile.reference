@@ -247,14 +247,6 @@ a
   ==> (__GETG__ d __ARG1__ __GETG__ c __ARGN__ __GETG__ pass __ARG1__ __PROCN__ #<list> __ARG1__ __PROCN__ #<car> __CALLN__)
   ... (<c> <d>)
 
-(pass a b . c)
-  ==> (__GETG__ c __ARGZ__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
-  ... (15 6 . <c>)
-
-(pass a b c . d)
-  ==> (__GETG__ d __ARGZ__ __GETG__ c __ARGN__ __GETG__ b __ARGN__ __GETG__ a __ARGN__ __PROCN__ #<list>)
-  ... (15 6 <c> . <d>)
-
 (do () (#t))
   ==> #1=(#t __IF__ () . #1#)
   ... #t

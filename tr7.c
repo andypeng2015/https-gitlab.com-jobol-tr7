@@ -138,7 +138,6 @@
 *  USE_NO_FEATURES            : 0 : Removes all features (as setting each to 0)
 *  USE_TRACING                : 1 : Allows to trace execution (for debugging)
 *  WITH_SHARP_HOOK            : 1 : Calls *sharp-hook* for processing unknown sharp expressions
-*  WITH_DOT_CALL              : 1 : Allows calls with dot expression
 *  AUTO_SHARP_TO_SYMBOL       : 1 : Translate unknown sharp expression to symbol
 *  NO_WCHAR                   : 0 : Dont use wchar.h
 */
@@ -165,9 +164,6 @@
 #endif
 #ifndef WITH_SHARP_HOOK
 #define WITH_SHARP_HOOK 1
-#endif
-#ifndef WITH_DOT_CALL
-#define WITH_DOT_CALL 1
 #endif
 #ifndef AUTO_SHARP_TO_SYMBOL
 #define AUTO_SHARP_TO_SYMBOL 1
@@ -15731,15 +15727,8 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
          rc = compile_expression(cpl, TR7_CAR(args));
       args = cdr;
    }
-   if (rc >= 0 && !TR7_IS_NIL(args)) {
-#if WITH_DOT_CALL
-      rc = cpl_emit1(cpl, BOP(ARGZ));
-      if (rc >= 0)
-         rc = compile_expression(cpl, args);
-#else
-      rc = -1;
-#endif
-   }
+   if (rc >= 0 && !TR7_IS_NIL(args))
+      rc = cpl_error_syntax(cpl, "dotted call is forbidden", args);
 
    return rc;
 }
