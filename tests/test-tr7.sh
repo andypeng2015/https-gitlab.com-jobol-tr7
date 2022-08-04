@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 
 testdir=$(dirname $0)
 cd $testdir
@@ -17,7 +17,7 @@ for t in test-*.scm; do
     echo "***" tr7i $t
     refe=${t%.scm}.reference
     resu=${t%.scm}.result
-    tr7i $t >& $resu
+    tr7i $t > $resu 2>&1
     sed '/^gc\./d' $refe > $refe.nogc
     sed '/^gc\./d' $resu > $resu.nogc
     diff $refe.nogc $resu.nogc || success=false
