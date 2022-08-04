@@ -1337,10 +1337,12 @@ static int memseg_multi_alloc(tr7_engine_t tsc, unsigned n, unsigned count)
 
       /* keep segments sorted */
       i = tsc->nmemseg++;
+#if ITEM_NSEGMENT > 1 /* avoid a spurious warning of the compiler */
       while (i > 0 && tsc->memsegs[i - 1] > ms) {
          tsc->memsegs[i] = tsc->memsegs[i - 1];
          i = i - 1;
       }
+#endif
       tsc->memsegs[i] = ms;
 
       /* make it available */
