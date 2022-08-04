@@ -4459,17 +4459,11 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
 static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 {
    return mk_closure(tsc,
-      TR7_LIST10(tsc,
+      TR7_LIST4(tsc,
          TR7_FROM_INT(-1),
          TR7_FROM_INT(1),
-         BOP(GETL),
-         TR7_FROM_INT(0),
-         TR7_FROM_INT(0),
-         BOP(ARGZ),
-         recdesc,
-         BOP(ARGN),
-         BOP(PROCN),
-         PROC(TYPCON)),
+         BOP(MKRECORD),
+         recdesc),
       tsc->envir,
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
@@ -4478,17 +4472,11 @@ static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 {
    return mk_closure(tsc,
-      TR7_LIST10(tsc,
-         TR7_FROM_INT(-1),
+      TR7_LIST4(tsc,
          TR7_FROM_INT(1),
-         BOP(GETL),
-         TR7_FROM_INT(0),
-         TR7_FROM_INT(0),
-         BOP(ARGZ),
-         recdesc,
-         BOP(ARGN),
-         BOP(PROCN),
-         PROC(TYPP)),
+         TR7_FROM_INT(1),
+         BOP(TSTRECORD),
+         recdesc),
       tsc->envir,
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
@@ -4497,19 +4485,12 @@ static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
    return mk_closure(tsc,
-      TR7_LIST12(tsc,
-         TR7_FROM_INT(-1),
+      TR7_LIST5(tsc,
          TR7_FROM_INT(1),
-         BOP(GETL),
-         TR7_FROM_INT(0),
-         TR7_FROM_INT(0),
-         BOP(ARGZ),
-         TR7_FROM_INT(idx + RECORD_FIELD_OFFSET),
-         BOP(ARGN),
+         TR7_FROM_INT(1),
+         BOP(GETRECORD),
          recdesc,
-         BOP(ARGN),
-         BOP(PROCN),
-         PROC(TYPACC)),
+         TR7_FROM_INT(idx + RECORD_FIELD_OFFSET)),
       tsc->envir,
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
@@ -4518,19 +4499,12 @@ static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
    return mk_closure(tsc,
-      TR7_LIST12(tsc,
-         TR7_FROM_INT(-1),
-         TR7_FROM_INT(1),
-         BOP(GETL),
-         TR7_FROM_INT(0),
-         TR7_FROM_INT(0),
-         BOP(ARGZ),
-         TR7_FROM_INT(idx + RECORD_FIELD_OFFSET),
-         BOP(ARGN),
+      TR7_LIST5(tsc,
+         TR7_FROM_INT(2),
+         TR7_FROM_INT(2),
+         BOP(SETRECORD),
          recdesc,
-         BOP(ARGN),
-         BOP(PROCN),
-         PROC(TYPMOD)),
+         TR7_FROM_INT(idx + RECORD_FIELD_OFFSET)),
       tsc->envir,
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
@@ -7853,66 +7827,6 @@ static eval_status_t proc_make_promise(tr7_engine_t tsc)
 
 
 /*================= record type ====================*/
-
-/* implement record-type predicate (OPERID(TYPP) TYPE TARGET) */
-static eval_status_t _oper_is_type(tr7_engine_t tsc)
-{
-   tr7_t recid = TR7_CAR(tsc->args);
-   tr7_t target = TR7_CADR(tsc->args);
-   return s_return_boolean(tsc, tr7_is_record_type(target, recid));
-}
-
-/* implement record-type constructor (OPERID(TYPCON) TYPE VALUES...) */
-static eval_status_t _oper_type_constructor(tr7_engine_t tsc)
-{
-   tr7_t recid = TR7_CAR(tsc->args);
-   tr7_t values = TR7_CDR(tsc->args);
-   tr7_t result = mk_record_instance(tsc, recid, values);
-   if (TR7_IS_NIL(result))
-      return Error_0(tsc, "error type constructor");
-   return s_return_single(tsc, result);
-}
-
-/* implement record-type accessor (OPERID(TYPACC) TYPE INDEX TARGET) */
-static eval_status_t _oper_type_accessor(tr7_engine_t tsc)
-{
-   tr7_record_t rec;
-   tr7_t index, target, args = tsc->args;
-   tr7_t recid = TR7_CAR(args);
-   args = TR7_CDR(args);
-   index = TR7_CAR(args);
-   args = TR7_CDR(args);
-   if (TR7_IS_NIL(args))
-      return Error_0(tsc, "missing type instance");
-   target = TR7_CAR(args);
-   rec = tr7_as_record_cond(target, recid);
-   if (!rec)
-      return Error_1(tsc, "bad type", target);
-   return s_return_single(tsc, rec->items[TR7_TO_INT(index)]);
-}
-
-/* implement record-type modifier (OPERID(TYPMOD) TYPE INDEX TARGET VALUE) */
-static eval_status_t _oper_type_modifier(tr7_engine_t tsc)
-{
-   tr7_record_t rec;
-   tr7_t index, target, value, args = tsc->args;
-   tr7_t recid = TR7_CAR(args);
-   args = TR7_CDR(args);
-   index = TR7_CAR(args);
-   args = TR7_CDR(args);
-   if (TR7_IS_NIL(args))
-      return Error_0(tsc, "missing type instance");
-   target = TR7_CAR(args);
-   args = TR7_CDR(args);
-   if (TR7_IS_NIL(args))
-      return Error_0(tsc, "missing type set value");
-   value = TR7_CAR(args);
-   rec = tr7_as_record_cond(target, recid);
-   if (!rec)
-      return Error_0(tsc, "bad type");
-   rec->items[TR7_TO_INT(index)] = value;
-   return s_return_single(tsc, value);
-}
 
 #if USE_SRFI_136
 /* implement 'record?' */
@@ -12105,8 +12019,9 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code, tr7_t args, tr7_t par
 {
    /*eval_status_t status;*/
    int inest, iloc, cnt, mval = 0;
-   tr7_t item, proc, locals, val, mlvals = TR7_NIL;
+   tr7_t item, proc, locals, val, mlvals = TR7_NIL, var1, var2, recdsc, recidx;
    tr7_pair_t loc;
+   tr7_record_t rec;
    while(!TR7_IS_NIL(code)) {
       item = TR7_CAR(code);
       code = TR7_CDR(code);
@@ -12130,11 +12045,6 @@ log_str(tsc, "\n");
 
       else if (TR7EQ(item, BOP(ARGN))) {
          args = TR7_CONS2(tsc, tsc->value, args);
-      }
-
-      else if (TR7EQ(item, BOP(ARGZ))) {
-         pargs = TR7_CONS2(tsc, args, pargs);
-         args = tsc->value;
       }
 
       else if (TR7EQ(item, BOP(CALL0))) {
@@ -12304,6 +12214,51 @@ log_str(tsc, "defrec ");
 log_item(tsc, tsc->value);
 log_str(tsc, "\n");
 #endif
+      }
+      else if (TR7EQ(item, BOP(MKRECORD))) {
+         recdsc = TR7_CAR(code);
+         code = TR7_CDR(code);
+         locals = tsc->stof_locals;
+         var1 = TR7_ITEM_VECTOR(locals, 1);
+         var2 = mk_record_instance(tsc, recdsc, var1);
+         if (TR7_IS_NIL(var2))
+            return Error_1(tsc, "error type constructor", recdsc);
+         return s_return_single(tsc, var2);
+      }
+      else if (TR7EQ(item, BOP(TSTRECORD))) {
+         recdsc = TR7_CAR(code);
+         code = TR7_CDR(code);
+         locals = tsc->stof_locals;
+         var1 = TR7_ITEM_VECTOR(locals, 1);
+         var2 = tr7_is_record_type(var1, recdsc) ? TR7_TRUE : TR7_FALSE;
+         return s_return_single(tsc, var2);
+      }
+      else if (TR7EQ(item, BOP(GETRECORD))) {
+         recdsc = TR7_CAR(code);
+         code = TR7_CDR(code);
+         recidx = TR7_CAR(code);
+         code = TR7_CDR(code);
+         locals = tsc->stof_locals;
+         var1 = TR7_ITEM_VECTOR(locals, 1);
+         rec = tr7_as_record_cond(var1, recdsc);
+         if (rec == NULL)
+            return Error_1(tsc, "bad type", var1);
+         var2 = rec->items[TR7_TO_INT(recidx)];
+         return s_return_single(tsc, var2);
+      }
+      else if (TR7EQ(item, BOP(SETRECORD))) {
+         recdsc = TR7_CAR(code);
+         code = TR7_CDR(code);
+         recidx = TR7_CAR(code);
+         code = TR7_CDR(code);
+         locals = tsc->stof_locals;
+         var1 = TR7_ITEM_VECTOR(locals, 1);
+         rec = tr7_as_record_cond(var1, recdsc);
+         if (rec == NULL)
+            return Error_1(tsc, "bad type", var1);
+         var2 = TR7_ITEM_VECTOR(locals, 2);
+         rec->items[TR7_TO_INT(recidx)] = var2;
+         return s_return_single(tsc, var2);
       }
       else {
          tsc->value = item;
@@ -16312,7 +16267,6 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("<synvar>", SYNVAR)
    _SYMBOL_("syntax-rules", SYNRULES)
    _SYMBOL_("__IF__", BOP_IF)
-   _SYMBOL_("__ARGZ__", BOP_ARGZ)
    _SYMBOL_("__ARG1__", BOP_ARG1)
    _SYMBOL_("__ARGN__", BOP_ARGN)
    _SYMBOL_("__CALL0__", BOP_CALL0)
@@ -16337,6 +16291,10 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__PARAMETERIZE__", BOP_PARAMETERIZE)
    _SYMBOL_("__PARAMETER__", BOP_PARAMETER)
    _SYMBOL_("__DEFRECORD__", BOP_DEFRECORD)
+   _SYMBOL_("__MKRECORD__", BOP_MKRECORD)
+   _SYMBOL_("__TSTRECORD__", BOP_TSTRECORD)
+   _SYMBOL_("__GETRECORD__", BOP_GETRECORD)
+   _SYMBOL_("__SETRECORD__", BOP_SETRECORD)
    _SYMBOL_("____", BOP_)
 
 /*
@@ -16417,10 +16375,6 @@ _BEGIN_LIBRARY_(base, "scheme/base")
 
    /*------- record ----------*/
    _SYNTAX_(syn_define_record_type, "define-record-type", 0, 0, NULL, DEFREC)
-   ___OPER_(_oper_is_type, NULL, 0, 0, NULL, TYPP)
-   ___OPER_(_oper_type_constructor, NULL, 0, 0, NULL, TYPCON)
-   ___OPER_(_oper_type_accessor, NULL, 0, 0, NULL, TYPACC)
-   ___OPER_(_oper_type_modifier, NULL, 0, 0, NULL, TYPMOD)
 
    /*------- equivalence ----------*/
    _PROC___(proc_eq, "eq?", 2, 2, TR7ARG_ANY, EQ)
