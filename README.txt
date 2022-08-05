@@ -1,4 +1,4 @@
-                          TR7 Version 0.3
+                          TR7 Version 1.0.wip
 
      "La perfection est atteinte, non pas lorsqu'il n'y a plus rien à ajouter,
                 mais lorsqu'il n'y a plus rien à retirer."

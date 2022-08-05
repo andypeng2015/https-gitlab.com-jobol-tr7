@@ -234,7 +234,6 @@
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
 *  ASSUME_TAIL_CALL_OPT       : 1 : Allows naming ASCII control codes
-*  OPTIMIZE_NO_CALLCC         : 1 : Assumes that call/cc is rare
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
 *  STACKED_GC                 : 1 : GC use the program stack to mark recursively
 *
@@ -245,14 +244,6 @@
 */
 #ifndef ASSUME_TAIL_CALL_OPT
 #define ASSUME_TAIL_CALL_OPT 1
-#endif
-/*
-* Should optimize case out of call/cc?
-* Turn it off if you have strange result in using call/cc.
-* If it solves the issue, please submit a bug report.
-*/
-#ifndef OPTIMIZE_NO_CALLCC
-# define OPTIMIZE_NO_CALLCC 1
 #endif
 /*
 * Normally that value must be 0.
@@ -536,9 +527,6 @@ struct tr7_engine {
    operid_t curop;           /* current operation index */
    tr7_t value;              /* returned value */
    tr7_t values;             /* returned values */
-#if OPTIMIZE_NO_CALLCC
-   tr7_t savestack;          /* saved stack */
-#endif
    tr7_t params;             /* head of parameters a-list */
    tr7_t typdesc_error;      /* record descriptor of error */
    tr7_t typdesc_read_error; /* record descriptor of read error */
@@ -1521,9 +1509,6 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->libraries);
 
    /* mark current registers */
-#if OPTIMIZE_NO_CALLCC
-   tsc->savestack = TR7_NIL;
-#endif
    mark(tsc, tsc->args);
    mark(tsc, tsc->envir);
    mark(tsc, tsc->oper);
@@ -4280,23 +4265,6 @@ static tr7_t mk_parameter(tr7_engine_t tsc, tr7_t init, tr7_t converter)
 static tr7_t mk_continuation(tr7_engine_t tsc, tr7_t dump)
 {
    tr7_continuation_t x;
-#if OPTIMIZE_NO_CALLCC
-   tr7_t d;
-   tr7_cell_t c;
-   tr7_uint_t op;
-
-   d = dump;
-   while (!TR7_IS_NIL(d)) {
-      c = TR7_TO_CELL(d);
-      d = TR7_CELL_TO_DUMPABLE(c)->dump;
-      if (TR7_CELL_IS_STACK(c)) {
-         if (TR7_CELL_IS_IMMUTABLE_HEAD(c))
-            break;
-         op = TR7_CELL_UVALUE_HEAD(c);
-         TR7_CELL_HEAD(c) = TR7_HEAD_SET_IMMUTABLE(TR7_MAKE_HEAD(op, TR7_HEAD_KIND_STACK));
-      }
-   }
-#endif
    x = GET_CELLS(tsc, x, 0);
    x->head = TR7_HEAD_KIND_CONTINUATION;
    x->dump = dump;
@@ -7062,12 +7030,6 @@ static eval_status_t s_return(tr7_engine_t tsc)
          tsc->args = s->args;
          tsc->envir = s->env;
          tsc->dump = s->dump;
-#if OPTIMIZE_NO_CALLCC
-         if (!TR7_HEAD_IS_IMMUTABLE(s->head)) {
-            s->dump = tsc->savestack;
-            tsc->savestack = d;
-         }
-#endif
          return Cycle_Return;
 
       case TR7_HEAD_KIND_DYNAWIND:
@@ -7165,18 +7127,7 @@ static eval_status_t s_return_values(tr7_engine_t tsc, tr7_t a)
 
 static tr7_t mk_stack(tr7_engine_t tsc, operid_t op, tr7_t args, tr7_t env, tr7_t dump)
 {
-#if OPTIMIZE_NO_CALLCC
-   tr7_stack_t s;
-   tr7_t h = tsc->savestack;
-   if (TR7_IS_NIL(h))
-      s = GET_CELLS(tsc, s, 0);
-   else {
-      s = TR7_TO_STACK(h);
-      tsc->savestack = s->dump;
-   }
-#else
    tr7_stack_t s = GET_CELLS(tsc, s, 0);
-#endif
    if (s == NULL) {
       fprintf(stderr, "stack overflow!\n");
       exit(1); /* TODO: quiece gently */
@@ -11536,9 +11487,6 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
    if (tsc->loadflags & LOADF_SHOW_PROMPT) {
       tsc->envir = tsc->global_env;
       tsc->dump = TR7_NIL;
-#if OPTIMIZE_NO_CALLCC
-      tsc->savestack = TR7_NIL;
-#endif
       if (tsc->strings[Tr7_StrID_Prompt])
          tr7_display_string(tsc, tsc->strings[Tr7_StrID_Prompt]);
    }
@@ -15939,9 +15887,6 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
    tsc->dump = TR7_NIL;
-#if OPTIMIZE_NO_CALLCC
-   tsc->savestack = TR7_NIL;
-#endif
    tsc->stof_locals = TR7_NIL;
    tsc->stof_args = TR7_NIL;
    tsc->stof_guards = TR7_NIL;
@@ -16009,9 +15954,6 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->global_env = TR7_NIL;
    tsc->libraries = TR7_NIL;
    tsc->dump = TR7_NIL;
-#if OPTIMIZE_NO_CALLCC
-   tsc->savestack = TR7_NIL;
-#endif
    tsc->stof_locals = TR7_NIL;
    tsc->stof_args = TR7_NIL;
    tsc->stof_guards = TR7_NIL;
