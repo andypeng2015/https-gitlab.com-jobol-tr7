@@ -7022,6 +7022,46 @@ static int get_libname(tr7_t libname, char buffer[], int size)
 
 /* ========== Evaluation Cycle: handling stack ========== */
 
+#define STACK_INITIAL_SIZE    1000
+#define STACK_GROW_MUL        3
+#define STACK_GROW_DIV        2
+#define STACK_GROW_INC        0
+
+#define PUSH(tsc,item) \
+            if (tsc->stack.head == tsc->stack.cur) \
+               stack_push_rescue((tsc), (item)); \
+            else \
+               *(--((tsc)->stack.cur)) = (item);
+
+static int stack_grow(tr7_engine_t tsc)
+{
+   unsigned cursz = (unsigned)(tsc->stack.tail - tsc->stack.cur);
+   unsigned prvsz = (unsigned)(tsc->stack.tail - tsc->stack.head);
+   unsigned nxtsz = prvsz == 0
+                        ? STACK_INITIAL_SIZE
+                        : ((prvsz * STACK_GROW_MUL) / STACK_GROW_DIV) + STACK_GROW_INC;
+   tr7_t *head = (tr7_t*)get_cells(tsc, nxtsz, 0);
+   if (head == NULL)
+      return -1;
+   memcpy(&head[nxtsz - cursz], tsc->stack.cur, cursz * sizeof *head);
+   memcpy(&head[nxtsz - cursz], tsc->stack.cur, cursz * sizeof *head);
+   tsc->stack.head = head;
+   tsc->stack.cur = &head[nxtsz - cursz];
+   tsc->stack.tail = &head[nxtsz];
+   return 0;
+}
+
+static void stack_push_rescue(tr7_engine_t tsc, tr7_t item)
+{
+   if (!stack_grow(tsc))
+      *--tsc->stack.cur = item;
+}
+
+static void stack_push(tr7_engine_t tsc, tr7_t item)
+{
+   PUSH(tsc, item);
+}
+
 /* exit the current frame */
 static eval_status_t s_return(tr7_engine_t tsc)
 {
@@ -15950,6 +15990,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 
    /* init else */
    new_slot_in_env(tsc, SYMBOL(ELSE), TR7_TRUE);    /* should really else be #t ? yes evals to true */
+   stack_grow(tsc);
 
    tsc->no_recent = 0;           /* init done, record recents */
 #if STRESS_GC_RESILIENCE
