@@ -12019,7 +12019,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, tr7_t args)
 static eval_status_t execute(tr7_engine_t tsc, tr7_t code, tr7_t args, tr7_t pargs)
 {
    /*eval_status_t status;*/
-   int inest, iloc, cnt, mval = 0;
+   int inest, iloc, cnt, nargs, mval = 0;
    tr7_t item, proc, locals, val, mlvals = TR7_NIL, var1, var2, recdsc, recidx;
    tr7_pair_t loc;
    tr7_record_t rec;
@@ -12042,39 +12042,37 @@ log_str(tsc, "\n");
       if (TR7EQ(item, BOP(ARG1))) {
          pargs = TR7_CONS2(tsc, args, pargs);
          args = TR7_CONS2(tsc, tsc->value, TR7_NIL);
+         PUSH(tsc, tsc->value);
       }
 
       else if (TR7EQ(item, BOP(ARGN))) {
          args = TR7_CONS2(tsc, tsc->value, args);
+         PUSH(tsc, tsc->value);
       }
 
-      else if (TR7EQ(item, BOP(CALL0))) {
+      else if (TR7EQ(item, BOP(CALL))) {
+         nargs = TR7_TO_INT(TR7_CAR(code));
+         tsc->stack.cur += nargs;
+         code = TR7_CDR(code);
          if (!TR7_IS_NIL(code)) {
-            pargs = TR7_CONS2(tsc, args, pargs);
+            if (nargs == 0)
+               pargs = TR7_CONS2(tsc, args, pargs);
             s_save(tsc, OPERID(XRUN), TR7_CONS3(tsc, tsc->stof_locals, pargs, code));
          }
-         return execute_call(tsc, tsc->value, TR7_NIL);
+         return execute_call(tsc, tsc->value, nargs ? args : TR7_NIL);
       }
-      else if (TR7EQ(item, BOP(CALLN))) {
-         if (!TR7_IS_NIL(code))
-            s_save(tsc, OPERID(XRUN), TR7_CONS3(tsc, tsc->stof_locals, pargs, code));
-         return execute_call(tsc, tsc->value, args);
-      }
-      else if (TR7EQ(item, BOP(PROC0))) {
+      else if (TR7EQ(item, BOP(PROC))) {
+         nargs = TR7_TO_INT(TR7_CAR(code));
+         tsc->stack.cur += nargs;
+         code = TR7_CDR(code);
          proc = TR7_CAR(code);
          code = TR7_CDR(code);
          if (!TR7_IS_NIL(code)) {
-            pargs = TR7_CONS2(tsc, args, pargs);
+            if (nargs == 0)
+               pargs = TR7_CONS2(tsc, args, pargs);
             s_save(tsc, OPERID(XRUN), TR7_CONS3(tsc, tsc->stof_locals, pargs, code));
          }
-         return execute_proc(tsc, proc, TR7_NIL);
-      }
-      else if (TR7EQ(item, BOP(PROCN))) {
-         proc = TR7_CAR(code);
-         code = TR7_CDR(code);
-         if (!TR7_IS_NIL(code))
-            s_save(tsc, OPERID(XRUN), TR7_CONS3(tsc, tsc->stof_locals, pargs, code));
-         return execute_proc(tsc, proc, args);
+         return execute_proc(tsc, proc, nargs ? args : TR7_NIL);
       }
       else if (TR7EQ(item, BOP(GETG))) {
          val = TR7_CAR(code);
@@ -12441,6 +12439,13 @@ static int cpl_emit4(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3, tr7_t v4)
    return cpl_emit(cpl, TR7_CONS5(cpl->tsc, v1, v2, v3, v4, cpl->cont));
 }
 /*
+* prepend v1, v2, v3, v4, v5 in front of current CONT
+*/
+static int cpl_emit5(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3, tr7_t v4, tr7_t v5)
+{
+   return cpl_emit(cpl, TR7_CONS6(cpl->tsc, v1, v2, v3, v4, v5, cpl->cont));
+}
+/*
 * utility for swapping CONT, set it to 'cont' and returns prevous value
 */
 static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
@@ -12780,8 +12785,7 @@ static int compile_let_lambda(cpl_t upper, tr7_t args)
 
    /* call the lambda */
    if (rc >= 0) {
-      bop = TR7_IS_NIL(decls) ? BOP(CALL0) : BOP(CALLN);
-      rc = cpl_emit1(lcpl, bop);
+      rc = cpl_emit2(lcpl, BOP(CALL), TR7_FROM_INT(tr7_list_length(decls)));
    }
 
    /* set the variable */
@@ -12914,9 +12918,9 @@ static int compile_qq(cpl_t cpl, tr7_t item, int depth)
    case cpl_qq_Vector:
       idx = TR7_LENGTH_VECTOR(item);
       if (idx == 0)
-         return cpl_emit4(cpl, TR7_FROM_INT(0), BOP(ARG1), BOP(PROCN), PROC(MKVECTOR));
+         return cpl_emit5(cpl, TR7_FROM_INT(0), BOP(ARG1), BOP(PROC), TR7_FROM_INT(1), PROC(MKVECTOR));
    
-      rc = cpl_emit4(cpl, TR7_NIL, BOP(ARGN), BOP(PROCN), PROC(LST2VEC));
+      rc = cpl_emit5(cpl, TR7_NIL, BOP(ARGN), BOP(PROC), TR7_FROM_INT(1 + idx), PROC(LST2VEC));
       while (rc >= 0 && idx > 0) {
          rc = cpl_emit1(cpl, --idx ? BOP(ARGN) : BOP(ARG1));
          if (rc >= 0)
@@ -12946,12 +12950,12 @@ static int compile_qq(cpl_t cpl, tr7_t item, int depth)
       if (TR7_IS_NIL(tail))
          rc = 0;
       else
-         rc = cpl_emit3(cpl, BOP(ARGN), BOP(PROCN), PROC(APPEND));
+         rc = cpl_emit4(cpl, BOP(ARGN), BOP(PROC), TR7_FROM_INT(2), PROC(APPEND));
    }
    else if (TR7_IS_NIL(tail))
-      rc = cpl_emit3(cpl, BOP(ARG1), BOP(PROCN), PROC(LIST));
+      rc = cpl_emit4(cpl, BOP(ARG1), BOP(PROC), TR7_FROM_INT(1), PROC(LIST));
    else
-      rc = cpl_emit3(cpl, BOP(ARGN), BOP(PROCN), PROC(CONS));
+      rc = cpl_emit4(cpl, BOP(ARGN), BOP(PROC), TR7_FROM_INT(2), PROC(CONS));
    if (rc < 0)
       return rc;
 
@@ -13111,7 +13115,7 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
       if (TR7_IS_VOID(gvar))
          return 0; /* in cond */
       /* in a guard, emit raise continuable */
-      rc = cpl_emit3(cpl, BOP(ARG1), BOP(PROCN), PROC(RAISECON));
+      rc = cpl_emit4(cpl, BOP(ARG1), BOP(PROC), TR7_FROM_INT(1), PROC(RAISECON));
       return rc < 0 ? rc : compile_get_var(cpl, gvar);
    }
 
@@ -13153,7 +13157,7 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
       rc = cpl_error_not_a_pair(cpl, TR7_CDR(action));
    else {
       /* with feed-to => */
-      rc = cpl_emit1(cpl, BOP(CALLN));
+      rc = cpl_emit2(cpl, BOP(CALL), TR7_FROM_INT(1));
       if (rc >= 0) {
          rc = compile_expression(cpl, TR7_CADR(action));
          if (rc >= 0)
@@ -13210,7 +13214,7 @@ static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
    else if (!TR7_IS_PAIR(TR7_CDR(action)))
       rc = -1;
    else {
-      rc = cpl_emit1(cpl, BOP(CALLN));
+      rc = cpl_emit2(cpl, BOP(CALL), TR7_FROM_INT(1));
       if (rc >= 0) {
          rc = compile_expression(cpl, TR7_CADR(action));
          if (rc >= 0)
@@ -13678,7 +13682,7 @@ static int syn_do(cpl_t upper, tr7_t args)
          if (rc < 0)
             return rc;
       }
-      rc = cpl_emit4(lcpl, BOP(PROCN), PROC(VALUES), BOP(MVAL), TR7_FROM_INT(n));
+      rc = cpl_emit5(lcpl, BOP(PROC), TR7_FROM_INT(n), PROC(VALUES), BOP(MVAL), TR7_FROM_INT(n));
       if (rc < 0)
          return rc;
 
@@ -15655,21 +15659,22 @@ static int syn_include_ci(cpl_t cpl, tr7_t args)
 
 static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
 {
-   int rc;
+   int rc, nargs;
    tr7_t proc, bop, cdr;
 
    /* get the proc and its args */
    proc = TR7_CAR(args);
    args = TR7_CDR(args);
+   nargs = tr7_list_length(args);
+   if (nargs < 0)
+      return cpl_error_syntax(cpl, "improper list", args);
 
    /* compile the proc */
    if (TR7_IS_OPER(found)) {
-      bop = TR7_IS_NIL(args) ? BOP(PROC0) : BOP(PROCN);
-      rc = cpl_emit2(cpl, bop, found);
+      rc = cpl_emit3(cpl, BOP(PROC), TR7_FROM_INT(nargs), found);
    }
    else {
-      bop = TR7_IS_NIL(args) ? BOP(CALL0) : BOP(CALLN);
-      rc = cpl_emit1(cpl, bop);
+      rc = cpl_emit2(cpl, BOP(CALL), TR7_FROM_INT(nargs));
       if (rc >= 0)
          rc = compile_expression(cpl, proc);
    }
@@ -16269,10 +16274,8 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__IF__", BOP_IF)
    _SYMBOL_("__ARG1__", BOP_ARG1)
    _SYMBOL_("__ARGN__", BOP_ARGN)
-   _SYMBOL_("__CALL0__", BOP_CALL0)
-   _SYMBOL_("__CALLN__", BOP_CALLN)
-   _SYMBOL_("__PROC0__", BOP_PROC0)
-   _SYMBOL_("__PROCN__", BOP_PROCN)
+   _SYMBOL_("__CALL__", BOP_CALL)
+   _SYMBOL_("__PROC__", BOP_PROC)
    _SYMBOL_("__GETG__", BOP_GETG)
    _SYMBOL_("__SETG__", BOP_SETG)
    _SYMBOL_("__GETL__", BOP_GETL)

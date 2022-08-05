@@ -68,7 +68,7 @@ tr7> (+ 3 4)
 tr7> ((if #f + *) 3 4)
 12
 tr7> (lambda (x) (+ x x))
-#<LAMBDA (1 1 __GETL__ 0 0 __ARG1__ __GETL__ 0 0 __ARGN__ __PROCN__ #<+>)>
+#<LAMBDA (1 1 __GETL__ 0 0 __ARG1__ __GETL__ 0 0 __ARGN__ __PROC__ 2 #<+>)>
 tr7> ((lambda (x) (+ x x)) 4)
 8
 tr7> (define reverse-subtract (lambda (x y) (- y x)))
@@ -82,7 +82,7 @@ tr7> ((lambda x x) 3 4 5 6)
 tr7> ((lambda (x y . z) z) 3 4 5 6)
 (5 6)
 tr7> ((lambda x (list 'hello . x)) 3 4 5 6)
-Error: (test-ref.scm : 96) OP_REPL_COMPILE: dotted call is forbidden: x
+Error: (test-ref.scm : 96) OP_REPL_COMPILE: improper list: ('hello . x)
 tr7> (if (> 3 2) 'yes 'no)
 yes
 tr7> (if (> 2 3) 'yes 'no)
@@ -1403,5 +1403,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 64673 items were recovered (517384), 149986063 free now (1199888504/1200000000).
+gc...done: 76461 items were recovered (611688), 149985273 free now (1199882184/1200000000).
 tr7> 
