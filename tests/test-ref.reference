@@ -68,7 +68,7 @@ tr7> (+ 3 4)
 tr7> ((if #f + *) 3 4)
 12
 tr7> (lambda (x) (+ x x))
-#<LAMBDA (1 1 __GETL__ 0 0 __ARG1__ __GETL__ 0 0 __ARGN__ __PROC__ 2 #<+>)>
+#<LAMBDA (1 1 __GETL__ 0 0 __ARG__ __GETL__ 0 0 __ARG__ __PROC__ 2 #<+>)>
 tr7> ((lambda (x) (+ x x)) 4)
 8
 tr7> (define reverse-subtract (lambda (x y) (- y x)))
