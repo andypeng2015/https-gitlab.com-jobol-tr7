@@ -322,7 +322,7 @@ a
   ... #<CASE-LAMBDA ((1 1 __GETL__ 0 0) (2 2 __GETL__ 0 1) (3 3 __GETL__ 0 2) (-1 1 __GETL__ 0 0))>
 
 (let ((a (make-parameter 8)) (b (make-parameter 9))) (cons (parameterize ((a 1) (b 2)) (cons (a) (b))) (cons (a) (b))))
-  ==> (__LET__ 2 8 __ARG__ __PROC__ 1 #<make-parameter> __SETL__ 0 0 9 __ARG__ __PROC__ 1 #<make-parameter> __SETL__ 0 1 __GETL__ 0 1 __CALL__ 0 __ARG__ __GETL__ 0 0 __CALL__ 0 __ARG__ __PROC__ 2 #<cons> __ARG__ __PARAMETERIZE__ (1 __ARG__ __GETL__ 0 0 __PARAMETER__ 2 __ARG__ __GETL__ 0 1 __PARAMETER__ __GETL__ 0 1 __CALL__ 0 __ARG__ __GETL__ 0 0 __CALL__ 0 __ARG__ __PROC__ 2 #<cons>) __ARG__ __PROC__ 2 #<cons>)
+  ==> (__LET__ 2 8 __ARG__ __PROC__ 1 #<make-parameter> __SETL__ 0 0 9 __ARG__ __PROC__ 1 #<make-parameter> __SETL__ 0 1 __GETL__ 0 1 __CALL__ 0 __ARG__ __GETL__ 0 0 __CALL__ 0 __ARG__ __PROC__ 2 #<cons> __ARG__ 1 __ARG__ __GETL__ 0 0 __PARAMETER__ 2 __ARG__ __GETL__ 0 1 __PARAMETER__ __GETL__ 0 1 __CALL__ 0 __ARG__ __GETL__ 0 0 __CALL__ 0 __ARG__ __PROC__ 2 #<cons> __ENDPARAMETERIZE__ 2 __ARG__ __PROC__ 2 #<cons>)
   ... ((1 . 2) 8 . 9)
 
 (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))

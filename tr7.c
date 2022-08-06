@@ -521,6 +521,7 @@ struct tr7_engine {
    tr7_t args;               /* register for arguments of function */
    tr7_t stof_locals;        /* stack of locals */
    tr7_t stof_guards;        /* stack of guards */
+   tr7_t stof_params;        /* head of parameters a-list */
    tr7_t envir;              /* stack register for current environment */
    tr7_t oper;               /* temporary operation when returning EXEC */
    struct {
@@ -532,7 +533,6 @@ struct tr7_engine {
    operid_t curop;           /* current operation index */
    tr7_t value;              /* returned value */
    tr7_t values;             /* returned values */
-   tr7_t params;             /* head of parameters a-list */
    tr7_t typdesc_error;      /* record descriptor of error */
    tr7_t typdesc_read_error; /* record descriptor of read error */
    tr7_t typdesc_file_error; /* record descriptor of file error */
@@ -800,9 +800,7 @@ static void finalize_port(tr7_engine_t tsc, tr7_cell_t a);
 
 static eval_status_t s_return_single(tr7_engine_t tsc, tr7_t a);
 static int port_write_utf8_length(tr7_engine_t tsc, port_t *pt, const char *s, unsigned len);
-static tr7_t parameter_get(tr7_engine_t tsc, tr7_t param);
-static void parameter_set(tr7_engine_t tsc, tr7_t param, tr7_t value);
-static void parameter_push(tr7_engine_t tsc, tr7_t param, tr7_t value);
+static tr7_t get_stdport(tr7_engine_t tsc, int num);
 static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
 static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable);
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok);
@@ -1050,7 +1048,6 @@ mark_cell:
 
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
-   case TR7_HEAD_KIND_PARAMSAVE:
       exmark = 2;
       break;
 
@@ -1215,7 +1212,6 @@ mark_cell:
 #endif
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
-   case TR7_HEAD_KIND_PARAMSAVE:
       exmark = 2;
       break;
 
@@ -1533,7 +1529,7 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->oper);
    mark(tsc, tsc->dump);
    mark(tsc, tsc->value);
-   mark(tsc, tsc->params);
+   mark(tsc, tsc->stof_params);
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
    mark(tsc, tsc->datums);
@@ -5305,39 +5301,6 @@ static int port_write_bytes(tr7_engine_t tsc, port_t *pt, const uint8_t *bytes, 
 **************************************************************************
 *
 */
-static tr7_t get_stdport(tr7_engine_t tsc, int num)
-{
-   return parameter_get(tsc, tsc->stdports[num]);
-}
-
-static void set_stdport(tr7_engine_t tsc, tr7_t value, int num)
-{
-   parameter_set(tsc, tsc->stdports[num], value);
-}
-
-static void push_stdport(tr7_engine_t tsc, tr7_t value, int num)
-{
-   parameter_push(tsc, tsc->stdports[num], value);
-}
-
-static void make_stdport(tr7_engine_t tsc, tr7_t symbol, int idx)
-{
-   tr7_t param = mk_parameter(tsc, TR7_NIL, TR7_NIL);
-   tsc->stdports[idx] = param;
-   new_slot_in_env(tsc, symbol, param);
-}
-
-static void init_stdports(tr7_engine_t tsc)
-{
-   make_stdport(tsc, SYMBOL(CURR_INPORT), IDX_STDIN);
-   make_stdport(tsc, SYMBOL(CURR_OUTPORT), IDX_STDOUT);
-   make_stdport(tsc, SYMBOL(CURR_ERRPORT), IDX_STDERR);
-}
-
-/*
-**************************************************************************
-*
-*/
 /* ========== atoms implementation  ========== */
 
 static tr7_int_t decode_binary(const char *s)
@@ -6684,9 +6647,6 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          str = "#<PARAMETER>";
          break;
 
-      case TR7_HEAD_KIND_PARAMSAVE:
-         break;
-
       case TR7_HEAD_KIND_GUARD:
          break;
 
@@ -7102,7 +7062,6 @@ static eval_status_t s_return(tr7_engine_t tsc)
    tr7_t d;
    tr7_stack_t s;
    tr7_dynawind_t dw;
-   tr7_paramsave_t ps;
 
    d = tsc->dump;
    while(!TR7_IS_NIL(d)) {
@@ -7123,12 +7082,6 @@ static eval_status_t s_return(tr7_engine_t tsc)
          tsc->envir = dw->env;
          tsc->dump = dw->dump;
          return Cycle_Return;
-
-      case TR7_HEAD_KIND_PARAMSAVE:
-         ps = TR7_CELL_TO_PARAMSAVE(x);
-         tsc->params = ps->params;
-         d = ps->dump;
-         break;
 
       default:
          /* skip guards */
@@ -7353,25 +7306,15 @@ static tr7_t dynawind_compute_actions(tr7_engine_t tsc, tr7_t from_dump, tr7_t t
 
 /* ========== Evaluation Cycle: saving parameters ========== */
 
-static void parameters_save(tr7_engine_t tsc)
-{
-   tr7_paramsave_t ps = GET_CELLS(tsc, ps, 0);
-
-   ps->head = TR7_HEAD_KIND_PARAMSAVE;
-   ps->dump = tsc->dump;
-   ps->params = tsc->params;
-   tsc->dump = TR7_FROM_PARAMSAVE(ps);
-}
-
 static tr7_t parameter_get(tr7_engine_t tsc, tr7_t param)
 {
-   tr7_pair_t latest = tr7_assq_pair(param, tsc->params);
+   tr7_pair_t latest = tr7_assq_pair(param, tsc->stof_params);
    return latest ? latest->cdr : TR7_TO_PARAMETER(param)->value;
 }
 
 static void parameter_set(tr7_engine_t tsc, tr7_t param, tr7_t value)
 {
-   tr7_pair_t latest = tr7_assq_pair(param, tsc->params);
+   tr7_pair_t latest = tr7_assq_pair(param, tsc->stof_params);
    if (latest)
       latest->cdr = value;
    else
@@ -7380,8 +7323,51 @@ static void parameter_set(tr7_engine_t tsc, tr7_t param, tr7_t value)
 
 static void parameter_push(tr7_engine_t tsc, tr7_t param, tr7_t value)
 {
-   parameters_save(tsc);
-   tsc->params = tr7_cons(tsc, tr7_cons(tsc, param, value), tsc->params);
+   tsc->stof_params = tr7_cons(tsc, tr7_cons(tsc, param, value), tsc->stof_params);
+}
+
+static void parameter_pop(tr7_engine_t tsc, int count)
+{
+   tr7_t top = tsc->stof_params;
+   while(count) {
+      top = TR7_CDR(top);
+      count--;
+   }
+   tsc->stof_params = top;
+}
+
+/*
+**************************************************************************
+*
+*/
+static tr7_t get_stdport(tr7_engine_t tsc, int num)
+{
+   return parameter_get(tsc, tsc->stdports[num]);
+}
+
+static void set_stdport(tr7_engine_t tsc, tr7_t value, int num)
+{
+   parameter_set(tsc, tsc->stdports[num], value);
+}
+
+static void push_stdport(tr7_engine_t tsc, tr7_t value, int num)
+{
+   parameter_push(tsc, tsc->stdports[num], value);
+   s_save_nil(tsc, OPERID(PARAMPOP1));
+}
+
+static void make_stdport(tr7_engine_t tsc, tr7_t symbol, int idx)
+{
+   tr7_t param = mk_parameter(tsc, TR7_NIL, TR7_NIL);
+   tsc->stdports[idx] = param;
+   new_slot_in_env(tsc, symbol, param);
+}
+
+static void init_stdports(tr7_engine_t tsc)
+{
+   make_stdport(tsc, SYMBOL(CURR_INPORT), IDX_STDIN);
+   make_stdport(tsc, SYMBOL(CURR_OUTPORT), IDX_STDOUT);
+   make_stdport(tsc, SYMBOL(CURR_ERRPORT), IDX_STDERR);
 }
 
 /* ========== Evaluation Cycle: handling errors ========== */
@@ -7597,6 +7583,12 @@ static eval_status_t _oper_paramcvt(tr7_engine_t tsc)
    return s_return(tsc);
 }
 
+static eval_status_t _oper_parampop1(tr7_engine_t tsc)
+{
+   parameter_pop(tsc, 1);
+   return s_return(tsc);
+}
+
 
 /* ========== exception ========== */
 
@@ -7634,7 +7626,7 @@ static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
    TR7_ITEM_VECTOR(item, Guard_Locals) = tsc->stof_locals; /* locals */
    TR7_ITEM_VECTOR(item, Guard_Dump) = tsc->dump; /* continuation */
    TR7_ITEM_VECTOR(item, Guard_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur); 
-   TR7_ITEM_VECTOR(item, Guard_Params) = tsc->params; /* params */
+   TR7_ITEM_VECTOR(item, Guard_Params) = tsc->stof_params; /* params */
    TR7_ITEM_VECTOR(item, Guard_DynWind) = TR7_NIL; /* dyn-wind */
    tsc->stof_guards = item;
    return 0;
@@ -7674,7 +7666,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
       else {
          tsc->dump = TR7_ITEM_VECTOR(guard, Guard_Dump);
          tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Stack));
-         tsc->params = TR7_ITEM_VECTOR(guard, Guard_Params);
+         tsc->stof_params = TR7_ITEM_VECTOR(guard, Guard_Params);
       }
 /*
       TR7_ITEM_VECTOR(guard, Guard_DynWind);
@@ -10524,8 +10516,8 @@ static eval_status_t do_with_port(tr7_engine_t tsc, tr7_t port, int idx, tr7_t t
 {
    if (TR7_IS_FALSE(port))
       return file_error_1(tsc, "can't open", TR7_CAR(tsc->args));
-   s_save_arg1(tsc, OPERID(CLOSE_PORT), port);
    push_stdport(tsc, port, idx);
+   s_save_arg1(tsc, OPERID(CLOSE_PORT), port);
    return s_exec_0(tsc, thunk);
 }
 
@@ -12234,20 +12226,17 @@ log_str(tsc, "\n");
       else if (TR7EQ(item, BOP(UNGUARD))) {
          guard_pop(tsc);
       }
-      else if (TR7EQ(item, BOP(PARAMETERIZE))) {
-         if (!TR7_IS_NIL(TR7_CDR(code))) {
-            s_save(tsc, OPERID(XRUN), TR7_CONS2(tsc, tsc->stof_locals, TR7_CDR(code)));
-         }
-         parameters_save(tsc);
-         code = TR7_CAR(code);
+      else if (TR7EQ(item, BOP(ENDPARAMETERIZE))) {
+         nargs = TR7_TO_INT(TR7_CAR(code));
+         code = TR7_CDR(code);
+         parameter_pop(tsc, nargs);
       }
       else if (TR7EQ(item, BOP(PARAMETER))) {
          if (!TR7_IS_PARAMETER(tsc->value))
             return Error_1(tsc, "not a parameter", tsc->value);
          if (!TR7_IS_NIL(code)) {
             s_save(tsc, OPERID(XRUN), TR7_CONS2(tsc, tsc->stof_locals, code));
-            val = tr7_cons(tsc, tsc->value, TR7_TO_PARAMETER(tsc->value)->value);
-            tsc->params = tr7_cons(tsc, val, tsc->params);
+            parameter_push(tsc, tsc->value, TR7_TO_PARAMETER(tsc->value)->value);
             return execute_call(tsc, tsc->value, 1);
          }
       }
@@ -13812,27 +13801,28 @@ static int cpl_op_parameterize_aux(cpl_t cpl, tr7_t setl)
 
 static int syn_parameterize(cpl_t cpl, tr7_t args)
 {
-   int rc;
-   tr7_t setl, body, cont;
+   int rc, n;
+   tr7_t setl, body;
 
    if (!TR7_IS_PAIR(args))
       return -1;
 
-   cont = cpl->cont;
-   cpl->cont = TR7_NIL;
+   setl = TR7_CAR(args);
+   n = tr7_list_length(setl);
+   if (n <= 0)
+      return cpl_error_syntax(cpl, "improper parameterize list", setl);
+
+   rc = cpl_emit2(cpl, BOP(ENDPARAMETERIZE), TR7_FROM_INT(n));
+   if (rc < 0)
+      return rc;
+
    body = TR7_CDR(args);
    rc = compile_body(cpl, body);
    if (rc < 0)
       return rc;
 
-   setl = TR7_CAR(args);
-   if (!TR7_IS_PAIR(setl))
-      return -1;
    rc = cpl_op_parameterize_aux(cpl, setl);
-   if (rc < 0)
-      return rc;
-
-   return cpl_emit2(cpl, BOP(PARAMETERIZE), cpl_swap_cont(cpl, cont));
+   return rc;
 }
 /*
 * compiling 'guard'
@@ -15979,7 +15969,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->loadflags = 0;
    tsc->global_env = TR7_NIL;
    tsc->libraries = TR7_NIL;
-   tsc->params = TR7_NIL;
+   tsc->stof_params = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
@@ -16213,7 +16203,7 @@ void save_from_C_call(tr7_engine_t tsc)
    tr7_vector_t vec = TR7_TO_VECTOR(v);
    vec->items[1] = tsc->dump;
    vec->items[2] = tsc->envir;
-   vec->items[3] = tsc->params;
+   vec->items[3] = tsc->stof_params;
    vec->items[4] = recents;
    vec->items[0] = tsc->c_nest;
    tsc->c_nest = v;
@@ -16228,7 +16218,7 @@ void restore_from_C_call(tr7_engine_t tsc)
    tr7_vector_t vec = TR7_TO_VECTOR(tsc->c_nest);
    tsc->dump = vec->items[1];
    tsc->envir = vec->items[2];
-   tsc->params = vec->items[3];
+   tsc->stof_params = vec->items[3];
    tr7_t recents = vec->items[4];
    tsc->recent_count = 0;
    if (!TR7_IS_FALSE(recents))
@@ -16331,8 +16321,8 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__CASE__", BOP_CASE)
    _SYMBOL_("__GUARD__", BOP_GUARD)
    _SYMBOL_("__UNGUARD__", BOP_UNGUARD)
-   _SYMBOL_("__PARAMETERIZE__", BOP_PARAMETERIZE)
    _SYMBOL_("__PARAMETER__", BOP_PARAMETER)
+   _SYMBOL_("__ENDPARAMETERIZE__", BOP_ENDPARAMETERIZE)
    _SYMBOL_("__DEFRECORD__", BOP_DEFRECORD)
    _SYMBOL_("__MKRECORD__", BOP_MKRECORD)
    _SYMBOL_("__TSTRECORD__", BOP_TSTRECORD)
@@ -16393,6 +16383,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_mkparam, "make-parameter", 1, 2, TR7ARG_ANY TR7ARG_PROC, MKPARAM)
    ___OPER_(_oper_mkparamcvt, NULL, 0, 0, NULL, MKPARAMCVT)
    ___OPER_(_oper_paramcvt, NULL, 0, 0, NULL, PARAMCVT)
+   ___OPER_(_oper_parampop1, NULL, 0, 0, NULL, PARAMPOP1)
    _SYNTAX_(syn_parameterize, "parameterize", 1, INF_ARG, TR7ARG_LIST TR7ARG_ANY, PARAM0)
 
    _SYNTAX_(syn_guard, "guard", 0, 0, NULL, GUARD)
