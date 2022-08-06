@@ -806,10 +806,24 @@ static void parameter_push(tr7_engine_t tsc, tr7_t param, tr7_t value);
 static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
 static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable);
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok);
-static int check_args(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr, tr7_t argv[TR7_FF_NARGS_MAXIMUM]);
+static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr);
 static int compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs);
+
+#define STACK_INITIAL_SIZE    1000
+#define STACK_GROW_MUL        3
+#define STACK_GROW_DIV        2
+#define STACK_GROW_INC        0
+
+#define PUSH(tsc,item) \
+            if (tsc->stack.head == tsc->stack.cur) \
+               stack_push_rescue((tsc), (item)); \
+            else \
+               *(--((tsc)->stack.cur)) = (item);
+
+#define POP(tsc,n) \
+            ((tsc)->stack.cur += (n))
 
 /*
 **************************************************************************
@@ -4170,19 +4184,36 @@ tr7_t tr7_make_C_func(tr7_engine_t tsc, int min_args, int max_args, const char *
 }
 
 
-static eval_status_t exec_ff(tr7_engine_t tsc, tr7_t args, tr7_ff_t ff)
+static eval_status_t exec_ff(tr7_engine_t tsc, tr7_ff_t ff, int nargs)
 {
    tr7_t r, argv[TR7_FF_NARGS_MAXIMUM];
-   int i, min_args, max_args;
+   int min_args, max_args;
 
    min_args = TR7_FF_NARGS_MIN(ff);
    max_args = TR7_FF_NARGS_MAX(ff);
-   i = check_args(tsc, args, min_args, max_args, ff->typargs, argv);
-   if (i < 0)
+   if (!check_args(tsc, nargs, min_args, max_args, ff->typargs))
       return do_raise(tsc, tsc->value, 0);
-   while (i < max_args)
-       argv[i++] = TR7_VOID;
-   r = ff->func(tsc, i, argv, ff->closure);
+   /* copy for stability if GC */
+   if (nargs) {
+#if 0
+      memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
+#else
+      if (max_args > 0)
+         memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
+      else if (max_args < 0) {
+         int i = -1 - max_args;
+         if (nargs < i)
+            memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
+         else {
+            memcpy(argv, tsc->stack.cur, i * sizeof(tr7_t));
+            argv[i] = tr7_cons_n(tsc, nargs - i, &tsc->stack.cur[i], TR7_NIL);
+            nargs = i + 1;
+         }
+      }
+#endif
+   }
+   r = ff->func(tsc, nargs, argv, ff->closure);
+   POP(tsc, nargs);
    return s_return_single(tsc, r);
 }
 
@@ -7025,17 +7056,6 @@ static int get_libname(tr7_t libname, char buffer[], int size)
 
 /* ========== Evaluation Cycle: handling stack ========== */
 
-#define STACK_INITIAL_SIZE    1000
-#define STACK_GROW_MUL        3
-#define STACK_GROW_DIV        2
-#define STACK_GROW_INC        0
-
-#define PUSH(tsc,item) \
-            if (tsc->stack.head == tsc->stack.cur) \
-               stack_push_rescue((tsc), (item)); \
-            else \
-               *(--((tsc)->stack.cur)) = (item);
-
 static int stack_grow(tr7_engine_t tsc)
 {
    unsigned cursz = (unsigned)(tsc->stack.tail - tsc->stack.cur);
@@ -7614,7 +7634,7 @@ static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
    TR7_ITEM_VECTOR(item, Guard_Locals) = tsc->stof_locals; /* locals */
    TR7_ITEM_VECTOR(item, Guard_Dump) = tsc->dump; /* continuation */
    TR7_ITEM_VECTOR(item, Guard_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur); 
-   TR7_ITEM_VECTOR(item, Guard_Params) = TR7_NIL; /* params */
+   TR7_ITEM_VECTOR(item, Guard_Params) = tsc->params; /* params */
    TR7_ITEM_VECTOR(item, Guard_DynWind) = TR7_NIL; /* dyn-wind */
    tsc->stof_guards = item;
    return 0;
@@ -7651,8 +7671,8 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
       tsc->dump = TR7_ITEM_VECTOR(guard, Guard_Dump);
       tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Locals);
       tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Stack));
+      tsc->params = TR7_ITEM_VECTOR(guard, Guard_Params);
 /*
-      TR7_ITEM_VECTOR(guard, Guard_Params);
       TR7_ITEM_VECTOR(guard, Guard_DynWind);
 */
       switch (type) {
@@ -7672,27 +7692,6 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
          tsc->stof_guards = handler;
          break;
       }
-/*
-   return guard_push(tsc, handler, Guard_Type_Guard);
-
-      gkind = TR7_HEAD_UVALUE(guard->head);
-      if (gkind & TR7_GUARD_KIND_REPEAT)
-         guard = s_get_guard(tsc, guard->env);
-      else if (gkind & TR7_GUARD_KIND_ROOT) {
-         tsc->envir = guard->env;
-         tsc->dump = guard->dump;
-      }
-      else {
-         s_guard_kind(tsc, TR7_FROM_GUARD(guard), TR7_GUARD_KIND_REPEAT, guard->dump);
-         tsc->envir = mk_environment(tsc, guard->env, 1);
-
-         if (gkind & TR7_GUARD_KIND_HANDLER) {
-            if (!continuable)
-               s_save(tsc, OPERID(RERAISE), errobj);
-            return s_exec_1(tsc, guard->expr, errobj);
-         }
-      }
-*/
    }
 }
 
@@ -11743,87 +11742,83 @@ static eval_status_t proc_environment_list(tr7_engine_t tsc)
 }
 
 /*****************************************************************************/
-static int check_args(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr, tr7_t argv[TR7_FF_NARGS_MAXIMUM])
+static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr)
 {
-   tr7_t arg, argsit = arglist;
+   tr7_t arg;
    const char *diag;
    char msg[STRBUFFSIZE];
    char nxttst, curtst;
-   int i, n;
+   int i;
 
-   /* init testing type of arguments */
-   if (!tststr)
-      nxttst = curtst = 0;
-   else {
-      curtst = *tststr++;
-      nxttst = curtst ? *tststr++ : 0;
-   }
-   /* count of scanned arguments */
-   n = max_args >= 0 ? max_args : -1 - max_args;
-   for(i = 0 ; i < n ; i++, argsit = TR7_CDR(argsit)) {
-      if (!TR7_IS_PAIR(argsit)) {
-         if (i >= min_args)
-            return i;
-         snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)",
-                  min_args == max_args ? "" : " at least", min_args);
-         goto error;
-      }
-      arg = argv[i] = TR7_CAR(argsit);
-      if (curtst) {
-         /* check the type of the argument */
-         diag = NULL;
-         switch (curtst) {
-         case TR7ARG_STRING_NUM: if (!(TR7_IS_STRING(arg))) diag = "string"; break;
-         case TR7ARG_SYMBOL_NUM: if (!(TR7_IS_SYMBOL(arg))) diag = "symbol"; break;
-         case TR7ARG_PORT_NUM: if (!(TR7_IS_PORT(arg))) diag = "port"; break;
-         case TR7ARG_INPORT_NUM: if (!(tr7_is_input_port(arg))) diag = "input port"; break;
-         case TR7ARG_OUTPORT_NUM: if (!(tr7_is_output_port(arg))) diag = "output port"; break;
-         case TR7ARG_ENVIRONMENT_NUM: if (!(TR7_IS_ENVIRONMENT(arg))) diag = "environment"; break;
-         case TR7ARG_PAIR_NUM: if (!(TR7_IS_PAIR(arg))) diag = "pair"; break;
-         case TR7ARG_LIST_NUM: if (!(TR7_IS_PAIR(arg) || TR7_IS_NIL(arg))) diag = "pair or '()"; break;
-         case TR7ARG_CHAR_NUM: if (!(TR7_IS_CHAR(arg))) diag = "character"; break;
-         case TR7ARG_VECTOR_NUM: if (!(TR7_IS_VECTOR(arg))) diag = "vector"; break;
-         case TR7ARG_NUMBER_NUM: if (!(tr7_is_number(arg))) diag = "number"; break;
-         case TR7ARG_INTEGER_NUM: if (!(tr7_is_integer(arg))) diag = "integer"; break;
-         case TR7ARG_NATURAL_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0)) diag = "non-negative integer"; break;
-         case TR7ARG_BYTEVEC_NUM: if (!(TR7_IS_BYTEVECTOR(arg))) diag = "bytevector"; break;
-         case TR7ARG_PROC_NUM: if (!(tr7_is_proc(arg))) diag = "proc"; break;
-         case TR7ARG_ERROBJ_NUM: if (!tr7_is_error(tsc, arg)) diag = "error-object"; break;
-         case TR7ARG_BYTE_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0 && tr7_to_int(arg) <= 255)) diag = "byte"; break;
-         case TR7ARG_RECORD_NUM: if (!tr7_is_record(arg)) diag = "record"; break;
-         case TR7ARG_RECORD_DESC_NUM: if (!tr7_is_record_desc(arg)) diag = "record type descriptor"; break;
-         default: break;
-         }
-         if (diag) {
-            snprintf(msg, STRBUFFSIZE, "argument %d must be %s", i + 1, diag);
-            goto error;
-         }
-         if (nxttst) {
-            curtst = nxttst;
-            nxttst = *tststr++;
-         }
-      }
-   }
-   if (max_args < 0)
-      argv[i] = argsit;
-   else if (!TR7_IS_NIL(argsit)) {
+   if (nargs < min_args) {
       snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)",
-                  min_args == max_args ? "" : " at least", min_args);
+             min_args == max_args ? "" : " at least", min_args);
       goto error;
    }
-   return i;
+   if (nargs > max_args && max_args >= 0) {
+      snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)",
+                  min_args == max_args ? "" : " at most", max_args);
+      goto error;
+   }
+   /* test arguments */
+   if (tststr) {
+      curtst = *tststr++;
+      nxttst = curtst ? *tststr++ : 0;
+      /* count of scanned arguments */
+      for(i = 0 ; i < nargs ; i++) {
+         arg = tsc->stack.cur[i];
+         if (curtst) {
+            /* check the type of the argument */
+            diag = NULL;
+            switch (curtst) {
+            case TR7ARG_STRING_NUM: if (!(TR7_IS_STRING(arg))) diag = "string"; break;
+            case TR7ARG_SYMBOL_NUM: if (!(TR7_IS_SYMBOL(arg))) diag = "symbol"; break;
+            case TR7ARG_PORT_NUM: if (!(TR7_IS_PORT(arg))) diag = "port"; break;
+            case TR7ARG_INPORT_NUM: if (!(tr7_is_input_port(arg))) diag = "input port"; break;
+            case TR7ARG_OUTPORT_NUM: if (!(tr7_is_output_port(arg))) diag = "output port"; break;
+            case TR7ARG_ENVIRONMENT_NUM: if (!(TR7_IS_ENVIRONMENT(arg))) diag = "environment"; break;
+            case TR7ARG_PAIR_NUM: if (!(TR7_IS_PAIR(arg))) diag = "pair"; break;
+            case TR7ARG_LIST_NUM: if (!(TR7_IS_PAIR(arg) || TR7_IS_NIL(arg))) diag = "pair or '()"; break;
+            case TR7ARG_CHAR_NUM: if (!(TR7_IS_CHAR(arg))) diag = "character"; break;
+            case TR7ARG_VECTOR_NUM: if (!(TR7_IS_VECTOR(arg))) diag = "vector"; break;
+            case TR7ARG_NUMBER_NUM: if (!(tr7_is_number(arg))) diag = "number"; break;
+            case TR7ARG_INTEGER_NUM: if (!(tr7_is_integer(arg))) diag = "integer"; break;
+            case TR7ARG_NATURAL_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0)) diag = "non-negative integer"; break;
+            case TR7ARG_BYTEVEC_NUM: if (!(TR7_IS_BYTEVECTOR(arg))) diag = "bytevector"; break;
+            case TR7ARG_PROC_NUM: if (!(tr7_is_proc(arg))) diag = "proc"; break;
+            case TR7ARG_ERROBJ_NUM: if (!tr7_is_error(tsc, arg)) diag = "error-object"; break;
+            case TR7ARG_BYTE_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0 && tr7_to_int(arg) <= 255)) diag = "byte"; break;
+            case TR7ARG_RECORD_NUM: if (!tr7_is_record(arg)) diag = "record"; break;
+            case TR7ARG_RECORD_DESC_NUM: if (!tr7_is_record_desc(arg)) diag = "record type descriptor"; break;
+            default: break;
+            }
+            if (diag) {
+               snprintf(msg, STRBUFFSIZE, "argument %d must be %s", i + 1, diag);
+               goto error;
+            }
+            if (nxttst) {
+               curtst = nxttst;
+               nxttst = *tststr++;
+            }
+         }
+      }
+   }
+   return 1;
 error:
-   tsc->value = mk_error_1(tsc, msg, arglist, tsc->typdesc_error);
-   return -1;
+   tsc->value = mk_error_1(tsc, msg, tr7_cons_n(tsc, nargs, tsc->stack.cur, TR7_NIL), tsc->typdesc_error);
+   return 0;
 }
 
 static int check_args_nv(tr7_engine_t tsc, tr7_t arglist, int min_args, int max_args, const char *tststr)
 {
-   tr7_t argv[TR7_FF_NARGS_MAXIMUM];
-   return check_args(tsc, arglist, min_args, max_args, tststr, argv);
+   int nargs = stack_push_list(tsc, tsc->args);
+   int r = check_args(tsc, nargs, min_args, max_args, tststr);
+   POP(tsc, nargs);
+   return r;
 }
 
 /*****************************************************************************/
+
 
 /* kernel of this interpreter */
 static eval_status_t Eval_Op(tr7_engine_t tsc, operid_t op)
@@ -11840,7 +11835,7 @@ static eval_status_t Eval_Op(tr7_engine_t tsc, operid_t op)
 #endif
    /* check arguments */
    if (pcd->check
-   && 0 > check_args_nv(tsc, tsc->args, pcd->min_arity, pcd->max_arity, pcd->arg_tests_encoding))
+   && !check_args_nv(tsc, tsc->args, pcd->min_arity, pcd->max_arity, pcd->arg_tests_encoding))
       r = do_raise(tsc, tsc->value, 0);
    else
       r = pcd->func(tsc);
@@ -11879,14 +11874,53 @@ static void Eval_Cycle(tr7_engine_t tsc, operid_t op)
 * ---------------
 *
 */
+static eval_status_t execute_oper(tr7_engine_t tsc, operid_t op, int nargs)
+{
+   eval_status_t r;
+   const opdesc_t *pcd = opdesc_of_index(op);
+
+   /* check arguments */
+   tsc->curop = op;
+   if (pcd->check
+   && !check_args(tsc, nargs, pcd->min_arity, pcd->max_arity, pcd->arg_tests_encoding))
+      r = do_raise(tsc, tsc->value, 0);
+   else {
+      tsc->args = tr7_cons_n(tsc, nargs, tsc->stack.cur, TR7_NIL);
+      POP(tsc, nargs);
+      r = pcd->func(tsc);
+   }
+   if (tsc->no_memory) {
+      fprintf(stderr, "No memory!\n");
+      return Cycle_OOM;
+   }
+   ok_to_freely_gc(tsc);
+#if USE_TRACING
+   if (r == Cycle_Return && tsc->tracing) {
+      log_str(tsc, "\nReturns: ");
+      log_item(tsc, tsc->value);
+   }
+#endif
+   return r;
+}
 /*
 */
 static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
 {
-   tsc->args = tr7_cons_n(tsc, nargs, tsc->stack.cur, TR7_NIL);
-   tsc->stack.cur += nargs;
-   tsc->curop = TR7_TO_OPER(proc);
-   return Eval_Op(tsc, tsc->curop);
+#if USE_TRACING
+   if (tsc->tracing) {
+      int idx;
+      log_str(tsc, "\nApply ");
+      log_item(tsc, proc);
+      log_str(tsc, " to:");
+      for (idx = 0 ; idx < nargs ; idx++) {
+          log_str(tsc, "\n  ");
+          log_item(tsc, TR7_FROM_INT(idx));
+          log_str(tsc, ": ");
+          log_item(tsc, tsc->stack.cur[idx]);
+      }
+   }
+#endif
+   return execute_oper(tsc, TR7_TO_OPER(proc), nargs);
 }
 /*
 */
@@ -11929,7 +11963,7 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
          x = tr7_cons_n(tsc, nargs - nparam, &tsc->stack.cur[nparam], x);
       TR7_VECTOR_ITEM(vec, nparam + 1) = x;
    }
-   tsc->stack.cur += nargs;
+   POP(tsc, nargs);
 
    /* link locals with parents */
    TR7_VECTOR_ITEM(vec, 0) = closure->stlocs;
@@ -11974,7 +12008,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
    /* PROCEDURE ? */
    if (TR7_IS_OPER(oper))
-      return execute_proc(tsc, oper, nargs);
+      return execute_oper(tsc, TR7_TO_OPER(oper), nargs);
 
    if (TR7_IS_CELL(oper)) {
       cell = TR7_TO_CELL(oper);
@@ -12000,14 +12034,12 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
       /* FOREIGN FUNCTION */
       case TR7_HEAD_KIND_FOREIGN:
-         tsc->args = tr7_cons_n(tsc, nargs, tsc->stack.cur, TR7_NIL);
-         tsc->stack.cur += nargs;
-         return exec_ff(tsc, tsc->args,  TR7_TO_FF(oper));
+         return exec_ff(tsc, TR7_TO_FF(oper), nargs);
 
       /* CONTINUATION */
       case TR7_HEAD_KIND_CONTINUATION:
          tsc->args = tr7_cons_n(tsc, nargs, tsc->stack.cur, TR7_NIL);
-         tsc->stack.cur += nargs;
+         POP(tsc, nargs);
          x = tsc->dump;
          tsc->dump = TR7_TO_CONTINUATION(oper)->dump;
          s_save(tsc, OPERID(XRETURN), tsc->args);
@@ -12017,7 +12049,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
       /* PARAMETER */
       case TR7_HEAD_KIND_PARAMETER:
          x = tr7_cons_n(tsc, nargs, tsc->stack.cur, TR7_NIL);
-         tsc->stack.cur += nargs;
+         POP(tsc, nargs);
          if (TR7_IS_NIL(x))
             return s_return_single(tsc, parameter_get(tsc, oper));
          if (!TR7_IS_PAIR(x) || !TR7_IS_NIL(TR7_CDR(x)))
