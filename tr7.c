@@ -7668,10 +7668,14 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
       tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Previous);
       handler = TR7_ITEM_VECTOR(guard, Guard_Handler);
       type = TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Type));
-      tsc->dump = TR7_ITEM_VECTOR(guard, Guard_Dump);
       tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Locals);
-      tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Stack));
-      tsc->params = TR7_ITEM_VECTOR(guard, Guard_Params);
+      if (continuable && type == Guard_Type_Handler)
+         tsc->dump = dump;
+      else {
+         tsc->dump = TR7_ITEM_VECTOR(guard, Guard_Dump);
+         tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Stack));
+         tsc->params = TR7_ITEM_VECTOR(guard, Guard_Params);
+      }
 /*
       TR7_ITEM_VECTOR(guard, Guard_DynWind);
 */
@@ -7681,9 +7685,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
          return s_run(tsc, handler);
       case Guard_Type_Handler:
          guard_push(tsc, tsc->stof_guards, Guard_Type_Repeat);
-         if (continuable)
-            tsc->dump = dump;
-         else
+         if (!continuable)
             s_save(tsc, OPERID(RERAISE), errobj);
          return s_exec_1(tsc, handler, errobj);
       case Guard_Type_Root:
