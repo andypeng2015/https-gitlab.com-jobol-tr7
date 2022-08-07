@@ -32,8 +32,13 @@
 *   - BYTEVECTOR   Management of bytevectors
 *   - STRING       Management of strings
 *   - SYMBOL       Management of symbols
+*
+**************************************************************************
+*
+* BEGIN OF PROGRAM SECTION
 */
-#ifndef ___OPER_
+#ifndef _WANT_DECLARATIONS_
+#define _WANT_DECLARATIONS_
 /*************************************************************************
 * SECTION FEATURING
 * -----------------
@@ -334,12 +339,7 @@
 /*
 * Definition of syntaxid_t, the syntax codes enumeration
 */
-#define _BEGIN_LIBRARY_(ID,NAME)
-#define _END_LIBRARY_(ID)
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  SYNTAXID(CODE),
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define _SYNTAX_(FUNC,NAME,CODE)  SYNTAXID(CODE),
 typedef enum {
 #include __FILE__
    SYNTAXID(MAXDEFINED)
@@ -347,12 +347,8 @@ typedef enum {
 /*
 * Definition of operid_t, the operation codes enumeration
 */
-#define _BEGIN_LIBRARY_(ID,NAME)
-#define _END_LIBRARY_(ID)
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  OPERID(CODE),
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  OPERID(CODE),
+#define ___OPER_(FUNC,CODE)                   OPERID(CODE),
 typedef enum {
 #include __FILE__
    OPERID(MAXDEFINED)
@@ -360,15 +356,11 @@ typedef enum {
 /*
 * Definition of symbolid_t, the symbol codes enumeration
 */
-#define _BEGIN_LIBRARY_(ID,NAME)
-#define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)                   SYMBOLID(CODE),
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  SYMBOLID(CODE),
+#define _SYNTAX_(FUNC,NAME,CODE)              SYMBOLID(CODE),
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  SYMBOLID(CODE),
 #if SHOW_OPCODES
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  SYMBOLID(CODE),
-#else
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define ___OPER_(FUNC,CODE)                   SYMBOLID(CODE),
 #endif
 typedef enum {
 #include __FILE__
@@ -640,15 +632,11 @@ typedef struct {
 
 #define PRDFSYM(symbol)  STRINGBUF(TR7_HEAD_KIND_SYMBOL, symbol)
 
-#define _BEGIN_LIBRARY_(ID,NAME)
-#define _END_LIBRARY_(ID)
 #define _SYMBOL_(NAME,CODE)                   PRDFSYM(NAME),
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
+#define _SYNTAX_(FUNC,NAME,CODE)              PRDFSYM(NAME),
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
 #if SHOW_OPCODES
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(OPCODE_PREFIX #CODE),
-#else
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define ___OPER_(FUNC,CODE)                   PRDFSYM(OPCODE_PREFIX #CODE),
 #endif
 
 static alignas(8) const struct tr7_buffer predefined_symbols[] = {
@@ -668,86 +656,61 @@ static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 
 
 
-#define _BEGIN_LIBRARY_(ID,NAME)
-#define _END_LIBRARY_(ID)
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  static int FUNC(cpl_t, tr7_t);
+#define _SYNTAX_(FUNC,NAME,CODE)              static int FUNC(cpl_t, tr7_t);
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  static eval_status_t FUNC(tr7_engine_t);
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  static eval_status_t FUNC(tr7_engine_t);
+#define ___OPER_(FUNC,CODE)                   static eval_status_t FUNC(tr7_engine_t);
 #include __FILE__
 
 static const opdesc_t operations[] = {
-#define _BEGIN_LIBRARY_(ID,NAME)
-#define _END_LIBRARY_(ID)
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,0,MIN,MAX,1,SYMBOLID(CODE),TYP,FUNC},
 #if SHOW_OPCODES
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,1,SYMBOLID(CODE),TYP,FUNC},
+#define ___OPER_(FUNC,CODE)                   {0,0,0,0,0,1,SYMBOLID(CODE),NULL,FUNC},
 #else
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  {0,0,0,MIN,MAX,0,0,TYP,FUNC},
+#define ___OPER_(FUNC,CODE)                   {0,0,0,0,0,0,0,NULL,FUNC},
 #endif
 #include __FILE__
 };
 
 /*
 */
-#define _BEGIN_LIBRARY_(ID,NAME)
-#define _END_LIBRARY_(ID)
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  FUNC,
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define _SYNTAX_(FUNC,NAME,CODE)  FUNC,
 static cplcb_t syncbs[] = {
 #include __FILE__
 };
 
 /*
 */
-#define _BEGIN_LIBRARY_(ID,NAME)
-#define _END_LIBRARY_(ID)
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  SYMBOLID(CODE),
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define _SYNTAX_(FUNC,NAME,CODE)  SYMBOLID(CODE),
 static unsigned synsymbs[] = {
 #include __FILE__
 };
 
 struct oper_lib_count {
-#define _BEGIN_LIBRARY_(ID,NAME) struct {
-#define _END_LIBRARY_(ID)  } lib_##ID;
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  char _##CODE##_;
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)  char _##CODE##_;
+#define _BEGIN_LIBRARY_(ID,NAME)              struct {
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)     char _##CODE##_;
+#define ___OPER_(FUNC,CODE)                      char _##CODE##_;
+#define _END_LIBRARY_(ID)                     } lib_##ID;
 #include __FILE__
 };
 
 struct syn_lib_count {
-#define _BEGIN_LIBRARY_(ID,NAME) struct {
-#define _END_LIBRARY_(ID)  } lib_##ID;
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)  char _##CODE##_;
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define _BEGIN_LIBRARY_(ID,NAME)              struct {
+#define _SYNTAX_(FUNC,NAME,CODE)                 char _##CODE##_;
+#define _END_LIBRARY_(ID)                     } lib_##ID;
 #include __FILE__
 };
 
+#define _LIBCNT_PTR0_(TYPE)       ((struct TYPE##_lib_count*)(intptr_t)0)
+#define _LIBCNT_ITEM_(TYPE,ID)    (_LIBCNT_PTR0_(TYPE)->lib_##ID)
+#define _LIBCNT_AFTER_(ITEM)      ((((size_t)(intptr_t)&(ITEM))) + sizeof(ITEM))
+#define _LIBCNT_END_(TYPE,ID)     ((unsigned)_LIBCNT_AFTER_(_LIBCNT_ITEM_(TYPE,ID)))
 
 /*
 * table of builtin libraries
 */
 static const libdef_t builtin_libs[] = {
 
-#define _SUBLIB_TYP_(TYPE,ID) (((struct TYPE##_lib_count*)(intptr_t)0)->lib_##ID)
-#define _SUBLIB_IDX_(TYPE,ID) (((unsigned)(intptr_t)(&_SUBLIB_TYP_(TYPE,ID))) + ((unsigned)(sizeof(_SUBLIB_TYP_(TYPE,ID)))))
-#define _BEGIN_LIBRARY_(ID,NAME) { NAME, _SUBLIB_IDX_(oper,ID), _SUBLIB_IDX_(syn,ID) },
-#define _END_LIBRARY_(ID)
-#define _SYMBOL_(NAME,CODE)
-#define _SYNTAX_(FUNC,NAME,MIN,MAX,TYP,CODE)
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
-#define ___OPER_(FUNC,NAME,MIN,MAX,TYP,CODE)
+#define _BEGIN_LIBRARY_(ID,NAME) { NAME, _LIBCNT_END_(oper,ID), _LIBCNT_END_(syn,ID) },
 #include __FILE__
 };
 
@@ -16259,10 +16222,40 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 }
 
 #ifdef TR7_EXTRA_CODE
+#undef _WANT_DECLARATIONS_
 #include TR7_EXTRA_CODE
 #endif
-
-#else /* ___OPER_ */
+/*
+* END OF PROGRAM SECTION
+*
+**************************************************************************
+*/
+#else /* _WANT_DECLARATIONS_ */
+/*
+**************************************************************************
+*
+* BEGIN OF DECLARATIVE SECTION
+*
+* Reset as ignored undefined macros
+*/
+#ifndef _BEGIN_LIBRARY_
+# define _BEGIN_LIBRARY_(ID,NAME)
+#endif
+#ifndef _END_LIBRARY_
+# define _END_LIBRARY_(ID)
+#endif
+#ifndef _SYMBOL_
+# define _SYMBOL_(NAME,CODE)
+#endif
+#ifndef _SYNTAX_
+# define _SYNTAX_(FUNC,NAME,CODE)
+#endif
+#ifndef _PROC___
+# define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
+#endif
+#ifndef ___OPER_
+# define ___OPER_(FUNC,CODE)
+#endif
 /*
 **************************************************************************
 *
@@ -16337,76 +16330,76 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 /*================= (scheme base) ====================*/
 _BEGIN_LIBRARY_(base, "scheme/base")
 
-   ___OPER_(_oper_run, NULL, 0, 0, NULL, RUN)
-   ___OPER_(_oper_xrun, NULL, 0, 0, NULL, XRUN)
+   ___OPER_(_oper_run, RUN)
+   ___OPER_(_oper_xrun, XRUN)
 
    /*------- primitive (4.1) ----------*/
-   _SYNTAX_(syn_quote, "quote", 0, 0, NULL, QUOTE)
-   _SYNTAX_(syn_lambda, "lambda", 0, 0, NULL, LAMBDA)
-   _SYNTAX_(syn_if, "if", 0, 0, NULL, IF)
-   _SYNTAX_(syn_set, "set!", 0, 0, NULL, SET)
-   _SYNTAX_(syn_include, "include", 0, 0, NULL, INCLUDE)
-   _SYNTAX_(syn_include_ci, "include-ci", 0, 0, NULL, INCLUDE_CI)
-   ___OPER_(_oper_ieval, NULL, 0, 0, NULL, IEVAL)
-   ___OPER_(_oper_exec, NULL, 0, 0, NULL, EXEC)
-   ___OPER_(_oper_thunk, NULL, 0, 0, NULL, THUNK)
-   ___OPER_(_oper_xreturn, NULL, 0, 0, NULL, XRETURN)
+   _SYNTAX_(syn_quote, "quote", QUOTE)
+   _SYNTAX_(syn_lambda, "lambda", LAMBDA)
+   _SYNTAX_(syn_if, "if", IF)
+   _SYNTAX_(syn_set, "set!", SET)
+   _SYNTAX_(syn_include, "include", INCLUDE)
+   _SYNTAX_(syn_include_ci, "include-ci", INCLUDE_CI)
+   ___OPER_(_oper_ieval, IEVAL)
+   ___OPER_(_oper_exec, EXEC)
+   ___OPER_(_oper_thunk, THUNK)
+   ___OPER_(_oper_xreturn, XRETURN)
 
    _PROC___(proc_compile, "compile", 1, 1, TR7ARG_ANY, COMPILE)
 
    /*------- derived (4.2) ----------*/
 
-   _SYNTAX_(syn_cond, "cond", 0, 0, NULL, COND)
-   _SYNTAX_(syn_case, "case", 0, 0, NULL, CASE)
+   _SYNTAX_(syn_cond, "cond", COND)
+   _SYNTAX_(syn_case, "case", CASE)
 
-   _SYNTAX_(syn_and, "and", 0, 0, NULL, AND)
-   _SYNTAX_(syn_or, "or", 0, 0, NULL, OR)
+   _SYNTAX_(syn_and, "and", AND)
+   _SYNTAX_(syn_or, "or", OR)
 
-   _SYNTAX_(syn_when, "when", 0, 0, NULL, WHEN)
-   _SYNTAX_(syn_unless, "unless", 0, 0, NULL, UNLESS)
+   _SYNTAX_(syn_when, "when", WHEN)
+   _SYNTAX_(syn_unless, "unless", UNLESS)
 
-   _SYNTAX_(syn_cond_expand, "cond-expand", 0, 0, NULL, COND_EXPAND)
+   _SYNTAX_(syn_cond_expand, "cond-expand", COND_EXPAND)
 
-   _SYNTAX_(syn_let, "let", 0, 0, NULL, LET0)
-   _SYNTAX_(syn_letrec, "letrec", 0, 0, NULL, LET0REC)
-   _SYNTAX_(syn_let_values, "let-values", 0, 0, NULL, LET0VAL)
+   _SYNTAX_(syn_let, "let", LET0)
+   _SYNTAX_(syn_letrec, "letrec", LET0REC)
+   _SYNTAX_(syn_let_values, "let-values", LET0VAL)
 
-   _SYNTAX_(syn_letstar, "let*", 0, 0, NULL, LET0STAR)
-   _SYNTAX_(syn_letrecstar, "letrec*", 0, 0, NULL, LET0STARREC)
-   _SYNTAX_(syn_letstarval, "let*-values", 0, 0, NULL, LET0STARVAL)
+   _SYNTAX_(syn_letstar, "let*", LET0STAR)
+   _SYNTAX_(syn_letrecstar, "letrec*", LET0STARREC)
+   _SYNTAX_(syn_letstarval, "let*-values", LET0STARVAL)
 
-   _SYNTAX_(syn_begin, "begin", 0, 0, NULL, BEGIN)
-   _SYNTAX_(syn_do, "do", 0, 0, NULL, DO)
+   _SYNTAX_(syn_begin, "begin", BEGIN)
+   _SYNTAX_(syn_do, "do", DO)
 
    _PROC___(proc_mkparam, "make-parameter", 1, 2, TR7ARG_ANY TR7ARG_PROC, MKPARAM)
-   ___OPER_(_oper_mkparamcvt, NULL, 0, 0, NULL, MKPARAMCVT)
-   ___OPER_(_oper_paramcvt, NULL, 0, 0, NULL, PARAMCVT)
-   ___OPER_(_oper_parampop1, NULL, 0, 0, NULL, PARAMPOP1)
-   _SYNTAX_(syn_parameterize, "parameterize", 1, INF_ARG, TR7ARG_LIST TR7ARG_ANY, PARAM0)
+   ___OPER_(_oper_mkparamcvt, MKPARAMCVT)
+   ___OPER_(_oper_paramcvt, PARAMCVT)
+   ___OPER_(_oper_parampop1, PARAMPOP1)
+   _SYNTAX_(syn_parameterize, "parameterize", PARAM0)
 
-   _SYNTAX_(syn_guard, "guard", 0, 0, NULL, GUARD)
+   _SYNTAX_(syn_guard, "guard", GUARD)
 
-   _SYNTAX_(syn_quasiquote, "quasiquote", 0, 0, NULL, QUASIQUOTE)
+   _SYNTAX_(syn_quasiquote, "quasiquote", QUASIQUOTE)
 
    /*------- macro (4.3) ----------*/
-   _SYNTAX_(syn_let_syntax, "let-syntax", 0, 0, NULL, LET0SYN)
-   _SYNTAX_(syn_letrec_syntax, "letrec-syntax", 0, 0, NULL, LET0SYNREC)
-   _SYNTAX_(syn_syntax_error, "syntax-error", 0, 0, NULL, SYNERR)
+   _SYNTAX_(syn_let_syntax, "let-syntax", LET0SYN)
+   _SYNTAX_(syn_letrec_syntax, "letrec-syntax", LET0SYNREC)
+   _SYNTAX_(syn_syntax_error, "syntax-error", SYNERR)
 
-   _SYNTAX_(syn_macro, "macro", 0, 0, NULL, MACRO)
+   _SYNTAX_(syn_macro, "macro", MACRO)
 
-   _SYNTAX_(syn_import, "import", 0, 0, NULL, IMPORT)
+   _SYNTAX_(syn_import, "import", IMPORT)
 
-   _SYNTAX_(syn_define, "define", 0, 0, NULL, DEFINE)
+   _SYNTAX_(syn_define, "define", DEFINE)
 
-   _SYNTAX_(syn_define_values, "define-values", 0, 0, NULL, DEFVAL)
+   _SYNTAX_(syn_define_values, "define-values", DEFVAL)
 
-   _SYNTAX_(syn_define_syntax, "define-syntax", 0, 0, NULL, DEFSYN)
+   _SYNTAX_(syn_define_syntax, "define-syntax", DEFSYN)
 
-   _SYNTAX_(syn_define_library, "define-library", 0, 0, NULL, DEFLIB)
+   _SYNTAX_(syn_define_library, "define-library", DEFLIB)
 
    /*------- record ----------*/
-   _SYNTAX_(syn_define_record_type, "define-record-type", 0, 0, NULL, DEFREC)
+   _SYNTAX_(syn_define_record_type, "define-record-type", DEFREC)
 
    /*------- equivalence ----------*/
    _PROC___(proc_eq, "eq?", 2, 2, TR7ARG_ANY, EQ)
@@ -16513,11 +16506,11 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_memq, "memq", 2, 2, TR7ARG_ANY TR7ARG_LIST, MEMQ)
    _PROC___(proc_memv, "memv", 2, 2, TR7ARG_ANY TR7ARG_LIST, MEMV)
    _PROC___(proc_member, "member", 2, 3, TR7ARG_ANY TR7ARG_LIST TR7ARG_PROC, MEMBER)
-   ___OPER_(_oper_member_then, NULL, 0, 0, NULL, MEMBER_THEN)
+   ___OPER_(_oper_member_then, MEMBER_THEN)
    _PROC___(proc_assq, "assq", 2, 2, TR7ARG_ANY TR7ARG_LIST, ASSQ)
    _PROC___(proc_assv, "assv", 2, 2, TR7ARG_ANY TR7ARG_LIST, ASSV)
    _PROC___(proc_assoc, "assoc", 2, 3, TR7ARG_ANY TR7ARG_LIST TR7ARG_PROC, ASSOC)
-   ___OPER_(_oper_assoc_then, NULL, 0, 0, NULL, ASSOC_THEN)
+   ___OPER_(_oper_assoc_then, ASSOC_THEN)
    _PROC___(proc_list_copy, "list-copy", 1, 1, TR7ARG_ANY, LISTCOPY)
 
    /*------- symbol ----------*/
@@ -16590,29 +16583,29 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_procedure_p, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
    _PROC___(proc_apply, "apply", 1, INF_ARG, NULL, APPLY)
    _PROC___(proc_map, "map", 2, INF_ARG, TR7ARG_PROC TR7ARG_LIST, MAP)
-   ___OPER_(_oper_map_then, NULL, 0, 0, NULL, MAP_THEN)
+   ___OPER_(_oper_map_then, MAP_THEN)
    _PROC___(proc_strmap, "string-map", 2, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRMAP)
-   ___OPER_(_oper_strmap_then, NULL, 0, 0, NULL, STRMAP_THEN)
+   ___OPER_(_oper_strmap_then, STRMAP_THEN)
    _PROC___(proc_vecmap, "vector-map", 2, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECMAP)
-   ___OPER_(_oper_vecmap_then, NULL, 0, 0, NULL, VECMAP_THEN)
+   ___OPER_(_oper_vecmap_then, VECMAP_THEN)
    _PROC___(proc_foreach, "for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_LIST, FOREACH)
-   ___OPER_(_oper_foreach_then, NULL, 0, 0, NULL, FOREACH_THEN)
+   ___OPER_(_oper_foreach_then, FOREACH_THEN)
    _PROC___(proc_strforeach, "string-for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRFOREACH)
-   ___OPER_(_oper_strforeach_then, NULL, 0, 0, NULL, STRFOREACH_THEN)
+   ___OPER_(_oper_strforeach_then, STRFOREACH_THEN)
    _PROC___(proc_vecforeach, "vector-for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECFOREACH)
-   ___OPER_(_oper_vecforeach_then, NULL, 0, 0, NULL, VECFOREACH_THEN)
+   ___OPER_(_oper_vecforeach_then, VECFOREACH_THEN)
    _PROC___(proc_callcc, "call-with-current-continuation", 1, 1, NULL, CALLCC)
    _PROC___(proc_values, "values", 0, INF_ARG, TR7ARG_ANY, VALUES)
    _PROC___(proc_callvals, "call-with-values", 2, 2, TR7ARG_ANY, CALLVALS)
-   ___OPER_(_oper_callvals_then, NULL, 0, 0, NULL, CALLVALS_THEN)
+   ___OPER_(_oper_callvals_then, CALLVALS_THEN)
    _PROC___(proc_dynamic_wind, "dynamic-wind", 3, 3, TR7ARG_PROC, DYNWIND)
 
    /*------- exception ----------*/
    _PROC___(proc_with_exception_handler, "with-exception-handler", 2, 2, TR7ARG_PROC, WITH_EXC_HNDL)
    _PROC___(proc_raise, "raise", 1, 1, NULL, RAISE)
    _PROC___(proc_raise_continuable, "raise-continuable", 1, 1, NULL, RAISECON)
-   ___OPER_(_oper_reraise, NULL, 0, 0, NULL, RERAISE)
-   ___OPER_(_oper_unguard, NULL, 0, 0, NULL, UNGUARD)
+   ___OPER_(_oper_reraise, RERAISE)
+   ___OPER_(_oper_unguard, UNGUARD)
    _PROC___(proc_error, "error", 1, INF_ARG, TR7ARG_STRING TR7ARG_ANY, ERROR)
    _PROC___(proc_is_error_object, "error-object?", 1, 1, NULL, ERROROBJP)
    _PROC___(proc_error_msg, "error-object-message", 1, 1, TR7ARG_ERROBJ, ERRORMSG)
@@ -16674,7 +16667,7 @@ _END_LIBRARY_(base)
 /*================= (scheme case-lambda) ====================*/
 #if USE_SCHEME_CASE_LAMBDA
 _BEGIN_LIBRARY_(case_lambda, "scheme/case-lambda")
-   _SYNTAX_(syn_case_lambda, "case-lambda", 0, 0, NULL, CASE_LAMBDA)
+   _SYNTAX_(syn_case_lambda, "case-lambda", CASE_LAMBDA)
 _END_LIBRARY_(case_lambda)
 #endif
 
@@ -16800,12 +16793,12 @@ _END_LIBRARY_(inexact)
 /*================= (scheme lazy) ====================*/
 #if USE_SCHEME_LAZY
 _BEGIN_LIBRARY_(lazy, "scheme/lazy")
-   _SYNTAX_(syn_delay, "delay", 0, 0, NULL, DELAY)
+   _SYNTAX_(syn_delay, "delay", DELAY)
    _PROC___(proc_is_promise, "promise?", 1, 1, TR7ARG_ANY, PROMISEP)
    _PROC___(proc_force, "force", 1, 1, TR7ARG_ANY, FORCE)
-   _SYNTAX_(syn_delay_force, "delay-force", 1, 1, TR7ARG_ANY, DELAYFORCE)
-   ___OPER_(_oper_save_forced, NULL, 0, 0, NULL, SAVE_FORCED)
-   ___OPER_(_oper_force_delayed, NULL, 0, 0, NULL, FORCE_DELAYED)
+   _SYNTAX_(syn_delay_force, "delay-force", DELAYFORCE)
+   ___OPER_(_oper_save_forced, SAVE_FORCED)
+   ___OPER_(_oper_force_delayed, FORCE_DELAYED)
    _PROC___(proc_make_promise, "make-promise", 1, 1, TR7ARG_ANY, MKPROMISE)
 _END_LIBRARY_(lazy)
 #endif
@@ -16896,8 +16889,8 @@ _END_LIBRARY_(tr7_extension)
 #endif
 
 _BEGIN_LIBRARY_(tr7_sharp, "tr7/sharp")
-   ___OPER_(_oper_sharp, NULL, 0, 0, NULL, SHARP)
-   ___OPER_(_oper_read_internal, NULL, 0, 0, NULL, READ_INTERNAL)
+   ___OPER_(_oper_sharp, SHARP)
+   ___OPER_(_oper_read_internal, READ_INTERNAL)
 _END_LIBRARY_(tr7_sharp)
 
 _BEGIN_LIBRARY_(tr7_gc, "tr7/gc")
@@ -16915,11 +16908,11 @@ _BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
 _END_LIBRARY_(tr7_trace)
 
 _BEGIN_LIBRARY_(tr7_repl, "tr7/repl")
-   ___OPER_(_oper_repl_read, NULL, 0, 0, NULL, REPL_READ)
-   ___OPER_(_oper_repl_compile, NULL, 0, 0, NULL, REPL_COMPILE)
-   ___OPER_(_oper_repl_eval, NULL, 0, 0, NULL, REPL_EVAL)
-   ___OPER_(_oper_repl_print, NULL, 0, 0, NULL, REPL_PRINT)
-   ___OPER_(_oper_repl_guard, NULL, 0, 0, NULL, REPL_GUARD)
+   ___OPER_(_oper_repl_read, REPL_READ)
+   ___OPER_(_oper_repl_compile, REPL_COMPILE)
+   ___OPER_(_oper_repl_eval, REPL_EVAL)
+   ___OPER_(_oper_repl_print, REPL_PRINT)
+   ___OPER_(_oper_repl_guard, REPL_GUARD)
 _END_LIBRARY_(tr7_repl)
 
 /*================= tuning ====================*/
@@ -16936,7 +16929,7 @@ _END_LIBRARY_(tr7_repl)
 #undef _BEGIN_LIBRARY_
 #undef _END_LIBRARY_
 
-#endif /* ___OPER_ */
+#endif/* _WANT_DECLARATIONS_ */
 /*
 Local variables:
 c-file-style: "k&r"
