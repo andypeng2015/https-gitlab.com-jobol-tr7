@@ -11862,6 +11862,13 @@ static void Eval_Cycle(tr7_engine_t tsc, operid_t op)
 * ---------------
 *
 */
+static void save_code_next(tr7_engine_t tsc, tr7_t code)
+{
+   if (!TR7_IS_NIL(code))
+      s_save_cons(tsc, OPERID(XRUN), tsc->stof_locals, code);
+}
+/*
+*/
 static eval_status_t execute_oper(tr7_engine_t tsc, operid_t op, int nargs)
 {
    eval_status_t r;
@@ -12095,9 +12102,7 @@ log_str(tsc, "\n");
       else if (TR7EQ(item, BOP(CALL))) {
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
-         if (!TR7_IS_NIL(code)) {
-            s_save(tsc, OPERID(XRUN), TR7_CONS2(tsc, tsc->stof_locals, code));
-         }
+         save_code_next(tsc, code);
          return execute_call(tsc, tsc->value, nargs);
       }
       else if (TR7EQ(item, BOP(PROC))) {
@@ -12105,8 +12110,7 @@ log_str(tsc, "\n");
          code = TR7_CDR(code);
          proc = TR7_CAR(code);
          code = TR7_CDR(code);
-         if (!TR7_IS_NIL(code))
-            s_save(tsc, OPERID(XRUN), TR7_CONS2(tsc, tsc->stof_locals, code));
+         save_code_next(tsc, code);
          return execute_proc(tsc, proc, nargs);
       }
       else if (TR7EQ(item, BOP(GETG))) {
@@ -12229,7 +12233,7 @@ log_str(tsc, "\n");
          if (!TR7_IS_PARAMETER(tsc->value))
             return Error_1(tsc, "not a parameter", tsc->value);
          if (!TR7_IS_NIL(code)) {
-            s_save(tsc, OPERID(XRUN), TR7_CONS2(tsc, tsc->stof_locals, code));
+            save_code_next(tsc, code);
             parameter_push(tsc, tsc->value, TR7_TO_PARAMETER(tsc->value)->value);
             return execute_call(tsc, tsc->value, 1);
          }
