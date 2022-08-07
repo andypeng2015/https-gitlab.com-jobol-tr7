@@ -713,7 +713,6 @@ union tr7_cell {
 /*
 * size 4
 */
-#define TR7_HEAD_KIND_GUARD         15
 #define TR7_HEAD_KIND_STACK         16
 /*
 * size 5
@@ -956,30 +955,6 @@ struct tr7_stack {
 #define TR7_IS_STACK(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_STACK)
 #define TR7_TO_STACK(t)       TR7_CELL_TO_STACK(TR7_TO_CELL(t))
 #define TR7_FROM_STACK(s)     TR7_FROM_CELL(s)
-/*
-**************************************************************************
-*
-* Definition of guards
-*/
-typedef struct tr7_guard *tr7_guard_t;
-
-struct tr7_guard {
-   tr7_head_t head;
-   tr7_t dump;
-   tr7_t env;
-   tr7_t expr;
-};
-
-#define TR7_GUARD_KIND_GUARD     0
-#define TR7_GUARD_KIND_HANDLER   1
-#define TR7_GUARD_KIND_REPEAT    2
-#define TR7_GUARD_KIND_ROOT      4
-
-#define TR7_CELL_IS_GUARD(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_GUARD)
-#define TR7_CELL_TO_GUARD(c)  ((tr7_guard_t)(c))
-#define TR7_IS_GUARD(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_GUARD)
-#define TR7_TO_GUARD(t)       TR7_CELL_TO_GUARD(TR7_TO_CELL(t))
-#define TR7_FROM_GUARD(g)     TR7_FROM_CELL(g)
 /*
 **************************************************************************
 *

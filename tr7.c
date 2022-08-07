@@ -822,7 +822,6 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs);
 
 #define POP(tsc,n) \
             ((tsc)->stack.cur += (n))
-
 /*
 **************************************************************************
 * SECTION MEMORY
@@ -1056,7 +1055,6 @@ mark_cell:
 #if USE_SCHEME_CASE_LAMBDA
    case TR7_HEAD_KIND_CASE_LAMBDA:
 #endif
-   case TR7_HEAD_KIND_GUARD:
    case TR7_HEAD_KIND_STACK:
       exmark = 3;
       break;
@@ -1215,7 +1213,6 @@ mark_cell:
       exmark = 2;
       break;
 
-   case TR7_HEAD_KIND_GUARD:
    case TR7_HEAD_KIND_STACK:
       exmark = 3;
       break;
@@ -6645,9 +6642,6 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
       case TR7_HEAD_KIND_PARAMETER:
          str = "#<PARAMETER>";
-         break;
-
-      case TR7_HEAD_KIND_GUARD:
          break;
 
       case TR7_HEAD_KIND_STACK:
