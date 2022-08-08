@@ -719,10 +719,6 @@ union tr7_cell {
 */
 #define TR7_HEAD_KIND_TRANSFORM     17
 /*
-* size 6
-*/
-#define TR7_HEAD_KIND_DYNAWIND      18
-/*
 * size ...
 */
 #define TR7_HEAD_KIND_ENVIRONMENT   19
@@ -848,6 +844,8 @@ typedef struct tr7_continuation *tr7_continuation_t;
 struct tr7_continuation {
    tr7_head_t head;
    tr7_t dump;
+   tr7_t dynawind;
+   tr7_t stack[];
 };
 #define TR7_CELL_IS_CONTINUATION(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_CONTINUATION)
 #define TR7_CELL_TO_CONTINUATION(c)  ((tr7_continuation_t)(c))
@@ -927,7 +925,7 @@ struct tr7_transform {
 /*
 **************************************************************************
 *
-* Definition of dumpable item: a virtual template for STACK, GUARD and DYNAWIND
+* Definition of dumpable item: a virtual template for STACK
 */
 typedef struct tr7_dumpable *tr7_dumpable_t;
 
@@ -955,27 +953,6 @@ struct tr7_stack {
 #define TR7_IS_STACK(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_STACK)
 #define TR7_TO_STACK(t)       TR7_CELL_TO_STACK(TR7_TO_CELL(t))
 #define TR7_FROM_STACK(s)     TR7_FROM_CELL(s)
-/*
-**************************************************************************
-*
-* Definition of dynamic winds
-*/
-typedef struct tr7_dynawind *tr7_dynawind_t;
-
-struct tr7_dynawind {
-   tr7_head_t head;
-   tr7_t dump;
-   tr7_t env;
-   tr7_t before;
-   tr7_t after;
-   tr7_t link;
-};
-#define TR7_DYNAWIND_DEPTH(dw)   TR7_HEAD_UVALUE((dw)->head)
-#define TR7_CELL_IS_DYNAWIND(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_DYNAWIND)
-#define TR7_CELL_TO_DYNAWIND(c)  ((tr7_dynawind_t)(c))
-#define TR7_IS_DYNAWIND(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_DYNAWIND)
-#define TR7_TO_DYNAWIND(t)       ((tr7_dynawind_t)TR7_TO_CELL(t))
-#define TR7_FROM_DYNAWIND(dw)    TR7_FROM_CELL(dw)
 /*
 **************************************************************************
 *

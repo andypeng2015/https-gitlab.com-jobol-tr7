@@ -514,6 +514,7 @@ struct tr7_engine {
    tr7_t stof_locals;        /* stack of locals */
    tr7_t stof_guards;        /* stack of guards */
    tr7_t stof_params;        /* head of parameters a-list */
+   tr7_t stof_dynawinds;     /* head of dynamic-wind list */
    tr7_t envir;              /* stack register for current environment */
    tr7_t oper;               /* temporary operation when returning EXEC */
    struct {
@@ -1005,7 +1006,7 @@ mark_cell:
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_CONTINUATION:
-      exmark = 1;
+      exmark = 2 + TR7_HEAD_VALUE(cell->head);
       break;
 
    case TR7_HEAD_KIND_PROMISE:
@@ -1024,10 +1025,6 @@ mark_cell:
 
    case TR7_HEAD_KIND_TRANSFORM:
       exmark = 4;
-      break;
-
-   case TR7_HEAD_KIND_DYNAWIND:
-      exmark = 5;
       break;
 
    case TR7_HEAD_KIND_ENVIRONMENT:
@@ -1163,7 +1160,7 @@ mark_cell:
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_CONTINUATION:
-      exmark = 1;
+      exmark = 2 + TR7_HEAD_VALUE(cell->head);
       break;
 
    case TR7_HEAD_KIND_MACRO:
@@ -1182,10 +1179,6 @@ mark_cell:
 
    case TR7_HEAD_KIND_TRANSFORM:
       exmark = 4;
-      break;
-
-   case TR7_HEAD_KIND_DYNAWIND:
-      exmark = 5;
       break;
 
    case TR7_HEAD_KIND_ENVIRONMENT:
@@ -1492,6 +1485,7 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->stof_locals);
    mark(tsc, tsc->stof_guards);
    mark(tsc, tsc->stof_params);
+   mark(tsc, tsc->stof_dynawinds);
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
    mark(tsc, tsc->datums);
@@ -4265,10 +4259,12 @@ static tr7_t mk_parameter(tr7_engine_t tsc, tr7_t init, tr7_t converter)
 
 static tr7_t mk_continuation(tr7_engine_t tsc)
 {
-   tr7_continuation_t x;
-   x = GET_CELLS(tsc, x, 0);
-   x->head = TR7_HEAD_KIND_CONTINUATION;
+   size_t szstack = (size_t)(tsc->stack.tail - tsc->stack.cur);
+   tr7_continuation_t x = get_cells(tsc, szstack + NCELL_OF_PTR(x), 0);
+   x->head = TR7_MAKE_HEAD(szstack, TR7_HEAD_KIND_CONTINUATION);
    x->dump = tsc->dump;
+   x->dynawind = tsc->stof_dynawinds;
+   memcpy(&x->stack, tsc->stack.cur, szstack * sizeof(tr7_t));
    return push_recent_cell(tsc, x);
 }
 
@@ -6616,9 +6612,6 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          port_write_utf8(tsc, pt, ">");
          return;
 
-      case TR7_HEAD_KIND_DYNAWIND:
-         break;
-
       case TR7_HEAD_KIND_ENVIRONMENT:
          str = "#<ENVIRONMENT>";
          break;
@@ -7018,7 +7011,6 @@ static eval_status_t s_return(tr7_engine_t tsc)
    tr7_cell_t x;
    tr7_t d;
    tr7_stack_t s;
-   tr7_dynawind_t dw;
 
    d = tsc->dump;
    while(!TR7_IS_NIL(d)) {
@@ -7030,14 +7022,6 @@ static eval_status_t s_return(tr7_engine_t tsc)
          tsc->args = s->args;
          tsc->envir = s->env;
          tsc->dump = s->dump;
-         return Cycle_Return;
-
-      case TR7_HEAD_KIND_DYNAWIND:
-         dw = TR7_CELL_TO_DYNAWIND(x);
-         tsc->curop = OPERID(THUNK);
-         tsc->args = dw->after;
-         tsc->envir = dw->env;
-         tsc->dump = dw->dump;
          return Cycle_Return;
 
       default:
@@ -7194,71 +7178,61 @@ static eval_status_t s_run(tr7_engine_t tsc, tr7_t expr)
 
 /* ========== Evaluation Cycle: handling dynamic wind ========== */
 
-static tr7_t dynawind_create(tr7_engine_t tsc, tr7_t before, tr7_t after, tr7_t link, tr7_t dump, tr7_t env)
-{
-   tr7_uint_t depth = TR7_IS_NIL(link) ? 0 : TR7_DYNAWIND_DEPTH(TR7_TO_DYNAWIND(link));
-   tr7_dynawind_t dw = GET_CELLS(tsc, dw, 0);
-   dw->head = TR7_MAKE_HEAD(depth + 1, TR7_HEAD_KIND_DYNAWIND);
-   dw->dump = dump;
-   dw->env = env;
-   dw->before = before;
-   dw->after = after;
-   dw->link = link;
-   return TR7_FROM_DYNAWIND(dw);
-}
+enum dynawind_index {
+   DynaWind_Previous,
+   DynaWind_Depth,
+   DynaWind_Before,
+   DynaWind_After,
+   DynaWind_Locals,
+   DynaWind_Dump,
+   DynaWind_Stack,
+   DynaWind_Params,
+   DynaWind_Count
+};
 
-/* nearest dynamic-wind pushed on stack or TR7_NIL */
-static tr7_t dynawind_search_in_dump(tr7_t dump)
+/*
+*/
+static int dynawind_push(tr7_engine_t tsc, tr7_t before, tr7_t after)
 {
-   tr7_cell_t x;
-   /* skip stack until dynawind */
-   while (!TR7_IS_NIL(dump)) {
-      x = TR7_TO_CELL(dump);
-      if (TR7_CELL_IS_DYNAWIND(x))
-         break;
-      dump = TR7_CELL_TO_DUMPABLE(x)->dump;
-   }
-   return dump;
-}
-
-/* pushes the dynamic wind having before and after */
-static void dynawind_push(tr7_engine_t tsc, tr7_t before, tr7_t after)
-{
-   tr7_t prvdw = dynawind_search_in_dump(tsc->dump);
-   tsc->dump = dynawind_create(tsc, before, after, prvdw, tsc->dump, tsc->envir);
+   tr7_int_t depth = 1;
+   tr7_t item = alloc_vector(tsc, DynaWind_Count);
+   if (TR7_IS_NIL(item))
+      return -1;
+   TR7_ITEM_VECTOR(item, DynaWind_Previous) = tsc->stof_dynawinds; /* link */
+   if (TR7_IS_VECTOR(tsc->stof_dynawinds))
+      depth += TR7_TO_INT(TR7_ITEM_VECTOR(tsc->stof_dynawinds, DynaWind_Depth));
+   TR7_ITEM_VECTOR(item, DynaWind_Depth) = TR7_FROM_INT(depth); /* depth */
+   TR7_ITEM_VECTOR(item, DynaWind_Before) = before;    /* guard */
+   TR7_ITEM_VECTOR(item, DynaWind_After) = after;    /* guard */
+   TR7_ITEM_VECTOR(item, DynaWind_Locals) = tsc->stof_locals; /* locals */
+   TR7_ITEM_VECTOR(item, DynaWind_Dump) = tsc->dump; /* continuation */
+   TR7_ITEM_VECTOR(item, DynaWind_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
+   TR7_ITEM_VECTOR(item, DynaWind_Params) = tsc->stof_params; /* params */
+   tsc->stof_dynawinds = item;
+   return 0;
 }
 
 /* pushes action to perform when changing of dynamic environment */
-static tr7_t dynawind_compute_actions(tr7_engine_t tsc, tr7_t from_dump, tr7_t to_dump)
+static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
 {
-   tr7_t tmp;
-   tr7_t fromit = dynawind_search_in_dump(from_dump);
-   tr7_t toit = dynawind_search_in_dump(to_dump);
-   tr7_uint_t fromdepth = TR7_IS_NIL(fromit) ? 0 : TR7_DYNAWIND_DEPTH(TR7_TO_DYNAWIND(fromit));
-   tr7_uint_t todepth = TR7_IS_NIL(toit) ? 0 : TR7_DYNAWIND_DEPTH(TR7_TO_DYNAWIND(toit));
-   tr7_t afters = TR7_NIL;
-   tr7_t result = to_dump;
-   while (!TR7EQ(fromit, toit)) {
-      if (fromdepth >= todepth) {
-         afters = mk_stack(tsc, OPERID(THUNK), TR7_TO_DYNAWIND(fromit)->after, TR7_TO_DYNAWIND(fromit)->env, afters);
-         push_recent_alloc(tsc, afters);
-         fromit = TR7_TO_DYNAWIND(fromit)->link;
-         fromdepth--;
-      }
+   tr7_uint_t fromdepth, todepth;
+   if (!TR7EQ(fromdw, todw)) {
+      fromdepth = TR7_IS_NIL(fromdw) ? 0 : TR7_TO_INT(TR7_ITEM_VECTOR(fromdw, DynaWind_Depth));
+      todepth = TR7_IS_NIL(todw) ? 0 : TR7_TO_INT(TR7_ITEM_VECTOR(todw, DynaWind_Depth));
       if (todepth > fromdepth) {
-         result = mk_stack(tsc, OPERID(THUNK), TR7_TO_DYNAWIND(toit)->before, TR7_TO_DYNAWIND(toit)->env, result);
-         push_recent_alloc(tsc, result);
-         toit = TR7_TO_DYNAWIND(toit)->link;
-         todepth--;
+         s_save(tsc, OPERID(DWBEFORE), todw);
+         dynawind_compute_actions(tsc, fromdw, TR7_ITEM_VECTOR(todw, DynaWind_Previous));
+      }
+      else if (todepth < fromdepth) {
+         dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Previous), todw);
+         s_save(tsc, OPERID(DWAFTER), fromdw);
+      }
+      else {
+         s_save(tsc, OPERID(DWBEFORE), todw);
+         dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Previous), TR7_ITEM_VECTOR(todw, DynaWind_Previous));
+         s_save(tsc, OPERID(DWAFTER), fromdw);
       }
    }
-   while (!TR7_IS_NIL(afters)) {
-      tmp = TR7_TO_STACK(afters)->dump;
-      TR7_TO_STACK(afters)->dump = result;
-      result = afters;
-      afters = tmp;
-   }
-   return result;
 }
 
 /* ========== Evaluation Cycle: saving parameters ========== */
@@ -7495,15 +7469,42 @@ static eval_status_t _oper_ieval(tr7_engine_t tsc)
    int rc = compile(tsc, tsc->args);
    return rc >= 0 ? s_run(tsc, tsc->value) : do_raise(tsc, tsc->value, 0);
 }
+/* implement OPERID(CONT) */
+static eval_status_t _oper_cont(tr7_engine_t tsc)
+{
+   tr7_t args = tsc->args;
+   tr7_continuation_t item = TR7_TO_CONTINUATION(TR7_CDR(args));
+   tsc->stof_dynawinds = item->dynawind;
+   tsc->dump = item->dump;
+   return do_xreturn(tsc, TR7_CAR(args));
+}
+/* helper for dynamic wind */
+static eval_status_t _oper_dwhandler(tr7_engine_t tsc, tr7_t handler)
+{
+   tr7_t item = tsc->args;
+   tsc->stof_dynawinds = TR7_ITEM_VECTOR(item, DynaWind_Previous);
+   tsc->stof_params = TR7_ITEM_VECTOR(item, DynaWind_Params);
+   return execute_call(tsc, handler, 0);
+}
+/* implement OPERID(DWBEFORE) */
+static eval_status_t _oper_dwbefore(tr7_engine_t tsc)
+{
+   return _oper_dwhandler(tsc, TR7_ITEM_VECTOR(tsc->args, DynaWind_Before));
+}
+/* implement OPERID(DWAFTER) */
+static eval_status_t _oper_dwafter(tr7_engine_t tsc)
+{
+   return _oper_dwhandler(tsc, TR7_ITEM_VECTOR(tsc->args, DynaWind_After));
+}
+/* implement OPERID(DWPOP) */
+static eval_status_t _oper_dwpop(tr7_engine_t tsc)
+{
+   tsc->stof_dynawinds = TR7_ITEM_VECTOR(tsc->stof_dynawinds, DynaWind_Previous);
+   return s_return(tsc);
+}
 
 /* ========== Evaluation Cycle ========== */
 
-
-/* calls returned value with given args */
-static eval_status_t _oper_xreturn(tr7_engine_t tsc)
-{
-   return do_xreturn(tsc, tsc->args);
-}
 
 /* ========== parameter ========== */
 
@@ -7582,7 +7583,7 @@ static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
    TR7_ITEM_VECTOR(item, Guard_Type) = TR7_FROM_INT(type);    /* type */
    TR7_ITEM_VECTOR(item, Guard_Locals) = tsc->stof_locals; /* locals */
    TR7_ITEM_VECTOR(item, Guard_Dump) = tsc->dump; /* continuation */
-   TR7_ITEM_VECTOR(item, Guard_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur); 
+   TR7_ITEM_VECTOR(item, Guard_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
    TR7_ITEM_VECTOR(item, Guard_Params) = tsc->stof_params; /* params */
    TR7_ITEM_VECTOR(item, Guard_DynWind) = TR7_NIL; /* dyn-wind */
    tsc->stof_guards = item;
@@ -7723,6 +7724,8 @@ static eval_status_t proc_dynamic_wind(tr7_engine_t tsc)
    tr7_t cars[3];
    tr7_get_list_cars(tsc->args, 3, cars, NULL);
    dynawind_push(tsc, cars[0], cars[2]);
+   s_save(tsc, OPERID(THUNK), cars[2]);
+   s_save(tsc, OPERID(DWPOP), TR7_NIL);
    s_save(tsc, OPERID(THUNK), cars[1]);
    return s_exec_0(tsc, cars[0]);
 }
@@ -11996,13 +11999,17 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
       /* CONTINUATION */
       case TR7_HEAD_KIND_CONTINUATION:
+         {
          tsc->args = tr7_cons_n(tsc, nargs, tsc->stack.cur, TR7_NIL);
          POP(tsc, nargs);
-         x = tsc->dump;
-         tsc->dump = TR7_TO_CONTINUATION(oper)->dump;
-         s_save(tsc, OPERID(XRETURN), tsc->args);
-         tsc->dump = dynawind_compute_actions(tsc, x, tsc->dump);
+         tr7_continuation_t cont = (tr7_continuation_t)cell;
+         tr7_int_t szstack = TR7_HEAD_VALUE(cont->head);
+         tsc->stack.cur = tsc->stack.tail - szstack;
+         memcpy(tsc->stack.cur, &cont->stack, szstack * sizeof(tr7_t));
+         s_save(tsc, OPERID(CONT), TR7_CONS2(tsc, tsc->args, oper));
+         dynawind_compute_actions(tsc, tsc->stof_dynawinds, cont->dynawind);
          return s_return(tsc);
+         }
 
       /* PARAMETER */
       case TR7_HEAD_KIND_PARAMETER:
@@ -12910,7 +12917,6 @@ static int compile_qq(cpl_t cpl, tr7_t item, int depth)
       idx = TR7_LENGTH_VECTOR(item);
       if (idx == 0)
          return cpl_emit5(cpl, TR7_FROM_INT(0), BOP(ARG), BOP(PROC), TR7_FROM_INT(1), PROC(MKVECTOR));
-   
       rc = cpl_emit5(cpl, TR7_NIL, BOP(ARG), BOP(PROC), TR7_FROM_INT(1 + idx), PROC(LST2VEC));
       while (rc >= 0 && idx > 0) {
          rc = cpl_emit1(cpl, BOP(ARG));
@@ -15933,6 +15939,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->stof_locals = TR7_NIL;
    tsc->stof_guards = TR7_NIL;
    tsc->stof_params = TR7_NIL;
+   tsc->stof_dynawinds = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
@@ -16160,7 +16167,7 @@ void tr7_set_string(tr7_engine_t tsc, tr7_strid_t strid, const char *value)
 void save_from_C_call(tr7_engine_t tsc)
 {
    tr7_t recents = wrap_recent_allocs(tsc);
-   tr7_t v = tr7_make_vector(tsc, 7);
+   tr7_t v = tr7_make_vector(tsc, 8);
    tr7_vector_t vec = TR7_TO_VECTOR(v);
    vec->items[1] = tsc->dump;
    vec->items[2] = tsc->envir;
@@ -16168,6 +16175,7 @@ void save_from_C_call(tr7_engine_t tsc)
    vec->items[4] = tsc->stof_locals;
    vec->items[5] = tsc->stof_guards;
    vec->items[6] = tsc->stof_params;
+   vec->items[7] = tsc->stof_dynawinds;
    vec->items[0] = tsc->c_nest;
    tsc->c_nest = v;
    tsc->recent_count = 0;
@@ -16185,6 +16193,7 @@ void restore_from_C_call(tr7_engine_t tsc)
    tsc->stof_locals = vec->items[4];
    tsc->stof_guards = vec->items[5];
    tsc->stof_params = vec->items[6];
+   tsc->stof_dynawinds = vec->items[7];
    tsc->recent_count = 0;
    if (!TR7_IS_FALSE(recents))
       push_recent_alloc(tsc, recents);
@@ -16347,7 +16356,11 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    ___OPER_(_oper_ieval, IEVAL)
    ___OPER_(_oper_exec, EXEC)
    ___OPER_(_oper_thunk, THUNK)
-   ___OPER_(_oper_xreturn, XRETURN)
+
+   ___OPER_(_oper_cont, CONT)
+   ___OPER_(_oper_dwbefore, DWBEFORE)
+   ___OPER_(_oper_dwafter, DWAFTER)
+   ___OPER_(_oper_dwpop, DWPOP)
 
    _PROC___(proc_compile, "compile", 1, 1, TR7ARG_ANY, COMPILE)
 
