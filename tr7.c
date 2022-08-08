@@ -1489,6 +1489,8 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->oper);
    mark(tsc, tsc->dump);
    mark(tsc, tsc->value);
+   mark(tsc, tsc->stof_locals);
+   mark(tsc, tsc->stof_guards);
    mark(tsc, tsc->stof_params);
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
@@ -1499,8 +1501,6 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->typdesc_syntax_var);
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
       mark(tsc, tsc->stdports[i]);
-   mark(tsc, tsc->stof_locals);
-   mark(tsc, tsc->stof_guards);
 
    /* mark the stack */
    if (tsc->stack.head != NULL) {
@@ -4263,12 +4263,12 @@ static tr7_t mk_parameter(tr7_engine_t tsc, tr7_t init, tr7_t converter)
 * make continuation
 */
 
-static tr7_t mk_continuation(tr7_engine_t tsc, tr7_t dump)
+static tr7_t mk_continuation(tr7_engine_t tsc)
 {
    tr7_continuation_t x;
    x = GET_CELLS(tsc, x, 0);
    x->head = TR7_HEAD_KIND_CONTINUATION;
-   x->dump = dump;
+   x->dump = tsc->dump;
    return push_recent_cell(tsc, x);
 }
 
@@ -10171,7 +10171,7 @@ static eval_status_t proc_apply(tr7_engine_t tsc)
 /* implement 'call-with-current-continuation' */
 static eval_status_t proc_callcc(tr7_engine_t tsc)
 {
-   return s_exec_1(tsc, TR7_CAR(tsc->args), mk_continuation(tsc, tsc->dump));
+   return s_exec_1(tsc, TR7_CAR(tsc->args), mk_continuation(tsc));
 }
 
 /* implement 'values' */
@@ -15930,13 +15930,13 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->loadflags = 0;
    tsc->global_env = TR7_NIL;
    tsc->libraries = TR7_NIL;
+   tsc->stof_locals = TR7_NIL;
+   tsc->stof_guards = TR7_NIL;
    tsc->stof_params = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->envir = TR7_NIL;
    tsc->oper = TR7_NIL;
    tsc->dump = TR7_NIL;
-   tsc->stof_locals = TR7_NIL;
-   tsc->stof_guards = TR7_NIL;
    tsc->stack.head = NULL;
    tsc->stack.cur = NULL;
    tsc->stack.tail = NULL;
@@ -16160,12 +16160,14 @@ void tr7_set_string(tr7_engine_t tsc, tr7_strid_t strid, const char *value)
 void save_from_C_call(tr7_engine_t tsc)
 {
    tr7_t recents = wrap_recent_allocs(tsc);
-   tr7_t v = tr7_make_vector(tsc, 5);
+   tr7_t v = tr7_make_vector(tsc, 7);
    tr7_vector_t vec = TR7_TO_VECTOR(v);
    vec->items[1] = tsc->dump;
    vec->items[2] = tsc->envir;
-   vec->items[3] = tsc->stof_params;
-   vec->items[4] = recents;
+   vec->items[3] = recents;
+   vec->items[4] = tsc->stof_locals;
+   vec->items[5] = tsc->stof_guards;
+   vec->items[6] = tsc->stof_params;
    vec->items[0] = tsc->c_nest;
    tsc->c_nest = v;
    tsc->recent_count = 0;
@@ -16179,8 +16181,10 @@ void restore_from_C_call(tr7_engine_t tsc)
    tr7_vector_t vec = TR7_TO_VECTOR(tsc->c_nest);
    tsc->dump = vec->items[1];
    tsc->envir = vec->items[2];
-   tsc->stof_params = vec->items[3];
-   tr7_t recents = vec->items[4];
+   tr7_t recents = vec->items[3];
+   tsc->stof_locals = vec->items[4];
+   tsc->stof_guards = vec->items[5];
+   tsc->stof_params = vec->items[6];
    tsc->recent_count = 0;
    if (!TR7_IS_FALSE(recents))
       push_recent_alloc(tsc, recents);
