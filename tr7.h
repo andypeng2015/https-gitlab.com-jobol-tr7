@@ -711,20 +711,16 @@ union tr7_cell {
 #define TR7_HEAD_KIND_PROMISE       12
 #define TR7_HEAD_KIND_PARAMETER     13
 /*
-* size 4
-*/
-#define TR7_HEAD_KIND_STACK         16
-/*
 * size 5
 */
-#define TR7_HEAD_KIND_TRANSFORM     17
+#define TR7_HEAD_KIND_TRANSFORM     14
 /*
 * size ...
 */
-#define TR7_HEAD_KIND_ENVIRONMENT   19
-#define TR7_HEAD_KIND_RECORD        20
-#define TR7_HEAD_KIND_VECTOR        21
-#define TR7_HEAD_KIND_BIGINT        22  /* reserved */
+#define TR7_HEAD_KIND_ENVIRONMENT   15
+#define TR7_HEAD_KIND_RECORD        16
+#define TR7_HEAD_KIND_VECTOR        17
+#define TR7_HEAD_KIND_BIGINT        18  /* reserved */
 /*
 **************************************************************************
 *
@@ -843,7 +839,6 @@ typedef struct tr7_continuation *tr7_continuation_t;
 
 struct tr7_continuation {
    tr7_head_t head;
-   tr7_t dump;
    tr7_t dynawind;
    tr7_t stack[];
 };
@@ -922,37 +917,6 @@ struct tr7_transform {
 #define TR7_IS_TRANSFORM(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_TRANSFORM)
 #define TR7_TO_TRANSFORM(t)       ((tr7_transform_t)TR7_TO_CELL(t))
 #define TR7_FROM_TRANSFORM(p)     TR7_FROM_CELL(p)
-/*
-**************************************************************************
-*
-* Definition of dumpable item: a virtual template for STACK
-*/
-typedef struct tr7_dumpable *tr7_dumpable_t;
-
-struct tr7_dumpable {
-   tr7_head_t head;         /* has op */
-   tr7_t dump;
-};
-#define TR7_CELL_TO_DUMPABLE(c)  ((tr7_stack_t)(c))
-#define TR7_TO_DUMPABLE(t)       TR7_CELL_TO_DUMPABLE(TR7_TO_CELL(t))
-/*
-**************************************************************************
-*
-* Definition of stack items
-*/
-typedef struct tr7_stack *tr7_stack_t;
-
-struct tr7_stack {
-   tr7_head_t head;         /* has op */
-   tr7_t dump;
-   tr7_t env;
-   tr7_t args;
-};
-#define TR7_CELL_IS_STACK(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_STACK)
-#define TR7_CELL_TO_STACK(c)  ((tr7_stack_t)(c))
-#define TR7_IS_STACK(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_STACK)
-#define TR7_TO_STACK(t)       TR7_CELL_TO_STACK(TR7_TO_CELL(t))
-#define TR7_FROM_STACK(s)     TR7_FROM_CELL(s)
 /*
 **************************************************************************
 *
