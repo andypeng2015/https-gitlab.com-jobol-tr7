@@ -142,6 +142,7 @@
 *  USE_MATH                   : 1 : Allows use of functions of math.h
 *  USE_NO_FEATURES            : 0 : Removes all features (as setting each to 0)
 *  USE_TRACING                : 1 : Allows to trace execution (for debugging)
+*  EXTRA_TRACING              : 1 : Add extra data to trace execution (if USE_TRACING)
 *  WITH_SHARP_HOOK            : 1 : Calls *sharp-hook* for processing unknown sharp expressions
 *  AUTO_SHARP_TO_SYMBOL       : 1 : Translate unknown sharp expression to symbol
 *  NO_WCHAR                   : 0 : Dont use wchar.h
@@ -167,6 +168,9 @@
 #ifndef USE_TRACING
 #define USE_TRACING 1
 #endif
+#ifndef EXTRA_TRACING
+#define EXTRA_TRACING 1
+#endif
 #ifndef WITH_SHARP_HOOK
 #define WITH_SHARP_HOOK 1
 #endif
@@ -188,6 +192,11 @@
 #  undef USE_DL
 #  undef USE_MATH
 #  undef USE_TRACING
+#  undef EXTRA_TRACING
+#  undef WITH_SHARP_HOOK
+#  undef AUTO_SHARP_TO_SYMBOL
+#  undef USE_RATIOS
+#  undef NO_WCHAR
 #endif
 /*
 * The macros below define constants used internally
@@ -11754,6 +11763,7 @@ static eval_status_t execute_oper(tr7_engine_t tsc, operid_t op, int nargs, tr7_
    if (r == Cycle_Return && tsc->tracing) {
       log_str(tsc, "\nReturns: ");
       log_item(tsc, tsc->value);
+      log_str(tsc, "\n");
    }
 #endif
    return r;
@@ -11769,14 +11779,19 @@ static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, int nargs, tr7_t
       log_item(tsc, TR7_FROM_INT(nargs));
       log_str(tsc, " ");
       log_item(tsc, proc);
-      log_str(tsc, " to:");
-      log_str(tsc, "\n  *= ");
+      log_str(tsc, " to:\n");
+      log_str(tsc, "   *= ");
       log_item(tsc, tsc->value);
+      log_str(tsc, "\n");
+      log_str(tsc, "   #= ");
+      log_item(tsc, tsc->values);
+      log_str(tsc, "\n");
       for (idx = 0 ; idx < nargs ; idx++) {
-          log_str(tsc, "\n  ");
-          log_item(tsc, TR7_FROM_INT(idx));
-          log_str(tsc, ": ");
-          log_item(tsc, tsc->stack.cur[idx]);
+         log_str(tsc, "   ");
+         log_item(tsc, TR7_FROM_INT(idx));
+         log_str(tsc, ": ");
+         log_item(tsc, tsc->stack.cur[idx]);
+         log_str(tsc, "\n");
       }
    }
 #endif
@@ -11850,14 +11865,19 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs, tr7_t
       log_item(tsc, TR7_FROM_INT(nargs));
       log_str(tsc, " ");
       log_item(tsc, oper);
-      log_str(tsc, " to:");
-      log_str(tsc, "\n  *= ");
+      log_str(tsc, " to:\n");
+      log_str(tsc, "  *= ");
       log_item(tsc, tsc->value);
+      log_str(tsc, "\n");
+      log_str(tsc, "   #= ");
+      log_item(tsc, tsc->values);
+      log_str(tsc, "\n");
       for (idx = 0 ; idx < nargs ; idx++) {
-          log_str(tsc, "\n  ");
-          log_item(tsc, TR7_FROM_INT(idx));
-          log_str(tsc, ": ");
-          log_item(tsc, tsc->stack.cur[idx]);
+         log_str(tsc, "  ");
+         log_item(tsc, TR7_FROM_INT(idx));
+         log_str(tsc, ": ");
+         log_item(tsc, tsc->stack.cur[idx]);
+         log_str(tsc, "\n");
       }
    }
 #endif
@@ -11938,16 +11958,16 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs, tr7_t
 */
 static void dump_stack(tr7_engine_t tsc, int count)
 {
-   char buffer[10];
+   char buffer[20];
    int i = 0, n = (int)(tsc->stack.tail - tsc->stack.cur);
    if (n > count)
       n = count;
    while(i < n) {
-      sprintf(buffer, "\n**[%d]** ", i);
+      sprintf(buffer, "**[%d]** ", i);
       log_str(tsc, buffer);
       log_item(tsc, tsc->stack.cur[i++]);
+      log_str(tsc, "\n");
    }
-   log_str(tsc, "\n");
 }
 /*
 */
@@ -11962,11 +11982,19 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       item = TR7_CAR(code);
       code = TR7_CDR(code);
 
-#if 0
-log_str(tsc, "execute ");
-log_item(tsc, item);
-dump_stack(tsc, 7);
-log_str(tsc, "\n");
+#if EXTRA_TRACING && USE_TRACING
+      if (tsc->tracing) {
+         log_str(tsc, "execute ");
+         log_item(tsc, item);
+         log_str(tsc, "\n");
+         log_str(tsc, "  *= ");
+         log_item(tsc, tsc->value);
+         log_str(tsc, "\n");
+         log_str(tsc, "   #= ");
+         log_item(tsc, tsc->values);
+         log_str(tsc, "\n");
+         dump_stack(tsc, 7);
+      }
 #endif
 
       if (TR7EQ(item, BOP(ARG))) {
@@ -12186,24 +12214,28 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          tr7_t args = SITEM(tsc, 1);
          tr7_t env = SITEM(tsc, 2);
          POP(tsc, 3);
-#if 0
-log_str(tsc, "\nloop exec ");
-log_item(tsc, oper);
-log_str(tsc, " with ");
-log_item(tsc, args);
-dump_stack(tsc, 7);
-log_str(tsc, "\n");
+#if EXTRA_TRACING && USE_TRACING
+         if (tsc->tracing) {
+            log_str(tsc, "\nloop exec ");
+            log_item(tsc, oper);
+            log_str(tsc, " with ");
+            log_item(tsc, args);
+            log_str(tsc, "\n");
+            dump_stack(tsc, 7);
+         }
 #endif
          tsc->envir = env;
          es = execute_proc(tsc, oper, stack_push_list(tsc, args), TR7_NIL);
       }
       else {
          POP(tsc, 1);
-#if 0
-log_str(tsc, "\nLOOP EXEC ");
-log_item(tsc, oper);
-dump_stack(tsc, 7);
-log_str(tsc, "\n");
+#if EXTRA_TRACING && USE_TRACING
+         if (tsc->tracing) {
+            log_str(tsc, "\nLOOP EXEC ");
+            log_item(tsc, oper);
+            log_str(tsc, "\n");
+            dump_stack(tsc, 7);
+         }
 #endif
          es = execute(tsc, oper);
       }
