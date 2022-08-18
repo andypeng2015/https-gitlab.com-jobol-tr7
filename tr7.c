@@ -1416,6 +1416,7 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->oper);
    mark(tsc, tsc->dump);
    mark(tsc, tsc->value);
+   mark(tsc, tsc->values);
    mark(tsc, tsc->params);
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
@@ -2995,8 +2996,7 @@ tr7_t tr7_from_double(tr7_engine_t tsc, double n)
 {
    tr7_double_t x = GET_CELLS(tsc, x, 0);
    *x = n;
-   push_recent_cell(tsc, x);
-   return TR7_FROM_DOUBLE(x);
+   return push_recent_alloc(tsc, TR7_FROM_DOUBLE(x));
 }
 
 int tr7_is_number(tr7_t t)
