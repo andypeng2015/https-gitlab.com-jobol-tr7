@@ -638,7 +638,7 @@ typedef intptr_t tr7_head_t;
 union tr7_cell {
    tr7_head_t head;  /* common case, standard head of a cell */
    tr7_cell_t link;  /* used by memory manager to link free cells */
-   tr7_t      ____; /* not used, here to ensure coherency of union */
+   tr7_t      ____;  /* not used, here to ensure coherency of union */
 };
 /*
 * Macros for manipulating cells, tr7_t value wraps a pointer to a cell

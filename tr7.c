@@ -861,6 +861,15 @@ static unsigned freecells_queue(tr7_engine_t tsc, tr7_cell_t head, unsigned coun
       tsc->freeshead = fc;
    tsc->freestail = fc;
    fc->next = NULL;
+#if STRESS_GC_RESILIENCE
+   {
+      tr7_cell_t it = (tr7_cell_t)(fc + 1);
+      tr7_cell_t end = &head[count];
+      while (it != end)
+#define FREE_MEMORY_MARK ((tr7_head_t)-1)
+         (it++)->head = FREE_MEMORY_MARK;
+   }
+#endif
    return fc->count = count;
 }
 /*
@@ -1285,10 +1294,10 @@ static void gc_prepare(tr7_engine_t tsc)
 */
 static void gc_collect(tr7_engine_t tsc)
 {
-   memseg_t *ms;
-   tr7_cell_t c, hc;
-   unsigned i, j, ji, n, nfc;
-   uint32_t wm, jm, wf;
+   memseg_t *mseg;
+   tr7_cell_t itcells, headfreesucc;
+   unsigned idxseg, idxcell, idxflags, nfreeseg, nsuccfree;
+   uint32_t maskmark, maskcell, maskfinal;
    long prev;
 
    /* garbage collect */
@@ -1298,50 +1307,53 @@ static void gc_collect(tr7_engine_t tsc)
       ranges, if possible, for use with vectors. Here we scan the cells
       (which are also kept sorted by address) to build the free-list.  */
    tsc->freeshead = tsc->freestail = NULL;
-   i = tsc->nmemseg;
-   while (i > 0) {
-      ms = tsc->memsegs[--i];
-      c = hc = ms->cells;
-      for (j = n = nfc = ji = 0 ; j < ms->count ; ji += 2) {
-         wm = ms->flags[ji];
-         ms->flags[ji] = 0;/*reset the mark now*/
-         if (!~wm) {/* fully hmarked */
-            if (nfc)
-               n += freecells_queue(tsc, hc, nfc);
-            nfc = 0;
-            j += 32;
-            c += 32;
+   /* iterate over the segments */
+   idxseg = tsc->nmemseg;
+   while (idxseg > 0) {
+      mseg = tsc->memsegs[--idxseg];
+      itcells = headfreesucc = mseg->cells;
+      nsuccfree = nfreeseg = 0;
+      /* iterates in order over cells of the segment */
+      for (idxcell = idxflags = 0 ; idxcell < mseg->count ; idxflags += 2) {
+         maskmark = mseg->flags[idxflags];
+         mseg->flags[idxflags] = 0;/*reset the mark now*/
+         if (!~maskmark) {/* fully hmarked */
+            if (nsuccfree)
+               nfreeseg += freecells_queue(tsc, headfreesucc, nsuccfree);
+            nsuccfree = 0;
+            idxcell += 32;
+            itcells += 32;
          }
          else {
-            wf = ms->flags[ji + 1];
-            if (!(wm | wf)) {/*nomark, no finalizer*/
-               if (!nfc)
-                  hc = c;
-               nfc += 32;
-               c += 32;
-               j += 32;
+            maskfinal = mseg->flags[idxflags + 1];
+            if (!(maskmark | maskfinal)) {/*nomark, no finalizer*/
+               if (!nsuccfree)
+                  headfreesucc = itcells;
+               nsuccfree += 32;
+               itcells += 32;
+               idxcell += 32;
             }
             else {
-               for (jm = 1 ; jm && j < ms->count ; j++, jm <<= 1, c++) {
-                  if (jm & wm) {/*marked*/
-                     if (nfc)
-                        n += freecells_queue(tsc, hc, nfc);
-                     nfc = 0;
+               for (maskcell = 1 ; maskcell && idxcell < mseg->count ; idxcell++, maskcell <<= 1, itcells++) {
+                  if (maskcell & maskmark) {/*marked cell*/
+                     if (nsuccfree)
+                        nfreeseg += freecells_queue(tsc, headfreesucc, nsuccfree);
+                     nsuccfree = 0;
                   }
-                  else {/*not marked*/
-                     if (!nfc++)
-                        hc = c;
-                     if (wf & jm) {/*finalizer*/
-                        wf ^= jm;
+                  else {/*not marked cell*/
+                     if (!nsuccfree++)
+                        headfreesucc = itcells;
+                     if (maskfinal & maskcell) {/*finalizer*/
+                        maskfinal ^= maskcell;/*reset finalizer*/
                         /* add cases here for finalizing */
-                        switch (TR7_CELL_KIND(c)) {
+                        switch (TR7_CELL_KIND(itcells)) {
                         case TR7_HEAD_KIND_STRING:
                         case TR7_HEAD_KIND_SYMBOL:
                         case TR7_HEAD_KIND_BYTEVECTOR:
-                           finalize_buffer(tsc, c);
+                           finalize_buffer(tsc, itcells);
                            break;
                         case TR7_HEAD_KIND_PORT:
-                           finalize_port(tsc, c);
+                           finalize_port(tsc, itcells);
                            break;
                         default:
                            break;
@@ -1350,13 +1362,13 @@ static void gc_collect(tr7_engine_t tsc)
                   }
                }
                /* update final flags */
-               ms->flags[ji + 1] = wf;
+               mseg->flags[idxflags + 1] = maskfinal;
             }
          }
       }
-      if (nfc)
-         n += freecells_queue(tsc, hc, nfc);
-      tsc->free_cells += n;
+      if (nsuccfree)
+         nfreeseg += freecells_queue(tsc, headfreesucc, nsuccfree);
+      tsc->free_cells += nfreeseg;
    }
    freecells_dequeue(tsc);
 
