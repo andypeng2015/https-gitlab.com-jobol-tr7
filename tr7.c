@@ -525,6 +525,7 @@ struct tr7_engine {
    tr7_t stof_guards;        /* stack of guards */
    tr7_t stof_params;        /* head of parameters a-list */
    tr7_t stof_dynawinds;     /* head of dynamic-wind list */
+   tr7_t code;               /* currently executed code */
    tr7_t envir;              /* stack register for current environment */
    struct {
          tr7_t *head;        /* first item of the stack */
@@ -1510,6 +1511,7 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->typdesc_read_error);
    mark(tsc, tsc->typdesc_file_error);
    mark(tsc, tsc->typdesc_syntax_var);
+   mark(tsc, tsc->code);
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
       mark(tsc, tsc->stdports[i]);
 
@@ -11991,6 +11993,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
    tr7_pair_t loc;
    tr7_record_t rec;
    while(!TR7_IS_NIL(code)) {
+      tsc->code = code;
       item = TR7_CAR(code);
       code = TR7_CDR(code);
 
@@ -12250,6 +12253,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          }
 #endif
          es = execute(tsc, oper);
+         tsc->code = TR7_NIL;
       }
       switch(es) {
       case Cycle_Goto:
@@ -15924,6 +15928,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->stof_guards = TR7_NIL;
    tsc->stof_params = TR7_NIL;
    tsc->stof_dynawinds = TR7_NIL;
+   tsc->code = TR7_NIL;
    tsc->args = TR7_NIL;
    tsc->envir = TR7_NIL;
    tsc->stack.head = NULL;
