@@ -11772,7 +11772,6 @@ static eval_status_t execute_oper(tr7_engine_t tsc, operid_t op, int nargs, tr7_
       fprintf(stderr, "No memory!\n");
       return Cycle_OOM;
    }
-   ok_to_freely_gc(tsc);
 #if USE_TRACING
    if (r == Cycle_Return && tsc->tracing) {
       log_str(tsc, "\nReturns: ");
@@ -12208,6 +12207,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       else {
          tsc->value = item;
       }
+      ok_to_freely_gc(tsc);
    }
    if (TR7_IS_VECTOR(tsc->stof_locals))
       tsc->stof_locals = TR7_ITEM_VECTOR(tsc->stof_locals, 0);
@@ -12255,6 +12255,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          es = execute(tsc, oper);
          tsc->code = TR7_NIL;
       }
+      ok_to_freely_gc(tsc);
       switch(es) {
       case Cycle_Goto:
       case Cycle_Return:
