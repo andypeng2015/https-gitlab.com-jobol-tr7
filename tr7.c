@@ -15856,6 +15856,9 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
    struct cpl_s cpl;
    struct cpl_error_s error;
    cpl_init(&cpl, tsc, &error);
+
+   push_recent_alloc(tsc, expr); /*TODO remove that line when possible */
+
    rc = compile_expression(&cpl, expr);
    /* emit let if needed */
    if (rc >= 0 && cpl.count > 0)
@@ -16153,9 +16156,12 @@ void tr7_set_string(tr7_engine_t tsc, tr7_strid_t strid, const char *value)
 
 void save_from_C_call(tr7_engine_t tsc)
 {
-   tr7_t recents = wrap_recent_allocs(tsc);
-   tr7_t v = tr7_make_vector(tsc, 7);
-   tr7_vector_t vec = TR7_TO_VECTOR(v);
+   tr7_vector_t vec;
+   tr7_t v, recents = wrap_recent_allocs(tsc);
+   tsc->recents[0] = recents;
+   tsc->recent_count = 1;
+   v = tr7_make_vector(tsc, 7);
+   vec = TR7_TO_VECTOR(v);
    vec->items[1] = tsc->envir;
    vec->items[2] = recents;
    vec->items[3] = tsc->stof_locals;
