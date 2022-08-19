@@ -1026,7 +1026,7 @@ mark_cell:
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_CONTINUATION:
-      exmark = 2 + TR7_HEAD_VALUE(cell->head);
+      exmark = 1 + TR7_HEAD_VALUE(cell->head);
       break;
 
    case TR7_HEAD_KIND_PROMISE:
@@ -1065,9 +1065,9 @@ mark_cell_next:
       return;
    if (!exmark)
       return;
-   current = ((tr7_vector_t)cell)->items[0];
    for(idx = 1 ; idx < exmark ; idx++)
       mark(tsc, ((tr7_vector_t)cell)->items[idx]);
+   current = ((tr7_vector_t)cell)->items[0];
    goto next;
 }
 #else
@@ -1498,6 +1498,7 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->args);
    mark(tsc, tsc->envir);
    mark(tsc, tsc->value);
+   mark(tsc, tsc->values);
    mark(tsc, tsc->stof_locals);
    mark(tsc, tsc->stof_guards);
    mark(tsc, tsc->stof_params);
@@ -1593,7 +1594,7 @@ static tr7_t wrap_recent_allocs(tr7_engine_t tsc)
    unsigned i, nrec = tsc->recent_count;
    if (nrec) {
       tr7_vector_t vec = get_cells(tsc, 1 + nrec, 0);
-      if (vec) {
+      if (vec != NULL) {
          vec->head = TR7_MAKE_HEAD(nrec, TR7_HEAD_KIND_VECTOR);
          for(i = 0 ; i < nrec ; i++)
             vec->items[i] = tsc->recents[i];
@@ -3091,8 +3092,7 @@ tr7_t tr7_from_double(tr7_engine_t tsc, double n)
 {
    tr7_double_t x = GET_CELLS(tsc, x, 0);
    *x = n;
-   push_recent_cell(tsc, x);
-   return TR7_FROM_DOUBLE(x);
+   return push_recent_alloc(tsc, TR7_FROM_DOUBLE(x));
 }
 
 int tr7_is_number(tr7_t t)
