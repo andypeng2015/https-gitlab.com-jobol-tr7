@@ -7578,7 +7578,7 @@ enum guard_type {
 
 static void guard_pop(tr7_engine_t tsc)
 {
-   tsc->stof_guards = TR7_ITEM_VECTOR(tsc->stof_guards, 0);
+   tsc->stof_guards = TR7_ITEM_VECTOR(tsc->stof_guards, Guard_Previous);
 }
 
 static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
@@ -7592,7 +7592,7 @@ static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
    TR7_ITEM_VECTOR(item, Guard_Locals) = tsc->stof_locals; /* locals */
    TR7_ITEM_VECTOR(item, Guard_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
    TR7_ITEM_VECTOR(item, Guard_Params) = tsc->stof_params; /* params */
-   TR7_ITEM_VECTOR(item, Guard_DynWind) = TR7_NIL; /* dyn-wind */
+   TR7_ITEM_VECTOR(item, Guard_DynWind) = tsc->stof_dynawinds; /* dyn-wind */
    tsc->stof_guards = item;
    return 0;
 }
@@ -7614,11 +7614,14 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
    enum guard_type type;
 
    for(;;) {
+      /* get current guard */
       guard = tsc->stof_guards;
       if (TR7_IS_NIL(guard)) {
          tsc->value = errobj;
          return Cycle_Exit;
       }
+      /* ensure current guard not discarded before used */
+      push_recent_alloc(tsc, guard);
       /* inspect the found guard */
       tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Previous);
       handler = TR7_ITEM_VECTOR(guard, Guard_Handler);
@@ -7628,9 +7631,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
          tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Stack));
          tsc->stof_params = TR7_ITEM_VECTOR(guard, Guard_Params);
       }
-/*
-      TR7_ITEM_VECTOR(guard, Guard_DynWind);
-*/
+      tsc->stof_dynawinds = TR7_ITEM_VECTOR(guard, Guard_DynWind);
       switch (type) {
       case Guard_Type_Guard:
          set_value(tsc, errobj);
