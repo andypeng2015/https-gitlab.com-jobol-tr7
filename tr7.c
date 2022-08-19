@@ -12017,10 +12017,6 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          PUSH(tsc, tsc->value);
       }
 
-      else if (TR7EQ(item, BOP(ARG))) {
-         PUSH(tsc, tsc->value);
-      }
-
       else if (TR7EQ(item, BOP(CALL))) {
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
