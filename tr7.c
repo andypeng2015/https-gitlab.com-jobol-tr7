@@ -11843,8 +11843,11 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
    vec = TR7_TO_VECTOR(locals);
 
    /* set locals with arguments */
+   TR7_VECTOR_ITEM(vec, 0) = closure->stlocs;
    if (nparam > 0)
       memcpy(&TR7_VECTOR_ITEM(vec, 1), tsc->stack.cur, nparam * sizeof(tr7_t));
+   while (nparam < nlocals)
+      TR7_VECTOR_ITEM(vec, nlocals--) = TR7_VOID;
    if (dotted) {
       x = TR7_NIL;
       if (nargs > nparam)
@@ -11855,7 +11858,6 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
    save_code_next(tsc, next);
 
    /* link locals with parents */
-   TR7_VECTOR_ITEM(vec, 0) = closure->stlocs;
    tsc->stof_locals = locals;
    tsc->envir = closure->env;
 
