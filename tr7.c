@@ -604,7 +604,8 @@ struct tr7_engine {
 /*
 * definition of a operator function
 */
-typedef eval_status_t (*tr7_opfunc_t)(tr7_engine_t);
+typedef eval_status_t (*tr7_opfunc_t)(tr7_engine_t,int);
+typedef eval_status_t (*tr7_old_opfunc_t)(tr7_engine_t);
 /*
 * definition of operation description
 */
@@ -613,12 +614,16 @@ typedef struct {
    unsigned named:1;
    unsigned syntax:1;
    unsigned min_arity:5;
-   unsigned max_arity:13;
-#define INF_ARG 0x1fff
+   unsigned max_arity:12;
+   unsigned old_args: 1;
+#define INF_ARG 0xfff
    unsigned hassymbol:1;
    unsigned symbolid:9;
    char *arg_tests_encoding;
-   tr7_opfunc_t func;
+   union {
+      tr7_opfunc_t     func;
+      tr7_old_opfunc_t oldfunc;
+   };
 } opdesc_t;
 /*
 * definition a predefined libraries
@@ -665,17 +670,22 @@ static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 
 
 
-#define _SYNTAX_(FUNC,NAME,CODE)              static int FUNC(cpl_t, tr7_t);
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  static eval_status_t FUNC(tr7_engine_t);
-#define ___OPER_(FUNC,CODE)                   static eval_status_t FUNC(tr7_engine_t);
+#define _SYNTAX_(FUNC,NAME,CODE)                 static int FUNC(cpl_t, tr7_t);
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)     static eval_status_t FUNC(tr7_engine_t, int nargs);
+#define _OLD_PROC___(FUNC,NAME,MIN,MAX,TYP,CODE) static eval_status_t FUNC(tr7_engine_t);
+#define ___OPER_(FUNC,CODE)                      static eval_status_t FUNC(tr7_engine_t, int nargs);
+#define _OLD___OPER_(FUNC,CODE)                  static eval_status_t FUNC(tr7_engine_t);
 #include __FILE__
 
 static const opdesc_t operations[] = {
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,0,MIN,MAX,1,SYMBOLID(CODE),TYP,FUNC},
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {1,1,0,MIN,MAX,0,1,SYMBOLID(CODE),TYP,{.func=FUNC}},
+#define _OLD_PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,0,MIN,MAX,1,1,SYMBOLID(CODE),TYP,{.oldfunc=FUNC}},
 #if SHOW_OPCODES
-#define ___OPER_(FUNC,CODE)                   {0,0,0,0,0,1,SYMBOLID(CODE),NULL,FUNC},
+#define ___OPER_(FUNC,CODE)                       {0,0,0,0,0,0,1,SYMBOLID(CODE),NULL,{.func=FUNC}},
+#define _OLD___OPER_(FUNC,CODE)                   {0,0,0,0,0,1,1,SYMBOLID(CODE),NULL,{.oldfunc=FUNC}},
 #else
-#define ___OPER_(FUNC,CODE)                   {0,0,0,0,0,0,0,NULL,FUNC},
+#define ___OPER_(FUNC,CODE)                       {0,0,0,0,0,0,0,0,NULL,{.func=FUNC}},
+#define _OLD___OPER_(FUNC,CODE)                   {0,0,0,0,0,1,0,0,NULL,{.oldfunc=FUNC}},
 #endif
 #include __FILE__
 };
@@ -11763,11 +11773,14 @@ static eval_status_t execute_oper(tr7_engine_t tsc, operid_t op, int nargs, tr7_
    if (pcd->check
    && !check_args(tsc, nargs, pcd->min_arity, pcd->max_arity, pcd->arg_tests_encoding))
       r = do_raise(tsc, tsc->value, 0);
-   else {
+   else if (pcd->old_args) {
       tsc->args = tr7_cons_n(tsc, nargs, tsc->stack.cur, TR7_NIL);
       POP(tsc, nargs);
       save_code_next(tsc, next);
-      r = pcd->func(tsc);
+      r = pcd->oldfunc(tsc);
+   }
+   else {
+      r = pcd->func(tsc, nargs);
    }
    if (tsc->no_memory) {
       fprintf(stderr, "No memory!\n");
@@ -16261,6 +16274,12 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 #ifndef ___OPER_
 # define ___OPER_(FUNC,CODE)
 #endif
+#ifndef _OLD_PROC___
+# define _OLD_PROC___(FUNC,NAME,MIN,MAX,TYP,CODE) _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
+#endif
+#ifndef _OLD___OPER_
+# define _OLD___OPER_(FUNC,CODE) ___OPER_(FUNC,CODE)
+#endif
 /*
 **************************************************************************
 *
@@ -16930,6 +16949,8 @@ _END_LIBRARY_(tr7_repl)
 /*
 **************************************************************************
 */
+#undef _OLD___OPER_
+#undef _OLD_PROC___
 #undef ___OPER_
 #undef _PROC___
 #undef _SYNTAX_
