@@ -7107,6 +7107,67 @@ static eval_status_t s_return_values(tr7_engine_t tsc, tr7_t a)
    return s_return(tsc);
 }
 
+
+
+static eval_status_t do_pop_return(tr7_engine_t tsc, int nargs)
+{
+   POP(tsc, nargs);
+   return Cycle_Return;
+}
+
+static eval_status_t do_pop_return_single(tr7_engine_t tsc, int nargs, tr7_t a)
+{
+   set_value(tsc, a);
+   return do_pop_return(tsc, nargs);
+}
+
+static eval_status_t do_pop_return_values(tr7_engine_t tsc, int nargs, tr7_t a)
+{
+   set_values(tsc, a);
+   return do_pop_return(tsc, nargs);
+}
+
+static eval_status_t do_pop_return_integer(tr7_engine_t tsc, int nargs, tr7_int_t i)
+{
+   return do_pop_return_single(tsc, nargs, tr7_from_int(tsc, i));
+}
+
+static eval_status_t do_pop_return_double(tr7_engine_t tsc, int nargs, double d)
+{
+   return do_pop_return_single(tsc, nargs, tr7_from_double(tsc, d));
+}
+
+static eval_status_t do_pop_return_void(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_return_single(tsc, nargs, TR7_VOID);
+}
+
+static eval_status_t do_pop_return_nil(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_return_single(tsc, nargs, TR7_NIL);
+}
+
+static eval_status_t do_pop_return_false(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_return_single(tsc, nargs, TR7_FALSE);
+}
+
+static eval_status_t do_pop_return_true(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_return_single(tsc, nargs, TR7_TRUE);
+}
+
+static eval_status_t do_pop_return_EOF(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_return_single(tsc, nargs, TR7_EOF);
+}
+
+static eval_status_t do_pop_return_boolean(tr7_engine_t tsc, int nargs, int value)
+{
+   return do_pop_return_single(tsc, nargs, value ? TR7_TRUE : TR7_FALSE);
+}
+
+
 static void s_push1(tr7_engine_t tsc, tr7_t x1)
 {
    PUSH(tsc, x1);
