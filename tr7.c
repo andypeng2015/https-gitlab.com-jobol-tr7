@@ -6903,6 +6903,9 @@ static const char *feature_list[] = {
 #if USE_SRFI_136
    "tr7-srfi-136",
 #endif
+#if USE_TRACING
+   "tr7-trace",
+#endif
 #if USE_RATIOS
    "ratios",
 #endif
@@ -11595,36 +11598,13 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
    return s_oper_nil(tsc, OPERID(REPL_READ)); /* EXIT? */
 }
 
+#if USE_TRACING
 /* operation 'tr7-tracing' */
 static eval_status_t proc_tracing(tr7_engine_t tsc)
 {
-#if USE_TRACING
    tr7_t x = tr7_from_int(tsc, tsc->tracing);
    tsc->tracing = 0 != tr7_to_int(TR7_CAR(tsc->args));
    return s_return_single(tsc, x);
-#else
-   return Error_unavailable_feature(tsc, "USE_TRACING");
-#endif
-}
-
-/* operation 'tr7-gc' */
-static eval_status_t proc_gc(tr7_engine_t tsc)
-{
-   int was = tsc->gc_verbose;
-   if (TR7_IS_PAIR(tsc->args))
-      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
-   collect_garbage(tsc);
-   tsc->gc_verbose = was;
-   return s_return_void(tsc);
-}
-
-/* operation 'tr7-gc-verbose' */
-static eval_status_t proc_gc_verbose(tr7_engine_t tsc)
-{
-   int was = tsc->gc_verbose;
-   if (TR7_IS_PAIR(tsc->args))
-      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
-   return s_return_boolean(tsc, was);
 }
 
 /* implement show */
@@ -11663,6 +11643,28 @@ static eval_status_t proc_show_result(tr7_engine_t tsc)
 {
    return do_show(tsc, LOADF_SHOW_RESULT);
 }
+#endif
+
+/* operation 'tr7-gc' */
+static eval_status_t proc_gc(tr7_engine_t tsc)
+{
+   int was = tsc->gc_verbose;
+   if (TR7_IS_PAIR(tsc->args))
+      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
+   collect_garbage(tsc);
+   tsc->gc_verbose = was;
+   return s_return_void(tsc);
+}
+
+/* operation 'tr7-gc-verbose' */
+static eval_status_t proc_gc_verbose(tr7_engine_t tsc)
+{
+   int was = tsc->gc_verbose;
+   if (TR7_IS_PAIR(tsc->args))
+      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
+   return s_return_boolean(tsc, was);
+}
+
 
 /* apply tr7-environment->list */
 struct env2list_s {
@@ -16926,6 +16928,7 @@ _BEGIN_LIBRARY_(tr7_gc, "tr7/gc")
    _OLD_PROC___(proc_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
 _END_LIBRARY_(tr7_gc)
 
+#if USE_TRACING
 _BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
    _OLD_PROC___(proc_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
    _OLD_PROC___(proc_show_prompt, "tr7-show-prompt", 0, 1, NULL, SHOW_PROMPT)
@@ -16933,6 +16936,7 @@ _BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
    _OLD_PROC___(proc_show_compile, "tr7-show-compile", 0, 1, NULL, SHOW_COMPILE)
    _OLD_PROC___(proc_show_result, "tr7-show-result", 0, 1, NULL, SHOW_RESULT)
 _END_LIBRARY_(tr7_trace)
+#endif
 
 _BEGIN_LIBRARY_(tr7_repl, "tr7/repl")
    _OLD___OPER_(_oper_repl_read, REPL_READ)
