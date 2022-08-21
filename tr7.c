@@ -11661,48 +11661,48 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
 
 #if USE_TRACING
 /* operation 'tr7-tracing' */
-static eval_status_t proc_tracing(tr7_engine_t tsc)
+static eval_status_t proc_tracing(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tr7_from_int(tsc, tsc->tracing);
-   tsc->tracing = 0 != tr7_to_int(TR7_CAR(tsc->args));
-   return s_return_single(tsc, x);
+   tr7_t x = TR7_FROM_INT(tsc->tracing);
+   tsc->tracing = 0 != TR7_TO_INT(tsc->stack.cur[0]);
+   return do_pop_return_single(tsc, nargs, x);
 }
 
 /* implement show */
-static eval_status_t do_show(tr7_engine_t tsc, tr7_uint_t flag)
+static eval_status_t do_show(tr7_engine_t tsc, int nargs, tr7_uint_t flag)
 {
    int was = tsc->loadflags & flag;
-   if (TR7_IS_PAIR(tsc->args)) {
-      if (TR7_IS_FALSE(TR7_CAR(tsc->args)))
+   if (nargs) {
+      if (TR7_IS_FALSE(tsc->stack.cur[0]))
          tsc->loadflags &= ~flag;
       else
          tsc->loadflags |= flag;
    }
-   return s_return_boolean(tsc, was);
+   return do_pop_return_boolean(tsc, nargs, was);
 }
 
 /* operation 'tr7-show-prompt */
-static eval_status_t proc_show_prompt(tr7_engine_t tsc)
+static eval_status_t proc_show_prompt(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, LOADF_SHOW_PROMPT);
+   return do_show(tsc, nargs, LOADF_SHOW_PROMPT);
 }
 
 /* operation 'tr7-show-eval */
-static eval_status_t proc_show_eval(tr7_engine_t tsc)
+static eval_status_t proc_show_eval(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, LOADF_SHOW_EVAL);
+   return do_show(tsc, nargs, LOADF_SHOW_EVAL);
 }
 
 /* operation 'tr7-show-compile */
-static eval_status_t proc_show_compile(tr7_engine_t tsc)
+static eval_status_t proc_show_compile(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, LOADF_SHOW_COMPILE);
+   return do_show(tsc, nargs, LOADF_SHOW_COMPILE);
 }
 
 /* operation 'tr7-show-result */
-static eval_status_t proc_show_result(tr7_engine_t tsc)
+static eval_status_t proc_show_result(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, LOADF_SHOW_RESULT);
+   return do_show(tsc, nargs, LOADF_SHOW_RESULT);
 }
 #endif
 
@@ -16991,11 +16991,11 @@ _END_LIBRARY_(tr7_gc)
 
 #if USE_TRACING
 _BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
-   _OLD_PROC___(proc_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
-   _OLD_PROC___(proc_show_prompt, "tr7-show-prompt", 0, 1, NULL, SHOW_PROMPT)
-   _OLD_PROC___(proc_show_eval, "tr7-show-eval", 0, 1, NULL, SHOW_EVAL)
-   _OLD_PROC___(proc_show_compile, "tr7-show-compile", 0, 1, NULL, SHOW_COMPILE)
-   _OLD_PROC___(proc_show_result, "tr7-show-result", 0, 1, NULL, SHOW_RESULT)
+   _PROC___(proc_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
+   _PROC___(proc_show_prompt, "tr7-show-prompt", 0, 1, NULL, SHOW_PROMPT)
+   _PROC___(proc_show_eval, "tr7-show-eval", 0, 1, NULL, SHOW_EVAL)
+   _PROC___(proc_show_compile, "tr7-show-compile", 0, 1, NULL, SHOW_COMPILE)
+   _PROC___(proc_show_result, "tr7-show-result", 0, 1, NULL, SHOW_RESULT)
 _END_LIBRARY_(tr7_trace)
 #endif
 
