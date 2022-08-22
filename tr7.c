@@ -7109,10 +7109,15 @@ static eval_status_t s_return_values(tr7_engine_t tsc, tr7_t a)
 
 
 
-static eval_status_t do_pop_return(tr7_engine_t tsc, int nargs)
+static eval_status_t do_pop_status(tr7_engine_t tsc, int nargs, eval_status_t status)
 {
    POP(tsc, nargs);
-   return Cycle_Return;
+   return status;
+}
+
+static eval_status_t do_pop_return(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_status(tsc, nargs, Cycle_Return);
 }
 
 static eval_status_t do_pop_return_single(tr7_engine_t tsc, int nargs, tr7_t a)
