@@ -3322,6 +3322,19 @@ tr7_t tr7_num_get(tr7_engine_t tsc, tr7_num_t *n)
    return tr7_from_double(tsc, n->value._double);
 }
 
+/* n = abs(n) */
+void tr7_num_abs(tr7_num_t *n)
+{
+   if (n->is_int) {
+      if (n->value._int < 0)
+         n->value._int = -n->value._int;
+   }
+   else {
+      if (n->value._double < 0)
+         n->value._double = -n->value._double;
+   }
+}
+
 /* n = min(n, i) */
 void tr7_num_min_int(tr7_num_t *n, tr7_int_t i)
 {
@@ -7145,6 +7158,11 @@ static eval_status_t do_pop_continue_values(tr7_engine_t tsc, int nargs, tr7_t a
    return do_pop_status_values(tsc, nargs, a, Cycle_Continue);
 }
 
+static eval_status_t do_pop_continue_2_values(tr7_engine_t tsc, int nargs, tr7_t a, tr7_t b)
+{
+   return do_pop_continue_values(tsc, nargs, TR7_LIST2(tsc, a, b));
+}
+
 static eval_status_t do_pop_continue_integer(tr7_engine_t tsc, int nargs, tr7_int_t i)
 {
    return do_pop_continue_single(tsc, nargs, tr7_from_int(tsc, i));
@@ -8046,380 +8064,377 @@ static eval_status_t proc_make_record(tr7_engine_t tsc)
 /* implement 'eq?' */
 static eval_status_t proc_eq(tr7_engine_t tsc, int nargs)
 {
-   int cmp = TR7EQ(tsc->stack.cur[0], tsc->stack.cur[1]);
-   return do_pop_continue_boolean(tsc, nargs, cmp);
+   int res = TR7EQ(tsc->stack.cur[0], tsc->stack.cur[1]);
+   return do_pop_continue_boolean(tsc, 2, res);
 }
 
 /* implement 'eqv?' */
 static eval_status_t proc_eqv(tr7_engine_t tsc, int nargs)
 {
-   int cmp = tr7_eqv(tsc->stack.cur[0], tsc->stack.cur[1]);
-   return do_pop_continue_boolean(tsc, nargs, cmp);
+   int res = tr7_eqv(tsc->stack.cur[0], tsc->stack.cur[1]);
+   return do_pop_continue_boolean(tsc, 2, res);
 }
 
 /* implement 'equal?' */
 static eval_status_t proc_equal(tr7_engine_t tsc, int nargs)
 {
-   int cmp = tr7_equal(tsc->stack.cur[0], tsc->stack.cur[1]);
-   return do_pop_continue_boolean(tsc, nargs, cmp);
+   int res = tr7_equal(tsc->stack.cur[0], tsc->stack.cur[1]);
+   return do_pop_continue_boolean(tsc, 2, res);
 }
 
 /* ========== number ========== */
 
 /* implement 'number?' */
-static eval_status_t proc_is_number(tr7_engine_t tsc)
+static eval_status_t proc_is_number(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_number(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_number(tsc->stack.cur[0]));
 }
 
 /* implement 'integer?' */
-static eval_status_t proc_is_integer(tr7_engine_t tsc)
+static eval_status_t proc_is_integer(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_integer(tsc->stack.cur[0]));
 }
 
 /* implement 'real?' */
-static eval_status_t proc_is_real(tr7_engine_t tsc)
+static eval_status_t proc_is_real(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_number(TR7_CAR(tsc->args)));      /* All numbers are real */
+   return do_pop_continue_boolean(tsc, 1, tr7_is_number(tsc->stack.cur[0]));      /* All numbers are real */
 }
 
 /* implement 'complex?' */
-static eval_status_t proc_is_complex(tr7_engine_t tsc)
+static eval_status_t proc_is_complex(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_number(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_number(tsc->stack.cur[0]));
 }
 
 /* implement 'rational?' */
-static eval_status_t proc_is_rational(tr7_engine_t tsc)
+static eval_status_t proc_is_rational(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_integer(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_integer(tsc->stack.cur[0]));
 }
 
 /* implement 'exact?' */
-static eval_status_t proc_is_exact(tr7_engine_t tsc)
+static eval_status_t proc_is_exact(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_exact(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_exact(tsc->stack.cur[0]));
 }
 
 /* implement 'inexact?' */
-static eval_status_t proc_is_inexact(tr7_engine_t tsc)
+static eval_status_t proc_is_inexact(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, !tr7_is_exact(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, !tr7_is_exact(tsc->stack.cur[0]));
 }
 
 /* implement 'exact-integer?' */
-static eval_status_t proc_is_exact_int(tr7_engine_t tsc)
+static eval_status_t proc_is_exact_int(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_exact_integer(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_exact_integer(tsc->stack.cur[0]));
 }
 
 /* implement 'zero?' */
-static eval_status_t proc_is_zero(tr7_engine_t tsc)
+static eval_status_t proc_is_zero(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   if (TR7_IS_INT(x))
-      return s_return_boolean(tsc, TR7_TO_INT(x) == 0);
-   return s_return_boolean(tsc, *TR7_TO_DOUBLE(x) == 0);
+   tr7_t x = tsc->stack.cur[0];
+   int res = TR7_IS_INT(x) ? TR7_TO_INT(x) == 0 : *TR7_TO_DOUBLE(x) == 0;
+   return do_pop_continue_boolean(tsc, 1, res);
 }
 
 /* implement 'positive?' */
-static eval_status_t proc_is_positive(tr7_engine_t tsc)
+static eval_status_t proc_is_positive(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   if (TR7_IS_INT(x))
-      return s_return_boolean(tsc, TR7_TO_INT(x) > 0);
-   return s_return_boolean(tsc, *TR7_TO_DOUBLE(x) > 0);
+   tr7_t x = tsc->stack.cur[0];
+   int res = TR7_IS_INT(x) ? TR7_TO_INT(x) > 0 : *TR7_TO_DOUBLE(x) > 0;
+   return do_pop_continue_boolean(tsc, 1, res);
 }
 
 /* implement 'negative?' */
-static eval_status_t proc_is_negative(tr7_engine_t tsc)
+static eval_status_t proc_is_negative(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   if (TR7_IS_INT(x))
-      return s_return_boolean(tsc, TR7_TO_INT(x) < 0);
-   return s_return_boolean(tsc, *TR7_TO_DOUBLE(x) < 0);
+   tr7_t x = tsc->stack.cur[0];
+   int res = TR7_IS_INT(x) ? TR7_TO_INT(x) < 0 : *TR7_TO_DOUBLE(x) < 0;
+   return do_pop_continue_boolean(tsc, 1, res);
 }
 
 /* implement 'odd?' */
-static eval_status_t proc_is_odd(tr7_engine_t tsc)
+static eval_status_t proc_is_odd(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_boolean(tsc, 0 != (TR7_TO_INT(x) & 1));
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_boolean(tsc, 1, 0 != (TR7_TO_INT(x) & 1));
 }
 
 /* implement 'even?' */
-static eval_status_t proc_is_even(tr7_engine_t tsc)
+static eval_status_t proc_is_even(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_boolean(tsc, 0 == (TR7_TO_INT(x) & 1));
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_boolean(tsc, 1, 0 == (TR7_TO_INT(x) & 1));
 }
 
 /* operate number comparison */
-static eval_status_t do_number_compare(tr7_engine_t tsc, int comp)
+static eval_status_t do_number_compare(tr7_engine_t tsc, int nargs, int comp)
 {
-   tr7_t a, b, x = tsc->args;
-   b = TR7_CAR(x);
-   x = TR7_CDR(x);
-   while (TR7_IS_PAIR(x)) {
+   int idx = 0;
+   tr7_t res = TR7_TRUE, a, b = tsc->stack.cur[idx];
+   while (++idx < nargs) {
       a = b;
-      b = TR7_CAR(x);
-      x = TR7_CDR(x);
-      if (0 == (comp & tr7_cmp_num(a, b)))
-         return s_return_false(tsc);
+      b = tsc->stack.cur[idx];
+      if (0 == (comp & tr7_cmp_num(a, b))) {
+         res = TR7_FALSE;
+         break;
+      }
    }
-   return s_return_true(tsc);
+   return do_pop_continue_single(tsc, nargs, res);
 }
 
 /* implement '=' */
-static eval_status_t proc_number_eq(tr7_engine_t tsc)
+static eval_status_t proc_number_eq(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, TR7_CMP_EQUAL);
+   return do_number_compare(tsc, nargs, TR7_CMP_EQUAL);
 }
 
 /* implement '<' */
-static eval_status_t proc_number_lt(tr7_engine_t tsc)
+static eval_status_t proc_number_lt(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, TR7_CMP_LESSER);
+   return do_number_compare(tsc, nargs, TR7_CMP_LESSER);
 }
 
 /* implement '>' */
-static eval_status_t proc_number_gt(tr7_engine_t tsc)
+static eval_status_t proc_number_gt(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, TR7_CMP_GREATER);
+   return do_number_compare(tsc, nargs, TR7_CMP_GREATER);
 }
 
 /* implement '<=' */
-static eval_status_t proc_number_le(tr7_engine_t tsc)
+static eval_status_t proc_number_le(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
+   return do_number_compare(tsc, nargs, TR7_CMP_LESSER | TR7_CMP_EQUAL);
 }
 
 /* implement '>=' */
-static eval_status_t proc_number_ge(tr7_engine_t tsc)
+static eval_status_t proc_number_ge(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
+   return do_number_compare(tsc, nargs, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
 
-static eval_status_t do_max_min(tr7_engine_t tsc, void (*func)(tr7_num_t*, tr7_t))
+static eval_status_t do_max_min(tr7_engine_t tsc, int nargs, void (*func)(tr7_num_t*, tr7_t))
 {
    tr7_num_t n;
-   tr7_t x = tsc->args;
-   tr7_num_set(&n, TR7_CAR(x));
-   for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x))
-      func(&n, TR7_CAR(x));
-   return s_return_single(tsc, tr7_num_get(tsc, &n));
+   int idx = 0;
+   tr7_num_set(&n, tsc->stack.cur[idx]);
+   while (++idx < nargs)
+      func(&n,  tsc->stack.cur[idx]);
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
 }
 
 /* implement 'max' */
-static eval_status_t proc_max(tr7_engine_t tsc)
+static eval_status_t proc_max(tr7_engine_t tsc, int nargs)
 {
-   return do_max_min(tsc, tr7_num_max);
+   return do_max_min(tsc, nargs, tr7_num_max);
 }
 
 /* implement 'min' */
-static eval_status_t proc_min(tr7_engine_t tsc)
+static eval_status_t proc_min(tr7_engine_t tsc, int nargs)
 {
-   return do_max_min(tsc, tr7_num_min);
+   return do_max_min(tsc, nargs, tr7_num_min);
 }
 
 /* implement '+' */
-static eval_status_t proc_add(tr7_engine_t tsc)
+static eval_status_t proc_add(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n;
-   tr7_t x = tsc->args;
-   if (TR7_IS_NIL(x))
-      return s_return_single(tsc, TR7_FROM_INT(0));
-   tr7_num_set(&n, TR7_CAR(x));
-   for (x = TR7_CDR(x); !TR7_IS_NIL(x); x = TR7_CDR(x))
-      tr7_num_add(&n, TR7_CAR(x));
-   return s_return_single(tsc, tr7_num_get(tsc, &n));
+   int idx = 0;
+   if (nargs == 0)
+      return do_pop_continue_single(tsc, 0, TR7_FROM_INT(0));
+   tr7_num_set(&n, tsc->stack.cur[idx]);
+   while (++idx < nargs)
+      tr7_num_add(&n,  tsc->stack.cur[idx]);
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
 }
 
 /* implement '-' */
-static eval_status_t proc_sub(tr7_engine_t tsc)
+static eval_status_t proc_sub(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n;
-   tr7_t x = tsc->args;
-   if (TR7_IS_NIL(TR7_CDR(x)))
+   int idx = 0;
+   if (nargs == 1)
       tr7_num_set_int(&n, 0);
-   else {
-      tr7_num_set(&n, TR7_CAR(x));
-      x = TR7_CDR(x);
-   }
-   for (; !TR7_IS_NIL(x) ; x = TR7_CDR(x))
-      tr7_num_sub(&n, TR7_CAR(x));
-   return s_return_single(tsc, tr7_num_get(tsc, &n));
+   else
+      tr7_num_set(&n, tsc->stack.cur[idx++]);
+   while (idx < nargs)
+      tr7_num_sub(&n,  tsc->stack.cur[idx++]);
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
 }
 
 /* implement '*' */
-static eval_status_t proc_mul(tr7_engine_t tsc)
+static eval_status_t proc_mul(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n;
-   tr7_t x = tsc->args;
-   if (TR7_IS_NIL(x))
-      return s_return_single(tsc, TR7_FROM_INT(1));
-   tr7_num_set(&n, TR7_CAR(x));
-   for (x = TR7_CDR(x); !TR7_IS_NIL(x); x = TR7_CDR(x))
-      tr7_num_mul(&n, TR7_CAR(x));
-   return s_return_single(tsc, tr7_num_get(tsc, &n));
+   int idx = 0;
+   if (nargs == 0)
+      return do_pop_continue_single(tsc, 0, TR7_FROM_INT(1));
+   tr7_num_set(&n, tsc->stack.cur[idx]);
+   while (++idx < nargs)
+      tr7_num_mul(&n,  tsc->stack.cur[idx]);
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
 }
 
 /* implement '/' */
-static eval_status_t proc_div(tr7_engine_t tsc)
+static eval_status_t proc_div(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n;
-   tr7_t x = tsc->args;
-   if (TR7_IS_NIL(TR7_CDR(x)))
+   int idx = 0;
+   if (nargs == 1)
       tr7_num_set_int(&n, 1);
-   else {
-      tr7_num_set(&n, TR7_CAR(x));
-      x = TR7_CDR(x);
-   }
-   for (; !TR7_IS_NIL(x); x = TR7_CDR(x)) {
-      if (!tr7_num_div(&n, TR7_CAR(x)))
-         return error_division_by_zero(tsc);
-   }
-   return s_return_single(tsc, tr7_num_get(tsc, &n));
+   else
+      tr7_num_set(&n, tsc->stack.cur[idx++]);
+   while (idx < nargs)
+      if (!tr7_num_div(&n,  tsc->stack.cur[idx++]))
+         return error_division_by_zero(tsc); /* TODO how to handle errors in new style !? */
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
 }
 
 /* implement 'abs' */
-static eval_status_t proc_abs(tr7_engine_t tsc)
+static eval_status_t proc_abs(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   if (TR7_IS_INT(x)) {
-      if (TR7_TO_INT(x) < 0)
-         x = TR7_FROM_INT(-TR7_TO_INT(x));
-   }
-   else {
-      if (*TR7_TO_DOUBLE(x) < 0)
-         x = tr7_from_double(tsc, -*TR7_TO_DOUBLE(x));
-   }
-   return s_return_single(tsc, x);
+   tr7_num_t n;
+   tr7_num_set(&n, tsc->stack.cur[0]);
+   tr7_num_abs(&n);
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
 }
 
 /* implement 'floor/' */
-static eval_status_t proc_floor_div(tr7_engine_t tsc)
+static eval_status_t proc_floor_div(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n, nn;
-   tr7_t x = tsc->args;
-   tr7_num_set(&n, TR7_CAR(x));
-   if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
-      return error_division_by_zero(tsc);
-   x = TR7_LIST2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
-   return s_return_values(tsc, x);
+   tr7_num_set(&n, tsc->stack.cur[0]);
+   if (!tr7_num_div_floor(&n, &nn, tsc->stack.cur[1]))
+      return error_division_by_zero(tsc); /* TODO how to handle errors in new style !? */
+   return do_pop_continue_2_values(tsc, nargs, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
 }
 
 /* implement 'floor-quotient' */
-static eval_status_t proc_floor_quotient(tr7_engine_t tsc)
+static eval_status_t proc_floor_quotient(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n, nn;
-   tr7_t x = tsc->args;
-   tr7_num_set(&n, TR7_CAR(x));
-   if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
+   tr7_num_set(&n, tsc->stack.cur[0]);
+   if (!tr7_num_div_floor(&n, &nn, tsc->stack.cur[1]))
       return error_division_by_zero(tsc);
-   return s_return_single(tsc, tr7_num_get(tsc, &n));
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
 }
 
 /* implement 'floor-remainder' / 'modulo' */
-static eval_status_t proc_floor_rem(tr7_engine_t tsc)
+static eval_status_t proc_floor_rem(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n, nn;
-   tr7_t x = tsc->args;
-   tr7_num_set(&n, TR7_CAR(x));
-   if (!tr7_num_div_floor(&n, &nn, TR7_CADR(x)))
+   tr7_num_set(&n, tsc->stack.cur[0]);
+   if (!tr7_num_div_floor(&n, &nn, tsc->stack.cur[1]))
       return error_division_by_zero(tsc);
-   return s_return_single(tsc, tr7_num_get(tsc, &nn));
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &nn));
 }
 
 /* implement 'truncate/' */
-static eval_status_t proc_truncate_div(tr7_engine_t tsc)
+static eval_status_t proc_truncate_div(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n, nn;
-   tr7_t x = tsc->args;
-   tr7_num_set(&n, TR7_CAR(x));
-   if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
-      return error_division_by_zero(tsc);
-   x = TR7_LIST2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
-   return s_return_values(tsc, x);
+   tr7_num_set(&n, tsc->stack.cur[0]);
+   if (!tr7_num_div_trunc(&n, &nn, tsc->stack.cur[1]))
+      return error_division_by_zero(tsc); /* TODO how to handle errors in new style !? */
+   return do_pop_continue_2_values(tsc, nargs, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
 }
 
 /* implement 'truncate-quotient' / 'quotient' */
-static eval_status_t proc_truncate_quotient(tr7_engine_t tsc)
+static eval_status_t proc_truncate_quotient(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n, nn;
-   tr7_t x = tsc->args;
-   tr7_num_set(&n, TR7_CAR(x));
-   if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
-      return error_division_by_zero(tsc);
-   return s_return_single(tsc, tr7_num_get(tsc, &n));
+   tr7_num_set(&n, tsc->stack.cur[0]);
+   if (!tr7_num_div_trunc(&n, &nn, tsc->stack.cur[1]))
+      return error_division_by_zero(tsc); /* TODO how to handle errors in new style !? */
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
 }
 
 /* implement 'truncate-remainder' / 'remainder' */
-static eval_status_t proc_truncate_rem(tr7_engine_t tsc)
+static eval_status_t proc_truncate_rem(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n, nn;
-   tr7_t x = tsc->args;
-   tr7_num_set(&n, TR7_CAR(x));
-   if (!tr7_num_div_trunc(&n, &nn, TR7_CADR(x)))
-      return error_division_by_zero(tsc);
-   return s_return_single(tsc, tr7_num_get(tsc, &nn));
+   tr7_num_set(&n, tsc->stack.cur[0]);
+   if (!tr7_num_div_trunc(&n, &nn, tsc->stack.cur[1]))
+      return error_division_by_zero(tsc); /* TODO how to handle errors in new style !? */
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &nn));
 }
 
 /* implement 'gcd' */
-static eval_status_t proc_gcd(tr7_engine_t tsc)
+static eval_status_t proc_gcd(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n;
-   tr7_t x = tsc->args;
-   if (TR7_IS_NIL(x))
-      return s_return_single(tsc, TR7_FROM_INT(0));
-   tr7_num_set(&n, TR7_CAR(x));
-   for (; !TR7_IS_NIL(x); x = TR7_CDR(x))
-      tr7_num_gcd(&n, TR7_CAR(x));
-   return s_return_single(tsc, tr7_num_get(tsc, &n));
+   int idx = 0;
+   if (nargs == 0)
+      return do_pop_continue_single(tsc, 0, TR7_FROM_INT(0));
+   tr7_num_set(&n, tsc->stack.cur[idx]);
+   while (++idx < nargs)
+      tr7_num_gcd(&n,  tsc->stack.cur[idx]);
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
 }
 
 /* implement 'lcm' */
-static eval_status_t proc_lcm(tr7_engine_t tsc)
+static eval_status_t proc_lcm(tr7_engine_t tsc, int nargs)
 {
    tr7_num_t n;
-   tr7_t x = tsc->args;
-   if (TR7_IS_NIL(x))
-      return s_return_single(tsc, TR7_FROM_INT(1));
-   tr7_num_set(&n, TR7_CAR(x));
-   for (; !TR7_IS_NIL(x); x = TR7_CDR(x))
-      tr7_num_lcm(&n, TR7_CAR(x));
-   return s_return_single(tsc, tr7_num_get(tsc, &n));
+   int idx = 0;
+   if (nargs == 0)
+      return do_pop_continue_single(tsc, 0, TR7_FROM_INT(1));
+   tr7_num_set(&n, tsc->stack.cur[idx]);
+   while (++idx < nargs)
+      tr7_num_lcm(&n,  tsc->stack.cur[idx]);
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
+}
+
+/* implement 'square' */
+static eval_status_t proc_square(tr7_engine_t tsc, int nargs)
+{
+   tr7_num_t n;
+   tr7_t x = tsc->stack.cur[0];
+   tr7_num_set(&n, x);
+   tr7_num_mul(&n, x);
+   return do_pop_continue_single(tsc, 1, tr7_num_get(tsc, &n));
+}
+
+/* implement 'exact-integer-sqrt' */
+static eval_status_t proc_int_sqrt(tr7_engine_t tsc, int nargs)
+{
+   tr7_num_t n, nn;
+   if (!tr7_num_exact_sqrt(&n, &nn, tsc->stack.cur[0]))
+      return Error_0(tsc, "imaginary"); /* TODO how to handle errors in new style !? */
+   return do_pop_continue_2_values(tsc, nargs, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
 }
 
 /* implement 'number->string' */
-static eval_status_t proc_num2str(tr7_engine_t tsc)
+static eval_status_t proc_num2str(tr7_engine_t tsc, int nargs)
 {
    char buf[140]; /* enough for 128 bits */
    int len;
    tr7_int_t pf = 10;
-   tr7_t x = TR7_CAR(tsc->args);
-   if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-      pf = tr7_to_int(TR7_CADR(tsc->args));
+   tr7_t x = tsc->stack.cur[0];
+   if (nargs == 2) {
+      pf = tr7_to_int(tsc->stack.cur[1]);
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
-         return Error_1(tsc, "bad radix", TR7_CADR(tsc->args));
+         return Error_1(tsc, "bad radix", tsc->stack.cur[1]); /* TODO how to handle errors in new style !? */
    }
    len = format_number(tsc, buf, sizeof buf, (int)pf, x);
-   return s_return_single(tsc, tr7_make_string_copy_length(tsc, buf, len));
+   return do_pop_continue_single(tsc, nargs, tr7_make_string_copy_length(tsc, buf, len));
 }
 
 /* implement 'string->number' */
-static eval_status_t proc_str2num(tr7_engine_t tsc)
+static eval_status_t proc_str2num(tr7_engine_t tsc, int nargs)
 {
    tr7_t r;
    long long iv;
    tr7_int_t pf = 0;
    char *ep, *s = (char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args));
    size_t length = TR7_LENGTH_STRING(TR7_CAR(tsc->args));
-   if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
-      pf = tr7_to_int(TR7_CADR(tsc->args));
+   if (nargs == 2) {
+      pf = tr7_to_int(tsc->stack.cur[1]);
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
-         return Error_1(tsc, "bad radix", TR7_CADR(tsc->args));
+         return Error_1(tsc, "bad radix", tsc->stack.cur[1]); /* TODO how to handle errors in new style !? */
    }
    if (*s == '#')   /* no use of base! assume zero terminated string */
       r = mk_sharp_const(tsc, s + 1, length - 1);
@@ -8428,116 +8443,92 @@ static eval_status_t proc_str2num(tr7_engine_t tsc)
    else {
       iv = strtoll(s, &ep, (int) pf);
       if (*ep == 0) /* TODO check limits */
-         return s_return_integer(tsc, (tr7_int_t)iv);
+         return do_pop_continue_integer(tsc, nargs, (tr7_int_t)iv);
       r = TR7_NIL;
    }
-   return tr7_is_number(r) ? s_return_single(tsc, r) : s_return_false(tsc);
-}
-
-/* implement 'exact-integer-sqrt' */
-static eval_status_t proc_int_sqrt(tr7_engine_t tsc)
-{
-   tr7_num_t n, nn;
-   tr7_t x = tsc->args;
-   if (!tr7_num_exact_sqrt(&n, &nn, TR7_CAR(x)))
-      return Error_0(tsc, "imaginary");
-   x = TR7_LIST2(tsc, tr7_num_get(tsc, &n), tr7_num_get(tsc, &nn));
-   return s_return_values(tsc, x);
-}
-
-/* implement 'square' */
-static eval_status_t proc_square(tr7_engine_t tsc)
-{
-   tr7_num_t n;
-   tr7_t x = TR7_CAR(tsc->args);
-   tr7_num_set(&n, x);
-   tr7_num_mul(&n, x);
-   return s_return_single(tsc, tr7_num_get(tsc, &n));
+   return do_pop_continue_single(tsc, nargs, tr7_is_number(r) ? r : TR7_FALSE);
 }
 
 #if USE_MATH
 
-/* implement 'exact' */
-static eval_status_t proc_exact(tr7_engine_t tsc)
+/* implement 'floor' */
+static eval_status_t proc_floor(tr7_engine_t tsc, int nargs)
 {
-   double dd;
-   tr7_t x = TR7_CAR(tsc->args);
-   if (TR7_IS_DOUBLE(x)) {
-      dd = *TR7_TO_DOUBLE(x);
-      if (modf(dd, &dd) != 0.0)
-         return Error_1(tsc, "not integral:", x);
-      if (dd > (double)TR7_INT_MAX || dd < (double)TR7_INT_MIN)
-         return Error_1(tsc, "out of range:", x);
-      x = TR7_FROM_INT((tr7_int_t)dd);
-   }
-   return s_return_single(tsc, x);
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_double(tsc, 1, floor(tr7_to_double(x)));
 }
 
-/* implement 'inexact' */
-static eval_status_t proc_inexact(tr7_engine_t tsc)
+/* implement 'ceiling' */
+static eval_status_t proc_ceiling(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_double(tsc, 1, ceil(tr7_to_double(x)));
+}
+
+/* implement 'truncate' */
+static eval_status_t proc_truncate(tr7_engine_t tsc, int nargs)
+{
+   tr7_t x = tsc->stack.cur[0];
+   double r = tr7_to_double(x);
+   r = r > 0 ? floor(r) : ceil(r);
+   return do_pop_continue_double(tsc, 1, r);
+}
+
+/* implement 'round' */
+static eval_status_t proc_round(tr7_engine_t tsc, int nargs)
+{
+   tr7_t x = tsc->stack.cur[0];
    if (TR7_IS_INT(x))
-      x = tr7_from_double(tsc, TR7_TO_INT(x));
-   return s_return_single(tsc, x);
+      return do_pop_continue_single(tsc, 1, x);
+   return do_pop_continue_double(tsc, 1, rint(tr7_to_double(x)));
 }
 
 /* implement 'expt' */
-static eval_status_t proc_expt(tr7_engine_t tsc)
+static eval_status_t proc_expt(tr7_engine_t tsc, int nargs)
 {
-   double result;
+   double result = 0;
    int real_result = 1;
-   tr7_t y = TR7_CADR(tsc->args);
-   tr7_t x = TR7_CAR(tsc->args);
+   tr7_t x = tsc->stack.cur[0];
+   tr7_t y = tsc->stack.cur[1];
    if (TR7_IS_INT(x) && TR7_IS_INT(y))
       real_result = 0;
    /* This 'if' is an R5RS compatibility fix. */
    /* NOTE: Remove this 'if' fix for R6RS.    */
-   if (tr7_to_double(x) == 0 && tr7_to_double(y) < 0) {
-      result = 0.0;
-   }
-   else {
+   if (tr7_to_double(x) != 0 || tr7_to_double(y) >= 0)
       result = pow(tr7_to_double(x), tr7_to_double(y));
-   }
    /* Before returning integer result make sure we can. */
    /* If the test fails, result is too big for integer. */
    if (!real_result) {
       tr7_int_t result_as_int = (tr7_int_t) result;
       if (result == (double) result_as_int)
-         return s_return_integer(tsc, result);
+         return do_pop_continue_integer(tsc, 2, result_as_int);
    }
-   return s_return_double(tsc, result);
+   return do_pop_continue_double(tsc, 2, result);
 }
 
-/* implement 'floor' */
-static eval_status_t proc_floor(tr7_engine_t tsc)
+/* implement 'exact' */
+static eval_status_t proc_exact(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, floor(tr7_to_double(x)));
+   double dd;
+   tr7_t x = tsc->stack.cur[0];
+   if (TR7_IS_DOUBLE(x)) {
+      dd = *TR7_TO_DOUBLE(x);
+      if (modf(dd, &dd) != 0.0)
+         return Error_1(tsc, "not integral:", x); /* TODO how to handle errors in new style !? */
+      if (dd > (double)TR7_INT_MAX || dd < (double)TR7_INT_MIN)
+         return Error_1(tsc, "out of range:", x); /* TODO how to handle errors in new style !? */
+      x = TR7_FROM_INT((tr7_int_t)dd);
+   }
+   return do_pop_continue_single(tsc, 1, x);
 }
 
-/* implement 'ceiling' */
-static eval_status_t proc_ceiling(tr7_engine_t tsc)
+/* implement 'inexact' */
+static eval_status_t proc_inexact(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, ceil(tr7_to_double(x)));
-}
-
-/* implement 'truncate' */
-static eval_status_t proc_truncate(tr7_engine_t tsc)
-{
-   double r = tr7_to_double(TR7_CAR(tsc->args));
-   r = r > 0 ? floor(r) : ceil(r);
-   return s_return_double(tsc, r);
-}
-
-/* implement 'round' */
-static eval_status_t proc_round(tr7_engine_t tsc)
-{
-   tr7_t x = TR7_CAR(tsc->args);
-   if (TR7_IS_INT(x))
-      return s_return_single(tsc, x);
-   return s_return_double(tsc, rint(tr7_to_double(x)));
+   tr7_t x = tsc->stack.cur[0];
+   if (!TR7_IS_INT(x))
+      return do_pop_continue_single(tsc, 1, x);
+   return do_pop_continue_double(tsc, 1, (double)TR7_TO_INT(x));
 }
 #endif
 
@@ -16624,74 +16615,74 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_equal, "equal?", 2, 2, TR7ARG_ANY, EQUAL)
 
    /*------- number ----------*/
-   _OLD_PROC___(proc_is_number, "number?", 1, 1, TR7ARG_ANY, NUMBERP)
-   _OLD_PROC___(proc_is_complex, "complex?", 1, 1, TR7ARG_ANY, COMPLEXP)
-   _OLD_PROC___(proc_is_real, "real?", 1, 1, TR7ARG_ANY, REALP)
-   _OLD_PROC___(proc_is_rational, "rational?", 1, 1, TR7ARG_ANY, RATIONALP)
-   _OLD_PROC___(proc_is_integer, "integer?", 1, 1, TR7ARG_ANY, INTEGERP)
+   _PROC___(proc_is_number, "number?", 1, 1, TR7ARG_ANY, NUMBERP)
+   _PROC___(proc_is_complex, "complex?", 1, 1, TR7ARG_ANY, COMPLEXP)
+   _PROC___(proc_is_real, "real?", 1, 1, TR7ARG_ANY, REALP)
+   _PROC___(proc_is_rational, "rational?", 1, 1, TR7ARG_ANY, RATIONALP)
+   _PROC___(proc_is_integer, "integer?", 1, 1, TR7ARG_ANY, INTEGERP)
 
-   _OLD_PROC___(proc_is_exact, "exact?", 1, 1, TR7ARG_NUMBER, EXACTP)
-   _OLD_PROC___(proc_is_inexact, "inexact?", 1, 1, TR7ARG_NUMBER, INEXACTP)
-   _OLD_PROC___(proc_is_exact_int, "exact-integer?", 1, 1, TR7ARG_NUMBER, EXACTINTP)
+   _PROC___(proc_is_exact, "exact?", 1, 1, TR7ARG_NUMBER, EXACTP)
+   _PROC___(proc_is_inexact, "inexact?", 1, 1, TR7ARG_NUMBER, INEXACTP)
+   _PROC___(proc_is_exact_int, "exact-integer?", 1, 1, TR7ARG_NUMBER, EXACTINTP)
 
-   _OLD_PROC___(proc_is_zero, "zero?", 1, 1, TR7ARG_NUMBER, ZEROP)
-   _OLD_PROC___(proc_is_positive, "positive?", 1, 1, TR7ARG_NUMBER, POSITIVEP)
-   _OLD_PROC___(proc_is_negative, "negative?", 1, 1, TR7ARG_NUMBER, NEGATIVEP)
-   _OLD_PROC___(proc_is_odd, "odd?", 1, 1, TR7ARG_INTEGER, ODDP)
-   _OLD_PROC___(proc_is_even, "even?", 1, 1, TR7ARG_INTEGER, EVENP)
+   _PROC___(proc_is_zero, "zero?", 1, 1, TR7ARG_NUMBER, ZEROP)
+   _PROC___(proc_is_positive, "positive?", 1, 1, TR7ARG_NUMBER, POSITIVEP)
+   _PROC___(proc_is_negative, "negative?", 1, 1, TR7ARG_NUMBER, NEGATIVEP)
+   _PROC___(proc_is_odd, "odd?", 1, 1, TR7ARG_INTEGER, ODDP)
+   _PROC___(proc_is_even, "even?", 1, 1, TR7ARG_INTEGER, EVENP)
 
-   _OLD_PROC___(proc_number_eq, "=", 2, INF_ARG, TR7ARG_NUMBER, NUMEQ)
-   _OLD_PROC___(proc_number_lt, "<", 2, INF_ARG, TR7ARG_NUMBER, LESS)
-   _OLD_PROC___(proc_number_gt, ">", 2, INF_ARG, TR7ARG_NUMBER, GRE)
-   _OLD_PROC___(proc_number_le, "<=", 2, INF_ARG, TR7ARG_NUMBER, LEQ)
-   _OLD_PROC___(proc_number_ge, ">=", 2, INF_ARG, TR7ARG_NUMBER, GEQ)
+   _PROC___(proc_number_eq, "=", 2, INF_ARG, TR7ARG_NUMBER, NUMEQ)
+   _PROC___(proc_number_lt, "<", 2, INF_ARG, TR7ARG_NUMBER, LESS)
+   _PROC___(proc_number_gt, ">", 2, INF_ARG, TR7ARG_NUMBER, GRE)
+   _PROC___(proc_number_le, "<=", 2, INF_ARG, TR7ARG_NUMBER, LEQ)
+   _PROC___(proc_number_ge, ">=", 2, INF_ARG, TR7ARG_NUMBER, GEQ)
 
-   _OLD_PROC___(proc_max, "max", 1, INF_ARG, TR7ARG_NUMBER, MAX)
-   _OLD_PROC___(proc_min, "min", 1, INF_ARG, TR7ARG_NUMBER, MIN)
+   _PROC___(proc_max, "max", 1, INF_ARG, TR7ARG_NUMBER, MAX)
+   _PROC___(proc_min, "min", 1, INF_ARG, TR7ARG_NUMBER, MIN)
 
-   _OLD_PROC___(proc_add, "+", 0, INF_ARG, TR7ARG_NUMBER, ADD)
-   _OLD_PROC___(proc_mul, "*", 0, INF_ARG, TR7ARG_NUMBER, MUL)
-   _OLD_PROC___(proc_sub, "-", 1, INF_ARG, TR7ARG_NUMBER, SUB)
-   _OLD_PROC___(proc_div, "/", 1, INF_ARG, TR7ARG_NUMBER, DIV)
+   _PROC___(proc_add, "+", 0, INF_ARG, TR7ARG_NUMBER, ADD)
+   _PROC___(proc_mul, "*", 0, INF_ARG, TR7ARG_NUMBER, MUL)
+   _PROC___(proc_sub, "-", 1, INF_ARG, TR7ARG_NUMBER, SUB)
+   _PROC___(proc_div, "/", 1, INF_ARG, TR7ARG_NUMBER, DIV)
 
-   _OLD_PROC___(proc_abs, "abs", 1, 1, TR7ARG_NUMBER, ABS)
+   _PROC___(proc_abs, "abs", 1, 1, TR7ARG_NUMBER, ABS)
 
-   _OLD_PROC___(proc_floor_div, "floor/", 2, 2, TR7ARG_INTEGER, FLOOR_DIV)
-   _OLD_PROC___(proc_floor_quotient, "floor-quotient", 2, 2, TR7ARG_INTEGER, FLOOR_QUO)
-   _OLD_PROC___(proc_floor_rem, "floor-remainder", 2, 2, TR7ARG_INTEGER, FLOOR_REM)
-   _OLD_PROC___(proc_floor_rem, "modulo", 2, 2, TR7ARG_INTEGER, MOD) /* TODO ALIAS? */
-   _OLD_PROC___(proc_truncate_div, "truncate/", 2, 2, TR7ARG_INTEGER, TRUNC_DIV)
-   _OLD_PROC___(proc_truncate_quotient, "truncate-quotient", 2, 2, TR7ARG_INTEGER, TRUNC_QUO)
-   _OLD_PROC___(proc_truncate_quotient, "quotient", 2, 2, TR7ARG_INTEGER, INTDIV) /* TODO ALIAS? */
-   _OLD_PROC___(proc_truncate_rem, "truncate-remainder", 2, 2, TR7ARG_INTEGER, TRUNC_REM)
-   _OLD_PROC___(proc_truncate_rem, "remainder", 2, 2, TR7ARG_INTEGER, REM) /* TODO ALIAS? */
+   _PROC___(proc_floor_div, "floor/", 2, 2, TR7ARG_INTEGER, FLOOR_DIV)
+   _PROC___(proc_floor_quotient, "floor-quotient", 2, 2, TR7ARG_INTEGER, FLOOR_QUO)
+   _PROC___(proc_floor_rem, "floor-remainder", 2, 2, TR7ARG_INTEGER, FLOOR_REM)
+   _PROC___(proc_floor_rem, "modulo", 2, 2, TR7ARG_INTEGER, MOD) /* TODO ALIAS? */
+   _PROC___(proc_truncate_div, "truncate/", 2, 2, TR7ARG_INTEGER, TRUNC_DIV)
+   _PROC___(proc_truncate_quotient, "truncate-quotient", 2, 2, TR7ARG_INTEGER, TRUNC_QUO)
+   _PROC___(proc_truncate_quotient, "quotient", 2, 2, TR7ARG_INTEGER, INTDIV) /* TODO ALIAS? */
+   _PROC___(proc_truncate_rem, "truncate-remainder", 2, 2, TR7ARG_INTEGER, TRUNC_REM)
+   _PROC___(proc_truncate_rem, "remainder", 2, 2, TR7ARG_INTEGER, REM) /* TODO ALIAS? */
 
-   _OLD_PROC___(proc_gcd, "gcd", 0, INF_ARG, TR7ARG_INTEGER, GCD)
-   _OLD_PROC___(proc_lcm, "lcm", 0, INF_ARG, TR7ARG_INTEGER, LCM)
+   _PROC___(proc_gcd, "gcd", 0, INF_ARG, TR7ARG_INTEGER, GCD)
+   _PROC___(proc_lcm, "lcm", 0, INF_ARG, TR7ARG_INTEGER, LCM)
 
-   _OLD_PROC___(proc_square, "square", 1, 1, TR7ARG_NUMBER, SQUARE)
+   _PROC___(proc_square, "square", 1, 1, TR7ARG_NUMBER, SQUARE)
 
-   _OLD_PROC___(proc_int_sqrt, "exact-integer-sqrt", 1, 1, TR7ARG_NUMBER, EXACT_SQRT)
+   _PROC___(proc_int_sqrt, "exact-integer-sqrt", 1, 1, TR7ARG_NUMBER, EXACT_SQRT)
 
 #if USE_RATIOS
-/*   _OLD_PROC___(_oper_numerator, "numerator", 1, 1, TR7ARG_NUMBER, NUMERATOR) */
-/*   _OLD_PROC___(_oper_denominator, "denominator", 1, 1, TR7ARG_NUMBER, DENOMINATOR) */
-/*   _OLD_PROC___(_oper_rationalize, "rationalize", 2, 2, TR7ARG_NUMBER, RATIONALIZE) */
+/*   _PROC___(_oper_numerator, "numerator", 1, 1, TR7ARG_NUMBER, NUMERATOR) */
+/*   _PROC___(_oper_denominator, "denominator", 1, 1, TR7ARG_NUMBER, DENOMINATOR) */
+/*   _PROC___(_oper_rationalize, "rationalize", 2, 2, TR7ARG_NUMBER, RATIONALIZE) */
 #endif
 
-   _OLD_PROC___(proc_num2str, "number->string", 1, 2, TR7ARG_NUMBER TR7ARG_INTEGER, NUM2STR)
-   _OLD_PROC___(proc_str2num, "string->number", 1, 2, TR7ARG_STRING TR7ARG_INTEGER, STR2NUM)
+   _PROC___(proc_num2str, "number->string", 1, 2, TR7ARG_NUMBER TR7ARG_INTEGER, NUM2STR)
+   _PROC___(proc_str2num, "string->number", 1, 2, TR7ARG_STRING TR7ARG_INTEGER, STR2NUM)
 
 #if USE_MATH
-   _OLD_PROC___(proc_floor, "floor", 1, 1, TR7ARG_NUMBER, FLOOR)
-   _OLD_PROC___(proc_truncate, "truncate", 1, 1, TR7ARG_NUMBER, TRUNCATE)
-   _OLD_PROC___(proc_ceiling, "ceiling", 1, 1, TR7ARG_NUMBER, CEILING)
-   _OLD_PROC___(proc_round, "round", 1, 1, TR7ARG_NUMBER, ROUND)
+   _PROC___(proc_floor, "floor", 1, 1, TR7ARG_NUMBER, FLOOR)
+   _PROC___(proc_truncate, "truncate", 1, 1, TR7ARG_NUMBER, TRUNCATE)
+   _PROC___(proc_ceiling, "ceiling", 1, 1, TR7ARG_NUMBER, CEILING)
+   _PROC___(proc_round, "round", 1, 1, TR7ARG_NUMBER, ROUND)
 
-   _OLD_PROC___(proc_expt, "expt", 2, 2, TR7ARG_NUMBER, EXPT)
+   _PROC___(proc_expt, "expt", 2, 2, TR7ARG_NUMBER, EXPT)
 
-   _OLD_PROC___(proc_exact, "exact", 1, 1, TR7ARG_NUMBER, INEX2EX)
-   _OLD_PROC___(proc_inexact, "inexact", 1, 1, TR7ARG_NUMBER, EX2INEX)
+   _PROC___(proc_exact, "exact", 1, 1, TR7ARG_NUMBER, INEX2EX)
+   _PROC___(proc_inexact, "inexact", 1, 1, TR7ARG_NUMBER, EX2INEX)
 #endif
 
    /*------- boolean ----------*/
