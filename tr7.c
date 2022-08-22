@@ -7313,6 +7313,12 @@ static void save_code_next(tr7_engine_t tsc)
       tsc->code = TR7_NIL;
    }
 }
+static void do_pop_save_1(tr7_engine_t tsc, int nargs, operid_t op, tr7_t arg1)
+{
+   POP(tsc, nargs);
+   save_code_next(tsc);
+   s_save_1(tsc, op, arg1);
+}
 /*
 * excute the compiled 'code'
 */
@@ -7678,23 +7684,21 @@ static eval_status_t _oper_dwpop(tr7_engine_t tsc)
 /* ========== parameter ========== */
 
 /* implement 'make-parameter' */
-static eval_status_t proc_mkparam(tr7_engine_t tsc)
+static eval_status_t proc_mkparam(tr7_engine_t tsc, int nargs)
 {
-   tr7_t args, param, ini, cvt;
+   tr7_t param, ini, cvt;
 
-   args = tsc->args;
-   ini = TR7_CAR(args); /* initial value 'z */
-   args = TR7_CDR(args);
+   ini = tsc->stack.cur[0];
    param = mk_parameter(tsc, TR7_NIL, TR7_NIL);
-   if (TR7_IS_NIL(args)) {
+   if (nargs == 1) {
       /* no converter, fast path */
       TR7_TO_PARAMETER(param)->value = ini;
-      return s_return_single(tsc, param);
+      return do_pop_continue_single(tsc, 1, param);
    }
    /* with converter */
-   cvt = TR7_CAR(args);
+   cvt = tsc->stack.cur[1];
    TR7_TO_PARAMETER(param)->converter = cvt;
-   s_save_1(tsc, OPERID(MKPARAMCVT), param);
+   do_pop_save_1(tsc, nargs, OPERID(MKPARAMCVT), param);
    return s_exec_1(tsc, cvt, ini);
 }
 
@@ -16563,7 +16567,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _SYNTAX_(syn_begin, "begin", BEGIN)
    _SYNTAX_(syn_do, "do", DO)
 
-   _OLD_PROC___(proc_mkparam, "make-parameter", 1, 2, TR7ARG_ANY TR7ARG_PROC, MKPARAM)
+   _PROC___(proc_mkparam, "make-parameter", 1, 2, TR7ARG_ANY TR7ARG_PROC, MKPARAM)
    _OLD___OPER_(_oper_mkparamcvt, MKPARAMCVT)
    _OLD___OPER_(_oper_paramcvt, PARAMCVT)
    _OLD___OPER_(_oper_parampop1, PARAMPOP1)
