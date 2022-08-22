@@ -15978,9 +15978,10 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 }
 
 /* operation 'compile' */
-static eval_status_t proc_compile(tr7_engine_t tsc)
+static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 {
-   return do_compile(tsc, TR7_CAR(tsc->args));
+   int rc = do_compile(tsc, tsc->stack.cur[0]);
+   return do_pop_status(tsc, 1 /*nargs==1*/, rc >= 0 ? Cycle_Continue : Cycle_Error);
 }
 /* ========== Initialization of internals ========== */
 
@@ -16446,7 +16447,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _OLD___OPER_(_oper_dwafter, DWAFTER)
    _OLD___OPER_(_oper_dwpop, DWPOP)
 
-   _OLD_PROC___(proc_compile, "compile", 1, 1, TR7ARG_ANY, COMPILE)
+   _PROC___(proc_compile, "compile", 1, 1, TR7ARG_ANY, COMPILE)
 
    /*------- derived (4.2) ----------*/
 
