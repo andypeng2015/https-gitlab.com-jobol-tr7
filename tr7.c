@@ -11741,7 +11741,7 @@ static eval_status_t proc_tracing(tr7_engine_t tsc, int nargs)
 {
    tr7_t x = TR7_FROM_INT(tsc->tracing);
    tsc->tracing = 0 != TR7_TO_INT(tsc->stack.cur[0]);
-   return do_pop_return_single(tsc, nargs, x);
+   return do_pop_continue_single(tsc, nargs, x);
 }
 
 /* implement show */
@@ -11754,7 +11754,7 @@ static eval_status_t do_show(tr7_engine_t tsc, int nargs, tr7_uint_t flag)
       else
          tsc->loadflags |= flag;
    }
-   return do_pop_return_boolean(tsc, nargs, was);
+   return do_pop_continue_boolean(tsc, nargs, was);
 }
 
 /* operation 'tr7-show-prompt */
