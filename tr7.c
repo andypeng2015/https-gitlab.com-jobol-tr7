@@ -12075,6 +12075,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
    tr7_t item, proc, locals, val, mlvals = TR7_NIL, var1, var2, recdsc, recidx;
    tr7_pair_t loc;
    tr7_record_t rec;
+   eval_status_t sts;
    while(!TR7_IS_NIL(code)) {
       tsc->code = code;
       item = TR7_CAR(code);
@@ -12102,14 +12103,18 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       else if (TR7EQ(item, BOP(CALL))) {
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
-         return execute_call(tsc, tsc->value, nargs, code);
+         sts = execute_call(tsc, tsc->value, nargs, code);
+         if (sts != Cycle_Continue)
+            return sts;
       }
       else if (TR7EQ(item, BOP(PROC))) {
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
          proc = TR7_CAR(code);
          code = TR7_CDR(code);
-         return execute_proc(tsc, proc, nargs, code);
+         sts = execute_proc(tsc, proc, nargs, code);
+         if (sts != Cycle_Continue)
+            return sts;
       }
       else if (TR7EQ(item, BOP(GETG))) {
          val = TR7_CAR(code);
