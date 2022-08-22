@@ -8044,21 +8044,24 @@ static eval_status_t proc_make_record(tr7_engine_t tsc)
 /* ========== equivalence ========== */
 
 /* implement 'eq?' */
-static eval_status_t proc_eq(tr7_engine_t tsc)
+static eval_status_t proc_eq(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, TR7EQ(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
+   int cmp = TR7EQ(tsc->stack.cur[0], tsc->stack.cur[1]);
+   return do_pop_continue_boolean(tsc, nargs, cmp);
 }
 
 /* implement 'eqv?' */
-static eval_status_t proc_eqv(tr7_engine_t tsc)
+static eval_status_t proc_eqv(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_eqv(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
+   int cmp = tr7_eqv(tsc->stack.cur[0], tsc->stack.cur[1]);
+   return do_pop_continue_boolean(tsc, nargs, cmp);
 }
 
 /* implement 'equal?' */
-static eval_status_t proc_equal(tr7_engine_t tsc)
+static eval_status_t proc_equal(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_equal(TR7_CAR(tsc->args), TR7_CADR(tsc->args)));
+   int cmp = tr7_equal(tsc->stack.cur[0], tsc->stack.cur[1]);
+   return do_pop_continue_boolean(tsc, nargs, cmp);
 }
 
 /* ========== number ========== */
@@ -16598,9 +16601,9 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _SYNTAX_(syn_define_record_type, "define-record-type", DEFREC)
 
    /*------- equivalence ----------*/
-   _OLD_PROC___(proc_eq, "eq?", 2, 2, TR7ARG_ANY, EQ)
-   _OLD_PROC___(proc_eqv, "eqv?", 2, 2, TR7ARG_ANY, EQV)
-   _OLD_PROC___(proc_equal, "equal?", 2, 2, TR7ARG_ANY, EQUAL)
+   _PROC___(proc_eq, "eq?", 2, 2, TR7ARG_ANY, EQ)
+   _PROC___(proc_eqv, "eqv?", 2, 2, TR7ARG_ANY, EQV)
+   _PROC___(proc_equal, "equal?", 2, 2, TR7ARG_ANY, EQUAL)
 
    /*------- number ----------*/
    _OLD_PROC___(proc_is_number, "number?", 1, 1, TR7ARG_ANY, NUMBERP)
