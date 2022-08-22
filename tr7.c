@@ -11267,41 +11267,33 @@ static eval_status_t proc_interaction_environment(tr7_engine_t tsc)
 }
 #endif
 
-/* operation 'environment?' */
+/* procedure 'environment?' */
 static eval_status_t proc_is_environment(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
 }
 
-/* operation 'defined?' */
+/* procedure 'defined?' */
 static eval_status_t proc_is_defined(tr7_engine_t tsc)
 {
    tr7_t x, env = TR7_IS_NIL(TR7_CDR(tsc->args)) ? tsc->envir : TR7_CADR(tsc->args);
    return s_return_boolean(tsc, environment_get(env, TR7_CAR(tsc->args), &x));
 }
 
-/* operation 'new-segment' */
-static eval_status_t proc_new_segment(tr7_engine_t tsc)
-{
-   int nr = TR7_IS_NIL(tsc->args) ? 1 : (int)tr7_to_int(TR7_CAR(tsc->args));
-   memseg_multi_alloc(tsc, nr, ITEM_SEGSIZE);
-   return s_return_true(tsc);
-}
-
-/* operation 'oblist' */
+/* procedure 'oblist' */
 static eval_status_t proc_oblist(tr7_engine_t tsc)
 {
    return s_return_single(tsc, oblist_all_symbols(tsc));
 }
 
-/* operation 'current-environment' */
+/* procedure 'current-environment' */
 static eval_status_t proc_current_environment(tr7_engine_t tsc)
 {
    return s_return_single(tsc, tsc->envir);
 }
 
 #if USE_DL
-/* operation 'load-extension' */
+/* procedure 'load-extension' */
 static eval_status_t proc_load_extension(tr7_engine_t tsc)
 {
    if (!dl_load_ext(tsc, (const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args))))
@@ -11736,14 +11728,15 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
 }
 
 #if USE_TRACING
-/* operation 'tr7-tracing' */
+/*
+* procedure 'tr7-tracing'
+*/
 static eval_status_t proc_tracing(tr7_engine_t tsc, int nargs)
 {
    tr7_t x = TR7_FROM_INT(tsc->tracing);
    tsc->tracing = 0 != TR7_TO_INT(tsc->stack.cur[0]);
    return do_pop_continue_single(tsc, nargs, x);
 }
-
 /* implement show */
 static eval_status_t do_show(tr7_engine_t tsc, int nargs, tr7_uint_t flag)
 {
@@ -11757,49 +11750,64 @@ static eval_status_t do_show(tr7_engine_t tsc, int nargs, tr7_uint_t flag)
    return do_pop_continue_boolean(tsc, nargs, was);
 }
 
-/* operation 'tr7-show-prompt */
+/* procedure 'tr7-show-prompt */
 static eval_status_t proc_show_prompt(tr7_engine_t tsc, int nargs)
 {
    return do_show(tsc, nargs, LOADF_SHOW_PROMPT);
 }
 
-/* operation 'tr7-show-eval */
+/* procedure 'tr7-show-eval */
 static eval_status_t proc_show_eval(tr7_engine_t tsc, int nargs)
 {
    return do_show(tsc, nargs, LOADF_SHOW_EVAL);
 }
 
-/* operation 'tr7-show-compile */
+/* procedure 'tr7-show-compile */
 static eval_status_t proc_show_compile(tr7_engine_t tsc, int nargs)
 {
    return do_show(tsc, nargs, LOADF_SHOW_COMPILE);
 }
 
-/* operation 'tr7-show-result */
+/* procedure 'tr7-show-result */
 static eval_status_t proc_show_result(tr7_engine_t tsc, int nargs)
 {
    return do_show(tsc, nargs, LOADF_SHOW_RESULT);
 }
 #endif
 
-/* operation 'tr7-gc' */
-static eval_status_t proc_gc(tr7_engine_t tsc)
+/*************************************************************************
+* LIBRARY_TR7_GC
+* --------------
+*
+* procedure 'tr7-gc'
+*/
+static eval_status_t proc_gc(tr7_engine_t tsc, int nargs)
 {
    int was = tsc->gc_verbose;
-   if (TR7_IS_PAIR(tsc->args))
-      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
+   if (nargs)
+      tsc->gc_verbose = !TR7_IS_FALSE(tsc->stack.cur[0]);
    collect_garbage(tsc);
    tsc->gc_verbose = was;
-   return s_return_void(tsc);
+   return do_pop_continue_void(tsc, nargs);
 }
-
-/* operation 'tr7-gc-verbose' */
-static eval_status_t proc_gc_verbose(tr7_engine_t tsc)
+/*
+* procedure 'tr7-gc-verbose'
+*/
+static eval_status_t proc_gc_verbose(tr7_engine_t tsc, int nargs)
 {
    int was = tsc->gc_verbose;
-   if (TR7_IS_PAIR(tsc->args))
-      tsc->gc_verbose = !TR7_IS_FALSE(TR7_CAR(tsc->args));
-   return s_return_boolean(tsc, was);
+   if (nargs)
+      tsc->gc_verbose = !TR7_IS_FALSE(tsc->stack.cur[0]);
+   return do_pop_continue_boolean(tsc, nargs, was);
+}
+/*
+* procedure 'new-segment'
+*/
+static eval_status_t proc_new_segment(tr7_engine_t tsc, int nargs)
+{
+   int nr = nargs ? (int)tr7_to_int(tsc->stack.cur[0]) : 1;
+   memseg_multi_alloc(tsc, nr, ITEM_SEGSIZE);
+   return do_pop_continue_void(tsc, nargs);
 }
 
 
@@ -16006,7 +16014,7 @@ static int compile_expression(cpl_t cpl, tr7_t expr)
    return compile_expr(cpl, expr, 0);
 }
 
-/* operation 'compile' */
+/* procedure 'compile' */
 static int compile(tr7_engine_t tsc, tr7_t expr)
 {
    int rc;
@@ -16039,7 +16047,7 @@ log_str(tsc, "\n");
    return rc;
 }
 
-/* operation 'compile' */
+/* procedure 'compile' */
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 {
    int rc = compile(tsc, expr);
@@ -16048,7 +16056,7 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
    return s_return(tsc);
 }
 
-/* operation 'compile' */
+/* procedure 'compile' */
 static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 {
    int rc = do_compile(tsc, tsc->stack.cur[0]);
@@ -17066,9 +17074,9 @@ _BEGIN_LIBRARY_(tr7_sharp, "tr7/sharp")
 _END_LIBRARY_(tr7_sharp)
 
 _BEGIN_LIBRARY_(tr7_gc, "tr7/gc")
-   _OLD_PROC___(proc_gc, "tr7-gc", 0, 1, NULL, GC)
-   _OLD_PROC___(proc_gc_verbose, "tr7-gc-verbose", 0, 1, NULL, GCVERB)
-   _OLD_PROC___(proc_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
+   _PROC___(proc_gc, "tr7-gc", 0, 1, NULL, GC)
+   _PROC___(proc_gc_verbose, "tr7-gc-verbose", 0, 1, NULL, GCVERB)
+   _PROC___(proc_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
 _END_LIBRARY_(tr7_gc)
 
 #if USE_TRACING
