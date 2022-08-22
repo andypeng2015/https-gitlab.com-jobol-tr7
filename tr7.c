@@ -7108,12 +7108,84 @@ static eval_status_t s_return_values(tr7_engine_t tsc, tr7_t a)
 }
 
 
+/***********************************************************/
 
 static eval_status_t do_pop_status(tr7_engine_t tsc, int nargs, eval_status_t status)
 {
    POP(tsc, nargs);
    return status;
 }
+
+static eval_status_t do_pop_status_single(tr7_engine_t tsc, int nargs, tr7_t a, eval_status_t status)
+{
+   set_value(tsc, a);
+   return do_pop_status(tsc, nargs, status);
+}
+
+static eval_status_t do_pop_status_values(tr7_engine_t tsc, int nargs, tr7_t a, eval_status_t status)
+{
+   set_values(tsc, a);
+   return do_pop_status(tsc, nargs, status);
+}
+
+/***********************************************************/
+
+static eval_status_t do_pop_continue(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_status(tsc, nargs, Cycle_Continue);
+}
+
+static eval_status_t do_pop_continue_single(tr7_engine_t tsc, int nargs, tr7_t a)
+{
+   return do_pop_status_single(tsc, nargs, a, Cycle_Continue);
+}
+
+static eval_status_t do_pop_continue_values(tr7_engine_t tsc, int nargs, tr7_t a)
+{
+   return do_pop_status_values(tsc, nargs, a, Cycle_Continue);
+}
+
+static eval_status_t do_pop_continue_integer(tr7_engine_t tsc, int nargs, tr7_int_t i)
+{
+   return do_pop_continue_single(tsc, nargs, tr7_from_int(tsc, i));
+}
+
+static eval_status_t do_pop_continue_double(tr7_engine_t tsc, int nargs, double d)
+{
+   return do_pop_continue_single(tsc, nargs, tr7_from_double(tsc, d));
+}
+
+static eval_status_t do_pop_continue_void(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, nargs, TR7_VOID);
+}
+
+static eval_status_t do_pop_continue_nil(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, nargs, TR7_NIL);
+}
+
+static eval_status_t do_pop_continue_false(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, nargs, TR7_FALSE);
+}
+
+static eval_status_t do_pop_continue_true(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, nargs, TR7_TRUE);
+}
+
+static eval_status_t do_pop_continue_EOF(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, nargs, TR7_EOF);
+}
+
+static eval_status_t do_pop_continue_boolean(tr7_engine_t tsc, int nargs, int value)
+{
+   return do_pop_continue_single(tsc, nargs, value ? TR7_TRUE : TR7_FALSE);
+}
+
+/***********************************************************/
 
 static eval_status_t do_pop_return(tr7_engine_t tsc, int nargs)
 {
@@ -7122,14 +7194,12 @@ static eval_status_t do_pop_return(tr7_engine_t tsc, int nargs)
 
 static eval_status_t do_pop_return_single(tr7_engine_t tsc, int nargs, tr7_t a)
 {
-   set_value(tsc, a);
-   return do_pop_return(tsc, nargs);
+   return do_pop_status_single(tsc, nargs, a, Cycle_Return);
 }
 
 static eval_status_t do_pop_return_values(tr7_engine_t tsc, int nargs, tr7_t a)
 {
-   set_values(tsc, a);
-   return do_pop_return(tsc, nargs);
+   return do_pop_status_values(tsc, nargs, a, Cycle_Return);
 }
 
 static eval_status_t do_pop_return_integer(tr7_engine_t tsc, int nargs, tr7_int_t i)
@@ -7172,6 +7242,7 @@ static eval_status_t do_pop_return_boolean(tr7_engine_t tsc, int nargs, int valu
    return do_pop_return_single(tsc, nargs, value ? TR7_TRUE : TR7_FALSE);
 }
 
+/***********************************************************/
 
 static void s_push1(tr7_engine_t tsc, tr7_t x1)
 {
