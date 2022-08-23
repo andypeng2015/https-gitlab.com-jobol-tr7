@@ -11693,6 +11693,9 @@ static eval_status_t _oper_repl_eval(tr7_engine_t tsc)
       tr7_display_string(tsc, "\n");
    }
    s_save_nil(tsc, OPERID(REPL_READ));
+   /* OPERID(REPL_PRINT) is always pushed, because when changing from
+      non-interactive to interactive mode, it needs to be
+      already on the stack */
    s_save_nil(tsc, OPERID(REPL_PRINT));
    return s_run(tsc, x);
 }
@@ -11700,16 +11703,24 @@ static eval_status_t _oper_repl_eval(tr7_engine_t tsc)
 /* implement repl, part print */
 static eval_status_t _oper_repl_print(tr7_engine_t tsc)
 {
-
-   /* OPERID(REPL_PRINT) is always pushed, because when changing from
-      non-interactive to interactive mode, it needs to be
-      already on the stack */
    if (!TR7_IS_VOID(tsc->value)) {
-      if (tsc->tracing)
-         log_str(tsc, "\nGives: ");
       if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
-         tr7_write_shared(tsc, tsc->value);
-         tr7_display_string(tsc, "\n");
+         tr7_t it = tsc->values;
+         if (TR7_IS_VOID(it)) {
+            if (tsc->tracing)
+               log_str(tsc, "\nGives: ");
+            tr7_write_shared(tsc, tsc->value);
+            tr7_display_string(tsc, "\n");
+         }
+         else {
+            if (tsc->tracing)
+               log_str(tsc, "\nGives:\n");
+            while (TR7_IS_PAIR(it)) {
+               tr7_write_shared(tsc, TR7_CAR(it));
+               tr7_display_string(tsc, "\n");
+               it = TR7_CDR(it);
+            }
+         }
          tr7_flush(tsc);
       }
    }
@@ -12212,6 +12223,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       else if (TR7EQ(item, BOP(GETG))) {
          val = TR7_CAR(code);
          loc = environment_location(NULL, tsc->envir, val);
+         tsc->values = TR7_VOID;
          tsc->value = loc->cdr;
          if (TR7_IS_VOID(tsc->value))
             return Error_1(tsc, "unbound variable", val);
@@ -12243,6 +12255,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          }
          code = TR7_CDR(code);
          iloc = TR7_TO_INT(TR7_CAR(code));
+         tsc->values = TR7_VOID;
          tsc->value = TR7_ITEM_VECTOR(locals, iloc + 1);
          code = TR7_CDR(code);
       }
@@ -12289,11 +12302,13 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
             code = TR7_CDDR(code);
       }
       else if (TR7EQ(item, BOP(LAMBDA))) {
+         tsc->values = TR7_VOID;
          tsc->value = mk_closure(tsc, TR7_CAR(code), tsc->envir, tsc->stof_locals, TR7_HEAD_KIND_LAMBDA);
          code = TR7_CDR(code);
       }
 #if USE_SCHEME_CASE_LAMBDA
       else if (TR7EQ(item, BOP(CASE_LAMBDA))) {
+         tsc->values = TR7_VOID;
          tsc->value = mk_closure(tsc, TR7_CAR(code), tsc->envir, tsc->stof_locals, TR7_HEAD_KIND_CASE_LAMBDA);
          code = TR7_CDR(code);
       }
@@ -12305,11 +12320,13 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       }
       else if (TR7EQ(item, BOP(DELAY))) {
          val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
+         tsc->values = TR7_VOID;
          tsc->value = mk_promise(tsc, 0, TR7_CAR(code), val);
          code = TR7_CDR(code);
       }
       else if (TR7EQ(item, BOP(DELAYFORCE))) {
          val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
+         tsc->values = TR7_VOID;
          tsc->value = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, TR7_CAR(code), val);
          code = TR7_CDR(code);
       }
@@ -12384,6 +12401,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          return s_return_single(tsc, var2);
       }
       else {
+         tsc->values = TR7_VOID;
          tsc->value = item;
       }
       ok_to_freely_gc(tsc);
