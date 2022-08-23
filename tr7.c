@@ -8626,29 +8626,35 @@ static eval_status_t proc_sqrt(tr7_engine_t tsc)
 #endif
 #endif
 
-/* implement 'boolean?' */
-static eval_status_t proc_is_boolean(tr7_engine_t tsc)
+/*************************************************************************
+* SECTION PROC_BOOLEAN
+* --------------------
+*
+* implement 'boolean?'
+*/
+static eval_status_t proc_is_boolean(tr7_engine_t tsc, int nargs)
 {
-      return s_return_boolean(tsc, TR7_IS_BOOLEAN(TR7_CAR(tsc->args)));
+      return do_pop_continue_boolean(tsc, 1, TR7_IS_BOOLEAN(tsc->stack.cur[0]));
 }
-
-/* implement 'not' */
-static eval_status_t proc_not(tr7_engine_t tsc)
+/*
+* implement 'not'
+*/
+static eval_status_t proc_not(tr7_engine_t tsc, int nargs)
 {
-      return s_return_boolean(tsc, TR7_IS_FALSE(TR7_CAR(tsc->args)));
+      return do_pop_continue_boolean(tsc, 1, TR7_IS_FALSE(tsc->stack.cur[0]));
 }
-
-/* implement 'boolean=?' */
-static eval_status_t proc_boolean_eq(tr7_engine_t tsc)
+/*
+* implement 'boolean=?'
+*/
+static eval_status_t proc_boolean_eq(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->args;
-   tr7_t v = TR7_CAR(x);
-   if (!TR7_IS_BOOLEAN(v))
-      return s_return_false(tsc);
-   for (x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x))
-      if (v != TR7_CAR(x))
-         return s_return_false(tsc);
-   return s_return_true(tsc);
+   int idx = 0;
+   tr7_t x = tsc->stack.cur[idx];
+   int res = TR7_IS_BOOLEAN(x);
+   while (res && ++idx < nargs)
+      if (!TR7EQ(x,tsc->stack.cur[idx]))
+         res = 0;
+   return do_pop_continue_boolean(tsc, nargs, res);
 }
 
 /* implement 'pair?' */
@@ -16686,9 +16692,9 @@ _BEGIN_LIBRARY_(base, "scheme/base")
 #endif
 
    /*------- boolean ----------*/
-   _OLD_PROC___(proc_is_boolean, "boolean?", 1, 1, NULL, BOOLP)
-   _OLD_PROC___(proc_not, "not", 1, 1, NULL, NOT)
-   _OLD_PROC___(proc_boolean_eq, "boolean=?", 1, INF_ARG, NULL, BOOLEQP)
+   _PROC___(proc_is_boolean, "boolean?", 1, 1, NULL, BOOLP)
+   _PROC___(proc_not, "not", 1, 1, NULL, NOT)
+   _PROC___(proc_boolean_eq, "boolean=?", 1, INF_ARG, NULL, BOOLEQP)
 
    /*------- pair and list ----------*/
    _OLD_PROC___(proc_is_pair, "pair?", 1, 1, TR7ARG_ANY, PAIRP)
