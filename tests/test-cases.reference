@@ -80,7 +80,7 @@ tr7> (memq 101 '(100 101 102))
 tr7> (memv 101 '(100 101 102))
 (101 102)
 tr7> (tr7-gc)
-gc...done: 482 items were recovered (3856), 149995434 free now (1199963472/1200000000).
+gc...done: 432 items were recovered (3456), 149995434 free now (1199963472/1200000000).
 tr7> (if #t 1)
 1
 tr7> (if #f 1)

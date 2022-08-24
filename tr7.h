@@ -1096,11 +1096,13 @@ TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 
 
-TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
 TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
 
 #define TR7_CONS(tsc,a,b)                         tr7_cons(tsc,a,b)
 #define TR7_CONS2(tsc,a,b)                        tr7_cons(tsc,a,b)
+
+TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
+
 #define TR7_CONS3(tsc,a,b,c)                      tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
 #define TR7_CONS4(tsc,a,b,c,d)                    tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
 #define TR7_CONS5(tsc,a,b,c,d,e)                  tr7_cons_n(tsc,4,(tr7_t[4]){a,b,c,d},e)
@@ -1112,6 +1114,8 @@ TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
 #define TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,k)     tr7_cons_n(tsc,10,(tr7_t[10]){a,b,c,d,e,f,g,h,i,j},k)
 #define TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,l)   tr7_cons_n(tsc,11,(tr7_t[11]){a,b,c,d,e,f,g,h,i,j,k},l)
 #define TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,m) tr7_cons_n(tsc,12,(tr7_t[12]){a,b,c,d,e,f,g,h,i,j,k,l},m)
+
+#define tr7_list_n(tsc,count,cars)              tr7_cons_n((tsc),(count),(cars),TR7_NIL)
 
 #define TR7_LIST1(tsc,a)                        tr7_cons(tsc,a,TR7_NIL)
 #define TR7_LIST2(tsc,a,b)                      TR7_CONS3(tsc,a,b,TR7_NIL)
@@ -1167,9 +1171,8 @@ TR7_EXPORT int tr7_equal(tr7_t a, tr7_t b);
 TR7_EXPORT int        tr7_list_length(tr7_t a);
 TR7_EXPORT tr7_t      tr7_reverse(tr7_engine_t tsc, tr7_t head, tr7_t tail);
 TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
+TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
 TR7_EXPORT tr7_t      tr7_append2(tr7_engine_t tsc, tr7_t first, tr7_t second);
-TR7_EXPORT tr7_t      tr7_append3(tr7_engine_t tsc, tr7_t first, tr7_t second, tr7_t third);
-TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, tr7_t list);
 TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
 TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
 
@@ -1253,7 +1256,7 @@ TR7_EXPORT int tr7_is_proc(tr7_t t);
 #define TR7ARG_OUTPORT_NUM     006
 #define TR7ARG_ENVIRONMENT_NUM 007
 #define TR7ARG_PAIR_NUM        010
-#define TR7ARG_LIST_NUM        011
+#define TR7ARG_ANY_LIST_NUM    011
 #define TR7ARG_CHAR_NUM        012
 #define TR7ARG_VECTOR_NUM      013
 #define TR7ARG_NUMBER_NUM      014
@@ -1265,6 +1268,7 @@ TR7_EXPORT int tr7_is_proc(tr7_t t);
 #define TR7ARG_BYTE_NUM        022
 #define TR7ARG_RECORD_NUM      023
 #define TR7ARG_RECORD_DESC_NUM 024
+#define TR7ARG_PROPER_LIST_NUM 025
 
 #define _TR7ARG_AUX_(x) #x
 #define _TR7ARG_(x) _TR7ARG_AUX_(\x)
@@ -1277,7 +1281,7 @@ TR7_EXPORT int tr7_is_proc(tr7_t t);
 #define TR7ARG_OUTPORT         _TR7ARG_(TR7ARG_OUTPORT_NUM)
 #define TR7ARG_ENVIRONMENT     _TR7ARG_(TR7ARG_ENVIRONMENT_NUM)
 #define TR7ARG_PAIR            _TR7ARG_(TR7ARG_PAIR_NUM)
-#define TR7ARG_LIST            _TR7ARG_(TR7ARG_LIST_NUM)
+#define TR7ARG_ANY_LIST        _TR7ARG_(TR7ARG_ANY_LIST_NUM)
 #define TR7ARG_CHAR            _TR7ARG_(TR7ARG_CHAR_NUM)
 #define TR7ARG_VECTOR          _TR7ARG_(TR7ARG_VECTOR_NUM)
 #define TR7ARG_NUMBER          _TR7ARG_(TR7ARG_NUMBER_NUM)
@@ -1289,6 +1293,7 @@ TR7_EXPORT int tr7_is_proc(tr7_t t);
 #define TR7ARG_BYTE            _TR7ARG_(TR7ARG_BYTE_NUM)
 #define TR7ARG_RECORD          _TR7ARG_(TR7ARG_RECORD_NUM)
 #define TR7ARG_RECORD_DESC     _TR7ARG_(TR7ARG_RECORD_DESC_NUM)
+#define TR7ARG_PROPER_LIST     _TR7ARG_(TR7ARG_PROPER_LIST_NUM)
 
 
 
