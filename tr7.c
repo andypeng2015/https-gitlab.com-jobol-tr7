@@ -7586,12 +7586,12 @@ static eval_status_t error_out_of_memory(tr7_engine_t tsc)
 
 static eval_status_t error_out_of_bound(tr7_engine_t tsc)
 {
-   return Error_1(tsc, "out of bound", tsc->args);
+   return Error_0(tsc, "out of bound");
 }
 
 static eval_status_t error_invalid_argument(tr7_engine_t tsc)
 {
-   return Error_1(tsc, "invalid argument", tsc->args);
+   return Error_0(tsc, "invalid argument");
 }
 
 static eval_status_t error_immutable(tr7_engine_t tsc)

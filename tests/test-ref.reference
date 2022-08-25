@@ -816,7 +816,7 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (test-ref.scm : 867) invalid argument: (#1=(a b a b . #1#))
+Error: (test-ref.scm : 867) invalid argument
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
