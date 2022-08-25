@@ -7123,6 +7123,11 @@ static eval_status_t do_pop_continue_single(tr7_engine_t tsc, int nargs, tr7_t a
    return do_pop_status_single(tsc, nargs, a, Cycle_Continue);
 }
 
+static eval_status_t do_pop_continue_single_alloc(tr7_engine_t tsc, int nargs, tr7_t a)
+{
+   return do_pop_continue_single(tsc, nargs, a); /* TODO check a!=NIL */
+}
+
 static eval_status_t do_pop_continue_values(tr7_engine_t tsc, int nargs, tr7_t a)
 {
    return do_pop_status_values(tsc, nargs, a, Cycle_Continue);
@@ -8627,8 +8632,7 @@ static eval_status_t proc_boolean_eq(tr7_engine_t tsc, int nargs)
    tr7_t x = tsc->stack.cur[idx];
    int res = TR7_IS_BOOLEAN(x);
    while (res && ++idx < nargs)
-      if (!TR7EQ(x,tsc->stack.cur[idx]))
-         res = 0;
+      res = TR7EQ(x,tsc->stack.cur[idx]);
    return do_pop_continue_boolean(tsc, nargs, res);
 }
 /*************************************************************************
@@ -9089,8 +9093,7 @@ static eval_status_t proc_symbol_eq(tr7_engine_t tsc, int nargs)
    tr7_t x = tsc->stack.cur[idx];
    int res = TR7_IS_SYMBOL(x);
    while (res && ++idx < nargs)
-      if (!TR7EQ(x, tsc->stack.cur[idx]))
-         res = 0;
+      res = TR7EQ(x, tsc->stack.cur[idx]);
    return do_pop_continue_boolean(tsc, nargs, res);
 }
 
@@ -9116,71 +9119,71 @@ static eval_status_t proc_sym2str(tr7_engine_t tsc, int nargs)
 /* ========== char ========== */
 
 /* implement 'char?' */
-static eval_status_t proc_is_char(tr7_engine_t tsc)
+static eval_status_t proc_is_char(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, TR7_IS_CHAR(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_CHAR(tsc->stack.cur[0]));
 }
 
-static eval_status_t do_char_cmp_fun(tr7_engine_t tsc, int cmpmsk, int (*cmpfun)(tr7_char_t,tr7_char_t))
+static eval_status_t do_char_cmp_fun(tr7_engine_t tsc, int nargs, int cmpmsk, int (*cmpfun)(tr7_char_t,tr7_char_t))
 {
-   tr7_t x = tsc->args;
-   tr7_char_t oc, c = TR7_TO_CHAR(TR7_CAR(x));
-   for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-      oc = TR7_TO_CHAR(TR7_CAR(x));
-      if (!(cmpfun(c, oc) & cmpmsk))
-         return s_return_false(tsc);
-      c = oc;
+   int idx = 0;
+   tr7_char_t c, pc = TR7_TO_CHAR(tsc->stack.cur[idx]);
+   int res = 1;
+   while (res && ++idx < nargs) {
+      c = TR7_TO_CHAR(tsc->stack.cur[idx]);
+      res = cmpfun(pc, c) & cmpmsk;
+      pc = c;
    }
-   return s_return_true(tsc);
+   return do_pop_continue_boolean(tsc, nargs, res);
 }
 
-static eval_status_t do_char_cmp(tr7_engine_t tsc, int cmpmsk)
+static eval_status_t do_char_cmp(tr7_engine_t tsc, int nargs, int cmpmsk)
 {
-   return do_char_cmp_fun(tsc, cmpmsk, char_cmp);
+   return do_char_cmp_fun(tsc, nargs, cmpmsk, char_cmp);
 }
 
 /* implement 'char=?' */
-static eval_status_t proc_char_eq(tr7_engine_t tsc)
+static eval_status_t proc_char_eq(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp(tsc, TR7_CMP_EQUAL);
+   return do_char_cmp(tsc, nargs, TR7_CMP_EQUAL);
 }
 
 /* implement 'char<?' */
-static eval_status_t proc_char_lt(tr7_engine_t tsc)
+static eval_status_t proc_char_lt(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp(tsc, TR7_CMP_LESSER);
+   return do_char_cmp(tsc, nargs, TR7_CMP_LESSER);
 }
 
 /* implement 'char>?' */
-static eval_status_t proc_char_gt(tr7_engine_t tsc)
+static eval_status_t proc_char_gt(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp(tsc, TR7_CMP_GREATER);
+   return do_char_cmp(tsc, nargs, TR7_CMP_GREATER);
 }
 
 /* implement 'char<=?' */
-static eval_status_t proc_char_le(tr7_engine_t tsc)
+static eval_status_t proc_char_le(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
+   return do_char_cmp(tsc, nargs, TR7_CMP_LESSER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char>=?' */
-static eval_status_t proc_char_ge(tr7_engine_t tsc)
+static eval_status_t proc_char_ge(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
+   return do_char_cmp(tsc, nargs, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char->integer' */
-static eval_status_t proc_char2int(tr7_engine_t tsc)
+static eval_status_t proc_char2int(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
-   return s_return_integer(tsc, c);
+   tr7_char_t c = TR7_TO_CHAR(tsc->stack.cur[0]);
+   return do_pop_continue_integer(tsc, 1, c);
 }
 
 /* implement 'integer->char' */
-static eval_status_t proc_int2char(tr7_engine_t tsc)
+static eval_status_t proc_int2char(tr7_engine_t tsc, int nargs)
 {
-   int c = tr7_to_int(TR7_CAR(tsc->args));
-   return s_return_single(tsc, TR7_FROM_CHAR(c));
+   int c = tr7_to_int(tsc->stack.cur[0]);
+   return do_pop_continue_single(tsc, 1, TR7_FROM_CHAR(c));
 }
 
 /*************************************************************************
@@ -9190,93 +9193,82 @@ static eval_status_t proc_int2char(tr7_engine_t tsc)
 /* ========== string ========== */
 
 /* implement 'string?' */
-static eval_status_t proc_is_string(tr7_engine_t tsc)
+static eval_status_t proc_is_string(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_string(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_string(tsc->stack.cur[0]));
 }
 
 /* implement 'make-string' */
-static eval_status_t proc_make_string(tr7_engine_t tsc)
+static eval_status_t proc_make_string(tr7_engine_t tsc, int nargs)
 {
-   tr7_uint_t len = (tr7_uint_t)tr7_to_int(TR7_CAR(tsc->args));
-   tr7_char_t car = ' ';
-   if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
-      car = TR7_TO_CHAR(TR7_CADR(tsc->args));
-   return s_return_single_alloc(tsc, tr7_make_string_fill(tsc, car, len));
+   tr7_uint_t len = (tr7_uint_t)tr7_to_int(tsc->stack.cur[0]);
+   tr7_char_t car = nargs == 2 ? TR7_TO_CHAR(tsc->stack.cur[1]) : ' ';
+   return do_pop_continue_single_alloc(tsc, nargs, tr7_make_string_fill(tsc, car, len));
 }
 
-/* transform a list of chars to a string */
-static eval_status_t do_list_to_string(tr7_engine_t tsc, tr7_t lst)
+/* implement 'string' */
+static eval_status_t proc_string(tr7_engine_t tsc, int nargs)
 {
    uint8_t *str;
-   tr7_t it, res;
-   unsigned len, index;
-   if (tr7_list_length(lst) < 0)
-      return Error_0(tsc, "improper list");
-   for (len = 0, it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
-      if (!TR7_IS_CHAR(TR7_CAR(it)))
-         return Error_1(tsc, "expected char but got ", TR7_CAR(lst));
-      len += char_length(TR7_TO_CHAR(TR7_CAR(it)));
+   tr7_t res, c;
+   unsigned len = 0;
+   int idx;
+   for (idx = 0 ; idx < nargs ; idx ++) {
+      c = tsc->stack.cur[idx];
+      if (!TR7_IS_CHAR(c))
+         return Error_1(tsc, "expected char but got ", c);
+      len += char_length(TR7_TO_CHAR(c));
    }
    res = tr7_make_string(tsc, len);
    if (!TR7_IS_NIL(res)) {
       str = TR7_CONTENT_STRING(res);
-      for (index = 0, it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it))
-         index += char_to_utf8(TR7_TO_CHAR(TR7_CAR(it)), &str[index]);
+      for (idx = 0 ; idx < nargs ; idx++)
+         str += char_to_utf8(TR7_TO_CHAR(tsc->stack.cur[idx]), str);
    }
-   return s_return_single(tsc, res);
-}
-
-/* implement 'string' */
-static eval_status_t proc_string(tr7_engine_t tsc)
-{
-   return do_list_to_string(tsc, tsc->args);
-}
-
-/* implement 'list->string' */
-static eval_status_t proc_list_to_string(tr7_engine_t tsc)
-{
-   return do_list_to_string(tsc, TR7_CAR(tsc->args));
+   return do_pop_continue_single_alloc(tsc, nargs, res);
 }
 
 /* implement 'string-length' */
-static eval_status_t proc_string_length(tr7_engine_t tsc)
+static eval_status_t proc_string_length(tr7_engine_t tsc, int nargs)
 {
-   return s_return_integer(tsc, tr7_string_length(TR7_CAR(tsc->args)));
+   return do_pop_continue_integer(tsc, 1, tr7_string_length(tsc->stack.cur[0]));
 }
 
 /* implement 'string-ref' */
-static eval_status_t proc_string_ref(tr7_engine_t tsc)
+static eval_status_t proc_string_ref(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t car = tr7_string_ref(TR7_CAR(tsc->args), (size_t)tr7_to_int(TR7_CADR(tsc->args)));
+   tr7_t string = tsc->stack.cur[0];
+   size_t index = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
+   tr7_char_t car = tr7_string_ref(string, index);
    if (car == (tr7_char_t)WEOF)
       return error_out_of_bound(tsc);
-   return s_return_single(tsc, TR7_FROM_CHAR(car));
+   return do_pop_continue_single(tsc, 2, TR7_FROM_CHAR(car));
 }
 
 /* implement 'string-set!' */
-static eval_status_t proc_string_set(tr7_engine_t tsc)
+static eval_status_t proc_string_set(tr7_engine_t tsc, int nargs)
 {
-   tr7_t string = TR7_CAR(tsc->args);
-   size_t index = (tr7_uint_t)tr7_to_int(TR7_CADR(tsc->args));
-   tr7_char_t car = TR7_TO_CHAR(TR7_CADDR(tsc->args));
+   tr7_t string = tsc->stack.cur[0];
+   size_t index = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
+   tr7_char_t car = TR7_TO_CHAR(tsc->stack.cur[2]);
    if (tr7_is_immutable(string))
       return error_immutable(tsc);
    if (!tr7_string_set(tsc, string, index, car))
       return error_out_of_bound(tsc);
-   return s_return_void(tsc);
+   return do_pop_continue_void(tsc, 3);
 }
 
-static eval_status_t do_string_cmp(tr7_engine_t tsc, int cmp, int (*cmpfun)(tr7_char_t,tr7_char_t))
+static eval_status_t do_string_cmp(tr7_engine_t tsc, int nargs, int cmp, int (*cmpfun)(tr7_char_t,tr7_char_t))
 {
-   int c;
+   int c, iarg = 0, res = 1;
    tr7_char_t car, car2;
-   tr7_t x = tsc->args;
-   const uint8_t *str2, *str = TR7_CONTENT_STRING(TR7_CAR(x));
-   tr7_uint_t idx, idx2, len2, len = TR7_LENGTH_STRING(TR7_CAR(x));
-   for(x = TR7_CDR(x) ; TR7_IS_PAIR(x) ; x = TR7_CDR(x)) {
-      str2 = TR7_CONTENT_STRING(TR7_CAR(x));
-      len2 = TR7_LENGTH_STRING(TR7_CAR(x));
+   tr7_t x = tsc->stack.cur[iarg];
+   const uint8_t *str2, *str = TR7_CONTENT_STRING(x);
+   tr7_uint_t idx, idx2, len2, len = TR7_LENGTH_STRING(x);
+   while (res && ++iarg < nargs) {
+      x = tsc->stack.cur[iarg];
+      str2 = TR7_CONTENT_STRING(x);
+      len2 = TR7_LENGTH_STRING(x);
       for (idx = idx2 = 0; ; ) {
          if (idx >= len)
             c = idx2 >= len2 ? TR7_CMP_EQUAL : TR7_CMP_LESSER;
@@ -9291,90 +9283,108 @@ static eval_status_t do_string_cmp(tr7_engine_t tsc, int cmp, int (*cmpfun)(tr7_
          }
          break;
       }
-      if (!(c & cmp))
-         return s_return_false(tsc);
+      res = c & cmp;
       str = str2;
       len = len2;
    }
-   return s_return_true(tsc);
+   return do_pop_continue_boolean(tsc, nargs, res);
 }
 
-static eval_status_t do_string_compare(tr7_engine_t tsc, int cmp)
+static eval_status_t do_string_compare(tr7_engine_t tsc, int nargs, int cmp)
 {
-      return do_string_cmp(tsc, cmp, char_cmp);
+      return do_string_cmp(tsc, nargs, cmp, char_cmp);
 }
 
 /* implement 'string=?' */
-static eval_status_t proc_string_eq(tr7_engine_t tsc)
+static eval_status_t proc_string_eq(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare(tsc, TR7_CMP_EQUAL);
+   return do_string_compare(tsc, nargs, TR7_CMP_EQUAL);
 }
 
 /* implement 'string<?' */
-static eval_status_t proc_string_lt(tr7_engine_t tsc)
+static eval_status_t proc_string_lt(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare(tsc, TR7_CMP_LESSER);
+   return do_string_compare(tsc, nargs, TR7_CMP_LESSER);
 }
 
 /* implement 'string>?' */
-static eval_status_t proc_string_gt(tr7_engine_t tsc)
+static eval_status_t proc_string_gt(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare(tsc, TR7_CMP_GREATER);
+   return do_string_compare(tsc, nargs, TR7_CMP_GREATER);
 }
 
 /* implement 'string<=?' */
-static eval_status_t proc_string_le(tr7_engine_t tsc)
+static eval_status_t proc_string_le(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare(tsc, TR7_CMP_LESSER |TR7_CMP_EQUAL);
+   return do_string_compare(tsc, nargs, TR7_CMP_LESSER |TR7_CMP_EQUAL);
 }
 
 /* implement 'string>=?' */
-static eval_status_t proc_string_ge(tr7_engine_t tsc)
+static eval_status_t proc_string_ge(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
+   return do_string_compare(tsc, nargs, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
 
 /* implement 'string-append' */
-static eval_status_t proc_string_append(tr7_engine_t tsc)
+static eval_status_t proc_string_append(tr7_engine_t tsc, int nargs)
 {
+   int iarg;
    uint8_t *str;
    tr7_t x, r;
    tr7_uint_t len;
    /* compute needed length for new string */
-   for (len = 0, x = tsc->args; TR7_IS_PAIR(x); x = TR7_CDR(x))
-      len += TR7_LENGTH_STRING(TR7_CAR(x));
+   for (len = 0, iarg = 0 ; iarg < nargs ; iarg++)
+      len += TR7_LENGTH_STRING(tsc->stack.cur[iarg]);
    /* allocate the result */
    r = tr7_make_string(tsc, len);
    if (TR7_IS_STRING(r)) {
-      for (x = tsc->args, str = TR7_CONTENT_STRING(r) ; TR7_IS_PAIR(x); x = TR7_CDR(x)) {
-         len = TR7_LENGTH_STRING(TR7_CAR(x));
-         memcpy(str, TR7_CONTENT_STRING(TR7_CAR(x)), len);
+      str = TR7_CONTENT_STRING(r);
+      for (len = 0, iarg = 0 ; iarg < nargs ; iarg++) {
+         x = tsc->stack.cur[iarg];
+         len = TR7_LENGTH_STRING(x);
+         memcpy(str, TR7_CONTENT_STRING(x), len);
          str += len;
       }
    }
-   return s_return_single(tsc, r);
+   return do_pop_continue_single_alloc(tsc, nargs, r);
 }
+
+
+
+
+
+
+
+
+
+
+
+
 
 /*
 * gets zero, one or two indexes from args
 * returns the count of indexes gotten
 */
-static int get_start_end(tr7_t args, tr7_int_t indexes[2])
+static int get_start_end(tr7_t args[], int nargs, tr7_int_t indexes[2])
 {
-   if (!TR7_IS_PAIR(args))
-      return 0;
+   int r = nargs;
+   if (nargs > 0) {
+      indexes[0] = tr7_to_int(args[0]);
+      if (indexes[0] < 0)
+         r = -1;
+      else if (nargs > 1) {
+         indexes[1] = tr7_to_int(args[1]);
+         if (indexes[1] < indexes[0])
+            r = -1;
+      }
+   }
+   return r;
+}
 
-   indexes[0] = tr7_to_int(TR7_CAR(args));
-   if (indexes[0] < 0)
-      return -1;
-   args = TR7_CDR(args);
-   if (!TR7_IS_PAIR(args))
-      return 1;
-
-   indexes[1] = tr7_to_int(TR7_CAR(args));
-   if (indexes[1] < indexes[0])
-      return -1;
-   return 2;
+static int old_get_start_end(tr7_t args, tr7_int_t indexes[2])
+{
+   tr7_t arr[2];
+   return get_start_end(arr, tr7_get_list_cars(args, 2, arr, NULL), indexes);
 }
 
 struct substring_desc {
@@ -9384,7 +9394,7 @@ struct substring_desc {
    tr7_int_t offsets[2];
 };
 
-static int make_substring_desc(tr7_t args, struct substring_desc *subd, tr7_t string)
+static int make_substring_desc(tr7_t args[], int nargs, struct substring_desc *subd, tr7_t string)
 {
    int n;
    ssize_t ssz;
@@ -9395,7 +9405,7 @@ static int make_substring_desc(tr7_t args, struct substring_desc *subd, tr7_t st
    subd->length = len = TR7_LENGTH_STRING(string);
 
    /* get bounds */
-   n = get_start_end(args, subd->indexes);
+   n = get_start_end(args, nargs, subd->indexes);
    if (n < 0)
       return 0;
    if (n == 0) {
@@ -9421,68 +9431,95 @@ static int make_substring_desc(tr7_t args, struct substring_desc *subd, tr7_t st
    return 1;
 }
 
-static int get_substring_desc(tr7_t args, struct substring_desc *subd)
+static int get_substring_desc(tr7_t args[], int nargs, struct substring_desc *subd)
 {
-   return make_substring_desc(TR7_CDR(args), subd, TR7_CAR(args));
+   return make_substring_desc(&args[1], nargs - 1, subd, args[0]);
+}
+
+static int old_make_substring_desc(tr7_t args, struct substring_desc *subd, tr7_t string)
+{
+   tr7_t arr[2];
+   return make_substring_desc(arr, tr7_get_list_cars(args, 2, arr, NULL), subd, string);
+}
+
+static int old_get_substring_desc(tr7_t args, struct substring_desc *subd)
+{
+   return old_make_substring_desc(TR7_CDR(args), subd, TR7_CAR(args));
+}
+
+/* implement 'list->string' */
+static eval_status_t proc_list_to_string(tr7_engine_t tsc, int nargs)
+{
+   uint8_t *str;
+   tr7_t it, res;
+   unsigned len;
+   tr7_t lst = tsc->stack.cur[0];
+   for (len = 0, it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      if (!TR7_IS_CHAR(TR7_CAR(it)))
+         return Error_1(tsc, "expected char but got ", TR7_CAR(lst));
+      len += char_length(TR7_TO_CHAR(TR7_CAR(it)));
+   }
+   res = tr7_make_string(tsc, len);
+   if (!TR7_IS_NIL(res)) {
+      str = TR7_CONTENT_STRING(res);
+      for (it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it))
+         str += char_to_utf8(TR7_TO_CHAR(TR7_CAR(it)), str);
+   }
+   return do_pop_continue_single_alloc(tsc, 1, res);
 }
 
 /* implement 'string->list' */
-static eval_status_t proc_string_to_list(tr7_engine_t tsc)
+static eval_status_t proc_string_to_list(tr7_engine_t tsc, int nargs)
 {
    tr7_char_t car;
-   tr7_t *l, r, x;
+   tr7_t *l, res, x;
    struct substring_desc subd;
 
-   if (!get_substring_desc(tsc->args, &subd))
-      goto bound_error;
+   if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
+      return error_out_of_bound(tsc);
 
    /* make list */
-   r = TR7_NIL;
-   l = &r;
+   res = TR7_NIL;
+   l = &res;
    while(subd.offsets[0] < subd.offsets[1]) {
       subd.offsets[0] += utf8_to_char((uint8_t*)&subd.string[subd.offsets[0]], &car);
       *l = x = tr7_cons(tsc, TR7_FROM_CHAR(car), TR7_NIL);
       l = &TR7_CDR(x);
    }
-   return s_return_single(tsc, r);
-
-bound_error:
-   return error_out_of_bound(tsc);
+   return do_pop_continue_single_alloc(tsc, nargs, res);
 }
 
 /* implement 'substring' and 'string-copy' */
-static eval_status_t proc_string_copy(tr7_engine_t tsc)
+static eval_status_t proc_string_copy(tr7_engine_t tsc, int nargs)
 {
    tr7_t res;
    struct substring_desc subd;
-   if (!get_substring_desc(tsc->args, &subd))
+   if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
       return error_out_of_bound(tsc);
    res = tr7_make_string_copy_length(tsc, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
-   return s_return_single_alloc(tsc, res);
+   return do_pop_continue_single_alloc(tsc, nargs, res);
 }
 
 /* implement 'string-copy!' */
-static eval_status_t proc_string_copy_to(tr7_engine_t tsc)
+static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
 {
-   tr7_t args, to;
+   tr7_t to;
    uint8_t *str, *cpy;
    ssize_t ssz;
    size_t at, len, start, stop, slen, dlen;
    struct substring_desc subd;
 
    /* get destination data */
-   args = tsc->args;
-   to = TR7_CAR(args);
+   to = tsc->stack.cur[0];
    str = TR7_CONTENT_STRING(to);
    len = TR7_LENGTH_STRING(to);
-   args = TR7_CDR(args);
-   at = tr7_to_int(TR7_CAR(args));
+   at = tr7_to_int(tsc->stack.cur[1]);
    ssz = utf8str_offset(str, len, at);
    if (ssz < 0)
       goto bound_error;
 
    /* get source data */
-   if (!get_substring_desc(TR7_CDR(args), &subd))
+   if (!get_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd))
       goto bound_error;
 
    /* replaced destination length */
@@ -9515,28 +9552,26 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc)
       memcpy(&cpy[start + slen], &str[start + dlen], len - stop);
       memfree(tsc, str);
    }
-   return s_return_single(tsc, to);
+   return do_pop_continue_single(tsc, nargs, to);
 
 bound_error:
    return error_out_of_bound(tsc);
 }
 
 /* implement 'string-fill!' */
-static eval_status_t proc_string_fill(tr7_engine_t tsc)
+static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
 {
    uint8_t buf[UTF8BUFFSIZE];
    tr7_char_t car;
-   tr7_t args, to;
+   tr7_t to;
    uint8_t *cpy;
    size_t szc, nlen, olen, nc;
    struct substring_desc subd;
 
    /* get parameters */
-   args = tsc->args;
-   to = TR7_CAR(args);
-   args = TR7_CDR(args);
-   car = TR7_TO_CHAR(TR7_CAR(args));
-   if (!make_substring_desc(TR7_CDR(args), &subd, to))
+   to = tsc->stack.cur[0];
+   car = TR7_TO_CHAR(tsc->stack.cur[1]);
+   if (!make_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd, to))
       return error_out_of_bound(tsc);
 
    /* lengths */
@@ -9574,7 +9609,7 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc)
       memcpy(&cpy[subd.offsets[0]], &subd.string[subd.offsets[1]], subd.length - subd.offsets[1]);
       memfree(tsc, subd.string);
    }
-   return s_return_single(tsc, to);
+   return do_pop_continue_single(tsc, nargs, to);
 }
 
 /*************************************************************************
@@ -9582,39 +9617,39 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc)
 * ----------------------
 */
 #if USE_SCHEME_CHAR
-static eval_status_t do_char_cmp_ci(tr7_engine_t tsc, int cmpmsk)
+static eval_status_t do_char_cmp_ci(tr7_engine_t tsc, int nargs, int cmpmsk)
 {
-   return do_char_cmp_fun(tsc, cmpmsk, char_cmp_ci);
+   return do_char_cmp_fun(tsc, nargs, cmpmsk, char_cmp_ci);
 }
 
 /* implement 'char-ci=?' */
-static eval_status_t proc_char_eq_ci(tr7_engine_t tsc)
+static eval_status_t proc_char_eq_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp_ci(tsc, TR7_CMP_EQUAL);
+   return do_char_cmp_ci(tsc, nargs, TR7_CMP_EQUAL);
 }
 
 /* implement 'char-ci<?' */
-static eval_status_t proc_char_lt_ci(tr7_engine_t tsc)
+static eval_status_t proc_char_lt_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp_ci(tsc, TR7_CMP_LESSER);
+   return do_char_cmp_ci(tsc, nargs, TR7_CMP_LESSER);
 }
 
 /* implement 'char-ci>?' */
-static eval_status_t proc_char_gt_ci(tr7_engine_t tsc)
+static eval_status_t proc_char_gt_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp_ci(tsc, TR7_CMP_GREATER);
+   return do_char_cmp_ci(tsc, nargs, TR7_CMP_GREATER);
 }
 
 /* implement 'char-ci<=?' */
-static eval_status_t proc_char_le_ci(tr7_engine_t tsc)
+static eval_status_t proc_char_le_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp_ci(tsc, TR7_CMP_LESSER | TR7_CMP_EQUAL);
+   return do_char_cmp_ci(tsc, nargs, TR7_CMP_LESSER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char-ci>=?' */
-static eval_status_t proc_char_ge_ci(tr7_engine_t tsc)
+static eval_status_t proc_char_ge_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp_ci(tsc, TR7_CMP_GREATER | TR7_CMP_EQUAL);
+   return do_char_cmp_ci(tsc, nargs, TR7_CMP_GREATER | TR7_CMP_EQUAL);
 }
 
 /* implement 'char-alphabetic?' */
@@ -9673,39 +9708,39 @@ static eval_status_t proc_char_digit_value(tr7_engine_t tsc)
    return s_return_integer(tsc, (int)(c - '0'));
 }
 
-static eval_status_t do_string_compare_ci(tr7_engine_t tsc, int cmp)
+static eval_status_t do_string_compare_ci(tr7_engine_t tsc, int nargs, int cmp)
 {
-      return do_string_cmp(tsc, cmp, char_cmp_ci);
+      return do_string_cmp(tsc, nargs, cmp, char_cmp_ci);
 }
 
 /* implement 'string-ci=?' */
-static eval_status_t proc_string_eq_ci(tr7_engine_t tsc)
+static eval_status_t proc_string_eq_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare_ci(tsc, TR7_CMP_EQUAL);
+   return do_string_compare_ci(tsc, nargs, TR7_CMP_EQUAL);
 }
 
 /* implement 'string-ci<?' */
-static eval_status_t proc_string_lt_ci(tr7_engine_t tsc)
+static eval_status_t proc_string_lt_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare_ci(tsc, TR7_CMP_LESSER);
+   return do_string_compare_ci(tsc, nargs, TR7_CMP_LESSER);
 }
 
 /* implement 'string-ci>?' */
-static eval_status_t proc_string_gt_ci(tr7_engine_t tsc)
+static eval_status_t proc_string_gt_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare_ci(tsc, TR7_CMP_GREATER);
+   return do_string_compare_ci(tsc, nargs, TR7_CMP_GREATER);
 }
 
 /* implement 'string-ci<=?' */
-static eval_status_t proc_string_le_ci(tr7_engine_t tsc)
+static eval_status_t proc_string_le_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare_ci(tsc, TR7_CMP_LESSER |TR7_CMP_EQUAL);
+   return do_string_compare_ci(tsc, nargs, TR7_CMP_LESSER |TR7_CMP_EQUAL);
 }
 
 /* implement 'string-ci>=?' */
-static eval_status_t proc_string_ge_ci(tr7_engine_t tsc)
+static eval_status_t proc_string_ge_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare_ci(tsc, TR7_CMP_GREATER |TR7_CMP_EQUAL);
+   return do_string_compare_ci(tsc, nargs, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
 
 static eval_status_t do_change_case(tr7_engine_t tsc, tr7_char_t (*cvtfun)(tr7_char_t))
@@ -9838,7 +9873,7 @@ static int make_subvector_desc(tr7_t args, struct subvector_desc *subd, tr7_t ve
    subd->length = TR7_VECTOR_LENGTH(vec);
 
    /* get bounds */
-   n = get_start_end(args, subd->indexes);
+   n = old_get_start_end(args, subd->indexes);
    if (n < 0)
       return 0;
    if (n == 0)
@@ -9995,7 +10030,7 @@ static eval_status_t proc_string_to_vector(tr7_engine_t tsc)
    struct substring_desc subd;
    tr7_t res, *items;
 
-   if (!get_substring_desc(tsc->args, &subd))
+   if (!old_get_substring_desc(tsc->args, &subd))
       return error_out_of_bound(tsc);
 
    /* allocate */
@@ -10123,7 +10158,7 @@ static int make_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd, 
    subd->length = TR7_BYTEVECTOR_LENGTH(bv);
 
    /* get bounds */
-   n = get_start_end(args, subd->indexes);
+   n = old_get_start_end(args, subd->indexes);
    if (n < 0)
       return 0;
    if (n == 0)
@@ -10251,7 +10286,7 @@ static eval_status_t proc_string_to_utf8(tr7_engine_t tsc)
    tr7_t res;
    struct substring_desc subd;
 
-   if (!get_substring_desc(tsc->args, &subd))
+   if (!old_get_substring_desc(tsc->args, &subd))
       return error_out_of_bound(tsc);
 
    res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
@@ -10910,7 +10945,7 @@ static eval_status_t proc_write_string(tr7_engine_t tsc)
    pt = get_optional_outport(tsc, args);
    if (!TR7_IS_NIL(args))
       args = TR7_CDR(args);
-   if (!make_substring_desc(args, &subd, str))
+   if (!old_make_substring_desc(args, &subd, str))
       return error_out_of_bound(tsc);
    port_write_utf8_length(tsc, pt, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return s_return_void(tsc);
@@ -16668,34 +16703,34 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_str2sym, "string->symbol", 1, 1, TR7ARG_STRING, STR2SYM)
 
    /*------- char ----------*/
-   _OLD_PROC___(proc_is_char, "char?", 1, 1, TR7ARG_ANY, CHARP)
-   _OLD_PROC___(proc_char_eq, "char=?", 2, INF_ARG, TR7ARG_CHAR, CHAREQP)
-   _OLD_PROC___(proc_char_lt, "char<?", 2, INF_ARG, TR7ARG_CHAR, CHARLTP)
-   _OLD_PROC___(proc_char_gt, "char>?", 2, INF_ARG, TR7ARG_CHAR, CHARGTP)
-   _OLD_PROC___(proc_char_le, "char<=?", 2, INF_ARG, TR7ARG_CHAR, CHARLEP)
-   _OLD_PROC___(proc_char_ge, "char>=?", 2, INF_ARG, TR7ARG_CHAR, CHARGEP)
-   _OLD_PROC___(proc_char2int, "char->integer", 1, 1, TR7ARG_CHAR, CHAR2INT)
-   _OLD_PROC___(proc_int2char, "integer->char", 1, 1, TR7ARG_NATURAL, INT2CHAR)
+   _PROC___(proc_is_char, "char?", 1, 1, TR7ARG_ANY, CHARP)
+   _PROC___(proc_char_eq, "char=?", 2, INF_ARG, TR7ARG_CHAR, CHAREQP)
+   _PROC___(proc_char_lt, "char<?", 2, INF_ARG, TR7ARG_CHAR, CHARLTP)
+   _PROC___(proc_char_gt, "char>?", 2, INF_ARG, TR7ARG_CHAR, CHARGTP)
+   _PROC___(proc_char_le, "char<=?", 2, INF_ARG, TR7ARG_CHAR, CHARLEP)
+   _PROC___(proc_char_ge, "char>=?", 2, INF_ARG, TR7ARG_CHAR, CHARGEP)
+   _PROC___(proc_char2int, "char->integer", 1, 1, TR7ARG_CHAR, CHAR2INT)
+   _PROC___(proc_int2char, "integer->char", 1, 1, TR7ARG_NATURAL, INT2CHAR)
 
    /*------- string ----------*/
-   _OLD_PROC___(proc_is_string, "string?", 1, 1, TR7ARG_ANY, STRINGP)
-   _OLD_PROC___(proc_make_string, "make-string", 1, 2, TR7ARG_NATURAL TR7ARG_CHAR, MKSTRING)
-   _OLD_PROC___(proc_string, "string", 0, INF_ARG, TR7ARG_CHAR, STRING)
-   _OLD_PROC___(proc_string_length, "string-length", 1, 1, TR7ARG_STRING, STRLEN)
-   _OLD_PROC___(proc_string_ref, "string-ref", 2, 2, TR7ARG_STRING TR7ARG_NATURAL, STRREF)
-   _OLD_PROC___(proc_string_set, "string-set!", 3, 3, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_CHAR, STRSET)
-   _OLD_PROC___(proc_string_eq, "string=?", 2, INF_ARG, TR7ARG_STRING, STRING_EQP)
-   _OLD_PROC___(proc_string_lt, "string<?", 2, INF_ARG, TR7ARG_STRING, STRING_LTP)
-   _OLD_PROC___(proc_string_gt, "string>?", 2, INF_ARG, TR7ARG_STRING, STRING_GTP)
-   _OLD_PROC___(proc_string_le, "string<=?", 2, INF_ARG, TR7ARG_STRING, STRING_LEP)
-   _OLD_PROC___(proc_string_ge, "string>=?", 2, INF_ARG, TR7ARG_STRING, STRING_GEP)
-   _OLD_PROC___(proc_string_append, "string-append", 0, INF_ARG, TR7ARG_STRING, STRAPPEND)
-   _OLD_PROC___(proc_string_to_list, "string->list", 1, 3, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_NATURAL, STR2LST)
-   _OLD_PROC___(proc_list_to_string, "list->string", 1, 1, TR7ARG_PROPER_LIST, LST2STR)
-   _OLD_PROC___(proc_string_copy, "substring", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, SUBSTR)
-   _OLD_PROC___(proc_string_copy, "string-copy", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRCPY)
-   _OLD_PROC___(proc_string_copy_to, "string-copy!", 3, 5, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_STRING TR7ARG_NATURAL, STRCPYSET)
-   _OLD_PROC___(proc_string_fill, "string-fill!", 2, 4, TR7ARG_STRING TR7ARG_CHAR TR7ARG_NATURAL, STRFILL)
+   _PROC___(proc_is_string, "string?", 1, 1, TR7ARG_ANY, STRINGP)
+   _PROC___(proc_make_string, "make-string", 1, 2, TR7ARG_NATURAL TR7ARG_CHAR, MKSTRING)
+   _PROC___(proc_string, "string", 0, INF_ARG, TR7ARG_CHAR, STRING)
+   _PROC___(proc_string_length, "string-length", 1, 1, TR7ARG_STRING, STRLEN)
+   _PROC___(proc_string_ref, "string-ref", 2, 2, TR7ARG_STRING TR7ARG_NATURAL, STRREF)
+   _PROC___(proc_string_set, "string-set!", 3, 3, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_CHAR, STRSET)
+   _PROC___(proc_string_eq, "string=?", 2, INF_ARG, TR7ARG_STRING, STRING_EQP)
+   _PROC___(proc_string_lt, "string<?", 2, INF_ARG, TR7ARG_STRING, STRING_LTP)
+   _PROC___(proc_string_gt, "string>?", 2, INF_ARG, TR7ARG_STRING, STRING_GTP)
+   _PROC___(proc_string_le, "string<=?", 2, INF_ARG, TR7ARG_STRING, STRING_LEP)
+   _PROC___(proc_string_ge, "string>=?", 2, INF_ARG, TR7ARG_STRING, STRING_GEP)
+   _PROC___(proc_string_append, "string-append", 0, INF_ARG, TR7ARG_STRING, STRAPPEND)
+   _PROC___(proc_string_to_list, "string->list", 1, 3, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_NATURAL, STR2LST)
+   _PROC___(proc_list_to_string, "list->string", 1, 1, TR7ARG_PROPER_LIST, LST2STR)
+   _PROC___(proc_string_copy, "substring", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, SUBSTR)
+   _PROC___(proc_string_copy, "string-copy", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRCPY) /* TODO ALIAS? */
+   _PROC___(proc_string_copy_to, "string-copy!", 3, 5, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_STRING TR7ARG_NATURAL, STRCPYSET)
+   _PROC___(proc_string_fill, "string-fill!", 2, 4, TR7ARG_STRING TR7ARG_CHAR TR7ARG_NATURAL, STRFILL)
 
    /*------- vector ----------*/
    _OLD_PROC___(proc_is_vector, "vector?", 1, 1, TR7ARG_ANY, VECTORP)
@@ -16823,11 +16858,11 @@ _END_LIBRARY_(case_lambda)
 #if USE_SCHEME_CHAR
 _BEGIN_LIBRARY_(char, "scheme/char")
    /* char */
-   _OLD_PROC___(proc_char_eq_ci, "char-ci=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIEQP)
-   _OLD_PROC___(proc_char_lt_ci, "char-ci<?", 2, INF_ARG, TR7ARG_CHAR, CHARCILTP)
-   _OLD_PROC___(proc_char_gt_ci, "char-ci>?", 2, INF_ARG, TR7ARG_CHAR, CHARCIGTP)
-   _OLD_PROC___(proc_char_le_ci, "char-ci<=?", 2, INF_ARG, TR7ARG_CHAR, CHARCILEP)
-   _OLD_PROC___(proc_char_ge_ci, "char-ci>=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIGEP)
+   _PROC___(proc_char_eq_ci, "char-ci=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIEQP)
+   _PROC___(proc_char_lt_ci, "char-ci<?", 2, INF_ARG, TR7ARG_CHAR, CHARCILTP)
+   _PROC___(proc_char_gt_ci, "char-ci>?", 2, INF_ARG, TR7ARG_CHAR, CHARCIGTP)
+   _PROC___(proc_char_le_ci, "char-ci<=?", 2, INF_ARG, TR7ARG_CHAR, CHARCILEP)
+   _PROC___(proc_char_ge_ci, "char-ci>=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIGEP)
    _OLD_PROC___(proc_char_is_alpha, "char-alphabetic?", 1, 1, TR7ARG_CHAR, CHARALPHAP)
    _OLD_PROC___(proc_char_is_num, "char-numeric?", 1, 1, TR7ARG_CHAR, CHARNUMP)
    _OLD_PROC___(proc_char_is_space, "char-whitespace?", 1, 1, TR7ARG_CHAR, CHARWHITEP)
@@ -16838,11 +16873,11 @@ _BEGIN_LIBRARY_(char, "scheme/char")
    _OLD_PROC___(proc_char_downcase, "char-downcase", 1, 1, TR7ARG_CHAR, CHARDOWN)
    _OLD_PROC___(proc_char_downcase, "char-foldcase", 1, 1, TR7ARG_CHAR, CHARFOLD)
    /* string */
-   _OLD_PROC___(proc_string_eq_ci, "string-ci=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_EQP)
-   _OLD_PROC___(proc_string_lt_ci, "string-ci<?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LTP)
-   _OLD_PROC___(proc_string_gt_ci, "string-ci>?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_GTP)
-   _OLD_PROC___(proc_string_le_ci, "string-ci<=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LEP)
-   _OLD_PROC___(proc_string_ge_ci, "string-ci>=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_GEP)
+   _PROC___(proc_string_eq_ci, "string-ci=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_EQP)
+   _PROC___(proc_string_lt_ci, "string-ci<?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LTP)
+   _PROC___(proc_string_gt_ci, "string-ci>?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_GTP)
+   _PROC___(proc_string_le_ci, "string-ci<=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LEP)
+   _PROC___(proc_string_ge_ci, "string-ci>=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_GEP)
    _OLD_PROC___(proc_string_upcase, "string-upcase", 1, 1, TR7ARG_STRING, STRUP)
    _OLD_PROC___(proc_string_downcase, "string-downcase", 1, 1, TR7ARG_STRING, STRDOWN)
    _OLD_PROC___(proc_string_downcase, "string-foldcase", 1, 1, TR7ARG_STRING, STRFOLD)
