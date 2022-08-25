@@ -9077,42 +9077,40 @@ static eval_status_t proc_cddddr(tr7_engine_t tsc, int nargs)
 /* ========== symbol ========== */
 
 /* implement 'symbol?' */
-static eval_status_t proc_is_symbol(tr7_engine_t tsc)
+static eval_status_t proc_is_symbol(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, TR7_IS_SYMBOL(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_SYMBOL(tsc->stack.cur[0]));
 }
 
 /* implement 'symbol=?' */
-static eval_status_t proc_is_symbol_eq(tr7_engine_t tsc)
+static eval_status_t proc_symbol_eq(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->args;
-   tr7_t v = TR7_CAR(x);
-   if (TR7_IS_SYMBOL(v))
-      do {
-         x = TR7_CDR(x);
-         if (TR7_IS_NIL(x))
-            return s_return_true(tsc);
-      } while(v == TR7_CAR(x));
-   return s_return_false(tsc);
+   int idx = 0;
+   tr7_t x = tsc->stack.cur[idx];
+   int res = TR7_IS_SYMBOL(x);
+   while (res && ++idx < nargs)
+      if (!TR7EQ(x, tsc->stack.cur[idx]))
+         res = 0;
+   return do_pop_continue_boolean(tsc, nargs, res);
 }
 
 /* implement 'string->symbol' */
-static eval_status_t proc_str2sym(tr7_engine_t tsc)
+static eval_status_t proc_str2sym(tr7_engine_t tsc, int nargs)
 {
-   tr7_t s = TR7_CAR(tsc->args);
+   tr7_t s = tsc->stack.cur[0];
    const char *v = (char *)TR7_CONTENT_STRING(s);
    size_t l = TR7_LENGTH_STRING(s);
-   return s_return_single(tsc, tr7_get_symbol_length(tsc, v, l, 1));
+   return do_pop_continue_single(tsc, 1, tr7_get_symbol_length(tsc, v, l, 1));
 }
 
 /* implement 'symbol->string' */
-static eval_status_t proc_sym2str(tr7_engine_t tsc)
+static eval_status_t proc_sym2str(tr7_engine_t tsc, int nargs)
 {
-   tr7_t s = TR7_CAR(tsc->args);
+   tr7_t s = tsc->stack.cur[0];
    const char *v = (char *)TR7_CONTENT_SYMBOL(s);
    tr7_t x = tr7_make_string_copy(tsc, v);
    tr7_set_immutable(x);
-   return s_return_single(tsc, x);
+   return do_pop_continue_single(tsc, 1, x);
 }
 
 /* ========== char ========== */
@@ -16664,10 +16662,10 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    ___OPER_(_oper_assoc_then, ASSOC_THEN)
 
    /*------- symbol ----------*/
-   _OLD_PROC___(proc_is_symbol, "symbol?", 1, 1, TR7ARG_ANY, SYMBOLP)
-   _OLD_PROC___(proc_is_symbol_eq, "symbol=?", 1, INF_ARG, TR7ARG_ANY, SYMBOLEQP)
-   _OLD_PROC___(proc_sym2str, "symbol->string", 1, 1, TR7ARG_SYMBOL, SYM2STR)
-   _OLD_PROC___(proc_str2sym, "string->symbol", 1, 1, TR7ARG_STRING, STR2SYM)
+   _PROC___(proc_is_symbol, "symbol?", 1, 1, TR7ARG_ANY, SYMBOLP)
+   _PROC___(proc_symbol_eq, "symbol=?", 1, INF_ARG, TR7ARG_ANY, SYMBOLEQP)
+   _PROC___(proc_sym2str, "symbol->string", 1, 1, TR7ARG_SYMBOL, SYM2STR)
+   _PROC___(proc_str2sym, "string->symbol", 1, 1, TR7ARG_STRING, STR2SYM)
 
    /*------- char ----------*/
    _OLD_PROC___(proc_is_char, "char?", 1, 1, TR7ARG_ANY, CHARP)
