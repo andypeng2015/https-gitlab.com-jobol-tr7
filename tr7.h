@@ -984,12 +984,15 @@ typedef struct tr7_vector *tr7_record_t;
 #define TR7_FROM_RECORD(r)          TR7_FROM_CELL(r)
 
 #define TR7_RECORD_LENGTH(r)        TR7_HEAD_UVALUE((r)->head)
-#define TR7_RECORD_ITEM(r,i)        (r)->items[i]
+#define TR7_RECORD_ITEMS(r)         ((r)->items)
+#define TR7_RECORD_ITEM(r,i)        (TR7_RECORD_ITEMS(r)[i])
 
 #define TR7_CELL_RECORD_LENGTH(c)   TR7_RECORD_LENGTH(TR7_CELL_TO_RECORD(c))
+#define TR7_CELL_RECORD_ITEMS(c)    TR7_RECORD_ITEMS(TR7_CELL_TO_RECORD(c))
 #define TR7_CELL_RECORD_ITEM(c,i)   TR7_RECORD_ITEM(TR7_CELL_TO_RECORD(c),i)
 
 #define TR7_LENGTH_RECORD(t)        TR7_RECORD_LENGTH(TR7_TO_RECORD(t))
+#define TR7_ITEMS_RECORD(t)         TR7_RECORD_ITEMS(TR7_TO_RECORD(t))
 #define TR7_ITEM_RECORD(t,i)        TR7_RECORD_ITEM(TR7_TO_RECORD(t),i)
 /*
 **************************************************************************

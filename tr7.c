@@ -4340,14 +4340,14 @@ static tr7_t mk_promise(tr7_engine_t tsc, int flags, tr7_t expr, tr7_t env)
 #define RECORD_DESC_NAME          1
 #define RECORD_DESC_PARENT        2
 #define RECORD_DESC_FIELD_COUNT   3
-#define RECORD_DESC_FIELD_OFFSET  4
+#define RECORD_DESC_FIELDS_OFFSET 4
 /*
 * Return the record pointer if 'item' is a record descriptor, or otherwise NULL
 */
 tr7_record_t tr7_as_record_desc(tr7_t item)
 {
    tr7_record_t desc = TR7_AS_RECORD(item);
-   return (desc && TR7_RECORD_ITEM(desc, RECORD_DESC_SELF) == item) ? desc : NULL;
+   return (desc != NULL && TR7_RECORD_ITEM(desc, RECORD_DESC_SELF) == item) ? desc : NULL;
 }
 /*
 * Is 'item' a record descriptor?
@@ -4360,7 +4360,8 @@ int tr7_is_record_desc(tr7_t item)
 */
 static unsigned record_desc_field_count(tr7_t recdesc)
 {
-   return (unsigned)TR7_TO_INT(TR7_ITEM_RECORD(recdesc, RECORD_DESC_FIELD_COUNT));
+   tr7_t fv = TR7_ITEM_RECORD(recdesc, RECORD_DESC_FIELD_COUNT);
+   return (unsigned)TR7_TO_UINT(fv);
 }
 /*
 * Create a record descriptor of name and count fields, return it
@@ -4368,21 +4369,23 @@ static unsigned record_desc_field_count(tr7_t recdesc)
 static tr7_t mk_record_desc(tr7_engine_t tsc, tr7_t name, tr7_t parent, unsigned count)
 {
    unsigned idx, nrfields = count;
-   unsigned len = RECORD_DESC_FIELD_OFFSET + 2 * count;
+   unsigned len = RECORD_DESC_FIELDS_OFFSET + 2 * count;
    tr7_record_t par, desc = get_cells(tsc, 1 + len, 0);
    if (!desc)
       return TR7_VOID;
-   par = tr7_as_record_desc(parent);
-   if (par != NULL)
-      nrfields += record_desc_field_count(parent);
-   else
-      parent = TR7_FALSE;
+   if (!TR7_IS_FALSE(parent)) {
+      par = tr7_as_record_desc(parent);
+      if (par != NULL)
+         nrfields += record_desc_field_count(parent);
+      else
+         parent = TR7_FALSE;
+   }
    desc->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_RECORD);
    TR7_RECORD_ITEM(desc, RECORD_DESC_SELF) = TR7_FROM_RECORD(desc);
    TR7_RECORD_ITEM(desc, RECORD_DESC_NAME) = name;
    TR7_RECORD_ITEM(desc, RECORD_DESC_PARENT) = parent;
    TR7_RECORD_ITEM(desc, RECORD_DESC_FIELD_COUNT) = TR7_FROM_INT(nrfields);
-   for (idx = RECORD_DESC_FIELD_OFFSET ; idx < len ; idx++)
+   for (idx = RECORD_DESC_FIELDS_OFFSET ; idx < len ; idx++)
       TR7_RECORD_ITEM(desc, idx) = TR7_FALSE;
 
    return push_recent_cell(tsc, desc);
@@ -4393,7 +4396,7 @@ static tr7_t mk_record_desc(tr7_engine_t tsc, tr7_t name, tr7_t parent, unsigned
 static int record_desc_put_field(tr7_engine_t tsc, tr7_t recdesc, unsigned index, tr7_t name, int mutable)
 {
    tr7_record_t desc = TR7_TO_RECORD(recdesc);
-   unsigned idx = RECORD_DESC_FIELD_OFFSET + 2 * index;
+   unsigned idx = RECORD_DESC_FIELDS_OFFSET + 2 * index;
    if (idx >= TR7_RECORD_LENGTH(desc))
       return 0;
    TR7_RECORD_ITEM(desc, idx) = name;
@@ -4628,7 +4631,7 @@ static tr7_t record_desc_fields_srfi136(tr7_engine_t tsc, tr7_t recdesc)
       par = TR7_RECORD_ITEM(rec, RECORD_DESC_PARENT);
       parfld = TR7_IS_FALSE(par) ? 0 : record_desc_field_count(par);
       while (fld > parfld) {
-         idx = RECORD_DESC_FIELD_OFFSET + 2 * (--fld - parfld);
+         idx = RECORD_DESC_FIELDS_OFFSET + 2 * (--fld - parfld);
          nam = TR7_RECORD_ITEM(rec, idx);
          mut = TR7_RECORD_ITEM(rec, idx + 1);
          acc = mk_record_accessor(tsc, recdesc, fld);
