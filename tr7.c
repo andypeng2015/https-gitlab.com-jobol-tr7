@@ -9116,7 +9116,10 @@ static eval_status_t proc_sym2str(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, 1, x);
 }
 
-/* ========== char ========== */
+/*************************************************************************
+* SECTION PROC_CHAR
+* -----------------
+*/
 
 /* implement 'char?' */
 static eval_status_t proc_is_char(tr7_engine_t tsc, int nargs)
@@ -9187,11 +9190,9 @@ static eval_status_t proc_int2char(tr7_engine_t tsc, int nargs)
 }
 
 /*************************************************************************
-* SECTION OPERID(STRING)
-* -----------------
+* SECTION PROC_STRING
+* -------------------
 */
-/* ========== string ========== */
-
 /* implement 'string?' */
 static eval_status_t proc_is_string(tr7_engine_t tsc, int nargs)
 {
@@ -9613,8 +9614,8 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
 }
 
 /*************************************************************************
-* SECTION SCHEME_CHAR
-* ----------------------
+* SECTION PROC_SCHEME_CHAR
+* ------------------------
 */
 #if USE_SCHEME_CHAR
 static eval_status_t do_char_cmp_ci(tr7_engine_t tsc, int nargs, int cmpmsk)
@@ -10030,8 +10031,8 @@ static eval_status_t proc_vector_fill(tr7_engine_t tsc, int nargs)
 }
 
 /*************************************************************************
-* SECTION OPERID(BYTEVECTOR)
-* ---------------------
+* SECTION PROC_BYTEVECTOR
+* -----------------------
 */
 /* implement 'bytevector?' */
 static eval_status_t proc_is_bytevector(tr7_engine_t tsc)
