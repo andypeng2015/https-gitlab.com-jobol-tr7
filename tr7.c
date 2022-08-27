@@ -9967,14 +9967,11 @@ static eval_status_t proc_vector_copy(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_vector_copy_to(tr7_engine_t tsc, int nargs)
 {
    struct subvector_desc subd;
-   tr7_vector_t vecto;
-   tr7_t to;
-   tr7_int_t at;
 
    /* get destination data */
-   to = tsc->stack.cur[0];
-   vecto = TR7_TO_VECTOR(to);
-   at = tr7_to_int(tsc->stack.cur[1]);
+   tr7_t to = tsc->stack.cur[0];
+   tr7_vector_t vecto = TR7_TO_VECTOR(to);
+   tr7_int_t at = tr7_to_int(tsc->stack.cur[1]);
 
    /* get source data */
    if (!get_subvector_desc(&tsc->stack.cur[2], nargs - 2, &subd)
@@ -9995,7 +9992,6 @@ static eval_status_t proc_vector_append(tr7_engine_t tsc, int nargs)
    int iarg;
 
    /* compute needed length for new vector */
-   len = 0;
    for (len = 0, iarg = 0; iarg < nargs; iarg++)
       len += TR7_LENGTH_VECTOR(tsc->stack.cur[iarg]);
 
@@ -10020,10 +10016,8 @@ static eval_status_t proc_vector_append(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_vector_fill(tr7_engine_t tsc, int nargs)
 {
    struct subvector_desc subd;
-   tr7_t vec, fill;
-
-   vec = tsc->stack.cur[0];
-   fill = tsc->stack.cur[1];
+   tr7_t vec = tsc->stack.cur[0];
+   tr7_t fill = tsc->stack.cur[1];
    if (!make_subvector_desc(&tsc->stack.cur[2], nargs - 2, &subd, vec))
       return error_out_of_bound(tsc);
 
@@ -10038,30 +10032,20 @@ static eval_status_t proc_vector_fill(tr7_engine_t tsc, int nargs)
 * -----------------------
 */
 /* implement 'bytevector?' */
-static eval_status_t proc_is_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_is_bytevector(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, TR7_IS_BYTEVECTOR(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_BYTEVECTOR(tsc->stack.cur[0]));
 }
 
-/* implement 'bytevector-length' */
-static eval_status_t proc_bytevector_length(tr7_engine_t tsc)
-{
-   tr7_buffer_t bv = TR7_TO_BYTEVECTOR(TR7_CAR(tsc->args));
-   tr7_uint_t length = TR7_BUFFER_LENGTH(bv);
-   return s_return_single(tsc, TR7_FROM_INT(length));
-}
 /*
 * implement 'make-bytevector'
 */
-static eval_status_t proc_make_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_make_bytevector(tr7_engine_t tsc, int nargs)
 {
-   int i;
-   tr7_t vec, args = tsc->args;
-   tr7_uint_t len = (tr7_uint_t)tr7_to_int(TR7_CAR(args));
-   args = TR7_CDR(args);
-   i = TR7_IS_PAIR(args) ? (int)tr7_to_int(TR7_CAR(args)) : 0;
-   vec = tr7_make_bytevector_fill(tsc, (char) i, len);
-   return s_return_single_alloc(tsc, vec);
+   tr7_uint_t len = (tr7_uint_t)tr7_to_int(tsc->stack.cur[0]);
+   char ini = nargs == 2 ? (char)tr7_to_int(tsc->stack.cur[1]) : 0;
+   tr7_t vec = tr7_make_bytevector_fill(tsc, ini, len);
+   return do_pop_continue_single_alloc(tsc, nargs, vec);
 }
 /*
 */
@@ -10091,42 +10075,48 @@ static tr7_t list_to_bytevector(tr7_engine_t tsc, tr7_t list)
 /*
 * implement 'bytevector'
 */
-static eval_status_t proc_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_bytevector(tr7_engine_t tsc, int nargs)
 {
-   tr7_t bv = list_to_bytevector(tsc, tsc->args);
-   if (!TR7_IS_NIL(bv))
-      return s_return_single(tsc, bv);
-   if (tr7_list_length(tsc->args) < 0)
-      return Error_1(tsc, "not a proper list:", tsc->args);
-   return Error_1(tsc, "wrong byte value", tsc->args); /* TODO improve error reporting */
+   int i;
+   tr7_buffer_t bv;
+   tr7_t res = tr7_make_bytevector(tsc, nargs);
+   if (TR7_IS_NIL(res))
+      return error_out_of_memory(tsc);
+   bv = TR7_TO_BYTEVECTOR(res);
+   for (i = 0; i < nargs ; i++)
+      bv->content[i] = (char)tr7_to_int(tsc->stack.cur[i]);
+   return do_pop_continue_single(tsc, nargs, res);
+}
+/* implement 'bytevector-length' */
+static eval_status_t proc_bytevector_length(tr7_engine_t tsc, int nargs)
+{
+   tr7_buffer_t bv = TR7_TO_BYTEVECTOR(tsc->stack.cur[0]);
+   return do_pop_continue_integer(tsc, 1, (tr7_int_t)TR7_BUFFER_LENGTH(bv));
 }
 /*
 * implement 'bytevector-u8-ref'
 */
-static eval_status_t proc_bytevector_u8_ref(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_u8_ref(tr7_engine_t tsc, int nargs)
 {
-   tr7_t args = tsc->args;
-   tr7_buffer_t bv = TR7_TO_BYTEVECTOR(TR7_CAR(args));
-   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(TR7_CADR(args));
+   tr7_buffer_t bv = TR7_TO_BYTEVECTOR(tsc->stack.cur[0]);
+   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    if (idx >= TR7_BYTEVECTOR_LENGTH(bv))
       return error_out_of_bound(tsc);
-   return s_return_single(tsc, TR7_FROM_INT(bv->content[idx]));
+   return do_pop_continue_single(tsc, 2, TR7_FROM_INT(bv->content[idx]));
 }
 
 /* implement 'bytevector-u8-set!' */
-static eval_status_t proc_bytevector_u8_set(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_u8_set(tr7_engine_t tsc, int nargs)
 {
-   tr7_t args = tsc->args;
-   tr7_t vec = TR7_CAR(args);
+   tr7_t vec = tsc->stack.cur[0];
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(vec);
-   args = TR7_CDR(args);
-   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(TR7_CAR(args));
+   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    if (tr7_is_immutable(vec))
       return error_immutable(tsc);
    if (idx >= TR7_BYTEVECTOR_LENGTH(bv))
       return error_out_of_bound(tsc);
-   bv->content[idx] = (char)tr7_to_int(TR7_CADR(args));
-   return s_return_single(tsc, vec);
+   bv->content[idx] = (char)tr7_to_int(tsc->stack.cur[2]);
+   return do_pop_continue_single(tsc, 3, vec);
 }
 
 struct subbytevector_desc {
@@ -10135,7 +10125,7 @@ struct subbytevector_desc {
    tr7_int_t indexes[2];
 };
 
-static int make_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd, tr7_t bytevector)
+static int make_subbytevector_desc(tr7_t args[], int nargs, struct subbytevector_desc *subd, tr7_t bytevector)
 {
    int n;
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(bytevector);
@@ -10144,7 +10134,7 @@ static int make_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd, 
    subd->length = TR7_BYTEVECTOR_LENGTH(bv);
 
    /* get bounds */
-   n = old_get_start_end(args, subd->indexes);
+   n = get_start_end(args, nargs, subd->indexes);
    if (n < 0)
       return 0;
    if (n == 0)
@@ -10158,80 +10148,67 @@ static int make_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd, 
    return 1;
 }
 
-static int get_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd)
+static int get_subbytevector_desc(tr7_t args[], int nargs, struct subbytevector_desc *subd)
 {
-   return make_subbytevector_desc(TR7_CDR(args), subd, TR7_CAR(args));
+   return make_subbytevector_desc(&args[1], nargs - 1, subd, args[0]);
+}
+
+static int old_make_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd, tr7_t bytevector)
+{
+   tr7_t arr[2];
+   return make_subbytevector_desc(arr, tr7_get_list_cars(args, 2, arr, NULL), subd, bytevector);
+}
+
+static int old_get_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd)
+{
+   return old_make_subbytevector_desc(TR7_CDR(args), subd, TR7_CAR(args));
 }
 
 /* implement 'bytevector-copy' */
-static eval_status_t proc_bytevector_copy(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_copy(tr7_engine_t tsc, int nargs)
 {
    struct subbytevector_desc subd;
    tr7_t res;
 
-   if (!get_subbytevector_desc(tsc->args, &subd))
+   if (!get_subbytevector_desc(tsc->stack.cur, nargs, &subd))
       return error_out_of_bound(tsc);
 
    res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
-   return s_return_single_alloc(tsc, res);
+   return do_pop_continue_single_alloc(tsc, nargs, res);
 }
 
 /* implement 'bytevector-copy!' */
-static eval_status_t proc_bytevector_copy_to(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_copy_to(tr7_engine_t tsc, int nargs)
 {
    struct subbytevector_desc subd;
-   tr7_buffer_t vecto;
-   tr7_t args, to;
-   tr7_int_t at;
 
    /* get destination data */
-   args = tsc->args;
-   to = TR7_CAR(args);
-   vecto = TR7_TO_BYTEVECTOR(to);
-   args = TR7_CDR(args);
-   at = tr7_to_int(TR7_CAR(args));
+   tr7_t to = tsc->stack.cur[0];
+   tr7_buffer_t vecto = TR7_TO_BYTEVECTOR(to);
+   tr7_int_t at = tr7_to_int(tsc->stack.cur[1]);
 
    /* get source data */
-   if (!get_subbytevector_desc(TR7_CDR(args), &subd)
+   if (!get_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd)
      || at < 0
      || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_BYTEVECTOR_LENGTH(vecto))
       return error_out_of_bound(tsc);
 
    memmove(&vecto->content[at], &subd.content[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof(char));
 
-   return s_return_single(tsc, to);
-}
-
-/* implement 'bytevector-fill!' */
-static eval_status_t proc_bytevector_fill(tr7_engine_t tsc)
-{
-   struct subbytevector_desc subd;
-   tr7_t args, vec;
-   char fill;
-
-   args = tsc->args;
-   vec = TR7_CAR(args);
-   args = TR7_CDR(args);
-   fill = (char)tr7_to_int(TR7_CAR(args));
-   if (!make_subbytevector_desc(TR7_CDR(args), &subd, vec))
-      return error_out_of_bound(tsc);
-
-   memset(&subd.content[subd.indexes[0]], fill, subd.indexes[1] - subd.indexes[0]);
-
-   return s_return_single(tsc, vec);
+   return do_pop_continue_single(tsc, nargs, to);
 }
 
 /* implement 'bytevector-append' */
-static eval_status_t proc_bytevector_append(tr7_engine_t tsc)
+static eval_status_t proc_bytevector_append(tr7_engine_t tsc, int nargs)
 {
    tr7_buffer_t vec, from;
-   tr7_t args, res;
+   tr7_t res;
    tr7_int_t pos, len;
+   int iarg;
 
    /* compute needed length for new bytevector */
-   len = 0;
-   for (len = 0, args = tsc->args; TR7_IS_PAIR(args); args = TR7_CDR(args))
-      len += TR7_LENGTH_BYTEVECTOR(TR7_CAR(args));
+   for (len = 0, iarg = 0; iarg < nargs; iarg++)
+      len += TR7_LENGTH_BYTEVECTOR(tsc->stack.cur[iarg]);
 
    /* allocate */
    res = tr7_make_bytevector(tsc, len);
@@ -10240,48 +10217,64 @@ static eval_status_t proc_bytevector_append(tr7_engine_t tsc)
    vec = TR7_TO_BYTEVECTOR(res);
 
    /* store the contents of the argument bytevectors into the new bytevector */
-   for (pos = 0, args = tsc->args; TR7_IS_PAIR(args); args = TR7_CDR(args)) {
-      from = TR7_TO_BYTEVECTOR(TR7_CAR(args));
+   for (pos = 0, iarg = 0; iarg < nargs; iarg++) {
+      from = TR7_TO_BYTEVECTOR(tsc->stack.cur[iarg]);
       len = TR7_BYTEVECTOR_LENGTH(from);
-      memcpy(&vec->content[pos], from->content, len * sizeof(char));
+      memmove(&vec->content[pos], from->content, len * sizeof(char));
       pos += len;
    }
-   return s_return_single(tsc, res);
+   return do_pop_continue_single(tsc, nargs, res);
+}
+
+/* implement 'bytevector-fill!' */
+static eval_status_t proc_bytevector_fill(tr7_engine_t tsc, int nargs)
+{
+   struct subbytevector_desc subd;
+   tr7_t vec = tsc->stack.cur[0];
+   char fill = (char)tr7_to_int(tsc->stack.cur[1]);
+
+   if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, vec))
+      return error_out_of_bound(tsc);
+
+   memset(&subd.content[subd.indexes[0]], fill, subd.indexes[1] - subd.indexes[0]);
+
+   return do_pop_continue_single(tsc, nargs, vec);
 }
 
 
 /* implement 'utf8->string' */
-static eval_status_t proc_utf8_to_string(tr7_engine_t tsc)
+static eval_status_t proc_utf8_to_string(tr7_engine_t tsc, int nargs)
 {
-   struct subbytevector_desc subd;
    tr7_t res;
+   struct subbytevector_desc subd;
 
-   if (!get_subbytevector_desc(tsc->args, &subd))
+   if (!get_subbytevector_desc(tsc->stack.cur, nargs, &subd))
       return error_out_of_bound(tsc);
 
    if (!utf8str_is_valid((uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]))
       return error_invalid_argument(tsc);
 
    res = tr7_make_string_copy_length(tsc, (char*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
-   return s_return_single_alloc(tsc, res);
+   return do_pop_continue_single_alloc(tsc, nargs, res);
 }
 
 /* implement 'string->utf8' */
-static eval_status_t proc_string_to_utf8(tr7_engine_t tsc)
+static eval_status_t proc_string_to_utf8(tr7_engine_t tsc, int nargs)
 {
    tr7_t res;
    struct substring_desc subd;
 
-   if (!old_get_substring_desc(tsc->args, &subd))
+   if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
       return error_out_of_bound(tsc);
 
    res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
-   if (TR7_IS_NIL(res))
-      return error_out_of_memory(tsc);
-
-   return s_return_single(tsc, res);
+   return do_pop_continue_single_alloc(tsc, nargs, res);
 }
 
+/*************************************************************************
+* SECTION PROC_CONTROL
+* --------------------
+*/
 /* implement 'procedure?' */
 static eval_status_t proc_procedure_p(tr7_engine_t tsc)
 {
@@ -10856,7 +10849,7 @@ static eval_status_t proc_read_bytevector_to(tr7_engine_t tsc)
    pt = get_optional_inport(tsc, args);
    if (!TR7_IS_NIL(args))
       args = TR7_CDR(args);
-   if (!make_subbytevector_desc(args, &subd, bv))
+   if (!old_make_subbytevector_desc(args, &subd, bv))
       return error_out_of_bound(tsc);
 
    nread = port_read_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
@@ -10957,7 +10950,7 @@ static eval_status_t proc_write_bytevector(tr7_engine_t tsc)
    pt = get_optional_outport(tsc, args);
    if (!TR7_IS_NIL(args))
       args = TR7_CDR(args);
-   if (!make_subbytevector_desc(args, &subd, str))
+   if (!old_make_subbytevector_desc(args, &subd, str))
       return error_out_of_bound(tsc);
    port_write_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return s_return_void(tsc);
@@ -16735,18 +16728,18 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_vector_fill, "vector-fill!", 2, 4, TR7ARG_VECTOR TR7ARG_ANY TR7ARG_NATURAL, VECFILL)
 
    /*------- bytevector ----------*/
-   _OLD_PROC___(proc_is_bytevector, "bytevector?", 1, 1, TR7ARG_ANY, BYTEVECP)
-   _OLD_PROC___(proc_bytevector, "bytevector", 0, INF_ARG, NULL, BYTEVECTOR)
-   _OLD_PROC___(proc_make_bytevector, "make-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_BYTE, MKBYTEVEC)
-   _OLD_PROC___(proc_bytevector_length, "bytevector-length", 1, 1, TR7ARG_BYTEVEC, BYTEVECLEN)
-   _OLD_PROC___(proc_bytevector_u8_ref, "bytevector-u8-ref", 2, 2, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECREF)
-   _OLD_PROC___(proc_bytevector_u8_set, "bytevector-u8-set!", 3, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTE, BYTEVECSET)
-   _OLD_PROC___(proc_bytevector_copy, "bytevector-copy", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPY)
-   _OLD_PROC___(proc_bytevector_copy_to, "bytevector-copy!", 3, 5, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPYSET)
-   _OLD_PROC___(proc_bytevector_append, "bytevector-append", 1, INF_ARG, TR7ARG_BYTEVEC, BYTEVECAPPEND)
-   _OLD_PROC___(proc_bytevector_fill, "bytevector-fill!", 2, 4, TR7ARG_BYTEVEC TR7ARG_BYTE TR7ARG_NATURAL, BYTEVECFILL)
-   _OLD_PROC___(proc_utf8_to_string, "utf8->string", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECSTRING)
-   _OLD_PROC___(proc_string_to_utf8, "string->utf8", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRINGBYTEVEC)
+   _PROC___(proc_is_bytevector, "bytevector?", 1, 1, TR7ARG_ANY, BYTEVECP)
+   _PROC___(proc_bytevector, "bytevector", 0, INF_ARG, TR7ARG_BYTE, BYTEVECTOR)
+   _PROC___(proc_make_bytevector, "make-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_BYTE, MKBYTEVEC)
+   _PROC___(proc_bytevector_length, "bytevector-length", 1, 1, TR7ARG_BYTEVEC, BYTEVECLEN)
+   _PROC___(proc_bytevector_u8_ref, "bytevector-u8-ref", 2, 2, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECREF)
+   _PROC___(proc_bytevector_u8_set, "bytevector-u8-set!", 3, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTE, BYTEVECSET)
+   _PROC___(proc_bytevector_copy, "bytevector-copy", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPY)
+   _PROC___(proc_bytevector_copy_to, "bytevector-copy!", 3, 5, TR7ARG_BYTEVEC TR7ARG_NATURAL TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECCOPYSET)
+   _PROC___(proc_bytevector_append, "bytevector-append", 1, INF_ARG, TR7ARG_BYTEVEC, BYTEVECAPPEND)
+   _PROC___(proc_bytevector_fill, "bytevector-fill!", 2, 4, TR7ARG_BYTEVEC TR7ARG_BYTE TR7ARG_NATURAL, BYTEVECFILL)
+   _PROC___(proc_utf8_to_string, "utf8->string", 1, 3, TR7ARG_BYTEVEC TR7ARG_NATURAL, BYTEVECSTRING)
+   _PROC___(proc_string_to_utf8, "string->utf8", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRINGBYTEVEC)
 
    /*------- control ----------*/
    _OLD_PROC___(proc_procedure_p, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
