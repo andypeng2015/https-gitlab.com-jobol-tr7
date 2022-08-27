@@ -7723,7 +7723,10 @@ static eval_status_t _oper_parampop1(tr7_engine_t tsc)
    return s_return(tsc);
 }
 
-
+/*************************************************************************
+* SECTION PROC_EXCEPTION
+* --------------------
+*/
 /* ========== exception ========== */
 
 enum guard_index {
@@ -7886,18 +7889,6 @@ static eval_status_t proc_is_read_error(tr7_engine_t tsc)
 static eval_status_t proc_is_file_error(tr7_engine_t tsc)
 {
    return s_return_boolean(tsc, tr7_is_file_error(tsc, TR7_CAR(tsc->args)));
-}
-
-/* implement 'dynamic-wind' */
-static eval_status_t proc_dynamic_wind(tr7_engine_t tsc)
-{
-   tr7_t cars[3];
-   tr7_get_list_cars(tsc->args, 3, cars, NULL);
-   dynawind_push(tsc, cars[0], cars[2]);
-   s_save_1(tsc, OPERID(THUNK), cars[2]);
-   s_save_nil(tsc, OPERID(DWPOP));
-   s_save_1(tsc, OPERID(THUNK), cars[1]);
-   return s_exec_0(tsc, cars[0]);
 }
 /*************************************************************************
 * SECTION SCHEME_LAZY
@@ -10552,6 +10543,20 @@ static eval_status_t _oper_vecforeach_then(tr7_engine_t tsc)
    TR7_CAR(args) = TR7_FROM_INT(idx);
    return vecforeach_aux(tsc, idx, TR7_CADR(args));
 }
+
+/* implement 'dynamic-wind' */
+static eval_status_t proc_dynamic_wind(tr7_engine_t tsc)
+{
+   tr7_t cars[3];
+   tr7_get_list_cars(tsc->args, 3, cars, NULL);
+   dynawind_push(tsc, cars[0], cars[2]);
+   s_save_1(tsc, OPERID(THUNK), cars[2]);
+   s_save_nil(tsc, OPERID(DWPOP));
+   s_save_1(tsc, OPERID(THUNK), cars[1]);
+   return s_exec_0(tsc, cars[0]);
+}
+
+
 
 /* helper for calling with a port */
 static eval_status_t do_call_with_port(tr7_engine_t tsc, tr7_t port, tr7_t proc)
