@@ -344,6 +344,7 @@
 */
 #define SYNTAXID(CODE)   SYNTAXID_##CODE
 #define OPERID(CODE)     OPERID_##CODE
+#define PROCID(CODE)     PROCID_##CODE
 #define SYMBOLID(CODE)   SYMBOLID_##CODE
 /*
 * Definition of syntaxid_t, the syntax codes enumeration
@@ -356,7 +357,7 @@ typedef enum {
 /*
 * Definition of operid_t, the operation codes enumeration
 */
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  OPERID(CODE),
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PROCID(CODE),
 #define ___OPER_(FUNC,CODE)                   OPERID(CODE),
 typedef enum {
 #include __FILE__
@@ -612,7 +613,7 @@ typedef eval_status_t (*tr7_old_opfunc_t)(tr7_engine_t);
 typedef struct {
    unsigned check:1;
    unsigned named:1;
-   unsigned syntax:1;
+   unsigned proc:1;
    unsigned min_arity:5;
    unsigned max_arity:12;
    unsigned old_args: 1;
@@ -678,8 +679,8 @@ static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 #include __FILE__
 
 static const opdesc_t operations[] = {
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {1,1,0,MIN,MAX,0,1,SYMBOLID(CODE),TYP,{.func=FUNC}},
-#define _OLD_PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,0,MIN,MAX,1,1,SYMBOLID(CODE),TYP,{.oldfunc=FUNC}},
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {1,1,1,MIN,MAX,0,1,SYMBOLID(CODE),TYP,{.func=FUNC}},
+#define _OLD_PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,1,MIN,MAX,1,1,SYMBOLID(CODE),TYP,{.oldfunc=FUNC}},
 #if SHOW_OPCODES
 #define ___OPER_(FUNC,CODE)                       {0,0,0,0,0,0,1,SYMBOLID(CODE),NULL,{.func=FUNC}},
 #define _OLD___OPER_(FUNC,CODE)                   {0,0,0,0,0,1,1,SYMBOLID(CODE),NULL,{.oldfunc=FUNC}},
@@ -743,7 +744,7 @@ static int compile_body(cpl_t cpl, tr7_t args);
 */
 #define BOP(x)     SYMBOL(BOP_##x)        /* TODO: RENAMING? */
 #define KEYWORD(k) TR7_FROM_SYNTAX(SYNTAXID(k)) /* TODO: RENAMING? */
-#define PROC(k)    TR7_FROM_OPER(OPERID(k))   /* TODO: RENAMING? */
+#define PROC(k)    TR7_FROM_OPER(PROCID(k))   /* TODO: RENAMING? */
 #define OPER(k)    TR7_FROM_OPER(OPERID(k))   /* TODO: RENAMING? */
 
 /*
@@ -4039,14 +4040,9 @@ static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *
 *
 */
 
-static const opdesc_t *opdesc_of_index(operid_t index)
-{
-   return ((opdesc_t*)&operations) + index;
-}
-
 static const char *get_opname(tr7_uint_t index, const char *defname)
 {
-   const opdesc_t *ifo = opdesc_of_index((unsigned)index);
+   const opdesc_t *ifo = &operations[index];
    return ifo->hassymbol ? (const char*)predefined_symbols[ifo->symbolid].content : defname;
 }
 
@@ -4095,7 +4091,7 @@ static void add_builtin_lib(tr7_engine_t tsc, tr7_t envir, const libdef_t *slib)
 
    /* aliases for (scheme base) */
    if (slib == builtin_libs) {
-      add_builtin_op(tsc, envir, SYMBOLID(CALL_CC), OPERID(CALLCC), 0);
+      add_builtin_op(tsc, envir, SYMBOLID(CALL_CC), PROCID(CALLCC), 0);
 #if !NO_WCHAR
       add_builtin_op(tsc, envir, SYMBOLID(LAMBDA_CHAR), SYNTAXID(LAMBDA), 1);
 #endif
@@ -10561,7 +10557,7 @@ static eval_status_t proc_dynamic_wind(tr7_engine_t tsc)
 /* helper for calling with a port */
 static eval_status_t do_call_with_port(tr7_engine_t tsc, tr7_t port, tr7_t proc)
 {
-   s_save_1(tsc, OPERID(CLOSE_PORT), port);
+   s_save_1(tsc, PROCID(CLOSE_PORT), port);
    return s_exec_1(tsc, proc, port);
 }
 
@@ -10583,7 +10579,7 @@ static eval_status_t do_with_port(tr7_engine_t tsc, tr7_t port, int idx, tr7_t t
    if (TR7_IS_FALSE(port))
       return file_error_1(tsc, "can't open", TR7_CAR(tsc->args));
    push_stdport(tsc, port, idx);
-   s_save_1(tsc, OPERID(CLOSE_PORT), port);
+   s_save_1(tsc, PROCID(CLOSE_PORT), port);
    return s_exec_0(tsc, thunk);
 }
 
@@ -11601,7 +11597,7 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
          tr7_display_string(tsc, tsc->strings[Tr7_StrID_Prompt]);
    }
 
-   guard_push(tsc, PROC(REPL_GUARD), Guard_Type_Root);
+   guard_push(tsc, OPER(REPL_GUARD), Guard_Type_Root);
 
    /* Set up another iteration of REPL */
    tsc->loadflags &= LOADF_NESTING - 1;
@@ -11887,7 +11883,7 @@ error:
 static eval_status_t execute_oper(tr7_engine_t tsc, operid_t op, int nargs)
 {
    eval_status_t r;
-   const opdesc_t *pcd = opdesc_of_index(op);
+   const opdesc_t *pcd = &operations[op];
 
    /* check arguments */
    if (pcd->check
