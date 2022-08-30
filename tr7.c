@@ -1822,21 +1822,6 @@ static int list_copy(tr7_engine_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
    return TR7_IS_NIL(cdr);
 }
 /*
-* new list from transforming (a b ... x y) to (a b ... x . y)
-*/
-static tr7_t list_star(tr7_engine_t tsc, tr7_t d)
-{
-   tr7_t r, *prev = &r;
-
-   while (TR7_IS_PAIR(d) && !TR7_IS_NIL(TR7_CDR(d))) {
-      *prev = tr7_cons(tsc, TR7_CAR(d), TR7_NIL);
-      prev = &TR7_CDR(*prev);
-      d = TR7_CDR(d);
-   }
-   *prev = TR7_IS_PAIR(d) ? TR7_CAR(d) : d;
-   return r;
-}
-/*
 * reverse list 'head' and set 'tail' at its end -- produce new list
 */
 tr7_t tr7_reverse(tr7_engine_t tsc, tr7_t head, tr7_t tail)
@@ -10264,21 +10249,41 @@ static eval_status_t proc_string_to_utf8(tr7_engine_t tsc, int nargs)
 * --------------------
 */
 /* implement 'procedure?' */
-static eval_status_t proc_procedure_p(tr7_engine_t tsc)
+static eval_status_t proc_procedure(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_proc(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_proc(tsc->stack.cur[0]));
 }
 
 /* implement 'apply' */
-static eval_status_t proc_apply(tr7_engine_t tsc)
+static eval_status_t proc_apply(tr7_engine_t tsc, int nargs)
 {
-   return s_exec_args(tsc, TR7_CAR(tsc->args), list_star(tsc, TR7_CDR(tsc->args)));
+   tr7_t list;
+   tr7_t proc = tsc->stack.cur[0];
+   tsc->value = proc; /* TODO counter GC hack */
+   switch (nargs) {
+   case 1:
+      list = TR7_NIL;
+      break;
+   case 2:
+      list = tsc->stack.cur[1];
+      break;
+   default:
+      list = tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[1], tsc->stack.cur[nargs - 1]);
+      break;
+   }
+   POP(tsc, nargs);
+   save_code_next(tsc);
+   return s_exec_args(tsc, proc, list);
 }
 
 /* implement 'call-with-current-continuation' */
-static eval_status_t proc_callcc(tr7_engine_t tsc)
+static eval_status_t proc_callcc(tr7_engine_t tsc, int nargs)
 {
-   return s_exec_1(tsc, TR7_CAR(tsc->args), mk_continuation(tsc));
+   tr7_t proc = tsc->stack.cur[0];
+   tsc->value = proc; /* TODO counter GC hack */
+   POP(tsc, 1);
+   save_code_next(tsc);
+   return s_exec_1(tsc, proc, mk_continuation(tsc));
 }
 
 /* implement 'values' */
@@ -10288,10 +10293,15 @@ static eval_status_t proc_values(tr7_engine_t tsc)
 }
 
 /* implement 'call-with-values' (main) */
-static eval_status_t proc_callvals(tr7_engine_t tsc)
+static eval_status_t proc_callvals(tr7_engine_t tsc, int nargs)
 {
-   push_oper_1(tsc, OPERID(CALLVALS_THEN), TR7_CADR(tsc->args));
-   return s_exec_0(tsc, TR7_CAR(tsc->args));
+   tr7_t procfrom = tsc->stack.cur[0];
+   tr7_t procto = tsc->stack.cur[1];
+   /* TODO counter GC hack */
+   POP(tsc, 2);
+   save_code_next(tsc);
+   push_oper_1(tsc, OPERID(CALLVALS_THEN), procto);
+   return s_exec_0(tsc, procfrom);
 }
 
 /* implement 'call-with-values' (then) */
@@ -10560,15 +10570,19 @@ static eval_status_t _oper_vecforeach_then(tr7_engine_t tsc)
 }
 
 /* implement 'dynamic-wind' */
-static eval_status_t proc_dynamic_wind(tr7_engine_t tsc)
+static eval_status_t proc_dynamic_wind(tr7_engine_t tsc, int nargs)
 {
-   tr7_t cars[3];
-   tr7_get_list_cars(tsc->args, 3, cars, NULL);
-   dynawind_push(tsc, cars[0], cars[2]);
-   push_oper_1(tsc, OPERID(THUNK), cars[2]);
+   tr7_t dwbef = tsc->stack.cur[0];
+   tr7_t dwthu = tsc->stack.cur[1];
+   tr7_t dwaft = tsc->stack.cur[2];
+   dynawind_push(tsc, dwbef, dwaft);
+   tsc->value = dwthu; /* TODO counter GC hack */
+   POP(tsc, 3);
+   save_code_next(tsc);
+   push_oper_1(tsc, OPERID(THUNK), dwaft);
    push_oper_0(tsc, OPERID(DWPOP));
-   push_oper_1(tsc, OPERID(THUNK), cars[1]);
-   return s_exec_0(tsc, cars[0]);
+   push_oper_1(tsc, OPERID(THUNK), dwthu);
+   return s_exec_0(tsc, dwbef);
 }
 
 
@@ -16744,8 +16758,8 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_string_to_utf8, "string->utf8", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRINGBYTEVEC)
 
    /*------- control ----------*/
-   _OLD_PROC___(proc_procedure_p, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
-   _OLD_PROC___(proc_apply, "apply", 1, INF_ARG, NULL, APPLY)
+   _PROC___(proc_procedure, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
+   _PROC___(proc_apply, "apply", 1, INF_ARG, NULL, APPLY)
    _OLD_PROC___(proc_map, "map", 2, INF_ARG, TR7ARG_PROC TR7ARG_ANY_LIST, MAP)
    ___OPER_(_oper_map_then, MAP_THEN)
    _OLD_PROC___(proc_strmap, "string-map", 2, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRMAP)
@@ -16758,11 +16772,11 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    ___OPER_(_oper_strforeach_then, STRFOREACH_THEN)
    _OLD_PROC___(proc_vecforeach, "vector-for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECFOREACH)
    ___OPER_(_oper_vecforeach_then, VECFOREACH_THEN)
-   _OLD_PROC___(proc_callcc, "call-with-current-continuation", 1, 1, NULL, CALLCC)
+   _PROC___(proc_callcc, "call-with-current-continuation", 1, 1, NULL, CALLCC)
    _OLD_PROC___(proc_values, "values", 0, INF_ARG, TR7ARG_ANY, VALUES)
-   _OLD_PROC___(proc_callvals, "call-with-values", 2, 2, TR7ARG_ANY, CALLVALS)
+   _PROC___(proc_callvals, "call-with-values", 2, 2, TR7ARG_ANY, CALLVALS)
    ___OPER_(_oper_callvals_then, CALLVALS_THEN)
-   _OLD_PROC___(proc_dynamic_wind, "dynamic-wind", 3, 3, TR7ARG_PROC, DYNWIND)
+   _PROC___(proc_dynamic_wind, "dynamic-wind", 3, 3, TR7ARG_PROC, DYNWIND)
 
    /*------- exception ----------*/
    _OLD_PROC___(proc_with_exception_handler, "with-exception-handler", 2, 2, TR7ARG_PROC, WITH_EXC_HNDL)
