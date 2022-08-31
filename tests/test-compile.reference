@@ -189,7 +189,7 @@ a
 
 (let () (define-values (a b) (values 7 8)))
   ==> (__LET__ 2 8 __ARG__ 7 __ARG__ __PROC__ 2 #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1)
-  ... 7
+  ... #<VOID>
 
 (set! a 9)
   ==> (9 __SETG__ a)
@@ -326,23 +326,23 @@ a
   ... ((1 . 2) 8 . 9)
 
 (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))
-  ==> (#f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
+  ==> (#f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
   ... #<VOID>
 
 (define-record-type <pare> (kons x y) pare? (y kdr) (x kar set-kar!))
-  ==> (#f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
+  ==> (#f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
   ... #<VOID>
 
 (define-record-type <pare> kons pare? (x kar set-kar!) (y kdr))
-  ==> (#f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
+  ==> (#f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETG__ <pare> __SETG__ kons __SETG__ pare? __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
   ... #<VOID>
 
 (define-record-type <pare> #f #f (x kar set-kar!) (y kdr))
-  ==> (#f __DEFRECORD__ (<pare> #f #f (#t . x) (#f . y)) __MVAL__ 4 __SETG__ <pare> __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
+  ==> (#f __DEFRECORD__ (<pare> #f #f (#t . x) (#f . y)) 4 __SETG__ <pare> __SETG__ kar __SETG__ set-kar! __SETG__ kdr)
   ... #<VOID>
 
 (let () (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr)) (define-record-type (<sub-pare> <pare>) sub-kons sub-pare? (sub sub set-sub!)) <sub-pare>)
-  ==> (__LET__ 11 #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) __MVAL__ 6 __SETL__ 0 0 __SETL__ 0 1 __SETL__ 0 2 __SETL__ 0 3 __SETL__ 0 4 __SETL__ 0 5 __GETL__ 0 0 __DEFRECORD__ (<sub-pare> #t #t (#t . sub)) __MVAL__ 5 __SETL__ 0 6 __SETL__ 0 7 __SETL__ 0 8 __SETL__ 0 9 __SETL__ 0 10 __GETL__ 0 6)
+  ==> (__LET__ 11 #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETL__ 0 0 __SETL__ 0 1 __SETL__ 0 2 __SETL__ 0 3 __SETL__ 0 4 __SETL__ 0 5 __GETL__ 0 0 __DEFRECORD__ (<sub-pare> #t #t (#t . sub)) 5 __SETL__ 0 6 __SETL__ 0 7 __SETL__ 0 8 __SETL__ 0 9 __SETL__ 0 10 __GETL__ 0 6)
   ... #<RECORD-DESC <sub-pare>>
 
 (let-syntax ((given-that (syntax-rules () ((given-that test stmt) (if test stmt)) ((given-that test stmt1 stmt2 ...) (if test (begin stmt1 stmt2 ...)))))) (let ((if #t)) (given-that if (set! if 'now)) if))
