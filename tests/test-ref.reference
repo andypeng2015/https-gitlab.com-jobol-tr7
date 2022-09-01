@@ -1226,7 +1226,7 @@ tr7> (vector-map (lambda (n) (expt n n)) '#(1 2 3 4 5))
 tr7> (vector-map + '#(1 2 3) '#(4 5 6 7))
 #(5 7 9)
 tr7> (let ((count 0)) (vector-map (lambda (ignored) (set! count (+ count 1)) count) '#(a b)))
-#(1 2)
+#(2 1)
 tr7> (let ((v (make-vector 5))) (for-each (lambda (i) (vector-set! v i (* i i))) '(0 1 2 3 4)) v)
 #(0 1 4 9 16)
 tr7> (let ((v '())) (string-for-each (lambda (c) (set! v (cons (char->integer c) v))) "abcde") v)
@@ -1403,5 +1403,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 42014 items were recovered (336112), 149986641 free now (1199893128/1200000000).
+gc...done: 41560 items were recovered (332480), 149986641 free now (1199893128/1200000000).
 tr7> 
