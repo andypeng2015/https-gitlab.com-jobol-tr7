@@ -256,7 +256,7 @@ a
   ... 4
 
 (do ((i 1 (+ i 1))) ((> i 10)) (display i) (newline))
-  ==> (__LET__ 1 1 __SETL__ 0 0 . #1=(10 __ARG__ __GETL__ 0 0 __ARG__ __PROC__ 2 #<>> __IF__ () __GETL__ 0 0 __ARG__ __PROC__ 1 #<display> __PROC__ 0 #<newline> 1 __ARG__ __GETL__ 0 0 __ARG__ __PROC__ 2 #<+> __ARG__ __PROC__ 1 #<values> __MVAL__ 1 __SETL__ 0 0 . #1#))
+  ==> (__LET__ 1 1 __SETL__ 0 0 . #1=(10 __ARG__ __GETL__ 0 0 __ARG__ __PROC__ 2 #<>> __IF__ () __GETL__ 0 0 __ARG__ __PROC__ 1 #<display> __PROC__ 0 #<newline> 1 __ARG__ __GETL__ 0 0 __ARG__ __PROC__ 2 #<+> __ARG__ __MSET__ 1 __SETL__ 0 0 . #1#))
   ... 1
 2
 3
@@ -270,7 +270,7 @@ a
 #t
 
 (do ((i 1 2) (j 3 4)) (5 6) 7 8)
-  ==> (__LET__ 2 3 __SETL__ 0 1 1 __SETL__ 0 0 . #1=(5 __IF__ (6) 7 8 4 __ARG__ 2 __ARG__ __PROC__ 2 #<values> __MVAL__ 2 __SETL__ 0 0 __SETL__ 0 1 . #1#))
+  ==> (__LET__ 2 3 __SETL__ 0 1 1 __SETL__ 0 0 . #1=(5 __IF__ (6) 7 8 4 __ARG__ 2 __ARG__ __MSET__ 2 __SETL__ 0 0 __SETL__ 0 1 . #1#))
   ... 6
 
 (+ 1 2)

@@ -12274,14 +12274,14 @@ static tr7_t exec_multistore_list(tr7_engine_t tsc, tr7_t code, tr7_t list)
 }
 /*
 */
-static tr7_t exec_multistore_values(tr7_engine_t tsc, tr7_t code)
+static tr7_t exec_multistore_values(tr7_engine_t tsc, tr7_t code, tr7_t values[], unsigned nvalues)
 {
    tr7_t val;
    int ival, nvals = (int)TR7_TO_INT(TR7_CAR(code));
    code = TR7_CDR(code);
    for(ival = 0 ; ival < nvals ; ival++) {
       /* get the value */
-      val = ival < (int)tsc->nvalues ? tsc->values[ival] : TR7_VOID;
+      val = ival < (int)nvalues ? values[ival] : TR7_VOID;
 
       /* store */
       code = exec_store(tsc, code, val);
@@ -12416,9 +12416,14 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       }
 #endif
       else if (TR7EQ(item, BOP(MVAL))) {
-         code = exec_multistore_values(tsc, code);
+         code = exec_multistore_values(tsc, code, tsc->values, tsc->nvalues);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
+      }
+      else if (TR7EQ(item, BOP(MSET))) {
+         nargs = TR7_TO_INT(TR7_CAR(code));
+         code = exec_multistore_values(tsc, code, &tsc->stack.cur[0], (unsigned)nargs);
+         POP(tsc, nargs);
       }
       else if (TR7EQ(item, BOP(DELAY))) {
          val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
@@ -13958,7 +13963,7 @@ static int syn_do(cpl_t upper, tr7_t args)
          if (rc < 0)
             return rc;
       }
-      rc = cpl_emit5(lcpl, BOP(PROC), TR7_FROM_INT(n), PROC(VALUES), BOP(MVAL), TR7_FROM_INT(n));
+      rc = cpl_emit2(lcpl, BOP(MSET), TR7_FROM_INT(n));
       if (rc < 0)
          return rc;
 
@@ -16593,6 +16598,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__SETL__", BOP_SETL)
    _SYMBOL_("__LET__", BOP_LET)
    _SYMBOL_("__MVAL__", BOP_MVAL)
+   _SYMBOL_("__MSET__", BOP_MSET)
    _SYMBOL_("__DELAY__", BOP_DELAY)
    _SYMBOL_("__DELAYFORCE__", BOP_DELAYFORCE)
    _SYMBOL_("__LAMBDA__", BOP_LAMBDA)
