@@ -7818,11 +7818,6 @@ static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
    return 0;
 }
 
-static int guard_push_handler(tr7_engine_t tsc, tr7_t handler)
-{
-   return guard_push(tsc, handler, Guard_Type_Handler);
-}
-
 static int guard_push_guard(tr7_engine_t tsc, tr7_t handler)
 {
    return guard_push(tsc, handler, Guard_Type_Guard);
@@ -7872,70 +7867,76 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
    }
 }
 
-static eval_status_t proc_with_exception_handler(tr7_engine_t tsc)
+static eval_status_t proc_with_exception_handler(tr7_engine_t tsc, int nargs)
 {
-   tr7_t expr = tsc->args;
-   tr7_t handler = TR7_CAR(expr);
-   tr7_t thunk = TR7_CADR(expr);
-   guard_push_handler(tsc, handler);
-   return s_exec_0(tsc, thunk);
+   tsc->values[0] = tsc->stack.cur[0];
+   tsc->values[1] = tsc->stack.cur[1];
+   tsc->nvalues = 2;
+   POP(tsc, 2);
+   save_code_next(tsc);
+   guard_push(tsc, tsc->values[0], Guard_Type_Handler);
+   s_push3(tsc, OPER(CALL), TR7_FROM_INT(0), tsc->values[1]);
+   return Cycle_Goto;
 }
 
 /* implement 'raise' */
-static eval_status_t proc_raise(tr7_engine_t tsc)
+static eval_status_t proc_raise(tr7_engine_t tsc, int nargs)
 {
-   return do_raise(tsc, TR7_CAR(tsc->args), 0);
+   return do_raise(tsc, tsc->stack.cur[0], 0);
 }
 
 /* implement 'raise-continuable' */
-static eval_status_t proc_raise_continuable(tr7_engine_t tsc)
+static eval_status_t proc_raise_continuable(tr7_engine_t tsc, int nargs)
 {
-   return do_raise(tsc, TR7_CAR(tsc->args), 1);
+   tsc->values[0] = tsc->stack.cur[0];
+   tsc->nvalues = 1;
+   POP(tsc, 1);
+   save_code_next(tsc);
+   return do_raise(tsc, tsc->values[0], 1);
 }
 
 /* implement OPERID(RERAISE) */
 static eval_status_t _oper_reraise(tr7_engine_t tsc)
 {
-   tr7_t obj = tsc->stack.cur[0];
-   POP(tsc, 1);
-   return do_raise(tsc, obj, 0);
+   return do_raise(tsc, tsc->stack.cur[0], 0);
 }
 
 /* implement 'error' */
-static eval_status_t proc_error(tr7_engine_t tsc)
+static eval_status_t proc_error(tr7_engine_t tsc, int nargs)
 {
-   tr7_t err = mk_error_instance(tsc, tsc->typdesc_error, TR7_CAR(tsc->args), TR7_CDR(tsc->args));
+   tr7_t irr = tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL);
+   tr7_t err = mk_error_instance(tsc, tsc->typdesc_error, tsc->stack.cur[0], irr);
    return do_raise(tsc, err, 0);
 }
 
 /* implement 'error-object?' */
-static eval_status_t proc_is_error_object(tr7_engine_t tsc)
+static eval_status_t proc_is_error_object(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_error(tsc, TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_error(tsc, tsc->stack.cur[0]));
 }
 
 /* implement 'error-object-message' */
-static eval_status_t proc_error_msg(tr7_engine_t tsc)
+static eval_status_t proc_error_msg(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, tr7_error_message(tsc, TR7_CAR(tsc->args)));
+   return do_pop_continue_single(tsc, 1, tr7_error_message(tsc, tsc->stack.cur[0]));
 }
 
 /* implement 'error-object-irritants' */
-static eval_status_t proc_error_irritants(tr7_engine_t tsc)
+static eval_status_t proc_error_irritants(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, tr7_error_irritants(tsc, TR7_CAR(tsc->args)));
+   return do_pop_continue_single(tsc, 1, tr7_error_irritants(tsc, tsc->stack.cur[0]));
 }
 
 /* implement 'read-error?' */
-static eval_status_t proc_is_read_error(tr7_engine_t tsc)
+static eval_status_t proc_is_read_error(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_read_error(tsc, TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_read_error(tsc, tsc->stack.cur[0]));
 }
 
 /* implement 'file-error?' */
-static eval_status_t proc_is_file_error(tr7_engine_t tsc)
+static eval_status_t proc_is_file_error(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_file_error(tsc, TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_file_error(tsc, tsc->stack.cur[0]));
 }
 /*************************************************************************
 * SECTION SCHEME_LAZY
@@ -16903,17 +16904,17 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_dynamic_wind, "dynamic-wind", 3, 3, TR7ARG_PROC, DYNWIND)
 
    /*------- exception ----------*/
-   _OLD_PROC___(proc_with_exception_handler, "with-exception-handler", 2, 2, TR7ARG_PROC, WITH_EXC_HNDL)
-   _OLD_PROC___(proc_raise, "raise", 1, 1, NULL, RAISE)
-   _OLD_PROC___(proc_raise_continuable, "raise-continuable", 1, 1, NULL, RAISECON)
+   _PROC___(proc_with_exception_handler, "with-exception-handler", 2, 2, TR7ARG_PROC, WITH_EXC_HNDL)
+   _PROC___(proc_raise, "raise", 1, 1, NULL, RAISE)
+   _PROC___(proc_raise_continuable, "raise-continuable", 1, 1, NULL, RAISECON)
    ___OPER_(_oper_reraise, RERAISE)
-   _OLD_PROC___(proc_error, "error", 1, INF_ARG, TR7ARG_STRING TR7ARG_ANY, ERROR)
-   _OLD_PROC___(proc_is_error_object, "error-object?", 1, 1, NULL, ERROROBJP)
-   _OLD_PROC___(proc_error_msg, "error-object-message", 1, 1, TR7ARG_ERROBJ, ERRORMSG)
-   _OLD_PROC___(proc_error_irritants, "error-object-irritants", 1, 1, TR7ARG_ERROBJ, ERRORIRRIT)
+   _PROC___(proc_error, "error", 1, INF_ARG, TR7ARG_STRING TR7ARG_ANY, ERROR)
+   _PROC___(proc_is_error_object, "error-object?", 1, 1, NULL, ERROROBJP)
+   _PROC___(proc_error_msg, "error-object-message", 1, 1, TR7ARG_ERROBJ, ERRORMSG)
+   _PROC___(proc_error_irritants, "error-object-irritants", 1, 1, TR7ARG_ERROBJ, ERRORIRRIT)
 
-   _OLD_PROC___(proc_is_read_error, "read-error?", 1, 1, NULL, READERRP)
-   _OLD_PROC___(proc_is_file_error, "file-error?", 1, 1, NULL, FILEERRP)
+   _PROC___(proc_is_read_error, "read-error?", 1, 1, NULL, READERRP)
+   _PROC___(proc_is_file_error, "file-error?", 1, 1, NULL, FILEERRP)
 
    /*------- port ----------*/
    _OLD_PROC___(proc_call_with_port, "call-with-port", 2, 2, TR7ARG_PORT TR7ARG_PROC, CALLWPORT)

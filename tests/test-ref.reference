@@ -1403,5 +1403,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 41560 items were recovered (332480), 149986641 free now (1199893128/1200000000).
+gc...done: 41536 items were recovered (332288), 149986645 free now (1199893160/1200000000).
 tr7> 
