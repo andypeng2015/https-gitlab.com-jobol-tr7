@@ -10442,27 +10442,30 @@ static eval_status_t _oper_map_then(tr7_engine_t tsc)
 }
 
 /* implementation of 'string-map' */
-static int strmap_aux(tr7_engine_t tsc, tr7_int_t iitm)
+static int strmap_aux(tr7_engine_t tsc)
 {
-   /* STACK: IDX RESU NARGS PROC ARGS... */
+   /* STACK: IDX PORT NARGS PROC ARGS... */
+   tr7_char_t car;
    tr7_t item;
+   tr7_int_t iitm = TR7_TO_INT(tsc->stack.cur[0]);
    int idx, nargs = TR7_TO_INT(tsc->stack.cur[2]);
 
-   /* check end */
-   if (iitm == 0) {
-      set_value(tsc, tsc->stack.cur[1]);
-      POP(tsc, 4 + nargs);
-      return Cycle_Goto;
-   }
-
    /* prepare next */
-   tsc->stack.cur[0] = TR7_FROM_INT(--iitm);
+   tsc->stack.cur[0] = TR7_FROM_INT(iitm + 1);
    PUSH(tsc, OPER(STRMAP_THEN));
 
    /* prepare call to proc */
    for (idx = 0 ; idx < nargs ; idx++) {
       item = tsc->stack.cur[4 + nargs]; /* 5 + (nargs - 1) */
-      item = TR7_FROM_CHAR(tr7_string_ref(item, iitm));
+      car = tr7_string_ref(item, iitm);
+      if (car == (tr7_char_t)WEOF) {
+         item = tsc->stack.cur[2 + idx];
+         set_value(tsc, port_get_string(tsc, item));
+         port_close(tsc, item, port_output);
+         POP(tsc, nargs + idx + 5);
+         return Cycle_Goto;
+      }
+      item = TR7_FROM_CHAR(car);
       PUSH(tsc, item);
    }
 
@@ -10473,29 +10476,20 @@ static int strmap_aux(tr7_engine_t tsc, tr7_int_t iitm)
 
 static eval_status_t proc_strmap(tr7_engine_t tsc, int nargs)
 {
-   int idx;
-   tr7_t vec;
-   tr7_int_t len, minlen = tr7_string_length(tsc->stack.cur[1]);
-   for (idx = 2 ; idx < nargs ; idx++) {
-      len = tr7_string_length(tsc->stack.cur[idx]);
-      if (len < minlen)
-         minlen = len;
-   }
+   tr7_t port = port_from_scratch(tsc, port_string);
    save_code_next_after_args(tsc, nargs);
-   vec = tr7_make_string_fill(tsc, 0, minlen);
-   s_push3(tsc, TR7_FROM_INT(minlen), vec, TR7_FROM_INT(nargs - 1));
-   return strmap_aux(tsc, minlen);
+   s_push3(tsc, TR7_FROM_INT(0), port, TR7_FROM_INT(nargs - 1));
+   return strmap_aux(tsc);
 }
 
 static eval_status_t _oper_strmap_then(tr7_engine_t tsc)
 {
-   /* STACK: IDX RESU NARGS PROC ARGS... */
-   tr7_int_t idx = TR7_TO_INT(tsc->stack.cur[0]);
-   tr7_t str = tsc->stack.cur[1];
+   /* STACK: IDX PORT NARGS PROC ARGS... */
+   tr7_t port = tsc->stack.cur[1];
    if (!TR7_IS_CHAR(tsc->values[0]))
       return Error_0(tsc, "character expected as result of string-map proc");
-   tr7_string_set(tsc, str, idx, TR7_TO_CHAR(tsc->values[0]));
-   return strmap_aux(tsc, idx);
+   port_write_char(tsc, TR7__PORT__PORT(port), TR7_TO_CHAR(tsc->values[0]));
+   return strmap_aux(tsc);
 }
 
 /* implementation of 'vector-map' */
