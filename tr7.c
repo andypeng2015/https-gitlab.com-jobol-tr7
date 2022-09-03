@@ -10683,11 +10683,26 @@ static eval_status_t proc_dynamic_wind(tr7_engine_t tsc, int nargs)
 
 
 
-/* helper for calling with a port */
-static eval_status_t do_call_with_port(tr7_engine_t tsc, tr7_t port, tr7_t proc)
+/* helper for opening file */
+static tr7_t do_open_arg0(tr7_engine_t tsc, int prop)
 {
-   push_proc_1(tsc, PROCID(CLOSE_PORT), port);
-   return s_exec_1(tsc, proc, port);
+   tr7_t filename = tsc->stack.cur[0];
+   tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(filename), prop);
+   if (TR7_IS_PORT(port))
+      return port;
+   return mk_error_1(tsc, "can't open file", filename, tsc->typdesc_file_error);
+}
+
+/* helper for calling with a port */
+static eval_status_t do_call_with_port(tr7_engine_t tsc, int nargs, tr7_t port, tr7_t proc)
+{
+   if (!TR7_IS_PORT(port))
+      return do_raise(tsc, port, 0);
+   POP(tsc, nargs);
+   save_code_next(tsc);
+   s_push2(tsc, OPER(CLOPORT), port);
+   s_push4(tsc, OPER(CALL), TR7_FROM_INT(1), proc, port);
+   return Cycle_Goto;
 }
 
 /* helper for opening file */
@@ -10697,9 +10712,11 @@ static tr7_t do_open_file_arg(tr7_engine_t tsc, int prop)
 }
 
 /* implementation of 'call-with-port' */
-static eval_status_t proc_call_with_port(tr7_engine_t tsc)
+static eval_status_t proc_call_with_port(tr7_engine_t tsc, int nargs)
 {
-   return do_call_with_port(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args));
+   tr7_t port = tsc->stack.cur[0];
+   tr7_t proc = tsc->stack.cur[1];
+   return do_call_with_port(tsc, 2, port, proc);
 }
 
 /* helper for calling with a port */
@@ -10713,94 +10730,101 @@ static eval_status_t do_with_port(tr7_engine_t tsc, tr7_t port, int idx, tr7_t t
 }
 
 /* implementation of 'input-port?' */
-static eval_status_t proc_is_input_port(tr7_engine_t tsc)
+static eval_status_t proc_is_input_port(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_input_port(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_input_port(tsc->stack.cur[0]));
 }
 
 /* implementation of 'output-port?' */
-static eval_status_t proc_is_output_port(tr7_engine_t tsc)
+static eval_status_t proc_is_output_port(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_output_port(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_output_port(tsc->stack.cur[0]));
 }
 
 /* implementation of 'textual-port?' */
-static eval_status_t proc_is_textual_port(tr7_engine_t tsc)
+static eval_status_t proc_is_textual_port(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_textual_port(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_textual_port(tsc->stack.cur[0]));
 }
 
 /* implementation of 'binary-port?' */
-static eval_status_t proc_is_binary_port(tr7_engine_t tsc)
+static eval_status_t proc_is_binary_port(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_binary_port(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_binary_port(tsc->stack.cur[0]));
 }
 
 /* implementation of 'port?' */
-static eval_status_t proc_is_port(tr7_engine_t tsc)
+static eval_status_t proc_is_port(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, TR7_IS_PORT(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_PORT(tsc->stack.cur[0]));
+}
+
+/* operator for closing port */
+static eval_status_t _oper_close_port(tr7_engine_t tsc)
+{
+   port_close(tsc, tsc->stack.cur[0], port_input|port_output);
+   return do_pop_continue(tsc, 1);
 }
 
 /* implementation of 'close-port' */
-static eval_status_t proc_close_port(tr7_engine_t tsc)
+static eval_status_t proc_close_port(tr7_engine_t tsc, int nargs)
 {
-   port_close(tsc, TR7_CAR(tsc->args), port_input|port_output);
-   return s_return_void(tsc);
+   tsc->nvalues = 0;
+   return _oper_close_port(tsc);
 }
 
 /* implementation of 'close-input-port' */
-static eval_status_t proc_close_input_port(tr7_engine_t tsc)
+static eval_status_t proc_close_input_port(tr7_engine_t tsc, int nargs)
 {
-   port_close(tsc, TR7_CAR(tsc->args), port_input);
-   return s_return_void(tsc);
+   port_close(tsc, tsc->stack.cur[0], port_input);
+   return do_pop_continue_void(tsc, 1);
 }
 
 /* implementation of 'close-output-port' */
-static eval_status_t proc_close_output_port(tr7_engine_t tsc)
+static eval_status_t proc_close_output_port(tr7_engine_t tsc, int nargs)
 {
-   port_close(tsc, TR7_CAR(tsc->args), port_output);
-   return s_return_void(tsc);
+   port_close(tsc, tsc->stack.cur[0], port_output);
+   return do_pop_continue_void(tsc, 1);
 }
 
 /* implementation of 'open-input-string' */
-static eval_status_t proc_open_input_string(tr7_engine_t tsc)
+static eval_status_t proc_open_input_string(tr7_engine_t tsc, int args)
 {
-   tr7_t string = TR7_CAR(tsc->args);
-   tr7_t p = port_from_string(tsc, string, TR7_CONTENT_STRING(string), NULL);
-   return s_return_single(tsc, p);
+   tr7_t string = tsc->stack.cur[0];
+   tr7_t port = port_from_string(tsc, string, TR7_CONTENT_STRING(string), NULL);
+   return do_pop_continue_single(tsc, 1, port);
 }
 
 /* implementation of 'open-output-string' */
-static eval_status_t proc_open_output_string(tr7_engine_t tsc)
+static eval_status_t proc_open_output_string(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, port_from_scratch(tsc, port_string));
+   return do_pop_continue_single(tsc, 0, port_from_scratch(tsc, port_string));
 }
 
 /* implementation of 'get-output-string' */
-static eval_status_t proc_get_output_string(tr7_engine_t tsc)
+static eval_status_t proc_get_output_string(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, port_get_string(tsc, TR7_CAR(tsc->args)));
+   return do_pop_continue_single(tsc, 1, port_get_string(tsc, tsc->stack.cur[0]));
 }
 
 /* implementation of 'open-input-bytevector' */
-static eval_status_t proc_open_input_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_open_input_bytevector(tr7_engine_t tsc, int nargs)
 {
-   tr7_t bytevector = TR7_CAR(tsc->args);
-   tr7_t p = port_from_bytevector(tsc, bytevector);
-   return s_return_single(tsc, p);
+   tr7_t bytevector = tsc->stack.cur[0];
+   tr7_t port = port_from_bytevector(tsc, bytevector);
+   return do_pop_continue_single(tsc, 1, port);
 }
 
 /* implementation of 'open-output-bytevector' */
-static eval_status_t proc_open_output_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_open_output_bytevector(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, port_from_scratch(tsc, port_bytevector | port_binary));
+   return do_pop_continue_single(tsc, 0, port_from_scratch(tsc, port_bytevector | port_binary));
 }
 
 /* implementation of 'get-output-bytevector' */
-static eval_status_t proc_get_output_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_get_output_bytevector(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, port_get_bytevector(tsc, TR7_CAR(tsc->args)));
+   return do_pop_continue_single(tsc, 1, port_get_bytevector(tsc, tsc->stack.cur[0]));
 }
 
 /* helper for opening file */
@@ -11296,15 +11320,19 @@ static eval_status_t proc_open_binary_output_file(tr7_engine_t tsc)
 }
 
 /* implementation of 'call-with-input-file' */
-static eval_status_t proc_call_with_input_file(tr7_engine_t tsc)
+static eval_status_t proc_call_with_input_file(tr7_engine_t tsc, int nargs)
 {
-   return do_call_with_port(tsc, do_open_file_arg(tsc, port_input), TR7_CADR(tsc->args));
+   tr7_t port = do_open_arg0(tsc, port_input);
+   tr7_t proc = tsc->stack.cur[1];
+   return do_call_with_port(tsc, 2, port, proc);
 }
 
 /* implementation of 'call-with-output-file' */
-static eval_status_t proc_call_with_output_file(tr7_engine_t tsc)
+static eval_status_t proc_call_with_output_file(tr7_engine_t tsc, int nargs)
 {
-   return do_call_with_port(tsc, do_open_file_arg(tsc, port_output), TR7_CADR(tsc->args));
+   tr7_t port = do_open_arg0(tsc, port_output);
+   tr7_t proc = tsc->stack.cur[1];
+   return do_call_with_port(tsc, 2, port, proc);
 }
 
 /* implementation of 'with-input-from-file' */
@@ -16911,28 +16939,29 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_is_file_error, "file-error?", 1, 1, NULL, FILEERRP)
 
    /*------- port ----------*/
-   _OLD_PROC___(proc_call_with_port, "call-with-port", 2, 2, TR7ARG_PORT TR7ARG_PROC, CALLWPORT)
+   _PROC___(proc_call_with_port, "call-with-port", 2, 2, TR7ARG_PORT TR7ARG_PROC, CALLWPORT)
 
-   _OLD_PROC___(proc_is_input_port, "input-port?", 1, 1, TR7ARG_ANY, INPORTP)
-   _OLD_PROC___(proc_is_output_port, "output-port?", 1, 1, TR7ARG_ANY, OUTPORTP)
-   _OLD_PROC___(proc_is_textual_port, "textual-port?", 1, 1, TR7ARG_ANY, TXTPORTP)
-   _OLD_PROC___(proc_is_binary_port, "binary-port?", 1, 1, TR7ARG_ANY, BINPORTP)
-   _OLD_PROC___(proc_is_port, "port?", 1, 1, TR7ARG_ANY, PORTP)
+   _PROC___(proc_is_input_port, "input-port?", 1, 1, TR7ARG_ANY, INPORTP)
+   _PROC___(proc_is_output_port, "output-port?", 1, 1, TR7ARG_ANY, OUTPORTP)
+   _PROC___(proc_is_textual_port, "textual-port?", 1, 1, TR7ARG_ANY, TXTPORTP)
+   _PROC___(proc_is_binary_port, "binary-port?", 1, 1, TR7ARG_ANY, BINPORTP)
+   _PROC___(proc_is_port, "port?", 1, 1, TR7ARG_ANY, PORTP)
 
-   _OLD_PROC___(proc_is_input_port, "input-port-open?", 1, 1, TR7ARG_PORT, INPORTOPENP) /* ALIAS */
-   _OLD_PROC___(proc_is_output_port, "output-port-open?", 1, 1, TR7ARG_PORT, OUTPORTOPENP) /* ALIAS */
+   _PROC___(proc_is_input_port, "input-port-open?", 1, 1, TR7ARG_PORT, INPORTOPENP) /* ALIAS */
+   _PROC___(proc_is_output_port, "output-port-open?", 1, 1, TR7ARG_PORT, OUTPORTOPENP) /* ALIAS */
 
-   _OLD_PROC___(proc_close_port, "close-port", 1, 1, TR7ARG_PORT, CLOSE_PORT)
-   _OLD_PROC___(proc_close_input_port, "close-input-port", 1, 1, TR7ARG_INPORT, CLOSE_INPORT)
-   _OLD_PROC___(proc_close_output_port, "close-output-port", 1, 1, TR7ARG_OUTPORT, CLOSE_OUTPORT)
+   ___OPER_(_oper_close_port, CLOPORT)
+   _PROC___(proc_close_port, "close-port", 1, 1, TR7ARG_PORT, CLOSE_PORT)
+   _PROC___(proc_close_input_port, "close-input-port", 1, 1, TR7ARG_INPORT, CLOSE_INPORT)
+   _PROC___(proc_close_output_port, "close-output-port", 1, 1, TR7ARG_OUTPORT, CLOSE_OUTPORT)
 
-   _OLD_PROC___(proc_open_input_string, "open-input-string", 1, 1, TR7ARG_STRING, OPEN_INSTRING)
-   _OLD_PROC___(proc_open_output_string, "open-output-string", 0, 0, NULL, OPEN_OUTSTRING)
-   _OLD_PROC___(proc_get_output_string, "get-output-string", 1, 1, TR7ARG_OUTPORT, GET_OUTSTRING)
+   _PROC___(proc_open_input_string, "open-input-string", 1, 1, TR7ARG_STRING, OPEN_INSTRING)
+   _PROC___(proc_open_output_string, "open-output-string", 0, 0, NULL, OPEN_OUTSTRING)
+   _PROC___(proc_get_output_string, "get-output-string", 1, 1, TR7ARG_OUTPORT, GET_OUTSTRING)
 
-   _OLD_PROC___(proc_open_input_bytevector, "open-input-bytevector", 1, 1, TR7ARG_BYTEVEC, OPEN_INBYTEVEC)
-   _OLD_PROC___(proc_open_output_bytevector, "open-output-bytevector", 0, 0, NULL, OPEN_OUTBYTEVEC)
-   _OLD_PROC___(proc_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_OUTPORT, GET_OUTBYTEVEC)
+   _PROC___(proc_open_input_bytevector, "open-input-bytevector", 1, 1, TR7ARG_BYTEVEC, OPEN_INBYTEVEC)
+   _PROC___(proc_open_output_bytevector, "open-output-bytevector", 0, 0, NULL, OPEN_OUTBYTEVEC)
+   _PROC___(proc_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_OUTPORT, GET_OUTBYTEVEC)
 
    /*------- input ----------*/
    _OLD_PROC___(proc_read_char, "read-char", 0, 1, TR7ARG_INPORT, READ_CHAR)
@@ -17050,8 +17079,8 @@ _END_LIBRARY_(eval)
 /*================= (scheme file) ====================*/
 #if USE_SCHEME_FILE
 _BEGIN_LIBRARY_(file, "scheme/file")
-   _OLD_PROC___(proc_call_with_input_file, "call-with-input-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWINFILE)
-   _OLD_PROC___(proc_call_with_output_file, "call-with-output-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWOUTFILE)
+   _PROC___(proc_call_with_input_file, "call-with-input-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWINFILE)
+   _PROC___(proc_call_with_output_file, "call-with-output-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWOUTFILE)
    _OLD_PROC___(proc_delete_file, "delete-file", 1, 1, TR7ARG_STRING, DELETE_FILE)
    _OLD_PROC___(proc_file_exists, "file-exists?", 1, 1, TR7ARG_STRING, FILE_EXISTS_P)
 
