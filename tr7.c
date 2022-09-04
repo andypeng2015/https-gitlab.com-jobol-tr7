@@ -7184,6 +7184,16 @@ static eval_status_t do_pop_continue_boolean(tr7_engine_t tsc, int nargs, int va
    return do_pop_continue_single(tsc, nargs, value ? TR7_TRUE : TR7_FALSE);
 }
 
+static eval_status_t do_pop_continue_char_or_EOF(tr7_engine_t tsc, int nargs, tr7_char_t car)
+{
+   return do_pop_continue_single(tsc, nargs, car == WEOF ? TR7_EOF : TR7_FROM_CHAR(car));
+}
+
+static eval_status_t do_pop_continue_u8_or_EOF(tr7_engine_t tsc, int nargs, int byte)
+{
+   return do_pop_continue_single(tsc, nargs, byte == EOF ? TR7_EOF : TR7_FROM_INT(byte));
+}
+
 /***********************************************************/
 
 static eval_status_t do_pop_return(tr7_engine_t tsc, int nargs)
@@ -9414,7 +9424,9 @@ static eval_status_t proc_string_append(tr7_engine_t tsc, int nargs)
 static int get_start_end(tr7_t args[], int nargs, tr7_int_t indexes[2])
 {
    int r = nargs;
-   if (nargs > 0) {
+   if (nargs <= 0)
+      r = 0;
+   else {
       indexes[0] = tr7_to_int(args[0]);
       if (indexes[0] < 0)
          r = -1;
@@ -10836,61 +10848,68 @@ static eval_status_t do_open_file(tr7_engine_t tsc, int prop)
    return s_return_single(tsc, p);
 }
 
-static port_t *get_optional_port(tr7_engine_t tsc, tr7_t args, int index)
+static port_t *old_get_optional_port(tr7_engine_t tsc, tr7_t args, int index)
 {
    tr7_t port = TR7_IS_PAIR(args) ? TR7_CAR(args) : get_stdport(tsc, index);
    return TR7__PORT__PORT(port);
 }
 
-static port_t *get_optional_inport(tr7_engine_t tsc, tr7_t args)
+static port_t *old_get_optional_outport(tr7_engine_t tsc, tr7_t args)
 {
-   return get_optional_port(tsc, args, IDX_STDIN);
+   return old_get_optional_port(tsc, args, IDX_STDOUT);
 }
 
-static port_t *get_optional_outport(tr7_engine_t tsc, tr7_t args)
+static port_t *get_optional_port(tr7_engine_t tsc, int nargs, int iarg, int stdidx)
 {
-   return get_optional_port(tsc, args, IDX_STDOUT);
+   tr7_t port = iarg < nargs ? tsc->stack.cur[iarg] : get_stdport(tsc, stdidx);
+   return TR7__PORT__PORT(port);
+}
+
+static port_t *get_optional_inport(tr7_engine_t tsc, int nargs, int iarg)
+{
+   return get_optional_port(tsc, nargs, iarg, IDX_STDIN);
+}
+
+static port_t *get_optional_outport(tr7_engine_t tsc, int nargs, int iarg)
+{
+   return get_optional_port(tsc, nargs, iarg, IDX_STDOUT);
 }
 
 /* implementation of 'read-char' */
-static eval_status_t proc_read_char(tr7_engine_t tsc)
+static eval_status_t proc_read_char(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, tsc->args);
+   port_t *pt = get_optional_inport(tsc, nargs, 0);
    tr7_char_t car = port_read_char(tsc, pt);
-   if (car == WEOF)
-      return s_return_EOF(tsc);
-   return s_return_single(tsc, TR7_FROM_CHAR(car));
+   return do_pop_continue_char_or_EOF(tsc, nargs, car);
 }
 
 /* implementation of 'peek-char' */
-static eval_status_t proc_peek_char(tr7_engine_t tsc)
+static eval_status_t proc_peek_char(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, tsc->args);
+   port_t *pt = get_optional_inport(tsc, nargs, 0);
    tr7_char_t car = port_read_char(tsc, pt);
-   if (car == WEOF)
-      return s_return_EOF(tsc);
    port_unread_char(tsc, pt, car);
-   return s_return_single(tsc, TR7_FROM_CHAR(car));
+   return do_pop_continue_char_or_EOF(tsc, nargs, car);
 }
 
 /* implementation of 'read-line' */
-static eval_status_t proc_read_line(tr7_engine_t tsc)
+static eval_status_t proc_read_line(tr7_engine_t tsc, int nargs)
 {
    tr7_t res;
    tr7_char_t car;
    int cr = 0;
-   port_t *pt = get_optional_inport(tsc, tsc->args);
+   port_t *pt = get_optional_inport(tsc, nargs, 0);
 
    strbuff_start(tsc);
    for(;;) {
       car = port_read_char(tsc, pt);
       if (car == WEOF && strbuff_length(tsc) == 0)
-         return s_return_EOF(tsc);
+         return do_pop_continue_EOF(tsc, nargs);
       if (car == WEOF || car == '\n') {
          if (!strbuff_stop(tsc))
             break;
          res = strbuff_string(tsc);
-         return s_return_single_alloc(tsc, res);
+         return do_pop_continue_single_alloc(tsc, nargs, res);
       }
       if (cr && !strbuff_add(tsc, '\r'))
          break;
@@ -10903,32 +10922,32 @@ static eval_status_t proc_read_line(tr7_engine_t tsc)
 }
 
 /* implementation of 'eof-object?' */
-static eval_status_t proc_is_eof_object(tr7_engine_t tsc)
+static eval_status_t proc_is_eof_object(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, TR7_IS_EOF(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_EOF(tsc->stack.cur[0]));
 }
 
 /* implementation of 'eof-object' */
-static eval_status_t proc_eof_object(tr7_engine_t tsc)
+static eval_status_t proc_eof_object(tr7_engine_t tsc, int nargs)
 {
-   return s_return_EOF(tsc);
+   return do_pop_continue_EOF(tsc, 0);
 }
 
 /* implementation of 'char-ready?' */
-static eval_status_t proc_is_char_ready(tr7_engine_t tsc)
+static eval_status_t proc_is_char_ready(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, tsc->args);
+   port_t *pt = get_optional_inport(tsc, nargs, 0);
    int ready = port_has_char(tsc, pt);
-   return s_return_boolean(tsc, ready);
+   return do_pop_continue_boolean(tsc, 1, ready);
 }
 
 /* implementation of 'read-string' */
-static eval_status_t proc_read_string(tr7_engine_t tsc)
+static eval_status_t proc_read_string(tr7_engine_t tsc, int nargs)
 {
    tr7_t res;
    tr7_char_t car;
-   tr7_int_t idx, len = tr7_to_int(TR7_CAR(tsc->args));
-   port_t *pt = get_optional_inport(tsc, TR7_CDR(tsc->args));
+   port_t *pt = get_optional_inport(tsc, nargs, 1);
+   tr7_int_t idx, len = tr7_to_int(tsc->stack.cur[0]);
    strbuff_start(tsc);
    for (idx = 0 ; idx < len ; idx++) {
       car = port_read_char(tsc, pt);
@@ -10938,78 +10957,66 @@ static eval_status_t proc_read_string(tr7_engine_t tsc)
          return error_out_of_memory(tsc);
    }
    res = strbuff_string(tsc);
-   return s_return_single_alloc(tsc, res);
+   return do_pop_continue_single_alloc(tsc, nargs, res);
 }
 
 /* implementation of 'read-u8' */
-static eval_status_t proc_read_u8(tr7_engine_t tsc)
+static eval_status_t proc_read_u8(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, tsc->args);
+   port_t *pt = get_optional_inport(tsc, nargs, 0);
    int byte = port_read_byte(tsc, pt);
-   if (byte == EOF)
-      return s_return_EOF(tsc);
-   return s_return_single(tsc, TR7_FROM_INT(byte));
+   return do_pop_continue_u8_or_EOF(tsc, nargs, byte);
 }
 
 /* implementation of 'peek-u8' */
-static eval_status_t proc_peek_u8(tr7_engine_t tsc)
+static eval_status_t proc_peek_u8(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, tsc->args);
+   port_t *pt = get_optional_inport(tsc, nargs, 0);
    int byte = port_read_byte(tsc, pt);
-   if (byte == EOF)
-      return s_return_EOF(tsc);
    port_unread_byte(tsc, pt, byte);
-   return s_return_single(tsc, TR7_FROM_INT(byte));
+   return do_pop_continue_u8_or_EOF(tsc, nargs, byte);
 }
 
 /* implementation of 'u8-ready?' */
-static eval_status_t proc_is_u8_ready(tr7_engine_t tsc)
+static eval_status_t proc_is_u8_ready(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, tsc->args);
+   port_t *pt = get_optional_inport(tsc, nargs, 0);
    int ready = port_has_byte(tsc, pt);
-   return s_return_boolean(tsc, ready);
+   return do_pop_continue_boolean(tsc, 1, ready);
 }
 
 /* implementation of 'read-bytevector' */
-static eval_status_t proc_read_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_read_bytevector(tr7_engine_t tsc, int nargs)
 {
    tr7_t res;
    uint8_t *content;
-   tr7_int_t nread, len = tr7_to_int(TR7_CAR(tsc->args));
-   port_t *pt = get_optional_inport(tsc, TR7_CDR(tsc->args));
+   port_t *pt = get_optional_inport(tsc, nargs, 1);
+   tr7_int_t nread, len = tr7_to_int(tsc->stack.cur[0]);
    res = tr7_make_bytevector(tsc, len);
    if (TR7_IS_NIL(res))
       return error_out_of_memory(tsc);
    content = TR7_CONTENT_BYTEVECTOR(res);
    nread = port_read_bytes(tsc, pt, content, len);
    if (nread == EOF)
-      return s_return_EOF(tsc);
+      return do_pop_continue_EOF(tsc, nargs);
    if (nread < len)
       TR7_SET_LENGTH_BYTEVECTOR(res, nread);
-   return s_return_single(tsc, res);
+   return do_pop_continue_single(tsc, nargs, res);
 }
 
 /* implementation of 'read-bytevector!' */
-static eval_status_t proc_read_bytevector_to(tr7_engine_t tsc)
+static eval_status_t proc_read_bytevector_to(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt;
    struct subbytevector_desc subd;
-   tr7_t args, bv;
    tr7_int_t nread;
+   tr7_t bv = tsc->stack.cur[0];
+   port_t *pt = get_optional_inport(tsc, nargs, 1);
 
-   args = tsc->args;
-   bv = TR7_CAR(args);
-   args = TR7_CDR(args);
-   pt = get_optional_inport(tsc, args);
-   if (!TR7_IS_NIL(args))
-      args = TR7_CDR(args);
-   if (!old_make_subbytevector_desc(args, &subd, bv))
+   if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, bv))
       return error_out_of_bound(tsc);
 
    nread = port_read_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
-   if (nread == EOF)
-      return s_return_EOF(tsc);
-   return s_return_single(tsc, TR7_FROM_INT(nread));
+   return do_pop_continue_single(tsc, nargs, nread == EOF ? TR7_EOF : TR7_FROM_INT(nread));
 }
 
 /*************************************************************************
@@ -11020,7 +11027,7 @@ static eval_status_t proc_read_bytevector_to(tr7_engine_t tsc)
 static eval_status_t do_write(tr7_engine_t tsc, int pflags)
 {
    tr7_t obj = TR7_CAR(tsc->args);
-   port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
+   port_t *pt = old_get_optional_outport(tsc, TR7_CDR(tsc->args));
    do_print(tsc, pt, pflags, obj);
    return s_return_void(tsc);
 }
@@ -11054,7 +11061,7 @@ static eval_status_t proc_display(tr7_engine_t tsc)
 static eval_status_t proc_write_char(tr7_engine_t tsc)
 {
    tr7_char_t car = TR7_TO_CHAR(TR7_CAR(tsc->args));
-   port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
+   port_t *pt = old_get_optional_outport(tsc, TR7_CDR(tsc->args));
    port_write_char(tsc, pt, car);
    return s_return_void(tsc);
 }
@@ -11062,7 +11069,7 @@ static eval_status_t proc_write_char(tr7_engine_t tsc)
 /* implementation of 'newline' */
 static eval_status_t proc_write_newline(tr7_engine_t tsc)
 {
-   port_t *pt = get_optional_outport(tsc, tsc->args);
+   port_t *pt = old_get_optional_outport(tsc, tsc->args);
    port_write_char(tsc, pt, '\n');
    return s_return_void(tsc);
 }
@@ -11075,7 +11082,7 @@ static eval_status_t proc_write_string(tr7_engine_t tsc)
    tr7_t str = TR7_CAR(args);
    port_t *pt;
    args = TR7_CDR(args);
-   pt = get_optional_outport(tsc, args);
+   pt = old_get_optional_outport(tsc, args);
    if (!TR7_IS_NIL(args))
       args = TR7_CDR(args);
    if (!old_make_substring_desc(args, &subd, str))
@@ -11088,7 +11095,7 @@ static eval_status_t proc_write_string(tr7_engine_t tsc)
 static eval_status_t proc_write_u8(tr7_engine_t tsc)
 {
    uint8_t byte = (uint8_t)TR7_TO_INT(TR7_CAR(tsc->args));
-   port_t *pt = get_optional_outport(tsc, TR7_CDR(tsc->args));
+   port_t *pt = old_get_optional_outport(tsc, TR7_CDR(tsc->args));
    port_write_bytes(tsc, pt, &byte, 1);
    return s_return_void(tsc);
 }
@@ -11101,7 +11108,7 @@ static eval_status_t proc_write_bytevector(tr7_engine_t tsc)
    tr7_t str = TR7_CAR(args);
    port_t *pt;
    args = TR7_CDR(args);
-   pt = get_optional_outport(tsc, args);
+   pt = old_get_optional_outport(tsc, args);
    if (!TR7_IS_NIL(args))
       args = TR7_CDR(args);
    if (!old_make_subbytevector_desc(args, &subd, str))
@@ -16964,18 +16971,18 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_OUTPORT, GET_OUTBYTEVEC)
 
    /*------- input ----------*/
-   _OLD_PROC___(proc_read_char, "read-char", 0, 1, TR7ARG_INPORT, READ_CHAR)
-   _OLD_PROC___(proc_peek_char, "peek-char", 0, 1, TR7ARG_INPORT, PEEK_CHAR)
-   _OLD_PROC___(proc_read_line, "read-line", 0, 1, TR7ARG_INPORT, READ_LINE)
-   _OLD_PROC___(proc_is_eof_object, "eof-object?", 1, 1, NULL, EOFOBJP)
-   _OLD_PROC___(proc_eof_object, "eof-object", 0, 0, NULL, EOFOBJ)
-   _OLD_PROC___(proc_is_char_ready, "char-ready?", 0, 1, TR7ARG_INPORT, CHAR_READY)
-   _OLD_PROC___(proc_read_string, "read-string", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_STRING)
-   _OLD_PROC___(proc_read_u8, "read-u8", 0, 1, TR7ARG_INPORT, READ_BYTE)
-   _OLD_PROC___(proc_peek_u8, "peek-u8", 0, 1, TR7ARG_INPORT, PEEK_BYTE)
-   _OLD_PROC___(proc_is_u8_ready, "u8-ready?", 0, 1, TR7ARG_INPORT, BYTE_READY)
-   _OLD_PROC___(proc_read_bytevector, "read-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_BYTEVEC)
-   _OLD_PROC___(proc_read_bytevector_to, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_INPORT TR7ARG_NATURAL, READ_BYTEVEC_SET)
+   _PROC___(proc_read_char, "read-char", 0, 1, TR7ARG_INPORT, READ_CHAR)
+   _PROC___(proc_peek_char, "peek-char", 0, 1, TR7ARG_INPORT, PEEK_CHAR)
+   _PROC___(proc_read_line, "read-line", 0, 1, TR7ARG_INPORT, READ_LINE)
+   _PROC___(proc_is_eof_object, "eof-object?", 1, 1, NULL, EOFOBJP)
+   _PROC___(proc_eof_object, "eof-object", 0, 0, NULL, EOFOBJ)
+   _PROC___(proc_is_char_ready, "char-ready?", 0, 1, TR7ARG_INPORT, CHAR_READY)
+   _PROC___(proc_read_string, "read-string", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_STRING)
+   _PROC___(proc_read_u8, "read-u8", 0, 1, TR7ARG_INPORT, READ_BYTE)
+   _PROC___(proc_peek_u8, "peek-u8", 0, 1, TR7ARG_INPORT, PEEK_BYTE)
+   _PROC___(proc_is_u8_ready, "u8-ready?", 0, 1, TR7ARG_INPORT, BYTE_READY)
+   _PROC___(proc_read_bytevector, "read-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_BYTEVEC)
+   _PROC___(proc_read_bytevector_to, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_INPORT TR7ARG_NATURAL, READ_BYTEVEC_SET)
 
    /*------- output ----------*/
    _OLD_PROC___(proc_write_char, "write-char", 1, 2, TR7ARG_CHAR TR7ARG_OUTPORT, WRITE_CHAR)
