@@ -11058,70 +11058,61 @@ static eval_status_t proc_display(tr7_engine_t tsc)
 #endif
 
 /* implementation of 'write-char' */
-static eval_status_t proc_write_char(tr7_engine_t tsc)
+static eval_status_t proc_write_char(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t car = TR7_TO_CHAR(TR7_CAR(tsc->args));
-   port_t *pt = old_get_optional_outport(tsc, TR7_CDR(tsc->args));
+   tr7_char_t car = TR7_TO_CHAR(tsc->stack.cur[0]);
+   port_t *pt = get_optional_outport(tsc, nargs, 1);
    port_write_char(tsc, pt, car);
-   return s_return_void(tsc);
+   return do_pop_continue_void(tsc, nargs);
 }
 
 /* implementation of 'newline' */
-static eval_status_t proc_write_newline(tr7_engine_t tsc)
+static eval_status_t proc_write_newline(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = old_get_optional_outport(tsc, tsc->args);
+   port_t *pt = get_optional_outport(tsc, nargs, 0);
    port_write_char(tsc, pt, '\n');
-   return s_return_void(tsc);
+   return do_pop_continue_void(tsc, nargs);
 }
 
 /* implementation of 'write-string' */
-static eval_status_t proc_write_string(tr7_engine_t tsc)
+static eval_status_t proc_write_string(tr7_engine_t tsc, int nargs)
 {
    struct substring_desc subd;
-   tr7_t args = tsc->args;
-   tr7_t str = TR7_CAR(args);
-   port_t *pt;
-   args = TR7_CDR(args);
-   pt = old_get_optional_outport(tsc, args);
-   if (!TR7_IS_NIL(args))
-      args = TR7_CDR(args);
-   if (!old_make_substring_desc(args, &subd, str))
+   tr7_t str = tsc->stack.cur[0];
+   port_t *pt = get_optional_outport(tsc, nargs, 1);
+   if (!make_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd, str))
       return error_out_of_bound(tsc);
    port_write_utf8_length(tsc, pt, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
-   return s_return_void(tsc);
+   return do_pop_continue_void(tsc, nargs);
 }
 
 /* implementation of 'write-u8' */
-static eval_status_t proc_write_u8(tr7_engine_t tsc)
+static eval_status_t proc_write_u8(tr7_engine_t tsc, int nargs)
 {
-   uint8_t byte = (uint8_t)TR7_TO_INT(TR7_CAR(tsc->args));
-   port_t *pt = old_get_optional_outport(tsc, TR7_CDR(tsc->args));
+   uint8_t byte = (uint8_t)TR7_TO_INT(tsc->stack.cur[0]);
+   port_t *pt = get_optional_outport(tsc, nargs, 1);
    port_write_bytes(tsc, pt, &byte, 1);
-   return s_return_void(tsc);
+   return do_pop_continue_void(tsc, nargs);
 }
 
 /* implementation of 'write-bytevector' */
-static eval_status_t proc_write_bytevector(tr7_engine_t tsc)
+static eval_status_t proc_write_bytevector(tr7_engine_t tsc, int nargs)
 {
    struct subbytevector_desc subd;
-   tr7_t args = tsc->args;
-   tr7_t str = TR7_CAR(args);
-   port_t *pt;
-   args = TR7_CDR(args);
-   pt = old_get_optional_outport(tsc, args);
-   if (!TR7_IS_NIL(args))
-      args = TR7_CDR(args);
-   if (!old_make_subbytevector_desc(args, &subd, str))
+   tr7_t bv = tsc->stack.cur[0];
+   port_t *pt = get_optional_outport(tsc, nargs, 1);
+   if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, bv))
       return error_out_of_bound(tsc);
    port_write_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
-   return s_return_void(tsc);
+   return do_pop_continue_void(tsc, nargs);
 }
 
 /* implementation of 'flush-output-port' */
-static eval_status_t proc_flush_output_port(tr7_engine_t tsc)
+static eval_status_t proc_flush_output_port(tr7_engine_t tsc, int nargs)
 {
-   tr7_flush(tsc);
-   return s_return_void(tsc);
+   port_t *pt = get_optional_outport(tsc, nargs, 0);
+   port_flush(tsc, pt);
+   return do_pop_continue_void(tsc, nargs);
 }
 /*
 **************************************************************************
@@ -11358,9 +11349,9 @@ static eval_status_t proc_with_output_file(tr7_engine_t tsc)
 /*================= load  library ====================*/
 
 /* implement 'features' */
-static eval_status_t proc_features(tr7_engine_t tsc)
+static eval_status_t proc_features(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, get_features_list(tsc));
+   return do_pop_continue_single(tsc, 0, get_features_list(tsc));
 }
 
 /*************************************************************************
@@ -16985,15 +16976,15 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_read_bytevector_to, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_INPORT TR7ARG_NATURAL, READ_BYTEVEC_SET)
 
    /*------- output ----------*/
-   _OLD_PROC___(proc_write_char, "write-char", 1, 2, TR7ARG_CHAR TR7ARG_OUTPORT, WRITE_CHAR)
-   _OLD_PROC___(proc_write_newline, "newline", 0, 1, TR7ARG_OUTPORT, NEWLINE)
-   _OLD_PROC___(proc_write_string, "write-string", 1, 4, TR7ARG_STRING TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_STRING)
-   _OLD_PROC___(proc_write_u8, "write-u8", 1, 2, TR7ARG_NATURAL TR7ARG_OUTPORT, WRITE_U8)
-   _OLD_PROC___(proc_write_bytevector, "write-bytevector", 1, 4, TR7ARG_BYTEVEC TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_BYTEVEC)
-   _OLD_PROC___(proc_flush_output_port, "flush-output-port", 0, 1, TR7ARG_OUTPORT, FLUSH_OUTPORT)
+   _PROC___(proc_write_char, "write-char", 1, 2, TR7ARG_CHAR TR7ARG_OUTPORT, WRITE_CHAR)
+   _PROC___(proc_write_newline, "newline", 0, 1, TR7ARG_OUTPORT, NEWLINE)
+   _PROC___(proc_write_string, "write-string", 1, 4, TR7ARG_STRING TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_STRING)
+   _PROC___(proc_write_u8, "write-u8", 1, 2, TR7ARG_NATURAL TR7ARG_OUTPORT, WRITE_U8)
+   _PROC___(proc_write_bytevector, "write-bytevector", 1, 4, TR7ARG_BYTEVEC TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_BYTEVEC)
+   _PROC___(proc_flush_output_port, "flush-output-port", 0, 1, TR7ARG_OUTPORT, FLUSH_OUTPORT)
 
    /*------- feature ----------*/
-   _OLD_PROC___(proc_features, "features", 0, 0, NULL, FEATURES)
+   _PROC___(proc_features, "features", 0, 0, NULL, FEATURES)
 _END_LIBRARY_(base)
 
 /*================= (scheme case-lambda) ====================*/
@@ -17036,12 +17027,12 @@ _END_LIBRARY_(char)
 /*================= (scheme complex) ====================*/
 #if USE_SCHEME_COMPLEX
 _BEGIN_LIBRARY_(complex, "scheme/complex")
-/*   _OLD_PROC___(_oper_make_rectangular, "make-rectangular", 2, 2, TR7ARG_NUMBER, CPLX_MKREC) */
-/*   _OLD_PROC___(_oper_make_polar, "make-polar", 2, 2, TR7ARG_NUMBER, CPLX_MKPOL) */
-/*   _OLD_PROC___(_oper_real_part, "real-part", 1, 1, TR7ARG_NUMBER, CPLX_REAL) */
-/*   _OLD_PROC___(_oper_imag_part, "imag-part", 1, 1, TR7ARG_NUMBER, CPLX_IMAG) */
-/*   _OLD_PROC___(_oper_magnitude, "magnitude", 1, 1, TR7ARG_NUMBER, CPLX_MAGN) */
-/*   _OLD_PROC___(_oper_angle, "angle", 1, 1, TR7ARG_NUMBER, CPLX_ANGLE) */
+/*   _PROC___(_oper_make_rectangular, "make-rectangular", 2, 2, TR7ARG_NUMBER, CPLX_MKREC) */
+/*   _PROC___(_oper_make_polar, "make-polar", 2, 2, TR7ARG_NUMBER, CPLX_MKPOL) */
+/*   _PROC___(_oper_real_part, "real-part", 1, 1, TR7ARG_NUMBER, CPLX_REAL) */
+/*   _PROC___(_oper_imag_part, "imag-part", 1, 1, TR7ARG_NUMBER, CPLX_IMAG) */
+/*   _PROC___(_oper_magnitude, "magnitude", 1, 1, TR7ARG_NUMBER, CPLX_MAGN) */
+/*   _PROC___(_oper_angle, "angle", 1, 1, TR7ARG_NUMBER, CPLX_ANGLE) */
 _END_LIBRARY_(complex)
 #endif
 
