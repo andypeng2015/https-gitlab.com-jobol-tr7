@@ -10702,50 +10702,53 @@ static eval_status_t proc_dynamic_wind(tr7_engine_t tsc, int nargs)
 
 
 
-/* helper for opening file */
-static tr7_t do_open_arg0(tr7_engine_t tsc, int prop)
-{
-   tr7_t filename = tsc->stack.cur[0];
-   tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(filename), prop);
-   if (TR7_IS_PORT(port))
-      return port;
-   return mk_error_1(tsc, "can't open file", filename, tsc->typdesc_file_error);
-}
-
 /* helper for calling with a port */
-static eval_status_t do_call_with_port(tr7_engine_t tsc, int nargs, tr7_t port, tr7_t proc)
+static eval_status_t do_call_with_port(tr7_engine_t tsc, tr7_t port)
 {
    if (!TR7_IS_PORT(port))
       return do_raise(tsc, port, 0);
-   POP(tsc, nargs);
+   tr7_t proc = tsc->stack.cur[1];
+   POP(tsc, 2);
    save_code_next(tsc);
    s_push2(tsc, OPER(CLOPORT), port);
    s_push4(tsc, OPER(CALL), TR7_FROM_INT(1), proc, port);
    return Cycle_Goto;
 }
 
-/* helper for opening file */
-static tr7_t do_open_file_arg(tr7_engine_t tsc, int prop)
+static eval_status_t do_call_with_file(tr7_engine_t tsc, int prop)
 {
-   return port_from_filename(tsc, (char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args)), prop);
+   tr7_t file = tsc->stack.cur[0];
+   tr7_t proc = tsc->stack.cur[1];
+   tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(file), prop);
+   if (!TR7_IS_PORT(port))
+      return file_error_1(tsc, "can't open", file);
+   POP(tsc, 2);/* TODO GC */
+   save_code_next(tsc);
+   s_push2(tsc, OPER(CLOPORT), port);
+   s_push4(tsc, OPER(CALL), TR7_FROM_INT(1), proc, port);
+   return Cycle_Goto;
+}
+
+/* helper for calling with a port */
+static eval_status_t do_with_file(tr7_engine_t tsc, int prop, int idx)
+{
+   tr7_t file = tsc->stack.cur[0];
+   tr7_t thunk = tsc->stack.cur[1];
+   tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(file), prop);
+   if (!TR7_IS_PORT(port))
+      return file_error_1(tsc, "can't open", file);
+   POP(tsc, 2);/* TODO GC */
+   save_code_next(tsc);
+   push_stdport(tsc, port, idx);
+   push_proc_1(tsc, PROCID(CLOSE_PORT), port);
+   return s_exec_0(tsc, thunk);
 }
 
 /* implementation of 'call-with-port' */
 static eval_status_t proc_call_with_port(tr7_engine_t tsc, int nargs)
 {
    tr7_t port = tsc->stack.cur[0];
-   tr7_t proc = tsc->stack.cur[1];
-   return do_call_with_port(tsc, 2, port, proc);
-}
-
-/* helper for calling with a port */
-static eval_status_t do_with_port(tr7_engine_t tsc, tr7_t port, int idx, tr7_t thunk)
-{
-   if (TR7_IS_FALSE(port))
-      return file_error_1(tsc, "can't open", TR7_CAR(tsc->args));
-   push_stdport(tsc, port, idx);
-   push_proc_1(tsc, PROCID(CLOSE_PORT), port);
-   return s_exec_0(tsc, thunk);
+   return do_call_with_port(tsc, port);
 }
 
 /* implementation of 'input-port?' */
@@ -10849,10 +10852,10 @@ static eval_status_t proc_get_output_bytevector(tr7_engine_t tsc, int nargs)
 /* helper for opening file */
 static eval_status_t do_open_file(tr7_engine_t tsc, int prop)
 {
-   tr7_t p = do_open_file_arg(tsc, prop);
+   tr7_t p = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), prop);
    if (TR7_IS_FALSE(p))
       return file_error_1(tsc, "can't open", TR7_CAR(tsc->args));
-   return s_return_single(tsc, p);
+   return do_pop_continue_single(tsc, 1, p);
 }
 
 static port_t *old_get_optional_port(tr7_engine_t tsc, tr7_t args, int index)
@@ -11285,41 +11288,41 @@ static eval_status_t proc_load(tr7_engine_t tsc)
 */
 #if USE_SCHEME_FILE
 /* implement 'file-exists?' */
-static eval_status_t proc_file_exists(tr7_engine_t tsc)
+static eval_status_t proc_file_exists(tr7_engine_t tsc, int nargs)
 {
-   const char *filename = (const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args));
-   return s_return_boolean(tsc, access(filename, F_OK) == 0);
+   const char *filename = (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]);
+   return do_pop_continue_boolean(tsc, 1, access(filename, F_OK) == 0);
 }
 
 /* implement 'delete-file' */
-static eval_status_t proc_delete_file(tr7_engine_t tsc)
+static eval_status_t proc_delete_file(tr7_engine_t tsc, int nargs)
 {
-   const char *filename = (const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args));
+   const char *filename = (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]);
    if (unlink(filename) < 0) /* TODO: file-error */
-      return Error_1(tsc, "can't delete", TR7_CAR(tsc->args));
-   return s_return_true(tsc);
+      return Error_1(tsc, "can't delete", tsc->stack.cur[0]);
+   return do_pop_continue_true(tsc, 1);
 }
 
 /* implementation of 'open-input-file' */
-static eval_status_t proc_open_input_file(tr7_engine_t tsc)
+static eval_status_t proc_open_input_file(tr7_engine_t tsc, int nargs)
 {
    return do_open_file(tsc, port_input);
 }
 
 /* implementation of 'open-binary-input-file' */
-static eval_status_t proc_open_binary_input_file(tr7_engine_t tsc)
+static eval_status_t proc_open_binary_input_file(tr7_engine_t tsc, int nargs)
 {
    return do_open_file(tsc, port_input | port_binary);
 }
 
 /* implementation of 'open-output-file' */
-static eval_status_t proc_open_output_file(tr7_engine_t tsc)
+static eval_status_t proc_open_output_file(tr7_engine_t tsc, int nargs)
 {
    return do_open_file(tsc, port_output);
 }
 
 /* implementation of 'open-binary-output-file' */
-static eval_status_t proc_open_binary_output_file(tr7_engine_t tsc)
+static eval_status_t proc_open_binary_output_file(tr7_engine_t tsc, int nargs)
 {
    return do_open_file(tsc, port_output | port_binary);
 }
@@ -11327,29 +11330,25 @@ static eval_status_t proc_open_binary_output_file(tr7_engine_t tsc)
 /* implementation of 'call-with-input-file' */
 static eval_status_t proc_call_with_input_file(tr7_engine_t tsc, int nargs)
 {
-   tr7_t port = do_open_arg0(tsc, port_input);
-   tr7_t proc = tsc->stack.cur[1];
-   return do_call_with_port(tsc, 2, port, proc);
+   return do_call_with_file(tsc, port_input);
 }
 
 /* implementation of 'call-with-output-file' */
 static eval_status_t proc_call_with_output_file(tr7_engine_t tsc, int nargs)
 {
-   tr7_t port = do_open_arg0(tsc, port_output);
-   tr7_t proc = tsc->stack.cur[1];
-   return do_call_with_port(tsc, 2, port, proc);
+   return do_call_with_file(tsc, port_output);
 }
 
 /* implementation of 'with-input-from-file' */
-static eval_status_t proc_with_input_file(tr7_engine_t tsc)
+static eval_status_t proc_with_input_file(tr7_engine_t tsc, int nargs)
 {
-   return do_with_port(tsc, do_open_file_arg(tsc, port_input), IDX_STDIN, TR7_CADR(tsc->args));
+   return do_with_file(tsc, port_input, IDX_STDIN);
 }
 
 /* implementation of 'with-output-to-file' */
-static eval_status_t proc_with_output_file(tr7_engine_t tsc)
+static eval_status_t proc_with_output_file(tr7_engine_t tsc, int nargs)
 {
-   return do_with_port(tsc, do_open_file_arg(tsc, port_output), IDX_STDOUT, TR7_CADR(tsc->args));
+   return do_with_file(tsc, port_output, IDX_STDOUT);
 }
 #endif
 
@@ -17091,16 +17090,16 @@ _END_LIBRARY_(eval)
 _BEGIN_LIBRARY_(file, "scheme/file")
    _PROC___(proc_call_with_input_file, "call-with-input-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWINFILE)
    _PROC___(proc_call_with_output_file, "call-with-output-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, CALLWOUTFILE)
-   _OLD_PROC___(proc_delete_file, "delete-file", 1, 1, TR7ARG_STRING, DELETE_FILE)
-   _OLD_PROC___(proc_file_exists, "file-exists?", 1, 1, TR7ARG_STRING, FILE_EXISTS_P)
+   _PROC___(proc_delete_file, "delete-file", 1, 1, TR7ARG_STRING, DELETE_FILE)
+   _PROC___(proc_file_exists, "file-exists?", 1, 1, TR7ARG_STRING, FILE_EXISTS_P)
 
-   _OLD_PROC___(proc_open_binary_input_file, "open-binary-input-file", 1, 1, TR7ARG_STRING, OPEN_BININFILE)
-   _OLD_PROC___(proc_open_binary_output_file, "open-binary-output-file", 1, 1, TR7ARG_STRING, OPEN_BINOUTFILE)
-   _OLD_PROC___(proc_open_input_file, "open-input-file", 1, 1, TR7ARG_STRING, OPEN_INFILE)
-   _OLD_PROC___(proc_open_output_file, "open-output-file", 1, 1, TR7ARG_STRING, OPEN_OUTFILE)
+   _PROC___(proc_open_binary_input_file, "open-binary-input-file", 1, 1, TR7ARG_STRING, OPEN_BININFILE)
+   _PROC___(proc_open_binary_output_file, "open-binary-output-file", 1, 1, TR7ARG_STRING, OPEN_BINOUTFILE)
+   _PROC___(proc_open_input_file, "open-input-file", 1, 1, TR7ARG_STRING, OPEN_INFILE)
+   _PROC___(proc_open_output_file, "open-output-file", 1, 1, TR7ARG_STRING, OPEN_OUTFILE)
 
-   _OLD_PROC___(proc_with_input_file, "with-input-from-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHINFILE)
-   _OLD_PROC___(proc_with_output_file, "with-output-to-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHOUTFILE)
+   _PROC___(proc_with_input_file, "with-input-from-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHINFILE)
+   _PROC___(proc_with_output_file, "with-output-to-file", 2, 2, TR7ARG_STRING TR7ARG_PROC, WITHOUTFILE)
 _END_LIBRARY_(file)
 #endif
 
