@@ -7666,6 +7666,13 @@ static eval_status_t _oper_ieval(tr7_engine_t tsc)
    POP(tsc, 1);
    return rc >= 0 ? s_run(tsc, tsc->values[0]) : do_raise(tsc, tsc->values[0], 0);
 }
+/* implement OPERID(SENV) */
+static eval_status_t _oper_senv(tr7_engine_t tsc)
+{
+   tsc->envir = tsc->stack.cur[0];
+   POP(tsc, 1);
+   return Cycle_Goto;
+}
 /* implement OPERID(EXEC) PROC (ARGS...) */
 static eval_status_t _oper_exec(tr7_engine_t tsc)
 {
@@ -11361,16 +11368,20 @@ static eval_status_t proc_features(tr7_engine_t tsc, int nargs)
 
 #if USE_SCHEME_EVAL
 /* implement 'eval' */
-static eval_status_t proc_eval(tr7_engine_t tsc)
+static eval_status_t proc_eval(tr7_engine_t tsc, int nargs)
 {
-   if (!TR7_IS_NIL(TR7_CDR(tsc->args)))
-      tsc->envir = TR7_CADR(tsc->args);
-   push_oper_1(tsc, OPERID(IEVAL), TR7_CAR(tsc->args));
+   save_code_next_after_args(tsc, nargs);
+   if (nargs == 1)
+      s_push1(tsc, OPER(IEVAL));
+   else {
+      s_push2(tsc, OPER(IEVAL), tsc->stack.cur[0]);
+      tsc->stack.cur[2] = OPER(SENV);
+   }
    return Cycle_Goto;
 }
 
 /* implement 'environment' */
-static eval_status_t proc_environment(tr7_engine_t tsc)
+static eval_status_t proc_environment(tr7_engine_t tsc, int nargs)
 {
    return Error_not_yet_implemented(tsc);
 }
@@ -16658,6 +16669,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    ___OPER_(_oper_xrun, XRUN)
 
    ___OPER_(_oper_ieval, IEVAL)
+   ___OPER_(_oper_senv, SENV)
    ___OPER_(_oper_exec, EXEC)
    ___OPER_(_oper_thunk, THUNK)
    ___OPER_(_oper_call, CALL)
@@ -17069,8 +17081,8 @@ _END_LIBRARY_(cxr)
 /*================= (scheme eval) ====================*/
 #if USE_SCHEME_EVAL
 _BEGIN_LIBRARY_(eval, "scheme/eval")
-   _OLD_PROC___(proc_environment, "environment", 0, INF_ARG, NULL, ENV)
-   _OLD_PROC___(proc_eval, "eval", 1, 2, TR7ARG_ANY TR7ARG_ENVIRONMENT, EVAL)
+   _PROC___(proc_environment, "environment", 0, INF_ARG, NULL, ENV)
+   _PROC___(proc_eval, "eval", 1, 2, TR7ARG_ANY TR7ARG_ENVIRONMENT, EVAL)
 _END_LIBRARY_(eval)
 #endif
 
