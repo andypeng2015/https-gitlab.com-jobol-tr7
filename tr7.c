@@ -9711,59 +9711,59 @@ static eval_status_t proc_char_ge_ci(tr7_engine_t tsc, int nargs)
 }
 
 /* implement 'char-alphabetic?' */
-static eval_status_t proc_char_is_alpha(tr7_engine_t tsc)
+static eval_status_t proc_char_is_alpha(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, iswalpha(TR7_TO_CHAR(TR7_CAR(tsc->args))));
+   return do_pop_continue_boolean(tsc, 1, iswalpha(TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-numeric?' */
-static eval_status_t proc_char_is_num(tr7_engine_t tsc)
+static eval_status_t proc_char_is_num(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, iswdigit(TR7_TO_CHAR(TR7_CAR(tsc->args))));
+   return do_pop_continue_boolean(tsc, 1, iswdigit(TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-whitespace?' */
-static eval_status_t proc_char_is_space(tr7_engine_t tsc)
+static eval_status_t proc_char_is_space(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, iswspace(TR7_TO_CHAR(TR7_CAR(tsc->args))));
+   return do_pop_continue_boolean(tsc, 1, iswspace(TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-upper-case?' */
-static eval_status_t proc_char_is_upper(tr7_engine_t tsc)
+static eval_status_t proc_char_is_upper(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, iswupper(TR7_TO_CHAR(TR7_CAR(tsc->args))));
+   return do_pop_continue_boolean(tsc, 1, iswupper(TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-lower-case?' */
-static eval_status_t proc_char_is_lower(tr7_engine_t tsc)
+static eval_status_t proc_char_is_lower(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, iswlower(TR7_TO_CHAR(TR7_CAR(tsc->args))));
+   return do_pop_continue_boolean(tsc, 1, iswlower(TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-upcase' */
-static eval_status_t proc_char_upcase(tr7_engine_t tsc)
+static eval_status_t proc_char_upcase(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
+   tr7_char_t c = TR7_TO_CHAR(tsc->stack.cur[0]);
    c = towupper(c);
-   return s_return_single(tsc, TR7_FROM_CHAR(c));
+   return do_pop_continue_single(tsc, 1, TR7_FROM_CHAR(c));
 }
 
 /* implement 'char-downcase' and 'char-foldcase' */
-static eval_status_t proc_char_downcase(tr7_engine_t tsc)
+static eval_status_t proc_char_downcase(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
+   tr7_char_t c = TR7_TO_CHAR(tsc->stack.cur[0]);
    c = towlower(c);
-   return s_return_single(tsc, TR7_FROM_CHAR(c));
+   return do_pop_continue_single(tsc, 1, TR7_FROM_CHAR(c));
 }
 
 /* implement 'digit-value' */
-static eval_status_t proc_char_digit_value(tr7_engine_t tsc)
+static eval_status_t proc_char_digit_value(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t c = TR7_TO_CHAR(TR7_CAR(tsc->args));
+   tr7_char_t c = TR7_TO_CHAR(tsc->stack.cur[0]);
    int value = (int)(c - '0');
    if (value < 0 || value > 9)
-      return s_return_false(tsc);
-   return s_return_integer(tsc, (int)(c - '0'));
+      return do_pop_continue_false(tsc, 1);
+   return do_pop_continue_integer(tsc, 1, value);
 }
 
 static eval_status_t do_string_compare_ci(tr7_engine_t tsc, int nargs, int cmp)
@@ -9801,11 +9801,11 @@ static eval_status_t proc_string_ge_ci(tr7_engine_t tsc, int nargs)
    return do_string_compare_ci(tsc, nargs, TR7_CMP_GREATER |TR7_CMP_EQUAL);
 }
 
-static eval_status_t do_change_case(tr7_engine_t tsc, tr7_char_t (*cvtfun)(tr7_char_t))
+static eval_status_t do_change_case(tr7_engine_t tsc, int nargs, tr7_char_t (*cvtfun)(tr7_char_t))
 {
    uint8_t *rstr;
    tr7_char_t car;
-   tr7_t r, x = TR7_CAR(tsc->args);
+   tr7_t r, x = tsc->stack.cur[0];
    const uint8_t *str = TR7_CONTENT_STRING(x);
    size_t index, len2, len = TR7_LENGTH_STRING(x);
    for (len2 = 0, index = 0 ; index < len ;) {
@@ -9820,19 +9820,19 @@ static eval_status_t do_change_case(tr7_engine_t tsc, tr7_char_t (*cvtfun)(tr7_c
          rstr += char_to_utf8(cvtfun(car), rstr);
       }
    }
-   return s_return_single(tsc, r);
+   return do_pop_continue_single(tsc, 1, r);
 }
 
 /* implement 'string-upcase' */
-static eval_status_t proc_string_upcase(tr7_engine_t tsc)
+static eval_status_t proc_string_upcase(tr7_engine_t tsc, int nargs)
 {
-   return do_change_case(tsc, towupper);
+   return do_change_case(tsc, nargs, towupper);
 }
 
 /* implement 'string-downcase' and 'string-foldcase' */
-static eval_status_t proc_string_downcase(tr7_engine_t tsc)
+static eval_status_t proc_string_downcase(tr7_engine_t tsc, int nargs)
 {
-   return do_change_case(tsc, towlower);
+   return do_change_case(tsc, nargs, towlower);
 }
 #endif
 /*************************************************************************
@@ -17003,24 +17003,24 @@ _BEGIN_LIBRARY_(char, "scheme/char")
    _PROC___(proc_char_gt_ci, "char-ci>?", 2, INF_ARG, TR7ARG_CHAR, CHARCIGTP)
    _PROC___(proc_char_le_ci, "char-ci<=?", 2, INF_ARG, TR7ARG_CHAR, CHARCILEP)
    _PROC___(proc_char_ge_ci, "char-ci>=?", 2, INF_ARG, TR7ARG_CHAR, CHARCIGEP)
-   _OLD_PROC___(proc_char_is_alpha, "char-alphabetic?", 1, 1, TR7ARG_CHAR, CHARALPHAP)
-   _OLD_PROC___(proc_char_is_num, "char-numeric?", 1, 1, TR7ARG_CHAR, CHARNUMP)
-   _OLD_PROC___(proc_char_is_space, "char-whitespace?", 1, 1, TR7ARG_CHAR, CHARWHITEP)
-   _OLD_PROC___(proc_char_is_upper, "char-upper-case?", 1, 1, TR7ARG_CHAR, CHARUPPERP)
-   _OLD_PROC___(proc_char_is_lower, "char-lower-case?", 1, 1, TR7ARG_CHAR, CHARLOWERP)
-   _OLD_PROC___(proc_char_digit_value, "digit-value", 1, 1, TR7ARG_CHAR, DIGVAL)
-   _OLD_PROC___(proc_char_upcase, "char-upcase", 1, 1, TR7ARG_CHAR, CHARUP)
-   _OLD_PROC___(proc_char_downcase, "char-downcase", 1, 1, TR7ARG_CHAR, CHARDOWN)
-   _OLD_PROC___(proc_char_downcase, "char-foldcase", 1, 1, TR7ARG_CHAR, CHARFOLD)
+   _PROC___(proc_char_is_alpha, "char-alphabetic?", 1, 1, TR7ARG_CHAR, CHARALPHAP)
+   _PROC___(proc_char_is_num, "char-numeric?", 1, 1, TR7ARG_CHAR, CHARNUMP)
+   _PROC___(proc_char_is_space, "char-whitespace?", 1, 1, TR7ARG_CHAR, CHARWHITEP)
+   _PROC___(proc_char_is_upper, "char-upper-case?", 1, 1, TR7ARG_CHAR, CHARUPPERP)
+   _PROC___(proc_char_is_lower, "char-lower-case?", 1, 1, TR7ARG_CHAR, CHARLOWERP)
+   _PROC___(proc_char_digit_value, "digit-value", 1, 1, TR7ARG_CHAR, DIGVAL)
+   _PROC___(proc_char_upcase, "char-upcase", 1, 1, TR7ARG_CHAR, CHARUP)
+   _PROC___(proc_char_downcase, "char-downcase", 1, 1, TR7ARG_CHAR, CHARDOWN)
+   _PROC___(proc_char_downcase, "char-foldcase", 1, 1, TR7ARG_CHAR, CHARFOLD) /* ALIAS */
    /* string */
    _PROC___(proc_string_eq_ci, "string-ci=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_EQP)
    _PROC___(proc_string_lt_ci, "string-ci<?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LTP)
    _PROC___(proc_string_gt_ci, "string-ci>?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_GTP)
    _PROC___(proc_string_le_ci, "string-ci<=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_LEP)
    _PROC___(proc_string_ge_ci, "string-ci>=?", 2, INF_ARG, TR7ARG_STRING, STRINGCI_GEP)
-   _OLD_PROC___(proc_string_upcase, "string-upcase", 1, 1, TR7ARG_STRING, STRUP)
-   _OLD_PROC___(proc_string_downcase, "string-downcase", 1, 1, TR7ARG_STRING, STRDOWN)
-   _OLD_PROC___(proc_string_downcase, "string-foldcase", 1, 1, TR7ARG_STRING, STRFOLD)
+   _PROC___(proc_string_upcase, "string-upcase", 1, 1, TR7ARG_STRING, STRUP)
+   _PROC___(proc_string_downcase, "string-downcase", 1, 1, TR7ARG_STRING, STRDOWN)
+   _PROC___(proc_string_downcase, "string-foldcase", 1, 1, TR7ARG_STRING, STRFOLD) /* ALIAS */
 _END_LIBRARY_(char)
 #endif
 
