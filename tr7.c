@@ -11729,17 +11729,16 @@ static eval_status_t proc_sharp(tr7_engine_t tsc)
 #endif
 }
 
-static eval_status_t read_port(tr7_engine_t tsc, tr7_t port)
+static eval_status_t read_port(tr7_engine_t tsc, port_t *pt)
 {
-   port_t *pt = TR7__PORT__PORT(port);
    int sts = do_read_with_datum(tsc, pt);
    if (sts < 0)
       return read_error_1(tsc, "read error", TR7_FROM_INT(-sts));
-   return s_return(tsc);
+   return Cycle_Return;
 }
 
 #if USE_SCHEME_READ
-static eval_status_t proc_read(tr7_engine_t tsc)
+static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
 {
    if (tsc->loadflags >= LOADF_NESTING) {
       int n = tsc->loadflags / LOADF_NESTING;
@@ -11748,8 +11747,10 @@ static eval_status_t proc_read(tr7_engine_t tsc)
       return Error_1(tsc, "unmatched parentheses:", tr7_from_int(tsc, n));
    }
 
-   tr7_t port = TR7_IS_PAIR(tsc->args) ? TR7_CAR(tsc->args) : get_stdport(tsc, IDX_STDIN);
-   return read_port(tsc, port);
+   port_t *pt = get_optional_inport(tsc, nargs, 0);
+   POP(tsc, 1);
+   save_code_next(tsc);
+   return read_port(tsc, pt);
 }
 #endif
 
@@ -11768,7 +11769,7 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
    /* Set up another iteration of REPL */
    tsc->loadflags &= LOADF_NESTING - 1;
    push_oper_0(tsc, OPERID(REPL_COMPILE));
-   return read_port(tsc, tsc->loadport);
+   return read_port(tsc, TR7__PORT__PORT(tsc->loadport));
 }
 
 /* implement repl, part compile */
@@ -17162,7 +17163,7 @@ _END_LIBRARY_(process_context)
 /*================= (scheme read) ====================*/
 #if USE_SCHEME_READ
 _BEGIN_LIBRARY_(read, "scheme/read")
-   _OLD_PROC___(proc_read, "read", 0, 1, TR7ARG_INPORT, READ)
+   _PROC___(proc_read, "read", 0, 1, TR7ARG_INPORT, READ)
 _END_LIBRARY_(read)
 #endif
 
