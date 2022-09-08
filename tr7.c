@@ -606,7 +606,6 @@ struct tr7_engine {
 */
 typedef eval_status_t (*tr7_oper_t)(tr7_engine_t);
 typedef eval_status_t (*tr7_proc_t)(tr7_engine_t,int);
-typedef eval_status_t (*tr7_old_proc_t)(tr7_engine_t);
 /*
 * definition of operation description
 */
@@ -615,16 +614,14 @@ typedef struct {
    unsigned named:1;
    unsigned isproc:1;
    unsigned min_arity:5;
-   unsigned max_arity:12;
-   unsigned old_args: 1;
-#define INF_ARG 0xfff
+   unsigned max_arity:13;
+#define INF_ARG 0x1fff
    unsigned hassymbol:1;
    unsigned symbolid:9;
    char *arg_tests_encoding;
    union {
       tr7_oper_t     oper;
       tr7_proc_t     proc;
-      tr7_old_proc_t oldproc;
    };
 } opdesc_t;
 /*
@@ -674,17 +671,15 @@ static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 
 #define _SYNTAX_(FUNC,NAME,CODE)                 static int FUNC(cpl_t, tr7_t);
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)     static eval_status_t FUNC(tr7_engine_t, int nargs);
-#define _OLD_PROC___(FUNC,NAME,MIN,MAX,TYP,CODE) static eval_status_t FUNC(tr7_engine_t);
 #define ___OPER_(FUNC,CODE)                      static eval_status_t FUNC(tr7_engine_t);
 #include __FILE__
 
 static const opdesc_t operations[] = {
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {1,1,1,MIN,MAX,0,1,SYMBOLID(CODE),TYP,{.proc=FUNC}},
-#define _OLD_PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  {1,1,1,MIN,MAX,1,1,SYMBOLID(CODE),TYP,{.oldproc=FUNC}},
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {1,1,1,MIN,MAX,1,SYMBOLID(CODE),TYP,{.proc=FUNC}},
 #if SHOW_OPCODES
-#define ___OPER_(FUNC,CODE)                       {0,0,0,0,0,0,1,SYMBOLID(CODE),NULL,{.oper=FUNC}},
+#define ___OPER_(FUNC,CODE)                       {0,0,0,0,0,1,SYMBOLID(CODE),NULL,{.oper=FUNC}},
 #else
-#define ___OPER_(FUNC,CODE)                       {0,0,0,0,0,0,0,0,NULL,{.oper=FUNC}},
+#define ___OPER_(FUNC,CODE)                       {0,0,0,0,0,0,0,NULL,{.oper=FUNC}},
 #endif
 #include __FILE__
 };
@@ -12037,12 +12032,6 @@ static eval_status_t execute_oper(tr7_engine_t tsc, operid_t op, int nargs)
       r = do_raise(tsc, tsc->values[0], 0);
    else if (!pcd->isproc) /* TODO remove me when PROC and OPER 100% separate */
       r = Error_1(tsc, "not a proc", TR7_FROM_OPER(op));
-   else if (pcd->old_args) {
-      tsc->args = tr7_list_n(tsc, nargs, tsc->stack.cur);
-      POP(tsc, nargs);
-      save_code_next(tsc);
-      r = pcd->oldproc(tsc);
-   }
    else {
       r = pcd->proc(tsc, nargs);
    }
@@ -16574,9 +16563,6 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 #ifndef ___OPER_
 # define ___OPER_(FUNC,CODE)
 #endif
-#ifndef _OLD_PROC___
-# define _OLD_PROC___(FUNC,NAME,MIN,MAX,TYP,CODE) _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)
-#endif
 /*
 **************************************************************************
 *
@@ -17249,7 +17235,6 @@ _END_LIBRARY_(tr7_repl)
 /*
 **************************************************************************
 */
-#undef _OLD_PROC___
 #undef ___OPER_
 #undef _PROC___
 #undef _SYNTAX_
