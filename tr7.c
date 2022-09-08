@@ -10861,17 +10861,6 @@ static eval_status_t do_open_file(tr7_engine_t tsc, int prop)
    return do_pop_continue_single(tsc, 1, p);
 }
 
-static port_t *old_get_optional_port(tr7_engine_t tsc, tr7_t args, int index)
-{
-   tr7_t port = TR7_IS_PAIR(args) ? TR7_CAR(args) : get_stdport(tsc, index);
-   return TR7__PORT__PORT(port);
-}
-
-static port_t *old_get_optional_outport(tr7_engine_t tsc, tr7_t args)
-{
-   return old_get_optional_port(tsc, args, IDX_STDOUT);
-}
-
 static port_t *get_optional_port(tr7_engine_t tsc, int nargs, int iarg, int stdidx)
 {
    tr7_t port = iarg < nargs ? tsc->stack.cur[iarg] : get_stdport(tsc, stdidx);
@@ -11037,36 +11026,36 @@ static eval_status_t proc_read_bytevector_to(tr7_engine_t tsc, int nargs)
 * --------------------
 */
 #if USE_SCHEME_WRITE
-static eval_status_t do_write(tr7_engine_t tsc, int pflags)
+static eval_status_t do_write(tr7_engine_t tsc, int nargs, int pflags)
 {
-   tr7_t obj = TR7_CAR(tsc->args);
-   port_t *pt = old_get_optional_outport(tsc, TR7_CDR(tsc->args));
+   port_t *pt = get_optional_outport(tsc, nargs, 1);
+   tr7_t obj = tsc->stack.cur[0];
    do_print(tsc, pt, pflags, obj);
-   return s_return_void(tsc);
+   return do_pop_continue_void(tsc, nargs);
 }
 
 /* implementation of 'write' */
-static eval_status_t proc_write(tr7_engine_t tsc)
+static eval_status_t proc_write(tr7_engine_t tsc, int nargs)
 {
-   return do_write(tsc, PRTFLG_LOOPS | PRTFLG_ESCAPE);
+   return do_write(tsc, nargs, PRTFLG_LOOPS | PRTFLG_ESCAPE);
 }
 
 /* implementation of 'write-simple' */
-static eval_status_t proc_write_simple(tr7_engine_t tsc)
+static eval_status_t proc_write_simple(tr7_engine_t tsc, int nargs)
 {
-   return do_write(tsc, PRTFLG_ESCAPE);
+   return do_write(tsc, nargs, PRTFLG_ESCAPE);
 }
 
 /* implementation of 'write-shared' */
-static eval_status_t proc_write_shared(tr7_engine_t tsc)
+static eval_status_t proc_write_shared(tr7_engine_t tsc, int nargs)
 {
-   return do_write(tsc, PRTFLG_SHAREDS | PRTFLG_ESCAPE);
+   return do_write(tsc, nargs, PRTFLG_SHAREDS | PRTFLG_ESCAPE);
 }
 
 /* implementation of 'display' */
-static eval_status_t proc_display(tr7_engine_t tsc)
+static eval_status_t proc_display(tr7_engine_t tsc, int nargs)
 {
-   return do_write(tsc, PRTFLG_LOOPS);
+   return do_write(tsc, nargs, PRTFLG_LOOPS);
 }
 #endif
 
@@ -11243,25 +11232,25 @@ tr7_t tr7_command_line(tr7_engine_t tsc) { return TR7_NIL; }
 #if USE_SCHEME_TIME
 
 /* implement 'current-second' */
-static eval_status_t proc_current_second(tr7_engine_t tsc)
+static eval_status_t proc_current_second(tr7_engine_t tsc, int nargs)
 {
-   return s_return_double(tsc, (double)time(NULL));
+   return do_pop_continue_double(tsc, 0, (double)time(NULL));
 }
 
 /* implement 'current-jiffy' */
-static eval_status_t proc_current_jiffy(tr7_engine_t tsc)
+static eval_status_t proc_current_jiffy(tr7_engine_t tsc, int nargs)
 {
    static time_t base = 0;
    time_t t = time(NULL);
    if (base == 0)
       base = t;
-   return s_return_integer(tsc, (int)(t - base));
+   return do_pop_continue_integer(tsc, 0, (int)(t - base));
 }
 
 /* implement 'jiffies-per-second' */
-static eval_status_t proc_jiffies_per_second(tr7_engine_t tsc)
+static eval_status_t proc_jiffies_per_second(tr7_engine_t tsc, int nargs)
 {
-   return s_return_integer(tsc, 1);
+   return do_pop_continue_integer(tsc, 0, 1);
 }
 #endif
 
@@ -11396,9 +11385,9 @@ static eval_status_t proc_environment(tr7_engine_t tsc, int nargs)
 */
 #if USE_SCHEME_REPL
 /* implement 'interaction-environment' */
-static eval_status_t proc_interaction_environment(tr7_engine_t tsc)
+static eval_status_t proc_interaction_environment(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, tsc->global_env);
+   return do_pop_continue_single(tsc, 0, tsc->global_env);
 }
 #endif
 
@@ -17170,26 +17159,26 @@ _END_LIBRARY_(read)
 /*================= (scheme repl) ====================*/
 #if USE_SCHEME_REPL
 _BEGIN_LIBRARY_(repl, "scheme/repl")
-   _OLD_PROC___(proc_interaction_environment, "interaction-environment", 0, 0, NULL, INT_ENV)
+   _PROC___(proc_interaction_environment, "interaction-environment", 0, 0, NULL, INT_ENV)
 _END_LIBRARY_(repl)
 #endif
 
 /*================= (scheme time) ====================*/
 #if USE_SCHEME_TIME
 _BEGIN_LIBRARY_(time, "scheme/time")
-   _OLD_PROC___(proc_current_second, "current-second", 0, 0, NULL, CURRENT_SECOND)
-   _OLD_PROC___(proc_current_jiffy, "current-jiffy", 0, 0, NULL, CURRENT_JIFFY)
-   _OLD_PROC___(proc_jiffies_per_second, "jiffies-per-second", 0, 0, NULL, JIFFIES_PER_SECOND)
+   _PROC___(proc_current_second, "current-second", 0, 0, NULL, CURRENT_SECOND)
+   _PROC___(proc_current_jiffy, "current-jiffy", 0, 0, NULL, CURRENT_JIFFY)
+   _PROC___(proc_jiffies_per_second, "jiffies-per-second", 0, 0, NULL, JIFFIES_PER_SECOND)
 _END_LIBRARY_(time)
 #endif
 
 /*================= (scheme write) ====================*/
 #if USE_SCHEME_WRITE
 _BEGIN_LIBRARY_(write, "scheme/write")
-   _OLD_PROC___(proc_write, "write", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE)
-   _OLD_PROC___(proc_write_shared, "write-shared", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SHARED)
-   _OLD_PROC___(proc_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SIMPLE)
-   _OLD_PROC___(proc_display, "display", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, DISPLAY)
+   _PROC___(proc_write, "write", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE)
+   _PROC___(proc_write_shared, "write-shared", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SHARED)
+   _PROC___(proc_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SIMPLE)
+   _PROC___(proc_display, "display", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, DISPLAY)
 _END_LIBRARY_(write)
 #endif
 
