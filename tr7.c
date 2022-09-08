@@ -7961,9 +7961,9 @@ static eval_status_t proc_is_file_error(tr7_engine_t tsc, int nargs)
 */
 #if USE_SCHEME_LAZY
 /* implement 'promise?' */
-static eval_status_t proc_is_promise(tr7_engine_t tsc)
+static eval_status_t proc_is_promise(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, TR7_IS_PROMISE(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_PROMISE(tsc->stack.cur[0]));
 }
 
 static eval_status_t do_force(tr7_engine_t tsc, tr7_t promise)
@@ -7979,13 +7979,15 @@ static eval_status_t do_force(tr7_engine_t tsc, tr7_t promise)
 
 
 /* implement 'force' */
-static eval_status_t proc_force(tr7_engine_t tsc)
+static eval_status_t proc_force(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
+   tr7_t x = tsc->stack.cur[0];
    if (!TR7_IS_PROMISE(x))
-      return s_return_single(tsc, x);
+      return do_pop_continue_single(tsc, 1, x);
    if (promise_was_forced(x))
-      return s_return_single(tsc, tr7_promise_value(x));
+      return do_pop_continue_single(tsc, 1, tr7_promise_value(x));
+   POP(tsc, 1);
+   save_code_next(tsc);
    return do_force(tsc, x);
 }
 
@@ -8017,12 +8019,12 @@ static eval_status_t _oper_force_delayed(tr7_engine_t tsc)
 }
 
 /* implement 'make-promise' */
-static eval_status_t proc_make_promise(tr7_engine_t tsc)
+static eval_status_t proc_make_promise(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
+   tr7_t x = tsc->stack.cur[0];
    if (!TR7_IS_PROMISE(x))
       x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
-   return s_return_single(tsc, x);
+   return do_pop_continue_single(tsc, 1, x);
 }
 #endif
 /*================= macro (4.3) ====================*/
@@ -8608,8 +8610,10 @@ static eval_status_t proc_exp(tr7_engine_t tsc, int nargs)
 /* implement 'log' */
 static eval_status_t proc_log(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
-   return do_pop_continue_double(tsc, 1, log(tr7_to_double(x)));
+   double dd =  log(tr7_to_double(tsc->stack.cur[0]));
+   if (nargs == 2)
+      dd /=  log(tr7_to_double(tsc->stack.cur[1]));
+   return do_pop_continue_double(tsc, nargs, dd);
 }
 
 /* implement 'sin' */
@@ -17111,7 +17115,7 @@ _BEGIN_LIBRARY_(inexact, "scheme/inexact")
 
 #if USE_MATH
    _PROC___(proc_exp, "exp", 1, 1, TR7ARG_NUMBER, EXP)
-   _PROC___(proc_log, "log", 1, 1, TR7ARG_NUMBER, LOG) /* 1, 2!! */
+   _PROC___(proc_log, "log", 1, 2, TR7ARG_NUMBER, LOG) /* 1, 2!! */
    _PROC___(proc_sin, "sin", 1, 1, TR7ARG_NUMBER, SIN)
    _PROC___(proc_cos, "cos", 1, 1, TR7ARG_NUMBER, COS)
    _PROC___(proc_tan, "tan", 1, 1, TR7ARG_NUMBER, TAN)
@@ -17127,12 +17131,12 @@ _END_LIBRARY_(inexact)
 #if USE_SCHEME_LAZY
 _BEGIN_LIBRARY_(lazy, "scheme/lazy")
    _SYNTAX_(syn_delay, "delay", DELAY)
-   _OLD_PROC___(proc_is_promise, "promise?", 1, 1, TR7ARG_ANY, PROMISEP)
-   _OLD_PROC___(proc_force, "force", 1, 1, TR7ARG_ANY, FORCE)
+   _PROC___(proc_is_promise, "promise?", 1, 1, TR7ARG_ANY, PROMISEP)
+   _PROC___(proc_force, "force", 1, 1, TR7ARG_ANY, FORCE)
    _SYNTAX_(syn_delay_force, "delay-force", DELAYFORCE)
    ___OPER_(_oper_save_forced, SAVE_FORCED)
    ___OPER_(_oper_force_delayed, FORCE_DELAYED)
-   _OLD_PROC___(proc_make_promise, "make-promise", 1, 1, TR7ARG_ANY, MKPROMISE)
+   _PROC___(proc_make_promise, "make-promise", 1, 1, TR7ARG_ANY, MKPROMISE)
 _END_LIBRARY_(lazy)
 #endif
 
