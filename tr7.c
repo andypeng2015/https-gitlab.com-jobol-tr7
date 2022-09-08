@@ -11388,37 +11388,37 @@ static eval_status_t proc_interaction_environment(tr7_engine_t tsc, int nargs)
 #endif
 
 /* procedure 'environment?' */
-static eval_status_t proc_is_environment(tr7_engine_t tsc)
+static eval_status_t proc_is_environment(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, TR7_IS_ENVIRONMENT(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_ENVIRONMENT(tsc->stack.cur[0]));
 }
 
 /* procedure 'defined?' */
-static eval_status_t proc_is_defined(tr7_engine_t tsc)
+static eval_status_t proc_is_defined(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x, env = TR7_IS_NIL(TR7_CDR(tsc->args)) ? tsc->envir : TR7_CADR(tsc->args);
-   return s_return_boolean(tsc, environment_get(env, TR7_CAR(tsc->args), &x));
+   tr7_t x, env = nargs > 1 ? tsc->stack.cur[1] : tsc->envir;
+   return do_pop_continue_boolean(tsc, nargs, environment_get(env, tsc->stack.cur[0], &x));
 }
 
 /* procedure 'oblist' */
-static eval_status_t proc_oblist(tr7_engine_t tsc)
+static eval_status_t proc_oblist(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, oblist_all_symbols(tsc));
+   return do_pop_continue_single(tsc, 0, oblist_all_symbols(tsc));
 }
 
 /* procedure 'current-environment' */
-static eval_status_t proc_current_environment(tr7_engine_t tsc)
+static eval_status_t proc_current_environment(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, tsc->envir);
+   return do_pop_continue_single(tsc, 0, tsc->envir);
 }
 
 #if USE_DL
 /* procedure 'load-extension' */
-static eval_status_t proc_load_extension(tr7_engine_t tsc)
+static eval_status_t proc_load_extension(tr7_engine_t tsc, int nargs)
 {
-   if (!dl_load_ext(tsc, (const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args))))
-      return Error_1(tsc, "unable to load extension", TR7_CAR(tsc->args));
-   return s_return_void(tsc);
+   if (!dl_load_ext(tsc, (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0])))
+      return Error_1(tsc, "unable to load extension", tsc->stack.cur[0]);
+   return do_pop_continue_void(tsc, 1);
 }
 #endif
 
@@ -11703,14 +11703,15 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt)
 * SECTION
 * ------------
 */
-static eval_status_t proc_sharp(tr7_engine_t tsc)
+static eval_status_t proc_sharp(tr7_engine_t tsc, int nargs)
 {
+   tr7_t expr = tsc->stack.cur[0];
 #if AUTO_SHARP_TO_SYMBOL
-   return s_return_single(tsc, tr7_get_symbol_length(tsc,
-            (const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args)),
-            TR7_LENGTH_STRING(TR7_CAR(tsc->args)), 1));
+   return do_pop_continue_single_alloc(tsc, 1, tr7_get_symbol_length(tsc,
+            (const char*)TR7_CONTENT_STRING(expr),
+            TR7_LENGTH_STRING(expr), 1));
 #else
-   return Error_1(tsc, "undefined sharp expression", TR7_CAR(tsc->args));
+   return Error_1(tsc, "undefined sharp expression", expr);
 #endif
 }
 
@@ -11941,13 +11942,14 @@ static int env2list_cb(void *closure, tr7_t sym, tr7_t val)
    s->list = tr7_cons(s->tsc, sym, s->list);
    return 0;
 }
-static eval_status_t proc_environment_list(tr7_engine_t tsc)
+static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
 {
    struct env2list_s s;
+   tr7_t env = nargs > 0 ? tsc->stack.cur[0] : tsc->envir;
    s.tsc = tsc;
    s.list = TR7_NIL;
-   environment_enumerate(TR7_IS_NIL(tsc->args) ? tsc->envir : TR7_CAR(tsc->args), env2list_cb, &s);
-   return s_return_single(tsc, s.list);
+   environment_enumerate(env, env2list_cb, &s);
+   return do_pop_continue_single(tsc, nargs, s.list);
 }
 
 /*****************************************************************************/
@@ -17195,25 +17197,25 @@ _END_LIBRARY_(srfi_136)
 
 /*================= not standard ====================*/
 _BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
-   _OLD_PROC___(proc_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
-   _OLD_PROC___(proc_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
-   _OLD_PROC___(proc_oblist, "oblist", 0, 0, NULL, OBLIST)
-   _OLD_PROC___(proc_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
-   _OLD_PROC___(proc_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
+   _PROC___(proc_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
+   _PROC___(proc_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
+   _PROC___(proc_oblist, "oblist", 0, 0, NULL, OBLIST)
+   _PROC___(proc_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
+   _PROC___(proc_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
 #if USE_SCHEME_R5RS
-/*   _OLD_PROC___(_oper_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
-/*   _OLD_PROC___(_oper_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
+/*   _PROC___(_oper_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
+/*   _PROC___(_oper_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
 #endif
 _END_LIBRARY_(tr7_environment)
 
 #if USE_DL
 _BEGIN_LIBRARY_(tr7_extension, "tr7/extension")
-   _OLD_PROC___(proc_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
+   _PROC___(proc_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
 _END_LIBRARY_(tr7_extension)
 #endif
 
 _BEGIN_LIBRARY_(tr7_sharp, "tr7/sharp")
-   _OLD_PROC___(proc_sharp, "*sharp-hook*", 1, 1, NULL, SHARP)
+   _PROC___(proc_sharp, "*sharp-hook*", 1, 1, NULL, SHARP)
 _END_LIBRARY_(tr7_sharp)
 
 _BEGIN_LIBRARY_(tr7_gc, "tr7/gc")
