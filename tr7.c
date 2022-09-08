@@ -8580,90 +8580,89 @@ static eval_status_t proc_inexact(tr7_engine_t tsc, int nargs)
 */
 #if USE_SCHEME_INEXACT
 /* implement 'finite?' */
-static eval_status_t proc_is_finite(tr7_engine_t tsc)
+static eval_status_t proc_is_finite(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_finite(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_finite(tsc->stack.cur[0]));
 }
 
 /* implement 'infinite?' */
-static eval_status_t proc_is_infinite(tr7_engine_t tsc)
+static eval_status_t proc_is_infinite(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_infinite(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_infinite(tsc->stack.cur[0]));
 }
 
 /* implement 'nan?' */
-static eval_status_t proc_is_nan(tr7_engine_t tsc)
+static eval_status_t proc_is_nan(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_NaN(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_NaN(tsc->stack.cur[0]));
 }
 
 #if USE_MATH
 /* implement 'exp' */
-static eval_status_t proc_exp(tr7_engine_t tsc)
+static eval_status_t proc_exp(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, exp(tr7_to_double(x)));
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_double(tsc, 1, exp(tr7_to_double(x)));
 }
 
 /* implement 'log' */
-static eval_status_t proc_log(tr7_engine_t tsc)
+static eval_status_t proc_log(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, log(tr7_to_double(x)));
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_double(tsc, 1, log(tr7_to_double(x)));
 }
 
 /* implement 'sin' */
-static eval_status_t proc_sin(tr7_engine_t tsc)
+static eval_status_t proc_sin(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, sin(tr7_to_double(x)));
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_double(tsc, 1, sin(tr7_to_double(x)));
 }
 
 /* implement 'cos' */
-static eval_status_t proc_cos(tr7_engine_t tsc)
+static eval_status_t proc_cos(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, cos(tr7_to_double(x)));
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_double(tsc, 1, cos(tr7_to_double(x)));
 }
 
 /* implement 'tan' */
-static eval_status_t proc_tan(tr7_engine_t tsc)
+static eval_status_t proc_tan(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, tan(tr7_to_double(x)));
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_double(tsc, 1, tan(tr7_to_double(x)));
 }
 
 /* implement 'asin' */
-static eval_status_t proc_asin(tr7_engine_t tsc)
+static eval_status_t proc_asin(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, asin(tr7_to_double(x)));
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_double(tsc, 1, asin(tr7_to_double(x)));
 }
 
 /* implement 'acos' */
-static eval_status_t proc_acos(tr7_engine_t tsc)
+static eval_status_t proc_acos(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, acos(tr7_to_double(x)));
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_double(tsc, 1, acos(tr7_to_double(x)));
 }
 
 /* implement 'atan' */
-static eval_status_t proc_atan(tr7_engine_t tsc)
+static eval_status_t proc_atan(tr7_engine_t tsc, int nargs)
 {
    double dd;
-   tr7_t x = tsc->args;
-   if (TR7_IS_NIL(TR7_CDR(x)))
-      dd = atan(tr7_to_double(TR7_CAR(x)));
+   if (nargs == 2)
+      dd = atan2(tr7_to_double(tsc->stack.cur[0]), tr7_to_double(tsc->stack.cur[1]));
    else
-      dd = atan2(tr7_to_double(TR7_CAR(x)), tr7_to_double(TR7_CADR(x)));
-   return s_return_double(tsc, dd);
+      dd = atan(tr7_to_double(tsc->stack.cur[0]));
+   return do_pop_continue_double(tsc, nargs, dd);
 }
 
 /* implement 'sqrt' */
-static eval_status_t proc_sqrt(tr7_engine_t tsc)
+static eval_status_t proc_sqrt(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, sqrt(tr7_to_double(x)));
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_double(tsc, 1, sqrt(tr7_to_double(x)));
 }
 #endif
 #endif
@@ -17106,20 +17105,20 @@ _END_LIBRARY_(file)
 /*================= (scheme inexact) ====================*/
 #if USE_SCHEME_INEXACT
 _BEGIN_LIBRARY_(inexact, "scheme/inexact")
-   _OLD_PROC___(proc_is_finite, "finite?", 1, 1, TR7ARG_NUMBER, FINITEP)
-   _OLD_PROC___(proc_is_infinite, "infinite?", 1, 1, TR7ARG_NUMBER, INFINITEP)
-   _OLD_PROC___(proc_is_nan, "nan?", 1, 1, TR7ARG_NUMBER, NANP)
+   _PROC___(proc_is_finite, "finite?", 1, 1, TR7ARG_NUMBER, FINITEP)
+   _PROC___(proc_is_infinite, "infinite?", 1, 1, TR7ARG_NUMBER, INFINITEP)
+   _PROC___(proc_is_nan, "nan?", 1, 1, TR7ARG_NUMBER, NANP)
 
 #if USE_MATH
-   _OLD_PROC___(proc_exp, "exp", 1, 1, TR7ARG_NUMBER, EXP)
-   _OLD_PROC___(proc_log, "log", 1, 1, TR7ARG_NUMBER, LOG) /* 1, 2!! */
-   _OLD_PROC___(proc_sin, "sin", 1, 1, TR7ARG_NUMBER, SIN)
-   _OLD_PROC___(proc_cos, "cos", 1, 1, TR7ARG_NUMBER, COS)
-   _OLD_PROC___(proc_tan, "tan", 1, 1, TR7ARG_NUMBER, TAN)
-   _OLD_PROC___(proc_asin, "asin", 1, 1, TR7ARG_NUMBER, ASIN)
-   _OLD_PROC___(proc_acos, "acos", 1, 1, TR7ARG_NUMBER, ACOS)
-   _OLD_PROC___(proc_atan, "atan", 1, 2, TR7ARG_NUMBER, ATAN)
-   _OLD_PROC___(proc_sqrt, "sqrt", 1, 1, TR7ARG_NUMBER, SQRT)
+   _PROC___(proc_exp, "exp", 1, 1, TR7ARG_NUMBER, EXP)
+   _PROC___(proc_log, "log", 1, 1, TR7ARG_NUMBER, LOG) /* 1, 2!! */
+   _PROC___(proc_sin, "sin", 1, 1, TR7ARG_NUMBER, SIN)
+   _PROC___(proc_cos, "cos", 1, 1, TR7ARG_NUMBER, COS)
+   _PROC___(proc_tan, "tan", 1, 1, TR7ARG_NUMBER, TAN)
+   _PROC___(proc_asin, "asin", 1, 1, TR7ARG_NUMBER, ASIN)
+   _PROC___(proc_acos, "acos", 1, 1, TR7ARG_NUMBER, ACOS)
+   _PROC___(proc_atan, "atan", 1, 2, TR7ARG_NUMBER, ATAN)
+   _PROC___(proc_sqrt, "sqrt", 1, 1, TR7ARG_NUMBER, SQRT)
 #endif
 _END_LIBRARY_(inexact)
 #endif
