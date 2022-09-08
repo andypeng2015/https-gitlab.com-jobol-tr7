@@ -8034,72 +8034,68 @@ static eval_status_t proc_make_promise(tr7_engine_t tsc, int nargs)
 
 #if USE_SRFI_136
 /* implement 'record?' */
-static eval_status_t proc_is_record(tr7_engine_t tsc)
+static eval_status_t proc_is_record(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_record(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_record(tsc->stack.cur[0]));
 }
 
 /* implement 'record-type-descriptor?' */
-static eval_status_t proc_is_record_desc(tr7_engine_t tsc)
+static eval_status_t proc_is_record_desc(tr7_engine_t tsc, int nargs)
 {
-   return s_return_boolean(tsc, tr7_is_record_desc(TR7_CAR(tsc->args)));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_record_desc(tsc->stack.cur[0]));
 }
 
 /* implement 'record-type-descriptor' */
-static eval_status_t proc_record_desc(tr7_engine_t tsc)
+static eval_status_t proc_record_desc(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, tr7_record_desc(TR7_CAR(tsc->args)));
+   return do_pop_continue_single(tsc, 1, tr7_record_desc(tsc->stack.cur[0]));
 }
 
 /* implement 'record-type-predicate' */
-static eval_status_t proc_record_desc_pred(tr7_engine_t tsc)
+static eval_status_t proc_record_desc_pred(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, mk_record_predicate(tsc, TR7_CAR(tsc->args)));
+   return do_pop_continue_single(tsc, 1, mk_record_predicate(tsc, tsc->stack.cur[0]));
 }
 
 /* implement 'record-type-name' */
-static eval_status_t proc_record_desc_name(tr7_engine_t tsc)
+static eval_status_t proc_record_desc_name(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, tr7_record_desc_name(TR7_CAR(tsc->args)));
+   return do_pop_continue_single(tsc, 1, tr7_record_desc_name(tsc->stack.cur[0]));
 }
 
 /* implement 'record-type-parent' */
-static eval_status_t proc_record_desc_parent(tr7_engine_t tsc)
+static eval_status_t proc_record_desc_parent(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, tr7_record_desc_parent(TR7_CAR(tsc->args)));
+   return do_pop_continue_single(tsc, 1, tr7_record_desc_parent(tsc->stack.cur[0]));
 }
 
 /* implement 'record-type-fields' */
-static eval_status_t proc_record_desc_fields(tr7_engine_t tsc)
+static eval_status_t proc_record_desc_fields(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, record_desc_fields_srfi136(tsc, TR7_CAR(tsc->args)));
+   return do_pop_continue_single(tsc, 1, record_desc_fields_srfi136(tsc, tsc->stack.cur[0]));
 }
 
 /* implement 'make-record-type-descriptor' */
-static eval_status_t proc_make_record_desc(tr7_engine_t tsc)
+static eval_status_t proc_make_record_desc(tr7_engine_t tsc, int nargs)
 {
-   tr7_t resu, fields, parent, name, args = tsc->args;
-   name = TR7_CAR(args);
-   args = TR7_CDR(args);
-   fields = TR7_CAR(args);
-   args = TR7_CDR(args);
-   parent = TR7_IS_NIL(args) ? TR7_FALSE : TR7_CAR(args);
+   tr7_t resu, name = tsc->stack.cur[0];
+   tr7_t fields = tsc->stack.cur[1];
+   tr7_t parent = nargs > 2 ? tsc->stack.cur[2] : TR7_FALSE;
    if (!TR7_IS_FALSE(parent) && !tr7_is_record_desc(parent))
       return Error_1(tsc, "bad parent", parent);
-
    resu = make_record_type_srfi136(tsc, name, parent, fields);
    if (TR7_IS_VOID(resu))
       return Error_0(tsc, "error type definition");
-   return s_return_single(tsc, resu);
+   return do_pop_continue_single(tsc, nargs, resu);
 }
 
 /* implement 'make-record' */
-static eval_status_t proc_make_record(tr7_engine_t tsc)
+static eval_status_t proc_make_record(tr7_engine_t tsc, int nargs)
 {
-   tr7_t re = mk_record_instance(tsc, TR7_CAR(tsc->args), TR7_CADR(tsc->args));
+   tr7_t re = mk_record_instance(tsc, tsc->stack.cur[0], tsc->stack.cur[1]);
    if (TR7_IS_VOID(re))
       return Error_0(tsc, "creation of record failed");
-   return s_return_single(tsc, re);
+   return do_pop_continue_single(tsc, 2, re);
 }
 #endif
 
@@ -17185,15 +17181,15 @@ _END_LIBRARY_(write)
 /*================= (srfi 136) ====================*/
 #if USE_SRFI_136
 _BEGIN_LIBRARY_(srfi_136, "srfi/136")
-   _OLD_PROC___(proc_is_record, "record?", 1, 1, TR7ARG_ANY, RECORDP)
-   _OLD_PROC___(proc_is_record_desc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECDESCP)
-   _OLD_PROC___(proc_record_desc, "record-type-descriptor", 1, 1, TR7ARG_RECORD, RECDESC)
-   _OLD_PROC___(proc_record_desc_pred, "record-type-predicate", 1, 1, TR7ARG_RECORD_DESC, RECDESCPRED)
-   _OLD_PROC___(proc_record_desc_name, "record-type-name", 1, 1, TR7ARG_RECORD_DESC, RECDESCNAME)
-   _OLD_PROC___(proc_record_desc_parent, "record-type-parent", 1, 1, TR7ARG_RECORD_DESC, RECDESCPARENT)
-   _OLD_PROC___(proc_record_desc_fields, "record-type-fields", 1, 1, TR7ARG_RECORD_DESC, RECDESCFIELDS)
-   _OLD_PROC___(proc_make_record_desc, "make-record-type-descriptor", 2, 3, TR7ARG_SYMBOL TR7ARG_PROPER_LIST TR7ARG_ANY, MKRECDESC)
-   _OLD_PROC___(proc_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MKRECORD)
+   _PROC___(proc_is_record, "record?", 1, 1, TR7ARG_ANY, RECORDP)
+   _PROC___(proc_is_record_desc, "record-type-descriptor?", 1, 1, TR7ARG_ANY, RECDESCP)
+   _PROC___(proc_record_desc, "record-type-descriptor", 1, 1, TR7ARG_RECORD, RECDESC)
+   _PROC___(proc_record_desc_pred, "record-type-predicate", 1, 1, TR7ARG_RECORD_DESC, RECDESCPRED)
+   _PROC___(proc_record_desc_name, "record-type-name", 1, 1, TR7ARG_RECORD_DESC, RECDESCNAME)
+   _PROC___(proc_record_desc_parent, "record-type-parent", 1, 1, TR7ARG_RECORD_DESC, RECDESCPARENT)
+   _PROC___(proc_record_desc_fields, "record-type-fields", 1, 1, TR7ARG_RECORD_DESC, RECDESCFIELDS)
+   _PROC___(proc_make_record_desc, "make-record-type-descriptor", 2, 3, TR7ARG_SYMBOL TR7ARG_PROPER_LIST TR7ARG_ANY, MKRECDESC)
+   _PROC___(proc_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MKRECORD)
 _END_LIBRARY_(srfi_136)
 #endif
 
