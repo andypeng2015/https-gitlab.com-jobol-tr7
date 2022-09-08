@@ -11162,56 +11162,56 @@ tr7_t tr7_command_line(tr7_engine_t tsc)
 }
 
 /* implementation of 'command-line' */
-static eval_status_t proc_command_line(tr7_engine_t tsc)
+static eval_status_t proc_command_line(tr7_engine_t tsc, int nargs)
 {
-   return s_return_single(tsc, tr7_command_line(tsc));
+   return do_pop_continue_single(tsc, 0, tr7_command_line(tsc));
 }
 
 /* realization of exits */
-static eval_status_t do_exit(tr7_engine_t tsc, int urge)
+static eval_status_t do_exit(tr7_engine_t tsc, int nargs, int urge)
 {
-      int rc = EXIT_SUCCESS;
-      if (TR7_IS_PAIR(tsc->args)) {
-         tr7_t x = TR7_CAR(tsc->args);
-         if (!TR7_IS_TRUE(x)) {
-            if (TR7_IS_INT(x))
-               rc = (int)TR7_TO_INT(x);
-            else
-               rc = EXIT_FAILURE;
-         }
+   int rc = EXIT_SUCCESS;
+   if (nargs == 1) {
+      tr7_t x = tsc->stack.cur[0];
+      if (!TR7_IS_TRUE(x)) {
+         if (TR7_IS_INT(x))
+            rc = (int)TR7_TO_INT(x);
+         else
+            rc = EXIT_FAILURE;
       }
-      if (urge)
-         _exit(rc);
-      else {
-         /* TODO unwind afters */
-         exit(rc);
-      }
-      return Error_0(tsc, "exit failed?");
+   }
+   if (urge)
+      _exit(rc);
+   else {
+      /* TODO unwind afters */
+      exit(rc);
+   }
+   return Error_0(tsc, "exit failed?");
 }
 
 /* implementation of 'exit' */
-static eval_status_t proc_exit(tr7_engine_t tsc)
+static eval_status_t proc_exit(tr7_engine_t tsc, int nargs)
 {
-   return do_exit(tsc, 0);
+   return do_exit(tsc, nargs, 0);
 }
 
 /* implementation of 'emergency-exit' */
-static eval_status_t proc_emergency_exit(tr7_engine_t tsc)
+static eval_status_t proc_emergency_exit(tr7_engine_t tsc, int nargs)
 {
-   return do_exit(tsc, 1);
+   return do_exit(tsc, nargs, 1);
 }
 
 /* implementation of 'get-environment-variable' */
-static eval_status_t proc_get_env_var(tr7_engine_t tsc)
+static eval_status_t proc_get_env_var(tr7_engine_t tsc, int nargs)
 {
    /* TODO: avoid copy and make immutable */
-   char *str = getenv((const char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args)));
+   char *str = getenv((const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]));
    tr7_t val = str ? tr7_make_string_copy(tsc, str) : TR7_FALSE;
-   return s_return_single(tsc, val);
+   return do_pop_continue_single(tsc, 1, val);
 }
 
 /* implementation of 'get-environment-variables' */
-static eval_status_t proc_get_env_vars(tr7_engine_t tsc)
+static eval_status_t proc_get_env_vars(tr7_engine_t tsc, int nargs)
 {
    /* TODO: avoid copy and make immutable */
    tr7_t tn, tv, res = TR7_NIL;
@@ -11227,7 +11227,7 @@ static eval_status_t proc_get_env_vars(tr7_engine_t tsc)
       }
       res = tr7_cons(tsc, tr7_cons(tsc, tn, tv), res);
    }
-   return s_return_single(tsc, res);
+   return do_pop_continue_single(tsc, 0, res);
 }
 #else
 void tr7_set_argv(char **argv) {}
@@ -17151,11 +17151,11 @@ _END_LIBRARY_(load)
 /*================= (scheme process-context) ====================*/
 #if USE_SCHEME_PROCESS_CONTEXT
 _BEGIN_LIBRARY_(process_context, "scheme/process-context")
-   _OLD_PROC___(proc_command_line, "command-line", 0, 0, NULL, CMDLINE)
-   _OLD_PROC___(proc_exit, "exit", 0, 1, NULL, EXIT)
-   _OLD_PROC___(proc_emergency_exit, "emergency-exit", 0, 1, NULL, EMERGEXIT)
-   _OLD_PROC___(proc_get_env_var, "get-environment-variable", 1, 1, TR7ARG_STRING, GETENVVAR)
-   _OLD_PROC___(proc_get_env_vars, "get-environment-variables", 0, 0, NULL, GETENVVARS)
+   _PROC___(proc_command_line, "command-line", 0, 0, NULL, CMDLINE)
+   _PROC___(proc_exit, "exit", 0, 1, NULL, EXIT)
+   _PROC___(proc_emergency_exit, "emergency-exit", 0, 1, NULL, EMERGEXIT)
+   _PROC___(proc_get_env_var, "get-environment-variable", 1, 1, TR7ARG_STRING, GETENVVAR)
+   _PROC___(proc_get_env_vars, "get-environment-variables", 0, 0, NULL, GETENVVARS)
 _END_LIBRARY_(process_context)
 #endif
 
