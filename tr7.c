@@ -11271,15 +11271,16 @@ static eval_status_t proc_jiffies_per_second(tr7_engine_t tsc)
 */
 #if USE_SCHEME_LOAD
 /* implement 'load' */
-static eval_status_t proc_load(tr7_engine_t tsc)
+static eval_status_t proc_load(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->args;
-   tr7_t y = TR7_CAR(x);
-   const char *base = (const char*)TR7_CONTENT_STRING(y);
+   tr7_t file = tsc->stack.cur[0];
+   tr7_t env = nargs == 2 ? tsc->stack.cur[1] : tsc->global_env;
+   const char *base = (const char*)TR7_CONTENT_STRING(file);
    if (!load_enter_search_load(tsc, NULL, base, 0))
-      return Error_1(tsc, "unable to open", y);
-   x = TR7_CDR(x);
-   tsc->envir = TR7_IS_PAIR(x) ? TR7_CAR(x) : tsc->global_env;
+      return Error_1(tsc, "unable to open", file);
+   POP(tsc, 2);
+   save_code_next(tsc);
+   tsc->envir = env;
    push_oper_0(tsc, OPERID(REPL_READ));
    return Cycle_Goto;
 }
@@ -17143,7 +17144,7 @@ _END_LIBRARY_(lazy)
 /*================= (scheme load) ====================*/
 #if USE_SCHEME_LOAD
 _BEGIN_LIBRARY_(load, "scheme/load")
-   _OLD_PROC___(proc_load, "load", 1, 2, TR7ARG_STRING TR7ARG_ENVIRONMENT, LOAD)
+   _PROC___(proc_load, "load", 1, 2, TR7ARG_STRING TR7ARG_ENVIRONMENT, LOAD)
 _END_LIBRARY_(load)
 #endif
 
