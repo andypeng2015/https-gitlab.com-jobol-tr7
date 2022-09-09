@@ -520,20 +520,19 @@ struct freecells {
 * --------------------------
 */
 struct tr7_engine {
-   tr7_t args;               /* register for arguments of function */
+   struct {
+         tr7_t *cur;         /* current item of the stack  */
+         tr7_t *head;        /* first item of the stack */
+         tr7_t *tail;        /* last item of the stack */
+      } stack;
+   tr7_t values[NVALUESMAX]; /* returned values */
+   unsigned nvalues;         /* count of items in values */
    tr7_t stof_locals;        /* stack of locals */
    tr7_t stof_guards;        /* stack of guards */
    tr7_t stof_params;        /* head of parameters a-list */
    tr7_t stof_dynawinds;     /* head of dynamic-wind list */
    tr7_t code;               /* currently executed code */
    tr7_t envir;              /* stack register for current environment */
-   struct {
-         tr7_t *head;        /* first item of the stack */
-         tr7_t *cur;         /* current item of the stack  */
-         tr7_t *tail;        /* last item of the stack */
-      } stack;
-   tr7_t values[NVALUESMAX]; /* returned values */
-   unsigned nvalues;         /* count of items in values */
    tr7_t typdesc_error;      /* record descriptor of error */
    tr7_t typdesc_read_error; /* record descriptor of read error */
    tr7_t typdesc_file_error; /* record descriptor of file error */
@@ -1502,7 +1501,6 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->libraries);
 
    /* mark current registers */
-   mark(tsc, tsc->args);
    mark(tsc, tsc->envir);
    for (i = 0 ; i < tsc->nvalues ; i++)
       mark(tsc, tsc->values[i]);
@@ -7044,52 +7042,10 @@ static eval_status_t s_return_single(tr7_engine_t tsc, tr7_t a)
    return s_return(tsc);
 }
 
-static eval_status_t s_return_integer(tr7_engine_t tsc, tr7_int_t i)
-{
-   return s_return_single(tsc, tr7_from_int(tsc, i));
-}
-
-static eval_status_t s_return_double(tr7_engine_t tsc, double d)
-{
-   return s_return_single(tsc, tr7_from_double(tsc, d));
-}
-
 static eval_status_t s_return_void(tr7_engine_t tsc)
 {
    return s_return_single(tsc, TR7_VOID);
 }
-
-static eval_status_t s_return_nil(tr7_engine_t tsc)
-{
-   return s_return_single(tsc, TR7_NIL);
-}
-
-static eval_status_t s_return_false(tr7_engine_t tsc)
-{
-   return s_return_single(tsc, TR7_FALSE);
-}
-
-static eval_status_t s_return_true(tr7_engine_t tsc)
-{
-   return s_return_single(tsc, TR7_TRUE);
-}
-
-static eval_status_t s_return_EOF(tr7_engine_t tsc)
-{
-   return s_return_single(tsc, TR7_EOF);
-}
-
-static eval_status_t s_return_boolean(tr7_engine_t tsc, int value)
-{
-   return s_return_single(tsc, value ? TR7_TRUE : TR7_FALSE);
-}
-
-static eval_status_t s_return_values(tr7_engine_t tsc, unsigned nvalues, tr7_t values[])
-{
-   set_values(tsc, nvalues, values);
-   return s_return(tsc);
-}
-
 
 /***********************************************************/
 
@@ -16235,7 +16191,6 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->stof_params = TR7_NIL;
    tsc->stof_dynawinds = TR7_NIL;
    tsc->code = TR7_NIL;
-   tsc->args = TR7_NIL;
    tsc->envir = TR7_NIL;
    tsc->stack.head = NULL;
    tsc->stack.cur = NULL;
@@ -16309,7 +16264,6 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->stack.cur = NULL;
    tsc->stack.tail = NULL;
    tsc->envir = TR7_NIL;
-   tsc->args = TR7_NIL;
    tsc->nvalues = 0;
    tsc->loadport = TR7_NIL;
    tsc->stdports[IDX_STDIN] = TR7_NIL;
@@ -16513,7 +16467,6 @@ tr7_t tr7_eval(tr7_engine_t tsc, tr7_t obj)
    tr7_uint_t old_loadflags = tsc->loadflags;
    tsc->loadflags = 0;
    save_from_C_call(tsc);
-   tsc->args = obj;
    tsc->retcode = 0;
    rc = compile(tsc, obj);
    if (rc >= 0)
