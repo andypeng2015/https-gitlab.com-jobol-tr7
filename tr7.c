@@ -440,8 +440,7 @@ typedef enum eval_status {
    Cycle_Error,
    Cycle_Exit,
    Cycle_OOM,
-   Cycle_Leave,
-   Cycle_Run        /* run the compiled code put in args */
+   Cycle_Leave
 } eval_status_t;
 /*
 * Definition of ports
@@ -11685,7 +11684,7 @@ static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
    }
 
    port_t *pt = get_optional_inport(tsc, nargs, 0);
-   POP(tsc, 1);
+   POP(tsc, nargs);
    save_code_next(tsc);
    return read_port(tsc, pt);
 }
@@ -12517,6 +12516,21 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          es = execute(tsc, oper);
          tsc->code = TR7_NIL;
       }
+#if EXTRA_TRACING && USE_TRACING
+      if (tsc->tracing) {
+         log_str(tsc, "\n---loop exec -> ");
+         switch(es) {
+         case Cycle_Goto:   log_str(tsc, "GOTO"); break;
+         case Cycle_Return: log_str(tsc, "RETURN"); break;
+         case Cycle_Exit:   log_str(tsc, "EXIT"); break;
+         case Cycle_OOM:    log_str(tsc, "OOM"); break;
+         case Cycle_Leave:  log_str(tsc, "LEAVE"); break;
+         default:           log_str(tsc, "?"); break;
+         }
+         log_str(tsc, "\n");
+         stack_dump(tsc, 7);
+      }
+#endif
       ok_to_freely_gc(tsc);
       switch(es) {
       case Cycle_Goto:
