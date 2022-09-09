@@ -8464,8 +8464,8 @@ static eval_status_t proc_str2num(tr7_engine_t tsc, int nargs)
    tr7_t r;
    long long iv;
    tr7_int_t pf = 0;
-   char *ep, *s = (char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args));
-   size_t length = TR7_LENGTH_STRING(TR7_CAR(tsc->args));
+   char *ep, *s = (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]);
+   size_t length = TR7_LENGTH_STRING(tsc->stack.cur[0]);
    if (nargs == 2) {
       pf = tr7_to_int(tsc->stack.cur[1]);
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
@@ -8697,7 +8697,7 @@ static eval_status_t proc_boolean_eq(tr7_engine_t tsc, int nargs)
 *
 * implement 'pair?'
 */
-static eval_status_t proc_is_pair(tr7_engine_t tsc, int args)
+static eval_status_t proc_is_pair(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_boolean(tsc, 1, TR7_IS_PAIR(tsc->stack.cur[0]));
 }
@@ -10848,7 +10848,7 @@ static eval_status_t do_open_file(tr7_engine_t tsc, int prop)
 {
    tr7_t p = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), prop);
    if (TR7_IS_FALSE(p))
-      return file_error_1(tsc, "can't open", TR7_CAR(tsc->args));
+      return file_error_1(tsc, "can't open", tsc->stack.cur[0]);
    return do_pop_continue_single(tsc, 1, p);
 }
 
