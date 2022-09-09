@@ -31,6 +31,9 @@ ifeq ($(dynlib),no)
 else
   SYSLIBS += -ldl
 endif
+ifeq ($(stressgc),yes)
+  MFLAGS += -DSTRESS_GC_RESILIENCE=1
+endif
 ifneq ($(shared),no)
   ALL += $(LIBSO)
 endif
