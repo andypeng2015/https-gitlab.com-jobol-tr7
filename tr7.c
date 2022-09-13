@@ -338,7 +338,8 @@
 * Acces to symbols and operations by name
 *
 * - SYNTAXID(code)      expand to the index of the syntax of code
-* - OPERID(code)        expand to the index of the operation of code
+* - OPERID(code)        expand to the index of the operator of code
+* - PROCID(code)        expand to the index of the procedure of code
 * - SYMBOLID(code)      expand to the index of the symbol of code
 */
 #define SYNTAXID(CODE)   SYNTAXID_##CODE
@@ -733,11 +734,39 @@ static int compile_body(cpl_t cpl, tr7_t args);
 /*
 * Some temporary macros. To be checked later (TODO)
 */
-#define BOP(x)     SYMBOL(BOP_##x)        /* TODO: RENAMING? */
 #define KEYWORD(k) TR7_FROM_SYNTAX(SYNTAXID(k)) /* TODO: RENAMING? */
 #define PROC(k)    TR7_FROM_OPER(PROCID(k))   /* TODO: RENAMING? */
 #define OPER(k)    TR7_FROM_OPER(OPERID(k))   /* TODO: RENAMING? */
 
+/*************************************************************************
+* SECTION INSTRUCTION
+* -------------------
+*
+* - INSTRID(code)       expand to the index of the instruction of code
+*/
+#define INSTRID(CODE)    INSTRID_##CODE
+/* temp use of VSP_SPARE */
+#define IS_INSTR(t)      TR7_IS_VSP(TR7_VSP_SPARE,t)
+#define TO_INSTR(t)      ((instrid_t)TR7_VSP_UVALUE(t))
+#define FROM_INSTR(id)   TR7_MAKE_VSP(TR7_VSP_SPARE,id)
+
+#if 0
+#define BOP(x)           SYMBOL(BOP_##x)        /* TODO: RENAMING? */
+#else
+#define BOP(x)           FROM_INSTR(INSTRID(x))
+#endif
+
+#define _INSTR__(CODE)   INSTRID(CODE),
+typedef enum {
+#include __FILE__
+   INSTRID(MAXDEFINED)
+} instrid_t;
+#if SHOW_OPCODES
+#define _INSTR__(CODE)   "__" #CODE "__",
+static const char *instr_names[INSTRID(MAXDEFINED)] = {
+#include __FILE__
+};
+#endif
 /*
 **************************************************************************
 * SECTION DECLARATION
@@ -6487,6 +6516,15 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          else
             port_write_char(tsc, pt, TR7_TO_CHAR(item));
          return;
+
+#if SHOW_OPCODES
+      case TR7_TAG_VSP(TR7_VSP_SPARE):
+         if (TO_INSTR(item) < INSTRID(MAXDEFINED)) {
+            port_write_utf8(tsc, pt, instr_names[TO_INSTR(item)]);
+            return;
+         }
+         break;
+#endif
 
       default:
          break;
@@ -16530,6 +16568,12 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 #ifndef ___OPER_
 # define ___OPER_(FUNC,CODE)
 #endif
+#ifndef ___OPER_
+# define ___OPER_(FUNC,CODE)
+#endif
+#ifndef _INSTR__
+# define _INSTR__(CODE)
+#endif
 /*
 **************************************************************************
 *
@@ -16564,6 +16608,8 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 
    _SYMBOL_("<synvar>", SYNVAR)
    _SYMBOL_("syntax-rules", SYNRULES)
+
+#if 0
    _SYMBOL_("__IF__", BOP_IF)
    _SYMBOL_("__ARG__", BOP_ARG)
    _SYMBOL_("__CALL__", BOP_CALL)
@@ -16591,8 +16637,37 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("__TSTRECORD__", BOP_TSTRECORD)
    _SYMBOL_("__GETRECORD__", BOP_GETRECORD)
    _SYMBOL_("__SETRECORD__", BOP_SETRECORD)
-   _SYMBOL_("____", BOP_)
-
+#endif
+/*
+**************************************************************************
+*/
+   _INSTR__(IF)
+   _INSTR__(ARG)
+   _INSTR__(CALL)
+   _INSTR__(PROC)
+   _INSTR__(GETG)
+   _INSTR__(SETG)
+   _INSTR__(GETL)
+   _INSTR__(SETL)
+   _INSTR__(LET)
+   _INSTR__(MVAL)
+   _INSTR__(MSET)
+   _INSTR__(DELAY)
+   _INSTR__(DELAYFORCE)
+   _INSTR__(LAMBDA)
+#if USE_SCHEME_CASE_LAMBDA
+   _INSTR__(CASE_LAMBDA)
+#endif
+   _INSTR__(CASE)
+   _INSTR__(GUARD)
+   _INSTR__(UNGUARD)
+   _INSTR__(PARAMETER)
+   _INSTR__(ENDPARAMETERIZE)
+   _INSTR__(DEFRECORD)
+   _INSTR__(MKRECORD)
+   _INSTR__(TSTRECORD)
+   _INSTR__(GETRECORD)
+   _INSTR__(SETRECORD)
 /*
 **************************************************************************
 * SECTION OPERATIONS
@@ -17202,6 +17277,7 @@ _END_LIBRARY_(tr7_repl)
 /*
 **************************************************************************
 */
+#undef _INSTR__
 #undef ___OPER_
 #undef _PROC___
 #undef _SYNTAX_

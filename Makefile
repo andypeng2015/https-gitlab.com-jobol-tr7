@@ -9,7 +9,7 @@ VERSION = $(MAJOR).$(MINOR).$(RELEASE)
 VFLAGS = '-DVERSION="${VERSION}"'
 
 PFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
-WFLAGS = -Wall -Wextra -Wno-unused-parameter -Wno-unused-function
+WFLAGS = -Wall -Wextra -Wno-unused-parameter # -Wno-unused-function
 OFLAGS = -g -O0
 FFLAGS = -DDUMP_LAMBDAS=1
 EFLAGS =
