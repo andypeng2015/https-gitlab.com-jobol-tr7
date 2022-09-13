@@ -327,14 +327,14 @@ typedef tr7_pair_t tr7_t;
 * TR7_VSP_UVALUE(t): returns the unsigned value of a special tr7_t t
 * TR7_MAKE_VSP(k,v): returns a special tr7_t of ind k and value v
 */
-#define TR7_TAG_VSP(k)    (((k) << TR7_WIDTH_KIND) | TR7_KIND_SPECIAL)
-#define TR7_VSP_TAG(t)    (TR72I(t) & TR7_MASK_VSP)
-#define TR7_IS_VSP(k,t)   (TR7_VSP_TAG(t) == TR7_TAG_VSP(k))
-#define TR7_VSP_VALUE(t)  (TR72I(t) >> TR7_WIDTH_VSP)
-#define TR7_VSP_UVALUE(t) (TR72U(t) >> TR7_WIDTH_VSP)
-#define TR7_MAKE_VSP(k,v) I2TR7(((intptr_t)(v) << TR7_WIDTH_VSP) | (intptr_t)TR7_TAG_VSP(k))
-#define TR7_VSP_VALUE_MAX  (INTPTR_MAX >> TR7_WIDTH_VSP)
-#define TR7_VSP_UVALUE_MAX (UINTPTR_MAX >> TR7_WIDTH_VSP)
+#define TR7_TAG_VSP(k)      (((k) << TR7_WIDTH_KIND) | TR7_KIND_SPECIAL)
+#define TR7_VSP_TAG(t)      (TR72I(t) & TR7_MASK_VSP)
+#define TR7_IS_VSP(k,t)     (TR7_VSP_TAG(t) == TR7_TAG_VSP(k))
+#define TR7_VSP_VALUE(t)    (TR72I(t) >> TR7_WIDTH_VSP)
+#define TR7_VSP_UVALUE(t)   (TR72U(t) >> TR7_WIDTH_VSP)
+#define TR7_MAKE_VSP(k,v)   I2TR7(((intptr_t)(v) << TR7_WIDTH_VSP) | (intptr_t)TR7_TAG_VSP(k))
+#define TR7_VSP_VALUE_MAX   (INTPTR_MAX >> TR7_WIDTH_VSP)
+#define TR7_VSP_UVALUE_MAX  (UINTPTR_MAX >> TR7_WIDTH_VSP)
 /*
 * Attribution of very special numbers
 */
