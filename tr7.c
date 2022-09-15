@@ -726,6 +726,7 @@ static const libdef_t builtin_libs[] = {
 #include __FILE__
 };
 
+static int compile_expression_arg(cpl_t cpl, tr7_t args);
 static int compile_expression(cpl_t cpl, tr7_t args);
 static int compile_body(cpl_t cpl, tr7_t args);
 #define CPL_LET_VALUES 4
@@ -12928,9 +12929,20 @@ static int compile_get_var(cpl_t cpl, tr7_t name)
    return rc;
 }
 
+static int compile_get_var_arg(cpl_t cpl, tr7_t name)
+{
+   int rc = cpl_emit1(cpl, INSTR(ARG));
+   return rc < 0 ? rc : compile_get_var(cpl, name);
+}
+
 /*
 * compile 'quote'
 */
+static int compile_quote_arg(cpl_t cpl, tr7_t args)
+{
+   return cpl_emit3(cpl, INSTR(QUOTE), args, INSTR(ARG));
+}
+
 static int compile_quote(cpl_t cpl, tr7_t args)
 {
    return cpl_emit2(cpl, INSTR(QUOTE), args);
@@ -13098,9 +13110,7 @@ static int compile_let_lambda(cpl_t upper, tr7_t args)
    /* compile the expressions if any */
    while (rc >= 0 && !TR7_IS_NIL(exprs)) {
       iter = TR7_CDR(exprs);
-      rc = cpl_emit1(lcpl, INSTR(ARG));
-      if (rc >= 0)
-         rc = compile_expression(lcpl, TR7_CAR(exprs));
+      rc = compile_expression_arg(lcpl, TR7_CAR(exprs));
       exprs = iter;
    }
 
@@ -13108,6 +13118,7 @@ static int compile_let_lambda(cpl_t upper, tr7_t args)
    cpl_vars_restore(upper, &savars);
    return rc;
 }
+
 static int syn_quote(cpl_t cpl, tr7_t args)
 {
    if (!TR7_IS_PAIR(args) || !TR7_IS_NIL(TR7_CDR(args)))
@@ -13194,7 +13205,7 @@ static int cpl_qq_can_quote(cpl_t cpl, tr7_t item, int depth)
    }
 }
 
-static int compile_quasiquote(cpl_t cpl, tr7_t item, int depth);
+static int compile_quasiquote_arg(cpl_t cpl, tr7_t item, int depth);
 
 static int compile_qq(cpl_t cpl, tr7_t item, int depth)
 {
@@ -13216,15 +13227,12 @@ static int compile_qq(cpl_t cpl, tr7_t item, int depth)
    case cpl_qq_Vector:
       idx = TR7_LENGTH_VECTOR(item);
       if (idx == 0) {
-         rc = cpl_emit4(cpl, INSTR(ARG), INSTR(PROC), TR7_FROM_INT(1), PROC(MKVECTOR));
-         return rc < 0 ? rc : compile_quote(cpl, TR7_FROM_INT(0));
+         rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(1), PROC(MKVECTOR));
+         return rc < 0 ? rc : compile_quote_arg(cpl, TR7_FROM_INT(0));
       }
       rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(1 + idx), PROC(LST2VEC));
-      while (rc >= 0 && idx > 0) {
-         rc = cpl_emit1(cpl, INSTR(ARG));
-         if (rc >= 0)
-            rc = compile_quasiquote(cpl, TR7_ITEM_VECTOR(item, --idx), depth);
-      }
+      while (rc >= 0 && idx > 0)
+         rc = compile_quasiquote_arg(cpl, TR7_ITEM_VECTOR(item, --idx), depth);
       return rc < 0 ? rc : 0;
 
    case cpl_qq_QuasiQuote:
@@ -13249,38 +13257,39 @@ static int compile_qq(cpl_t cpl, tr7_t item, int depth)
       if (TR7_IS_NIL(tail))
          rc = 0;
       else
-         rc = cpl_emit4(cpl, INSTR(ARG), INSTR(PROC), TR7_FROM_INT(2), PROC(APPEND));
+         rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(2), PROC(APPEND));
    }
    else if (TR7_IS_NIL(tail))
-      rc = cpl_emit4(cpl, INSTR(ARG), INSTR(PROC), TR7_FROM_INT(1), PROC(LIST));
+      rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(1), PROC(LIST));
    else
-      rc = cpl_emit4(cpl, INSTR(ARG), INSTR(PROC), TR7_FROM_INT(2), PROC(CONS));
+      rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(2), PROC(CONS));
    if (rc < 0)
       return rc;
 
    /* build the head first */
-   rc = compile_quasiquote(cpl, head, depth);
+   rc = compile_quasiquote_arg(cpl, head, depth);
    if (rc < 0 || TR7_IS_NIL(tail))
       return rc;
 
    /* build the remaining then */
-   rc = cpl_emit1(cpl, INSTR(ARG));
-   if (rc < 0)
-      return rc;
-   return compile_quasiquote(cpl, tail, depth);
+   return compile_quasiquote_arg(cpl, tail, depth);
 }
 
-static int compile_quasiquote(cpl_t cpl, tr7_t item, int depth)
+static int compile_quasiquote_arg(cpl_t cpl, tr7_t item, int depth)
 {
-   return cpl_qq_can_quote(cpl, item, depth)
-      ? compile_quote(cpl, item)
-      : compile_qq(cpl, item, depth);
+   int rc;
+   if (cpl_qq_can_quote(cpl, item, depth))
+      return compile_quote_arg(cpl, item);
+   rc = cpl_emit1(cpl, INSTR(ARG));
+   return rc < 0 ? rc : compile_qq(cpl, item, depth);
 }
 
 static int syn_quasiquote(cpl_t cpl, tr7_t args)
 {
    tr7_t item = TR7_CAR(args);
-   return compile_quasiquote(cpl, item, 0);
+   return cpl_qq_can_quote(cpl, item, 0)
+      ? compile_quote(cpl, item)
+      : compile_qq(cpl, item, 0);
 }
 
 static int syn_begin(cpl_t cpl, tr7_t args)
@@ -13414,8 +13423,8 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
       if (TR7_IS_VOID(gvar))
          return 0; /* in cond */
       /* in a guard, emit raise continuable */
-      rc = cpl_emit4(cpl, INSTR(ARG), INSTR(PROC), TR7_FROM_INT(1), PROC(RAISECON));
-      return rc < 0 ? rc : compile_get_var(cpl, gvar);
+      rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(1), PROC(RAISECON));
+      return rc < 0 ? rc : compile_get_var_arg(cpl, gvar);
    }
 
    /* extract first clause and remaining clauses */
@@ -13992,10 +14001,7 @@ static int syn_do(cpl_t upper, tr7_t args)
          def = TR7_CDDR(def);
          if (!TR7_IS_NIL(def)) {
             step = TR7_CAR(def);
-            rc = cpl_emit1(lcpl, INSTR(ARG));
-            if (rc < 0)
-               return rc;
-            rc = compile_expression(lcpl, step);
+            rc = compile_expression_arg(lcpl, step);
             if (rc < 0)
                return rc;
          }
@@ -14062,10 +14068,7 @@ static int cpl_op_parameterize_aux(cpl_t cpl, tr7_t setl)
    rc = compile_expression(cpl, param);
    if (rc < 0)
       return rc;
-   rc = cpl_emit1(cpl, INSTR(ARG));
-   if (rc < 0)
-      return rc;
-   return compile_expression(cpl, value);
+   return compile_expression_arg(cpl, value);
 }
 
 static int syn_parameterize(cpl_t cpl, tr7_t args)
@@ -15976,9 +15979,7 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    /* compile the args */
    while (rc >= 0 && TR7_IS_PAIR(args)) {
       cdr = TR7_CDR(args);
-      rc = cpl_emit1(cpl, INSTR(ARG));
-      if (rc >= 0)
-         rc = compile_expression(cpl, TR7_CAR(args));
+      rc = compile_expression_arg(cpl, TR7_CAR(args));
       args = cdr;
    }
    if (rc >= 0 && !TR7_IS_NIL(args))
@@ -16154,6 +16155,16 @@ static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared)
 static int compile_expression(cpl_t cpl, tr7_t expr)
 {
    return compile_expr(cpl, expr, 0);
+}
+
+static int compile_expression_arg(cpl_t cpl, tr7_t expr)
+{
+   int rc = cpl_emit1(cpl, INSTR(ARG));
+   if (rc >= 0)
+      return compile_expr(cpl, expr, 0);
+   if (TR7_IS_VOID(cpl->error->expr))
+      cpl->error->expr = expr;
+   return rc;
 }
 
 /* procedure 'compile' */
