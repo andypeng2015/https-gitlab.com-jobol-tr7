@@ -10170,7 +10170,10 @@ static eval_status_t proc_exp(tr7_engine_t tsc)
 static eval_status_t proc_log(tr7_engine_t tsc)
 {
    tr7_t x = TR7_CAR(tsc->args);
-   return s_return_double(tsc, log(tr7_to_double(x)));
+   double r = log(tr7_to_double(x));
+   if (TR7_IS_PAIR(TR7_CDR(tsc->args)))
+      r /= log(tr7_to_double(TR7_CADR(tsc->args)));
+   return s_return_double(tsc, r);
 }
 
 /* implement 'sin' */
@@ -15050,7 +15053,7 @@ _BEGIN_LIBRARY_(inexact, "scheme/inexact")
 
 #if USE_MATH
    _PROC___(proc_exp, "exp", 1, 1, TR7ARG_NUMBER, EXP)
-   _PROC___(proc_log, "log", 1, 1, TR7ARG_NUMBER, LOG) /* 1, 2!! */
+   _PROC___(proc_log, "log", 1, 2, TR7ARG_NUMBER, LOG)
    _PROC___(proc_sin, "sin", 1, 1, TR7ARG_NUMBER, SIN)
    _PROC___(proc_cos, "cos", 1, 1, TR7ARG_NUMBER, COS)
    _PROC___(proc_tan, "tan", 1, 1, TR7ARG_NUMBER, TAN)
