@@ -12508,9 +12508,10 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          rec->items[TR7_TO_INT(recidx)] = var2;
          return s_return_single(tsc, var2);
       }
-      else {
+      else if (TR7EQ(item, INSTR(QUOTE))) {
          tsc->nvalues = 1;
-         tsc->values[0] = item;
+         tsc->values[0] = TR7_CAR(code);
+         code = TR7_CDR(code);
       }
       ok_to_freely_gc(tsc);
    }
@@ -12932,7 +12933,7 @@ static int compile_get_var(cpl_t cpl, tr7_t name)
 */
 static int compile_quote(cpl_t cpl, tr7_t args)
 {
-   return cpl_emit1(cpl, args);
+   return cpl_emit2(cpl, INSTR(QUOTE), args);
 }
 
 static int compile_optional_sequence(cpl_t cpl, tr7_t args)
@@ -13214,9 +13215,11 @@ static int compile_qq(cpl_t cpl, tr7_t item, int depth)
 
    case cpl_qq_Vector:
       idx = TR7_LENGTH_VECTOR(item);
-      if (idx == 0)
-         return cpl_emit5(cpl, TR7_FROM_INT(0), INSTR(ARG), INSTR(PROC), TR7_FROM_INT(1), PROC(MKVECTOR));
-      rc = cpl_emit5(cpl, TR7_NIL, INSTR(ARG), INSTR(PROC), TR7_FROM_INT(1 + idx), PROC(LST2VEC));
+      if (idx == 0) {
+         rc = cpl_emit4(cpl, INSTR(ARG), INSTR(PROC), TR7_FROM_INT(1), PROC(MKVECTOR));
+         return rc < 0 ? rc : compile_quote(cpl, TR7_FROM_INT(0));
+      }
+      rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(1 + idx), PROC(LST2VEC));
       while (rc >= 0 && idx > 0) {
          rc = cpl_emit1(cpl, INSTR(ARG));
          if (rc >= 0)
@@ -13347,7 +13350,7 @@ static int syn_and(cpl_t cpl, tr7_t args)
    int rc;
    tr7_t expr, cdr, cont;
    if (TR7_IS_NIL(args))
-      return cpl_emit1(cpl, TR7_TRUE);
+      return compile_quote(cpl, TR7_TRUE);
    expr = TR7_CAR(args);
    cdr = TR7_CDR(args);
    if (TR7_IS_NIL(cdr))
@@ -13363,7 +13366,7 @@ static int syn_or(cpl_t cpl, tr7_t args)
    int rc;
    tr7_t expr, cdr, cont;
    if (TR7_IS_NIL(args))
-      return cpl_emit1(cpl, TR7_FALSE);
+      return compile_quote(cpl, TR7_FALSE);
    expr = TR7_CAR(args);
    cdr = TR7_CDR(args);
    if (TR7_IS_NIL(cdr))
@@ -16137,7 +16140,7 @@ log_str(cpl->tsc, "\n");
       return compile_get_var(cpl, expr);
 
    /* the value for itself */
-   return cpl_emit1(cpl, expr);
+   return compile_quote(cpl, expr);
 }
 
 static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared)
@@ -16662,6 +16665,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _INSTR__(TSTRECORD)
    _INSTR__(GETRECORD)
    _INSTR__(SETRECORD)
+   _INSTR__(QUOTE)
 /*
 **************************************************************************
 * SECTION OPERATIONS
