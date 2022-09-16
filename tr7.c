@@ -12953,9 +12953,17 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
    return rc;
 }
 
+static int compile_unarg(cpl_t cpl)
+{
+   if (!TR7_IS_PAIR(cpl->cont) || !TR7EQ(TR7_CAR(cpl->cont), INSTR(ARG)))
+      return 0;
+   cpl->cont = TR7_CDR(cpl->cont);
+   return 1;
+}
+
 static int compile_get_var(cpl_t cpl, tr7_t name)
 {
-   return compile_get_var_any(cpl, name, 0);
+   return compile_get_var_any(cpl, name, compile_unarg(cpl));
 }
 
 static int compile_get_var_arg(cpl_t cpl, tr7_t name)
@@ -12978,7 +12986,7 @@ static int compile_quote_arg(cpl_t cpl, tr7_t args)
 
 static int compile_quote(cpl_t cpl, tr7_t args)
 {
-   return compile_quote_any(cpl, args, 0);
+   return compile_quote_any(cpl, args, compile_unarg(cpl));
 }
 
 static int compile_optional_sequence(cpl_t cpl, tr7_t args)
