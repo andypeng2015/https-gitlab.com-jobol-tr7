@@ -12340,13 +12340,21 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          if (sts != Cycle_Continue)
             return sts;
       }
+      else if (TR7EQ(item, INSTR(GETGA))) {
+         val = TR7_CAR(code);
+         loc = environment_location(NULL, tsc->envir, val);
+         if (TR7_IS_VOID(loc->cdr))
+            return Error_1(tsc, "unbound variable", val);
+         PUSH(tsc, loc->cdr);
+         code = TR7_CDR(code);
+      }
       else if (TR7EQ(item, INSTR(GETG))) {
          val = TR7_CAR(code);
          loc = environment_location(NULL, tsc->envir, val);
-         tsc->nvalues = 1;
-         tsc->values[0] = loc->cdr;
-         if (TR7_IS_VOID(tsc->values[0]))
+         if (TR7_IS_VOID(loc->cdr))
             return Error_1(tsc, "unbound variable", val);
+         tsc->values[0] = loc->cdr;
+         tsc->nvalues = 1;
          code = TR7_CDR(code);
       }
       else if (TR7EQ(item, INSTR(SETG))) {
@@ -12358,6 +12366,19 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
       }
+      else if (TR7EQ(item, INSTR(GETLA))) {
+         locals = tsc->stof_locals;
+         inest = TR7_TO_INT(TR7_CAR(code));
+         while(inest > 0) {
+            locals = TR7_ITEM_VECTOR(locals, 0);
+            inest--;
+         }
+         code = TR7_CDR(code);
+         iloc = TR7_TO_INT(TR7_CAR(code));
+         var1 = TR7_ITEM_VECTOR(locals, iloc + 1);
+         PUSH(tsc, var1);
+         code = TR7_CDR(code);
+      }
       else if (TR7EQ(item, INSTR(GETL))) {
          locals = tsc->stof_locals;
          inest = TR7_TO_INT(TR7_CAR(code));
@@ -12367,11 +12388,10 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          }
          code = TR7_CDR(code);
          iloc = TR7_TO_INT(TR7_CAR(code));
-         tsc->nvalues = 1;
          tsc->values[0] = TR7_ITEM_VECTOR(locals, iloc + 1);
+         tsc->nvalues = 1;
          code = TR7_CDR(code);
       }
-
       else if (TR7EQ(item, INSTR(SETL))) {
          val = tsc->values[0];
          locals = tsc->stof_locals;
@@ -12508,6 +12528,10 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          var2 = TR7_ITEM_VECTOR(locals, 2);
          rec->items[TR7_TO_INT(recidx)] = var2;
          return s_return_single(tsc, var2);
+      }
+      else if (TR7EQ(item, INSTR(QUOTA))) {
+         PUSH(tsc, TR7_CAR(code));
+         code = TR7_CDR(code);
       }
       else if (TR7EQ(item, INSTR(QUOTE))) {
          tsc->nvalues = 1;
@@ -12911,7 +12935,7 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
    return rc;
 }
 
-static int compile_get_var(cpl_t cpl, tr7_t name)
+static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
 {
    tr7_pair_t loc;
    int rc;
@@ -12922,30 +12946,39 @@ static int compile_get_var(cpl_t cpl, tr7_t name)
       if (TR7_IS_SYNTAX(loc->cdr) || TR7_IS_TRANSFORM(loc->cdr))
          rc = cpl_error_validity(cpl, "symbol is a syntax", name);
       else if (rc > 0)
-         rc = cpl_emit3(cpl, INSTR(GETL), TR7_FROM_INT(rc - 1), loc->cdr);
+         rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc - 1), loc->cdr);
       else
-         rc = cpl_emit2(cpl, INSTR(GETG), /*TR7_FROM_PAIR(loc));*/loc->car);
+         rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), /*TR7_FROM_PAIR(loc));*/loc->car);
    }
    return rc;
 }
 
+static int compile_get_var(cpl_t cpl, tr7_t name)
+{
+   return compile_get_var_any(cpl, name, 0);
+}
+
 static int compile_get_var_arg(cpl_t cpl, tr7_t name)
 {
-   int rc = cpl_emit1(cpl, INSTR(ARG));
-   return rc < 0 ? rc : compile_get_var(cpl, name);
+   return compile_get_var_any(cpl, name, 1);
 }
 
 /*
 * compile 'quote'
 */
+static int compile_quote_any(cpl_t cpl, tr7_t args, int forarg)
+{
+   return cpl_emit2(cpl, forarg ? INSTR(QUOTA) : INSTR(QUOTE), args);
+}
+
 static int compile_quote_arg(cpl_t cpl, tr7_t args)
 {
-   return cpl_emit3(cpl, INSTR(QUOTE), args, INSTR(ARG));
+   return compile_quote_any(cpl, args, 1);
 }
 
 static int compile_quote(cpl_t cpl, tr7_t args)
 {
-   return cpl_emit2(cpl, INSTR(QUOTE), args);
+   return compile_quote_any(cpl, args, 0);
 }
 
 static int compile_optional_sequence(cpl_t cpl, tr7_t args)
@@ -16677,6 +16710,9 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _INSTR__(GETRECORD)
    _INSTR__(SETRECORD)
    _INSTR__(QUOTE)
+   _INSTR__(GETGA)
+   _INSTR__(GETLA)
+   _INSTR__(QUOTA)
 /*
 **************************************************************************
 * SECTION OPERATIONS
