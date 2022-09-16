@@ -738,8 +738,8 @@ static int compile_body(cpl_t cpl, tr7_t args);
 #define KEYWORD(k) TR7_FROM_SYNTAX(SYNTAXID(k)) /* TODO: RENAMING? */
 #define PROC(k)    TR7_FROM_OPER(PROCID(k))   /* TODO: RENAMING? */
 #define OPER(k)    TR7_FROM_OPER(OPERID(k))   /* TODO: RENAMING? */
-
-/*************************************************************************
+/*
+**************************************************************************
 * SECTION INSTRUCTION
 * -------------------
 *
@@ -763,6 +763,14 @@ static const char *instr_names[INSTRID(MAXDEFINED)] = {
 #include __FILE__
 };
 #endif
+/*
+**************************************************************************
+* HACK FOR LOCATIONS
+*/
+#define KIND_TMP_PROG_LOC       TR7_KIND_SPARE1
+#define IS_TMP_PROG_LOC(t)      TR7_IS_KIND((t),KIND_TMP_PROG_LOC)
+#define PAIR_TO_TMP_PROG_LOC(p) TR7_FROM_PTR(TR7_TO_PTR((p),TR7_KIND_PAIR),KIND_TMP_PROG_LOC)
+#define TMP_PROG_LOC_TO_PAIR(l) TR7_FROM_PTR(TR7_TO_PTR((l),KIND_TMP_PROG_LOC),TR7_KIND_PAIR)
 /*
 **************************************************************************
 * SECTION DECLARATION
@@ -1013,6 +1021,10 @@ next:
       setmarked(tsc, (tr7_cell_t)TR7_TO_DOUBLE(current), NCELL_OF_TYPE(double));
       return;
 
+   case KIND_TMP_PROG_LOC:
+      current = TMP_PROG_LOC_TO_PAIR(current);
+      goto mark_pair;
+
    default:
       return;
    }
@@ -1155,6 +1167,15 @@ mark_a:
    case TR7_KIND_DOUBLE:
       setmarked(tsc, (tr7_cell_t)TR7_TO_DOUBLE(current), NCELL_OF_TYPE(double));
       goto mark_next;
+
+   case KIND_TMP_PROG_LOC:
+      current = TMP_PROG_LOC_TO_PAIR(current);
+      pair = TR7_TO_PAIR(current);
+      if (setmarked(tsc, (tr7_cell_t) pair, NCELL_OF_PTR(pair)))
+         goto mark_next;
+      mark(tsc, pair->car);
+      current = pair->cdr;
+      goto mark_a;
 
    case TR7_KIND_SPECIAL:
    case TR7_KIND_EINT:
@@ -6661,6 +6682,12 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
       }
       break;
+
+   case KIND_TMP_PROG_LOC:
+      port_write_utf8(tsc, pt, "#<LOC ");
+      print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_CAR(TMP_PROG_LOC_TO_PAIR(item)), anchors);
+      port_write_char(tsc, pt, '>');
+      return;
 
    default:
       break;
@@ -12236,7 +12263,7 @@ static tr7_t exec_store(tr7_engine_t tsc, tr7_t code, tr7_t val)
    code = TR7_CDR(code);
    if (TR7EQ(item, INSTR(SETG))) {
       symb = TR7_CAR(code);
-      loc = environment_location(NULL, tsc->envir, symb);
+      loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(symb));
       loc->cdr = val;
    }
    else {
@@ -12342,24 +12369,24 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       }
       else if (TR7EQ(item, INSTR(GETGA))) {
          val = TR7_CAR(code);
-         loc = environment_location(NULL, tsc->envir, val);
+         loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
          if (TR7_IS_VOID(loc->cdr))
-            return Error_1(tsc, "unbound variable", val);
+            return Error_1(tsc, "unbound variable", loc->car);
          PUSH(tsc, loc->cdr);
          code = TR7_CDR(code);
       }
       else if (TR7EQ(item, INSTR(GETG))) {
          val = TR7_CAR(code);
-         loc = environment_location(NULL, tsc->envir, val);
+         loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
          if (TR7_IS_VOID(loc->cdr))
-            return Error_1(tsc, "unbound variable", val);
+            return Error_1(tsc, "unbound variable", loc->car);
          tsc->values[0] = loc->cdr;
          tsc->nvalues = 1;
          code = TR7_CDR(code);
       }
       else if (TR7EQ(item, INSTR(SETG))) {
          val = TR7_CAR(code);
-         loc = environment_location(NULL, tsc->envir, val);
+         loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
          val = tsc->values[0];
          loc->cdr = val;
          code = TR7_CDR(code);
@@ -12930,7 +12957,7 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
       if (rc > 0)
          rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc - 1), loc->cdr);
       else
-         rc = cpl_emit2(cpl, INSTR(SETG), /*TR7_FROM_PAIR(loc));*/loc->car);
+         rc = cpl_emit2(cpl, INSTR(SETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
    }
    return rc;
 }
@@ -12948,7 +12975,7 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
       else if (rc > 0)
          rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc - 1), loc->cdr);
       else
-         rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), /*TR7_FROM_PAIR(loc));*/loc->car);
+         rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
    }
    return rc;
 }
