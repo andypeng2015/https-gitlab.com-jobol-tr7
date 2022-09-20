@@ -16717,37 +16717,37 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 /*
 **************************************************************************
 */
-   _INSTR__(IF)
-   _INSTR__(ARG)
-   _INSTR__(CALL)
-   _INSTR__(PROC)
-   _INSTR__(GETG)
-   _INSTR__(SETG)
-   _INSTR__(GETL)
-   _INSTR__(SETL)
-   _INSTR__(LET)
-   _INSTR__(MVAL)
-   _INSTR__(MSET)
-   _INSTR__(DELAY)
-   _INSTR__(DELAYFORCE)
-   _INSTR__(LAMBDA)
+   _INSTR__(IF)            /* (IF THEN . ELSE)   if VAL THEN ELSE    */
+   _INSTR__(ARG)           /* (ARG ...)          push VAL            */
+   _INSTR__(CALL)          /* (CALL NARGS ...)   call VAL with NARGS */
+   _INSTR__(PROC)          /* (PROC NARGS P ...) call P with NARGS   */
+   _INSTR__(GETG)          /* (GETG LOC ...)     set VAL with [LOC]  */
+   _INSTR__(GETGA)         /* (GETGA LOC ...)    push [LOC]          */
+   _INSTR__(SETG)          /* (SETG LOC ...)     set [LOC] with VAL  */
+   _INSTR__(GETL)          /* (GETL N I ...)     set VAL with [N/I]  */
+   _INSTR__(GETLA)         /* (GETLA N I ...)    push [N/I]          */
+   _INSTR__(SETL)          /* (SETL N I ...)     set [N/I] with VAL  */
+   _INSTR__(QUOTE)         /* (QUOTE X ...)      set VAL with X      */
+   _INSTR__(QUOTA)         /* (QUOTA X ...)      push X              */
+   _INSTR__(LET)           /* (LET CNT ...)      enter CNT locals    */
+   _INSTR__(MVAL)          /* (MVAL S... ...)    multi set VALUES    */
+   _INSTR__(MSET)          /* (MSET CNT S... ...) multi set CNT S from ARGS */
+   _INSTR__(DELAY)         /* (DELAY EXPR ...)   set VAL with delay(expr) */
+   _INSTR__(DELAYFORCE)    /* (DELAYFORCE EXPR ...)   set VAL with delayforce(expr) */
+   _INSTR__(LAMBDA)        /* (LAMBDA FUN ...)  set VAL with lambda(FUN) */
 #if USE_SCHEME_CASE_LAMBDA
-   _INSTR__(CASE_LAMBDA)
+   _INSTR__(CASE_LAMBDA)   /* (CASE_LAMBDA FUNS ...)  set VAL with lambdas(FUNS) */
 #endif
-   _INSTR__(CASE)
-   _INSTR__(GUARD)
-   _INSTR__(UNGUARD)
-   _INSTR__(PARAMETER)
-   _INSTR__(ENDPARAMETERIZE)
-   _INSTR__(DEFRECORD)
-   _INSTR__(MKRECORD)
-   _INSTR__(TSTRECORD)
-   _INSTR__(GETRECORD)
-   _INSTR__(SETRECORD)
-   _INSTR__(QUOTE)
-   _INSTR__(GETGA)
-   _INSTR__(GETLA)
-   _INSTR__(QUOTA)
+   _INSTR__(CASE)          /* (CASE (V...) IFIN . ELSE...) if VAL in V... IFIN ELSE */
+   _INSTR__(GUARD)         /* (GUARD CLAUSE ...)  push guard CLAUSE */
+   _INSTR__(UNGUARD)       /* (UNGAURD ...)       pop last guard */
+   _INSTR__(PARAMETER)     /* (PARAMETER PAR ...) push PAR parameter and call it with ARGS/1 */
+   _INSTR__(ENDPARAMETERIZE) /* (ENDPARAMETERIZE NPARS ...) pop NPARS parameters */
+   _INSTR__(DEFRECORD)     /* (DEFRECORD DESC S... ...) create record of DESC and parent VAL and store artifacts in S... */
+   _INSTR__(MKRECORD)      /* (MKRECORD RECDSC)  create a record of type RECDSC with args */
+   _INSTR__(TSTRECORD)     /* (TSTRECORD RECDSC) test if first arg is of type RECDSC */
+   _INSTR__(GETRECORD)     /* (GETRECORD RECDSC IDX) set VAL with field IDX of first arg */
+   _INSTR__(SETRECORD)     /* (SETRECORD RECDSC IDX) set field IDX of first arg with value of second arg */
 /*
 **************************************************************************
 * SECTION OPERATIONS
