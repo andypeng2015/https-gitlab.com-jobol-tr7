@@ -9401,6 +9401,7 @@ static eval_status_t proc_string_append(tr7_engine_t tsc, int nargs)
          memcpy(str, TR7_CONTENT_STRING(x), len);
          str += len;
       }
+      *str = 0;
    }
    return do_pop_continue_single_alloc(tsc, nargs, r);
 }
@@ -9522,6 +9523,7 @@ static eval_status_t proc_list_to_string(tr7_engine_t tsc, int nargs)
       str = TR7_CONTENT_STRING(res);
       for (it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it))
          str += char_to_utf8(TR7_TO_CHAR(TR7_CAR(it)), str);
+      *str = 0;
    }
    return do_pop_continue_single_alloc(tsc, 1, res);
 }
@@ -9592,10 +9594,12 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
    slen = subd.offsets[1] - subd.offsets[0];
    if (dlen >= slen) {
       /* replaced length greater than replacement's one */
-      memcpy(&str[start], &subd.string[subd.offsets[0]], slen);
+      memmove(&str[start], &subd.string[subd.offsets[0]], slen);
       if (dlen > slen) {
          memmove(&str[start + slen], &str[start + dlen], len - stop);
-         TR7_SET_LENGTH_STRING(to, len + slen - dlen);
+         len += slen - dlen;
+         TR7_SET_LENGTH_STRING(to, len);
+         str[len] = 0;
       }
    }
    else {
@@ -9605,6 +9609,7 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
       TR7_SET_LENGTH_STRING(to, len + slen - dlen);
       cpy[len + slen - dlen] = 0;
       TR7_CONTENT_STRING(to) = cpy;
+      set_final_flag(tsc, TR7_TO_CELL(to));
       memcpy(cpy, str, start);
       memcpy(&cpy[start], &subd.string[subd.offsets[0]], slen);
       memcpy(&cpy[start + slen], &str[start + dlen], len - stop);
@@ -9648,7 +9653,9 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
       }
       if (olen > nlen) {
          memmove(&subd.string[subd.offsets[0]], &subd.string[subd.offsets[1]], subd.length - subd.offsets[1]);
-         TR7_SET_LENGTH_STRING(to, subd.length + nlen - olen);
+         subd.length += nlen - olen;
+         TR7_SET_LENGTH_STRING(to, subd.length);
+         subd.string[subd.length] = 0;
       }
    }
    else {
@@ -9658,6 +9665,7 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
       TR7_SET_LENGTH_STRING(to, subd.length + nlen - olen);
       cpy[subd.length + nlen - olen] = 0;
       TR7_CONTENT_STRING(to) = cpy;
+      set_final_flag(tsc, TR7_TO_CELL(to));
       memcpy(cpy, subd.string, subd.offsets[0]);
       while(nc) {
          memcpy(&cpy[subd.offsets[0]], buf, szc);
