@@ -2325,6 +2325,24 @@ static size_t utf8str_nchars(const uint8_t *str, size_t length)
 /*
 * get the byte offset of the 'pos'th character of the utf8 string of 'length' bytes
 */
+static ssize_t utf8str_offset_end(const uint8_t *sutf8, size_t length, size_t pos)
+{
+   size_t nb, index = 0;
+   for (;;) {
+      if (!pos)
+         return (ssize_t)index;
+      if (index >= length)
+         return -1;
+      nb = utf8_length(sutf8[index]);
+      if (!nb)
+         return -1;
+      index += nb;
+      pos--;
+   }
+}
+/*
+* get the byte offset of the 'pos'th character of the utf8 string of 'length' bytes
+*/
 static ssize_t utf8str_offset(const uint8_t *sutf8, size_t length, size_t pos)
 {
    size_t nb, index = 0;
@@ -9482,7 +9500,7 @@ static int make_substring_desc(tr7_t args[], int nargs, struct substring_desc *s
       subd->offsets[1] = len;
    }
    else {
-      ssz = utf8str_offset((uint8_t*)&subd->string[subd->offsets[0]], len - subd->offsets[0], (tr7_uint_t)(subd->indexes[1] - subd->indexes[0]));
+      ssz = utf8str_offset_end((uint8_t*)&subd->string[subd->offsets[0]], len - subd->offsets[0], (tr7_uint_t)(subd->indexes[1] - subd->indexes[0]));
       if (ssz < 0)
          return 0;
       subd->offsets[1] = subd->offsets[0] + ssz;
@@ -9584,7 +9602,7 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
 
    /* replaced destination length */
    start = (size_t)ssz;
-   ssz = utf8str_offset(&str[start], len - start, subd.indexes[1] - subd.indexes[0]);
+   ssz = utf8str_offset_end(&str[start], len - start, subd.indexes[1] - subd.indexes[0]);
    if (ssz < 0)
       goto bound_error;
    dlen = (size_t)ssz;
