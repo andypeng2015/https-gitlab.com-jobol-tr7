@@ -1073,15 +1073,12 @@ mark_cell:
 
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
-      exmark = 2;
-      break;
-
    case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_LAMBDA:
 #if USE_SCHEME_CASE_LAMBDA
    case TR7_HEAD_KIND_CASE_LAMBDA:
 #endif
-      exmark = 3;
+      exmark = 2;
       break;
 
    case TR7_HEAD_KIND_TRANSFORM:
@@ -1233,13 +1230,13 @@ mark_cell:
       exmark = 2 + TR7_HEAD_VALUE(cell->head);
       break;
 
+   case TR7_HEAD_KIND_PROMISE:
+   case TR7_HEAD_KIND_PARAMETER:
    case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_LAMBDA:
 #if USE_SCHEME_CASE_LAMBDA
    case TR7_HEAD_KIND_CASE_LAMBDA:
 #endif
-   case TR7_HEAD_KIND_PROMISE:
-   case TR7_HEAD_KIND_PARAMETER:
       exmark = 2;
       break;
 
@@ -4211,13 +4208,12 @@ static eval_status_t exec_ff(tr7_engine_t tsc, tr7_ff_t ff, int nargs)
 */
 
 /* make closure. */
-static tr7_t mk_closure(tr7_engine_t tsc, tr7_t expr, tr7_t env, tr7_t stlocs, int kind)
+static tr7_t mk_closure(tr7_engine_t tsc, tr7_t expr, tr7_t stlocs, int kind)
 {
    tr7_closure_t x = GET_CELLS(tsc, x, 0);
 
    x->head = kind;
    x->expr = expr;
-   x->env = env;
    x->stlocs = stlocs;
    return push_recent_cell(tsc, x);
 }
@@ -4324,26 +4320,16 @@ void tr7_promise_set_value(tr7_t p, tr7_t value)
    tr7_promise_t x = TR7_TO_PROMISE(p);
    x->head |= TR7_PROMISE_FLAG_FORCED;
    x->code_or_value = value;
-   x->env = TR7_NIL;
+   x->stlocs = TR7_NIL;
 }
 
-static tr7_t promise_code(tr7_t p)
-{
-   return TR7_TO_PROMISE(p)->code_or_value;
-}
-
-static tr7_t promise_env(tr7_t p)
-{
-   return TR7_TO_PROMISE(p)->env;
-}
-
-static tr7_t mk_promise(tr7_engine_t tsc, int flags, tr7_t expr, tr7_t env)
+static tr7_t mk_promise(tr7_engine_t tsc, int flags, tr7_t expr, tr7_t stlocs)
 {
    tr7_promise_t x = GET_CELLS(tsc, x, 0);
 
    x->head = TR7_HEAD_KIND_PROMISE | flags;
    x->code_or_value = expr;
-   x->env = env;
+   x->stlocs = stlocs;
    return push_recent_cell(tsc, x);
 }
 
@@ -4464,7 +4450,6 @@ static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
          TR7_FROM_INT(1),
          INSTR(MKRECORD),
          recdesc),
-      tsc->envir,
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
 }
@@ -4477,7 +4462,6 @@ static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
          TR7_FROM_INT(1),
          INSTR(TSTRECORD),
          recdesc),
-      tsc->envir,
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
 }
@@ -4491,7 +4475,6 @@ static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
          INSTR(GETRECORD),
          recdesc,
          TR7_FROM_INT(idx + RECORD_FIELD_OFFSET)),
-      tsc->envir,
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
 }
@@ -4505,7 +4488,6 @@ static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
          INSTR(SETRECORD),
          recdesc,
          TR7_FROM_INT(idx + RECORD_FIELD_OFFSET)),
-      tsc->envir,
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
 }
@@ -7982,12 +7964,9 @@ static eval_status_t do_force(tr7_engine_t tsc, tr7_t promise)
    operid_t op = promise_is_delay_force(promise)
                                ? OPERID(FORCE_DELAYED) : OPERID(SAVE_FORCED);
    push_oper_1(tsc, op, promise);
-   new_environment(tsc, promise_env(promise));
-   tsc->stof_locals = TR7_CAR(promise_env(promise));
-   tsc->envir = TR7_CDR(promise_env(promise));
-   return s_run(tsc, promise_code(promise));
+   tsc->stof_locals = TR7_TO_PROMISE(promise)->stlocs;
+   return s_run(tsc, TR7_TO_PROMISE(promise)->code_or_value);
 }
-
 
 /* implement 'force' */
 static eval_status_t proc_force(tr7_engine_t tsc, int nargs)
@@ -12141,7 +12120,6 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
 
    /* link locals with parents */
    tsc->stof_locals = locals;
-   tsc->envir = closure->env;
 
    /* evaluate the expresion in the current context */
    z = TR7_CDR(z);
@@ -12410,7 +12388,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       }
       else if (TR7EQ(item, INSTR(LAMBDA))) {
          tsc->nvalues = 1;
-         tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->envir, tsc->stof_locals, TR7_HEAD_KIND_LAMBDA);
+         tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, TR7_HEAD_KIND_LAMBDA);
          code = TR7_CDR(code);
       }
       else if (TR7EQ(item, INSTR(GETL))) {
@@ -12473,7 +12451,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 #if USE_SCHEME_CASE_LAMBDA
       else if (TR7EQ(item, INSTR(CASE_LAMBDA))) {
          tsc->nvalues = 1;
-         tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->envir, tsc->stof_locals, TR7_HEAD_KIND_CASE_LAMBDA);
+         tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, TR7_HEAD_KIND_CASE_LAMBDA);
          code = TR7_CDR(code);
       }
 #endif
@@ -12483,15 +12461,13 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          tsc->nvalues = 0;
       }
       else if (TR7EQ(item, INSTR(DELAY))) {
-         val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
          tsc->nvalues = 1;
-         tsc->values[0] = mk_promise(tsc, 0, TR7_CAR(code), val);
+         tsc->values[0] = mk_promise(tsc, 0, TR7_CAR(code), tsc->stof_locals);
          code = TR7_CDR(code);
       }
       else if (TR7EQ(item, INSTR(DELAYFORCE))) {
-         val =  TR7_CONS2(tsc, tsc->stof_locals, tsc->envir);
          tsc->nvalues = 1;
-         tsc->values[0] = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, TR7_CAR(code), val);
+         tsc->values[0] = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, TR7_CAR(code), tsc->stof_locals);
          code = TR7_CDR(code);
       }
       else if (TR7EQ(item, INSTR(GUARD))) {

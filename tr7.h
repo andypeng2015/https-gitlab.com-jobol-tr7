@@ -856,7 +856,6 @@ typedef struct tr7_closure *tr7_closure_t;
 struct tr7_closure {
    tr7_head_t head;
    tr7_t expr;
-   tr7_t env;
    tr7_t stlocs;
 };
 #define TR7_TO_CLOSURE(t)     ((tr7_closure_t)TR7_TO_CELL(t))
@@ -873,7 +872,7 @@ typedef struct tr7_promise *tr7_promise_t;
 struct tr7_promise {
    tr7_head_t head;
    tr7_t code_or_value;
-   tr7_t env;
+   tr7_t stlocs;
 };
 #define TR7_IS_PROMISE(t)             TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_PROMISE)
 #define TR7_TO_PROMISE(t)             ((tr7_promise_t)TR7_TO_CELL(t))
