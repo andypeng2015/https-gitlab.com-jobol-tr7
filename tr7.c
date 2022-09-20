@@ -1487,16 +1487,23 @@ static int memseg_multi_alloc(tr7_engine_t tsc, unsigned n, unsigned count)
    return k;
 }
 /*
+*
+*/
+static void set_final_flag(tr7_engine_t tsc, tr7_cell_t cell)
+{
+   memseg_t *ms = search_memseg(tsc, cell);
+   unsigned i = (unsigned) (cell - ms->cells);
+   ms->flags[((i >> 5) << 1) + 1] |= ((uint32_t) 1) << (i & 31);
+}
+/*
 * find 'n' consecutive cells and set its head final flag if 'final' is not nul
 * returns the head found or 0
 */
 static tr7_cell_t find_consecutive_cells(tr7_engine_t tsc, unsigned n, int final)
 {
-   memseg_t *ms;
    tr7_cell_t res;
    freecells_t **pfc, *fc;
    unsigned rnf; /* remaining number of successive free cells */
-   unsigned i;
 
    if (tsc->nsuccfrees >= n) {
       res = tsc->firstfree;
@@ -1520,11 +1527,8 @@ static tr7_cell_t find_consecutive_cells(tr7_engine_t tsc, unsigned n, int final
       tsc->firstfree = &res[n];
    }
    tsc->free_cells -= n;
-   if (final) {
-      ms = search_memseg(tsc, res);
-      i = (unsigned) (res - ms->cells);
-      ms->flags[((i >> 5) << 1) + 1] |= ((uint32_t) 1) << (i & 31);
-   }
+   if (final)
+      set_final_flag(tsc, res);
    return res;
 }
 /*
