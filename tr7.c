@@ -15029,7 +15029,7 @@ static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr,
       /* no match try next */
       rules = TR7_CDR(rules);
    }
-   return TR7_NIL;
+   return -1;
 }
 #undef DEBUG_SYNTAX
 
