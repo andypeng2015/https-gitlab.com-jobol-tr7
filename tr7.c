@@ -2292,12 +2292,11 @@ static unsigned int utf8str_hash(const uint8_t *sutf8, size_t length)
 }
 /*
 */
-static const char *fold(char low[STRBUFFSIZE], const char *p)
+static const char *fold(char *low, const char *p, size_t length)
 {
-   int i;
-   for (i = 0 ; p[i] && i < STRBUFFSIZE - 1 ; i++)
+   size_t i;
+   for (i = 0 ; i < length ; i++)
       low[i] = towlower(p[i]);
-   low[i] = 0;
    return low;
 }
 /*
@@ -2319,7 +2318,7 @@ static const char charnames[33][4] = {
  * and return 1
  * If 'name' is not for a known character, returns 0
  */
-static int get_control_code(const char *name, tr7_char_t *pc)
+static int get_control_code(const char *name, tr7_char_t *pc, size_t length)
 {
    int i;
    for (i = 0; i <= 32; i++) {
@@ -2346,7 +2345,7 @@ static int get_control_name(char *buf, size_t size, tr7_char_t c)
    return 5 - !name[2];
 }
 #else
-#define get_control_code(name,pc)     (0)
+#define get_control_code(name,pc,len)     (0)
 #define get_control_name(buf,size,c)  snprintf(buf,size,"#\\x%x",c)
 #endif
 
@@ -3783,7 +3782,7 @@ static tr7_t oblist_get_length(tr7_engine_t tsc, const char *name, size_t length
    h = x = TR7_ITEM_VECTOR(tsc->oblist, location);
    for ( ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
       s = TR7_CAR(x);
-      if (strcmp(name, tr7_symbol_string(s)) == 0)
+      if (memcmp(name, tr7_symbol_string(s), length) == 0 && tr7_symbol_size(s) == length)
          return s;
    }
    if (!create)
@@ -5372,51 +5371,57 @@ static void init_stdports(tr7_engine_t tsc)
 */
 /* ========== atoms implementation  ========== */
 
-static tr7_int_t decode_binary(const char *s)
+static tr7_int_t decode_binary(const char *s, size_t length)
 {
+   const char *end = &s[length];
    signed char c;
    tr7_int_t x = 0;
-   for (;;)
+   while(s != end)
       if ((c = *s++) == '_')
          ;
       else if ((c -= '0'), (0 <= c && c <= 1))
          x = (x << 1) + c;
       else
-         return x;
+         break;
+   return x;
 }
 
-static tr7_int_t decode_octal(const char *s)
+static tr7_int_t decode_octal(const char *s, size_t length)
 {
+   const char *end = &s[length];
    signed char c;
    tr7_int_t x = 0;
-   for (;;)
+   while(s != end)
       if ((c = *s++) == '_')
          ;
       else if ((c -= '0'), (0 <= c && c <= 7))
          x = (x << 3) + c;
       else
-         return x;
+         break;
    return x;
 }
 
-static tr7_int_t decode_decimal(const char *s)
+static tr7_int_t decode_decimal(const char *s, size_t length)
 {
+   const char *end = &s[length];
    signed char c;
    tr7_int_t x = 0;
-   for (;;)
+   while(s != end)
       if ((c = *s++) == '_')
          ;
       else if ((c -= '0'), (0 <= c && c <= 9))
          x = (x * 10) + c;
       else
-         return x;
+         break;
+   return x;
 }
 
-static tr7_uint_t decode_hexa(const char *s)
+static tr7_uint_t decode_hexa(const char *s, size_t length)
 {
+   const char *end = &s[length];
    signed char c;
    tr7_uint_t x = 0;
-   for (;;)
+   while(s != end)
       if ((c = *s++) == '_')
          ;
       else if (((c -= '0'),             (0 <= c && c <= 9))
@@ -5424,61 +5429,61 @@ static tr7_uint_t decode_hexa(const char *s)
             || ((c += 'a' - 'A'),       (10 <= c && c <= 15)))
          x = (x << 4) + c;
       else
-         return x;
+         break;
    return x;
 }
 
-static tr7_char_t decode_character(const char *s)
+static tr7_char_t decode_character(const char *s, size_t length)
 {
    tr7_char_t c;
-   if (s[utf8_to_char((uint8_t*)s, &c)]) {
+   char f = *s;
+   unsigned lf = utf8_length((uint8_t)f);
+   if (lf > length)
       c = WEOF;
-      switch(*s) {
-      case 'a':
-         if (!strcmp(s, "alarm"))
-            c = '\x07';
-         break;
-      case 'b':
-         if (!strcmp(s, "backspace"))
-            c = '\x08';
-         break;
-      case 'd':
-         if (!strcmp(s, "delete"))
-            c = '\x7f';
-         break;
-      case 'e':
-         if (!strcmp(s, "escape"))
-            c = '\x1b';
-         break;
-      case 'n':
-         if (!strcmp(s, "null"))
-            c = 0;
-         else if (!strcmp(s, "newline"))
-            c = '\n';
-         break;
-      case 'r':
-         if (!strcmp(s, "return"))
-            c = '\r';
-         break;
-      case 's':
-         if (!strcmp(s, "space"))
-            c = ' ';
-         break;
-      case 't':
-         if (!strcmp(s, "tab"))
-            c = '\t';
-         break;
-      case 'x':
-         c = (tr7_char_t)decode_hexa(s + 1);
+   else if (lf == length)
+      utf8_to_char((uint8_t*)s, &c);
+   else if (f == 'x') {
+      c = (tr7_char_t)decode_hexa(s + 1, length - 1);
 #if TR7_CHAR_MAX != UINT_MAX
-         if (c > TR7_CHAR_MAX)
-            c = WEOF;
+      if (c > TR7_CHAR_MAX)
+         c = WEOF;
 #endif
+   }
+   else {
+      switch(length) {
+      case 3:
+         if (!memcmp(s, "tab", 3))
+            return '\t';
          break;
-      default:
-         get_control_code(s, &c);
+      case 4:
+         if (!memcmp(s, "null", 4))
+            return 0;
+         break;
+      case 5:
+         if (!memcmp(s, "space", 5))
+            return ' ';
+         if (!memcmp(s, "alarm", 5))
+            return '\x07';
+         break;
+      case 6:
+         if (!memcmp(s, "escape", 6))
+            return '\x1b';
+         if (!memcmp(s, "return", 6))
+            return '\r';
+         if (!memcmp(s, "delete", 6))
+            return '\x7f';
+         break;
+      case 7:
+         if (!memcmp(s, "newline", 7))
+            return '\n';
+         break;
+      case 9:
+         if (!memcmp(s, "backspace", 9))
+            return '\x08';
          break;
       }
+      if (!get_control_code(s, &c, length))
+         c = WEOF;
    }
    return c;
 }
@@ -5487,62 +5492,59 @@ static tr7_char_t decode_character(const char *s)
 static tr7_t mk_atom(tr7_engine_t tsc, const char *q, size_t length)
 {
    char c;
-   const char *p;
    int has_dec_point = 0;
    int has_fp_exp = 0;
    char low[STRBUFFSIZE];
+   size_t off = 0;
 
-   if (tsc->loadflags & LOADF_FOLDCASE)
-      q = fold(low, q);
+   if ((tsc->loadflags & LOADF_FOLDCASE) && length <= sizeof low)
+      q = fold(low, q, length);
 
-   p = q;
-   c = *p++;
+   c = q[off++];
    if ((c == '+') || (c == '-')) {
-      if (strcmp(p, "nan.0") == 0)
+      if (length == off)
+         goto symbol;
+      if (length == 6 && strncmp(&q[1], "nan.0", 5) == 0)
          return tr7_from_double(tsc, NAN);
-      if (strcmp(p, "inf.0") == 0)
+      if (length == 6 && strncmp(&q[1], "inf.0", 5) == 0)
          return tr7_from_double(tsc, c == '-' ? -INFINITY : INFINITY);
-      c = *p++;
-      if (c == '.') {
-         has_dec_point = 1;
-         c = *p++;
-      }
-      if (!isdigit(c))
-         return tr7_get_symbol_length(tsc, q, length, 1);
+      c = q[off++];
    }
-   else if (c == '.') {
+   if (c == '.') {
+      if (length == off)
+         goto symbol;
       has_dec_point = 1;
-      c = *p++;
-      if (!isdigit(c))
-         return tr7_get_symbol_length(tsc, q, length, 1);
+      c = q[off++];
    }
-   else if (!isdigit(c))
-      return tr7_get_symbol_length(tsc, q, length, 1);
-
-   for (; (c = *p) != 0; ++p) {
+   if (!isdigit(c))
+      goto symbol;
+   while (off < length) {
+      c = q[off++];
       if (!isdigit(c)) {
          if (c == '.') {
-            if (!has_dec_point) {
-               has_dec_point = 1;
-               continue;
-            }
+            if (has_dec_point)
+               goto symbol;
+            has_dec_point = 1;
          }
          else if ((c == 'e') || (c == 'E')) {
-            if (!has_fp_exp) {
-               has_dec_point = 1;       /* decimal point illegal
-                                           from now on */
-               p++;
-               if ((*p == '-') || (*p == '+') || isdigit(*p)) {
-                  continue;
-               }
+            if (has_fp_exp ||length == off)
+               goto symbol;
+            c = q[off];
+            if (c == '-' || c == '+') {
+               if (length == ++off)
+                  goto symbol;
             }
          }
-         return tr7_get_symbol_length(tsc, q, length, 1);
+         else
+            goto symbol;
       }
    }
    if (has_dec_point)
-      return tr7_from_double(tsc, atof(q));
-   return tr7_from_int(tsc, atol(q));
+      return tr7_from_double(tsc, atof(q)); /* TODO: length ? */
+   return tr7_from_int(tsc, atol(q)); /* TODO: length ? */
+
+symbol:
+   return tr7_get_symbol_length(tsc, q, length, 1);
 }
 
 /* make constant */
@@ -5552,39 +5554,47 @@ static tr7_t mk_sharp_const(tr7_engine_t tsc, const char *name, size_t length)
    long x;
    char low[STRBUFFSIZE];
 
-   if (tsc->loadflags & LOADF_FOLDCASE)
-      name = fold(low, name);
+   if (length == 1) {
+      if (name[0] == 't')
+         return TR7_TRUE;
+      if (name[0] == 'f')
+         return TR7_FALSE;
+      goto bad;
+   }
+
+   if ((tsc->loadflags & LOADF_FOLDCASE) && length <= sizeof low)
+      name = fold(low, name, length);
 
    switch (name[0]) {
    case 't':
-      if (length != 1 && strcmp(name, "true"))
-         break;
+      if (length != 4 || memcmp(name, "true", 4))
+         goto bad;
       return TR7_TRUE;
    case 'f':
-      if (length != 1 && strcmp(name, "false"))
-         break;
+      if (length != 5 || memcmp(name, "false", 5))
+         goto bad;
       return TR7_FALSE;
    case 'o': /* #o (octal) */
-      x = decode_octal(name + 1);
-      return tr7_from_int(tsc, x);
-   case 'd': /* #d (decimal) */
-      x = decode_decimal(name + 1);
-      return tr7_from_int(tsc, x);
-   case 'x': /* #x (hexadecimal) */
-      x = decode_hexa(name + 1);
-      return tr7_from_int(tsc, x);
-   case 'b': /* #b (binary) */
-      x = decode_binary(name + 1);
-      return tr7_from_int(tsc, x);
-   case '\\': /* #\ (character) */
-      c = decode_character(name + 1);
-      if (c == WEOF)
-         break;
-      return TR7_FROM_CHAR(c);
-   default:
+      x = decode_octal(name + 1, length - 1);
       break;
+   case 'd': /* #d (decimal) */
+      x = decode_decimal(name + 1, length - 1);
+      break;
+   case 'x': /* #x (hexadecimal) */
+      x = decode_hexa(name + 1, length - 1);
+      break;
+   case 'b': /* #b (binary) */
+      x = decode_binary(name + 1, length - 1);
+      break;
+   case '\\': /* #\ (character) */
+      c = decode_character(name + 1, length - 1);
+      if (c != WEOF)
+         return TR7_FROM_CHAR(c);
+      /*@fallthrough@*/
+   default:
+bad:  return TR7_NIL;
    }
-   return TR7_NIL;
+   return tr7_from_int(tsc, x);
 }
 /*
 **************************************************************************
@@ -10032,20 +10042,20 @@ static eval_status_t proc_str2num(tr7_engine_t tsc)
    tr7_int_t pf = 0;
    char *ep, *s = (char*)TR7_CONTENT_STRING(TR7_CAR(tsc->args));
    size_t length = TR7_LENGTH_STRING(TR7_CAR(tsc->args));
+   if (length == 0)
+      return s_return_false(tsc);
    if (!TR7_IS_NIL(TR7_CDR(tsc->args))) {
       pf = tr7_to_int(TR7_CADR(tsc->args));
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
          return Error_1(tsc, "bad radix", TR7_CADR(tsc->args));
    }
-   if (*s == '#')   /* no use of base! assume zero terminated string */
+   if (*s == '#' && length > 1)   /* no use of base! assume zero terminated string */
       r = mk_sharp_const(tsc, s + 1, length - 1);
    else if (pf == 0 || pf == 10)
       r = mk_atom(tsc, s, length);
    else {
       iv = strtoll(s, &ep, (int) pf);
-      if (*ep == 0) /* TODO check limits */
-         return s_return_integer(tsc, (tr7_int_t)iv);
-      r = TR7_NIL;
+      r = *ep ? TR7_FALSE : TR7_FROM_INT(iv);
    }
    return tr7_is_number(r) ? s_return_single(tsc, r) : s_return_false(tsc);
 }
