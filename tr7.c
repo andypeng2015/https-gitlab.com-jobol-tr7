@@ -7384,11 +7384,6 @@ static void push_oper_3(tr7_engine_t tsc, operid_t op, tr7_t arg1, tr7_t arg2, t
    stack_push_safe_4(tsc, TR7_FROM_OPER(op), arg1, arg2, arg3);
 }
 
-static void push_oper_oldargs(tr7_engine_t tsc, operid_t op, tr7_t args)
-{
-   stack_push_safe_2(tsc, TR7_FROM_OPER(op), args);
-}
-
 /*
 */
 static void save_code_next(tr7_engine_t tsc)
@@ -9531,12 +9526,6 @@ static int get_start_end(tr7_t args[], int nargs, tr7_int_t indexes[2])
    return r;
 }
 
-static int old_get_start_end(tr7_t args, tr7_int_t indexes[2])
-{
-   tr7_t arr[2];
-   return get_start_end(arr, tr7_get_list_cars(args, 2, arr, NULL), indexes);
-}
-
 struct substring_desc {
    uint8_t *string;
    tr7_uint_t length;
@@ -9584,17 +9573,6 @@ static int make_substring_desc(tr7_t args[], int nargs, struct substring_desc *s
 static int get_substring_desc(tr7_t args[], int nargs, struct substring_desc *subd)
 {
    return make_substring_desc(&args[1], nargs - 1, subd, args[0]);
-}
-
-static int old_make_substring_desc(tr7_t args, struct substring_desc *subd, tr7_t string)
-{
-   tr7_t arr[2];
-   return make_substring_desc(arr, tr7_get_list_cars(args, 2, arr, NULL), subd, string);
-}
-
-static int old_get_substring_desc(tr7_t args, struct substring_desc *subd)
-{
-   return old_make_substring_desc(TR7_CDR(args), subd, TR7_CAR(args));
 }
 
 /* implement 'list->string' */
@@ -10304,17 +10282,6 @@ static int make_subbytevector_desc(tr7_t args[], int nargs, struct subbytevector
 static int get_subbytevector_desc(tr7_t args[], int nargs, struct subbytevector_desc *subd)
 {
    return make_subbytevector_desc(&args[1], nargs - 1, subd, args[0]);
-}
-
-static int old_make_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd, tr7_t bytevector)
-{
-   tr7_t arr[2];
-   return make_subbytevector_desc(arr, tr7_get_list_cars(args, 2, arr, NULL), subd, bytevector);
-}
-
-static int old_get_subbytevector_desc(tr7_t args, struct subbytevector_desc *subd)
-{
-   return old_make_subbytevector_desc(TR7_CDR(args), subd, TR7_CAR(args));
 }
 
 /* implement 'bytevector-copy' */
