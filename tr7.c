@@ -12385,6 +12385,13 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 #endif
 
       SWITCH(item)
+      CASE(item, INSTR(GETLA0))
+
+         iloc = TR7_TO_INT(TR7_CAR(code));
+         var1 = TR7_VECTOR_ITEM(locals, iloc);
+         PUSH(tsc, var1);
+         code = TR7_CDR(code);
+
       CASE(item, INSTR(GETLA))
 
          sublocs = locals;
@@ -12467,6 +12474,13 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 
          tsc->nvalues = 1;
          tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, TR7_HEAD_KIND_LAMBDA);
+         code = TR7_CDR(code);
+
+      CASE(item, INSTR(GETL0))
+
+         iloc = TR7_TO_INT(TR7_CAR(code));
+         tsc->values[0] = TR7_VECTOR_ITEM(locals, iloc);
+         tsc->nvalues = 1;
          code = TR7_CDR(code);
 
       CASE(item, INSTR(GETL))
@@ -13038,10 +13052,12 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
       rc = compile_search_pseudoloc(cpl, name, &loc);
       if (TR7_IS_SYNTAX(loc->cdr) || TR7_IS_TRANSFORM(loc->cdr))
          rc = cpl_error_validity(cpl, "symbol is a syntax", name);
-      else if (rc > 0)
-         rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc - 1), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
-      else
+      else if (rc <= 0)
          rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
+      else if (--rc)
+         rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
+      else
+         rc = cpl_emit2(cpl, forarg ? INSTR(GETLA0) : INSTR(GETL0), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
    }
    return rc;
 }
@@ -16759,7 +16775,9 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _INSTR__(GETGA)         /* (GETGA LOC ...)    push [LOC]          */
    _INSTR__(SETG)          /* (SETG LOC ...)     set [LOC] with VAL  */
    _INSTR__(GETL)          /* (GETL N I ...)     set VAL with [N/I]  */
+   _INSTR__(GETL0)         /* (GETL0 I ...)      set VAL with [0/I]  */
    _INSTR__(GETLA)         /* (GETLA N I ...)    push [N/I]          */
+   _INSTR__(GETLA0)        /* (GETLA0 I ...)     push [0/I]          */
    _INSTR__(SETL)          /* (SETL N I ...)     set [N/I] with VAL  */
    _INSTR__(SETL0)         /* (SETL0 I ...)      set [0/I] with VAL  */
    _INSTR__(QUOTE)         /* (QUOTE X ...)      set VAL with X      */
