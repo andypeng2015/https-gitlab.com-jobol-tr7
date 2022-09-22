@@ -12293,13 +12293,15 @@ static tr7_t exec_store(tr7_engine_t tsc, tr7_t code, tr7_t val)
       loc->cdr = val;
    }
    else {
-      inest = (int)TR7_TO_INT(TR7_CAR(code));
       locals = TR7_TO_VECTOR(tsc->stof_locals);
-      while(inest > 0) {
-         locals = TR7_TO_VECTOR(TR7_VECTOR_ITEM(locals, 0));
-         inest--;
+      if (TR7EQ(item, INSTR(SETL))) {
+         inest = (int)TR7_TO_INT(TR7_CAR(code));
+         while(inest > 0) {
+            locals = TR7_TO_VECTOR(TR7_VECTOR_ITEM(locals, 0));
+            inest--;
+         }
+         code = TR7_CDR(code);
       }
-      code = TR7_CDR(code);
       iloc = (int)TR7_TO_INT(TR7_CAR(code));
       TR7_VECTOR_ITEM(locals, iloc) = val;
    }
@@ -12434,6 +12436,13 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(QUOTA))
 
          PUSH(tsc, TR7_CAR(code));
+         code = TR7_CDR(code);
+
+      CASE(item, INSTR(SETL0))
+
+         iloc = TR7_TO_INT(TR7_CAR(code));
+         val = tsc->values[0];
+         TR7_VECTOR_ITEM(locals, iloc) = val;
          code = TR7_CDR(code);
 
       CASE(item, INSTR(SETL))
@@ -13009,10 +13018,12 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
       rc = cpl_error_not_a_symbol(cpl, name);
    else {
       rc = compile_search_pseudoloc(cpl, name, &loc);
-      if (rc > 0)
-         rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc - 1), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
-      else
+      if (rc <= 0)
          rc = cpl_emit2(cpl, INSTR(SETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
+      else if (--rc)
+         rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
+      else
+         rc = cpl_emit2(cpl, INSTR(SETL0), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
    }
    return rc;
 }
@@ -13744,7 +13755,7 @@ static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
 
 static int cpl_bind_var(cpl_t cpl, int index)
 {
-   return cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(0), TR7_FROM_INT(index + 1));
+   return cpl_emit2(cpl, INSTR(SETL0), TR7_FROM_INT(index + 1));
 }
 
 static int cpl_bind_values(cpl_t cpl, int base, int count)
@@ -16750,6 +16761,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _INSTR__(GETL)          /* (GETL N I ...)     set VAL with [N/I]  */
    _INSTR__(GETLA)         /* (GETLA N I ...)    push [N/I]          */
    _INSTR__(SETL)          /* (SETL N I ...)     set [N/I] with VAL  */
+   _INSTR__(SETL0)         /* (SETL0 I ...)      set [0/I] with VAL  */
    _INSTR__(QUOTE)         /* (QUOTE X ...)      set VAL with X      */
    _INSTR__(QUOTA)         /* (QUOTA X ...)      push X              */
    _INSTR__(LET)           /* (LET CNT ...)      enter CNT locals    */
