@@ -12392,20 +12392,6 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          PUSH(tsc, var1);
          code = TR7_CDR(code);
 
-      CASE(item, INSTR(GETLA))
-
-         sublocs = locals;
-         inest = TR7_TO_INT(TR7_CAR(code));
-         while(inest > 0) {
-            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, 0));
-            inest--;
-         }
-         code = TR7_CDR(code);
-         iloc = TR7_TO_INT(TR7_CAR(code));
-         var1 = TR7_VECTOR_ITEM(sublocs, iloc);
-         PUSH(tsc, var1);
-         code = TR7_CDR(code);
-
       CASE(item, INSTR(PROC))
 
          nargs = TR7_TO_INT(TR7_CAR(code));
@@ -12452,20 +12438,6 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          TR7_VECTOR_ITEM(locals, iloc) = val;
          code = TR7_CDR(code);
 
-      CASE(item, INSTR(SETL))
-
-         sublocs = locals;
-         inest = TR7_TO_INT(TR7_CAR(code));
-         while(inest > 0) {
-            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, 0));
-            inest--;
-         }
-         code = TR7_CDR(code);
-         iloc = TR7_TO_INT(TR7_CAR(code));
-         val = tsc->values[0];
-         TR7_VECTOR_ITEM(sublocs, iloc) = val;
-         code = TR7_CDR(code);
-
       CASE(item, INSTR(IF))
 
          code = TR7_IS_FALSE(tsc->values[0]) ? TR7_CDR(code) : TR7_CAR(code);
@@ -12474,27 +12446,6 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 
          tsc->nvalues = 1;
          tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, TR7_HEAD_KIND_LAMBDA);
-         code = TR7_CDR(code);
-
-      CASE(item, INSTR(GETL0))
-
-         iloc = TR7_TO_INT(TR7_CAR(code));
-         tsc->values[0] = TR7_VECTOR_ITEM(locals, iloc);
-         tsc->nvalues = 1;
-         code = TR7_CDR(code);
-
-      CASE(item, INSTR(GETL))
-
-         sublocs = locals;
-         inest = TR7_TO_INT(TR7_CAR(code));
-         while(inest > 0) {
-            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, 0));
-            inest--;
-         }
-         code = TR7_CDR(code);
-         iloc = TR7_TO_INT(TR7_CAR(code));
-         tsc->values[0] = TR7_VECTOR_ITEM(sublocs, iloc);
-         tsc->nvalues = 1;
          code = TR7_CDR(code);
 
       CASE(item, INSTR(SETG))
@@ -12516,10 +12467,45 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          PUSH(tsc, loc->cdr);
          code = TR7_CDR(code);
 
+      CASE(item, INSTR(GETLA))
+
+         sublocs = locals;
+         inest = TR7_TO_INT(TR7_CAR(code));
+         while(inest > 0) {
+            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, 0));
+            inest--;
+         }
+         code = TR7_CDR(code);
+         iloc = TR7_TO_INT(TR7_CAR(code));
+         var1 = TR7_VECTOR_ITEM(sublocs, iloc);
+         PUSH(tsc, var1);
+         code = TR7_CDR(code);
+
+      CASE(item, INSTR(GETL))
+
+         sublocs = locals;
+         inest = TR7_TO_INT(TR7_CAR(code));
+         while(inest > 0) {
+            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, 0));
+            inest--;
+         }
+         code = TR7_CDR(code);
+         iloc = TR7_TO_INT(TR7_CAR(code));
+         tsc->values[0] = TR7_VECTOR_ITEM(sublocs, iloc);
+         tsc->nvalues = 1;
+         code = TR7_CDR(code);
+
       CASE(item, INSTR(QUOTE))
 
          tsc->nvalues = 1;
          tsc->values[0] = TR7_CAR(code);
+         code = TR7_CDR(code);
+
+      CASE(item, INSTR(GETL0))
+
+         iloc = TR7_TO_INT(TR7_CAR(code));
+         tsc->values[0] = TR7_VECTOR_ITEM(locals, iloc);
+         tsc->nvalues = 1;
          code = TR7_CDR(code);
 
       CASE(item, INSTR(CASE))
@@ -12528,6 +12514,20 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
             code = TR7_CADR(code);
          else
             code = TR7_CDDR(code);
+
+      CASE(item, INSTR(SETL))
+
+         sublocs = locals;
+         inest = TR7_TO_INT(TR7_CAR(code));
+         while(inest > 0) {
+            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, 0));
+            inest--;
+         }
+         code = TR7_CDR(code);
+         iloc = TR7_TO_INT(TR7_CAR(code));
+         val = tsc->values[0];
+         TR7_VECTOR_ITEM(sublocs, iloc) = val;
+         code = TR7_CDR(code);
 
       CASE(item, INSTR(MSET))
 
