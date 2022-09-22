@@ -7364,26 +7364,6 @@ static eval_status_t do_pop_return_boolean(tr7_engine_t tsc, int nargs, int valu
 
 /***********************************************************/
 
-static void push_oper_0(tr7_engine_t tsc, operid_t op)
-{
-   stack_push_safe_1(tsc, TR7_FROM_OPER(op));
-}
-
-static void push_oper_1(tr7_engine_t tsc, operid_t op, tr7_t arg1)
-{
-   stack_push_safe_2(tsc, TR7_FROM_OPER(op), arg1);
-}
-
-static void push_oper_2(tr7_engine_t tsc, operid_t op, tr7_t arg1, tr7_t arg2)
-{
-   stack_push_safe_3(tsc, TR7_FROM_OPER(op), arg1, arg2);
-}
-
-static void push_oper_3(tr7_engine_t tsc, operid_t op, tr7_t arg1, tr7_t arg2, tr7_t arg3)
-{
-   stack_push_safe_4(tsc, TR7_FROM_OPER(op), arg1, arg2, arg3);
-}
-
 /*
 */
 static void save_code_next(tr7_engine_t tsc)
@@ -7441,7 +7421,7 @@ static eval_status_t s_run(tr7_engine_t tsc, tr7_t code)
 
 static eval_status_t s_exec_args(tr7_engine_t tsc, tr7_t proc, tr7_t args)
 {
-   push_oper_2(tsc, OPERID(EXEC), proc, args);
+   stack_push_safe_3(tsc, OPER(EXEC), proc, args);
    return Cycle_Goto;
 }
 
@@ -7514,17 +7494,17 @@ static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
       fromdepth = TR7_IS_NIL(fromdw) ? 0 : TR7_TO_INT(TR7_ITEM_VECTOR(fromdw, DynaWind_Depth));
       todepth = TR7_IS_NIL(todw) ? 0 : TR7_TO_INT(TR7_ITEM_VECTOR(todw, DynaWind_Depth));
       if (todepth > fromdepth) {
-         push_oper_1(tsc, OPERID(DWBEFORE), todw);
+         stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
          dynawind_compute_actions(tsc, fromdw, TR7_ITEM_VECTOR(todw, DynaWind_Previous));
       }
       else if (todepth < fromdepth) {
          dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Previous), todw);
-         push_oper_1(tsc, OPERID(DWAFTER), fromdw);
+         stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
       }
       else {
-         push_oper_1(tsc, OPERID(DWBEFORE), todw);
+         stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
          dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Previous), TR7_ITEM_VECTOR(todw, DynaWind_Previous));
-         push_oper_1(tsc, OPERID(DWAFTER), fromdw);
+         stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
       }
    }
 }
@@ -7578,7 +7558,7 @@ static void set_stdport(tr7_engine_t tsc, tr7_t value, int num)
 static void push_stdport(tr7_engine_t tsc, tr7_t value, int num)
 {
    parameter_push(tsc, tsc->stdports[num], value);
-   push_oper_0(tsc, OPERID(PARAMPOP1));
+   stack_push_safe_1(tsc, OPER(PARAMPOP1));
 }
 
 static void make_stdport(tr7_engine_t tsc, tr7_t symbol, int idx)
@@ -7848,7 +7828,7 @@ static eval_status_t proc_mkparam(tr7_engine_t tsc, int nargs)
    TR7_TO_PARAMETER(param)->converter = cvt;
    POP(tsc, 2);
    save_code_next(tsc);
-   push_oper_1(tsc, OPERID(MKPARAMCVT), param);
+   stack_push_safe_2(tsc, OPER(MKPARAMCVT), param);
    return s_exec_1(tsc, cvt, ini);
 }
 
@@ -7955,7 +7935,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
       case Guard_Type_Handler:
          guard_push(tsc, tsc->stof_guards, Guard_Type_Repeat);
          if (!continuable)
-            push_oper_1(tsc, OPERID(RERAISE), errobj);
+            stack_push_safe_2(tsc, OPER(RERAISE), errobj);
          return s_exec_1(tsc, handler, errobj);
       case Guard_Type_Root:
          stack_push_safe_2(tsc, handler, errobj);
@@ -8051,9 +8031,9 @@ static eval_status_t proc_is_promise(tr7_engine_t tsc, int nargs)
 
 static eval_status_t do_force(tr7_engine_t tsc, tr7_t promise)
 {
-   operid_t op = promise_is_delay_force(promise)
-                               ? OPERID(FORCE_DELAYED) : OPERID(SAVE_FORCED);
-   push_oper_1(tsc, op, promise);
+   tr7_t op = promise_is_delay_force(promise)
+                               ? OPER(FORCE_DELAYED) : OPER(SAVE_FORCED);
+   stack_push_safe_2(tsc, op, promise);
    tsc->stof_locals = TR7_TO_PROMISE(promise)->stlocs;
    return s_run(tsc, TR7_TO_PROMISE(promise)->code_or_value);
 }
@@ -8090,7 +8070,7 @@ static eval_status_t _oper_force_delayed(tr7_engine_t tsc)
       if (promise_was_forced(x))
          tsc->values[0] = x = tr7_promise_value(x);
       else {
-         push_oper_1(tsc, OPERID(SAVE_FORCED), promise);
+         stack_push_safe_2(tsc, OPER(SAVE_FORCED), promise);
          return do_force(tsc, x);
       }
    }
@@ -9002,7 +8982,7 @@ static int member_test(tr7_engine_t tsc)
    }
    tsc->stack.cur[0] = TR7_FROM_INT(idx);
    tsc->stack.cur[1] = slow;
-   push_oper_0(tsc, OPERID(MEMBER_THEN));
+   stack_push_safe_1(tsc, OPER(MEMBER_THEN));
    return s_exec_2(tsc, cmp, obj, TR7_CAR(list));
 }
 
@@ -9062,7 +9042,7 @@ static int assoc_test(tr7_engine_t tsc)
       if (TR7_IS_PAIR(head)) {
          tsc->stack.cur[0] = TR7_FROM_INT(idx);
          tsc->stack.cur[1] = slow;
-         push_oper_0(tsc, OPERID(ASSOC_THEN));
+         stack_push_safe_1(tsc, OPER(ASSOC_THEN));
          return s_exec_2(tsc, cmp, obj, TR7_CAR(head));
       }
    }
@@ -10447,7 +10427,7 @@ static eval_status_t proc_callvals(tr7_engine_t tsc, int nargs)
    /* TODO counter GC hack */
    POP(tsc, 2);
    save_code_next(tsc);
-   push_oper_1(tsc, OPERID(CALLVALS_THEN), procto);
+   stack_push_safe_2(tsc, OPER(CALLVALS_THEN), procto);
    return s_exec_0(tsc, procfrom);
 }
 
@@ -10753,9 +10733,9 @@ static eval_status_t proc_dynamic_wind(tr7_engine_t tsc, int nargs)
    tsc->values[0] = dwthu; /* TODO counter GC hack */
    POP(tsc, 3);
    save_code_next(tsc);
-   push_oper_1(tsc, OPERID(THUNK), dwaft);
-   push_oper_0(tsc, OPERID(DWPOP));
-   push_oper_1(tsc, OPERID(THUNK), dwthu);
+   stack_push_safe_2(tsc, OPER(THUNK), dwaft);
+   stack_push_safe_1(tsc, OPER(DWPOP));
+   stack_push_safe_2(tsc, OPER(THUNK), dwthu);
    return s_exec_0(tsc, dwbef);
 }
 
@@ -11326,7 +11306,7 @@ static eval_status_t proc_load(tr7_engine_t tsc, int nargs)
    POP(tsc, 2);
    save_code_next(tsc);
    tsc->envir = env;
-   push_oper_0(tsc, OPERID(REPL_READ));
+   stack_push_safe_1(tsc, OPER(REPL_READ));
    return Cycle_Goto;
 }
 #endif
@@ -11814,7 +11794,7 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
 
    /* Set up another iteration of REPL */
    tsc->loadflags &= LOADF_NESTING - 1;
-   push_oper_0(tsc, OPERID(REPL_COMPILE));
+   stack_push_safe_1(tsc, OPER(REPL_COMPILE));
    return read_port(tsc, TR7__PORT__PORT(tsc->loadport));
 }
 
@@ -11832,7 +11812,7 @@ static eval_status_t _oper_repl_compile(tr7_engine_t tsc)
       tr7_write(tsc, x);
       tr7_display_string(tsc, "\n");
    }
-   push_oper_0(tsc, OPERID(REPL_EVAL));
+   stack_push_safe_1(tsc, OPER(REPL_EVAL));
    return do_compile(tsc, x);
 }
 
@@ -11850,11 +11830,11 @@ static eval_status_t _oper_repl_eval(tr7_engine_t tsc)
       tr7_write(tsc, x);
       tr7_display_string(tsc, "\n");
    }
-   push_oper_0(tsc, OPERID(REPL_READ));
+   stack_push_safe_1(tsc, OPER(REPL_READ));
    /* OPERID(REPL_PRINT) is always pushed, because when changing from
       non-interactive to interactive mode, it needs to be
       already on the stack */
-   push_oper_0(tsc, OPERID(REPL_PRINT));
+   stack_push_safe_1(tsc, OPER(REPL_PRINT));
    return s_run(tsc, x);
 }
 
@@ -11903,7 +11883,7 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
    /* TODO TODO TODO TODO */
    /* TODO hum? env? params? Exit? */
    tsc->retcode = -1;
-   push_oper_0(tsc, OPERID(REPL_READ)); /* EXIT? */
+   stack_push_safe_1(tsc, OPER(REPL_READ)); /* EXIT? */
    return Cycle_Goto;
 }
 
@@ -12267,7 +12247,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
          memmove(ncur, tsc->stack.cur, nargs * sizeof(tr7_t));
          memcpy(&ncur[nargs], &cont->stack, szstack * sizeof(tr7_t));
          tsc->stack.cur = ncur;
-         push_oper_2(tsc, OPERID(CONT), oper, TR7_FROM_INT(nargs));
+         stack_push_safe_3(tsc, OPER(CONT), oper, TR7_FROM_INT(nargs));
          dynawind_compute_actions(tsc, tsc->stof_dynawinds, cont->dynawind);
          return s_return(tsc);
          }
@@ -12289,7 +12269,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
             return s_return_single(tsc, x);
          }
          save_code_next(tsc);
-         push_oper_1(tsc, OPERID(PARAMCVT), oper);
+         stack_push_safe_2(tsc, OPER(PARAMCVT), oper);
          return s_exec_1(tsc, zz, x);
 
       /* ELSE */
@@ -16568,7 +16548,7 @@ void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr)
 static int do_load(tr7_engine_t tsc)
 {
    tsc->retcode = 0;
-   push_oper_0(tsc, OPERID(REPL_READ));
+   stack_push_safe_1(tsc, OPER(REPL_READ));
    loop_execute(tsc);
    if (tsc->retcode == 0)
       tsc->retcode = tsc->loadflags >= LOADF_NESTING;
@@ -16683,7 +16663,7 @@ tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args)
    save_from_C_call(tsc);
    tsc->envir = tsc->global_env;
    tsc->retcode = 0;
-   push_oper_0(tsc, OPERID(LEAVE));
+   stack_push_safe_1(tsc, OPER(LEAVE));
    tsc->code = TR7_NIL;
    execute_call(tsc, func, stack_push_list(tsc, args));
    tsc->loadflags = old_loadflags;
