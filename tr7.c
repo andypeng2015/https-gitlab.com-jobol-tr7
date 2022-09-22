@@ -249,6 +249,7 @@
 *  ASSUME_TAIL_CALL_OPT       : 1 : Allows naming ASCII control codes
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
 *  STACKED_GC                 : 1 : GC use the program stack to mark recursively
+*  INSTR_SWITCH_CASE          : 0 : Use switch case for decoding instructions
 *
 * ASSUME_TAIL_CALL_OPT avoids returning to the main loop
 * of evaluation cycle if possible.
@@ -271,6 +272,11 @@
 */
 #ifndef STACKED_GC
 # define STACKED_GC 1
+#endif
+/*
+*/
+#ifndef INSTR_SWITCH_CASE
+# define INSTR_SWITCH_CASE 0
 #endif
 /*************************************************************************
 * SECTION INCLUDING
@@ -12353,7 +12359,19 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       }
 #endif
 
-      if (TR7EQ(item, INSTR(GETLA))) {
+#if INSTR_SWITCH_CASE
+#define SWITCH(var)    switch(var){default:
+#define CASE(var,cte)  break;case cte:
+#define ENDSWITCH      }
+#else
+#define SWITCH(var)    if(0){
+#define CASE(var,cte)  }else if(TR7EQ((var), (cte))){
+#define ENDSWITCH      }
+#endif
+
+      SWITCH(item)
+      CASE(item, INSTR(GETLA))
+
          locals = tsc->stof_locals;
          inest = TR7_TO_INT(TR7_CAR(code));
          while(inest > 0) {
@@ -12365,8 +12383,9 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          var1 = TR7_ITEM_VECTOR(locals, iloc + 1);
          PUSH(tsc, var1);
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(PROC))) {
+
+      CASE(item, INSTR(PROC))
+
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
          proc = TR7_CAR(code);
@@ -12375,19 +12394,22 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          sts = execute_proc(tsc, proc, nargs);
          if (sts != Cycle_Continue)
             return sts;
-      }
-      else if (TR7EQ(item, INSTR(CALL))) {
+
+      CASE(item, INSTR(CALL))
+
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
          tsc->code = code;
          sts = execute_call(tsc, tsc->values[0], nargs);
          if (sts != Cycle_Continue)
             return sts;
-      }
-      else if (TR7EQ(item, INSTR(ARG))) {
+
+      CASE(item, INSTR(ARG))
+
          PUSH(tsc, tsc->values[0]);
-      }
-      else if (TR7EQ(item, INSTR(GETG))) {
+
+      CASE(item, INSTR(GETG))
+
          val = TR7_CAR(code);
          loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
          if (TR7_IS_VOID(loc->cdr))
@@ -12395,12 +12417,14 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          tsc->values[0] = loc->cdr;
          tsc->nvalues = 1;
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(QUOTA))) {
+
+      CASE(item, INSTR(QUOTA))
+
          PUSH(tsc, TR7_CAR(code));
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(SETL))) {
+
+      CASE(item, INSTR(SETL))
+
          val = tsc->values[0];
          locals = tsc->stof_locals;
          inest = TR7_TO_INT(TR7_CAR(code));
@@ -12412,16 +12436,19 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          iloc = TR7_TO_INT(TR7_CAR(code));
          TR7_ITEM_VECTOR(locals, iloc + 1) = val;
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(IF))) {
+
+      CASE(item, INSTR(IF))
+
          code = TR7_IS_FALSE(tsc->values[0]) ? TR7_CDR(code) : TR7_CAR(code);
-      }
-      else if (TR7EQ(item, INSTR(LAMBDA))) {
+
+      CASE(item, INSTR(LAMBDA))
+
          tsc->nvalues = 1;
          tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, TR7_HEAD_KIND_LAMBDA);
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(GETL))) {
+
+      CASE(item, INSTR(GETL))
+
          locals = tsc->stof_locals;
          inest = TR7_TO_INT(TR7_CAR(code));
          while(inest > 0) {
@@ -12433,8 +12460,9 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          tsc->values[0] = TR7_ITEM_VECTOR(locals, iloc + 1);
          tsc->nvalues = 1;
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(SETG))) {
+
+      CASE(item, INSTR(SETG))
+
          val = TR7_CAR(code);
          loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
          val = tsc->values[0];
@@ -12442,91 +12470,102 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          code = TR7_CDR(code);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
-      }
-      else if (TR7EQ(item, INSTR(GETGA))) {
+
+      CASE(item, INSTR(GETGA))
+
          val = TR7_CAR(code);
          loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
          if (TR7_IS_VOID(loc->cdr))
             return Error_1(tsc, "unbound variable", loc->car);
          PUSH(tsc, loc->cdr);
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(QUOTE))) {
+
+      CASE(item, INSTR(QUOTE))
+
          tsc->nvalues = 1;
          tsc->values[0] = TR7_CAR(code);
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(CASE))) {
+
+      CASE(item, INSTR(CASE))
+
          if (tr7_memv_pair(tsc->values[0], TR7_CAR(code)) != NULL)
             code = TR7_CADR(code);
          else
             code = TR7_CDDR(code);
-      }
-      else if (TR7EQ(item, INSTR(MSET))) {
+
+      CASE(item, INSTR(MSET))
+
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = exec_multistore_values(tsc, code, &tsc->stack.cur[0], (unsigned)nargs);
          POP(tsc, nargs);
-      }
-      else if (TR7EQ(item, INSTR(LET))) {
+
+      CASE(item, INSTR(LET))
+
          cnt = TR7_TO_INT(TR7_CAR(code));
          locals = tr7_make_vector_fill(tsc, TR7_VOID, cnt + 1);
          TR7_ITEM_VECTOR(locals, 0) = tsc->stof_locals;
          tsc->stof_locals = locals;
          code = TR7_CDR(code);
-      }
-
-
-
 
 #if USE_SCHEME_CASE_LAMBDA
-      else if (TR7EQ(item, INSTR(CASE_LAMBDA))) {
+      CASE(item, INSTR(CASE_LAMBDA))
+
          tsc->nvalues = 1;
          tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, TR7_HEAD_KIND_CASE_LAMBDA);
          code = TR7_CDR(code);
-      }
 #endif
-      else if (TR7EQ(item, INSTR(MVAL))) {
+
+      CASE(item, INSTR(MVAL))
+
          code = exec_multistore_values(tsc, code, tsc->values, tsc->nvalues);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
-      }
-      else if (TR7EQ(item, INSTR(DELAY))) {
+
+      CASE(item, INSTR(DELAY))
+
          tsc->nvalues = 1;
          tsc->values[0] = mk_promise(tsc, 0, TR7_CAR(code), tsc->stof_locals);
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(DELAYFORCE))) {
+
+      CASE(item, INSTR(DELAYFORCE))
+
          tsc->nvalues = 1;
          tsc->values[0] = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, TR7_CAR(code), tsc->stof_locals);
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(GUARD))) {
+
+      CASE(item, INSTR(GUARD))
+
          guard_push_guard(tsc, TR7_CAR(code));
          code = TR7_CDR(code);
-      }
-      else if (TR7EQ(item, INSTR(UNGUARD))) {
+
+      CASE(item, INSTR(UNGUARD))
+
          guard_pop(tsc);
-      }
-      else if (TR7EQ(item, INSTR(ENDPARAMETERIZE))) {
+
+      CASE(item, INSTR(ENDPARAMETERIZE))
+
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
          parameter_pop(tsc, nargs);
-      }
-      else if (TR7EQ(item, INSTR(PARAMETER))) {
+
+      CASE(item, INSTR(PARAMETER))
+
          if (!TR7_IS_PARAMETER(tsc->values[0]))
             return Error_1(tsc, "not a parameter", tsc->values[0]);
          parameter_push(tsc, tsc->values[0], TR7_TO_PARAMETER(tsc->values[0])->value);
          tsc->code = code;
          return execute_call(tsc, tsc->values[0], 1);
-      }
-      else if (TR7EQ(item, INSTR(DEFRECORD))) {
+
+      CASE(item, INSTR(DEFRECORD))
+
          item = TR7_CAR(code);
          code = TR7_CDR(code);
          code = exec_multistore_list(tsc, code, make_record_type_compiled(tsc, item, tsc->values[0]));
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
-      }
-      else if (TR7EQ(item, INSTR(MKRECORD))) {
+
+      CASE(item, INSTR(MKRECORD))
+
          recdsc = TR7_CAR(code);
          code = TR7_CDR(code);
          locals = tsc->stof_locals;
@@ -12535,16 +12574,18 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          if (TR7_IS_NIL(var2))
             return Error_1(tsc, "error type constructor", recdsc);
          return s_return_single(tsc, var2);
-      }
-      else if (TR7EQ(item, INSTR(TSTRECORD))) {
+
+      CASE(item, INSTR(TSTRECORD))
+
          recdsc = TR7_CAR(code);
          code = TR7_CDR(code);
          locals = tsc->stof_locals;
          var1 = TR7_ITEM_VECTOR(locals, 1);
          var2 = tr7_is_record_type(var1, recdsc) ? TR7_TRUE : TR7_FALSE;
          return s_return_single(tsc, var2);
-      }
-      else if (TR7EQ(item, INSTR(GETRECORD))) {
+
+      CASE(item, INSTR(GETRECORD))
+
          recdsc = TR7_CAR(code);
          code = TR7_CDR(code);
          recidx = TR7_CAR(code);
@@ -12555,8 +12596,9 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
             return Error_1(tsc, "bad type", var1);
          var2 = rec->items[TR7_TO_INT(recidx)];
          return s_return_single(tsc, var2);
-      }
-      else if (TR7EQ(item, INSTR(SETRECORD))) {
+
+      CASE(item, INSTR(SETRECORD))
+
          recdsc = TR7_CAR(code);
          code = TR7_CDR(code);
          recidx = TR7_CAR(code);
@@ -12568,7 +12610,8 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          var2 = TR7_ITEM_VECTOR(locals, 2);
          rec->items[TR7_TO_INT(recidx)] = var2;
          return s_return_single(tsc, var2);
-      }
+
+      ENDSWITCH
       ok_to_freely_gc(tsc);
    }
    if (TR7_IS_VECTOR(tsc->stof_locals))
