@@ -5989,7 +5989,6 @@ static int format_int(tr7_engine_t tsc, char *buffer, int length, int fbase, tr7
       sig = 0;
       val = (tr7_uint_t)num;
    }
-   lenstr = 0;
    str = &buf[sizeof buf];
    *--str = 0;
    switch(base) {
@@ -9419,7 +9418,7 @@ static eval_status_t proc_string_append(tr7_engine_t tsc, int nargs)
    r = tr7_make_string(tsc, len);
    if (TR7_IS_STRING(r)) {
       str = TR7_CONTENT_STRING(r);
-      for (len = 0, iarg = 0 ; iarg < nargs ; iarg++) {
+      for (iarg = 0 ; iarg < nargs ; iarg++) {
          x = tsc->stack.cur[iarg];
          len = TR7_LENGTH_STRING(x);
          memcpy(str, TR7_CONTENT_STRING(x), len);
@@ -11228,12 +11227,12 @@ static eval_status_t proc_get_env_vars(tr7_engine_t tsc, int nargs)
    tr7_t tn, tv, res = TR7_NIL;
    char **it, *name, *val;
    for (it = environ; it && (name = *it) ; it++) {
-      val = strchr(*it, '=');
+      val = strchr(name, '=');
       if (val == NULL) {
-         tn = tr7_make_string_copy(tsc, *it);
+         tn = tr7_make_string_copy(tsc, name);
          tv = tr7_make_string_copy(tsc, "");
       } else {
-         tn = tr7_make_string_copy_length(tsc, *it, (unsigned)(val - *it));
+         tn = tr7_make_string_copy_length(tsc, name, (unsigned)(val - name));
          tv = tr7_make_string_copy(tsc, &val[1]);
       }
       res = tr7_cons(tsc, tr7_cons(tsc, tn, tv), res);
@@ -12567,7 +12566,6 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(MKRECORD))
 
          recdsc = TR7_CAR(code);
-         code = TR7_CDR(code);
          locals = tsc->stof_locals;
          var1 = TR7_ITEM_VECTOR(locals, 1); /* the list of parameters */
          var2 = mk_record_instance(tsc, recdsc, var1);
@@ -12578,7 +12576,6 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(TSTRECORD))
 
          recdsc = TR7_CAR(code);
-         code = TR7_CDR(code);
          locals = tsc->stof_locals;
          var1 = TR7_ITEM_VECTOR(locals, 1);
          var2 = tr7_is_record_type(var1, recdsc) ? TR7_TRUE : TR7_FALSE;
@@ -13705,7 +13702,6 @@ static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
       epart = TR7_CDR(bind);
       if (!TR7_IS_PAIR(epart))
          return -1;
-      epart = TR7_CAR(epart);
       /* initiate the loop */
       if (forval) {
          if (!TR7_IS_PAIR(vpart))
@@ -13952,7 +13948,6 @@ static int declare_define_values(cpl_t cpl, tr7_t args)
    expr = TR7_CDR(args);
    if (!TR7_IS_PAIR(expr) || !TR7_IS_PAIR(vars))
       return -1;
-   expr = TR7_CAR(expr);
 
    /* declare variables */
    for (it = vars ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
@@ -14112,7 +14107,6 @@ static int syn_do(cpl_t upper, tr7_t args)
       /* steps compute */
       for (it = itspecs ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
          def = TR7_CAR(it);
-         name = TR7_CAR(def);
          def = TR7_CDDR(def);
          if (!TR7_IS_NIL(def)) {
             step = TR7_CAR(def);
