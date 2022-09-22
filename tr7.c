@@ -12296,12 +12296,12 @@ static tr7_t exec_store(tr7_engine_t tsc, tr7_t code, tr7_t val)
       inest = (int)TR7_TO_INT(TR7_CAR(code));
       locals = TR7_TO_VECTOR(tsc->stof_locals);
       while(inest > 0) {
-         locals =  TR7_TO_VECTOR(TR7_VECTOR_ITEM(locals, 0));
+         locals = TR7_TO_VECTOR(TR7_VECTOR_ITEM(locals, 0));
          inest--;
       }
       code = TR7_CDR(code);
       iloc = (int)TR7_TO_INT(TR7_CAR(code));
-      TR7_VECTOR_ITEM(locals, iloc + 1) = val;
+      TR7_VECTOR_ITEM(locals, iloc) = val;
    }
    return TR7_CDR(code);
 }
@@ -12393,7 +12393,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          }
          code = TR7_CDR(code);
          iloc = TR7_TO_INT(TR7_CAR(code));
-         var1 = TR7_VECTOR_ITEM(sublocs, iloc + 1);
+         var1 = TR7_VECTOR_ITEM(sublocs, iloc);
          PUSH(tsc, var1);
          code = TR7_CDR(code);
 
@@ -12447,7 +12447,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          code = TR7_CDR(code);
          iloc = TR7_TO_INT(TR7_CAR(code));
          val = tsc->values[0];
-         TR7_VECTOR_ITEM(sublocs, iloc + 1) = val;
+         TR7_VECTOR_ITEM(sublocs, iloc) = val;
          code = TR7_CDR(code);
 
       CASE(item, INSTR(IF))
@@ -12470,7 +12470,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          }
          code = TR7_CDR(code);
          iloc = TR7_TO_INT(TR7_CAR(code));
-         tsc->values[0] =TR7_VECTOR_ITEM(sublocs, iloc + 1);
+         tsc->values[0] = TR7_VECTOR_ITEM(sublocs, iloc);
          tsc->nvalues = 1;
          code = TR7_CDR(code);
 
@@ -13010,7 +13010,7 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
    else {
       rc = compile_search_pseudoloc(cpl, name, &loc);
       if (rc > 0)
-         rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc - 1), loc->cdr);
+         rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc - 1), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
       else
          rc = cpl_emit2(cpl, INSTR(SETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
    }
@@ -13028,7 +13028,7 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
       if (TR7_IS_SYNTAX(loc->cdr) || TR7_IS_TRANSFORM(loc->cdr))
          rc = cpl_error_validity(cpl, "symbol is a syntax", name);
       else if (rc > 0)
-         rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc - 1), loc->cdr);
+         rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc - 1), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
       else
          rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
    }
@@ -13744,7 +13744,7 @@ static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
 
 static int cpl_bind_var(cpl_t cpl, int index)
 {
-   return cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(0), TR7_FROM_INT(index));
+   return cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(0), TR7_FROM_INT(index + 1));
 }
 
 static int cpl_bind_values(cpl_t cpl, int base, int count)
