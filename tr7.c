@@ -5522,7 +5522,7 @@ static tr7_t mk_sharp_const(tr7_engine_t tsc, const char *name, size_t length)
       c = decode_character(name + 1, length - 1);
       if (c != WEOF)
          return TR7_FROM_CHAR(c);
-      /*@breakthrough@*/
+      /*@fallthrough@*/
    default:
 bad:  return TR7_NIL;
    }
