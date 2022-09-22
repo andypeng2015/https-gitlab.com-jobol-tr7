@@ -7427,22 +7427,20 @@ static eval_status_t s_exec_args(tr7_engine_t tsc, tr7_t proc, tr7_t args)
 
 static eval_status_t s_exec_0(tr7_engine_t tsc, tr7_t oper)
 {
-   return s_exec_args(tsc, oper, TR7_NIL);
+   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), oper);
+   return Cycle_Goto;
 }
 
 static eval_status_t s_exec_1(tr7_engine_t tsc, tr7_t oper, tr7_t arg1)
 {
-   return s_exec_args(tsc, oper, TR7_LIST1(tsc, arg1));
+   stack_push_safe_4(tsc, OPER(CALL), TR7_FROM_INT(1), oper, arg1);
+   return Cycle_Goto;
 }
 
 static eval_status_t s_exec_2(tr7_engine_t tsc, tr7_t oper, tr7_t arg1, tr7_t arg2)
 {
-   return s_exec_args(tsc, oper, TR7_LIST2(tsc, arg1, arg2));
-}
-
-static void push_proc_1(tr7_engine_t tsc, operid_t op, tr7_t arg1)
-{
-   s_exec_1(tsc, TR7_FROM_OPER(op), arg1);
+   stack_push_safe_5(tsc, OPER(CALL), TR7_FROM_INT(2), oper, arg1, arg2);
+   return Cycle_Goto;
 }
 
 static eval_status_t save_and_call_proc(tr7_engine_t tsc, int nargs)
@@ -10779,7 +10777,7 @@ static eval_status_t do_with_file(tr7_engine_t tsc, int prop, int idx)
    POP(tsc, 2);/* TODO GC */
    save_code_next(tsc);
    push_stdport(tsc, port, idx);
-   push_proc_1(tsc, PROCID(CLOSE_PORT), port);
+   s_exec_1(tsc, PROC(CLOSE_PORT), port);
    return s_exec_0(tsc, thunk);
 }
 
