@@ -7419,12 +7419,6 @@ static eval_status_t s_run(tr7_engine_t tsc, tr7_t code)
 * execute a procedure
 */
 
-static eval_status_t s_exec_args(tr7_engine_t tsc, tr7_t proc, tr7_t args)
-{
-   stack_push_safe_3(tsc, OPER(EXEC), proc, args);
-   return Cycle_Goto;
-}
-
 static eval_status_t s_exec_0(tr7_engine_t tsc, tr7_t oper)
 {
    stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), oper);
@@ -7733,15 +7727,6 @@ static eval_status_t _oper_senv(tr7_engine_t tsc)
    tsc->envir = tsc->stack.cur[0];
    POP(tsc, 1);
    return Cycle_Goto;
-}
-/* implement OPERID(EXEC) PROC (ARGS...) */
-static eval_status_t _oper_exec(tr7_engine_t tsc)
-{
-   tr7_t proc = tsc->stack.cur[0];
-   tr7_t args = tsc->stack.cur[1];
-   POP(tsc, 2);
-   tsc->code = TR7_NIL; /*!!!!!*/
-   return execute_call(tsc, proc, stack_push_list(tsc, args));
 }
 /* implement OPERID(CALL) NARGS PROC ARGS... */
 static eval_status_t _oper_call(tr7_engine_t tsc)
@@ -10382,23 +10367,34 @@ static eval_status_t proc_procedure(tr7_engine_t tsc, int nargs)
 /* implement 'apply' */
 static eval_status_t proc_apply(tr7_engine_t tsc, int nargs)
 {
-   tr7_t list;
-   tr7_t proc = tsc->stack.cur[0];
-   tsc->values[0] = proc; /* TODO counter GC hack */
-   switch (nargs) {
-   case 1:
-      list = TR7_NIL;
-      break;
-   case 2:
-      list = tsc->stack.cur[1];
-      break;
-   default:
-      list = tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[1], tsc->stack.cur[nargs - 1]);
-      break;
+   int llen, idx;
+   tr7_t list, *s;
+
+   save_code_next_after_args(tsc, nargs);
+   if (nargs == 1)
+      stack_push_safe_2(tsc, OPER(CALL), TR7_FROM_INT(0));
+   else {
+      list = tsc->stack.cur[nargs - 1];
+      llen = tr7_list_length(list);
+      if (llen < 0)
+         return Error_1(tsc, "improper list", list);
+
+      s = stack_enter_safe(tsc, llen + 1); /* TODO check */
+      *s++ = OPER(CALL);
+      if (llen == 0) {
+         for (idx = nargs - 1 ; idx ; idx--)
+            s[idx] = s[idx - 1];
+         *s = TR7_FROM_INT(nargs - 2);
+      }
+      else {
+         *s++ = TR7_FROM_INT(llen + nargs - 2);
+         for (; --nargs ; s++)
+            *s = s[llen - 1];
+         for (; TR7_IS_PAIR(list) ; list = TR7_CDR(list))
+            *s++ = TR7_CAR(list);
+      }
    }
-   POP(tsc, nargs);
-   save_code_next(tsc);
-   return s_exec_args(tsc, proc, list);
+   return Cycle_Goto;
 }
 
 /* implement 'call-with-current-continuation' */
@@ -10432,10 +10428,13 @@ static eval_status_t proc_callvals(tr7_engine_t tsc, int nargs)
 /* implement 'call-with-values' (then) */
 static eval_status_t _oper_callvals_then(tr7_engine_t tsc)
 {
-   tr7_t args = tr7_cons_n(tsc, tsc->nvalues, tsc->values, TR7_NIL);
    tr7_t proc = tsc->stack.cur[0];
-   POP(tsc, 1);
-   return s_exec_args(tsc, proc, args);
+   tr7_t *s = stack_enter_safe(tsc, tsc->nvalues + 2);
+   *s++ = OPER(CALL);
+   *s++ = TR7_FROM_INT(tsc->nvalues);
+   *s++ = proc;
+   memcpy(s, tsc->values, tsc->nvalues * sizeof *s);
+   return Cycle_Goto;
 }
 
 /* implementation of 'map' */
@@ -16823,7 +16822,6 @@ _BEGIN_LIBRARY_(base, "scheme/base")
 
    ___OPER_(_oper_ieval, IEVAL)
    ___OPER_(_oper_senv, SENV)
-   ___OPER_(_oper_exec, EXEC)
    ___OPER_(_oper_thunk, THUNK)
    ___OPER_(_oper_call, CALL)
    ___OPER_(_oper_leave, LEAVE)
@@ -17069,7 +17067,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
 
    /*------- control ----------*/
    _PROC___(proc_procedure, "procedure?", 1, 1, TR7ARG_ANY, PROCP)
-   _PROC___(proc_apply, "apply", 1, INF_ARG, NULL, APPLY)
+   _PROC___(proc_apply, "apply", 1, INF_ARG, TR7ARG_PROC TR7ARG_ANY, APPLY)
    _PROC___(proc_map, "map", 2, INF_ARG, TR7ARG_PROC TR7ARG_ANY_LIST, MAP)
    ___OPER_(_oper_map_then, MAP_THEN)
    _PROC___(proc_strmap, "string-map", 2, INF_ARG, TR7ARG_PROC TR7ARG_STRING, STRMAP)
@@ -17082,7 +17080,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    ___OPER_(_oper_strforeach_then, STRFOREACH_THEN)
    _PROC___(proc_vecforeach, "vector-for-each", 2, INF_ARG, TR7ARG_PROC TR7ARG_VECTOR, VECFOREACH)
    ___OPER_(_oper_vecforeach_then, VECFOREACH_THEN)
-   _PROC___(proc_callcc, "call-with-current-continuation", 1, 1, NULL, CALLCC)
+   _PROC___(proc_callcc, "call-with-current-continuation", 1, 1, TR7ARG_PROC, CALLCC)
    _PROC___(proc_values, "values", 0, INF_ARG, TR7ARG_ANY, VALUES)
    _PROC___(proc_callvals, "call-with-values", 2, 2, TR7ARG_ANY, CALLVALS)
    ___OPER_(_oper_callvals_then, CALLVALS_THEN)
