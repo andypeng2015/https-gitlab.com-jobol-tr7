@@ -16737,35 +16737,6 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _SYMBOL_("<synvar>", SYNVAR)
    _SYMBOL_("syntax-rules", SYNRULES)
 
-#if 0
-   _SYMBOL_("__IF__", BOP_IF)
-   _SYMBOL_("__ARG__", BOP_ARG)
-   _SYMBOL_("__CALL__", BOP_CALL)
-   _SYMBOL_("__PROC__", BOP_PROC)
-   _SYMBOL_("__GETG__", BOP_GETG)
-   _SYMBOL_("__SETG__", BOP_SETG)
-   _SYMBOL_("__GETL__", BOP_GETL)
-   _SYMBOL_("__SETL__", BOP_SETL)
-   _SYMBOL_("__LET__", BOP_LET)
-   _SYMBOL_("__MVAL__", BOP_MVAL)
-   _SYMBOL_("__MSET__", BOP_MSET)
-   _SYMBOL_("__DELAY__", BOP_DELAY)
-   _SYMBOL_("__DELAYFORCE__", BOP_DELAYFORCE)
-   _SYMBOL_("__LAMBDA__", BOP_LAMBDA)
-#if USE_SCHEME_CASE_LAMBDA
-   _SYMBOL_("__CASE_LAMBDA__", BOP_CASE_LAMBDA)
-#endif
-   _SYMBOL_("__CASE__", BOP_CASE)
-   _SYMBOL_("__GUARD__", BOP_GUARD)
-   _SYMBOL_("__UNGUARD__", BOP_UNGUARD)
-   _SYMBOL_("__PARAMETER__", BOP_PARAMETER)
-   _SYMBOL_("__ENDPARAMETERIZE__", BOP_ENDPARAMETERIZE)
-   _SYMBOL_("__DEFRECORD__", BOP_DEFRECORD)
-   _SYMBOL_("__MKRECORD__", BOP_MKRECORD)
-   _SYMBOL_("__TSTRECORD__", BOP_TSTRECORD)
-   _SYMBOL_("__GETRECORD__", BOP_GETRECORD)
-   _SYMBOL_("__SETRECORD__", BOP_SETRECORD)
-#endif
 /*
 **************************************************************************
 */
