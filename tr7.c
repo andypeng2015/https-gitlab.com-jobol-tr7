@@ -3991,11 +3991,6 @@ tr7_t mk_environment(tr7_engine_t tsc, tr7_t lower, int len)
    return push_recent_cell(tsc, env);
 }
 
-static void new_environment(tr7_engine_t tsc, tr7_t lower)
-{
-   tsc->envir = mk_environment(tsc, lower, 1);
-}
-
 #define hashptr(p)  ((int)((((uintptr_t)(p))>>4) & 0x7ffffff))
 
 static tr7_pair_t environment_location(tr7_engine_t tsc, tr7_t env, tr7_t symbol)
@@ -7270,11 +7265,6 @@ static eval_status_t do_pop_continue_void(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, nargs, TR7_VOID);
 }
 
-static eval_status_t do_pop_continue_nil(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_continue_single(tsc, nargs, TR7_NIL);
-}
-
 static eval_status_t do_pop_continue_false(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_single(tsc, nargs, TR7_FALSE);
@@ -7307,59 +7297,9 @@ static eval_status_t do_pop_continue_u8_or_EOF(tr7_engine_t tsc, int nargs, int 
 
 /***********************************************************/
 
-static eval_status_t do_pop_return(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_status(tsc, nargs, Cycle_Return);
-}
-
-static eval_status_t do_pop_return_single(tr7_engine_t tsc, int nargs, tr7_t a)
-{
-   return do_pop_status_single(tsc, nargs, a, Cycle_Return);
-}
-
 static eval_status_t do_pop_return_values(tr7_engine_t tsc, int nargs, unsigned nvalues, tr7_t values[])
 {
    return do_pop_status_values(tsc, nargs, nvalues, values, Cycle_Return);
-}
-
-static eval_status_t do_pop_return_integer(tr7_engine_t tsc, int nargs, tr7_int_t i)
-{
-   return do_pop_return_single(tsc, nargs, tr7_from_int(tsc, i));
-}
-
-static eval_status_t do_pop_return_double(tr7_engine_t tsc, int nargs, double d)
-{
-   return do_pop_return_single(tsc, nargs, tr7_from_double(tsc, d));
-}
-
-static eval_status_t do_pop_return_void(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_return_single(tsc, nargs, TR7_VOID);
-}
-
-static eval_status_t do_pop_return_nil(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_return_single(tsc, nargs, TR7_NIL);
-}
-
-static eval_status_t do_pop_return_false(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_return_single(tsc, nargs, TR7_FALSE);
-}
-
-static eval_status_t do_pop_return_true(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_return_single(tsc, nargs, TR7_TRUE);
-}
-
-static eval_status_t do_pop_return_EOF(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_return_single(tsc, nargs, TR7_EOF);
-}
-
-static eval_status_t do_pop_return_boolean(tr7_engine_t tsc, int nargs, int value)
-{
-   return do_pop_return_single(tsc, nargs, value ? TR7_TRUE : TR7_FALSE);
 }
 
 /***********************************************************/
@@ -7436,13 +7376,6 @@ static eval_status_t s_exec_2(tr7_engine_t tsc, tr7_t oper, tr7_t arg1, tr7_t ar
    stack_push_safe_5(tsc, OPER(CALL), TR7_FROM_INT(2), oper, arg1, arg2);
    return Cycle_Goto;
 }
-
-static eval_status_t save_and_call_proc(tr7_engine_t tsc, int nargs)
-{
-   save_code_next(tsc);
-   stack_push_safe_2(tsc, OPER(CALL), TR7_FROM_INT(nargs));
-   return Cycle_Goto;
-} 
 
 /* ========== Evaluation Cycle: handling dynamic wind ========== */
 
@@ -7678,11 +7611,6 @@ static eval_status_t error_immutable(tr7_engine_t tsc)
 static eval_status_t error_division_by_zero(tr7_engine_t tsc)
 {
    return Error_0(tsc, "division by zero");
-}
-
-static eval_status_t s_return_single_alloc(tr7_engine_t tsc, tr7_t value)
-{
-   return TR7_IS_NIL(value) ? error_out_of_memory(tsc) : s_return_single(tsc, value);
 }
 
 #define Error_unavailable_feature(tsc, feat) Error_0(tsc, "unavailable feature (" feat "=0)")
@@ -12859,20 +12787,6 @@ static int cpl_emit2(cpl_t cpl, tr7_t v1, tr7_t v2)
 static int cpl_emit3(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3)
 {
    return cpl_emit(cpl, TR7_CONS4(cpl->tsc, v1, v2, v3, cpl->cont));
-}
-/*
-* prepend v1, v2, v3, v4 in front of current CONT
-*/
-static int cpl_emit4(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3, tr7_t v4)
-{
-   return cpl_emit(cpl, TR7_CONS5(cpl->tsc, v1, v2, v3, v4, cpl->cont));
-}
-/*
-* prepend v1, v2, v3, v4, v5 in front of current CONT
-*/
-static int cpl_emit5(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3, tr7_t v4, tr7_t v5)
-{
-   return cpl_emit(cpl, TR7_CONS6(cpl->tsc, v1, v2, v3, v4, v5, cpl->cont));
 }
 /*
 * utility for swapping CONT, set it to 'cont' and returns prevous value
