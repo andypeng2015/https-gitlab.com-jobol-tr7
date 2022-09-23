@@ -7666,14 +7666,6 @@ static eval_status_t _oper_call(tr7_engine_t tsc)
    return execute_call(tsc, proc, nargs);
 }
 
-/* implement OPERID(THUNK) */
-static eval_status_t _oper_thunk(tr7_engine_t tsc)
-{
-   tr7_t proc = tsc->stack.cur[0];
-   POP(tsc, 1);
-   tsc->code = TR7_NIL; /*!!!!!*/
-   return execute_call(tsc, proc, 0);
-}
 /* implement OPERID(LEAVE) */
 static eval_status_t _oper_leave(tr7_engine_t tsc)
 {
@@ -10658,9 +10650,9 @@ static eval_status_t proc_dynamic_wind(tr7_engine_t tsc, int nargs)
    tsc->values[0] = dwthu; /* TODO counter GC hack */
    POP(tsc, 3);
    save_code_next(tsc);
-   stack_push_safe_2(tsc, OPER(THUNK), dwaft);
+   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), dwaft);
    stack_push_safe_1(tsc, OPER(DWPOP));
-   stack_push_safe_2(tsc, OPER(THUNK), dwthu);
+   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), dwthu);
    return s_exec_0(tsc, dwbef);
 }
 
@@ -16736,7 +16728,6 @@ _BEGIN_LIBRARY_(base, "scheme/base")
 
    ___OPER_(_oper_ieval, IEVAL)
    ___OPER_(_oper_senv, SENV)
-   ___OPER_(_oper_thunk, THUNK)
    ___OPER_(_oper_call, CALL)
    ___OPER_(_oper_leave, LEAVE)
 
