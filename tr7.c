@@ -818,7 +818,6 @@ static tr7_t get_stdport(tr7_engine_t tsc, int num);
 static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
 static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable);
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok);
-static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr);
 static int do_load(tr7_engine_t tsc);
 static int compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
@@ -4186,39 +4185,6 @@ tr7_t tr7_make_C_func(tr7_engine_t tsc, int min_args, int max_args, const char *
    return push_recent_cell(tsc, ff);
 }
 
-
-static eval_status_t exec_ff(tr7_engine_t tsc, tr7_ff_t ff, int nargs)
-{
-   tr7_t r, argv[TR7_FF_NARGS_MAXIMUM];
-   int min_args, max_args;
-
-   min_args = TR7_FF_NARGS_MIN(ff);
-   max_args = TR7_FF_NARGS_MAX(ff);
-   if (!check_args(tsc, nargs, min_args, max_args, ff->typargs))
-      return do_raise(tsc, tsc->values[0], 0);
-   /* copy for stability if GC */
-   if (nargs) {
-#if 0
-      memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
-#else
-      if (max_args > 0)
-         memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
-      else if (max_args < 0) {
-         int i = -1 - max_args;
-         if (nargs < i)
-            memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
-         else {
-            memcpy(argv, tsc->stack.cur, i * sizeof(tr7_t));
-            argv[i] = tr7_list_n(tsc, nargs - i, &tsc->stack.cur[i]);
-            nargs = i + 1;
-         }
-      }
-#endif
-   }
-   r = ff->func(tsc, nargs, argv, ff->closure);
-   POP(tsc, nargs);
-   return s_return_single(tsc, r);
-}
 
 /*
 **************************************************************************
@@ -12094,6 +12060,40 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
 }
 /*
 */
+static eval_status_t execute_ff(tr7_engine_t tsc, tr7_ff_t ff, int nargs)
+{
+   tr7_t r, argv[TR7_FF_NARGS_MAXIMUM];
+   int min_args, max_args;
+
+   min_args = TR7_FF_NARGS_MIN(ff);
+   max_args = TR7_FF_NARGS_MAX(ff);
+   if (!check_args(tsc, nargs, min_args, max_args, ff->typargs))
+      return do_raise(tsc, tsc->values[0], 0);
+   /* copy for stability if GC */
+   if (nargs) {
+#if 0
+      memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
+#else
+      if (max_args > 0)
+         memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
+      else if (max_args < 0) {
+         int i = -1 - max_args;
+         if (nargs < i)
+            memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
+         else {
+            memcpy(argv, tsc->stack.cur, i * sizeof(tr7_t));
+            argv[i] = tr7_list_n(tsc, nargs - i, &tsc->stack.cur[i]);
+            nargs = i + 1;
+         }
+      }
+#endif
+   }
+   r = ff->func(tsc, nargs, argv, ff->closure);
+   return do_pop_continue_single(tsc, nargs, r);
+}
+
+/*
+*/
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 {
    int idx;
@@ -12151,7 +12151,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
       /* FOREIGN FUNCTION */
       case TR7_HEAD_KIND_FOREIGN:
-         return exec_ff(tsc, TR7_TO_FF(oper), nargs);
+         return execute_ff(tsc, TR7_TO_FF(oper), nargs);
 
       /* CONTINUATION */
       case TR7_HEAD_KIND_CONTINUATION:
