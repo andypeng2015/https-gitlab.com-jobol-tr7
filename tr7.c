@@ -840,8 +840,6 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code);
 #define POP(tsc,n) \
             ((tsc)->stack.cur += (n))
 
-#define SITEM(tsc,n) \
-            ((tsc)->stack.cur[n])
 /*
 **************************************************************************
 * SECTION MEMORY
@@ -12562,9 +12560,9 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
 {
    eval_status_t es;
    while(tsc->stack.cur != tsc->stack.tail) {
-      tr7_t oper = SITEM(tsc, 0);
+      tr7_t oper = tsc->stack.cur[0];
+      POP(tsc, 1);
       if (TR7_IS_OPER(oper)) {
-         POP(tsc, 1);
 #if EXTRA_TRACING && USE_TRACING
          if (tsc->tracing) {
             log_str(tsc, "\nloop exec ");
@@ -12576,7 +12574,6 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          es = operations[TR7_TO_OPER(oper)].oper(tsc);
       }
       else {
-         POP(tsc, 1);
 #if EXTRA_TRACING && USE_TRACING
          if (tsc->tracing) {
             log_str(tsc, "\nLOOP EXEC ");
