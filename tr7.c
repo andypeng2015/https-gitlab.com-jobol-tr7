@@ -7071,6 +7071,14 @@ static int stack_push_list(tr7_engine_t tsc, tr7_t list)
    return r;
 }
 
+static int stack_safe(tr7_engine_t tsc, unsigned count)
+{
+   while (tsc->stack.head + count > tsc->stack.cur)
+      if (stack_grow(tsc) < 0)
+         return -1;
+   return 0;
+}
+
 static tr7_t *stack_enter_safe(tr7_engine_t tsc, unsigned count)
 {
    while (tsc->stack.head + count > tsc->stack.cur)
@@ -12052,6 +12060,7 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
 
    /* evaluate the expresion in the current context */
    z = TR7_CDR(z);
+   stack_safe(tsc, 1 /* for s_run */  + (unsigned)TR7_TO_INT(TR7_CAR(z))); /* TODO CHECK!!! */
    z = TR7_CDR(z);
    return s_run(tsc, z);
 }
@@ -12308,7 +12317,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 
          iloc = TR7_TO_INT(TR7_CAR(code));
          var1 = TR7_VECTOR_ITEM(locals, iloc);
-         PUSH_SAFE(tsc, var1);
+         PUSH_UNSAFE(tsc, var1);
          code = TR7_CDR(code);
 
       CASE(item, INSTR(PROC))
@@ -12333,7 +12342,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(ARG))
 
-         PUSH_SAFE(tsc, tsc->values[0]);
+         PUSH_UNSAFE(tsc, tsc->values[0]);
 
       CASE(item, INSTR(GETG))
 
@@ -12347,7 +12356,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(QUOTA))
 
-         PUSH_SAFE(tsc, TR7_CAR(code));
+         PUSH_UNSAFE(tsc, TR7_CAR(code));
          code = TR7_CDR(code);
 
       CASE(item, INSTR(SETL0))
@@ -12383,7 +12392,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
          if (TR7_IS_VOID(loc->cdr))
             return Error_1(tsc, "unbound variable", loc->car);
-         PUSH_SAFE(tsc, loc->cdr);
+         PUSH_UNSAFE(tsc, loc->cdr);
          code = TR7_CDR(code);
 
       CASE(item, INSTR(GETLA))
@@ -12397,7 +12406,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          code = TR7_CDR(code);
          iloc = TR7_TO_INT(TR7_CAR(code));
          var1 = TR7_VECTOR_ITEM(sublocs, iloc);
-         PUSH_SAFE(tsc, var1);
+         PUSH_UNSAFE(tsc, var1);
          code = TR7_CDR(code);
 
       CASE(item, INSTR(GETL))
@@ -12462,7 +12471,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          TR7_VECTOR_ITEM(locals, FRAME_IDX_LINK) = tsc->stof_locals;
          tsc->stof_locals = val;
          code = TR7_CDR(code);
-         cnt = TR7_TO_INT(TR7_CAR(code));
+         stack_safe(tsc, (unsigned)TR7_TO_INT(TR7_CAR(code))); /* TODO CHECK!!! */
          code = TR7_CDR(code);
 
 #if USE_SCHEME_CASE_LAMBDA
