@@ -76,33 +76,33 @@ updtref:
 	tests/update-references.sh
 
 allopts = \
-	$(addprefix USE_SCHEME_C, \
-		CASE_LAMBDA \
-		CHAR \
-		COMPLEX \
-		CXR \
-		EVAL \
-		FILE \
-		INEXACT \
-		LAZY \
-		LOAD \
-		PROCESS_CONTEXT \
-		READ \
-		REPL \
-		TIME \
-		WRITE \
-		) \
-	DUMP_LAMBDAS \
-	SHOW_ERROR_LINE \
-	SHOW_OPCODES \
-	USE_ASCII_NAMES \
-	USE_DL \
-	USE_MATH \
-	USE_NO_FEATURES \
-	USE_TRACING \
-	WITH_SHARP_HOOK \
-	AUTO_SHARP_TO_SYMBOL \
-	STACKED_GC \
+	USE_SCHEME_CASE_LAMBDA     \
+	USE_SCHEME_CHAR            \
+	USE_SCHEME_COMPLEX         \
+	USE_SCHEME_CXR             \
+	USE_SCHEME_EVAL            \
+	USE_SCHEME_FILE            \
+	USE_SCHEME_INEXACT         \
+	USE_SCHEME_LAZY            \
+	USE_SCHEME_LOAD            \
+	USE_SCHEME_PROCESS_CONTEXT \
+	USE_SCHEME_READ            \
+	USE_SCHEME_REPL            \
+	USE_SCHEME_TIME            \
+	USE_SCHEME_WRITE           \
+	USE_SCHEME_R5RS            \
+	USE_SRFI_136               \
+	DUMP_LAMBDAS               \
+	WITH_DEBUG                 \
+	SHOW_OPCODES               \
+	USE_ASCII_NAMES            \
+	USE_DL                     \
+	USE_MATH                   \
+	USE_NO_FEATURES            \
+	USE_TRACING                \
+	WITH_SHARP_HOOK            \
+	AUTO_SHARP_TO_SYMBOL       \
+	STACKED_GC                 \
 	NO_WCHAR
 
 chkallopts = $(addsuffix .ck, $(allopts))

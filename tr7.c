@@ -135,7 +135,7 @@
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
 *  DUMP_LAMBDAS               : 0 : Allows to dump code of lambdas
-*  SHOW_ERROR_LINE            : 1 : Allows to show error line in files
+*  WITH_DEBUG                 : 1 : Allows to keep data for debugging
 *  SHOW_OPCODES               : 1 : Allows to show names of opcodes
 *  USE_ASCII_NAMES            : 1 : Allows naming ASCII control codes
 *  USE_DL                     : 1 : Allows use of loading shared library modules
@@ -149,8 +149,8 @@
 #ifndef DUMP_LAMBDAS
 #define DUMP_LAMBDAS 0
 #endif
-#ifndef SHOW_ERROR_LINE
-#define SHOW_ERROR_LINE 1
+#ifndef WITH_DEBUG
+#define WITH_DEBUG 1
 #endif
 #ifndef SHOW_OPCODES
 #define SHOW_OPCODES 1
@@ -182,7 +182,7 @@
 
 #if USE_NO_FEATURES
 #  undef DUMP_LAMBDAS
-#  undef SHOW_ERROR_LINE
+#  undef WITH_DEBUG
 #  undef SHOW_OPCODES
 #  undef USE_ASCII_NAMES
 #  undef USE_DL
@@ -490,7 +490,7 @@ enum port_flag {
 typedef struct _port_ port_t;
 struct _port_ {
    unsigned flags;        /* flags of the port */
-#if SHOW_ERROR_LINE
+#if WITH_DEBUG
    int line;              /* current line number */
 #endif
    union {
@@ -4830,7 +4830,7 @@ static port_t *port_rep_for_file(tr7_engine_t tsc, FILE * f, unsigned prop, cons
       pt->flags = port_file | prop;
       pt->rep.stdio.file = f;
       pt->rep.stdio.filename = fn == NULL ? NULL :  memalloc_copy_stringz(tsc, fn, strlen(fn));
-#if SHOW_ERROR_LINE
+#if WITH_DEBUG
       pt->line = 1;
 #endif
       pt->unread.count = 0;
@@ -4853,7 +4853,7 @@ static port_t *port_rep_from_filename(tr7_engine_t tsc, const char *fn, int prop
 static void port_rep_init(port_t *pt, tr7_t item, uint8_t *start, uint8_t *end, int flags)
 {
    pt->flags = flags;
-#if SHOW_ERROR_LINE
+#if WITH_DEBUG
    pt->line = 1;
 #endif
    pt->rep.inmem.item = item;
@@ -5738,7 +5738,7 @@ static int read_directive(tr7_engine_t tsc, port_t *pt)
          if (car == '\n' || car == WEOF) {
             if (!strbuff_stop_trim(tsc))
                break;
-#if SHOW_ERROR_LINE
+#if WITH_DEBUG
             if (car == '\n')
                pt->line++;
 #endif
@@ -5777,7 +5777,7 @@ static int skip_block_comment_port(tr7_engine_t tsc, port_t *pt)
          }
          break;
       default:
-#if SHOW_ERROR_LINE
+#if WITH_DEBUG
          if (car == '\n')
             pt->line++;
 #endif
@@ -5873,7 +5873,7 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
       case WEOF:
          return TOK_EOF;
       case '\n':
-#if SHOW_ERROR_LINE
+#if WITH_DEBUG
          pt->line++;
          /*@fallthrough@*/
 #endif
@@ -5885,7 +5885,7 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
          while ((car = port_read_char(tsc, pt)) != '\n')
             if (car == WEOF)
                return TOK_EOF;
-#if SHOW_ERROR_LINE
+#if WITH_DEBUG
          pt->line++;
 #endif
          break;
@@ -7557,7 +7557,7 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
    int sts, offset = 0;
    tr7_t t;
 
-#if SHOW_ERROR_LINE
+#if WITH_DEBUG
    /* make sure error is not in REPL */
    if (TR7_IS_PORT(tsc->loadport)) {
       port_t *pt = TR7__PORT__PORT(tsc->loadport);
