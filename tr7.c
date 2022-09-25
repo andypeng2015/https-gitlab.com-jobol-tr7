@@ -420,6 +420,8 @@ typedef struct cpl_s {
    struct cpl_s *upper;   /* upper compilation context */
    int           count;   /* count of variables */
    int           inlet;   /* ensure local variables */
+   int           std;     /* current stack depth */
+   int           maxstd;  /* max stack depth */
    cpl_error_t  *error;   /* error reporting */
 } *cpl_t;
 /*
@@ -12647,6 +12649,8 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    cpl->vsyn = TR7_NIL;
    cpl->count = 0;
    cpl->inlet = 0;
+   cpl->std = 0;
+   cpl->maxstd = 0;
    cpl->error = error;
    error->text = NULL;
    error->args = TR7_VOID;
@@ -12666,6 +12670,8 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
    cpl->vsyn = TR7_NIL;
    cpl->count = 0;
    cpl->inlet = 1;
+   cpl->std = 0;
+   cpl->maxstd = 0;
    cpl->error = upper->error;
 }
 /*
@@ -12971,6 +12977,18 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
    return rc;
 }
 
+static void compile_declare_push_arg(cpl_t cpl)
+{
+   if (++cpl->std > cpl->maxstd)
+      cpl->maxstd = cpl->std;
+}
+
+static int compile_push_arg(cpl_t cpl)
+{
+   compile_declare_push_arg(cpl);
+   return cpl_emit1(cpl, INSTR(ARG));
+}
+
 static int compile_unarg(cpl_t cpl)
 {
    if (!TR7_IS_PAIR(cpl->cont) || !TR7EQ(TR7_CAR(cpl->cont), INSTR(ARG)))
@@ -12986,6 +13004,7 @@ static int compile_get_var(cpl_t cpl, tr7_t name)
 
 static int compile_get_var_arg(cpl_t cpl, tr7_t name)
 {
+   compile_declare_push_arg(cpl);
    return compile_get_var_any(cpl, name, 1);
 }
 
@@ -13339,7 +13358,7 @@ static int compile_quasiquote_arg(cpl_t cpl, tr7_t item, int depth)
    int rc;
    if (cpl_qq_can_quote(cpl, item, depth))
       return compile_quote_arg(cpl, item);
-   rc = cpl_emit1(cpl, INSTR(ARG));
+   rc = compile_push_arg(cpl);
    return rc < 0 ? rc : compile_qq(cpl, item, depth);
 }
 
@@ -13528,7 +13547,7 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
       if (rc >= 0) {
          rc = compile_expression(cpl, TR7_CADR(action));
          if (rc >= 0)
-            rc = cpl_emit1(cpl, INSTR(ARG));
+            rc = compile_push_arg(cpl);
       }
    }
    if (rc < 0)
@@ -13585,7 +13604,7 @@ static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
       if (rc >= 0) {
          rc = compile_expression(cpl, TR7_CADR(action));
          if (rc >= 0)
-            rc = cpl_emit1(cpl, INSTR(ARG));
+            rc = compile_push_arg(cpl);
       }
    }
    if (rc < 0)
@@ -13970,7 +13989,7 @@ static int syn_case_lambda(cpl_t cpl, tr7_t args)
 
 static int syn_do(cpl_t upper, tr7_t args)
 {
-   int rc, n;
+   int rc, n, std;
    tr7_t it, itspecs, ltr, commands, test, resu, locif, loctest, def, name, init, step, vars;
    cpl_vars_t savarup, savardo;
    cpl_t lcpl;
@@ -14041,6 +14060,8 @@ static int syn_do(cpl_t upper, tr7_t args)
 
    /* set iterated variables */
    if (n > 0) {
+      std = lcpl->std;
+
       /* emit setting of variables */
       for (it = vars ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
          rc = compile_set_var(lcpl, TR7_CAR(it));
@@ -14062,6 +14083,7 @@ static int syn_do(cpl_t upper, tr7_t args)
                return rc;
          }
       }
+      lcpl->std = std;
    }
 
    /* emit commands */
@@ -16012,7 +16034,7 @@ static int syn_include_ci(cpl_t cpl, tr7_t args)
 
 static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
 {
-   int rc, nargs;
+   int rc, nargs, std;
    tr7_t proc, cdr;
 
    /* get the proc and its args */
@@ -16021,6 +16043,7 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    nargs = tr7_list_length(args);
    if (nargs < 0)
       return cpl_error_syntax(cpl, "improper list", args);
+   std = cpl->std;
 
    /* compile the proc */
    if (TR7_IS_OPER(found)) {
@@ -16041,6 +16064,7 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    if (rc >= 0 && !TR7_IS_NIL(args))
       rc = cpl_error_syntax(cpl, "dotted call is forbidden", args);
 
+   cpl->std = std;
    return rc;
 }
 
@@ -16216,9 +16240,11 @@ static int compile_expression(cpl_t cpl, tr7_t expr)
 static int compile_expression_arg(cpl_t cpl, tr7_t expr)
 {
    int rc = cpl_emit1(cpl, INSTR(ARG));
-   if (rc >= 0)
-      return compile_expr(cpl, expr, 0);
-   if (TR7_IS_VOID(cpl->error->expr))
+   if (rc >= 0) {
+      rc = compile_expr(cpl, expr, 0);
+      compile_declare_push_arg(cpl);
+   }
+   if (rc < 0 && TR7_IS_VOID(cpl->error->expr))
       cpl->error->expr = expr;
    return rc;
 }
