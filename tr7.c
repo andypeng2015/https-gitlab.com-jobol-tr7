@@ -841,6 +841,16 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code);
             ((tsc)->stack.cur += (n))
 
 /*
+* Constants for frames of lambdas: frames are
+* arrays structured as: #(parent args... locals...)
+*/
+enum {
+   FRAME_IDX_LINK = 0,  /* index of link to parent frame */
+   FRAME_IDX_ARG0       /* index of the first argument */
+};
+#define FRAME_IDX_ARG(iarg)      (FRAME_IDX_ARG0 + (iarg))
+#define FRAME_VECSIZE(nlocals)   (FRAME_IDX_ARG0 + (nlocals))
+/*
 **************************************************************************
 * SECTION MEMORY
 * --------------
@@ -12010,21 +12020,23 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
    z = TR7_CDR(z);
    x = TR7_CAR(z);
    nlocals = (int)TR7_TO_INT(x);
-   locals = alloc_vector(tsc, 1 + nlocals);
+   locals = alloc_vector(tsc, FRAME_VECSIZE(nlocals));
    /* TODO CHECK!!! */
    vec = TR7_TO_VECTOR(locals);
 
+   /* link locals with parents */
+   TR7_VECTOR_ITEM(vec, FRAME_IDX_LINK) = closure->stlocs;
+
    /* set locals with arguments */
-   TR7_VECTOR_ITEM(vec, 0) = closure->stlocs;
    if (nparam > 0)
-      memcpy(&TR7_VECTOR_ITEM(vec, 1), tsc->stack.cur, nparam * sizeof(tr7_t));
+      memcpy(&TR7_VECTOR_ITEM(vec, FRAME_IDX_ARG0), tsc->stack.cur, nparam * sizeof(tr7_t));
    while (nparam < nlocals)
-      TR7_VECTOR_ITEM(vec, nlocals--) = TR7_VOID;
+      TR7_VECTOR_ITEM(vec, FRAME_IDX_ARG0 + --nlocals) = TR7_VOID;
    if (dotted) {
       x = TR7_NIL;
       if (nargs > nparam)
          x = tr7_cons_n(tsc, nargs - nparam, &tsc->stack.cur[nparam], x);
-      TR7_VECTOR_ITEM(vec, nparam + 1) = x;
+      TR7_VECTOR_ITEM(vec, FRAME_IDX_ARG0 + nparam) = x;
    }
    POP(tsc, nargs);
    save_code_next(tsc);
@@ -12197,7 +12209,7 @@ static tr7_t exec_store(tr7_engine_t tsc, tr7_t code, tr7_t val)
       if (TR7EQ(item, INSTR(SETL))) {
          inest = (int)TR7_TO_INT(TR7_CAR(code));
          while(inest > 0) {
-            locals = TR7_TO_VECTOR(TR7_VECTOR_ITEM(locals, 0));
+            locals = TR7_TO_VECTOR(TR7_VECTOR_ITEM(locals, FRAME_IDX_LINK));
             inest--;
          }
          code = TR7_CDR(code);
@@ -12372,7 +12384,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          sublocs = locals;
          inest = TR7_TO_INT(TR7_CAR(code));
          while(inest > 0) {
-            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, 0));
+            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, FRAME_IDX_LINK));
             inest--;
          }
          code = TR7_CDR(code);
@@ -12386,7 +12398,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          sublocs = locals;
          inest = TR7_TO_INT(TR7_CAR(code));
          while(inest > 0) {
-            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, 0));
+            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, FRAME_IDX_LINK));
             inest--;
          }
          code = TR7_CDR(code);
@@ -12420,7 +12432,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          sublocs = locals;
          inest = TR7_TO_INT(TR7_CAR(code));
          while(inest > 0) {
-            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, 0));
+            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, FRAME_IDX_LINK));
             inest--;
          }
          code = TR7_CDR(code);
@@ -12438,9 +12450,9 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(LET))
 
          cnt = TR7_TO_INT(TR7_CAR(code));
-         val = tr7_make_vector_fill(tsc, TR7_VOID, cnt + 1);
+         val = tr7_make_vector_fill(tsc, TR7_VOID, FRAME_VECSIZE(cnt));
          locals = TR7_TO_VECTOR(val);
-         TR7_VECTOR_ITEM(locals, 0) = tsc->stof_locals;
+         TR7_VECTOR_ITEM(locals, FRAME_IDX_LINK) = tsc->stof_locals;
          tsc->stof_locals = val;
          code = TR7_CDR(code);
 
@@ -12504,7 +12516,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(MKRECORD))
 
          recdsc = TR7_CAR(code);
-         var1 = TR7_VECTOR_ITEM(locals, 1); /* the list of parameters */
+         var1 = TR7_VECTOR_ITEM(locals, FRAME_IDX_ARG0); /* the list of parameters */
          var2 = mk_record_instance(tsc, recdsc, var1);
          if (TR7_IS_NIL(var2))
             return Error_1(tsc, "error type constructor", recdsc);
@@ -12515,7 +12527,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(TSTRECORD))
 
          recdsc = TR7_CAR(code);
-         var1 = TR7_VECTOR_ITEM(locals, 1);
+         var1 = TR7_VECTOR_ITEM(locals, FRAME_IDX_ARG0);
          tsc->values[0] = tr7_is_record_type(var1, recdsc) ? TR7_TRUE : TR7_FALSE;
          tsc->nvalues = 1;
          return Cycle_Return;
@@ -12525,7 +12537,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          recdsc = TR7_CAR(code);
          code = TR7_CDR(code);
          recidx = TR7_CAR(code);
-         var1 = TR7_VECTOR_ITEM(locals, 1);
+         var1 = TR7_VECTOR_ITEM(locals, FRAME_IDX_ARG0);
          rec = tr7_as_record_cond(var1, recdsc);
          if (rec == NULL)
             return Error_1(tsc, "bad type", var1);
@@ -12538,11 +12550,11 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          recdsc = TR7_CAR(code);
          code = TR7_CDR(code);
          recidx = TR7_CAR(code);
-         var1 = TR7_VECTOR_ITEM(locals, 1);
+         var1 = TR7_VECTOR_ITEM(locals, FRAME_IDX_ARG0);
          rec = tr7_as_record_cond(var1, recdsc);
          if (rec == NULL)
             return Error_1(tsc, "bad type", var1);
-         var2 = TR7_VECTOR_ITEM(locals, 2);
+         var2 = TR7_VECTOR_ITEM(locals, FRAME_IDX_ARG0 + 1);
          rec->items[TR7_TO_INT(recidx)] = var2;
          tsc->values[0] = var2;
          tsc->nvalues = 1;
@@ -12552,7 +12564,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
       ok_to_freely_gc(tsc);
    }
    if (TR7_IS_VECTOR(tsc->stof_locals))
-      tsc->stof_locals = TR7_ITEM_VECTOR(tsc->stof_locals, 0);
+      tsc->stof_locals = TR7_ITEM_VECTOR(tsc->stof_locals, FRAME_IDX_LINK);
    return Cycle_Return;
 }
 
@@ -12925,10 +12937,13 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
       rc = compile_search_pseudoloc(cpl, name, &loc);
       if (rc <= 0)
          rc = cpl_emit2(cpl, INSTR(SETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
-      else if (--rc)
-         rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
-      else
-         rc = cpl_emit2(cpl, INSTR(SETL0), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
+      else {
+         tr7_t index = TR7_FROM_INT(FRAME_IDX_ARG0 + TR7_TO_INT(loc->cdr));
+         if (--rc)
+            rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc), index);
+         else
+            rc = cpl_emit2(cpl, INSTR(SETL0), index);
+      }
    }
    return rc;
 }
@@ -12945,10 +12960,13 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
          rc = cpl_error_validity(cpl, "symbol is a syntax", name);
       else if (rc <= 0)
          rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
-      else if (--rc)
-         rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
-      else
-         rc = cpl_emit2(cpl, forarg ? INSTR(GETLA0) : INSTR(GETL0), TR7_FROM_INT(TR7_TO_INT(loc->cdr) + 1));
+      else {
+         tr7_t index = TR7_FROM_INT(FRAME_IDX_ARG0 + TR7_TO_INT(loc->cdr));
+         if (--rc)
+            rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc), index);
+         else
+            rc = cpl_emit2(cpl, forarg ? INSTR(GETLA0) : INSTR(GETL0), index);
+      }
    }
    return rc;
 }
@@ -13662,7 +13680,7 @@ static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
 
 static int cpl_bind_var(cpl_t cpl, int index)
 {
-   return cpl_emit2(cpl, INSTR(SETL0), TR7_FROM_INT(index + 1));
+   return cpl_emit2(cpl, INSTR(SETL0), TR7_FROM_INT(FRAME_IDX_ARG0 + index));
 }
 
 static int cpl_bind_values(cpl_t cpl, int base, int count)
