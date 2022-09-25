@@ -4445,9 +4445,10 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
 static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 {
    return mk_closure(tsc,
-      TR7_LIST4(tsc,
+      TR7_LIST5(tsc,
          TR7_FROM_INT(-1),
          TR7_FROM_INT(1),
+         TR7_FROM_INT(0),
          INSTR(MKRECORD),
          recdesc),
       TR7_NIL,
@@ -4457,9 +4458,10 @@ static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 {
    return mk_closure(tsc,
-      TR7_LIST4(tsc,
+      TR7_LIST5(tsc,
          TR7_FROM_INT(1),
          TR7_FROM_INT(1),
+         TR7_FROM_INT(0),
          INSTR(TSTRECORD),
          recdesc),
       TR7_NIL,
@@ -4469,9 +4471,10 @@ static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
    return mk_closure(tsc,
-      TR7_LIST5(tsc,
+      TR7_LIST6(tsc,
          TR7_FROM_INT(1),
          TR7_FROM_INT(1),
+         TR7_FROM_INT(0),
          INSTR(GETRECORD),
          recdesc,
          TR7_FROM_INT(idx + RECORD_FIELD_OFFSET)),
@@ -4482,9 +4485,10 @@ static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
    return mk_closure(tsc,
-      TR7_LIST5(tsc,
+      TR7_LIST6(tsc,
          TR7_FROM_INT(2),
          TR7_FROM_INT(2),
+         TR7_FROM_INT(0),
          INSTR(SETRECORD),
          recdesc,
          TR7_FROM_INT(idx + RECORD_FIELD_OFFSET)),
@@ -12048,6 +12052,7 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
 
    /* evaluate the expresion in the current context */
    z = TR7_CDR(z);
+   z = TR7_CDR(z);
    return s_run(tsc, z);
 }
 /*
@@ -12456,6 +12461,8 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          locals = TR7_TO_VECTOR(val);
          TR7_VECTOR_ITEM(locals, FRAME_IDX_LINK) = tsc->stof_locals;
          tsc->stof_locals = val;
+         code = TR7_CDR(code);
+         cnt = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
 
 #if USE_SCHEME_CASE_LAMBDA
@@ -13096,7 +13103,7 @@ static int compile_lambda_body(cpl_t upper, tr7_t formals, tr7_t body, tr7_t *pr
       return rc;
 
    /* done */
-   rc = cpl_emit2(&lcpl, TR7_FROM_INT(dot ? -nfor : nfor), TR7_FROM_INT(lcpl.count));
+   rc = cpl_emit3(&lcpl, TR7_FROM_INT(dot ? -nfor : nfor), TR7_FROM_INT(lcpl.count), TR7_FROM_INT(lcpl.maxstd));
    if (rc < 0)
       return rc;
 
@@ -16262,7 +16269,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
    rc = compile_expression(&cpl, expr);
    /* emit let if needed */
    if (rc >= 0 && cpl.count > 0)
-      rc = cpl_emit2(&cpl, INSTR(LET), TR7_FROM_INT(cpl.count));
+      rc = cpl_emit3(&cpl, INSTR(LET), TR7_FROM_INT(cpl.count), TR7_FROM_INT(cpl.maxstd));
 #if 0
 log_str(tsc, "compiling ");
 log_item(tsc, expr);
@@ -16717,7 +16724,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _INSTR__(SETL0)         /* (SETL0 I ...)      set [0/I] with VAL  */
    _INSTR__(QUOTE)         /* (QUOTE X ...)      set VAL with X      */
    _INSTR__(QUOTA)         /* (QUOTA X ...)      push X              */
-   _INSTR__(LET)           /* (LET CNT ...)      enter CNT locals    */
+   _INSTR__(LET)           /* (LET CNT STD ...)  enter CNT locals STD stack   */
    _INSTR__(MVAL)          /* (MVAL S... ...)    multi set VALUES    */
    _INSTR__(MSET)          /* (MSET CNT S... ...) multi set CNT S from ARGS */
    _INSTR__(DELAY)         /* (DELAY EXPR ...)   set VAL with delay(expr) */
