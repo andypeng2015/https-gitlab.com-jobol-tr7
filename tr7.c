@@ -628,6 +628,11 @@ struct tr7_engine {
 
    const char *strings[__Tr7_StrID_Count__];
    tr7_t datums;
+#if WITH_DEBUG
+   int last_line;       /* last readen line or start of line_starts */
+   tr7_t line_starts;   /* a-list of starts of lines */
+   tr7_t filename;      /* filename of the readen line */
+#endif
    struct {
       unsigned length;
       unsigned size;
@@ -1605,6 +1610,10 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
    mark(tsc, tsc->datums);
+#if WITH_DEBUG
+   mark(tsc, tsc->line_starts);
+   mark(tsc, tsc->filename);
+#endif
    mark(tsc, tsc->typdesc_error);
    mark(tsc, tsc->typdesc_read_error);
    mark(tsc, tsc->typdesc_file_error);
@@ -5643,6 +5652,158 @@ static tr7_t strbuff_string(tr7_engine_t tsc)
    }
    return res;
 }
+/*
+**************************************************************************
+* SECTION LINE_TRACK - line tracking
+* ------------------
+*
+* Line tracking is done using a-list of starts of lines.
+*
+* Example: if the parser encountered the following s-expr:
+*
+*   10: (define (square x)
+*   11:    (* x x))
+*
+* the line tracking will be:
+*
+*   (((define (square x) #1=(* x x)) . 10) (#1# . 11))
+*
+* This coding is chosen for its short use of memory
+* in soite of its low performance on queries.
+*/
+#if WITH_DEBUG
+/*
+* Helper for function search_line below.
+*/
+static int track_line(tr7_t linetrack, tr7_t item, tr7_t root, int line, tr7_t trail)
+{
+   tr7_vector_t vec;
+   tr7_uint_t idx, cnt;
+   tr7_pair_t pair;
+   int found;
+   alignas(8) struct tr7_pair here;
+
+   /* search root in the track */
+   pair = tr7_unsafe_assq_pair(root, linetrack);
+   if (pair != NULL)
+      line = TR7_TO_INT(pair->cdr);
+
+   /* end of search ? */
+   if (TR7EQ(root, item))
+      return line;
+
+   /* should recursive search ? */
+   if (!TR7_IS_PAIR(root) && !TR7_IS_VECTOR(root))
+      return 0; /* no */
+
+   /* check if root already seen */
+   if (tr7_unsafe_memq_pair(root, trail) != NULL)
+      return 0;
+
+   /* update the trail to include this root */
+   here.car = item;
+   here.cdr = trail;
+   trail = TR7_FROM_PAIR(&here);
+
+   /* recursive scan of content of root with current trail */
+   if (TR7_IS_PAIR(root)) {
+      found = track_line(linetrack, item, TR7_CAR(root), line, trail);
+      if (found == 0)
+         found = track_line(linetrack, item, TR7_CDR(root), line, trail);
+   }
+   else {
+      vec = TR7_TO_VECTOR(root);
+      cnt = TR7_HEAD_UVALUE(vec->head);
+      for(found = 0, idx = 0 ; found == 0 && idx < cnt ; idx++)
+         found = track_line(linetrack, item, vec->items[idx], line, trail);
+   }
+   return found;
+}
+/*
+* Search the line of item presumely belonging in root using the linetrack data
+* If root is TR7_VOID, use first node of linetrack as root
+*/
+static int search_line(tr7_t linetrack, tr7_t item, tr7_t root)
+{
+   /* search item in the track */
+   tr7_pair_t pair = tr7_unsafe_assq_pair(item, linetrack);
+   if (pair != NULL)
+      return TR7_TO_INT(pair->cdr); /* cool found */
+
+   /* check root */
+   if (TR7_IS_VOID(root)) {
+      if (!TR7_IS_PAIR(linetrack) || !TR7_IS_PAIR(TR7_CAR(linetrack)))
+         return 0;
+      root = TR7_CAAR(linetrack);
+   }
+
+   /* search from root */
+   return track_line(linetrack, item, root, 0, TR7_NIL);
+}
+/*
+* An item can be tagged only if it is a pointeur and that
+* this pointer is not shared. Symbols are shared by nature.
+*/
+#define LINE_START_ACCEPT(item) (TR7_IS_PTR(item) && !TR7_IS_SYMBOL(item))
+/*
+* This is the forward process, mark an item as soon as it is on
+* a new line: mark it as beginning the line.
+*/
+static void line_starts_update(tr7_engine_t tsc, port_t *pt, tr7_t item)
+{
+   if (LINE_START_ACCEPT(item) && pt->line != tsc->last_line) {
+      tr7_t pair = tr7_cons(tsc, item, TR7_FROM_INT(tsc->last_line = pt->line));
+      tsc->line_starts = tr7_cons(tsc, pair, tsc->line_starts);
+   }
+}
+/*
+* The forward process above is not enougth. This function allows to
+* reserve a place for storing the line if later item is created.
+* The holder furtherly set using line_starts_holder_set or dropped
+* using line_starts_holder_drop.
+*/
+static tr7_t line_starts_holder_get(tr7_engine_t tsc, port_t *pt)
+{
+   tr7_t pair = TR7_VOID;
+   if (pt->line != tsc->last_line) {
+      pair = tr7_cons(tsc, TR7_VOID, TR7_FROM_INT(tsc->last_line = pt->line));
+      tsc->line_starts = tr7_cons(tsc, pair, tsc->line_starts);
+   }
+   return pair;
+}
+/*
+* Drop the previously reserved holder
+*/
+static void line_starts_holder_drop(tr7_engine_t tsc, tr7_t holder)
+{
+   if (TR7_IS_PAIR(holder)) {
+      tr7_t *iter = &tsc->line_starts;
+      for(;;) {
+         tr7_t pair = *iter;
+         if (!TR7_IS_PAIR(pair))
+            break;
+         if (TR7EQ(holder, TR7_CAR(pair))) {
+            *iter = TR7_CDR(pair);
+            break;
+         }
+         iter = &TR7_CDR(pair);
+      }
+   }
+}
+/*
+* Set the previously reserved holder with the given item
+*/
+static void line_starts_holder_set(tr7_engine_t tsc, tr7_t holder, tr7_t item)
+{
+   if (TR7_IS_PAIR(holder)) {
+      if (LINE_START_ACCEPT(item))
+         TR7_CAR(holder) = item;
+      else
+         line_starts_holder_drop(tsc, holder);
+   }
+}
+#endif
+
 
 /*
 **************************************************************************
@@ -5908,6 +6069,9 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
             tsc->values[0] = strbuff_string(tsc);
          else
             tsc->values[0] = tr7_get_symbol_length(tsc, strbuff_head(tsc), strbuff_length(tsc), 1);
+#if WITH_DEBUG
+            line_starts_update(tsc, pt, tsc->values[0]);
+#endif
          return TOK_VALUE;
       case '#':
          car = port_read_char(tsc, pt);
@@ -5956,6 +6120,9 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
             if (!strbuff_stop(tsc))
                return TOK_ERROR;
             tsc->values[0] = mk_sharp_const(tsc, strbuff_head(tsc), strbuff_length(tsc));
+#if WITH_DEBUG
+            line_starts_update(tsc, pt, tsc->values[0]);
+#endif
             return TR7_IS_NIL(tsc->values[0]) ? TOK_ERROR : TOK_VALUE;
          default:
             if (car < '0' || car > '9')
@@ -5987,10 +6154,14 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
          if (strbuff_length(tsc) == 1 && *strbuff_head(tsc) == '.')
             return TOK_DOT;
          tsc->values[0] = mk_atom(tsc, strbuff_head(tsc), strbuff_length(tsc));
+#if WITH_DEBUG
+         line_starts_update(tsc, pt, tsc->values[0]);
+#endif
          return TOK_VALUE;
       }
    }
 }
+
 /*
 **************************************************************************
 * Basic number formatting to be improved if needed (avoid copy, big nums)
@@ -7657,7 +7828,13 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
 /* implement OPERID(IEVAL) */
 static eval_status_t _oper_ieval(tr7_engine_t tsc)
 {
-   int rc = compile(tsc, tsc->stack.cur[0]);
+   int rc;
+#if WITH_DEBUG
+   tsc->last_line = 0;
+   tsc->line_starts = TR7_NIL;
+   tsc->filename = TR7_VOID;
+#endif
+   rc = compile(tsc, tsc->stack.cur[0]);
    POP(tsc, 1);
    return rc >= 0 ? s_run(tsc, tsc->values[0]) : do_raise(tsc, tsc->values[0], 0);
 }
@@ -11417,8 +11594,6 @@ enum read_errors {
 };
 
 
-
-
 static int do_read_set(tr7_engine_t tsc, tr7_t item, int stsok)
 {
    tsc->values[0] = item;
@@ -11451,9 +11626,12 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
    tr7_t pair, head = TR7_NIL;
    tr7_t *prev = &head;
    int sts = 0, insts, tok;
-
+#if WITH_DEBUG
+   tr7_t holder = line_starts_holder_get(tsc, pt);
+#endif
    tok = read_token(tsc, pt);
    if (tok != TOK_RPAREN) {
+      /* treat special cases of of quoting */
       if (tok == TOK_VALUE) {
          if (TR7EQ(tsc->values[0], SYMBOL(QUASIQUOTE)))
             funq++;
@@ -11465,6 +11643,9 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
          insts = do_read_with_token(tsc, pt, funq, tok);
          if (insts >= 0 && sts >= 0) {
             pair = tr7_cons(tsc, tsc->values[0], TR7_NIL);
+#if WITH_DEBUG
+            line_starts_holder_set(tsc, holder, pair);
+#endif
             if (!TR7_IS_PAIR(pair))
                sts = -read_error_oom;
             else {
@@ -11472,6 +11653,11 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
                prev = &TR7_CDR(pair);
             }
          }
+#if WITH_DEBUG
+         else
+            line_starts_holder_drop(tsc, holder);
+         holder = line_starts_holder_get(tsc, pt);
+#endif
          sts = do_read_mix_status(sts, insts);
          tok = read_token(tsc, pt);
       }
@@ -11496,6 +11682,9 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
       if (tok != TOK_RPAREN)
          sts = do_read_mix_status(sts, -read_error_unclosed_parenthesis);
    }
+#if WITH_DEBUG
+   line_starts_holder_drop(tsc, holder);
+#endif
    tsc->values[0] = sts < 0 ? TR7_NIL : head;
    return sts;
 }
@@ -11656,6 +11845,12 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt)
 {
    int sts, tok;
    tsc->datums = TR7_NIL;
+#if WITH_DEBUG
+   int line = pt->line;
+   tsc->last_line = line;
+   tsc->line_starts = TR7_NIL;
+   tsc->filename = pt->flags & port_file ? pt->rep.stdio.filename : TR7_VOID;
+#endif
    tok = read_token(tsc, pt);
    if (tok == TOK_EOF) {
       tsc->values[0] = TR7_EOF;
@@ -11663,6 +11858,15 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt)
    }
    else {
       sts = do_read_with_token(tsc, pt, 0, tok);
+#if WITH_DEBUG
+      tsc->line_starts = tr7_reverse_in_place(tsc->line_starts, TR7_NIL);
+      tsc->last_line = line;
+/*
+log_str(tsc, "LINESTARTS=");
+log_item(tsc, tsc->line_starts);
+log_str(tsc, "\n");
+*/
+#endif
       if (sts < 0)
          tsc->values[0] = TR7_NIL;
       else if (!TR7_IS_NIL(tsc->datums)) {
@@ -11701,6 +11905,7 @@ static eval_status_t read_port(tr7_engine_t tsc, port_t *pt)
 #if USE_SCHEME_READ
 static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
 {
+   int rc;
    if (tsc->loadflags >= LOADF_NESTING) {
       int n = tsc->loadflags / LOADF_NESTING;
       tsc->loadflags &= LOADF_NESTING - 1;
@@ -11711,7 +11916,13 @@ static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
    port_t *pt = get_optional_inport(tsc, nargs, 0);
    POP(tsc, nargs);
    save_code_next(tsc);
-   return read_port(tsc, pt);
+   rc = read_port(tsc, pt);
+#if WITH_DEBUG
+   tsc->last_line = 0;
+   tsc->line_starts = TR7_NIL;
+   tsc->filename = TR7_VOID;
+#endif
+   return rc;
 }
 #endif
 
@@ -16361,7 +16572,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
    push_recent_alloc(tsc, expr); /*TODO remove that line when possible */
 
    rc = compile_expression(&cpl, expr);
-   /* emit let if needed */
+   /* create a context for locals if any */
    if (rc >= 0 && cpl.count > 0) {
       rc = cpl_emit_lambda_intro(&cpl, 0);
       if (rc >= 0)
@@ -16383,6 +16594,11 @@ log_str(tsc, "\n");
          cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
       set_value(tsc, mk_error_1(tsc, error.text, error.args, tsc->typdesc_error));
    }
+#if WITH_DEBUG
+   tsc->last_line = 0;
+   tsc->line_starts = TR7_NIL;
+   tsc->filename = TR7_VOID;
+#endif
    return rc;
 }
 
@@ -16398,7 +16614,13 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 /* procedure 'compile' */
 static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 {
-   int rc = do_compile(tsc, tsc->stack.cur[0]);
+   int rc;
+#if WITH_DEBUG
+   tsc->line_starts = TR7_NIL;
+   tsc->last_line = 0;
+   tsc->filename = TR7_VOID;
+#endif
+   rc = do_compile(tsc, tsc->stack.cur[0]);
    return do_pop_status(tsc, 1 /*nargs==1*/, rc >= 0 ? Cycle_Continue : Cycle_Error);
 }
 /* ========== Initialization of internals ========== */
@@ -16446,6 +16668,10 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->c_nest = TR7_NIL;
    tsc->held = TR7_NIL;
    tsc->datums = TR7_NIL;
+#if WITH_DEBUG
+   tsc->line_starts = TR7_NIL;
+   tsc->filename = TR7_VOID;
+#endif
    tsc->strings[Tr7_StrID_Path] = NULL;
    tsc->strings[Tr7_StrID_Library_Path] = NULL;
    tsc->strings[Tr7_StrID_Include_Path] = NULL;
@@ -16517,6 +16743,10 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->stdports[IDX_STDERR] = TR7_NIL;
    tsc->loadenv = TR7_NIL;
    tsc->datums = TR7_NIL;
+#if WITH_DEBUG
+   tsc->line_starts = TR7_NIL;
+   tsc->filename = TR7_VOID;
+#endif
    tsc->gc_verbose = 0;
    collect_garbage(tsc);
 
@@ -16714,6 +16944,11 @@ tr7_t tr7_eval(tr7_engine_t tsc, tr7_t obj)
    tsc->loadflags = 0;
    save_from_C_call(tsc);
    tsc->retcode = 0;
+#if WITH_DEBUG
+   tsc->line_starts = TR7_NIL;
+   tsc->filename = TR7_VOID;
+   tsc->last_line = 0;
+#endif
    rc = compile(tsc, obj);
    if (rc >= 0)
       execute(tsc, tsc->values[0]);
