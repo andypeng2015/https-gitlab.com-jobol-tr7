@@ -4238,6 +4238,22 @@ static tr7_t mk_closure(tr7_engine_t tsc, tr7_t expr, tr7_t stlocs, int kind)
    return push_recent_cell(tsc, x);
 }
 
+static tr7_t mk_lambda_intro(tr7_engine_t tsc, int nargs, int nlocals, int stdepth, tr7_t expr)
+{
+   return
+#if GLOBAL_STACK_SAFETY
+      TR7_CONS4(tsc,
+#else
+      TR7_CONS3(tsc,
+#endif
+         TR7_FROM_INT(nargs),
+         TR7_FROM_INT(nlocals),
+#if GLOBAL_STACK_SAFETY
+         TR7_FROM_INT(stdepth),
+#endif
+         expr);
+}
+
 /*
 **************************************************************************
 * SECTION
@@ -4465,18 +4481,8 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
 static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 {
    return mk_closure(tsc,
-#if GLOBAL_STACK_SAFETY
-      TR7_LIST5(tsc,
-         TR7_FROM_INT(-1),
-         TR7_FROM_INT(1),
-         TR7_FROM_INT(0),
-#else
-      TR7_LIST4(tsc,
-         TR7_FROM_INT(-1),
-         TR7_FROM_INT(1),
-#endif
-         INSTR(MKRECORD),
-         recdesc),
+      mk_lambda_intro(tsc, -1, 1, 0,
+         TR7_LIST2(tsc, INSTR(MKRECORD), recdesc)),
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
 }
@@ -4484,18 +4490,8 @@ static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 {
    return mk_closure(tsc,
-#if GLOBAL_STACK_SAFETY
-      TR7_LIST5(tsc,
-         TR7_FROM_INT(1),
-         TR7_FROM_INT(1),
-         TR7_FROM_INT(0),
-#else
-      TR7_LIST4(tsc,
-         TR7_FROM_INT(1),
-         TR7_FROM_INT(1),
-#endif
-         INSTR(TSTRECORD),
-         recdesc),
+      mk_lambda_intro(tsc, 1, 1, 0,
+         TR7_LIST2(tsc, INSTR(TSTRECORD), recdesc)),
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
 }
@@ -4503,19 +4499,8 @@ static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
    return mk_closure(tsc,
-#if GLOBAL_STACK_SAFETY
-      TR7_LIST6(tsc,
-         TR7_FROM_INT(1),
-         TR7_FROM_INT(1),
-         TR7_FROM_INT(0),
-#else
-      TR7_LIST5(tsc,
-         TR7_FROM_INT(1),
-         TR7_FROM_INT(1),
-#endif
-         INSTR(GETRECORD),
-         recdesc,
-         TR7_FROM_INT(idx + RECORD_FIELD_OFFSET)),
+      mk_lambda_intro(tsc, 1, 1, 0,
+         TR7_LIST3(tsc, INSTR(GETRECORD), recdesc, TR7_FROM_INT(idx + RECORD_FIELD_OFFSET))),
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
 }
@@ -4523,19 +4508,8 @@ static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
    return mk_closure(tsc,
-#if GLOBAL_STACK_SAFETY
-      TR7_LIST6(tsc,
-         TR7_FROM_INT(2),
-         TR7_FROM_INT(2),
-         TR7_FROM_INT(0),
-#else
-      TR7_LIST5(tsc,
-         TR7_FROM_INT(2),
-         TR7_FROM_INT(2),
-#endif
-         INSTR(SETRECORD),
-         recdesc,
-         TR7_FROM_INT(idx + RECORD_FIELD_OFFSET)),
+      mk_lambda_intro(tsc, 2, 2, 0,
+         TR7_LIST3(tsc, INSTR(SETRECORD), recdesc, TR7_FROM_INT(idx + RECORD_FIELD_OFFSET))),
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
 }
@@ -12848,6 +12822,13 @@ static int cpl_emit3(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3)
    return cpl_emit(cpl, TR7_CONS4(cpl->tsc, v1, v2, v3, cpl->cont));
 }
 /*
+* prepend lambda intro in front of current CONT
+*/
+static int cpl_emit_lambda_intro(cpl_t cpl, int nargs)
+{
+   return cpl_emit(cpl, mk_lambda_intro(cpl->tsc, nargs, cpl->count, cpl->maxstd, cpl->cont));
+}
+/*
 * utility for swapping CONT, set it to 'cont' and returns prevous value
 */
 static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
@@ -13119,7 +13100,6 @@ static int compile_sequence(cpl_t cpl, tr7_t args)
    }
    return rc;
 }
-
 /*
 *
 */
@@ -13160,11 +13140,7 @@ static int compile_lambda_body(cpl_t upper, tr7_t formals, tr7_t body, tr7_t *pr
       return rc;
 
    /* done */
-#if GLOBAL_STACK_SAFETY
-   rc = cpl_emit3(&lcpl, TR7_FROM_INT(dot ? -nfor : nfor), TR7_FROM_INT(lcpl.count), TR7_FROM_INT(lcpl.maxstd));
-#else
-   rc = cpl_emit2(&lcpl, TR7_FROM_INT(dot ? -nfor : nfor), TR7_FROM_INT(lcpl.count));
-#endif
+   rc = cpl_emit_lambda_intro(&lcpl, dot ? -nfor : nfor);
    if (rc < 0)
       return rc;
 
@@ -16329,12 +16305,11 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
 
    rc = compile_expression(&cpl, expr);
    /* emit let if needed */
-   if (rc >= 0 && cpl.count > 0)
-#if GLOBAL_STACK_SAFETY
-      rc = cpl_emit3(&cpl, INSTR(LET), TR7_FROM_INT(cpl.count), TR7_FROM_INT(cpl.maxstd));
-#else
-      rc = cpl_emit2(&cpl, INSTR(LET), TR7_FROM_INT(cpl.count));
-#endif
+   if (rc >= 0 && cpl.count > 0) {
+      rc = cpl_emit_lambda_intro(&cpl, 0);
+      if (rc >= 0)
+         TR7_CAR(cpl.cont) = INSTR(LET);
+   }
 #if 0
 log_str(tsc, "compiling ");
 log_item(tsc, expr);
