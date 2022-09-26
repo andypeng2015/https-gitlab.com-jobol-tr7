@@ -250,6 +250,7 @@
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
 *  STACKED_GC                 : 1 : GC use the program stack to mark recursively
 *  INSTR_SWITCH_CASE          : 0 : Use switch case for decoding instructions
+*  GLOBAL_STACK_SAFETY        : 0 : Ensure stack safety globally
 *
 * ASSUME_TAIL_CALL_OPT avoids returning to the main loop
 * of evaluation cycle if possible.
@@ -274,9 +275,22 @@
 # define STACKED_GC 1
 #endif
 /*
+* Decode instructions using witch case instead of ifs
+* Seems that on OOO speculative processors, using ifs is better
+* Tune it to get best performances
 */
 #ifndef INSTR_SWITCH_CASE
 # define INSTR_SWITCH_CASE 0
+#endif
+/*
+* Turn on recording of stack requirements for lambdas and lets
+* in such way that stack chack is made only at entry of functions,
+* not each time a value is pushed.
+* Seems that on OOO speculative processors, diesabling it is better.
+* Tune it to get best performances
+*/
+#ifndef GLOBAL_STACK_SAFETY
+# define GLOBAL_STACK_SAFETY 0
 #endif
 /*************************************************************************
 * SECTION INCLUDING
@@ -838,6 +852,12 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code);
                stack_push_rescue((tsc), (item)); \
             else \
                PUSH_UNSAFE((tsc),(item))
+
+#if GLOBAL_STACK_SAFETY
+# define PUSH(tsc,item) PUSH_UNSAFE(tsc,item)
+#else
+# define PUSH(tsc,item) PUSH_SAFE(tsc,item)
+#endif
 
 #define POP(tsc,n) \
             ((tsc)->stack.cur += (n))
@@ -4445,10 +4465,16 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
 static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 {
    return mk_closure(tsc,
+#if GLOBAL_STACK_SAFETY
       TR7_LIST5(tsc,
          TR7_FROM_INT(-1),
          TR7_FROM_INT(1),
          TR7_FROM_INT(0),
+#else
+      TR7_LIST4(tsc,
+         TR7_FROM_INT(-1),
+         TR7_FROM_INT(1),
+#endif
          INSTR(MKRECORD),
          recdesc),
       TR7_NIL,
@@ -4458,10 +4484,16 @@ static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 {
    return mk_closure(tsc,
+#if GLOBAL_STACK_SAFETY
       TR7_LIST5(tsc,
          TR7_FROM_INT(1),
          TR7_FROM_INT(1),
          TR7_FROM_INT(0),
+#else
+      TR7_LIST4(tsc,
+         TR7_FROM_INT(1),
+         TR7_FROM_INT(1),
+#endif
          INSTR(TSTRECORD),
          recdesc),
       TR7_NIL,
@@ -4471,10 +4503,16 @@ static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
    return mk_closure(tsc,
+#if GLOBAL_STACK_SAFETY
       TR7_LIST6(tsc,
          TR7_FROM_INT(1),
          TR7_FROM_INT(1),
          TR7_FROM_INT(0),
+#else
+      TR7_LIST5(tsc,
+         TR7_FROM_INT(1),
+         TR7_FROM_INT(1),
+#endif
          INSTR(GETRECORD),
          recdesc,
          TR7_FROM_INT(idx + RECORD_FIELD_OFFSET)),
@@ -4485,10 +4523,16 @@ static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
    return mk_closure(tsc,
+#if GLOBAL_STACK_SAFETY
       TR7_LIST6(tsc,
          TR7_FROM_INT(2),
          TR7_FROM_INT(2),
          TR7_FROM_INT(0),
+#else
+      TR7_LIST5(tsc,
+         TR7_FROM_INT(2),
+         TR7_FROM_INT(2),
+#endif
          INSTR(SETRECORD),
          recdesc,
          TR7_FROM_INT(idx + RECORD_FIELD_OFFSET)),
@@ -12060,8 +12104,10 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
 
    /* evaluate the expresion in the current context */
    z = TR7_CDR(z);
+#if GLOBAL_STACK_SAFETY
    stack_safe(tsc, 1 /* for s_run */  + (unsigned)TR7_TO_INT(TR7_CAR(z))); /* TODO CHECK!!! */
    z = TR7_CDR(z);
+#endif
    return s_run(tsc, z);
 }
 /*
@@ -12317,7 +12363,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 
          iloc = TR7_TO_INT(TR7_CAR(code));
          var1 = TR7_VECTOR_ITEM(locals, iloc);
-         PUSH_UNSAFE(tsc, var1);
+         PUSH(tsc, var1);
          code = TR7_CDR(code);
 
       CASE(item, INSTR(PROC))
@@ -12342,7 +12388,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(ARG))
 
-         PUSH_UNSAFE(tsc, tsc->values[0]);
+         PUSH(tsc, tsc->values[0]);
 
       CASE(item, INSTR(GETG))
 
@@ -12356,7 +12402,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(QUOTA))
 
-         PUSH_UNSAFE(tsc, TR7_CAR(code));
+         PUSH(tsc, TR7_CAR(code));
          code = TR7_CDR(code);
 
       CASE(item, INSTR(SETL0))
@@ -12392,7 +12438,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
          if (TR7_IS_VOID(loc->cdr))
             return Error_1(tsc, "unbound variable", loc->car);
-         PUSH_UNSAFE(tsc, loc->cdr);
+         PUSH(tsc, loc->cdr);
          code = TR7_CDR(code);
 
       CASE(item, INSTR(GETLA))
@@ -12406,7 +12452,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          code = TR7_CDR(code);
          iloc = TR7_TO_INT(TR7_CAR(code));
          var1 = TR7_VECTOR_ITEM(sublocs, iloc);
-         PUSH_UNSAFE(tsc, var1);
+         PUSH(tsc, var1);
          code = TR7_CDR(code);
 
       CASE(item, INSTR(GETL))
@@ -12471,8 +12517,10 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          TR7_VECTOR_ITEM(locals, FRAME_IDX_LINK) = tsc->stof_locals;
          tsc->stof_locals = val;
          code = TR7_CDR(code);
+#if GLOBAL_STACK_SAFETY
          stack_safe(tsc, (unsigned)TR7_TO_INT(TR7_CAR(code))); /* TODO CHECK!!! */
          code = TR7_CDR(code);
+#endif
 
 #if USE_SCHEME_CASE_LAMBDA
       CASE(item, INSTR(CASE_LAMBDA))
@@ -13112,7 +13160,11 @@ static int compile_lambda_body(cpl_t upper, tr7_t formals, tr7_t body, tr7_t *pr
       return rc;
 
    /* done */
+#if GLOBAL_STACK_SAFETY
    rc = cpl_emit3(&lcpl, TR7_FROM_INT(dot ? -nfor : nfor), TR7_FROM_INT(lcpl.count), TR7_FROM_INT(lcpl.maxstd));
+#else
+   rc = cpl_emit2(&lcpl, TR7_FROM_INT(dot ? -nfor : nfor), TR7_FROM_INT(lcpl.count));
+#endif
    if (rc < 0)
       return rc;
 
@@ -16278,7 +16330,11 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
    rc = compile_expression(&cpl, expr);
    /* emit let if needed */
    if (rc >= 0 && cpl.count > 0)
+#if GLOBAL_STACK_SAFETY
       rc = cpl_emit3(&cpl, INSTR(LET), TR7_FROM_INT(cpl.count), TR7_FROM_INT(cpl.maxstd));
+#else
+      rc = cpl_emit2(&cpl, INSTR(LET), TR7_FROM_INT(cpl.count));
+#endif
 #if 0
 log_str(tsc, "compiling ");
 log_item(tsc, expr);
