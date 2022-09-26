@@ -12297,7 +12297,7 @@ static tr7_t exec_multistore_values(tr7_engine_t tsc, tr7_t code, tr7_t values[]
 static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 {
    /*eval_status_t status;*/
-   int inest, iloc, cnt, nargs;
+   int inest, iloc, nargs;
    tr7_t item, proc, val, var1, var2, recdsc, recidx;
    tr7_pair_t loc;
    tr7_record_t rec;
@@ -12482,19 +12482,6 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = exec_multistore_values(tsc, code, &tsc->stack.cur[0], (unsigned)nargs);
          POP(tsc, nargs);
-
-      CASE(item, INSTR(LET))
-
-         cnt = TR7_TO_INT(TR7_CAR(code));
-         val = tr7_make_vector_fill(tsc, TR7_VOID, FRAME_VECSIZE(cnt));
-         locals = TR7_TO_VECTOR(val);
-         TR7_VECTOR_ITEM(locals, FRAME_IDX_LINK) = tsc->stof_locals;
-         tsc->stof_locals = val;
-         code = TR7_CDR(code);
-#if GLOBAL_STACK_SAFETY
-         stack_safe(tsc, (unsigned)TR7_TO_INT(TR7_CAR(code))); /* TODO CHECK!!! */
-         code = TR7_CDR(code);
-#endif
 
 #if USE_SCHEME_CASE_LAMBDA
       CASE(item, INSTR(CASE_LAMBDA))
@@ -12820,6 +12807,13 @@ static int cpl_emit2(cpl_t cpl, tr7_t v1, tr7_t v2)
 static int cpl_emit3(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3)
 {
    return cpl_emit(cpl, TR7_CONS4(cpl->tsc, v1, v2, v3, cpl->cont));
+}
+/*
+* prepend v1, v2, v3, v4 in front of current CONT
+*/
+static int cpl_emit4(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3, tr7_t v4)
+{
+   return cpl_emit(cpl, TR7_CONS5(cpl->tsc, v1, v2, v3, v4, cpl->cont));
 }
 /*
 * prepend lambda intro in front of current CONT
@@ -16308,7 +16302,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
    if (rc >= 0 && cpl.count > 0) {
       rc = cpl_emit_lambda_intro(&cpl, 0);
       if (rc >= 0)
-         TR7_CAR(cpl.cont) = INSTR(LET);
+         rc = cpl_emit4(&cpl, INSTR(LAMBDA), cpl_swap_cont(&cpl, TR7_NIL), INSTR(CALL), TR7_FROM_INT(0));
    }
 #if 0
 log_str(tsc, "compiling ");
@@ -16764,7 +16758,6 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _INSTR__(SETL0)         /* (SETL0 I ...)      set [0/I] with VAL  */
    _INSTR__(QUOTE)         /* (QUOTE X ...)      set VAL with X      */
    _INSTR__(QUOTA)         /* (QUOTA X ...)      push X              */
-   _INSTR__(LET)           /* (LET CNT STD ...)  enter CNT locals STD stack   */
    _INSTR__(MVAL)          /* (MVAL S... ...)    multi set VALUES    */
    _INSTR__(MSET)          /* (MSET CNT S... ...) multi set CNT S from ARGS */
    _INSTR__(DELAY)         /* (DELAY EXPR ...)   set VAL with delay(expr) */
