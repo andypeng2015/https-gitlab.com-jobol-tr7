@@ -246,21 +246,11 @@
 *
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
-*  ASSUME_TAIL_CALL_OPT       : 1 : Allows naming ASCII control codes
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
 *  STACKED_GC                 : 1 : GC use the program stack to mark recursively
 *  INSTR_SWITCH_CASE          : 0 : Use switch case for decoding instructions
 *  GLOBAL_STACK_SAFETY        : 0 : Ensure stack safety globally
 *
-* ASSUME_TAIL_CALL_OPT avoids returning to the main loop
-* of evaluation cycle if possible.
-* If your compiler correctly emits tails cut-off or if you
-* dont care of the stack size, let it defined to 1.
-*/
-#ifndef ASSUME_TAIL_CALL_OPT
-#define ASSUME_TAIL_CALL_OPT 1
-#endif
-/*
 * Normally that value must be 0.
 * When set to one, a garbage collection cycle is run
 * each time an allocation is required.
