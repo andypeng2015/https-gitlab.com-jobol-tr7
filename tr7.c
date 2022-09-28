@@ -11561,7 +11561,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
       break;
 
    case TOK_SHARP: /* #... */
-      sts = do_read_set_list2(tsc, TR7_FROM_OPER(PROCID(SHARP)), 0);
+      sts = do_read_set_list2(tsc, PROC(SHARP), 0);
       break;
 
    case TOK_DATSET: /* #N= */
