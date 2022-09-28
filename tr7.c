@@ -248,6 +248,7 @@
 * ----------------------------+---+----------------------------------
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
 *  STACKED_GC                 : 1 : GC use the program stack to mark recursively
+*  INSTR_FOR_PROC             : 0 : Use instruction for procedures
 *  INSTR_SWITCH_CASE          : 0 : Use switch case for decoding instructions
 *  GLOBAL_STACK_SAFETY        : 0 : Ensure stack safety globally
 *
@@ -263,6 +264,14 @@
 */
 #ifndef STACKED_GC
 # define STACKED_GC 1
+#endif
+/*
+* Creates and use instructions for procedures
+* This increase the size of the code
+* On test it has not shown significant improvements
+*/
+#ifndef INSTR_FOR_PROC
+# define INSTR_FOR_PROC 0
 #endif
 /*
 * Decode instructions using witch case instead of ifs
@@ -765,16 +774,33 @@ static int compile_body(cpl_t cpl, tr7_t args);
 #define INSTR(x)         FROM_INSTR(INSTRID(x))
 
 #define _INSTR__(CODE)   INSTRID(CODE),
+#if INSTR_FOR_PROC
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   INSTRID(CODE),
+#endif
 typedef enum {
 #include __FILE__
    INSTRID(MAXDEFINED)
 } instrid_t;
+
 #if SHOW_OPCODES
 #define _INSTR__(CODE)   "__" #CODE "__",
+#if INSTR_FOR_PROC
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   "__" #CODE "__",
+#endif
 static const char *instr_names[INSTRID(MAXDEFINED)] = {
 #include __FILE__
 };
 #endif
+
+/* TODO REMOVE BY SEPARATING PROC AND OPERS */
+#if INSTR_FOR_PROC
+static instrid_t proc2instr[] = {
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   INSTRID(CODE),
+#define ___OPER_(FUNC,CODE)                    0,
+#include __FILE__
+};
+#endif
+
 /*
 **************************************************************************
 * HACK FOR LOCATIONS
@@ -12582,6 +12608,20 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          tsc->nvalues = 1;
          return Cycle_Return;
 
+#if INSTR_FOR_PROC
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  \
+      CASE(item, INSTR(CODE))                 \
+         nargs = TR7_TO_INT(TR7_CAR(code));   \
+         code = TR7_CDR(code);                \
+         tsc->code = code;                    \
+         if (!check_args(tsc, nargs, MIN, MAX, TYP)) \
+               return do_raise(tsc, tsc->values[0], 0); \
+         sts = FUNC(tsc, nargs);              \
+         if (sts != Cycle_Continue)           \
+            return sts;
+#include __FILE__
+#endif
+
       ENDSWITCH
       ok_to_freely_gc(tsc);
    }
@@ -16080,7 +16120,14 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
 
    /* compile the proc */
    if (TR7_IS_OPER(found)) {
+#if INSTR_FOR_PROC
+      tr7_t instr = FROM_INSTR(TR7_TO_OPER(found) + INSTRID(CAR) - PROCID(CAR));
+/* TODO REMOVE BY SEPARATING PROC AND OPERS */
+      instr = FROM_INSTR(proc2instr[TR7_TO_OPER(found)]);
+      rc = cpl_emit2(cpl, instr, TR7_FROM_INT(nargs));
+#else
       rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(nargs), found);
+#endif
    }
    else {
       rc = cpl_emit2(cpl, INSTR(CALL), TR7_FROM_INT(nargs));
@@ -17320,7 +17367,7 @@ _BEGIN_LIBRARY_(srfi_136, "srfi/136")
    _PROC___(proc_record_desc_parent, "record-type-parent", 1, 1, TR7ARG_RECORD_DESC, RECDESCPARENT)
    _PROC___(proc_record_desc_fields, "record-type-fields", 1, 1, TR7ARG_RECORD_DESC, RECDESCFIELDS)
    _PROC___(proc_make_record_desc, "make-record-type-descriptor", 2, 3, TR7ARG_SYMBOL TR7ARG_PROPER_LIST TR7ARG_ANY, MKRECDESC)
-   _PROC___(proc_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MKRECORD)
+   _PROC___(proc_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MAKERECORD)
 _END_LIBRARY_(srfi_136)
 #endif
 
