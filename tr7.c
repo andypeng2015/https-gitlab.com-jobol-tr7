@@ -7079,6 +7079,7 @@ static int stack_push_list(tr7_engine_t tsc, tr7_t list)
    return r;
 }
 
+#if GLOBAL_STACK_SAFETY
 static int stack_safe(tr7_engine_t tsc, unsigned count)
 {
    while (tsc->stack.head + count > tsc->stack.cur)
@@ -7086,6 +7087,7 @@ static int stack_safe(tr7_engine_t tsc, unsigned count)
          return -1;
    return 0;
 }
+#endif
 
 static tr7_t *stack_enter_safe(tr7_engine_t tsc, unsigned count)
 {
