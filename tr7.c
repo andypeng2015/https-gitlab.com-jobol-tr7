@@ -5412,8 +5412,11 @@ static tr7_t mk_atom(tr7_engine_t tsc, const char *q, size_t length)
    char low[STRBUFFSIZE];
    size_t off = 0;
 
-   if (tsc->loadflags & LOADF_FOLDCASE)
+   if (tsc->loadflags & LOADF_FOLDCASE) {
+      if (length == 0 || length >= STRBUFFSIZE)
+         goto symbol; /* bad but ... */
       q = fold(low, q, length);
+   }
 
    c = q[off++];
    if ((c == '+') || (c == '-')) {
