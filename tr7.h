@@ -313,7 +313,7 @@ typedef tr7_pair_t tr7_t;
 *                  +---+---+ - - - - - +---+---+---+---+---+
 *  characters      |   |   |           | 0 | 1 |  SPECIAL  |
 *                  +---+---+ - - - - - +---+---+---+---+---+
-*  opcodes         |   |   |           | 1 | 0 |  SPECIAL  |
+*  predefineds     |   |   |           | 1 | 0 |  SPECIAL  |
 *                  +---+---+ - - - - - +---+---+---+---+---+
 *  SPARE VSP       |   |   |           | 1 | 1 |  SPECIAL  |
 *                  +---+---+ - - - - - +---+---+---+---+---+
@@ -344,9 +344,9 @@ typedef tr7_pair_t tr7_t;
 /*
 * Attribution of very special numbers
 */
-#define TR7_VSP_PREDEF       0    /* predefined constants */
+#define TR7_VSP_CONSTANT     0    /* constants */
 #define TR7_VSP_CHARACTER    1    /* character */
-#define TR7_VSP_OPCODE       2    /* predefined opcodes */
+#define TR7_VSP_PREDEF       2    /* predefined */
 #define TR7_VSP_SPARE        3    /* spare */
 /*
 * The VSP kind VSP_PREDEF
@@ -358,10 +358,10 @@ typedef tr7_pair_t tr7_t;
 *  - TR7_FALSE TR7_TRUE  the booleans values for False and True
 *  - TR7_EOF             the EOF (end-of-file) mark
 */
-#define TR7_NIL           TR7_MAKE_VSP(TR7_VSP_PREDEF,0)
-#define TR7_FALSE         TR7_MAKE_VSP(TR7_VSP_PREDEF,1)
-#define TR7_TRUE          TR7_MAKE_VSP(TR7_VSP_PREDEF,2)
-#define TR7_EOF           TR7_MAKE_VSP(TR7_VSP_PREDEF,3)
+#define TR7_NIL           TR7_MAKE_VSP(TR7_VSP_CONSTANT,0)
+#define TR7_FALSE         TR7_MAKE_VSP(TR7_VSP_CONSTANT,1)
+#define TR7_TRUE          TR7_MAKE_VSP(TR7_VSP_CONSTANT,2)
+#define TR7_EOF           TR7_MAKE_VSP(TR7_VSP_CONSTANT,3)
 /*
 * Macros for manipulating VSP kind VSP_PREDEF are:
 *
@@ -394,21 +394,21 @@ typedef tr7_pair_t tr7_t;
 #define TR7_FROM_CHAR(c)  TR7_MAKE_VSP(TR7_VSP_CHARACTER,c)
 #define TR7_CHAR_MAX      (TR7_VSP_UVALUE_MAX > UINT_MAX ? UINT_MAX : TR7_VSP_UVALUE_MAX)
 /*
-* The VSP kind VSP_OPCODE
+* The VSP kind VSP_PREDEF
 * -----------------------
 *
-* It is used to encode internal operations and syntaxes.
+* It is used to encode predefined procedures and syntaxes.
 *
 * It uses the least significant bit of the remaining
-* value to dstinguish between operator and syntax.
+* value to dstinguish between procedures and syntax.
 *
 * The idea is to implement the following schema:
 *
 *                   <- 26 or 58 bits ->  5   4   3   2   1   0
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
-*  operators       |   |   |           | 0 | OPCOD |  SPECIAL  |
+*  procedures      |   |   |           | 0 | PRDEF |  SPECIAL  |
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
-*  syntaxes        |   |   |           | 1 | OPCOD |  SPECIAL  |
+*  syntaxes        |   |   |           | 1 | PRDEF |  SPECIAL  |
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
 *
 * The wrapped value is unsigned.
@@ -416,46 +416,46 @@ typedef tr7_pair_t tr7_t;
 * To improve computing, the 6 lower bits of tr7_t items are treated
 * altogether.
 */
-#define TR7_WIDTH_OPCODE  (1 + TR7_WIDTH_VSP)
-#define TR7_MASK_OPCODE   (040 | TR7_MASK_VSP)
+#define TR7_WIDTH_PREDEF  (1 + TR7_WIDTH_VSP)
+#define TR7_MASK_PREDEF   (040 | TR7_MASK_VSP)
 /*
-* Macros for manipulating very special opcodes are:
+* Macros for manipulating very special predefineds are:
 *
-* TR7_TAG_OPCODE(k): returns the VSP tag of the for the VSP kind k
-* TR7_OPCODE(t): returns the VSP tag of a tr7_t t
-* TR7_IS_OPCODE(k,t): returns true if the tr7_t t is an opcode of kind k
-* TR7_OPCODE(t): returns the signed value of a special opcode tr7_t t
-* TR7_OPCODE(t): returns the unsigned value of a special opcode tr7_t t
-* TR7_MAKE_OPCODE(k,v): returns a special tr7_t of kind k and value v
+* TR7_TAG_PREDEF(k): returns the VSP tag of the for the VSP kind k
+* TR7_PREDEF(t): returns the VSP tag of a tr7_t t
+* TR7_IS_PREDEF(k,t): returns true if the tr7_t t is an predefined of kind k
+* TR7_PREDEF(t): returns the signed value of a special predefined tr7_t t
+* TR7_PREDEF(t): returns the unsigned value of a special predefined tr7_t t
+* TR7_MAKE_PREDEF(k,v): returns a special tr7_t of kind k and value v
 */
-#define TR7_TAG_OPCODE(k)    (((k) << TR7_WIDTH_VSP) | TR7_TAG_VSP(TR7_VSP_OPCODE))
-#define TR7_OPCODE_TAG(t)    (TR72I(t) & TR7_MASK_OPCODE)
-#define TR7_IS_OPCODE(k,t)   (TR7_OPCODE_TAG(t) == TR7_TAG_OPCODE(k))
-#define TR7_OPCODE_VALUE(t)  (TR72I(t) >> TR7_WIDTH_OPCODE)
-#define TR7_OPCODE_UVALUE(t) (TR72U(t) >> TR7_WIDTH_OPCODE)
-#define TR7_MAKE_OPCODE(k,v) I2TR7(((intptr_t)(v) << TR7_WIDTH_OPCODE) | (intptr_t)TR7_TAG_OPCODE(k))
+#define TR7_TAG_PREDEF(k)    (((k) << TR7_WIDTH_VSP) | TR7_TAG_VSP(TR7_VSP_PREDEF))
+#define TR7_PREDEF_TAG(t)    (TR72I(t) & TR7_MASK_PREDEF)
+#define TR7_IS_PREDEF(k,t)   (TR7_PREDEF_TAG(t) == TR7_TAG_PREDEF(k))
+#define TR7_PREDEF_VALUE(t)  (TR72I(t) >> TR7_WIDTH_PREDEF)
+#define TR7_PREDEF_UVALUE(t) (TR72U(t) >> TR7_WIDTH_PREDEF)
+#define TR7_MAKE_PREDEF(k,v) I2TR7(((intptr_t)(v) << TR7_WIDTH_PREDEF) | (intptr_t)TR7_TAG_PREDEF(k))
 /*
-* Subtypes of opcodes:
+* Subtypes of predefined:
 */
-#define TR7_OPCODE_OPERATOR  0   /* for operators */
-#define TR7_OPCODE_SYNTAX    1   /* for syntaxes */
+#define TR7_PREDEF_PROCEDURE 0   /* for prodedures */
+#define TR7_PREDEF_SYNTAX    1   /* for syntaxes */
 /*
-* The sub-OPCODE, VSP_OPERATOR
-* ----------------------------
+* The sub-PREDEF, VSP_PROCEDURE
+* -----------------------------
 *
-* It is used to encode operators. The wrapped value is unsigned.
+* It is used to encode procedures. The wrapped value is unsigned.
 *
 * Macros for manipulating VSP of this kind are:
 *
-* TR7_IS_OPER(t): returns true is tr7_t t wraps an operator
-* TR7_TO_OPER(t): returns the unsigned operator wrapped by tr7_t t
-* TR7_FROM_OPER(o): returns a tr7_t wrapping the operator o
+* TR7_IS_PROC(t): returns true is tr7_t t wraps a procedure
+* TR7_TO_PROC(t): returns the unsigned procedure wrapped by tr7_t t
+* TR7_FROM_PROC(o): returns a tr7_t wrapping the procedure o
 */
-#define TR7_IS_OPER(t)    TR7_IS_OPCODE(TR7_OPCODE_OPERATOR,t)
-#define TR7_TO_OPER(t)    ((unsigned)TR7_OPCODE_UVALUE(t))
-#define TR7_FROM_OPER(o)  TR7_MAKE_OPCODE(TR7_OPCODE_OPERATOR,o)
+#define TR7_IS_PROC(t)    TR7_IS_PREDEF(TR7_PREDEF_PROCEDURE,t)
+#define TR7_TO_PROC(t)    ((unsigned)TR7_PREDEF_UVALUE(t))
+#define TR7_FROM_PROC(o)  TR7_MAKE_PREDEF(TR7_PREDEF_PROCEDURE,o)
 /*
-* The sub-OPCODE, VSP_SYNTAX
+* The sub-PREDEF, VSP_SYNTAX
 * --------------------------
 *
 * It is used to encode syntaxes. The wrapped value is unsigned.
@@ -466,9 +466,9 @@ typedef tr7_pair_t tr7_t;
 * TR7_TO_SYNTAX(t): returns the unsigned syntax wrapped by tr7_t t
 * TR7_FROM_SYNTAX(s): returns a tr7_t wrapping the syntax s
 */
-#define TR7_IS_SYNTAX(t)    TR7_IS_OPCODE(TR7_OPCODE_SYNTAX,t)
-#define TR7_TO_SYNTAX(t)    ((unsigned)TR7_OPCODE_UVALUE(t))
-#define TR7_FROM_SYNTAX(s)  TR7_MAKE_OPCODE(TR7_OPCODE_SYNTAX,s)
+#define TR7_IS_SYNTAX(t)    TR7_IS_PREDEF(TR7_PREDEF_SYNTAX,t)
+#define TR7_TO_SYNTAX(t)    ((unsigned)TR7_PREDEF_UVALUE(t))
+#define TR7_FROM_SYNTAX(s)  TR7_MAKE_PREDEF(TR7_PREDEF_SYNTAX,s)
 /*
 *****************************************************************************
 * Defining tr7_pair_t

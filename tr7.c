@@ -748,16 +748,16 @@ static int compile_body(cpl_t cpl, tr7_t args);
 * Some temporary macros. To be checked later (TODO)
 */
 #define KEYWORD(k) TR7_FROM_SYNTAX(SYNTAXID(k)) /* TODO: RENAMING? */
-#define PROC(k)    TR7_FROM_OPER(PROCID(k))   /* TODO: RENAMING? */
+#define PROC(k)    TR7_FROM_PROC(PROCID(k))   /* TODO: RENAMING? */
 /*
 **************************************************************************
 * SECTION OPERATOR
 * ----------------
 *
 */
-#define FROM_OPER(i)     TR7_MAKE_VSP(TR7_VSP_PREDEF, ((i) + 1 + TR7_VSP_UVALUE(TR7_EOF)))
+#define FROM_OPER(i)     TR7_MAKE_VSP(TR7_VSP_CONSTANT, ((i) + 1 + TR7_VSP_UVALUE(TR7_EOF)))
 #define TO_OPER(t)       (TR7_VSP_UVALUE(t) - TR7_VSP_UVALUE(FROM_OPER(0)))
-#define IS_PREDEF(t)     TR7_IS_VSP(TR7_VSP_PREDEF,(t))
+#define IS_PREDEF(t)     TR7_IS_VSP(TR7_VSP_CONSTANT,(t))
 #define IS_OPER(t)       (IS_PREDEF(t) && TR72I(t) >= FROM_OPER(0))
 #define OPER(k)          FROM_OPER(OPERID(k))   /* TODO: RENAMING? */
 /*
@@ -4155,7 +4155,7 @@ static const char *get_synname(tr7_uint_t index)
 
 static void add_builtin_op(tr7_engine_t tsc, tr7_t envir, symbolid_t symbolid, int opnum, int issyntax)
 {
-   tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_OPER(opnum);
+   tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_PROC(opnum);
    tr7_t sb = SYMBOL_AT(symbolid);
    environment_set(tsc, sb, op, envir, 1);
 }
@@ -4306,7 +4306,7 @@ int tr7_is_proc(tr7_t t)
       * (call-with-current-continuation procedure?) ==> #t
       * in R^3 report sec. 6.9
       */
-      return TR7_IS_OPER(t)
+      return TR7_IS_PROC(t)
           || TR7_IS_LAMBDA(t)
           || TR7_IS_CONTINUATION(t)
           || TR7_IS_FF(t);
@@ -6534,7 +6534,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
       switch (TR7_VSP_TAG(item)) {
 
       /* predefined */
-      case TR7_TAG_VSP(TR7_VSP_PREDEF):
+      case TR7_TAG_VSP(TR7_VSP_CONSTANT):
          switch (item) {
          case TR7_NIL:   str = "()"; break;
          case TR7_FALSE: str = "#f"; break;
@@ -6552,16 +6552,16 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
 
       /* operator */
-      case TR7_TAG_VSP(TR7_VSP_OPCODE):
+      case TR7_TAG_VSP(TR7_VSP_PREDEF):
          port_write_utf8(tsc, pt, "#<");
-         if (TR7_IS_OPER(item)) {
+         if (TR7_IS_PROC(item)) {
             /* operator */
-            const char *opname = get_opname(TR7_TO_OPER(item), NULL);
+            const char *opname = get_opname(TR7_TO_PROC(item), NULL);
             if (opname != NULL)
                port_write_utf8(tsc, pt, opname);
             else {
                port_write_utf8(tsc, pt, "PROC ");
-               print_int(tsc, pt, 10, TR7_TO_OPER(item));
+               print_int(tsc, pt, 10, TR7_TO_PROC(item));
             }
          }
          else {
@@ -12057,7 +12057,7 @@ static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
       }
    }
 #endif
-   return execute_oper(tsc, TR7_TO_OPER(proc), nargs);
+   return execute_oper(tsc, TR7_TO_PROC(proc), nargs);
 }
 /*
 */
@@ -12185,8 +12185,8 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 #endif
 
    /* PROCEDURE ? */
-   if (TR7_IS_OPER(oper))
-      return execute_oper(tsc, TR7_TO_OPER(oper), nargs);
+   if (TR7_IS_PROC(oper))
+      return execute_oper(tsc, TR7_TO_PROC(oper), nargs);
 
    if (TR7_IS_CELL(oper)) {
       cell = TR7_TO_CELL(oper);
@@ -16133,9 +16133,9 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    std = cpl->std;
 
    /* compile the proc */
-   if (TR7_IS_OPER(found)) {
+   if (TR7_IS_PROC(found)) {
 #if INSTR_FOR_PROC
-      tr7_t instr = FROM_INSTR(TR7_TO_OPER(found) + INSTRID(CAR) - PROCID(CAR));
+      tr7_t instr = FROM_INSTR(TR7_TO_PROC(found) + INSTRID(CAR) - PROCID(CAR));
       rc = cpl_emit2(cpl, instr, TR7_FROM_INT(nargs));
 #else
       rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(nargs), found);
