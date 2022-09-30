@@ -849,7 +849,6 @@ static const char *instr_names[INSTRID(MAXDEFINED)] = {
 
 static void log_str(tr7_engine_t tsc, const char *string);
 static void log_item(tr7_engine_t tsc, tr7_t item);
-static void log_item_string(tr7_engine_t tsc, tr7_t item);
 
 static void finalize_buffer(tr7_engine_t tsc, tr7_cell_t a);
 static void finalize_port(tr7_engine_t tsc, tr7_cell_t a);
@@ -6805,14 +6804,13 @@ static void log_str(tr7_engine_t tsc, const char *string)
 
 static void log_item(tr7_engine_t tsc, tr7_t item)
 {
-   print_to(tsc, item, PRTFLG_ESCAPE | PRTFLG_LOOPS, IDX_STDERR);
+   print_to(tsc, item, PRTFLG_ESCAPE | PRTFLG_SHAREDS, IDX_STDERR);
 }
 
 static void log_item_string(tr7_engine_t tsc, tr7_t item)
 {
-   int pflags = TR7_IS_STRING(item) ? 0 : PRTFLG_ESCAPE | PRTFLG_LOOPS;
-   port_t *pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDERR));
-   do_print(tsc, pt, pflags, item);
+   int pflags = TR7_IS_STRING(item) ? 0 : PRTFLG_ESCAPE | PRTFLG_SHAREDS;
+   print_to(tsc, item, pflags, IDX_STDERR);
 }
 
 /*
