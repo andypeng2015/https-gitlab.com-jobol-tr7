@@ -354,7 +354,7 @@
 * SECTION TYPING
 * --------------
 *
-* Acces to symbols and operations by name
+* Acces to symbols by name
 *
 * - SYNTAXID(code)      expand to the index of the syntax of code
 * - OPERID(code)        expand to the index of the operator of code
@@ -374,9 +374,16 @@ typedef enum {
    SYNTAXID(MAXDEFINED)
 } syntaxid_t;
 /*
-* Definition of operid_t, the operation codes enumeration
+* Definition of procid_t, the procedure codes enumeration
 */
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PROCID(CODE),
+typedef enum {
+#include __FILE__
+   PROCID(MAXDEFINED)
+} procid_t;
+/*
+* Definition of operid_t, the operator codes enumeration
+*/
 #define ___OPER_(FUNC,CODE)                   OPERID(CODE),
 typedef enum {
 #include __FILE__
@@ -388,9 +395,6 @@ typedef enum {
 #define _SYMBOL_(NAME,CODE)                   SYMBOLID(CODE),
 #define _SYNTAX_(FUNC,NAME,CODE)              SYMBOLID(CODE),
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  SYMBOLID(CODE),
-#if SHOW_OPCODES
-#define ___OPER_(FUNC,CODE)                   SYMBOLID(CODE),
-#endif
 typedef enum {
 #include __FILE__
    SYMBOLID(MAXDEFINED)
@@ -639,11 +643,8 @@ typedef struct {
    unsigned hassymbol:1;
    unsigned symbolid:9;
    char *arg_tests_encoding;
-   union {
-      tr7_oper_t     oper;
-      tr7_proc_t     proc;
-   };
-} opdesc_t;
+   tr7_proc_t proc;
+} proc_desc_t;
 /*
 * definition a predefined libraries
 */
@@ -665,14 +666,11 @@ typedef struct {
 
 #define PRDFSYM(symbol)  STRINGBUF(TR7_HEAD_KIND_SYMBOL, symbol)
 
+static alignas(8) const struct tr7_buffer predefined_symbols[] = {
+
 #define _SYMBOL_(NAME,CODE)                   PRDFSYM(NAME),
 #define _SYNTAX_(FUNC,NAME,CODE)              PRDFSYM(NAME),
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
-#if SHOW_OPCODES
-#define ___OPER_(FUNC,CODE)                   PRDFSYM(OPCODE_PREFIX #CODE),
-#endif
-
-static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 #include __FILE__
 };
 /*
@@ -683,24 +681,18 @@ static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 */
 #define SYMBOL_AT(IDX)    TR7_FROM_SYMBOL(&predefined_symbols[IDX])
 #define SYMBOL(CODE)      SYMBOL_AT(SYMBOLID(CODE))
-
-
-
-
-
-
+/*
+* predeclaration of functions for being referenced in arrays
+*/
 #define _SYNTAX_(FUNC,NAME,CODE)                 static int FUNC(cpl_t, tr7_t);
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)     static eval_status_t FUNC(tr7_engine_t, int nargs);
 #define ___OPER_(FUNC,CODE)                      static eval_status_t FUNC(tr7_engine_t);
 #include __FILE__
-
-static const opdesc_t operations[] = {
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {1,1,1,MIN,MAX,1,SYMBOLID(CODE),TYP,{.proc=FUNC}},
-#if SHOW_OPCODES
-#define ___OPER_(FUNC,CODE)                       {0,0,0,0,0,1,SYMBOLID(CODE),NULL,{.oper=FUNC}},
-#else
-#define ___OPER_(FUNC,CODE)                       {0,0,0,0,0,0,0,NULL,{.oper=FUNC}},
-#endif
+/*
+* declares the array of procedures
+*/
+static const proc_desc_t procedures[] = {
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {1,1,1,MIN,MAX,1,SYMBOLID(CODE),TYP,FUNC},
 #include __FILE__
 };
 
@@ -721,7 +713,6 @@ static unsigned synsymbs[] = {
 struct oper_lib_count {
 #define _BEGIN_LIBRARY_(ID,NAME)              struct {
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)     char _##CODE##_;
-#define ___OPER_(FUNC,CODE)                      char _##CODE##_;
 #define _END_LIBRARY_(ID)                     } lib_##ID;
 #include __FILE__
 };
@@ -758,7 +749,35 @@ static int compile_body(cpl_t cpl, tr7_t args);
 */
 #define KEYWORD(k) TR7_FROM_SYNTAX(SYNTAXID(k)) /* TODO: RENAMING? */
 #define PROC(k)    TR7_FROM_OPER(PROCID(k))   /* TODO: RENAMING? */
-#define OPER(k)    TR7_FROM_OPER(OPERID(k))   /* TODO: RENAMING? */
+/*
+**************************************************************************
+* SECTION OPERATOR
+* ----------------
+*
+*/
+#define FROM_OPER(i)     TR7_MAKE_VSP(TR7_VSP_PREDEF, ((i) + 1 + TR7_VSP_UVALUE(TR7_EOF)))
+#define TO_OPER(t)       (TR7_VSP_UVALUE(t) - TR7_VSP_UVALUE(FROM_OPER(0)))
+#define IS_PREDEF(t)     TR7_IS_VSP(TR7_VSP_PREDEF,(t))
+#define IS_OPER(t)       (IS_PREDEF(t) && TR72I(t) >= FROM_OPER(0))
+#define OPER(k)          FROM_OPER(OPERID(k))   /* TODO: RENAMING? */
+/*
+* declare the operators
+*/
+static tr7_oper_t operators[] = {
+
+#define ___OPER_(FUNC,CODE)       FUNC,
+#include __FILE__
+};
+/*
+* declare the operator's names
+*/
+#if SHOW_OPCODES
+static const char *operator_names[] = {
+
+#define ___OPER_(FUNC,CODE)       "##" #CODE "##",
+#include __FILE__
+};
+#endif
 /*
 **************************************************************************
 * SECTION INSTRUCTION
@@ -788,15 +807,6 @@ typedef enum {
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   "__" #CODE "__",
 #endif
 static const char *instr_names[INSTRID(MAXDEFINED)] = {
-#include __FILE__
-};
-#endif
-
-/* TODO REMOVE BY SEPARATING PROC AND OPERS */
-#if INSTR_FOR_PROC
-static instrid_t proc2instr[] = {
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   INSTRID(CODE),
-#define ___OPER_(FUNC,CODE)                    0,
 #include __FILE__
 };
 #endif
@@ -4132,7 +4142,7 @@ static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *
 
 static const char *get_opname(tr7_uint_t index, const char *defname)
 {
-   const opdesc_t *ifo = &operations[index];
+   const proc_desc_t *ifo = &procedures[index];
    return ifo->hassymbol ? (const char*)predefined_symbols[ifo->symbolid].content : defname;
 }
 
@@ -4168,7 +4178,7 @@ static void add_builtin_lib(tr7_engine_t tsc, tr7_t envir, const libdef_t *slib)
 {
    unsigned idx = slib == builtin_libs ? 0 : (slib-1)->oper_last;
    unsigned end = slib->oper_last;
-   const opdesc_t *op = &operations[idx];
+   const proc_desc_t *op = &procedures[idx];
 
    for ( ; idx != end ; idx++, op++)
       if (op->named)
@@ -6531,7 +6541,13 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          case TR7_TRUE:  str = "#t"; break;
          case TR7_EOF:   str = "#<EOF>";  break;
          case TR7_VOID:  str = pflags ? "#<VOID>" : ""; break;
-         default: /*TODO*/ break;
+         default:
+#if SHOW_OPCODES
+            if (TO_OPER(item) < OPERID(MAXDEFINED))
+               str = operator_names[TO_OPER(item)];
+#endif
+            /* TODO */
+            break;
          }
          break;
 
@@ -11990,17 +12006,15 @@ error:
 * ---------------
 *
 */
-static eval_status_t execute_oper(tr7_engine_t tsc, operid_t op, int nargs)
+static eval_status_t execute_oper(tr7_engine_t tsc, procid_t op, int nargs)
 {
    eval_status_t r;
-   const opdesc_t *pcd = &operations[op];
+   const proc_desc_t *pcd = &procedures[op];
 
    /* check arguments */
    if (pcd->check
    && !check_args(tsc, nargs, pcd->min_arity, pcd->max_arity, pcd->arg_tests_encoding))
       r = do_raise(tsc, tsc->values[0], 0);
-   else if (!pcd->isproc) /* TODO remove me when PROC and OPER 100% separate */
-      r = Error_1(tsc, "not a proc", TR7_FROM_OPER(op));
    else {
       r = pcd->proc(tsc, nargs);
    }
@@ -12636,7 +12650,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
    while(tsc->stack.cur != tsc->stack.tail) {
       tr7_t oper = tsc->stack.cur[0];
       POP(tsc, 1);
-      if (TR7_IS_OPER(oper)) {
+      if (IS_OPER(oper)) {
 #if EXTRA_TRACING && USE_TRACING
          if (tsc->tracing) {
             log_str(tsc, "\nloop exec ");
@@ -12645,7 +12659,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
             stack_dump(tsc, 7);
          }
 #endif
-         es = operations[TR7_TO_OPER(oper)].oper(tsc);
+         es = operators[TO_OPER(oper)](tsc);
       }
       else {
 #if EXTRA_TRACING && USE_TRACING
@@ -16122,8 +16136,6 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    if (TR7_IS_OPER(found)) {
 #if INSTR_FOR_PROC
       tr7_t instr = FROM_INSTR(TR7_TO_OPER(found) + INSTRID(CAR) - PROCID(CAR));
-/* TODO REMOVE BY SEPARATING PROC AND OPERS */
-      instr = FROM_INSTR(proc2instr[TR7_TO_OPER(found)]);
       rc = cpl_emit2(cpl, instr, TR7_FROM_INT(nargs));
 #else
       rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(nargs), found);
