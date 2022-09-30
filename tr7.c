@@ -11340,6 +11340,9 @@ static eval_status_t proc_eval(tr7_engine_t tsc, int nargs)
    if (nargs == 1)
       stack_push_safe_1(tsc, OPER(IEVAL));
    else {
+      tr7_t env = tsc->envir;
+      tsc->envir = tsc->stack.cur[1];
+      tsc->stack.cur[1] = env;
       stack_push_safe_2(tsc, OPER(IEVAL), tsc->stack.cur[0]);
       tsc->stack.cur[2] = OPER(SENV);
    }
