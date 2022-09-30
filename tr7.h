@@ -159,6 +159,8 @@ typedef tr7_pair_t tr7_t;
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
 *  tr7_double_t    |   |   |           |   |   |   | 1 | 0 | 0 |
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  SPARE POINTER   |   |   |           |   |   |   | 1 | 1 | 0 |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
 *
 * Wrapped integrals:
 *
@@ -166,9 +168,11 @@ typedef tr7_pair_t tr7_t;
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
 *  tr7_int_t even  |   |   |           |   |   |   | 0 | 0 | 1 |
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
+*  specials        |   |   |           |   |   |   | 0 | 1 | 1 |
+*                  +---+---+ - - - - - +---+---+---+---+---+---+
 *  tr7_int_t odd   |   |   |           |   |   |   | 1 | 0 | 1 |
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
-*  specials        |   |   |           |   |   |   | 0 | 1 | 1 |
+*  SPARE INTEGRAL  |   |   |           |   |   |   | 1 | 1 | 1 |
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
 *
 * When interpreting the meaning of a value, it is important to distinguish
@@ -235,7 +239,7 @@ typedef tr7_pair_t tr7_t;
 *
 *                   <----- 30 or 62 upper  bits ------>  1   0
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
-*  tr7_int_t even  |   |   |           |   |   |   |   | 0 | 1 |
+*  tr7_int_t       |   |   |           |   |   |   |   | 0 | 1 |
 *                  +---+---+ - - - - - +---+---+---+---+---+---+
 */
 #define TR7_WIDTH_INT      2   /* count of bit used to identify integers */
@@ -296,7 +300,7 @@ typedef tr7_pair_t tr7_t;
 * The kind "special" (TR7_KIND_SPECIAL) is subdivided in 4 sub kinds
 * called "very special cases" and noted kind of VSP.
 *
-* VSP are used to encode booleans, eof, oper and chars
+* VSP are used to encode NIL, booleans, eof, procedure, syntaxes and characters
 *
 * The 4 VSP are defined by taking the 2 least significant bits of the
 * value of specials.
@@ -310,6 +314,8 @@ typedef tr7_pair_t tr7_t;
 *  characters      |   |   |           | 0 | 1 |  SPECIAL  |
 *                  +---+---+ - - - - - +---+---+---+---+---+
 *  opcodes         |   |   |           | 1 | 0 |  SPECIAL  |
+*                  +---+---+ - - - - - +---+---+---+---+---+
+*  SPARE VSP       |   |   |           | 1 | 1 |  SPECIAL  |
 *                  +---+---+ - - - - - +---+---+---+---+---+
 *
 * To improve computing, the 5 lower bits of tr7_t items are treated
