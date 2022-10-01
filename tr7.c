@@ -501,7 +501,7 @@ struct _port_ {
       /* regular files */
       struct {
          FILE *file;      /* recorded filename if any */
-         char *filename;  /* an utf8 encoded string */
+         tr7_t filename;  /* the filename as a string */
       } stdio;
 
       /* string/bytearray/scratch */
@@ -1115,6 +1115,9 @@ mark_cell:
    case TR7_HEAD_KIND_PORT:
       if (TR7_CELL_PORT__PORT_(cell)->flags & (port_string | port_bytevector))
          mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
+      else if (TR7_CELL_PORT__PORT_(cell)->flags & port_file)
+         mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.stdio.filename);
+
       /*@fallthrough@*/
 
    case TR7_HEAD_KIND_STRING:
@@ -1274,6 +1277,8 @@ mark_cell:
    case TR7_HEAD_KIND_PORT:
       if (TR7_CELL_PORT__PORT_(cell)->flags & (port_string | port_bytevector))
          mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
+      else if (TR7_CELL_PORT__PORT_(cell)->flags & port_file)
+         mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.stdio.filename);
       /*@fallthrough@*/
 
    case TR7_HEAD_KIND_STRING:
@@ -2984,8 +2989,8 @@ static int search_access_file(
 
    if (!found && TR7_IS_PORT(tsc->loadport)) {
       port_t *pt = TR7__PORT__PORT(tsc->loadport);
-      if (pt && (pt->flags & port_file) && pt->rep.stdio.filename != NULL) {
-         envpath = pt->rep.stdio.filename;
+      if (pt && (pt->flags & port_file) && TR7_IS_STRING(pt->rep.stdio.filename)) {
+         envpath = (const char*)TR7_CONTENT_STRING(pt->rep.stdio.filename);
          for (len = strlen(envpath) ; len > 0 && envpath[len] != DIR_SEP_CHAR ; len--);
          if (len > 0)
             found = search_access_file_in(envpath, len, basename, baselength, path, pathsize, suffixes, nrsuffixes);
@@ -4783,8 +4788,6 @@ static void port_rep_finalize(tr7_engine_t tsc, port_t *pt)
    if (pt->flags & port_file) {
       if (pt->flags & port_closeit)
          fclose(pt->rep.stdio.file);
-      if (pt->rep.stdio.filename)
-         tsc->free(pt->rep.stdio.filename);
    }
    else if (pt->flags & port_ownbuf)
       tsc->free(pt->rep.inmem.start);
@@ -4797,8 +4800,7 @@ static void port_rep_close(tr7_engine_t tsc, port_t *pt, int flag)
       if (pt->flags & port_file) {
          if (pt->flags & port_closeit)
             fclose(pt->rep.stdio.file);
-         if (pt->rep.stdio.filename)
-            tsc->free(pt->rep.stdio.filename);
+         pt->rep.stdio.filename = TR7_VOID;
       }
       pt->flags = port_free;
    }
@@ -4838,7 +4840,7 @@ static port_t *port_rep_for_file(tr7_engine_t tsc, FILE * f, unsigned prop, cons
    if (pt != NULL) {
       pt->flags = port_file | prop;
       pt->rep.stdio.file = f;
-      pt->rep.stdio.filename = fn == NULL ? NULL :  memalloc_copy_stringz(tsc, fn, strlen(fn));
+      pt->rep.stdio.filename = fn == NULL ? TR7_VOID : tr7_make_string_copy(tsc, fn);
 #if WITH_DEBUG
       pt->line = 1;
 #endif
@@ -7575,10 +7577,10 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
    /* make sure error is not in REPL */
    if (TR7_IS_PORT(tsc->loadport)) {
       port_t *pt = TR7__PORT__PORT(tsc->loadport);
-      int ln = pt->line;
-      const char *fname = pt->flags & port_file ? pt->rep.stdio.filename : NULL;
 
-      if (fname) {
+      if ((pt->flags & port_file) && TR7_IS_STRING(pt->rep.stdio.filename)) {
+         int ln = pt->line;
+         const char *fname = (const char*)TR7_CONTENT_STRING(pt->rep.stdio.filename);
          sts = snprintf(sbuf, sizeof sbuf, "(%s : %i) ", fname, ln);
          if (sts > 0 && sts < (int)sizeof sbuf)
             offset = sts;
