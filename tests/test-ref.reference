@@ -658,13 +658,13 @@ tr7> (car '((a) b c d))
 tr7> (car '(1 . 2))
 1
 tr7> (car '())
-Error: (test-ref.scm : 754) argument 1 must be pair: (())
+Error: (test-ref.scm : 754) when calling car, argument 1 must be pair: (())
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
-Error: (test-ref.scm : 758) argument 1 must be pair: (())
+Error: (test-ref.scm : 758) when calling cdr, argument 1 must be pair: (())
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -1405,5 +1405,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 54380 items were recovered (435040), 149984795 free now (1199878360/1200000000).
+gc...done: 54410 items were recovered (435280), 149984790 free now (1199878320/1200000000).
 tr7> 

@@ -12192,73 +12192,138 @@ static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, nargs, s.list);
 }
 
-/*****************************************************************************/
+/*
+**************************************************************************
+* SECTION CHECK_ARGUMENTS
+* -----------------------
+*
+*/
+#define CHECK_ARG_OK          0
+#define CHECK_ARG_BAD_COUNT   1
+#define CHECK_ARG_AT_LEAST    2
+#define CHECK_ARG_AT_MOST     3
+#define CHECK_ARG_AT_ARG      4
+#define CHECK_ARG_TYPE_MASK   7
+#define CHECK_ARG_SHIFT       3
+#define CHECK_ARG_MAKE(arg,typ) (((arg)<<CHECK_ARG_SHIFT)|(typ))
+#define CHECK_ARG_TYPE(cksts)   ((cksts) & CHECK_ARG_TYPE_MASK)
+#define CHECK_ARG_VALUE(cksts)  ((cksts) >> CHECK_ARG_SHIFT)
+
+static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nargs, tr7_t symbol, const char *tststr)
+{
+   static const char *precisions[3] = { "", " at least", " at most" };
+   static const char *descriptions[] = {
+      NULL,
+      NULL,
+      "string",
+      "symbol",
+      "port",
+      "input port",
+      "output port",
+      "environment",
+      "pair",
+      "pair or '()",
+      "character",
+      "vector",
+      "number",
+      "integer",
+      "non-negative integer",
+      "bytevector",
+      "proc",
+      "error-object",
+      "byte",
+      "record",
+      "record type descriptor",
+      "proper list"
+   };
+   char msg[STRBUFFSIZE];
+   int nxttst, curtst, offset = 0;
+   int i, typ = CHECK_ARG_TYPE(cksts), val = CHECK_ARG_VALUE(cksts);
+
+   if (TR7_IS_SYMBOL(symbol))
+      offset = snprintf(msg, sizeof msg, "when calling %s, ", TR7_CONTENT_SYMBOL(symbol));
+
+   switch (typ) {
+   case CHECK_ARG_BAD_COUNT:
+   case CHECK_ARG_AT_LEAST:
+   case CHECK_ARG_AT_MOST:
+      offset += snprintf(&msg[offset], sizeof msg - offset,
+                  "needs%s %d argument(s)",
+                  precisions[typ - CHECK_ARG_BAD_COUNT], val);
+      break;
+   case CHECK_ARG_AT_ARG:
+      curtst = *tststr;
+      if (curtst) {
+         nxttst = *++tststr;
+         for(i = 0 ; nxttst && i < val ; i++, nxttst = *++tststr)
+            curtst = nxttst;
+         if (curtst > TR7ARG_ANY_NUM  && curtst < (int)(sizeof descriptions / sizeof *descriptions)) {
+            offset += snprintf(&msg[offset], sizeof msg - offset,
+                           "argument %d must be %s",
+                           val + 1, descriptions[curtst]);
+            break;
+         }
+      }
+      /*@fallthrough@*/
+   default:
+      offset += snprintf(&msg[offset], sizeof msg - offset, "unexpected situation");
+      break;
+   }
+   tsc->values[0] = mk_error_1(tsc, msg, tr7_list_n(tsc, nargs, tsc->stack.cur), tsc->typdesc_error);
+   return do_raise(tsc, tsc->values[0], 0);
+}
 static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr)
 {
    tr7_t arg;
-   const char *diag;
-   char msg[STRBUFFSIZE];
    char nxttst, curtst;
-   int i;
+   int i = 0;
 
-   if (nargs < min_args) {
-      snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)",
-             min_args == max_args ? "" : " at least", min_args);
-      goto error;
-   }
-   if (nargs > max_args && max_args >= 0) {
-      snprintf(msg, STRBUFFSIZE, "needs%s %d argument(s)",
-                  min_args == max_args ? "" : " at most", max_args);
-      goto error;
-   }
+   if (nargs < min_args)
+      return CHECK_ARG_MAKE(min_args, min_args == max_args ? CHECK_ARG_BAD_COUNT : CHECK_ARG_AT_LEAST);
+
+   if (nargs > max_args && max_args >= 0)
+      return CHECK_ARG_MAKE(max_args, min_args == max_args ? CHECK_ARG_BAD_COUNT : CHECK_ARG_AT_MOST);
+
    /* test arguments */
-   if (tststr) {
-      curtst = *tststr++;
-      nxttst = curtst ? *tststr++ : 0;
-      /* count of scanned arguments */
-      for(i = 0 ; i < nargs ; i++) {
-         arg = tsc->stack.cur[i];
-         if (curtst) {
-            /* check the type of the argument */
-            diag = NULL;
-            switch (curtst) {
-            case TR7ARG_STRING_NUM: if (!(TR7_IS_STRING(arg))) diag = "string"; break;
-            case TR7ARG_SYMBOL_NUM: if (!(TR7_IS_SYMBOL(arg))) diag = "symbol"; break;
-            case TR7ARG_PORT_NUM: if (!(TR7_IS_PORT(arg))) diag = "port"; break;
-            case TR7ARG_INPORT_NUM: if (!(tr7_is_input_port(arg))) diag = "input port"; break;
-            case TR7ARG_OUTPORT_NUM: if (!(tr7_is_output_port(arg))) diag = "output port"; break;
-            case TR7ARG_ENVIRONMENT_NUM: if (!(TR7_IS_ENVIRONMENT(arg))) diag = "environment"; break;
-            case TR7ARG_PAIR_NUM: if (!(TR7_IS_PAIR(arg))) diag = "pair"; break;
-            case TR7ARG_ANY_LIST_NUM: if (!(TR7_IS_PAIR(arg) || TR7_IS_NIL(arg))) diag = "pair or '()"; break;
-            case TR7ARG_CHAR_NUM: if (!(TR7_IS_CHAR(arg))) diag = "character"; break;
-            case TR7ARG_VECTOR_NUM: if (!(TR7_IS_VECTOR(arg))) diag = "vector"; break;
-            case TR7ARG_NUMBER_NUM: if (!(tr7_is_number(arg))) diag = "number"; break;
-            case TR7ARG_INTEGER_NUM: if (!(tr7_is_integer(arg))) diag = "integer"; break;
-            case TR7ARG_NATURAL_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0)) diag = "non-negative integer"; break;
-            case TR7ARG_BYTEVEC_NUM: if (!(TR7_IS_BYTEVECTOR(arg))) diag = "bytevector"; break;
-            case TR7ARG_PROC_NUM: if (!(tr7_is_proc(arg))) diag = "proc"; break;
-            case TR7ARG_ERROBJ_NUM: if (!tr7_is_error(tsc, arg)) diag = "error-object"; break;
-            case TR7ARG_BYTE_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0 && tr7_to_int(arg) <= 255)) diag = "byte"; break;
-            case TR7ARG_RECORD_NUM: if (!tr7_is_record(arg)) diag = "record"; break;
-            case TR7ARG_RECORD_DESC_NUM: if (!tr7_is_record_desc(arg)) diag = "record type descriptor"; break;
-            case TR7ARG_PROPER_LIST_NUM: if (tr7_list_length(arg) < 0) diag = "proper list"; break;
-            default: break;
-            }
-            if (diag) {
-               snprintf(msg, STRBUFFSIZE, "argument %d must be %s", i + 1, diag);
-               goto error;
-            }
-            if (nxttst) {
-               curtst = nxttst;
-               nxttst = *tststr++;
-            }
-         }
+   if (tststr == NULL || (curtst = *tststr) == 0)
+      return CHECK_ARG_OK;
+
+   nxttst = *++tststr;
+   /* count of scanned arguments */
+   for( ; i < nargs ; i++) {
+      /* check the type of the argument */
+      arg = tsc->stack.cur[i];
+      switch (curtst) {
+      case TR7ARG_STRING_NUM: if (!(TR7_IS_STRING(arg))) goto badarg; break;
+      case TR7ARG_SYMBOL_NUM: if (!(TR7_IS_SYMBOL(arg))) goto badarg; break;
+      case TR7ARG_PORT_NUM: if (!(TR7_IS_PORT(arg))) goto badarg; break;
+      case TR7ARG_INPORT_NUM: if (!(tr7_is_input_port(arg))) goto badarg; break;
+      case TR7ARG_OUTPORT_NUM: if (!(tr7_is_output_port(arg))) goto badarg; break;
+      case TR7ARG_ENVIRONMENT_NUM: if (!(TR7_IS_ENVIRONMENT(arg))) goto badarg; break;
+      case TR7ARG_PAIR_NUM: if (!(TR7_IS_PAIR(arg))) goto badarg; break;
+      case TR7ARG_ANY_LIST_NUM: if (!(TR7_IS_PAIR(arg) || TR7_IS_NIL(arg))) goto badarg; break;
+      case TR7ARG_CHAR_NUM: if (!(TR7_IS_CHAR(arg))) goto badarg; break;
+      case TR7ARG_VECTOR_NUM: if (!(TR7_IS_VECTOR(arg))) goto badarg; break;
+      case TR7ARG_NUMBER_NUM: if (!(tr7_is_number(arg))) goto badarg; break;
+      case TR7ARG_INTEGER_NUM: if (!(tr7_is_integer(arg))) goto badarg; break;
+      case TR7ARG_NATURAL_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0)) goto badarg; break;
+      case TR7ARG_BYTEVEC_NUM: if (!(TR7_IS_BYTEVECTOR(arg))) goto badarg; break;
+      case TR7ARG_PROC_NUM: if (!(tr7_is_proc(arg))) goto badarg; break;
+      case TR7ARG_ERROBJ_NUM: if (!tr7_is_error(tsc, arg)) goto badarg; break;
+      case TR7ARG_BYTE_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0 && tr7_to_int(arg) <= 255)) goto badarg; break;
+      case TR7ARG_RECORD_NUM: if (!tr7_is_record(arg)) goto badarg; break;
+      case TR7ARG_RECORD_DESC_NUM: if (!tr7_is_record_desc(arg)) goto badarg; break;
+      case TR7ARG_PROPER_LIST_NUM: if (tr7_list_length(arg) < 0) goto badarg; break;
+      default: break;
+      }
+      if (nxttst) {
+         curtst = nxttst;
+         nxttst = *++tststr;
       }
    }
-   return 1;
-error:
-   tsc->values[0] = mk_error_1(tsc, msg, tr7_list_n(tsc, nargs, tsc->stack.cur), tsc->typdesc_error);
-   return 0;
+   return CHECK_ARG_OK;
+badarg:
+   return CHECK_ARG_MAKE(i, CHECK_ARG_AT_ARG);
 }
 /*
 **************************************************************************
@@ -12305,11 +12370,10 @@ static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
 {
    procid_t op = TR7_TO_PROC(proc);
    const proc_desc_t *pcd = &procedures[op];
-
-   /* check arguments */
-   if (check_args(tsc, nargs, pcd->min_arity, pcd->max_arity, pcd->argtypes))
-      return pcd->proc(tsc, nargs);
-   return do_raise(tsc, tsc->values[0], 0);
+   int cksts = check_args(tsc, nargs, pcd->min_arity, pcd->max_arity, pcd->argtypes);
+   if (cksts != CHECK_ARG_OK)
+      return raise_check_args_error(tsc, cksts, nargs, SYMBOL_AT(pcd->symbolid), pcd->argtypes);
+   return pcd->proc(tsc, nargs);
 }
 /*
 */
@@ -12389,12 +12453,13 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
 static eval_status_t execute_ff(tr7_engine_t tsc, tr7_ff_t ff, int nargs)
 {
    tr7_t r, argv[TR7_FF_NARGS_MAXIMUM];
-   int min_args, max_args;
+   int cksts, min_args, max_args;
 
    min_args = TR7_FF_NARGS_MIN(ff);
    max_args = TR7_FF_NARGS_MAX(ff);
-   if (!check_args(tsc, nargs, min_args, max_args, ff->typargs))
-      return do_raise(tsc, tsc->values[0], 0);
+   cksts = check_args(tsc, nargs, min_args, max_args, ff->typargs);
+   if (cksts != CHECK_ARG_OK)
+      return raise_check_args_error(tsc, cksts, nargs, ff->symbol, ff->typargs);
    if (nargs) {
       if (max_args > 0)
          memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
@@ -12876,8 +12941,9 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
          nargs = TR7_TO_INT(TR7_CAR(code));   \
          code = TR7_CDR(code);                \
          tsc->code = code;                    \
-         if (!check_args(tsc, nargs, MIN, MAX, TYP)) \
-               return do_raise(tsc, tsc->values[0], 0); \
+         iloc = check_args(tsc, nargs, MIN, MAX, TYP); \
+         if (iloc != CHECK_ARG_OK)           \
+            return raise_check_args_error(tsc, iloc, nargs, SYMBOL(CODE), TYP); \
          sts = FUNC(tsc, nargs);              \
          if (sts != Cycle_Continue)           \
             return sts;
