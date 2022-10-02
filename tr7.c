@@ -7710,8 +7710,27 @@ static void init_stdports(tr7_engine_t tsc)
    make_stdport(tsc, SYMBOL(CURR_ERRPORT), IDX_STDERR);
 }
 
-/* ========== Evaluation Cycle: handling errors ========== */
+/*
+**************************************************************************
+* SECTION ERROR
+* =============
+*
+*/
+#define ERROR_FIELD_MESSAGE    (RECORD_FIELD_OFFSET + 0)
+#define ERROR_FIELD_IRRITANTS  (RECORD_FIELD_OFFSET + 1)
+#define ERROR_FIELD_COUNT      2
+#if WITH_DEBUG
+#define ERROR_FIELD_STACK      (RECORD_FIELD_OFFSET + 2)
+#undef  ERROR_FIELD_COUNT
+#define ERROR_FIELD_COUNT      3
+#endif
 
+static void init_errors(tr7_engine_t tsc)
+{
+   tsc->typdesc_error = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, ERROR_FIELD_COUNT);
+   tsc->typdesc_read_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
+   tsc->typdesc_file_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
+}
 
 /* test if item is an error */
 int tr7_is_error(tr7_engine_t tsc, tr7_t item)
@@ -7741,19 +7760,23 @@ static tr7_t error_item(tr7_engine_t tsc, tr7_t errobj, int index)
 /* access error message */
 tr7_t tr7_error_message(tr7_engine_t tsc, tr7_t errobj)
 {
-   return error_item(tsc, errobj, RECORD_FIELD_OFFSET + 0);
+   return error_item(tsc, errobj, ERROR_FIELD_MESSAGE);
 }
 
 /* access error irritants */
 tr7_t tr7_error_irritants(tr7_engine_t tsc, tr7_t errobj)
 {
-   return error_item(tsc, errobj, RECORD_FIELD_OFFSET + 1);
+   return error_item(tsc, errobj, ERROR_FIELD_IRRITANTS);
 }
 
 /* create an instance of error */
 static tr7_t mk_error_instance(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t irritants)
 {
-   return mk_record_instance(tsc, errdsc, TR7_LIST2(tsc, msg, irritants));
+   tr7_t rest = TR7_NIL;
+#if WITH_DEBUG
+   rest = TR7_CONS2(tsc, TR7_NIL, rest);
+#endif
+   return mk_record_instance(tsc, errdsc, TR7_CONS3(tsc, msg, irritants, rest));
 }
 
 static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
@@ -16778,9 +16801,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    oblist_add_predefined_symbols(tsc);
    init_stdports(tsc);
    init_opers(tsc);
-   tsc->typdesc_error = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, 2);
-   tsc->typdesc_read_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
-   tsc->typdesc_file_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
+   init_errors(tsc);
    tsc->typdesc_syntax_var = mk_record_desc(tsc, SYMBOL(SYNVAR), TR7_FALSE, 2);
 
    /* init else */
