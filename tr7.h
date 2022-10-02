@@ -1012,6 +1012,7 @@ typedef struct tr7_ff *tr7_ff_t;
 
 struct tr7_ff {
    tr7_head_t    head;
+   tr7_t         symbol;
    tr7_C_func_t  func;
    void         *closure;
    const char   *typargs;
@@ -1324,7 +1325,7 @@ struct tr7_C_func_list
 TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_list_t *list, unsigned n);
 TR7_EXPORT void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
 
-TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
+TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, tr7_t symbol, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
 
 
 /*

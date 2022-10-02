@@ -1154,8 +1154,8 @@ mark_cell:
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_FOREIGN:
-      exmark = 0;
-      extend = 4;
+      exmark = 1;
+      extend = 5;
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_CONTINUATION:
@@ -1290,8 +1290,8 @@ mark_cell:
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_FOREIGN:
-      exmark = 0;
-      extend = 4;
+      exmark = 1;
+      extend = 5;
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_CONTINUATION:
@@ -4235,20 +4235,22 @@ static void init_opers(tr7_engine_t tsc)
 **************************************************************************
 *
 */
-tr7_t tr7_make_C_func(tr7_engine_t tsc, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure)
+tr7_t tr7_make_C_func(tr7_engine_t tsc, tr7_t symbol, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure)
 {
    tr7_ff_t ff;
 
-   if (min_args < 0 || min_args > TR7_FF_NARGS_MAXIMUM
+   if ((!TR7_IS_SYMBOL(symbol) && !TR7_IS_FALSE(symbol))
+    || min_args < 0 || min_args > TR7_FF_NARGS_MAXIMUM
     || (max_args >= 0 && (max_args < min_args || max_args > TR7_FF_NARGS_MAXIMUM))
     || (max_args < 0 && (max_args + min_args < -1 || max_args + min_args > 0 || -max_args > TR7_FF_NARGS_MAXIMUM)))
-      return TR7_NIL;
+      return TR7_FALSE;
 
    ff = GET_CELLS(tsc, ff, 0);
    if (!ff)
-      return TR7_NIL;
+      return TR7_FALSE;
 
    ff->head = TR7_MAKE_FF_HEAD(max_args, min_args);
+   ff->symbol = symbol;
    ff->func = func;
    ff->closure = closure;
    ff->typargs = typargs;
@@ -16946,7 +16948,10 @@ void tr7_define(tr7_engine_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
 
 void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure)
 {
-   tr7_define(tsc, tsc->global_env, tr7_get_symbol(tsc, name, 1), tr7_make_C_func(tsc, min_args, max_args, typargs, func, closure));
+   tr7_t symbol = tr7_get_symbol(tsc, name, 1);
+   tr7_t cfunc = tr7_make_C_func(tsc, symbol, min_args, max_args, typargs, func, closure);
+   if (!TR7_IS_FALSE(cfunc))
+      tr7_define(tsc, tsc->global_env, symbol, cfunc);
 }
 
 void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_list_t *list, unsigned count)
