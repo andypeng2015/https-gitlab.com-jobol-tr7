@@ -634,15 +634,11 @@ typedef eval_status_t (*tr7_proc_t)(tr7_engine_t,int);
 * definition of operation description
 */
 typedef struct {
-   unsigned check:1;
-   unsigned named:1;
-   unsigned isproc:1;
-   unsigned min_arity:5;
-   unsigned max_arity:13;
-#define INF_ARG 0x1fff
-   unsigned hassymbol:1;
-   unsigned symbolid:9;
-   char *arg_tests_encoding;
+   int8_t min_arity;
+   int8_t max_arity;
+#define INF_ARG -1
+   uint16_t symbolid;
+   const char *argtypes;
    tr7_proc_t proc;
 } proc_desc_t;
 /*
@@ -692,7 +688,7 @@ static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 * declares the array of procedures
 */
 static const proc_desc_t procedures[] = {
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {1,1,1,MIN,MAX,1,SYMBOLID(CODE),TYP,FUNC},
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {MIN,MAX,SYMBOLID(CODE),TYP,FUNC},
 #include __FILE__
 };
 
@@ -4144,13 +4140,13 @@ static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *
 *
 */
 
-static const char *get_opname(tr7_uint_t index, const char *defname)
+static const char *get_proc_name(tr7_uint_t index, const char *defname)
 {
    const proc_desc_t *ifo = &procedures[index];
-   return ifo->hassymbol ? (const char*)predefined_symbols[ifo->symbolid].content : defname;
+   return (const char*)predefined_symbols[ifo->symbolid].content;
 }
 
-static const char *get_synname(tr7_uint_t index)
+static const char *get_syn_name(tr7_uint_t index)
 {
    if (index >= sizeof synsymbs / sizeof synsymbs[0])
       return NULL;
@@ -4185,8 +4181,7 @@ static void add_builtin_lib(tr7_engine_t tsc, tr7_t envir, const libdef_t *slib)
    const proc_desc_t *op = &procedures[idx];
 
    for ( ; idx != end ; idx++, op++)
-      if (op->named)
-         add_builtin_op(tsc, envir, (symbolid_t)op->symbolid, idx, 0);
+      add_builtin_op(tsc, envir, (symbolid_t)op->symbolid, idx, 0);
 
    idx = slib == builtin_libs ? 0 : (slib-1)->syn_last;
    end = slib->syn_last;
@@ -6557,7 +6552,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          port_write_utf8(tsc, pt, "#<");
          if (TR7_IS_PROC(item)) {
             /* operator */
-            const char *opname = get_opname(TR7_TO_PROC(item), NULL);
+            const char *opname = get_proc_name(TR7_TO_PROC(item), NULL);
             if (opname != NULL)
                port_write_utf8(tsc, pt, opname);
             else {
@@ -6567,7 +6562,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          }
          else {
             /* syntax */
-            const char *syname = get_synname(TR7_TO_SYNTAX(item));
+            const char *syname = get_syn_name(TR7_TO_SYNTAX(item));
             if (syname != NULL)
                port_write_utf8(tsc, pt, syname);
             else {
@@ -12009,36 +12004,9 @@ error:
 * ---------------
 *
 */
-static eval_status_t execute_oper(tr7_engine_t tsc, procid_t op, int nargs)
-{
-   eval_status_t r;
-   const proc_desc_t *pcd = &procedures[op];
-
-   /* check arguments */
-   if (pcd->check
-   && !check_args(tsc, nargs, pcd->min_arity, pcd->max_arity, pcd->arg_tests_encoding))
-      r = do_raise(tsc, tsc->values[0], 0);
-   else {
-      r = pcd->proc(tsc, nargs);
-   }
-   if (tsc->no_memory) {
-      fprintf(stderr, "No memory!\n");
-      return Cycle_OOM;
-   }
 #if USE_TRACING
-   if (r == Cycle_Return && tsc->tracing) {
-      log_str(tsc, "\nReturns: ");
-      log_item(tsc, tsc->values[0]);
-      log_str(tsc, "\n");
-   }
-#endif
-   return r;
-}
-/*
-*/
-static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
+static void trace_invoke_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
 {
-#if USE_TRACING
    if (tsc->tracing) {
       int idx;
       log_str(tsc, "\nApply/");
@@ -12059,8 +12027,27 @@ static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
          log_str(tsc, "\n");
       }
    }
+}
+static void trace_return_proc(tr7_engine_t tsc)
+{
+   if (tsc->tracing) {
+      log_str(tsc, "\nReturns: ");
+      log_item(tsc, tsc->values[0]);
+      log_str(tsc, "\n");
+   }
+}
 #endif
-   return execute_oper(tsc, TR7_TO_PROC(proc), nargs);
+/*
+*/
+static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
+{
+   procid_t op = TR7_TO_PROC(proc);
+   const proc_desc_t *pcd = &procedures[op];
+
+   /* check arguments */
+   if (check_args(tsc, nargs, pcd->min_arity, pcd->max_arity, pcd->argtypes))
+      return pcd->proc(tsc, nargs);
+   return do_raise(tsc, tsc->values[0], 0);
 }
 /*
 */
@@ -12166,30 +12153,12 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
    tr7_closure_t closure;
 
 #if USE_TRACING
-   if (tsc->tracing) {
-      log_str(tsc, "\nApply/");
-      log_item(tsc, TR7_FROM_INT(nargs));
-      log_str(tsc, " ");
-      log_item(tsc, oper);
-      log_str(tsc, " to:\n");
-      for (idx = 0 ; idx < (int)tsc->nvalues ; idx++) {
-         log_str(tsc, "   *= ");
-         log_item(tsc, tsc->values[idx]);
-         log_str(tsc, "\n");
-      }
-      for (idx = 0 ; idx < nargs ; idx++) {
-         log_str(tsc, "  ");
-         log_item(tsc, TR7_FROM_INT(idx));
-         log_str(tsc, ": ");
-         log_item(tsc, tsc->stack.cur[idx]);
-         log_str(tsc, "\n");
-      }
-   }
+   trace_invoke_proc(tsc, oper, nargs);
 #endif
 
    /* PROCEDURE ? */
    if (TR7_IS_PROC(oper))
-      return execute_oper(tsc, TR7_TO_PROC(oper), nargs);
+      return execute_proc(tsc, oper, nargs);
 
    if (TR7_IS_CELL(oper)) {
       cell = TR7_TO_CELL(oper);
@@ -12385,6 +12354,9 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
          proc = TR7_CAR(code);
          code = TR7_CDR(code);
          tsc->code = code;
+#if USE_TRACING
+         trace_invoke_proc(tsc, proc, nargs);
+#endif
          sts = execute_proc(tsc, proc, nargs);
          if (sts != Cycle_Continue)
             return sts;
@@ -12676,6 +12648,10 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          es = execute(tsc, oper);
          tsc->code = TR7_NIL;
       }
+      if (tsc->no_memory) {
+         log_str(tsc, "No memory!\n");
+         es = Cycle_OOM;
+      }
 #if EXTRA_TRACING && USE_TRACING
       if (tsc->tracing) {
          log_str(tsc, "\n---loop exec -> ");
@@ -12693,15 +12669,18 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
 #endif
       ok_to_freely_gc(tsc);
       switch(es) {
-      case Cycle_Goto:
       case Cycle_Return:
+#if USE_TRACING
+         trace_return_proc(tsc);
+         /*@fallthrough@*/
+#endif
+      case Cycle_Goto:
+      default:
          break;
       case Cycle_Exit:
       case Cycle_OOM:
       case Cycle_Leave:
          return es;
-      default:
-         break;
       }
    }
    return Cycle_Leave;
