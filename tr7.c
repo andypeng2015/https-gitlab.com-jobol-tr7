@@ -47,6 +47,8 @@
 * Macros have to be set at compile time using compiling option
 * of the form -DMACRONAME=1 or -DMACRONAME=0
 *
+* Features of R7RS-small
+* ----------------------------+---+----------------------------------
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
 *  USE_SCHEME_CASE_LAMBDA     : 1 : Implement (scheme case-lambda)
@@ -63,7 +65,7 @@
 *  USE_SCHEME_REPL            : 1 : Implement (scheme repl)
 *  USE_SCHEME_TIME            : 1 : Implement (scheme time)
 *  USE_SCHEME_WRITE           : 1 : Implement (scheme write)
-*  USE_SCHEME_R5RS            : 1 : Implement (scheme r5rs)
+*  USE_SCHEME_R5RS            : 0 : Implement part of (scheme r5rs)
 *  USE_SRFI_136               : 1 : Implement (srfi 136)
 */
 #ifndef USE_SCHEME_CASE_LAMBDA
@@ -109,29 +111,21 @@
 #define USE_SCHEME_WRITE 1
 #endif
 #ifndef USE_SCHEME_R5RS
-#define USE_SCHEME_R5RS 1
+#define USE_SCHEME_R5RS 0
 #endif
+/*
+* Other SRFI
+* ----------------------------+---+----------------------------------
+*  Macro                       Def  Description
+* ----------------------------+---+----------------------------------
+*  USE_SRFI_136               : 1 : Implement (srfi 136)
+*/
 #ifndef USE_SRFI_136
 #define USE_SRFI_136 1
 #endif
 /*
-*
-*/
-#ifndef DIR_SEP_CHAR
-#define DIR_SEP_CHAR   '/'               /* directory separator */
-#endif
-#ifndef PATH_SEP_CHAR
-#define PATH_SEP_CHAR  ':'               /* item separator */
-#endif
-#ifndef LIB_SEP_CHAR
-#define LIB_SEP_CHAR   DIR_SEP_CHAR
-#endif
-#ifndef BASENAME_SIZE
-#define BASENAME_SIZE  200
-#endif
-/*
-* The macros below define tunable features:
-*
+* TR7 specific features
+* ----------------------------+---+----------------------------------
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
 *  DUMP_LAMBDAS               : 0 : Allows to dump code of lambdas
@@ -194,8 +188,8 @@
 #  undef NO_WCHAR
 #endif
 /*
-* The macros below define constants used internally
-*
+* Internal constants
+* ----------------------------+-------+----------------------------------
 *  Macro                       Default  Description
 * ----------------------------+-------+----------------------------------
 *  ITEM_NSEGMENT              :    10 : Maximum count of segments
@@ -207,6 +201,10 @@
 *  UNREAD_COUNT               :     5 : Size of unread buffer
 *  NOMEM_LEVEL                :    20 : Count of cell raising no_memory
 *  NVALUESMAX                 :    20 : Maximum count of values (for results ...)
+*  DIR_SEP_CHAR               :   '/' : Directory separator character
+*  PATH_SEP_CHAR              :   ':' : Path list item separator charater
+*  LIB_SEP_CHAR       :  DIR_SEP_CHAR : Separator of library item for paths
+*  BASENAME_SIZE              :   200 : Maximum length of library path
 */
 #ifndef ITEM_NSEGMENT
 //#define ITEM_NSEGMENT   10
@@ -241,9 +239,21 @@
 #ifndef NVALUESMAX
 # define NVALUESMAX 20
 #endif
+#ifndef DIR_SEP_CHAR
+#define DIR_SEP_CHAR   '/'
+#endif
+#ifndef PATH_SEP_CHAR
+#define PATH_SEP_CHAR  ':'
+#endif
+#ifndef LIB_SEP_CHAR
+#define LIB_SEP_CHAR   DIR_SEP_CHAR
+#endif
+#ifndef BASENAME_SIZE
+#define BASENAME_SIZE  200
+#endif
 /*
-* The macros below define tunable code optimizations:
-*
+* Tunable code optimizations:
+* ----------------------------+---+----------------------------------
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
