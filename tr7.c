@@ -12898,7 +12898,8 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
 }
 /*
 * find the pseudo location of symbol in a given environment
-* return its value in found and its level as below:
+* if not found, either return return NULL or create it if create isn't null
+* return its value if found and its level as below:
 *   0 means global level
 *   1 means current compilation level
 *   2 means upper compilation level
@@ -12906,7 +12907,7 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
 *  ...
 * requires: cpl_is_symbol(symbol) != 0
 */
-static int compile_search_pseudoloc_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc, tr7_t env)
+static int compile_get_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc, tr7_t env, int create)
 {
    int depth;
    cpl_t it;
@@ -12927,7 +12928,7 @@ static int compile_search_pseudoloc_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *pse
    if (TR7_IS_SYMBOL(symbol)) {
       /* yes, search environment */
       loc = environment_location(NULL, env, symbol);
-      if (loc == NULL)
+      if (loc == NULL && create)
          /* not existing already, force its creation */
          loc = environment_location(cpl->tsc, env, symbol);
       *pseudoloc = loc;
@@ -12944,6 +12945,20 @@ static int compile_search_pseudoloc_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *pse
          return depth;
    }
    return 0;
+}
+/*
+* find the pseudo location of symbol in a given environment
+* return its value in found and its level as below:
+*   0 means global level
+*   1 means current compilation level
+*   2 means upper compilation level
+*   3 means upper upper compilation level
+*  ...
+* requires: cpl_is_symbol(symbol) != 0
+*/
+static int compile_search_pseudoloc_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc, tr7_t env)
+{
+   return compile_get_pseudoloc(cpl, symbol, pseudoloc, env, 1);
 }
 /*
 * find the pseudo location of symbol in the compiling environment
@@ -14616,26 +14631,26 @@ struct trfmr {
 /*
 * search the binding of a definition
 */
-static tr7_t syntax_search_in_definition(struct trfmr *trf, tr7_t symbol)
+static tr7_pair_t syntax_search_in_definition(struct trfmr *trf, tr7_t symbol)
 {
-   int found;
-   tr7_t value, vars;
+   tr7_pair_t loc;
+   tr7_t vars;
    if (trf->cpltrf == NULL)
-      found = environment_get(trf->trf->env, symbol, &value);
+      loc = environment_location(NULL, trf->trf->env, symbol);
    else {
       vars = trf->cpltrf->vars;
       trf->cpltrf->vars = trf->dvars;
-      found = compile_search_value(trf->cpltrf, symbol, &value) >= 0;
+      compile_get_pseudoloc(trf->cpltrf, symbol, &loc, trf->cpltrf->tsc->envir, 0);
       trf->cpltrf->vars = vars;
    }
-   return found ? value : symbol;
+   return loc;
 }
 
-static tr7_t syntax_search_for_expression(struct trfmr *trf, tr7_t symbol)
+static tr7_pair_t syntax_search_for_expression(struct trfmr *trf, tr7_t symbol)
 {
-   tr7_t value;
-   int found = compile_search_value(trf->cpl, symbol, &value) >= 0;
-   return found ? value : symbol;
+   tr7_pair_t loc;
+   compile_get_pseudoloc(trf->cpl, symbol, &loc, trf->cpl->tsc->envir, 0);
+   return loc;
 }
 /*
 * delivers for the given pseudo-symbol 'symbol' the pseudo-symbol
@@ -14733,10 +14748,23 @@ static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
    /* literal ? */
    pair = tr7_memq_pair(pattern, trf->literals); /* search in literals */
    if (pair != NULL) {
+      if (!TR7_IS_SYMBOL(scan))
+         return 0;
       /* if found, is a literal */
-      x = syntax_search_in_definition(trf, pattern);
-      y = syntax_search_for_expression(trf, scan);
-      return TR7EQ(x, y);
+      tr7_pair_t locx = syntax_search_in_definition(trf, pattern);
+      tr7_pair_t locy = syntax_search_for_expression(trf, scan);
+#if 0
+log_str(trf->tsc, "        pattern ");
+log_item(trf->tsc, pattern);
+log_str(trf->tsc, " -> ");
+log_item(trf->tsc, locx == NULL ? TR7_VOID : TR7_FROM_PAIR(locx));
+log_str(trf->tsc, "\n           scan ");
+log_item(trf->tsc, scan);
+log_str(trf->tsc, " -> ");
+log_item(trf->tsc, locy == NULL ? TR7_VOID : TR7_FROM_PAIR(locy));
+log_str(trf->tsc, "\n");
+#endif
+      return locx == locy && (TR7EQ(pattern, scan) || locx == NULL);
    }
 
    /* matches a non literal */
