@@ -210,14 +210,14 @@
 */
 #ifndef ITEM_NSEGMENT
 //#define ITEM_NSEGMENT   10
-#define ITEM_NSEGMENT   1
+#define ITEM_NSEGMENT   3
 #endif
 #ifndef ITEM_SEGSIZE
 //#define ITEM_SEGSIZE    15000
 #define ITEM_SEGSIZE    150000000
 #endif
 #ifndef NSEGMENT_INITIAL
-#define NSEGMENT_INITIAL 3
+#define NSEGMENT_INITIAL 1
 #endif
 #if NSEGMENT_INITIAL > ITEM_NSEGMENT
 #  undef NSEGMENT_INITIAL
@@ -1113,7 +1113,6 @@ mark_cell:
          mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
       else if (TR7_CELL_PORT__PORT_(cell)->flags & port_file)
          mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.stdio.filename);
-
       /*@fallthrough@*/
 
    case TR7_HEAD_KIND_STRING:
@@ -1163,7 +1162,7 @@ mark_cell:
 mark_cell_next:
    if (setmarked(tsc, cell, extend))
       return;
-   if (!exmark)
+   if (exmark == 0)
       return;
    for(idx = 1 ; idx < exmark ; idx++)
       mark(tsc, ((tr7_vector_t)cell)->items[idx]);
@@ -1171,21 +1170,6 @@ mark_cell_next:
    goto next;
 }
 #else
-/*
-* mark as used the 'count' successives cells starting at 'head'
-* returns 1 if already marked
-*/
-static int ismarked(tr7_engine_t tsc, tr7_cell_t head, memseg_t **pms, unsigned *picell)
-{
-   memseg_t *ms = *pms = search_memseg(tsc, head);
-   if (!ms)
-      return 0;
-   unsigned icell = *picell = (unsigned) (head - ms->cells);
-   unsigned imark = (icell >> 5) << 1;
-   unsigned ibit  = icell & 31;
-   uint32_t bits  = ((uint32_t) 1) << ibit;
-   return ms->flags[imark] & bits;
-}
 /*
 *  We use algorithm E (Knuth, The Art of Computer Programming Vol.1,
 *  sec. 2.3.5), the Schorr-Deutsch-Waite link-inversion algorithm,
@@ -1201,8 +1185,6 @@ static void mark(tr7_engine_t tsc, tr7_t o)
    tr7_t current;
    tr7_t upper;
    tr7_t tmp;
-   memseg_t *ms;
-   unsigned icell = 0;
    unsigned extend; /* full extend in count of cell of a cell */
    unsigned exmark; /* extend of the cell after head to be marked */
 
@@ -1227,21 +1209,16 @@ mark_a:
       goto mark_next;
 
    case KIND_TMP_PROG_LOC:
-      current = TMP_PROG_LOC_TO_PAIR(current);
-      pair = TR7_TO_PAIR(current);
-      if (setmarked(tsc, (tr7_cell_t) pair, NCELL_OF_PTR(pair)))
-         goto mark_next;
-      mark(tsc, pair->car);
-      current = pair->cdr;
-      goto mark_a;
+      pair = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(current));
+      if (!setmarked(tsc, (tr7_cell_t) pair, NCELL_OF_PTR(pair))) {
+         mark(tsc, pair->car);
+         mark(tsc, pair->cdr);
+      }
+      goto mark_next;
 
-   case TR7_KIND_SPECIAL:
-   case TR7_KIND_EINT:
-   case TR7_KIND_OINT:
    default:
-      break;
+      goto mark_next;
    }
-   goto mark_next;
 
 mark_pair:
    /* mark the pair */
@@ -1259,9 +1236,6 @@ mark_pair:
 mark_cell:
    /* mark a cell */
    cell = TR7_TO_CELL(current);
-   if (ismarked(tsc, cell, &ms, &icell))
-      goto mark_next; /* already marked */
-
    switch (TR7_CELL_KIND(cell)) {
    case TR7_HEAD_KIND_RATIONAL:
    case TR7_HEAD_KIND_COMPLEX:
@@ -1290,7 +1264,7 @@ mark_cell:
       goto mark_cell_next;
 
    case TR7_HEAD_KIND_CONTINUATION:
-      exmark = 2 + TR7_HEAD_VALUE(cell->head);
+      exmark = 1 + TR7_HEAD_VALUE(cell->head);
       break;
 
    case TR7_HEAD_KIND_PROMISE:
@@ -1322,8 +1296,8 @@ mark_cell:
    extend = 1 + exmark;
 
 mark_cell_next:
-   if (ms)
-      markmemseg(ms, icell, extend);
+   if (setmarked(tsc, cell, extend))
+      goto mark_next;
    if (exmark == 0)
       goto mark_next;
 
@@ -12230,7 +12204,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
       }
    }
 
-   return Error_0(tsc, "illegal function");
+   return Error_1(tsc, "illegal function", oper);
 }
 /*
 */
