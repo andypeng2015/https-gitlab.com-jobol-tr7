@@ -3850,8 +3850,14 @@ void tr7_num_lcm(tr7_num_t *n, tr7_t t)
 static tr7_int_t exsqrt_int(tr7_int_t x, tr7_int_t *pr)
 {
    tr7_int_t i, i2, r, ii;
+   int n;
 
-   i = 1 + (x >> 1);
+   for (i = x, n = 0 ; i >> 6 ; i >>= 2, n++);
+   if (i < 16)
+      i = i < 4 ? 1 : i < 9 ? 2 : 3;
+   else
+      i = i < 36 ? (i < 25 ? 4 : 5) : (i < 49 ? 6 : 7);
+   i <<= n;
    for (;;) {
       i2 = i * i;
       r = x - i2;
