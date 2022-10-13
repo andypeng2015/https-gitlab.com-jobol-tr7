@@ -120,17 +120,17 @@
 
      The main directory contains:
        - COPYING        BSD-0 license
-       - examples/      some examples
        - Makefile       the make file
-       - r7rs.pdf       R7RS small
-       - README.txt     this text
-       - srfi/          some SRFI available
-       - tests/         some tests
-       - TODO           note of what is to be done
        - tr7.c          the scheme engine
        - tr7.h          header for developpers using the scheme engine
-       - tr7i.c         a standa alone scheme REPL using the engine
-       - tr7i.scm       the REPL in scheme with colors
+       - r7rs.pdf       R7RS small
+       - README.txt     this text
+       - TODO           note of what is to be done
+       - srfi/          some SRFI available (see below)
+       - examples/      some examples
+       - tests/         some tests
+       - tr7i.c         a standalone scheme REPL using the engine
+       - tr7i.scm       the REPL in scheme with colors (in progress)
 
      Compilation is done using make. The targets are:
        - libtr7.a       static library containing the engine
@@ -142,6 +142,11 @@
        - dynlib=no      don't activate loading of dynamic libraries
        - wchar=no       remove reference to wchar_t and wchar.h
 
+     Current SRFIs:
+       - SRFI-1: lists
+       - SRFI-69: basic hash tables
+       - SRFI-111: boxes
+       - SRFI-136: simple record inheritance (conditionnal builtin)
 
 
      Programmer's Reference
