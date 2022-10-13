@@ -858,7 +858,7 @@ static int do_load(tr7_engine_t tsc);
 static int compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs);
-static eval_status_t execute(tr7_engine_t tsc, tr7_t code);
+static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code);
 
 #define STACK_INITIAL_SIZE    1000
 #define STACK_GROW_MUL        3
@@ -7635,7 +7635,7 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
    tsc->code = tsc->stack.cur[0];
    tsc->stof_locals = tsc->stack.cur[1];
    POP(tsc, 2);
-   return execute(tsc, tsc->code);
+   return loop_code(tsc, tsc->code);
 }
 
 /* implement OPERID(IEVAL) */
@@ -12282,7 +12282,7 @@ static tr7_t exec_multistore_values(tr7_engine_t tsc, tr7_t code, tr7_t values[]
 }
 /*
 */
-static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
+static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
 {
    /*eval_status_t status;*/
    int inest, iloc, nargs;
@@ -12626,7 +12626,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
             stack_dump(tsc, 7);
          }
 #endif
-         es = execute(tsc, oper);
+         es = loop_code(tsc, oper);
          tsc->code = TR7_NIL;
       }
       if (tsc->no_memory) {
@@ -12665,6 +12665,12 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
       }
    }
    return Cycle_Leave;
+}
+
+static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
+{
+   stack_push_safe_2(tsc, code, OPER(LEAVE));
+   return loop_execute(tsc);
 }
 
 /*
@@ -15982,6 +15988,8 @@ static int cpl_export(cpl_t cpl, tr7_t args, tr7_t fromenv, tr7_t toenv)
       rc = environment_get(fromenv, exports[1], &value);
       if (!rc)
          return cpl_error_validity(cpl, "export symbol not found", exports[1]);
+      if (TR7_IS_VOID(value))
+         return cpl_error_validity(cpl, "export symbol not defined", exports[1]);
       rc = environment_set(cpl->tsc, exports[2], value, toenv, 1);
       if (!rc)
          return cpl_oom(cpl);
