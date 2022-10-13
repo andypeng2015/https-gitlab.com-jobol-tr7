@@ -5527,19 +5527,20 @@ static tr7_t mk_atom(tr7_engine_t tsc, const char *q, size_t length)
             has_dec_point = 1;
          }
          else if ((c == 'e') || (c == 'E')) {
-            if (has_fp_exp ||length == off)
+            if (has_fp_exp || length == off)
                goto symbol;
             c = q[off];
             if (c == '-' || c == '+') {
                if (length == ++off)
                   goto symbol;
             }
+            has_fp_exp = 1;
          }
          else
             goto symbol;
       }
    }
-   if (has_dec_point)
+   if (has_dec_point || has_fp_exp)
       return tr7_from_double(tsc, atof(q)); /* TODO: length ? */
    return tr7_from_int(tsc, atol(q)); /* TODO: length ? */
 
