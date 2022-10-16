@@ -16073,24 +16073,16 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
 
 
 
-/* helper to implement 'include' and 'include-ci' */
-static int do_syn_include(cpl_t cpl, tr7_t args, int flags)
-{
-   tr7_t value;
-   int rc = cpl_get_include_list(cpl, args, flags, &value);
-   return rc < 0 ? rc : compile_body(cpl, value);
-}
-
 /* implement 'include' */
 static int syn_include(cpl_t cpl, tr7_t args)
 {
-   return do_syn_include(cpl, args, 0);
+   return cpl_do_include(cpl, args, 0);
 }
 
 /* implement 'include-ci' */
 static int syn_include_ci(cpl_t cpl, tr7_t args)
 {
-   return do_syn_include(cpl, args, LOADF_FOLDCASE);
+   return cpl_do_include(cpl, args, LOADF_FOLDCASE);
 }
 
 
