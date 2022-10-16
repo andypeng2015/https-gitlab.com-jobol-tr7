@@ -11416,7 +11416,7 @@ enum read_errors {
 static int do_read_set(tr7_engine_t tsc, tr7_t item, int stsok)
 {
    tsc->values[0] = item;
-   return TR7_IS_NIL(item) ? read_error_oom : stsok;
+   return TR7_IS_NIL(item) ? -read_error_oom : stsok;
 }
 
 static int do_read_set_list2(tr7_engine_t tsc, tr7_t item, int stsok)
