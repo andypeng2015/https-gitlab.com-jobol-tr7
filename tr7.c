@@ -636,11 +636,10 @@ struct tr7_engine {
 #define LOADF_INTERACTIVE (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
 
    const char *strings[__Tr7_StrID_Count__];
-   tr7_t datums;
+   tr7_t datums;        /* handling references when reading s-expr */
 #if WITH_DEBUG
    int last_line;       /* last readen line or start of line_starts */
    tr7_t line_starts;   /* a-list of starts of lines */
-   tr7_t filename;      /* filename of the readen line */
    tr7_t curcode;       /* currently executed code */
 #endif
    struct {
@@ -1627,7 +1626,6 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->datums);
 #if WITH_DEBUG
    mark(tsc, tsc->line_starts);
-   mark(tsc, tsc->filename);
    mark(tsc, tsc->curcode);
 #endif
    mark(tsc, tsc->typdesc_error);
@@ -7881,11 +7879,6 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
 static eval_status_t _oper_ieval(tr7_engine_t tsc)
 {
    int rc;
-#if WITH_DEBUG
-   tsc->last_line = 0;
-   tsc->line_starts = TR7_NIL;
-   tsc->filename = TR7_VOID;
-#endif
    rc = compile(tsc, tsc->stack.cur[0]);
    POP(tsc, 1);
    return rc >= 0 ? s_run(tsc, tsc->values[0]) : do_raise(tsc, tsc->values[0], 0);
@@ -11893,40 +11886,70 @@ static tr7_t solve_datums(tr7_t item, tr7_t datums)
    return item;
 }
 
-static int do_read_with_datum(tr7_engine_t tsc, port_t *pt)
+/*
+* Read from the port 'pt', either just one s-expr when 'all'==0
+* or a list of all s-expr until end of file when 'all'!=0.
+* Solves the internal datum references.
+* When no debug is required, set the single value with the read
+* expression.
+* When debug (WITH_DEBUG!=0) is required, returns 3 values:
+* the readen s-expr, the filename (string) and line indications
+*/
+static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
 {
    int sts, tok;
-   tsc->datums = TR7_NIL;
+   tr7_t result = TR7_NIL;
 #if WITH_DEBUG
+   tr7_t filename = pt->flags & port_file ? pt->rep.stdio.filename : TR7_VOID;
    int line = pt->line;
    tsc->last_line = line;
    tsc->line_starts = TR7_NIL;
-   tsc->filename = pt->flags & port_file ? pt->rep.stdio.filename : TR7_VOID;
 #endif
-   tok = read_token(tsc, pt);
-   if (tok == TOK_EOF) {
-      tsc->values[0] = TR7_EOF;
-      sts = 0;
-   }
-   else {
-      sts = do_read_with_token(tsc, pt, 0, tok);
-#if WITH_DEBUG
-      tsc->line_starts = tr7_reverse_in_place(tsc->line_starts, TR7_NIL);
-      tsc->last_line = line;
-/*
-log_str(tsc, "LINESTARTS=");
-log_item(tsc, tsc->line_starts);
-log_str(tsc, "\n");
-*/
-#endif
-      if (sts < 0)
-         tsc->values[0] = TR7_NIL;
-      else if (!TR7_IS_NIL(tsc->datums)) {
-         tsc->values[0] = solve_datums(tsc->values[0], tsc->datums);
-         sts = !TR7_IS_NIL(tsc->values[0]);
+   tsc->datums = TR7_NIL;
+   do {
+      tok = read_token(tsc, pt);
+      if (tok == TOK_EOF) {
+         if (all) {
+            result = tr7_reverse_in_place(result, TR7_NIL);
+            sts = !TR7_IS_NIL(result);
+            all = 0;
+         }
+         else {
+            result = TR7_EOF;
+            sts = 0;
+         }
       }
-      tsc->datums = TR7_NIL;
+      else {
+         sts = do_read_with_token(tsc, pt, 0, tok);
+         if (sts < 0) {
+            result = TR7_NIL;
+            all = 0;
+         }
+         else {
+            if (!TR7_IS_NIL(tsc->datums)) {
+               tsc->values[0] = solve_datums(tsc->values[0], tsc->datums);
+               tsc->datums = TR7_NIL;
+            }
+            if (all)
+               result = TR7_CONS2(tsc, tsc->values[0], result);
+            else {
+               result = tsc->values[0];
+               sts = !TR7_IS_NIL(result);
+            }
+         }
+      }
    }
+   while (all);
+   tsc->values[0] = result;
+#if WITH_DEBUG
+   tsc->line_starts = tr7_reverse_in_place(tsc->line_starts, TR7_NIL);
+   tsc->values[1] = filename;
+   tsc->values[2] = tsc->line_starts;
+   tsc->last_line = line;
+   tsc->nvalues = 3;
+#else
+   tsc->nvalues = 1;
+#endif
    return sts;
 }
 
@@ -11948,7 +11971,7 @@ static eval_status_t proc_sharp(tr7_engine_t tsc, int nargs)
 
 static eval_status_t read_port(tr7_engine_t tsc, port_t *pt)
 {
-   int sts = do_read_with_datum(tsc, pt);
+   int sts = do_read_with_datum(tsc, pt, 0);
    if (sts < 0)
       return read_error_1(tsc, "read error", TR7_FROM_INT(-sts));
    return Cycle_Return;
@@ -11970,9 +11993,7 @@ static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
    save_code_next(tsc);
    rc = read_port(tsc, pt);
 #if WITH_DEBUG
-   tsc->last_line = 0;
-   tsc->line_starts = TR7_NIL;
-   tsc->filename = TR7_VOID;
+   tsc->nvalues = 1; /* drop extra values */
 #endif
    return rc;
 }
@@ -13063,8 +13084,8 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
 #if WITH_DEBUG
    cpl->cur_line = TR7_FROM_INT(tsc->last_line);
    cpl->line_starts = TR7_NIL;
-   cpl->filename = tsc->filename;
    cpl->force_line = 1;
+   cpl->filename = TR7_VOID;
    error->line = 0;
 #endif
 }
@@ -16189,7 +16210,7 @@ static int cpl_read(cpl_t cpl, port_t *pt, int (*fun)(cpl_t,tr7_t,void*), void *
    int rc;
    tr7_t value;
    for(;;) {
-      rc = do_read_with_datum(cpl->tsc, pt);
+      rc = do_read_with_datum(cpl->tsc, pt, 0);
       if (rc < 0)
          return cpl_error_syntax(cpl, "read error", TR7_FROM_INT(-rc));
       value = cpl->tsc->values[0];
@@ -16251,13 +16272,12 @@ static int cpl_get_include_list(cpl_t cpl, tr7_t args, int flags, tr7_t *found)
    *found = TR7_NIL;
    return cpl_include(cpl, args, flags, cpl_get_include_list_cb, &found);
 }
+/* helper to implement 'include' and 'include-ci' */
 static int cpl_do_include(cpl_t cpl, tr7_t args, int flags)
 {
    tr7_t value;
    int rc = cpl_get_include_list(cpl, args, flags, &value);
-   if (rc >= 0)
-      rc = compile_body(cpl, value);
-   return rc;
+   return rc < 0 ? rc : compile_body(cpl, value);
 }
 /*
 * splice expand of cond-expand and include-library-declarations
@@ -16755,11 +16775,6 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
          cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
       set_value(tsc, mk_error_1(tsc, error.text, error.args, tsc->typdesc_error));
    }
-#if WITH_DEBUG
-   tsc->last_line = 0;
-   tsc->line_starts = TR7_NIL;
-   tsc->filename = TR7_VOID;
-#endif
    return rc;
 }
 
@@ -16776,11 +16791,6 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 {
    int rc;
-#if WITH_DEBUG
-   tsc->line_starts = TR7_NIL;
-   tsc->last_line = 0;
-   tsc->filename = TR7_VOID;
-#endif
    rc = do_compile(tsc, tsc->stack.cur[0]);
    return do_pop_status(tsc, 1 /*nargs==1*/, rc >= 0 ? Cycle_Continue : Cycle_Error);
 }
@@ -16832,7 +16842,6 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 #if WITH_DEBUG
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
-   tsc->filename = TR7_VOID;
    tsc->curcode = TR7_VOID;
 #endif
    tsc->strings[Tr7_StrID_Path] = NULL;
@@ -16907,7 +16916,6 @@ static void scheme_deinit(tr7_engine_t tsc)
 #if WITH_DEBUG
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
-   tsc->filename = TR7_VOID;
    tsc->curcode = TR7_VOID;
 #endif
    tsc->gc_verbose = 0;
@@ -17110,11 +17118,6 @@ tr7_t tr7_eval(tr7_engine_t tsc, tr7_t obj)
    tsc->loadflags = 0;
    save_from_C_call(tsc);
    tsc->retcode = 0;
-#if WITH_DEBUG
-   tsc->last_line = 0;
-   tsc->line_starts = TR7_NIL;
-   tsc->filename = TR7_VOID;
-#endif
    rc = compile(tsc, obj);
    if (rc >= 0)
       execute(tsc, tsc->values[0]);
