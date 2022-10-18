@@ -13944,8 +13944,10 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
 #if OPTIMIZE_NO_CALLCC
       tsc->savestack = TR7_NIL;
 #endif
-      if (tsc->strings[Tr7_StrID_Prompt])
+      if (tsc->strings[Tr7_StrID_Prompt]) {
          tr7_display_string(tsc, tsc->strings[Tr7_StrID_Prompt]);
+         tr7_flush(tsc);
+      }
    }
 
    s_guard_kind(tsc, TR7_FROM_OPER(OPERID(REPL_GUARD)), TR7_GUARD_KIND_ROOT, tsc->envir);
