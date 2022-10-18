@@ -7026,7 +7026,7 @@ static int get_libname(tr7_t libname, char buffer[], int size)
       if (TR7_IS_SYMBOL(x))
          ptr = (char*)TR7_CONTENT_SYMBOL(x);
       else {
-         sprintf(bufint, "%lld", (long long)TR7_TO_INT(x));
+         snprintf(bufint, sizeof bufint, "%lld", (long long)TR7_TO_INT(x));
          ptr = bufint;
       }
 
@@ -7057,12 +7057,12 @@ static int get_libname(tr7_t libname, char buffer[], int size)
 */
 static void stack_dump(tr7_engine_t tsc, int count)
 {
-   char buffer[20];
+   char buffer[30];
    int i = 0, n = (int)(tsc->stack.tail - tsc->stack.cur);
    if (n > count)
       n = count;
    while(i < n) {
-      sprintf(buffer, "**[%d]** ", i);
+      snprintf(buffer, sizeof buffer, "**[%d]** ", i);
       log_str(tsc, buffer);
       log_item(tsc, tsc->stack.cur[i++]);
       log_str(tsc, "\n");
