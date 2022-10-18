@@ -11715,8 +11715,10 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
    /* If interactive, be nice to user. */
    if (tsc->loadflags & LOADF_SHOW_PROMPT) {
       tsc->envir = tsc->global_env;
-      if (tsc->strings[Tr7_StrID_Prompt])
+      if (tsc->strings[Tr7_StrID_Prompt]) {
          tr7_display_string(tsc, tsc->strings[Tr7_StrID_Prompt]);
+         tr7_flush(tsc);
+      }
    }
 
    guard_push(tsc, OPER(REPL_GUARD), Guard_Type_Root);
