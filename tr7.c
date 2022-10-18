@@ -16154,88 +16154,23 @@ static int syn_cond_expand(cpl_t cpl, tr7_t args)
 
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-static int cpl_read(cpl_t cpl, port_t *pt, int (*fun)(cpl_t,tr7_t,void*), void *closure)
-{
-   int rc;
-   tr7_t value;
-   for(;;) {
-      rc = do_read_with_datum(cpl->tsc, pt, 0);
-      if (rc < 0)
-         return cpl_error_syntax(cpl, "read error", TR7_FROM_INT(-rc));
-      value = cpl->tsc->values[0];
-      if (TR7_IS_EOF(value))
-         return 0;
-      rc = fun(cpl, value, closure);
-      if (rc < 0)
-         return rc;
-   }
-}
-
-/*
-* helper to implement 'include', 'include-ci' and 'include-library-declarations'
-*/
-static int cpl_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*fun)(cpl_t,tr7_t,void*), void *closure)
+static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*fun)(cpl_t,tr7_t,void*), void *closure)
 {
    const char *base;
    int rc;
    tr7_t iter, head;
    port_t *pt;
+
+   /* iterate over file list */
    for(iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+
+      /* get filename */
       head = TR7_CAR(iter);
       if (!TR7_IS_STRING(head))
          return cpl_error_validity(cpl, "not a string", head);
       base = (const char*)TR7_CONTENT_STRING(head);
+
+      /* open the file */
       if (cpl->tsc->loadflags & LOADF_SHOW_LOAD) {
          log_str(cpl->tsc, "Loading ");
          log_str(cpl->tsc, base);
@@ -16243,104 +16178,117 @@ static int cpl_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*fun)(c
       }
       if (!load_enter_search_include(cpl->tsc, base, ci_loadflag))
          return cpl_error_validity(cpl, "unable to open", head);
+
+      /* read all the content */
       pt = TR7__PORT__PORT(cpl->tsc->loadport);
-      rc = cpl_read(cpl, pt, fun, closure);
+      rc = do_read_with_datum(cpl->tsc, pt, 1);
       load_leave(cpl->tsc);
       if (rc < 0)
-         return rc;
+         return cpl_error_syntax(cpl, "read error", TR7_FROM_INT(-rc));
+
+      /* process the content */
+      if (rc > 0) {
+#if WITH_DEBUG
+         tr7_t cur_line = cpl->cur_line;
+         tr7_t filename = cpl->filename;
+         tr7_t line_starts = cpl->line_starts;
+         cpl->force_line = 1;
+         cpl->cur_line = cur_line;
+         cpl->filename = cpl->tsc->values[1];
+         cpl->line_starts = cpl->tsc->values[2];
+#endif
+         rc = fun(cpl, cpl->tsc->values[0], closure);
+#if WITH_DEBUG
+         cpl->force_line = 1;
+         cpl->cur_line = cur_line;
+         cpl->filename = filename;
+         cpl->line_starts = line_starts;
+#endif
+         if (rc < 0)
+            return rc;
+      }
+
    }
    if (!TR7_IS_NIL(iter))
       return cpl_error_validity(cpl, "imporper list", iter);
    return 0;
 }
 
-/*
-* return a list containing included files
-*/
-static int cpl_get_include_list_cb(cpl_t cpl, tr7_t value, void *closure)
+/* helpers to implement 'include' and 'include-ci' */
+static int cpl_do_include_cb(cpl_t cpl, tr7_t list, void *closure)
 {
-   tr7_t **tail = closure;
-   tr7_t *last = *tail;
-   tr7_t item = TR7_CONS2(cpl->tsc, value, TR7_NIL);
-   *last = item;
-   last = &TR7_CDR(item);
-   *tail = last; /* TODO safe when alloc fails */
-   return 0;
+   return compile_body(cpl, list);
 }
-static int cpl_get_include_list(cpl_t cpl, tr7_t args, int flags, tr7_t *found)
-{
-   *found = TR7_NIL;
-   return cpl_include(cpl, args, flags, cpl_get_include_list_cb, &found);
-}
-/* helper to implement 'include' and 'include-ci' */
 static int cpl_do_include(cpl_t cpl, tr7_t args, int flags)
 {
-   tr7_t value;
-   int rc = cpl_get_include_list(cpl, args, flags, &value);
-   return rc < 0 ? rc : compile_body(cpl, value);
+   return cpl_apply_include(cpl, args, flags, cpl_do_include_cb, NULL);
 }
+
+/* helpers to implement 'include-library-declarations' */
+static int cpl_deflib_splice_expand(cpl_t cpl, tr7_t indecls, tr7_t **pptail);
+static int cpl_do_include_library_declarations_cb(cpl_t cpl, tr7_t list, void *closure)
+{
+   return cpl_deflib_splice_expand(cpl, list, closure);
+}
+static int cpl_do_include_library_declarations(cpl_t cpl, tr7_t args, tr7_t **pptail)
+{
+   return cpl_apply_include(cpl, args, 0, cpl_do_include_library_declarations_cb, pptail);
+}
+
 /*
 * splice expand of cond-expand and include-library-declarations
 * in define-library
 */
-static int cpl_deflib_splice_expand(cpl_t cpl, tr7_t indecls, tr7_t *outdecls)
+static int cpl_deflib_splice_expand(cpl_t cpl, tr7_t indecls, tr7_t **pptail)
 {
-   int rc;
-   tr7_t result, exhead, head, exnext, next;
+   int rc, repl = 0;
+   tr7_t head, next, first;
 
-   if (TR7_IS_PAIR(indecls)) {
+   while (TR7_IS_PAIR(indecls)) {
+
       /* pair */
       head = TR7_CAR(indecls);
       next = TR7_CDR(indecls);
 
-      /* recursive expand of tail */
-      rc = cpl_deflib_splice_expand(cpl, next, &exnext);
-      if (rc < 0)
-         return rc;
-
       /* check if (cond-expand ...) or (include-library-declarations ...) */
-      exhead = head;
       if (TR7_IS_PAIR(head)) {
-         tr7_t first = TR7_CAR(head);
+         first = TR7_CAR(head);
 
          /* cond-expand ? */
-         if (TR7EQ(first, SYMBOL(COND_EXPAND)))
-            rc = cpl_get_cond_expand(cpl, TR7_CDR(head), &exhead);
+         if (TR7EQ(first, SYMBOL(COND_EXPAND))) {
+            rc = cpl_get_cond_expand(cpl, TR7_CDR(head), &head);
+            if (rc > 0)
+               rc = cpl_deflib_splice_expand(cpl, head, pptail);
+            if (rc < 0)
+               return rc;
+            repl = 1;
+         }
 
          /* include-library-declarations ? */
-         else if (TR7EQ(first, SYMBOL(INCLUDE_LIB_DECL)))
-            rc = cpl_get_include_list(cpl, TR7_CDR(head), 0, &exhead);
-
-         if (rc < 0)
-            return rc;
-      }
-
-      /* is head changed? */
-      if (!TR7EQ(exhead, head)) {
-         /* yes, first recursive expansion */
-         rc = cpl_deflib_splice_expand(cpl, exhead, &result);
-         if (rc < 0)
-            return rc;
-         /* then, append lists as spliced */
-         result = tr7_append2(cpl->tsc, result, exnext);
-         if (TR7_IS_FALSE(result))
-            return cpl_oom(cpl);
-      }
-      else {
-         /* no, head unchanged, is tail changed? */
-         if (TR7EQ(exnext, next))
-            result = indecls; /* no, result is unchanged input */
-         else {
-            result = TR7_CONS2(cpl->tsc, head, exnext);
-            if (TR7_IS_NIL(result))
-               return cpl_oom(cpl);
+         else if (TR7EQ(first, SYMBOL(INCLUDE_LIB_DECL))) {
+            rc = cpl_do_include_library_declarations(cpl, TR7_CDR(head), pptail);
+            if (rc < 0)
+               return rc;
+            repl = 1;
          }
+
+         /* check for errors */
+         if (repl && rc < 0)
+            return rc;
       }
-      *outdecls = result;
+
+      /* is replacement done? */
+      if (repl)
+         repl = 0; /* yes */
+      else {
+         /* no */
+         **pptail = indecls;
+         *pptail = &TR7_CDR(indecls);
+      }
+      indecls = next;
    }
-   else if (TR7_IS_NIL(indecls))
-      *outdecls = indecls;
-   else
+
+   if (!TR7_IS_NIL(indecls))
       return cpl_error_syntax(cpl, "improper library definition", indecls);
    return 0;
 }
@@ -16437,7 +16385,7 @@ static int cpl_deflib_export(cpl_t cpl, tr7_t decls, tr7_t fromenv, tr7_t toenv)
 
 static int syn_define_library(cpl_t cpl, tr7_t args)
 {
-   tr7_t libname, libdcls, libexp, libdsc, libenv, expenv;
+   tr7_t libname, libdcls, libexp, libdsc, libenv, expenv, *pexp;
    struct cpl_s lcpl;
    int rc;
 
@@ -16461,7 +16409,9 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
       return cpl_error_validity(cpl, "invalid library specification", args);
 
    /* expands cond expands and include */
-   rc = cpl_deflib_splice_expand(cpl, libdcls, &libexp);
+   libexp = TR7_NIL;
+   pexp = &libexp;
+   rc = cpl_deflib_splice_expand(cpl, libdcls, &pexp);
    if (rc < 0)
       return rc;
 
@@ -16469,7 +16419,7 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
    cpl_init(&lcpl, cpl->tsc, cpl->error);
    libenv = mk_environment(lcpl.tsc, lcpl.tsc->global_env, 1);
 
-   /* process definitions of expanded content and restore environement */
+   /* process definitions of expanded content and restore environment */
    save_from_C_call(cpl->tsc);
    lcpl.tsc->envir = libenv;
    rc = cpl_deflib_defines(&lcpl, libexp);
