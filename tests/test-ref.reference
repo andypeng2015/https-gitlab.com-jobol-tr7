@@ -68,7 +68,7 @@ tr7> (+ 3 4)
 tr7> ((if #f + *) 3 4)
 12
 tr7> (lambda (x) (+ x x))
-#<LAMBDA (1 1 #1=(__GETLA0__ 4 __GETLA0__ 4 __PROC__ 2 #<+>) #<VOID> "test-ref.scm" (#1# . 78))>
+#<LAMBDA (1 1 #1=(__GETLA0__ 4 __GETLA0__ 4 __PROC__ 2 #<+>) #<VOID> "test-ref.scm" (#1# . 82))>
 tr7> ((lambda (x) (+ x x)) 4)
 8
 tr7> (define reverse-subtract (lambda (x y) (- y x)))
@@ -1405,5 +1405,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 54410 items were recovered (435280), 149984790 free now (1199878320/1200000000).
+gc...done: 56885 items were recovered (455080), 149987379 free now (1199899032/1200000000).
 tr7> 
