@@ -6119,6 +6119,7 @@ static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
     || TR7_IS_CASE_LAMBDA(item)
 #endif
 #endif
+    /* TODO RECORDS */
     || TR7_IS_VECTOR(item)) {
       /* yes, to be checked.
        * is it in the trail? */
@@ -6193,6 +6194,7 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
     || TR7_IS_CASE_LAMBDA(item)
 #endif
 #endif
+    /* TODO RECORDS */
     || TR7_IS_VECTOR(item)) {
       /* yes, to be checked.
        * search it in the set */

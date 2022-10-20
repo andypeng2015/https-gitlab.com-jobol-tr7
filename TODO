@@ -15,9 +15,10 @@ fixes
  - more accurate jiffies
  - improve symbol print
  - check if text or binary
- - errror reporting when load/import/include
+ - error reporting when load/import/include
  - detecting errors in define-record-type
  - modify mk_atom to not use fold with fixed length
+ - correctly process records in writes (loop/shared)
 
 features
 --------
