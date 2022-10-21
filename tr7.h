@@ -861,8 +861,8 @@ typedef struct tr7_closure *tr7_closure_t;
 
 struct tr7_closure {
    tr7_head_t head;
-   tr7_t expr;
-   tr7_t stlocs;
+   tr7_t description;
+   tr7_t activation_frames;
 };
 #define TR7_TO_CLOSURE(t)     ((tr7_closure_t)TR7_TO_CELL(t))
 #define TR7_IS_MACRO(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_MACRO)

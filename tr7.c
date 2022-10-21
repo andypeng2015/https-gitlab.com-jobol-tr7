@@ -929,6 +929,24 @@ enum {
 #define FRAME_IDX_ARG(iarg)      (FRAME_IDX_ARG0 + (iarg))
 #define FRAME_VECSIZE(nlocals)   (FRAME_IDX_ARG0 + (nlocals))
 /*
+* Constants for lambdas descriptors: lambdas descriptors are
+* arrays structured
+*/
+enum {
+   LAMBDA_IDX_NARGS = 0, /* count of arguments received */
+   LAMBDA_IDX_NLOCALS,   /* count of local slots required */
+#if GLOBAL_STACK_SAFETY
+   LAMBDA_IDX_SDEPTH,    /* maximum extension of the stack */
+#endif
+   LAMBDA_IDX_CODE,      /* the code to be executed */
+#if WITH_DEBUG
+   LAMBDA_IDX_NAME,      /* name of the lambda */
+   LAMBDA_IDX_FILENAME,  /* filename */
+   LAMBDA_IDX_LINETRACK, /* linetrack data */
+#endif
+   LAMBDA_VECSIZE        /* size of the vector for lambda description */
+};
+/*
 **************************************************************************
 * SECTION MEMORY
 * --------------
@@ -4274,30 +4292,39 @@ tr7_t tr7_make_C_func(tr7_engine_t tsc, tr7_t symbol, int min_args, int max_args
 */
 
 /* make closure. */
-static tr7_t mk_closure(tr7_engine_t tsc, tr7_t expr, tr7_t stlocs, int kind)
+static tr7_t mk_closure(tr7_engine_t tsc, tr7_t description, tr7_t activation_frames, int kind)
 {
    tr7_closure_t x = GET_CELLS(tsc, x, 0);
 
    x->head = kind;
-   x->expr = expr;
-   x->stlocs = stlocs;
+   x->description = description;
+   x->activation_frames = activation_frames;
    return push_recent_cell(tsc, x);
 }
 
 #if WITH_DEBUG
-static tr7_t mk_lambda_intro(tr7_engine_t tsc, int nargs, int nlocals, int stdepth, tr7_t expr,
+static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdepth, tr7_t expr,
    tr7_t name, tr7_t filename, tr7_t linestarts)
 #else
-static tr7_t mk_lambda_intro(tr7_engine_t tsc, int nargs, int nlocals, int stdepth, tr7_t expr)
+static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdepth, tr7_t expr)
 #endif
 {
-#if WITH_DEBUG
-   expr = TR7_CONS4(tsc, expr, name, filename, linestarts);
-#endif
+   tr7_t lambda_desc = alloc_vector(tsc, LAMBDA_VECSIZE);
+   if (!TR7_IS_NIL(lambda_desc)) {
+      tr7_vector_t desc = TR7_TO_VECTOR(lambda_desc);
+      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NARGS) = TR7_FROM_INT(nargs);
+      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NLOCALS) = TR7_FROM_INT(nlocals);
+      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_CODE) = expr;
 #if GLOBAL_STACK_SAFETY
-   expr = TR7_CONS2(tsc, TR7_FROM_INT(stdepth), expr);
+      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_SDEPTH) = TR7_FROM_INT(stdepth);
 #endif
-   return TR7_CONS3(tsc, TR7_FROM_INT(nargs), TR7_FROM_INT(nlocals), expr);
+#if WITH_DEBUG
+      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NAME) = name;
+      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_FILENAME) = filename;
+      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_LINETRACK) = linestarts;
+#endif
+   }
+   return lambda_desc;
 }
 
 /*
@@ -4528,9 +4555,9 @@ static tr7_t mk_record_fun(tr7_engine_t tsc, int nargs, int nlocals, tr7_t fun)
 {
    return mk_closure(tsc,
 #if WITH_DEBUG
-      mk_lambda_intro(tsc, nargs, nlocals, 0, fun, TR7_VOID, TR7_VOID, TR7_NIL),
+      mk_lambda_desc(tsc, nargs, nlocals, 0, fun, TR7_VOID, TR7_VOID, TR7_NIL),
 #else
-      mk_lambda_intro(tsc, nargs, nlocals, 0, fun),
+      mk_lambda_desc(tsc, nargs, nlocals, 0, fun),
 #endif
       TR7_NIL,
       TR7_HEAD_KIND_LAMBDA);
@@ -6354,7 +6381,7 @@ static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
 #else
          else if (TR7_IS_LAMBDA(item)) {
 #endif
-            anchors = do_scan_loops(tsc, TR7_TO_CLOSURE(item)->expr, anchors, trail);
+            anchors = do_scan_loops(tsc, TR7_TO_CLOSURE(item)->description, anchors, trail);
          }
 #endif
          else {
@@ -6415,7 +6442,7 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
 #else
          else if (TR7_IS_LAMBDA(item)) {
 #endif
-            set = do_scan_shareds(tsc, TR7_TO_CLOSURE(item)->expr, set);
+            set = do_scan_shareds(tsc, TR7_TO_CLOSURE(item)->description, set);
          }
 #endif
          else if (TR7_IS_VECTOR(item)) {
@@ -6863,7 +6890,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          port_write_utf8(tsc, pt, "#<LAMBDA");
 #if DUMP_LAMBDAS
          port_write_char(tsc, pt, ' ');
-         print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->expr, anchors);
+         print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->description, anchors);
 #endif
          port_write_char(tsc, pt, '>');
          return;
@@ -6873,7 +6900,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          port_write_utf8(tsc, pt, "#<CASE-LAMBDA");
 #if DUMP_LAMBDAS
          port_write_char(tsc, pt, ' ');
-         print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->expr, anchors);
+         print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->description, anchors);
 #endif
          port_write_char(tsc, pt, '>');
          return;
@@ -12410,15 +12437,15 @@ static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
 }
 /*
 */
-static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int nargs, tr7_t lambda)
+static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int nargs, tr7_t lambda_desc)
 {
    int nparam, nlocals, dotted;
-   tr7_t x, z, locals;
-   tr7_vector_t vec;
+   tr7_t x, locals;
+   tr7_vector_t frame, desc;
 
    /* get argument count and dotted status */
-   z = lambda;
-   x = TR7_CAR(z);
+   desc = TR7_TO_VECTOR(lambda_desc);
+   x = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NARGS);
    nparam = (int)TR7_TO_INT(x);
    if (nparam < 0) {
       dotted = 1;
@@ -12433,36 +12460,35 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
       return Error_0(tsc, "not enough arguments");
 
    /* get count of locals and allocate it */
-   z = TR7_CDR(z);
-   x = TR7_CAR(z);
+   x = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NLOCALS);
    nlocals = (int)TR7_TO_INT(x);
    locals = alloc_vector(tsc, FRAME_VECSIZE(nlocals));
    /* TODO CHECK!!! */
-   vec = TR7_TO_VECTOR(locals);
+   frame = TR7_TO_VECTOR(locals);
 
    /* link locals with parents */
-   TR7_VECTOR_ITEM(vec, FRAME_IDX_LINK) = closure->stlocs;
+   TR7_VECTOR_ITEM(frame, FRAME_IDX_LINK) = closure->activation_frames;
 
    /* debugging */
 #if WITH_DEBUG
-   TR7_VECTOR_ITEM(vec, FRAME_IDX_LAMBDA) = lambda;
+   TR7_VECTOR_ITEM(frame, FRAME_IDX_LAMBDA) = lambda_desc;
    x = tsc->stof_locals;
    if (TR7_IS_NIL(tsc->code) && TR7_IS_VECTOR(x))
       x = TR7_ITEM_VECTOR(x, FRAME_IDX_CALLER_FRAME);
-   TR7_VECTOR_ITEM(vec, FRAME_IDX_CALLER_FRAME) = x;
-   TR7_VECTOR_ITEM(vec, FRAME_IDX_CALLER_CODE) = tsc->curcode;
+   TR7_VECTOR_ITEM(frame, FRAME_IDX_CALLER_FRAME) = x;
+   TR7_VECTOR_ITEM(frame, FRAME_IDX_CALLER_CODE) = tsc->curcode;
 #endif
 
    /* set locals with arguments */
    if (nparam > 0)
-      memcpy(&TR7_VECTOR_ITEM(vec, FRAME_IDX_ARG0), tsc->stack.cur, nparam * sizeof(tr7_t));
+      memcpy(&TR7_VECTOR_ITEM(frame, FRAME_IDX_ARG0), tsc->stack.cur, nparam * sizeof(tr7_t));
    while (nparam < nlocals)
-      TR7_VECTOR_ITEM(vec, FRAME_IDX_ARG0 + --nlocals) = TR7_VOID;
+      TR7_VECTOR_ITEM(frame, FRAME_IDX_ARG0 + --nlocals) = TR7_VOID;
    if (dotted) {
       x = TR7_NIL;
       if (nargs > nparam)
          x = tr7_cons_n(tsc, nargs - nparam, &tsc->stack.cur[nparam], x);
-      TR7_VECTOR_ITEM(vec, FRAME_IDX_ARG0 + nparam) = x;
+      TR7_VECTOR_ITEM(frame, FRAME_IDX_ARG0 + nparam) = x;
    }
    POP(tsc, nargs);
    save_code_next(tsc);
@@ -12471,15 +12497,11 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
    tsc->stof_locals = locals;
 
    /* evaluate the expresion in the current context */
-   z = TR7_CDR(z);
 #if GLOBAL_STACK_SAFETY
-   stack_safe(tsc, 1 /* for s_run */  + (unsigned)TR7_TO_INT(TR7_CAR(z))); /* TODO CHECK!!! */
-   z = TR7_CDR(z);
+   x = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_SDEPTH);
+   stack_safe(tsc, 1 /* for s_run */  + (unsigned)TR7_TO_INT(x)); /* TODO CHECK!!! */
 #endif
-#if WITH_DEBUG
-   z = TR7_CAR(z);
-#endif
-   return s_run(tsc, z);
+   return s_run(tsc, TR7_VECTOR_ITEM(desc, LAMBDA_IDX_CODE));
 }
 /*
 */
@@ -12534,15 +12556,15 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
       case TR7_HEAD_KIND_LAMBDA:
          closure = (tr7_closure_t)cell;
-         return execute_lambda(tsc, closure, nargs, closure->expr);
+         return execute_lambda(tsc, closure, nargs, closure->description);
 
 #if USE_SCHEME_CASE_LAMBDA
       case TR7_HEAD_KIND_CASE_LAMBDA:
          closure = (tr7_closure_t)cell;
-         z = closure->expr;
+         z = closure->description;
          while(TR7_IS_PAIR(z)) {
             x = TR7_CAR(z);
-            idx = (int)TR7_TO_INT(TR7_CAR(x));
+            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(x, LAMBDA_IDX_NARGS));
             if (idx >= 0 ? idx == nargs : -(1 + idx) <= nargs)
                return execute_lambda(tsc, closure, nargs, x);
             z = TR7_CDR(z);
@@ -13268,10 +13290,10 @@ static int cpl_emit4(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3, tr7_t v4)
 static int cpl_make_lambda(cpl_t cpl, tr7_t name, int nargs, tr7_t *result)
 {
 #if WITH_DEBUG
-   *result = mk_lambda_intro(cpl->tsc, nargs, cpl->count, cpl->maxstd, cpl->cont,
+   *result = mk_lambda_desc(cpl->tsc, nargs, cpl->count, cpl->maxstd, cpl->cont,
                                           name, cpl->filename, cpl->line_starts);
 #else
-   *result = mk_lambda_intro(cpl->tsc, nargs, cpl->count, cpl->maxstd, cpl->cont);
+   *result = mk_lambda_desc(cpl->tsc, nargs, cpl->count, cpl->maxstd, cpl->cont);
 #endif
    return TR7_IS_NIL(*result) ? cpl_oom(cpl) : 0;
 }
