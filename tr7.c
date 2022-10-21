@@ -422,6 +422,39 @@ enum cpl_error_kind {
    CPL_ERROR_INTERNAL  /* internal error */
 };
 /*
+* Constants for frames: frames are
+* arrays structured as: #(parent args... locals...)
+*/
+enum {
+   FRAME_IDX_LINK = 0,  /* index of link to parent frame */
+#if WITH_DEBUG
+   FRAME_IDX_LAMBDA,    /* index refering the lambda */
+   FRAME_IDX_CALLER,    /* index refering the caller frame */
+   FRAME_IDX_CODE,      /* index refering the current code */
+#endif
+   FRAME_IDX_ARG0       /* index of the first argument */
+};
+#define FRAME_IDX_ARG(iarg)      (FRAME_IDX_ARG0 + (iarg))
+#define FRAME_VECSIZE(nlocals)   (FRAME_IDX_ARG0 + (nlocals))
+/*
+* Constants for lambdas descriptors: lambdas descriptors are
+* arrays structured
+*/
+enum {
+   LAMBDA_IDX_NARGS = 0, /* count of arguments received */
+   LAMBDA_IDX_NLOCALS,   /* count of local slots required */
+#if GLOBAL_STACK_SAFETY
+   LAMBDA_IDX_SDEPTH,    /* maximum extension of the stack */
+#endif
+   LAMBDA_IDX_CODE,      /* the code to be executed */
+#if WITH_DEBUG
+   LAMBDA_IDX_NAME,      /* name of the lambda */
+   LAMBDA_IDX_FILENAME,  /* filename */
+   LAMBDA_IDX_LINETRACK, /* linetrack data */
+#endif
+   LAMBDA_VECSIZE        /* size of the vector for lambda description */
+};
+/*
 * structure for reporting compiling errors
 */
 typedef struct cpl_error_s {
@@ -640,7 +673,6 @@ struct tr7_engine {
 #if WITH_DEBUG
    int last_line;       /* last readen line or start of line_starts */
    tr7_t line_starts;   /* a-list of starts of lines */
-   tr7_t curcode;       /* currently executed code */
 #endif
    struct {
       unsigned length;
@@ -913,39 +945,6 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code);
 #define POP(tsc,n) \
             ((tsc)->stack.cur += (n))
 
-/*
-* Constants for frames of lambdas: frames are
-* arrays structured as: #(parent args... locals...)
-*/
-enum {
-   FRAME_IDX_LINK = 0,  /* index of link to parent frame */
-#if WITH_DEBUG
-   FRAME_IDX_LAMBDA,    /* index refering the lambda */
-   FRAME_IDX_CALLER_FRAME, /* index refering the caller frame */
-   FRAME_IDX_CALLER_CODE,  /* index refering the caller code */
-#endif
-   FRAME_IDX_ARG0       /* index of the first argument */
-};
-#define FRAME_IDX_ARG(iarg)      (FRAME_IDX_ARG0 + (iarg))
-#define FRAME_VECSIZE(nlocals)   (FRAME_IDX_ARG0 + (nlocals))
-/*
-* Constants for lambdas descriptors: lambdas descriptors are
-* arrays structured
-*/
-enum {
-   LAMBDA_IDX_NARGS = 0, /* count of arguments received */
-   LAMBDA_IDX_NLOCALS,   /* count of local slots required */
-#if GLOBAL_STACK_SAFETY
-   LAMBDA_IDX_SDEPTH,    /* maximum extension of the stack */
-#endif
-   LAMBDA_IDX_CODE,      /* the code to be executed */
-#if WITH_DEBUG
-   LAMBDA_IDX_NAME,      /* name of the lambda */
-   LAMBDA_IDX_FILENAME,  /* filename */
-   LAMBDA_IDX_LINETRACK, /* linetrack data */
-#endif
-   LAMBDA_VECSIZE        /* size of the vector for lambda description */
-};
 /*
 **************************************************************************
 * SECTION MEMORY
@@ -1649,7 +1648,6 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->datums);
 #if WITH_DEBUG
    mark(tsc, tsc->line_starts);
-   mark(tsc, tsc->curcode);
 #endif
    mark(tsc, tsc->typdesc_error);
    mark(tsc, tsc->typdesc_read_error);
@@ -12474,9 +12472,9 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
    TR7_VECTOR_ITEM(frame, FRAME_IDX_LAMBDA) = lambda_desc;
    x = tsc->stof_locals;
    if (TR7_IS_NIL(tsc->code) && TR7_IS_VECTOR(x))
-      x = TR7_ITEM_VECTOR(x, FRAME_IDX_CALLER_FRAME);
-   TR7_VECTOR_ITEM(frame, FRAME_IDX_CALLER_FRAME) = x;
-   TR7_VECTOR_ITEM(frame, FRAME_IDX_CALLER_CODE) = tsc->curcode;
+      x = TR7_ITEM_VECTOR(x, FRAME_IDX_CALLER);
+   TR7_VECTOR_ITEM(frame, FRAME_IDX_CALLER) = x;
+   TR7_VECTOR_ITEM(frame, FRAME_IDX_CODE) = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_CODE);
 #endif
 
    /* set locals with arguments */
@@ -12699,12 +12697,12 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
    tr7_pair_t loc;
    tr7_record_t rec;
    eval_status_t sts;
-   tr7_vector_t locals = TR7_TO_VECTOR(tsc->stof_locals), sublocs;
+   tr7_vector_t sublocs, locals = TR7_AS_VECTOR(tsc->stof_locals);
+#if WITH_DEBUG
+   tr7_t fake, *savcode = locals == NULL ? &fake : &TR7_VECTOR_ITEM(locals, FRAME_IDX_CODE);
+#endif
    while(!TR7_IS_NIL(code)) {
       tsc->code = code;
-#if WITH_DEBUG
-      tsc->curcode = code;
-#endif
       item = TR7_CAR(code);
       code = TR7_CDR(code);
 
@@ -12742,6 +12740,9 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(PROC))
 
+#if WITH_DEBUG
+         *savcode = code;
+#endif
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
          proc = TR7_CAR(code);
@@ -12756,6 +12757,9 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(CALL))
 
+#if WITH_DEBUG
+         *savcode = code;
+#endif
          nargs = TR7_TO_INT(TR7_CAR(code));
          code = TR7_CDR(code);
          tsc->code = code;
@@ -13039,9 +13043,6 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
 #endif
          es = loop_code(tsc, oper);
          tsc->code = TR7_NIL;
-#if WITH_DEBUG
-         tsc->curcode = TR7_VOID;
-#endif
       }
       if (tsc->no_memory) {
          log_str(tsc, "No memory!\n");
@@ -16857,7 +16858,6 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 #if WITH_DEBUG
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
-   tsc->curcode = TR7_VOID;
 #endif
    tsc->strings[Tr7_StrID_Path] = NULL;
    tsc->strings[Tr7_StrID_Library_Path] = NULL;
@@ -16931,7 +16931,6 @@ static void scheme_deinit(tr7_engine_t tsc)
 #if WITH_DEBUG
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
-   tsc->curcode = TR7_VOID;
 #endif
    tsc->gc_verbose = 0;
    collect_garbage(tsc);
