@@ -12252,6 +12252,46 @@ static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
 
 /*
 **************************************************************************
+* SECTION CALL_STACK
+* ------------------
+*
+*/
+#if WITH_DEBUG
+/*
+* Returns the list of frames
+*/
+static tr7_t call_stack(tr7_engine_t tsc)
+{
+   tr7_t result = TR7_NIL;
+   tr7_t iter = tsc->stof_locals;
+   while (TR7_IS_VECTOR(iter)) {
+      tr7_vector_t frame = TR7_TO_VECTOR(iter);
+      tr7_t lambda = TR7_VECTOR_ITEM(frame, FRAME_IDX_LAMBDA);
+      tr7_vector_t desc = TR7_TO_VECTOR(lambda);
+      tr7_t code = TR7_VECTOR_ITEM(frame, FRAME_IDX_CODE);
+      tr7_t name = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NAME);
+      tr7_t file = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_FILENAME);
+      int line = search_line(TR7_VECTOR_ITEM(desc, LAMBDA_IDX_LINETRACK), code, TR7_VOID);
+      int nargs = TR7_TO_INT(TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NARGS));
+      tr7_t *arg0 = &TR7_VECTOR_ITEM(frame, FRAME_IDX_ARG0);
+      tr7_t args = tr7_cons_n(tsc, nargs < 0 ? -nargs : nargs, arg0, TR7_NIL);
+      tr7_t cur = TR7_LIST4(tsc, name, args, file, TR7_FROM_INT(line));
+      result = TR7_CONS2(tsc, cur, result);
+      iter = TR7_VECTOR_ITEM(frame, FRAME_IDX_CALLER);
+   }
+   return result;
+}
+/*
+* procedure 'tr7-call-stack'
+*/
+static eval_status_t proc_call_stack(tr7_engine_t tsc, int nargs)
+{
+   tr7_t cs = call_stack(tsc);
+   return do_pop_continue_single(tsc, nargs, cs);
+}
+#endif
+/*
+**************************************************************************
 * SECTION CHECK_ARGUMENTS
 * -----------------------
 *
@@ -17851,6 +17891,12 @@ _BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
    _PROC___(proc_show_compile, "tr7-show-compile", 0, 1, NULL, SHOW_COMPILE)
    _PROC___(proc_show_result, "tr7-show-result", 0, 1, NULL, SHOW_RESULT)
 _END_LIBRARY_(tr7_trace)
+#endif
+
+#if WITH_DEBUG
+_BEGIN_LIBRARY_(tr7_debug, "tr7/debug")
+   _PROC___(proc_call_stack, "tr7-call-stack", 0, 0, NULL, CALL_STACK)
+_END_LIBRARY_(tr7_debug)
 #endif
 
 _BEGIN_LIBRARY_(tr7_repl, "tr7/repl")
