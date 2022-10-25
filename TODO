@@ -19,6 +19,11 @@ fixes
  - detecting errors in define-record-type
  - modify mk_atom to not use fold with fixed length
  - correctly process records in writes (loop/shared)
+ - change load-extension to import a NULL terminated
+   list of named functions because it solves the issue
+   of converting object pointer to function pointer
+   and it looks more direct (use conventional "#init#"
+   for init)
 
 features
 --------

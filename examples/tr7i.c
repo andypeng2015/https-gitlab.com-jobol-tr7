@@ -154,9 +154,31 @@ static void on_sigwinch(int sig)
 }
 #endif
 
+static void inisig()
+{
+#ifdef __STRICT_ANSI__
+   signal(SIGINT, on_sigint);
+#ifdef SIGWINCH
+   signal(SIGWINCH, on_sigwinch);
+#endif
+#else
+   struct sigaction sa;
+   memset(&sa, 0, sizeof sa);
+#ifndef SA_RESTART
+#define SA_RESTART 0
+#endif
+   sa.sa_flags = SA_RESTART;
+   sa.sa_handler = on_sigint;
+   sigaction(SIGINT, &sa, 0);
+#ifdef SIGWINCH
+   sa.sa_handler = on_sigwinch;
+   sigaction(SIGWINCH, &sa, 0);
+#endif
+#endif
+}
+
 static void init(tr7_engine_t tsc)
 {
-   struct sigaction sa;
    memo_is_tty = isatty(0) > 0 && isatty(1) > 0;
    tr7_register_C_func(tsc, "tty?", 0, 0, 0, is_tty, 0);
    tr7_register_C_func(tsc, "tty-size", 0, 0, 0, tty_size, 0);
@@ -167,17 +189,7 @@ static void init(tr7_engine_t tsc)
       set_tty_raw();
 #endif
       get_tty_size();
-      memset(&sa, 0, sizeof sa);
-#ifndef SA_RESTART
-#define SA_RESTART 0
-#endif
-      sa.sa_flags = SA_RESTART;
-      sa.sa_handler = on_sigint;
-      sigaction(SIGINT, &sa, 0);
-#ifdef SIGWINCH
-      sa.sa_handler = on_sigwinch;
-      sigaction(SIGWINCH, &sa, 0);
-#endif
+      inisig();
    }
 }
 

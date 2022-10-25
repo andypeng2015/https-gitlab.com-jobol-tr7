@@ -715,25 +715,26 @@ static cplcb_t syncbs[] = {
 static unsigned synsymbs[] = {
 #include __FILE__
 };
-
-struct oper_lib_count {
-#define _BEGIN_LIBRARY_(ID,NAME)              struct {
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)     char _##CODE##_;
-#define _END_LIBRARY_(ID)                     } lib_##ID;
+/*
+*/
+enum lib_offset_enum {
+#define _BEGIN_LIBRARY_(ID,NAME)              _OFFSET_LIB_##ID,
 #include __FILE__
 };
 
-struct syn_lib_count {
-#define _BEGIN_LIBRARY_(ID,NAME)              struct {
-#define _SYNTAX_(FUNC,NAME,CODE)                 char _##CODE##_;
-#define _END_LIBRARY_(ID)                     } lib_##ID;
+enum oper_lib_count_enum {
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  _COUNT_oper__##CODE##__,
+#define _END_LIBRARY_(ID)                     _COUNT_oper_LIB_##ID,
 #include __FILE__
 };
 
-#define _LIBCNT_PTR0_(TYPE)       ((struct TYPE##_lib_count*)(intptr_t)0)
-#define _LIBCNT_ITEM_(TYPE,ID)    (_LIBCNT_PTR0_(TYPE)->lib_##ID)
-#define _LIBCNT_AFTER_(ITEM)      ((((size_t)(intptr_t)&(ITEM))) + sizeof(ITEM))
-#define _LIBCNT_END_(TYPE,ID)     ((unsigned)_LIBCNT_AFTER_(_LIBCNT_ITEM_(TYPE,ID)))
+enum syn_lib_count_enum {
+#define _SYNTAX_(FUNC,NAME,CODE)              _COUNT_syn__##CODE##__,
+#define _END_LIBRARY_(ID)                     _COUNT_syn_LIB_##ID,
+#include __FILE__
+};
+
+#define _LIBCNT_END_(TYPE,ID)     ((unsigned)(_COUNT_##TYPE##_LIB_##ID - _OFFSET_LIB_##ID))
 
 /*
 * table of builtin libraries
@@ -2442,7 +2443,7 @@ static unsigned int utf8str_hash(const uint8_t *sutf8, size_t length)
 static const char *fold(char *low, const char *p, size_t length)
 {
    size_t i;
-   for (i = 0 ; i < length ; i++)
+   for (*low = 0, i = 0 ; i < length ; i++)
       low[i] = towlower(p[i]);
    return low;
 }
@@ -6478,7 +6479,8 @@ static void print_pair(tr7_engine_t tsc, port_t *pt, int pflags, tr7_pair_t head
 #define PRINT_ABBREV(sym, bref, len) \
    if (TR7EQ(car, SYMBOL(sym)) && TR7_IS_PAIR(cdr) && TR7_IS_NIL(TR7_CDR(cdr))) { \
       port_write_utf8_length(tsc, pt, bref, len); \
-      return print_item(tsc, pt, pflags, TR7_CAR(cdr), anchors); \
+      print_item(tsc, pt, pflags, TR7_CAR(cdr), anchors); \
+      return; \
    }
    PRINT_ABBREV(QUOTE, "'", 1)
    PRINT_ABBREV(QUASIQUOTE, "`", 1)
@@ -6512,11 +6514,13 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
    /* case of integers */
    case TR7_KIND_EINT:
    case TR7_KIND_OINT:
-      return print_int(tsc, pt, 10, TR7_TO_INT(item));
+      print_int(tsc, pt, 10, TR7_TO_INT(item));
+      return;
 
    /* operation */
    case TR7_KIND_DOUBLE:
-      return print_double(tsc, pt, 10, *TR7_TO_DOUBLE(item));
+      print_double(tsc, pt, 10, *TR7_TO_DOUBLE(item));
+      return;
 
    /* case of specials */
    case TR7_KIND_SPECIAL:
