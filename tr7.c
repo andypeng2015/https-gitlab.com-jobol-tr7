@@ -13667,7 +13667,6 @@ static int compile_lambda_body(cpl_t upper, tr7_t procname, tr7_t formals, tr7_t
    /* done */
    return cpl_make_lambda(&lcpl, procname, dot ? -nfor : nfor, proc);
 }
-
 /*
 *
 */
@@ -13684,32 +13683,32 @@ static int compile_lambda(cpl_t cpl, tr7_t name, tr7_t formals, tr7_t body)
    /* done */
    return cpl_emit2(cpl, INSTR(LAMBDA), proc);
 }
-
 /*
-*
+* compile '(let name (...) ...)' form
 */
 static int compile_let_lambda(cpl_t upper, tr7_t args)
 {
    int rc;
-   tr7_t name, formals, exprs, body, decls, iter, bind, *pfor, *pexp;
+   tr7_t procname, formals, exprs, body, decls, iter, bind, *pfor, *pexp;
    cpl_vars_t savars;
    cpl_t lcpl;
 
    lcpl = cpl_vars_save(upper, &savars);
 
-   name = TR7_CAR(args);
+   /* get the name of the lambda */
+   procname = TR7_CAR(args);
    iter = TR7_CDR(args);
    if (!TR7_IS_PAIR(iter))
-      return -1;
+      return cpl_error_syntax(lcpl, "no binding spec in let", args);
 
    decls = TR7_CAR(iter);
    if (!TR7_IS_PAIR(decls) && !TR7_IS_NIL(decls))
-      return -1;
+      return cpl_error_syntax(lcpl, "invalid binding spec in let", args);
 
    body = TR7_CDR(iter);
 
    /* declare the name */
-   rc = compile_declare_var_local(lcpl, name);
+   rc = compile_declare_var_local(lcpl, procname);
 
    /* extract formals and expressions */
    formals = TR7_NIL;
@@ -13719,35 +13718,34 @@ static int compile_let_lambda(cpl_t upper, tr7_t args)
    for (iter = decls ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
       bind = TR7_CAR(iter);
       if (!TR7_IS_PAIR(bind))
-         rc = -1;
+         rc = cpl_error_syntax(lcpl, "not a binding list", bind);
       else if (!cpl_is_symbol(lcpl, TR7_CAR(bind)))
-         rc = -1;
+         rc = cpl_error_syntax(lcpl, "not a symbol in binding", bind);
       else if (!TR7_IS_PAIR(TR7_CDR(bind)))
-         rc = -1;
+         rc = cpl_error_syntax(lcpl, "no definition in binding", bind);
       else {
          *pfor = TR7_CONS2(lcpl->tsc, TR7_CAR(bind), TR7_NIL);
          pfor = &TR7_CDR(*pfor);
          *pexp = TR7_CONS2(lcpl->tsc, TR7_CADR(bind), TR7_NIL);
          pexp = &TR7_CDR(*pexp);
          if (!TR7_IS_NIL(TR7_CDDR(bind)))
-            rc = -1;
+            rc = cpl_error_syntax(lcpl, "extra expression in binding", bind);
       }
    }
    if (!TR7_IS_NIL(iter))
-      rc = -1;
+      rc = cpl_error_syntax(lcpl, "invalid binding end", iter);
 
    /* call the lambda */
-   if (rc >= 0) {
+   if (rc >= 0)
       rc = cpl_emit2(lcpl, INSTR(CALL), TR7_FROM_INT(tr7_list_length(decls)));
-   }
 
    /* set the variable */
    if (rc >= 0)
-      rc = compile_set_var(lcpl, name);
+      rc = compile_set_var(lcpl, procname);
 
    /* compile the lambda */
    if (rc >= 0)
-      rc = compile_lambda(lcpl, name, formals, body);
+      rc = compile_lambda(lcpl, procname, formals, body);
 
    /* compile the expressions if any */
    while (rc >= 0 && !TR7_IS_NIL(exprs)) {
@@ -14331,9 +14329,12 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
    cpl_vars_t oldvars;
    cpl_t lcpl;
 
-   if (TR7_IS_NIL(args))
-      return -1;
+   /* get bindings and check it */
+   if (!TR7_IS_PAIR(args))
+      return cpl_error_syntax(upper, "no binding spec in let", args);
    bindings = TR7_CAR(args);
+   if (!TR7_IS_PAIR(bindings) && !TR7_IS_NIL(bindings))
+      return cpl_error_syntax(upper, "invalid binding spec in let", args);
 
    /* create the vars */
    lcpl = cpl_vars_save(upper, &oldvars);
@@ -14358,10 +14359,7 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
 
 static int syn_let(cpl_t cpl, tr7_t args)
 {
-   if (!TR7_IS_PAIR(args))
-      return -1;
-
-   if (cpl_is_symbol(cpl, TR7_CAR(args)))
+   if (TR7_IS_PAIR(args) && cpl_is_symbol(cpl, TR7_CAR(args)))
       return compile_let_lambda(cpl, args);
 
    return cpl_let(cpl, args, 0);
@@ -16691,7 +16689,7 @@ static int compile_body(cpl_t cpl, tr7_t args)
 {
    int rc;
    if (!TR7_IS_PAIR(args))
-      rc = -1;
+      rc = cpl_error_syntax(cpl, "invalid body", args);
    else {
       rc = declare_body_items(cpl, args);
       if (rc >= 0)
