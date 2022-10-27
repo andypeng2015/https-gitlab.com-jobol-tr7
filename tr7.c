@@ -13339,7 +13339,7 @@ static int cpl_make_lambda(cpl_t cpl, tr7_t name, int nargs, tr7_t *result)
    return TR7_IS_NIL(*result) ? cpl_oom(cpl) : 0;
 }
 /*
-* utility for swapping CONT, set it to 'cont' and returns prevous value
+* utility for swapping CONT, set it to 'cont' and returns previous value
 */
 static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
 {
@@ -13762,7 +13762,7 @@ static int compile_let_lambda(cpl_t upper, tr7_t args)
 static int syn_quote(cpl_t cpl, tr7_t args)
 {
    if (!TR7_IS_PAIR(args) || !TR7_IS_NIL(TR7_CDR(args)))
-      return -1;
+      return cpl_error_syntax(cpl, "invalid quote", args);
    return compile_quote(cpl, TR7_CAR(args));
 }
 
@@ -13858,8 +13858,7 @@ static int compile_qq(cpl_t cpl, tr7_t item, int depth)
    switch (type) {
    default:
    case cpl_qq_Other:
-      return -1; /* should not hapen */
-//      return compile_quote(cpl, item);
+      return cpl_error_internal(cpl, "unexpected qq type", item); /* should not hapen */
 
    case cpl_qq_List:
       break;
@@ -13945,14 +13944,14 @@ static int syn_if(cpl_t cpl, tr7_t args)
    if (TR7_IS_NIL(args)) {
       /* bad if */
       cpl->cont = TR7_VOID;
-      return -1;
+      return cpl_error_syntax(cpl, "empty if", args);
    }
    cond = TR7_CAR(args);
    cdr = TR7_CDR(args);
    if (TR7_IS_NIL(cdr)) {
       /* bad if */
       cpl->cont = TR7_VOID;
-      return -1;
+      return cpl_error_syntax(cpl, "if without consequent", args);
    }
    iftrue = TR7_CAR(cdr);
    cdr = TR7_CDR(cdr);
@@ -14139,37 +14138,44 @@ static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
    int rc;
    tr7_t clause, rem, cond, action, cont, iffalse;
 
+   /* check end */
    if (TR7_IS_NIL(args))
       return 0;
 
+   /* get cond and action */
    if (!TR7_IS_PAIR(args))
-      return -1;
+      return cpl_error_syntax(cpl, "bad case clause", args);
 
    rem = TR7_CDR(args);
    clause = TR7_CAR(args);
    if (!TR7_IS_PAIR(clause))
-      return -1;
+      return cpl_error_syntax(cpl, "case clause isn't list", args);
 
    cond = TR7_CAR(clause);
    action = TR7_CDR(clause);
 
    if (!TR7_IS_PAIR(action))
-      return -1;
-   if (cpl_is_the_keyword(cpl, cond, SYMBOL(ELSE)) && !TR7_IS_NIL(rem))
-      return -1;
+      return cpl_error_syntax(cpl, "case action isn't list", args);
 
+   /* check else case */
+   if (cpl_is_the_keyword(cpl, cond, SYMBOL(ELSE)) && !TR7_IS_NIL(rem))
+      return cpl_error_syntax(cpl, "case else isn't last", args);
+
+   /* save main contnuation */
    cont = cpl->cont;
+
+   /* process the remaining part as false continuation */
    rc = cpl_op_case_aux(cpl, rem);
    if (rc < 0)
       return rc;
-
    iffalse = cpl->cont;
    cpl->cont = cont;
 
+   /* compile the action */
    if (!cpl_is_the_keyword(cpl, TR7_CAR(action), SYMBOL(FEED_TO)))
       rc = compile_sequence(cpl, action);
    else if (!TR7_IS_PAIR(TR7_CDR(action)))
-      rc = -1;
+      rc = cpl_error_syntax(cpl, "empty feed in case", action);
    else {
       rc = cpl_emit2(cpl, INSTR(CALL), TR7_FROM_INT(1));
       if (rc >= 0) {
@@ -14178,10 +14184,9 @@ static int cpl_op_case_aux(cpl_t cpl, tr7_t args)
             rc = compile_push_arg(cpl);
       }
    }
-   if (rc < 0)
-      return rc;
 
-   if (!cpl_is_the_keyword(cpl, cond, SYMBOL(ELSE)))
+   /* compile the case condition */
+   if (rc >= 0 && !cpl_is_the_keyword(cpl, cond, SYMBOL(ELSE)))
       rc = cpl_emit3(cpl, INSTR(CASE), cond, cpl_swap_cont(cpl, iffalse));
    return rc;
 }
@@ -14191,12 +14196,13 @@ static int syn_case(cpl_t cpl, tr7_t args)
    int rc;
    tr7_t expr, cases;
 
+   /* extract expr and cases */
    if (!TR7_IS_PAIR(args))
-      return -1;
-
+      return cpl_error_syntax(cpl, "bad case body", args);
    expr = TR7_CAR(args);
    cases = TR7_CDR(args);
 
+   /* compile it */
    rc = cpl_op_case_aux(cpl, cases);
    if (rc >= 0)
       rc = compile_expression(cpl, expr);
