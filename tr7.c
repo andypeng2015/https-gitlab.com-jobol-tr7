@@ -14215,11 +14215,12 @@ static int syn_set(cpl_t cpl, tr7_t args)
    tr7_t name, expr;
 
    if (!TR7_IS_PAIR(args))
-      return -1;
+      return cpl_error_syntax(cpl, "empty set body", args);
+
    name = TR7_CAR(args);
    expr = TR7_CDR(args);
    if (!TR7_IS_PAIR(expr))
-      return -1;
+      return cpl_error_syntax(cpl, "bad set expression", args);
 
    expr = TR7_CAR(expr);
    rc = compile_set_var(cpl, name);
@@ -14228,27 +14229,30 @@ static int syn_set(cpl_t cpl, tr7_t args)
       rc = compile_expression(cpl, expr);
    return rc;
 }
-
+/*
+* declare binding of variables for let family and
+* let-values if forval!=0.
+*/
 static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
 {
    tr7_t bind, vpart, epart, name;
 
    /* create the vars */
-   while(!TR7_IS_NIL(decls)) {
+   while(TR7_IS_PAIR(decls)) {
       /* get one binding */
       bind = TR7_CAR(decls);
       if (!TR7_IS_PAIR(bind))
-         return -1;
+         return cpl_error_syntax(cpl, "bad binding spec", decls);
       /* get the names */
       vpart = TR7_CAR(bind);
       /* get the expression */
       epart = TR7_CDR(bind);
       if (!TR7_IS_PAIR(epart))
-         return -1;
-      /* initiate the loop */
+         return cpl_error_syntax(cpl, "bad binding value", decls);
+      /* initiate loop on values */
       if (forval) {
          if (!TR7_IS_PAIR(vpart))
-            return -1;
+            return cpl_error_syntax(cpl, "bad values spec", decls);
          name = TR7_CAR(vpart);
          vpart = TR7_CDR(vpart);
       }
@@ -14259,19 +14263,20 @@ static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
       /* declare the variables */
       for(;;) {
          if (!cpl_is_symbol(cpl, name))
-            return -1;
+            return cpl_error_syntax(cpl, "name isn't a symbol", decls);
          compile_declare_var_local(cpl, name);
          if (TR7_IS_NIL(vpart))
             break;
          if (!TR7_IS_PAIR(vpart))
-            return -1;
+            return cpl_error_syntax(cpl, "values spec isn't regular", decls);
          name = TR7_CAR(vpart);
          vpart = TR7_CDR(vpart);
       }
       decls = TR7_CDR(decls);
    }
 
-   return 0;
+   return TR7_IS_NIL(decls) ? 0
+            : cpl_error_syntax(cpl, "binding isn't a list", decls);
 }
 
 static int cpl_bind_var(cpl_t cpl, int index)
