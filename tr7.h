@@ -349,8 +349,15 @@ typedef tr7_pair_t tr7_t;
 #define TR7_VSP_PREDEF       2    /* predefined */
 #define TR7_VSP_SPARE        3    /* spare */
 /*
-* The VSP kind VSP_PREDEF
-* -----------------------
+* Check the kind of predefined
+*/
+#define TR7_IS_CONSTANT(t)   TR7_IS_VSP(TR7_VSP_CONSTANT,(t))
+#define TR7_IS_CHARACTER(t)  TR7_IS_VSP(TR7_VSP_CHARACTER,(t))
+#define TR7_IS_PREDEF(t)     TR7_IS_VSP(TR7_VSP_PREDEF,(t))
+#define TR7_IS_SPARE(t)      TR7_IS_VSP(TR7_VSP_SPARE,(t))
+/*
+* The VSP kind VSP_CONSTANT
+* -------------------------
 *
 * It is used to encode some well known constants:
 *
@@ -389,7 +396,7 @@ typedef tr7_pair_t tr7_t;
 * TR7_FROM_CHAR(c): returns a tr7_t wrapping the tr7_char_t c
 * TR7_CHAR_MAX: maximum character code point
 */
-#define TR7_IS_CHAR(t)    TR7_IS_VSP(TR7_VSP_CHARACTER,t)
+#define TR7_IS_CHAR(t)    TR7_IS_CHARACTER(t)
 #define TR7_TO_CHAR(t)    ((tr7_char_t)TR7_VSP_UVALUE(t))
 #define TR7_FROM_CHAR(c)  TR7_MAKE_VSP(TR7_VSP_CHARACTER,c)
 #define TR7_CHAR_MAX      (TR7_VSP_UVALUE_MAX > UINT_MAX ? UINT_MAX : TR7_VSP_UVALUE_MAX)
@@ -422,18 +429,18 @@ typedef tr7_pair_t tr7_t;
 * Macros for manipulating very special predefineds are:
 *
 * TR7_TAG_PREDEF(k): returns the VSP tag of the for the VSP kind k
-* TR7_PREDEF(t): returns the VSP tag of a tr7_t t
-* TR7_IS_PREDEF(k,t): returns true if the tr7_t t is an predefined of kind k
+* TR7_PREDEF_TAG(t): returns the VSP tag of a tr7_t t
+* TR7_IS_PREDEF_TAG(k,t): returns true if the tr7_t t is an predefined of kind k
 * TR7_PREDEF(t): returns the signed value of a special predefined tr7_t t
 * TR7_PREDEF(t): returns the unsigned value of a special predefined tr7_t t
 * TR7_MAKE_PREDEF(k,v): returns a special tr7_t of kind k and value v
 */
-#define TR7_TAG_PREDEF(k)    (((k) << TR7_WIDTH_VSP) | TR7_TAG_VSP(TR7_VSP_PREDEF))
-#define TR7_PREDEF_TAG(t)    (TR72I(t) & TR7_MASK_PREDEF)
-#define TR7_IS_PREDEF(k,t)   (TR7_PREDEF_TAG(t) == TR7_TAG_PREDEF(k))
-#define TR7_PREDEF_VALUE(t)  (TR72I(t) >> TR7_WIDTH_PREDEF)
-#define TR7_PREDEF_UVALUE(t) (TR72U(t) >> TR7_WIDTH_PREDEF)
-#define TR7_MAKE_PREDEF(k,v) I2TR7(((intptr_t)(v) << TR7_WIDTH_PREDEF) | (intptr_t)TR7_TAG_PREDEF(k))
+#define TR7_TAG_PREDEF(k)      (((k) << TR7_WIDTH_VSP) | TR7_TAG_VSP(TR7_VSP_PREDEF))
+#define TR7_PREDEF_TAG(t)      (TR72I(t) & TR7_MASK_PREDEF)
+#define TR7_IS_PREDEF_TAG(k,t) (TR7_PREDEF_TAG(t) == TR7_TAG_PREDEF(k))
+#define TR7_PREDEF_VALUE(t)    (TR72I(t) >> TR7_WIDTH_PREDEF)
+#define TR7_PREDEF_UVALUE(t)   (TR72U(t) >> TR7_WIDTH_PREDEF)
+#define TR7_MAKE_PREDEF(k,v)   I2TR7(((intptr_t)(v) << TR7_WIDTH_PREDEF) | (intptr_t)TR7_TAG_PREDEF(k))
 /*
 * Subtypes of predefined:
 */
@@ -451,7 +458,7 @@ typedef tr7_pair_t tr7_t;
 * TR7_TO_PROC(t): returns the unsigned procedure wrapped by tr7_t t
 * TR7_FROM_PROC(o): returns a tr7_t wrapping the procedure o
 */
-#define TR7_IS_PROC(t)    TR7_IS_PREDEF(TR7_PREDEF_PROCEDURE,t)
+#define TR7_IS_PROC(t)    TR7_IS_PREDEF_TAG(TR7_PREDEF_PROCEDURE,t)
 #define TR7_TO_PROC(t)    ((unsigned)TR7_PREDEF_UVALUE(t))
 #define TR7_FROM_PROC(o)  TR7_MAKE_PREDEF(TR7_PREDEF_PROCEDURE,o)
 /*
@@ -466,7 +473,7 @@ typedef tr7_pair_t tr7_t;
 * TR7_TO_SYNTAX(t): returns the unsigned syntax wrapped by tr7_t t
 * TR7_FROM_SYNTAX(s): returns a tr7_t wrapping the syntax s
 */
-#define TR7_IS_SYNTAX(t)    TR7_IS_PREDEF(TR7_PREDEF_SYNTAX,t)
+#define TR7_IS_SYNTAX(t)    TR7_IS_PREDEF_TAG(TR7_PREDEF_SYNTAX,t)
 #define TR7_TO_SYNTAX(t)    ((unsigned)TR7_PREDEF_UVALUE(t))
 #define TR7_FROM_SYNTAX(s)  TR7_MAKE_PREDEF(TR7_PREDEF_SYNTAX,s)
 /*

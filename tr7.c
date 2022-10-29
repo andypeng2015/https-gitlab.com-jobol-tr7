@@ -39,7 +39,8 @@
 */
 #ifndef _WANT_DECLARATIONS_
 #define _WANT_DECLARATIONS_
-/*************************************************************************
+/*
+**************************************************************************
 * SECTION FEATURING
 * -----------------
 *
@@ -206,6 +207,10 @@
 *  LIB_SEP_CHAR       :  DIR_SEP_CHAR : Separator of library item for paths
 *  BASENAME_SIZE              :   200 : Maximum length of library path
 *  SYMBOLS_SET_SIZE           :   461 : Vector size for symbols' set
+*  STACK_INITIAL_SIZE         :  1000 : Initial stack size
+*  STACK_GROW_MUL             :     3 : Stack grow multiplier
+*  STACK_GROW_DIV             :     3 : Stack grow divisor
+*  STACK_GROW_INC             :     3 : Stack grow incrment
 */
 #ifndef ITEM_NSEGMENT
 //#define ITEM_NSEGMENT   10
@@ -254,6 +259,18 @@
 #endif
 #ifndef SYMBOLS_SET_SIZE
 #define SYMBOLS_SET_SIZE 461 /* interaction-environment has about 372 names */
+#endif
+#ifndef STACK_INITIAL_SIZE
+#define STACK_INITIAL_SIZE    1000
+#endif
+#ifndef STACK_GROW_MUL
+#define STACK_GROW_MUL        3
+#endif
+#ifndef STACK_GROW_DIV
+#define STACK_GROW_DIV        2
+#endif
+#ifndef STACK_GROW_INC
+#define STACK_GROW_INC        0
 #endif
 /*
 * Tunable code optimizations:
@@ -305,7 +322,8 @@
 #ifndef GLOBAL_STACK_SAFETY
 # define GLOBAL_STACK_SAFETY 0
 #endif
-/*************************************************************************
+/*
+**************************************************************************
 * SECTION INCLUDING
 * -----------------
 *
@@ -351,59 +369,236 @@
 * get tr7.h
 */
 #include "tr7.h"
-/*************************************************************************
+/*
+**************************************************************************
 * SECTION CONSTANTS
 * -----------------
 *
-* this macro defines the length of a buffer receiving utf8 encoding of a char
+* length of a buffer receiving utf8 encoding of a char
 */
-#define UTF8BUFFSIZE 6
-/*************************************************************************
-* SECTION TYPING
+#define UTF8BUFFSIZE     6
+/*
+* value indicading no argument count limit
+*/
+#define INF_ARG         -1
+/*
+* indexes and count for standard ports
+*/
+#define IDX_STDIN        0  /* standard input port index */
+#define IDX_STDOUT       1  /* standard output port index */
+#define IDX_STDERR       2  /* standard error port index */
+#define COUNT_IDX_STD    3  /* count of standard ports */
+/*
+* flags for prompting and folding when loading
+*/
+#define LOADF_SHOW_PROMPT        1    /* emit the prompt before reading */
+#define LOADF_SHOW_EVAL          2    /* show what is to be evaluated */
+#define LOADF_SHOW_RESULT        4    /* show the result of evaluation */
+#define LOADF_SHOW_LOAD          8    /* show what is loaded */
+#define LOADF_SHOW_COMPILE      16    /* show the compilation result */
+#define LOADF_FOLDCASE          32    /* should fold the case ? */
+#define LOADF_NESTING           64    /* nesting factor */
+#define LOADF_INTERACTIVE             /* default interactive flags */ \
+               (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
+/*
+* flags for printing s-expr
+*/
+#define PRTFLG_ESCAPE      1     /* escape string and characters */
+#define PRTFLG_LOOPS       2     /* detect loops */
+#define PRTFLG_SHAREDS     4     /* detect shared parts */
+/*
+* flag for compiling let expression family
+*/
+#define CPL_LET_STAR       1     /* let* */
+#define CPL_LET_REC        2     /* letrec */
+#define CPL_LET_VALUES     4     /* let-values */
+/*
+*************************************************************************
+* SECTION MACROS
 * --------------
 *
+* Some macro of general duty
+*
+* is 'c' a control character?
+*/
+#define IS_CONTROL_CODE(c)  ((c) == 127 || ((unsigned)(c)) < 32)
+/*
+* converts the digit to a character
+* works for digit in range 0..35, givin '0'..'9','a'..'z'
+*/
+#define DIGIT2CHAR(digit)  ((char)((digit) < 10 ? ('0' + (digit)) : (('a' - 10) + (digit))))
+/*
+* HACK FOR OPERATORS
+*
+* the macro below are TEMPORARILY defining representation
+* of operators. operators aren't procedure, they are evaluated
+* int loop_execute and are not numerous. But it is important
+* that they have a tr7_t value. This value is temporarily defined
+* as a subset of the constants. TODO: fix their definition.
+*
+* - FROM_OPER(o)         convert the operid_t 'o' to tr7_t
+* - TO_OPER(t)           convert the tr7_t 't' to operid_t
+* - IS_OPER(t)           test if the tr7_t 't' is an operator
+*/
+#define FROM_OPER(o)     TR7_MAKE_VSP(TR7_VSP_CONSTANT, ((o) + 1 + TR7_VSP_UVALUE(TR7_EOF)))
+#define TO_OPER(t)       ((operid_t)(TR7_VSP_UVALUE(t) - TR7_VSP_UVALUE(FROM_OPER(0))))
+#define IS_OPER(t)       (TR7_IS_CONSTANT(t) && TR72I(t) >= TR72I(FROM_OPER(0)))
+/*
+* HACK FOR INSTRUCTIONS
+*
+* the macro below are TEMPORARILY defining representation
+* of instructions. instructions aren't procedure, they are evaluated
+* int loop_code as instructions of the virtual processor. ATM, it is important
+* that they have a tr7_t value. This may change in the future. Because
+* there is only little chance of being confused with data, it use, ATM,
+* the spare space of VSP. TODO: fix their definition.
+*
+* - FROM_INSTR(o)        convert the instrid_t 'o' to tr7_t
+* - TO_INSTR(t)          convert the tr7_t 't' to instrid_t
+* - IS_INSTR(t)          test if the tr7_t 't' is an instruction
+*/
+#define FROM_INSTR(id)   TR7_MAKE_VSP(TR7_VSP_SPARE,id)
+#define TO_INSTR(t)      ((instrid_t)TR7_VSP_UVALUE(t))
+#define IS_INSTR(t)      TR7_IS_VSP(TR7_VSP_SPARE,t)
+/*
+* HACK FOR LOCATIONS
+*
+* the macro below are TEMPORARILY defining representation
+* of locations. ATM, locations are defined as a pair whose
+* CAR is the NAME as a symbol and whose CDR is the value
+* stored in the location. ATM, location are purely "virtual" and
+* only exists in virtual machine programs where it acts as
+* a pointer to the real pair. The real pair is (or was) part of the
+* environment used when compilation occured. The interest of location,
+* today is when printing programs for not printing the value.
+* Because there is no possible confusion, it uses the SPARE1 pointer
+* type. But because it has implication on GC, the current implementation
+* will be removed in next versions.
+* TODO: fix existence of locations
+*
+* - KIND_TMP_PROG_LOC           TR7 kind for locations
+* - IS_TMP_PROG_LOC(t)          test if tr7_t 't' is a location
+* - PAIR_TO_TMP_PROG_LOC(p)     converts the tr7_t pair 'p' to a tr7_t location
+* - TMP_PROG_LOC_TO_PAIR(l)     converts the tr7_t location 'p' to a tr7_t pair
+*/
+#define KIND_TMP_PROG_LOC       TR7_KIND_SPARE1
+#define IS_TMP_PROG_LOC(t)      TR7_IS_KIND((t),KIND_TMP_PROG_LOC)
+#define PAIR_TO_TMP_PROG_LOC(p) TR7_FROM_PTR(TR7_TO_PTR((p),TR7_KIND_PAIR),KIND_TMP_PROG_LOC)
+#define TMP_PROG_LOC_TO_PAIR(l) TR7_FROM_PTR(TR7_TO_PTR((l),KIND_TMP_PROG_LOC),TR7_KIND_PAIR)
+/*
 * Acces to symbols by name
 *
-* - SYNTAXID(code)      expand to the index of the syntax of code
-* - OPERID(code)        expand to the index of the operator of code
-* - PROCID(code)        expand to the index of the procedure of code
 * - SYMBOLID(code)      expand to the index of the symbol of code
+* - SYNTAXID(code)      expand to the index of the syntax of code
+* - PROCID(code)        expand to the index of the procedure of code
+* - OPERID(code)        expand to the index of the operator of code
+* - INSTRID(code)       expand to the index of the instruction of code
 */
+#define SYMBOLID(CODE)   SYMBOLID_##CODE
 #define SYNTAXID(CODE)   SYNTAXID_##CODE
 #define OPERID(CODE)     OPERID_##CODE
 #define PROCID(CODE)     PROCID_##CODE
-#define SYMBOLID(CODE)   SYMBOLID_##CODE
+#define INSTRID(CODE)    INSTRID_##CODE
 /*
+* helpers for accessing predefined symbols:
+*
+* - SYMBOL_AT(index)  return the tr7_t value for the symbol at index
+* - SYMBOL(code)      return the tr7_t value for the symbol of code
+* - SYNTAX(code)      return the tr7_t value for the syntax of code
+* - PROC(code)        return the tr7_t value for the procedure of code
+* - OPER(code)        return the tr7_t value for the operator of code
+* - INSTR(code)       return the tr7_t value for the instruction of code
+*/
+#define SYMBOL_AT(IDX)    TR7_FROM_SYMBOL(&predefined_symbols[IDX])
+#define SYMBOL(CODE)      SYMBOL_AT(SYMBOLID(CODE))
+#define SYNTAX(CODE)      TR7_FROM_SYNTAX(SYNTAXID(CODE))
+#define PROC(CODE)        TR7_FROM_PROC(PROCID(CODE))
+#define OPER(CODE)        FROM_OPER(OPERID(CODE))
+#define INSTR(CODE)       FROM_INSTR(INSTRID(CODE))
+/*
+* The macro below are used for computing the count of cell to be
+* allocated:
+*
+* NCELL_OF_SIZE(size): returns the count of cells needed for a given size in bytes
+* NCELL_OF_TYPE(type): returns the count of cells needed for a given C type
+* NCELL_OF_PTR(ptr):   returns the count of cells needed for data pointed by ptr
+*/
+#define NCELL_OF_SIZE(size)   (((size) + sizeof(union tr7_cell) - 1) / sizeof(union tr7_cell))
+#define NCELL_OF_TYPE(type)   NCELL_OF_SIZE(sizeof(type))
+#define NCELL_OF_PTR(ptr)     NCELL_OF_SIZE(sizeof(*(ptr)))
+/*
+* FREECELL_MIN_SUCC:   minimum count of successive pair when recording free cells
+*/
+#define FREECELL_MIN_SUCC     NCELL_OF_TYPE(freecells_t)
+/*
+* This macro is a helper for allocating cells for a typed pointer ptr
+*/
+#define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
+
+#define PUSH_UNSAFE(tsc,item) \
+            *(--((tsc)->stack.cur)) = (item);
+
+#define PUSH_SAFE(tsc,item) \
+            if (tsc->stack.head == tsc->stack.cur) \
+               stack_push_rescue((tsc), (item)); \
+            else \
+               PUSH_UNSAFE((tsc),(item))
+
+#if GLOBAL_STACK_SAFETY
+# define PUSH(tsc,item) PUSH_UNSAFE(tsc,item)
+#else
+# define PUSH(tsc,item) PUSH_SAFE(tsc,item)
+#endif
+
+#define POP(tsc,n) \
+            ((tsc)->stack.cur += (n))
+/*
+**************************************************************************
+* SECTION TYPING
+* --------------
+*
 * Definition of syntaxid_t, the syntax codes enumeration
 */
-#define _SYNTAX_(FUNC,NAME,CODE)  SYNTAXID(CODE),
 typedef enum {
+#define _SYNTAX_(FUNC,NAME,CODE)  SYNTAXID(CODE),
 #include __FILE__
    SYNTAXID(MAXDEFINED)
 } syntaxid_t;
 /*
 * Definition of procid_t, the procedure codes enumeration
 */
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PROCID(CODE),
 typedef enum {
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PROCID(CODE),
 #include __FILE__
    PROCID(MAXDEFINED)
 } procid_t;
 /*
 * Definition of operid_t, the operator codes enumeration
 */
-#define ___OPER_(FUNC,CODE)                   OPERID(CODE),
 typedef enum {
+#define ___OPER_(FUNC,CODE)                   OPERID(CODE),
 #include __FILE__
    OPERID(MAXDEFINED)
 } operid_t;
 /*
+* Definition of instrid_t, the instruction codes enumeration
+* instruction ids
+*/
+typedef enum {
+#define _INSTR__(CODE)   INSTRID(CODE),
+#if INSTR_FOR_PROC
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   INSTRID(CODE),
+#endif
+#include __FILE__
+   INSTRID(MAXDEFINED)
+} instrid_t;
+/*
 * Definition of symbolid_t, the symbol codes enumeration
 */
+typedef enum {
 #define _SYMBOL_(NAME,CODE)                   SYMBOLID(CODE),
 #define _SYNTAX_(FUNC,NAME,CODE)              SYMBOLID(CODE),
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  SYMBOLID(CODE),
-typedef enum {
 #include __FILE__
    SYMBOLID(MAXDEFINED)
 } symbolid_t;
@@ -508,6 +703,7 @@ typedef int (*cplcb_t)(cpl_t, tr7_t);
 /*
 * Definition of eval status
 * -------------------------
+* TODO: comment
 */
 typedef enum eval_status {
    Cycle_Continue,
@@ -649,22 +845,11 @@ struct tr7_engine {
    tr7_t libraries;          /* available libraries */
 
    /* parameter implementation of standard ports */
-#define IDX_STDIN  0
-#define IDX_STDOUT 1
-#define IDX_STDERR 2
-   tr7_t stdports[3];
+   tr7_t stdports[COUNT_IDX_STD];
 
    tr7_t loadport;
    tr7_t loadenv;
    unsigned loadflags;
-#define LOADF_SHOW_PROMPT        1
-#define LOADF_SHOW_EVAL          2
-#define LOADF_SHOW_RESULT        4
-#define LOADF_SHOW_LOAD          8
-#define LOADF_SHOW_COMPILE      16
-#define LOADF_FOLDCASE          32
-#define LOADF_NESTING           64
-#define LOADF_INTERACTIVE (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
 
    const char *strings[__Tr7_StrID_Count__];
    tr7_t datums;        /* handling references when reading s-expr */
@@ -690,7 +875,6 @@ typedef eval_status_t (*tr7_proc_t)(tr7_engine_t,int);
 typedef struct {
    int8_t min_arity;
    int8_t max_arity;
-#define INF_ARG -1
    uint16_t symbolid;
    const char *argtypes;
    tr7_proc_t proc;
@@ -699,205 +883,19 @@ typedef struct {
 * definition a predefined libraries
 */
 typedef struct {
-   const char *name;
-   unsigned oper_last;
-   unsigned syn_last;
+   const char *name;    /* name ex: (scheme eval) become "scheme/eval" */
+   unsigned oper_last;  /* indice of the operator just after the last of the library */
+   unsigned syn_last;   /* indice of the syntax just after the last of the library */
 } libdef_t;
-/*
-**************************************************************************
-* SECTION DATA
-* -------------
-*
-* table of predefined symbols
-*/
-#define STRINGBUF(kind, string) {\
-            .head = TR7_MAKE_HEAD(sizeof(string)-1,kind), \
-            .content = (uint8_t*)string }
-
-#define PRDFSYM(symbol)  STRINGBUF(TR7_HEAD_KIND_SYMBOL, symbol)
-
-static alignas(8) const struct tr7_buffer predefined_symbols[] = {
-
-#define _SYMBOL_(NAME,CODE)                   PRDFSYM(NAME),
-#define _SYNTAX_(FUNC,NAME,CODE)              PRDFSYM(NAME),
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
-#include __FILE__
-};
-/*
-* helpers for accessing predefined symbols:
-*
-* - SYMBOL_AT(index)  return the tr7_t value for the symbol at index
-* - SYMBOL(code)      return the tr7_t value for the symbol of code
-*/
-#define SYMBOL_AT(IDX)    TR7_FROM_SYMBOL(&predefined_symbols[IDX])
-#define SYMBOL(CODE)      SYMBOL_AT(SYMBOLID(CODE))
-/*
-* predeclaration of functions for being referenced in arrays
-*/
-#define _SYNTAX_(FUNC,NAME,CODE)                 static int FUNC(cpl_t, tr7_t);
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)     static eval_status_t FUNC(tr7_engine_t, int nargs);
-#define ___OPER_(FUNC,CODE)                      static eval_status_t FUNC(tr7_engine_t);
-#include __FILE__
-/*
-* declares the array of procedures
-*/
-static const proc_desc_t procedures[] = {
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {MIN,MAX,SYMBOLID(CODE),TYP,FUNC},
-#include __FILE__
-};
-
-/*
-*/
-#define _SYNTAX_(FUNC,NAME,CODE)  FUNC,
-static cplcb_t syncbs[] = {
-#include __FILE__
-};
-
-/*
-*/
-#define _SYNTAX_(FUNC,NAME,CODE)  SYMBOLID(CODE),
-static unsigned synsymbs[] = {
-#include __FILE__
-};
-/*
-*/
-enum lib_offset_enum {
-#define _BEGIN_LIBRARY_(ID,NAME)              _OFFSET_LIB_##ID,
-#include __FILE__
-};
-
-enum oper_lib_count_enum {
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  _COUNT_oper__##CODE##__,
-#define _END_LIBRARY_(ID)                     _COUNT_oper_LIB_##ID,
-#include __FILE__
-};
-
-enum syn_lib_count_enum {
-#define _SYNTAX_(FUNC,NAME,CODE)              _COUNT_syn__##CODE##__,
-#define _END_LIBRARY_(ID)                     _COUNT_syn_LIB_##ID,
-#include __FILE__
-};
-
-#define _LIBCNT_END_(TYPE,ID)     ((unsigned)(_COUNT_##TYPE##_LIB_##ID - _OFFSET_LIB_##ID))
-
-/*
-* table of builtin libraries
-*/
-static const libdef_t builtin_libs[] = {
-
-#define _BEGIN_LIBRARY_(ID,NAME) { NAME, _LIBCNT_END_(oper,ID), _LIBCNT_END_(syn,ID) },
-#include __FILE__
-};
-
-static int compile_expression_arg(cpl_t cpl, tr7_t args);
-static int compile_expression(cpl_t cpl, tr7_t args);
-static int compile_body(cpl_t cpl, tr7_t args);
-#define CPL_LET_VALUES 4
-#define CPL_LET_REC    2
-#define CPL_LET_STAR   1
-/*
-* Some temporary macros. To be checked later (TODO)
-*/
-#define KEYWORD(k) TR7_FROM_SYNTAX(SYNTAXID(k)) /* TODO: RENAMING? */
-#define PROC(k)    TR7_FROM_PROC(PROCID(k))   /* TODO: RENAMING? */
-/*
-**************************************************************************
-* SECTION OPERATOR
-* ----------------
-*
-*/
-#define FROM_OPER(i)     TR7_MAKE_VSP(TR7_VSP_CONSTANT, ((i) + 1 + TR7_VSP_UVALUE(TR7_EOF)))
-#define TO_OPER(t)       (TR7_VSP_UVALUE(t) - TR7_VSP_UVALUE(FROM_OPER(0)))
-#define IS_PREDEF(t)     TR7_IS_VSP(TR7_VSP_CONSTANT,(t))
-#define IS_OPER(t)       (IS_PREDEF(t) && TR72I(t) >= FROM_OPER(0))
-#define OPER(k)          FROM_OPER(OPERID(k))   /* TODO: RENAMING? */
-/*
-* declare the operators
-*/
-static tr7_oper_t operators[] = {
-
-#define ___OPER_(FUNC,CODE)       FUNC,
-#include __FILE__
-};
-/*
-* declare the operator's names
-*/
-#if SHOW_OPCODES
-static const char *operator_names[] = {
-
-#define ___OPER_(FUNC,CODE)       "##" #CODE "##",
-#include __FILE__
-};
-#endif
-/*
-**************************************************************************
-* SECTION INSTRUCTION
-* -------------------
-*
-* - INSTRID(code)       expand to the index of the instruction of code
-*/
-#define INSTRID(CODE)    INSTRID_##CODE
-/* temp use of VSP_SPARE */
-#define IS_INSTR(t)      TR7_IS_VSP(TR7_VSP_SPARE,t)
-#define TO_INSTR(t)      ((instrid_t)TR7_VSP_UVALUE(t))
-#define FROM_INSTR(id)   TR7_MAKE_VSP(TR7_VSP_SPARE,id)
-#define INSTR(x)         FROM_INSTR(INSTRID(x))
-
-#define _INSTR__(CODE)   INSTRID(CODE),
-#if INSTR_FOR_PROC
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   INSTRID(CODE),
-#endif
-typedef enum {
-#include __FILE__
-   INSTRID(MAXDEFINED)
-} instrid_t;
-
-#if SHOW_OPCODES
-#define _INSTR__(CODE)   "__" #CODE "__",
-#if INSTR_FOR_PROC
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   "__" #CODE "__",
-#endif
-static const char *instr_names[INSTRID(MAXDEFINED)] = {
-#include __FILE__
-};
-#endif
-
-/*
-**************************************************************************
-* HACK FOR LOCATIONS
-*/
-#define KIND_TMP_PROG_LOC       TR7_KIND_SPARE1
-#define IS_TMP_PROG_LOC(t)      TR7_IS_KIND((t),KIND_TMP_PROG_LOC)
-#define PAIR_TO_TMP_PROG_LOC(p) TR7_FROM_PTR(TR7_TO_PTR((p),TR7_KIND_PAIR),KIND_TMP_PROG_LOC)
-#define TMP_PROG_LOC_TO_PAIR(l) TR7_FROM_PTR(TR7_TO_PTR((l),KIND_TMP_PROG_LOC),TR7_KIND_PAIR)
 /*
 **************************************************************************
 * SECTION DECLARATION
 * -------------------
 *
-* The macro below are used for computing the count of cell to be
-* allocated:
-*
-* NCELL_OF_SIZE(size): returns the count of cells needed for a given size in bytes
-* NCELL_OF_TYPE(type): returns the count of cells needed for a given C type
-* NCELL_OF_PTR(ptr):   returns the count of cells needed for data pointed by ptr
 */
-#define NCELL_OF_SIZE(size)   (((size) + sizeof(union tr7_cell) - 1) / sizeof(union tr7_cell))
-#define NCELL_OF_TYPE(type)   NCELL_OF_SIZE(sizeof(type))
-#define NCELL_OF_PTR(ptr)     NCELL_OF_SIZE(sizeof(*(ptr)))
-/*
-* FREECELL_MIN_SUCC:   minimum count of successive pair when recording free cells
-*/
-#define FREECELL_MIN_SUCC     NCELL_OF_TYPE(freecells_t)
-/*
-* This macro is a helper for allocating cells for a typed pointer ptr
-*/
-#define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
-
-#define PRTFLG_ESCAPE   1
-#define PRTFLG_LOOPS    2
-#define PRTFLG_SHAREDS  4
-
+static int compile_expression_arg(cpl_t cpl, tr7_t args);
+static int compile_expression(cpl_t cpl, tr7_t args);
+static int compile_body(cpl_t cpl, tr7_t args);
 static void log_str(tr7_engine_t tsc, const char *string);
 static void log_item(tr7_engine_t tsc, tr7_t item);
 
@@ -920,46 +918,117 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs);
 static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code);
 
-#define STACK_INITIAL_SIZE    1000
-#define STACK_GROW_MUL        3
-#define STACK_GROW_DIV        2
-#define STACK_GROW_INC        0
-
-#define PUSH_UNSAFE(tsc,item) \
-            *(--((tsc)->stack.cur)) = (item);
-
-#define PUSH_SAFE(tsc,item) \
-            if (tsc->stack.head == tsc->stack.cur) \
-               stack_push_rescue((tsc), (item)); \
-            else \
-               PUSH_UNSAFE((tsc),(item))
-
-#if GLOBAL_STACK_SAFETY
-# define PUSH(tsc,item) PUSH_UNSAFE(tsc,item)
-#else
-# define PUSH(tsc,item) PUSH_SAFE(tsc,item)
-#endif
-
-#define POP(tsc,n) \
-            ((tsc)->stack.cur += (n))
-
 void save_from_C_call(tr7_engine_t tsc);
 void restore_from_C_call(tr7_engine_t tsc);
 /*
-*************************************************************************
-* SECTION MACROS
-* --------------
-*
-* Some macro of general duty
-*
-* is 'c' a control character?
+* predeclaration of functions for being referenced in arrays
 */
-#define IS_CONTROL_CODE(c)  ((c) == 127 || ((unsigned)(c)) < 32)
+#define _SYNTAX_(FUNC,NAME,CODE)                 static int FUNC(cpl_t, tr7_t);
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)     static eval_status_t FUNC(tr7_engine_t, int);
+#define ___OPER_(FUNC,CODE)                      static eval_status_t FUNC(tr7_engine_t);
+#include __FILE__
 /*
-* converts the digit to a character
-* works for digit in range 0..35, givin '0'..'9','a'..'z'
+**************************************************************************
+* SECTION DATA
+* -------------
+*
+* table of predefined symbols
 */
-#define DIGIT2CHAR(digit)  ((char)((digit) < 10 ? ('0' + (digit)) : (('a' - 10) + (digit))))
+static alignas(8) const struct tr7_buffer predefined_symbols[] = {
+
+#define PRDFSYM(symbol) {\
+            .head = TR7_MAKE_HEAD(sizeof(symbol)-1,TR7_HEAD_KIND_SYMBOL), \
+            .content = (uint8_t*)symbol }
+
+#define _SYMBOL_(NAME,CODE)                   PRDFSYM(NAME),
+#define _SYNTAX_(FUNC,NAME,CODE)              PRDFSYM(NAME),
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
+#include __FILE__
+#undef PRDFSYM
+};
+/*
+* array for procedures
+*/
+static const proc_desc_t procedures[] = {
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {MIN,MAX,SYMBOLID(CODE),TYP,FUNC},
+#include __FILE__
+};
+/*
+* array of syntax's callbacks
+*/
+#define _SYNTAX_(FUNC,NAME,CODE)                  FUNC,
+static cplcb_t syncbs[] = {
+#include __FILE__
+};
+/*
+* array of syntax's symbol-ids
+*/
+#define _SYNTAX_(FUNC,NAME,CODE)                  SYMBOLID(CODE),
+static unsigned synsymbs[] = {
+#include __FILE__
+};
+/*
+* array of operator's callbacks
+*/
+static tr7_oper_t operators[] = {
+#define ___OPER_(FUNC,CODE)       FUNC,
+#include __FILE__
+};
+/*
+* array of operator's names
+*/
+#if SHOW_OPCODES
+static const char *operator_names[] = {
+#define ___OPER_(FUNC,CODE)       "##" #CODE "##",
+#include __FILE__
+};
+#endif
+/*
+* array of instruction's names
+*/
+#if SHOW_OPCODES
+static const char *instr_names[INSTRID(MAXDEFINED)] = {
+#define _INSTR__(CODE)   "__" #CODE "__",
+#if INSTR_FOR_PROC
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   "__" #CODE "__",
+#endif
+#include __FILE__
+};
+#endif
+
+/*
+* fake enum counting the number of previous libraries
+*/
+enum lib_offset_enum {
+#define _BEGIN_LIBRARY_(ID,NAME)                  _OFFSET_LIB_##ID,
+#include __FILE__
+};
+/*
+* fake enum for counting operators of libraries
+*/
+enum oper_lib_count_enum {
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      _COUNT_oper__##CODE##__,
+#define _END_LIBRARY_(ID)                         _COUNT_oper_LIB_##ID,
+#include __FILE__
+};
+/*
+* fake enum for counting syntaxes of libraries
+*/
+enum syn_lib_count_enum {
+#define _SYNTAX_(FUNC,NAME,CODE)                  _COUNT_syn__##CODE##__,
+#define _END_LIBRARY_(ID)                         _COUNT_syn_LIB_##ID,
+#include __FILE__
+};
+/*
+* table of builtin libraries
+*/
+static const libdef_t builtin_libs[] = {
+
+#define _LIBCNT_END_(TYPE,ID)     ((unsigned)(_COUNT_##TYPE##_LIB_##ID - _OFFSET_LIB_##ID))
+#define _BEGIN_LIBRARY_(ID,NAME) { NAME, _LIBCNT_END_(oper,ID), _LIBCNT_END_(syn,ID) },
+#include __FILE__
+#undef _LIBCNT_END_
+};
 /*
 **************************************************************************
 * SECTION MEMORY
@@ -3077,7 +3146,6 @@ static tr7_t symbols_set_all_symbols(tr7_engine_t tsc)
          result = tr7_cons(tsc, TR7_CAR(x), result);
    return result;
 }
-
 /*
 **************************************************************************
 * SECTION FILE_SEARCH
@@ -13854,7 +13922,7 @@ static cpl_qq_type_t cpl_qq_get_pair_type(cpl_t cpl, tr7_t item)
          return cpl_qq_UnquoteSplicing;
 
       if (cpl_is_symbol(cpl, item)) {
-         if (compile_is_value(cpl, item, KEYWORD(QUASIQUOTE)))
+         if (compile_is_value(cpl, item, SYNTAX(QUASIQUOTE)))
             return cpl_qq_QuasiQuote;
       }
    }
