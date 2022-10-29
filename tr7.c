@@ -205,6 +205,7 @@
 *  PATH_SEP_CHAR              :   ':' : Path list item separator charater
 *  LIB_SEP_CHAR       :  DIR_SEP_CHAR : Separator of library item for paths
 *  BASENAME_SIZE              :   200 : Maximum length of library path
+*  SYMBOL_DICTIONARY_SIZE     :   461 : Vector size for symbols' set
 */
 #ifndef ITEM_NSEGMENT
 //#define ITEM_NSEGMENT   10
@@ -250,6 +251,9 @@
 #endif
 #ifndef BASENAME_SIZE
 #define BASENAME_SIZE  200
+#endif
+#ifndef SYMBOL_DICTIONARY_SIZE
+#define SYMBOL_DICTIONARY_SIZE 461 /* interaction-environment has about 372 names */
 #endif
 /*
 * Tunable code optimizations:
@@ -16870,9 +16874,6 @@ static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 /* ========== Initialization of internals ========== */
 
 /* initialization of TR7 */
-
-/* The interaction-environment has about 300 variables in it. */
-#define SYMBOL_DICTIONARY_SIZE 461
 
 void tr7_config_init_default(tr7_config_t *config)
 {
