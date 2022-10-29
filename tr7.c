@@ -3976,68 +3976,87 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 
 /*
 **************************************************************************
-* SECTION
-* --------------
+* SECTION SYMBOLS_SET
+* -------------------
 *
+* There is one symbols' set global. It is a vector of
+* lists of symbol. The text of the string is used to
+* compute the initial index thaough hash code.
+*
+* Create a new symbols set of the given size.
 */
-
-static tr7_t symbols_set_initial_value(tr7_engine_t tsc, int size)
+static tr7_t symbols_set_initial_value(tr7_engine_t tsc, unsigned size)
 {
    return tr7_make_vector_fill(tsc, TR7_NIL, size);
 }
-
+/*
+* Get the symbol matching the given UTF8 name of given length.
+* If the symbol if not found, returns TR7_NIL if create == 0.
+* But if create is not zero and the symbol isn't found, the symbol
+* is created and added to the set. In that case, if copy is zero,
+* the symbol reference directly the given string without copying it
+* (for use for CDATA segments). It is copied otherwise.
+*/
 static tr7_t symbols_set_get_length(tr7_engine_t tsc, const char *name, size_t length, int copy, int create)
 {
-   int location;
-   tr7_t x, h, s;
-
-   location = utf8str_hash((const uint8_t*)name, length) % TR7_LENGTH_VECTOR(tsc->symbols_set);
-   h = x = TR7_ITEM_VECTOR(tsc->symbols_set, location);
-   for ( ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
+   unsigned hash = utf8str_hash((const uint8_t*)name, length);
+   unsigned index = hash % (unsigned)TR7_LENGTH_VECTOR(tsc->symbols_set);
+   tr7_t s, x, h = TR7_ITEM_VECTOR(tsc->symbols_set, index);
+   /* search in set */
+   for (x = h ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
       s = TR7_CAR(x);
       if (length == tr7_symbol_size(s)
        && strncmp(name, tr7_symbol_string(s), length) == 0)
-         return s;
+         return s; /* return found symbol */
    }
+   /* not found */
    if (!create)
-      s = TR7_NIL;
-   else {
-      s = (copy ? tr7_make_symbol_copy_length : tr7_make_symbol_static_length)(tsc, name, length);
-      TR7_ITEM_VECTOR(tsc->symbols_set, location) = tr7_cons(tsc, s, h);
-   }
+      return TR7_NIL;
+   /* create */
+   s = (copy ? tr7_make_symbol_copy_length
+             : tr7_make_symbol_static_length)(tsc, name, length);
+   TR7_ITEM_VECTOR(tsc->symbols_set, index) = TR7_CONS2(tsc, s, h);
    return s;
 }
-
-/* get new symbol */
+/*
+* Get or create the symbol of UTF8 name.
+* Copy it if copy isn't zero or else use the name as is (usefull if in CDATA)
+*/
 tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy)
 {
    return tr7_get_symbol_length(tsc, name, strlen(name), copy);
 }
-
+/*
+* Get or create the symbol of UTF8 name of given length.
+* Copy it if copy isn't zero or else use the name as is (usefull if in CDATA)
+*/
 tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy)
 {
    tr7_t result = symbols_set_get_length(tsc, name, length, copy, 1);
    return result;
 }
-
-static void symbols_set_add_one_predefined_symbol(tr7_engine_t tsc, tr7_t symbol)
-{
-   const uint8_t *string = TR7_CONTENT_SYMBOL(symbol);
-   size_t length = TR7_LENGTH_SYMBOL(symbol);
-   int location = utf8str_hash(string, length) % TR7_LENGTH_VECTOR(tsc->symbols_set);
-   tr7_t x = TR7_ITEM_VECTOR(tsc->symbols_set, location);
-   TR7_ITEM_VECTOR(tsc->symbols_set, location) = tr7_cons(tsc, symbol, x);
-}
-
-/* init the list of predefined symbols */
+/*
+* Add to symbols' set all predefined symbols
+*/
 static void symbols_set_add_predefined_symbols(tr7_engine_t tsc)
 {
-   int i, n = sizeof predefined_symbols / sizeof *predefined_symbols;
+   unsigned i, n = sizeof predefined_symbols / sizeof *predefined_symbols;
+   unsigned szset = (unsigned)TR7_LENGTH_VECTOR(tsc->symbols_set);
    for(i = 0 ; i < n ; i++) {
 #if SHOW_OPCODES
-      if (memcmp(predefined_symbols[i].content, OPCODE_PREFIX, strlen(OPCODE_PREFIX)))
+      if (memcmp(predefined_symbols[i].content, OPCODE_PREFIX, strlen(OPCODE_PREFIX))) {
 #endif
-         symbols_set_add_one_predefined_symbol(tsc, TR7_FROM_SYMBOL(&predefined_symbols[i]));
+         const struct tr7_buffer *buffer = &predefined_symbols[i];
+         const uint8_t *name = TR7_SYMBOL_CONTENT(buffer);
+         size_t length = TR7_SYMBOL_LENGTH(buffer);
+         unsigned int hash = utf8str_hash((const uint8_t*)name, length);
+         unsigned int index = hash % szset;
+         tr7_t x = TR7_ITEM_VECTOR(tsc->symbols_set, index);
+         tr7_t symbol = TR7_FROM_SYMBOL(buffer);
+         TR7_ITEM_VECTOR(tsc->symbols_set, index) = tr7_cons(tsc, symbol, x);
+#if SHOW_OPCODES
+      }
+#endif
    }
 }
 
