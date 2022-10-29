@@ -2798,7 +2798,8 @@ int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car)
 */
 static tr7_t make_symbol(tr7_engine_t tsc, char *mem, size_t length, int final)
 {
-   return create_buffer(tsc, (uint8_t*)mem, length, final, TR7_HEAD_KIND_SYMBOL|TR7_MASK_HEAD_IMMUTABLE);
+   return create_buffer(tsc, (uint8_t*)mem, length, final,
+                     TR7_HEAD_KIND_SYMBOL|TR7_MASK_HEAD_IMMUTABLE);
 }
 /*
 */
