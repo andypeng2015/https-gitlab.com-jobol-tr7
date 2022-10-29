@@ -2564,7 +2564,11 @@ void tr7_set_immutable(tr7_t t)
 * SECTION BUFFERS
 * ---------------
 *
-* Create a tr7_t holding a buffer of 'kind' pinting the buffer 'buf' of allocated 'len' bytes
+* Create a tr7_t holding a buffer of 'kind' pointing the buffer 'buf'
+* of allocated 'len' bytes. Set the finalisation flag of the allocated cell
+* accordingly to 'final'. When final isn't zero, the given 'buf' is freed
+* using memfree when cell becomes garbage (and also, for convenience, when
+* the allocation of the cell failed).
 */
 static tr7_t create_buffer(tr7_engine_t tsc, uint8_t *buf, size_t len, int final, unsigned kind)
 {
@@ -2794,7 +2798,10 @@ int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car)
 * SECTION SYMBOL
 * --------------
 *
-* Management of symbols
+* management of symbols.
+*
+* create a new symbol of name given by (mem, length) and the finalization
+* status of final.
 */
 static tr7_t make_symbol(tr7_engine_t tsc, char *mem, size_t length, int final)
 {
@@ -2802,6 +2809,14 @@ static tr7_t make_symbol(tr7_engine_t tsc, char *mem, size_t length, int final)
                      TR7_HEAD_KIND_SYMBOL|TR7_MASK_HEAD_IMMUTABLE);
 }
 /*
+* create a new symbol by copying UTF8 name of sutf8
+*/
+tr7_t tr7_make_symbol_copy(tr7_engine_t tsc, const char *sutf8)
+{
+   return tr7_make_symbol_copy_length(tsc, sutf8, strlen(sutf8));
+}
+/*
+* create a new symbol by copying UTF8 name of sutf8 of length
 */
 tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length)
 {
@@ -2809,36 +2824,35 @@ tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t le
    return mem ? make_symbol(tsc, mem, length, 1) : TR7_NIL;
 }
 /*
-*/
-tr7_t tr7_make_symbol_copy(tr7_engine_t tsc, const char *sutf8)
-{
-   return tr7_make_symbol_copy_length(tsc, sutf8, strlen(sutf8));
-}
-/*
-*/
-tr7_t tr7_make_symbol_static_length(tr7_engine_t tsc, const char *sutf8, size_t length)
-{
-   return make_symbol(tsc, (void*)sutf8, length, 0);
-}
-/*
+* create a new symbol pointing the UTF8 name of sutf8
 */
 tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8)
 {
    return tr7_make_symbol_static_length(tsc, sutf8, strlen(sutf8));
 }
 /*
+* Create a new symbol pointing the UTF8 name of sutf8 of length
+*/
+tr7_t tr7_make_symbol_static_length(tr7_engine_t tsc, const char *sutf8, size_t length)
+{
+   return make_symbol(tsc, (void*)sutf8, length, 0);
+}
+/*
+* get the UTF8 string of the symbol
 */
 const char *tr7_symbol_string(tr7_t symbol)
 {
    return (const char*)TR7_CONTENT_SYMBOL(symbol);
 }
 /*
+* get the size in byte of the symbol
 */
 size_t tr7_symbol_size(tr7_t symbol)
 {
    return TR7_LENGTH_SYMBOL(symbol);
 }
 /*
+* get the length in characters of the symbol
 */
 size_t tr7_symbol_length(tr7_t symbol)
 {
@@ -2851,8 +2865,12 @@ size_t tr7_symbol_length(tr7_t symbol)
 * SECTION VECTOR
 * --------------
 *
+* management of vectors
+*
+* allocates a vector of 'len' elements
+* doesn't initialize elements
 */
-static tr7_t alloc_vector(tr7_engine_t tsc, int len)
+static tr7_t alloc_vector(tr7_engine_t tsc, size_t len)
 {
    tr7_vector_t vec = get_cells(tsc, 1 + len, 0);
    if (vec == NULL)
@@ -2861,8 +2879,10 @@ static tr7_t alloc_vector(tr7_engine_t tsc, int len)
    return push_recent_cell(tsc, vec);
 }
 /*
+* allocates a vector of 'len' elements
+* initialize elements by copying elements pointed by 'items'
 */
-tr7_t tr7_make_vector_copy(tr7_engine_t tsc, tr7_t *items, size_t len)
+tr7_t tr7_make_vector_copy(tr7_engine_t tsc, size_t len, tr7_t *items)
 {
    tr7_t res = alloc_vector(tsc, len);
    if (!TR7_IS_NIL(res)) {
@@ -2872,8 +2892,10 @@ tr7_t tr7_make_vector_copy(tr7_engine_t tsc, tr7_t *items, size_t len)
    return res;
 }
 /*
+* allocates a vector of 'len' elements
+* initialize elements with 'value'
 */
-tr7_t tr7_make_vector_fill(tr7_engine_t tsc, tr7_t value, size_t len)
+tr7_t tr7_make_vector_fill(tr7_engine_t tsc, size_t len, tr7_t value)
 {
    tr7_t res = alloc_vector(tsc, len);
    if (!TR7_IS_NIL(res)) {
@@ -2884,56 +2906,62 @@ tr7_t tr7_make_vector_fill(tr7_engine_t tsc, tr7_t value, size_t len)
    return res;
 }
 /*
+* allocates a vector of 'len' elements
+* initialize elements with TR7_FALSE
 */
 tr7_t tr7_make_vector(tr7_engine_t tsc, size_t len)
 {
-   return alloc_vector(tsc, len);
-}
-tr7_t tr7_vector_ref(tr7_t vec, int ielem)
-{
-   return TR7_ITEM_VECTOR(vec, ielem);
+   return tr7_make_vector_fill(tsc, len, TR7_FALSE);
 }
 /*
+* get the length of the vector 'vec' (or 0 if it is not a vector)
 */
-tr7_t tr7_vector_set(tr7_t vec, int ielem, tr7_t a)
+size_t tr7_vector_length(tr7_t vec)
 {
-   return TR7_ITEM_VECTOR(vec, ielem) = a;
+   return TR7_IS_VECTOR(vec) ? (size_t)TR7_LENGTH_VECTOR(vec) : 0;
 }
 /*
+* get the item of the vector 'vec' at 'index'
+* no check is done but its good if 'index' < tr7_vector_length('vec')
+*/
+tr7_t tr7_vector_ref(tr7_t vec, size_t index)
+{
+   return TR7_ITEM_VECTOR(vec, index);
+}
+/*
+* set the item of the vector 'vec' at 'index' to 'value'.
+* no check is done but its good if 'index' < tr7_vector_length('vec')
+* returns 'value'.
+*/
+tr7_t tr7_vector_set(tr7_t vec, size_t index, tr7_t value)
+{
+   return TR7_ITEM_VECTOR(vec, index) = value;
+}
+/*
+* get the vector whose items are those of the 'list'
 */
 tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list)
 {
    tr7_t vec = TR7_NIL, *items;
-   tr7_uint_t len, idx;
    int i = tr7_list_length(list);
    if (i >= 0) {
-      len = (tr7_uint_t)i;
-      vec = tr7_make_vector(tsc, len);
+      vec = alloc_vector(tsc, (size_t)i);
       if (!TR7_IS_NIL(vec)) {
          items = TR7_ITEMS_VECTOR(vec);
-         for (idx = 0; idx < len ; list = TR7_CDR(list))
-            items[idx++] = TR7_CAR(list);
+         for (; !TR7_IS_NIL(list) ; list = TR7_CDR(list))
+            *items++ = TR7_CAR(list);
       }
    }
    return vec;
 }
 /*
+* returns the list whose items are those of the 'vector'
 */
 tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector)
 {
-   tr7_t head = TR7_NIL;
    tr7_vector_t vec = TR7_AS_VECTOR(vector);
-   if (vec != NULL) {
-      tr7_t *tail = &head;
-      tr7_uint_t idx = 0, len = TR7_VECTOR_LENGTH(vec);
-      while(idx < len) {
-         *tail = TR7_LIST1(tsc, TR7_VECTOR_ITEM(vec, idx++));
-         if (!TR7_IS_PAIR(*tail))
-            return TR7_NIL;
-         tail = &TR7_CDR(*tail);
-      }
-   }
-   return head;
+   return vec == NULL ? TR7_NIL
+      : tr7_cons_n(tsc, TR7_VECTOR_LENGTH(vec), TR7_VECTOR_ITEMS(vec), TR7_NIL);
 }
 /*
 **************************************************************************
@@ -2948,7 +2976,7 @@ tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector)
 */
 static tr7_t symbols_set_initial_value(tr7_engine_t tsc, unsigned size)
 {
-   return tr7_make_vector_fill(tsc, TR7_NIL, size);
+   return tr7_make_vector_fill(tsc, size, TR7_NIL);
 }
 /*
 * Get the symbol matching the given UTF8 name of given length.
@@ -10088,7 +10116,7 @@ static eval_status_t proc_is_vector(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_vector(tr7_engine_t tsc, int nargs)
 {
-   tr7_t res = tr7_make_vector_copy(tsc, tsc->stack.cur, (size_t)nargs);
+   tr7_t res = tr7_make_vector_copy(tsc, (size_t)nargs, tsc->stack.cur);
    return do_pop_continue_single_alloc(tsc, nargs, res);
 }
 /*
@@ -10098,7 +10126,7 @@ static eval_status_t proc_make_vector(tr7_engine_t tsc, int nargs)
 {
    tr7_uint_t len = (tr7_uint_t)tr7_to_int(tsc->stack.cur[0]);
    tr7_t item = nargs == 2 ? tsc->stack.cur[1] : TR7_NIL;
-   tr7_t res = tr7_make_vector_fill(tsc, item, len);
+   tr7_t res = tr7_make_vector_fill(tsc, len, item);
    return do_pop_continue_single_alloc(tsc, nargs, res);
 }
 /*
@@ -10230,7 +10258,7 @@ static eval_status_t proc_string_to_vector(tr7_engine_t tsc, int nargs)
       return error_out_of_bound(tsc);
 
    /* allocate */
-   res = tr7_make_vector(tsc, subd.indexes[1] - subd.indexes[0]);
+   res = alloc_vector(tsc, subd.indexes[1] - subd.indexes[0]);
    if (TR7_IS_NIL(res))
       return error_out_of_memory(tsc);
 
@@ -10251,7 +10279,7 @@ static eval_status_t proc_vector_copy(tr7_engine_t tsc, int nargs)
    if (!get_subvector_desc(tsc->stack.cur, nargs, &subd))
       return error_out_of_bound(tsc);
 
-   res = tr7_make_vector_copy(tsc, &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]));
+   res = tr7_make_vector_copy(tsc, (subd.indexes[1] - subd.indexes[0]), &subd.items[subd.indexes[0]]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
 }
 
@@ -10288,7 +10316,7 @@ static eval_status_t proc_vector_append(tr7_engine_t tsc, int nargs)
       len += TR7_LENGTH_VECTOR(tsc->stack.cur[iarg]);
 
    /* allocate */
-   res = tr7_make_vector(tsc, len);
+   res = alloc_vector(tsc, len);
    if (TR7_IS_NIL(res))
       return error_out_of_memory(tsc);
 
@@ -10786,7 +10814,7 @@ static eval_status_t proc_vecmap(tr7_engine_t tsc, int nargs)
          minlen = len;
    }
    save_code_next_after_args(tsc, nargs);
-   vec = tr7_make_vector_fill(tsc, TR7_VOID, minlen);
+   vec = tr7_make_vector_fill(tsc, minlen, TR7_VOID);
    stack_push_safe_3(tsc, TR7_FROM_INT(minlen), vec, TR7_FROM_INT(nargs - 1));
    return vecmap_aux(tsc, minlen);
 }
@@ -17136,7 +17164,7 @@ void save_from_C_call(tr7_engine_t tsc)
    tr7_t v, recents = wrap_recent_allocs(tsc);
    tsc->recents[0] = recents;
    tsc->recent_count = 1;
-   v = tr7_make_vector(tsc, 7);
+   v = alloc_vector(tsc, 7);
    vec = TR7_TO_VECTOR(v);
    vec->items[1] = tsc->envir;
    vec->items[2] = recents;

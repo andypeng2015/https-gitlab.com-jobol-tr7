@@ -1245,11 +1245,12 @@ TR7_EXPORT tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list);
 TR7_EXPORT tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector);
 
 
-TR7_EXPORT tr7_t tr7_make_vector_copy(tr7_engine_t tsc, tr7_t *items, size_t len);
-TR7_EXPORT tr7_t tr7_make_vector_fill(tr7_engine_t tsc, tr7_t value, size_t len);
+TR7_EXPORT tr7_t tr7_make_vector_copy(tr7_engine_t tsc, size_t len, tr7_t *items);
+TR7_EXPORT tr7_t tr7_make_vector_fill(tr7_engine_t tsc, size_t len, tr7_t value);
 TR7_EXPORT tr7_t tr7_make_vector(tr7_engine_t tsc, size_t len);
-TR7_EXPORT tr7_t tr7_vector_ref(tr7_t vec, int ielem);
-TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, int ielem, tr7_t a);
+TR7_EXPORT size_t tr7_vector_length(tr7_t vec);
+TR7_EXPORT tr7_t tr7_vector_ref(tr7_t vec, size_t ielem);
+TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, size_t ielem, tr7_t a);
 
 
 
