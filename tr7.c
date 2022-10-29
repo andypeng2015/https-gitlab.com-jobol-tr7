@@ -205,7 +205,7 @@
 *  PATH_SEP_CHAR              :   ':' : Path list item separator charater
 *  LIB_SEP_CHAR       :  DIR_SEP_CHAR : Separator of library item for paths
 *  BASENAME_SIZE              :   200 : Maximum length of library path
-*  SYMBOL_DICTIONARY_SIZE     :   461 : Vector size for symbols' set
+*  SYMBOLS_SET_SIZE           :   461 : Vector size for symbols' set
 */
 #ifndef ITEM_NSEGMENT
 //#define ITEM_NSEGMENT   10
@@ -252,8 +252,8 @@
 #ifndef BASENAME_SIZE
 #define BASENAME_SIZE  200
 #endif
-#ifndef SYMBOL_DICTIONARY_SIZE
-#define SYMBOL_DICTIONARY_SIZE 461 /* interaction-environment has about 372 names */
+#ifndef SYMBOLS_SET_SIZE
+#define SYMBOLS_SET_SIZE 461 /* interaction-environment has about 372 names */
 #endif
 /*
 * Tunable code optimizations:
@@ -16876,7 +16876,7 @@ static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 
 void tr7_config_init_default(tr7_config_t *config)
 {
-   config->main_dictionary_size = SYMBOL_DICTIONARY_SIZE;
+   config->main_dictionary_size = SYMBOLS_SET_SIZE;
    config->malloc = malloc;
    config->free = free;
 }
@@ -16945,7 +16945,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 
    tsc->symbols_set = symbols_set_initial_value(tsc, config->main_dictionary_size);
    /* init global_env */
-   tsc->global_env = mk_environment(tsc, TR7_NIL, SYMBOL_DICTIONARY_SIZE);
+   tsc->global_env = mk_environment(tsc, TR7_NIL, SYMBOLS_SET_SIZE);
    tsc->envir = tsc->global_env;
    symbols_set_add_predefined_symbols(tsc);
    init_stdports(tsc);
