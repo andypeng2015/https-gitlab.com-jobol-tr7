@@ -354,12 +354,6 @@
 * this macro defines the length of a buffer receiving utf8 encoding of a char
 */
 #define UTF8BUFFSIZE 6
-/*
-* prefix when showing operation codes
-*/
-#if SHOW_OPCODES
-#define OPCODE_PREFIX "OP_"
-#endif
 /*************************************************************************
 * SECTION TYPING
 * --------------
@@ -4040,23 +4034,17 @@ tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, i
 */
 static void symbols_set_add_predefined_symbols(tr7_engine_t tsc)
 {
-   unsigned i, n = sizeof predefined_symbols / sizeof *predefined_symbols;
+   unsigned idx = sizeof predefined_symbols / sizeof *predefined_symbols;
    unsigned szset = (unsigned)TR7_LENGTH_VECTOR(tsc->symbols_set);
-   for(i = 0 ; i < n ; i++) {
-#if SHOW_OPCODES
-      if (memcmp(predefined_symbols[i].content, OPCODE_PREFIX, strlen(OPCODE_PREFIX))) {
-#endif
-         const struct tr7_buffer *buffer = &predefined_symbols[i];
-         const uint8_t *name = TR7_SYMBOL_CONTENT(buffer);
-         size_t length = TR7_SYMBOL_LENGTH(buffer);
-         unsigned int hash = utf8str_hash((const uint8_t*)name, length);
-         unsigned int index = hash % szset;
-         tr7_t x = TR7_ITEM_VECTOR(tsc->symbols_set, index);
-         tr7_t symbol = TR7_FROM_SYMBOL(buffer);
-         TR7_ITEM_VECTOR(tsc->symbols_set, index) = tr7_cons(tsc, symbol, x);
-#if SHOW_OPCODES
-      }
-#endif
+   while(idx) {
+      const struct tr7_buffer *buffer = &predefined_symbols[--idx];
+      const uint8_t *name = TR7_SYMBOL_CONTENT(buffer);
+      size_t length = TR7_SYMBOL_LENGTH(buffer);
+      unsigned int hash = utf8str_hash((const uint8_t*)name, length);
+      unsigned int index = hash % szset;
+      tr7_t x = TR7_ITEM_VECTOR(tsc->symbols_set, index);
+      tr7_t symbol = TR7_FROM_SYMBOL(buffer);
+      TR7_ITEM_VECTOR(tsc->symbols_set, index) = tr7_cons(tsc, symbol, x);
    }
 }
 
