@@ -614,7 +614,7 @@ struct tr7_engine {
    tr7_t typdesc_read_error; /* record descriptor of read error */
    tr7_t typdesc_file_error; /* record descriptor of file error */
    tr7_t typdesc_syntax_var; /* record descriptor of instances of syntax variables */
-   tr7_t oblist;             /* symbol table */
+   tr7_t symbols_set;        /* symbol table */
 
    /* memory manager */
    memseg_t     *memsegs[ITEM_NSEGMENT];
@@ -1631,7 +1631,7 @@ static void collect_garbage(tr7_engine_t tsc)
    gc_prepare(tsc);
 
    /* mark system globals */
-   mark(tsc, tsc->oblist);
+   mark(tsc, tsc->symbols_set);
    mark(tsc, tsc->global_env);
    mark(tsc, tsc->libraries);
 
@@ -3979,18 +3979,18 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 *
 */
 
-static tr7_t oblist_initial_value(tr7_engine_t tsc, int size)
+static tr7_t symbols_set_initial_value(tr7_engine_t tsc, int size)
 {
    return tr7_make_vector_fill(tsc, TR7_NIL, size);
 }
 
-static tr7_t oblist_get_length(tr7_engine_t tsc, const char *name, size_t length, int copy, int create)
+static tr7_t symbols_set_get_length(tr7_engine_t tsc, const char *name, size_t length, int copy, int create)
 {
    int location;
    tr7_t x, h, s;
 
-   location = utf8str_hash((const uint8_t*)name, length) % TR7_LENGTH_VECTOR(tsc->oblist);
-   h = x = TR7_ITEM_VECTOR(tsc->oblist, location);
+   location = utf8str_hash((const uint8_t*)name, length) % TR7_LENGTH_VECTOR(tsc->symbols_set);
+   h = x = TR7_ITEM_VECTOR(tsc->symbols_set, location);
    for ( ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
       s = TR7_CAR(x);
       if (length == tr7_symbol_size(s)
@@ -4001,7 +4001,7 @@ static tr7_t oblist_get_length(tr7_engine_t tsc, const char *name, size_t length
       s = TR7_NIL;
    else {
       s = (copy ? tr7_make_symbol_copy_length : tr7_make_symbol_static_length)(tsc, name, length);
-      TR7_ITEM_VECTOR(tsc->oblist, location) = tr7_cons(tsc, s, h);
+      TR7_ITEM_VECTOR(tsc->symbols_set, location) = tr7_cons(tsc, s, h);
    }
    return s;
 }
@@ -4014,39 +4014,39 @@ tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy)
 
 tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy)
 {
-   tr7_t result = oblist_get_length(tsc, name, length, copy, 1);
+   tr7_t result = symbols_set_get_length(tsc, name, length, copy, 1);
    return result;
 }
 
-static void oblist_add_one_predefined_symbol(tr7_engine_t tsc, tr7_t symbol)
+static void symbols_set_add_one_predefined_symbol(tr7_engine_t tsc, tr7_t symbol)
 {
    const uint8_t *string = TR7_CONTENT_SYMBOL(symbol);
    size_t length = TR7_LENGTH_SYMBOL(symbol);
-   int location = utf8str_hash(string, length) % TR7_LENGTH_VECTOR(tsc->oblist);
-   tr7_t x = TR7_ITEM_VECTOR(tsc->oblist, location);
-   TR7_ITEM_VECTOR(tsc->oblist, location) = tr7_cons(tsc, symbol, x);
+   int location = utf8str_hash(string, length) % TR7_LENGTH_VECTOR(tsc->symbols_set);
+   tr7_t x = TR7_ITEM_VECTOR(tsc->symbols_set, location);
+   TR7_ITEM_VECTOR(tsc->symbols_set, location) = tr7_cons(tsc, symbol, x);
 }
 
 /* init the list of predefined symbols */
-static void oblist_add_predefined_symbols(tr7_engine_t tsc)
+static void symbols_set_add_predefined_symbols(tr7_engine_t tsc)
 {
    int i, n = sizeof predefined_symbols / sizeof *predefined_symbols;
    for(i = 0 ; i < n ; i++) {
 #if SHOW_OPCODES
       if (memcmp(predefined_symbols[i].content, OPCODE_PREFIX, strlen(OPCODE_PREFIX)))
 #endif
-         oblist_add_one_predefined_symbol(tsc, TR7_FROM_SYMBOL(&predefined_symbols[i]));
+         symbols_set_add_one_predefined_symbol(tsc, TR7_FROM_SYMBOL(&predefined_symbols[i]));
    }
 }
 
-static tr7_t oblist_all_symbols(tr7_engine_t tsc)
+static tr7_t symbols_set_all_symbols(tr7_engine_t tsc)
 {
    tr7_uint_t i;
    tr7_t x;
    tr7_t ob_list = TR7_NIL;
 
-   for (i = 0; i < TR7_LENGTH_VECTOR(tsc->oblist); i++) {
-      for (x = TR7_ITEM_VECTOR(tsc->oblist, i); !TR7_IS_NIL(x); x = TR7_CDR(x)) {
+   for (i = 0; i < TR7_LENGTH_VECTOR(tsc->symbols_set); i++) {
+      for (x = TR7_ITEM_VECTOR(tsc->symbols_set, i); !TR7_IS_NIL(x); x = TR7_CDR(x)) {
          ob_list = tr7_cons(tsc, TR7_CAR(x), ob_list);
       }
    }
@@ -11626,10 +11626,10 @@ static eval_status_t proc_is_defined(tr7_engine_t tsc, int nargs)
    return do_pop_continue_boolean(tsc, nargs, environment_get(env, tsc->stack.cur[0], &x));
 }
 
-/* procedure 'oblist' */
-static eval_status_t proc_oblist(tr7_engine_t tsc, int nargs)
+/* procedure 'symbols-set' */
+static eval_status_t proc_symbols_set(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 0, oblist_all_symbols(tsc));
+   return do_pop_continue_single(tsc, 0, symbols_set_all_symbols(tsc));
 }
 
 /* procedure 'current-environment' */
@@ -16146,6 +16146,7 @@ static int cpl_importset(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, void *
    }
    return rc;
 }
+
 /*
 * compile import: does not produce code but add symbols to current global environment
 */
@@ -16900,7 +16901,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->stack.cur = NULL;
    tsc->stack.tail = NULL;
    tsc->nvalues = 0;
-   tsc->oblist = TR7_NIL;
+   tsc->symbols_set = TR7_NIL;
    tsc->c_nest = TR7_NIL;
    tsc->held = TR7_NIL;
    tsc->datums = TR7_NIL;
@@ -16935,11 +16936,11 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->gc_verbose = 0;
    tsc->tracing = 0;
 
-   tsc->oblist = oblist_initial_value(tsc, config->main_dictionary_size);
+   tsc->symbols_set = symbols_set_initial_value(tsc, config->main_dictionary_size);
    /* init global_env */
    tsc->global_env = mk_environment(tsc, TR7_NIL, SYMBOL_DICTIONARY_SIZE);
    tsc->envir = tsc->global_env;
-   oblist_add_predefined_symbols(tsc);
+   symbols_set_add_predefined_symbols(tsc);
    init_stdports(tsc);
    init_opers(tsc);
    init_errors(tsc);
@@ -16961,7 +16962,7 @@ static void scheme_deinit(tr7_engine_t tsc)
    unsigned i;
 
    strbuff_start(tsc);
-   tsc->oblist = TR7_NIL;
+   tsc->symbols_set = TR7_NIL;
    tsc->global_env = TR7_NIL;
    tsc->libraries = TR7_NIL;
    tsc->stof_locals = TR7_NIL;
@@ -17867,7 +17868,7 @@ _END_LIBRARY_(srfi_136)
 _BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
    _PROC___(proc_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
    _PROC___(proc_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
-   _PROC___(proc_oblist, "oblist", 0, 0, NULL, OBLIST)
+   _PROC___(proc_symbols_set, "symbols-set", 0, 0, NULL, SYMSET)
    _PROC___(proc_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
    _PROC___(proc_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
 #if USE_SCHEME_R5RS

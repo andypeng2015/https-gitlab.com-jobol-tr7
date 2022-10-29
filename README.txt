@@ -77,7 +77,7 @@
 
         loads the shared library of path STRING
 
-     (oblist)
+     (symbols-set)
 
         list of known symbols
 
