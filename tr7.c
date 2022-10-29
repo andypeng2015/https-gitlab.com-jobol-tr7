@@ -946,6 +946,21 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code);
 void save_from_C_call(tr7_engine_t tsc);
 void restore_from_C_call(tr7_engine_t tsc);
 /*
+*************************************************************************
+* SECTION MACROS
+* --------------
+*
+* Some macro of general duty
+*
+* is 'c' a control character?
+*/
+#define IS_CONTROL_CODE(c)  ((c) == 127 || ((unsigned)(c)) < 32)
+/*
+* converts the digit to a character
+* works for digit in range 0..35, givin '0'..'9','a'..'z'
+*/
+#define DIGIT2CHAR(digit)  ((char)((digit) < 10 ? ('0' + (digit)) : (('a' - 10) + (digit))))
+/*
 **************************************************************************
 * SECTION MEMORY
 * --------------
@@ -2222,7 +2237,7 @@ tr7_t tr7_meme(tr7_t x, tr7_t list)
 * SECTION CHARACTER
 * -----------------
 *
-* crete a character
+* create a character
 */
 tr7_t tr7_from_character(tr7_engine_t tsc, tr7_char_t value)
 {
@@ -2493,9 +2508,11 @@ static const char *fold(char *low, const char *p, size_t length)
 }
 /*
 **************************************************************************
+* SECTION CONTROL_CHARACTER
+* -------------------------
 *
+* special management for control characters
 */
-#define is_control_code(c)  ((c) == 127 || ((unsigned)(c)) < 32)
 #if USE_ASCII_NAMES
 static const char charnames[33][4] = {
 /* 0.. 7*/   "nul", "soh", "stx", "etx", "eot", "enq", "ack", "bel",
@@ -2504,7 +2521,7 @@ static const char charnames[33][4] = {
 /*24..31*/   "can", "em",  "sub", "esc", "fs",  "gs",  "rs",  "us",
 /*!127!!*/   "del"
 };
-
+#endif
 /*
  * Put in *'pc' the code for the character of given 'name'
  * and return 1
@@ -2512,6 +2529,7 @@ static const char charnames[33][4] = {
  */
 static int get_control_code(const char *name, tr7_char_t *pc, size_t length)
 {
+#if USE_ASCII_NAMES
    int i;
    for (i = 0; i <= 32; i++) {
       if (strcmp(name, charnames[i]) == 0) {
@@ -2519,14 +2537,15 @@ static int get_control_code(const char *name, tr7_char_t *pc, size_t length)
          return 1;
       }
    }
+#endif
    return 0;
 }
-
 /*
  * Return the name of the character or NULL is unknown
  */
 static int get_control_name(char *buf, size_t size, tr7_char_t c)
 {
+#if USE_ASCII_NAMES
    const char *name = charnames[c < 32 ? (int)(c & 31) : 32];
    buf[0] = '#';
    buf[1] = '\\';
@@ -2535,12 +2554,16 @@ static int get_control_name(char *buf, size_t size, tr7_char_t c)
    buf[4] = name[2];
    buf[5] = 0;
    return 5 - !name[2];
-}
 #else
-#define get_control_code(name,pc,len)     (0)
-#define get_control_name(buf,size,c)  snprintf(buf,size,"#\\x%x",c)
+   buf[0] = '#';
+   buf[1] = '\\';
+   buf[2] = 'x';
+   buf[3] = DIGIT2CHAR((c>>4)&15);
+   buf[4] = DIGIT2CHAR(c&15);
+   buf[5] = 0;
+   return 5;
 #endif
-
+}
 /*
 **************************************************************************
 * SECTION IMMUTABLE
@@ -3057,12 +3080,8 @@ static tr7_t symbols_set_all_symbols(tr7_engine_t tsc)
 
 /*
 **************************************************************************
-*
-* File search
-*/
-
-/*
-**************************************************************************
+* SECTION FILE_SEARCH
+* -------------------
 *
 */
 
@@ -6297,7 +6316,7 @@ static int format_int(tr7_engine_t tsc, char *buffer, int length, int fbase, tr7
       do {
          dig = (int)(val & 15);
          val >>= 4;
-         car = (char)(dig < 10 ? '0' + dig : 'a' + dig - 10);
+         car = DIGIT2CHAR(dig);
          *--str = car;
       } while(val);
       break;
@@ -6305,7 +6324,7 @@ static int format_int(tr7_engine_t tsc, char *buffer, int length, int fbase, tr7
       do {
          dig = (int)(val % base);
          val /= base;
-         car = (char)(dig < 10 ? '0' + dig : 'a' + dig - 10);
+         car = DIGIT2CHAR(dig);
          *--str = car;
       } while(val);
       break;
@@ -6636,7 +6655,7 @@ static void write_character(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
       break;
    default:
       str = buf;
-      if (is_control_code(car))
+      if (IS_CONTROL_CODE(car))
          lenstr = get_control_name(buf, sizeof buf, car);
       else {
          buf[0] = '#';
