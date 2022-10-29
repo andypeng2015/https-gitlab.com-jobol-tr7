@@ -945,6 +945,8 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code);
 #define POP(tsc,n) \
             ((tsc)->stack.cur += (n))
 
+void save_from_C_call(tr7_engine_t tsc);
+void restore_from_C_call(tr7_engine_t tsc);
 /*
 **************************************************************************
 * SECTION MEMORY
@@ -15858,8 +15860,6 @@ static int syn_macro(cpl_t cpl, tr7_t args)
 
 
 
-void save_from_C_call(tr7_engine_t tsc);
-void restore_from_C_call(tr7_engine_t tsc);
 
 /*
 * load a library
