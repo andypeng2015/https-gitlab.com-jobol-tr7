@@ -8,6 +8,7 @@ RELEASE = wip
 VERSION = $(MAJOR).$(MINOR).$(RELEASE)
 VFLAGS = '-DVERSION="${VERSION}"'
 
+SFLAGS = -std=c99 -D_POSIX_C_SOURCE=200809L -pedantic
 PFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-unused-parameter # -Wno-unused-function
 OFLAGS = -g -O0
@@ -38,7 +39,7 @@ ifneq ($(shared),no)
   ALL += $(LIBSO)
 endif
 
-CFLAGS := ${VFLAGS} $(CFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
+CFLAGS := $(CFLAGS) $(VFLAGS) $(SFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
 
 all: $(ALL)
 
