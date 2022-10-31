@@ -612,12 +612,14 @@ typedef enum {
 /*
 * defines the types of error handler
 */
+typedef
 enum guard_type {
    Guard_Type_Guard,    /* implement 'guard' */
    Guard_Type_Handler,  /* implement 'with-exception-handler' */
    Guard_Type_Root,     /* root REPL evaluation */
    Guard_Type_Repeat    /* implement reraising exceptions */
-};
+}
+   guard_type_t;
 /*
 * indexes and count of items in guard vectors
 */
@@ -664,6 +666,7 @@ enum record_desc_indexes {
 /*
 * constants for tokens
 */
+typedef
 enum token_type {
    Token_EOF,           /* END OF INPUT */
    Token_Left_Par,      /* ( left perenthesis */
@@ -682,6 +685,26 @@ enum token_type {
    Token_Comment_Datum, /* #; comment data */
    Token_Comment,       /* COMMENT */
    Token_Error,         /* ERROR */
+}
+   token_type_t;
+/*
+* constants for read errors
+* read error are returned using negative values
+* here the value defined are positives
+*/
+enum read_status {
+   read_no_error = 0,               /* no error, must be zero */
+   read_error_oom,                  /* Out Of Memory */
+   read_error_unexpected_end,       /* unexpected end */
+   read_error_dot_at_begin,         /* dot not following any value */
+   read_error_dot_at_middle,        /* dot followed by more than one value */
+   read_error_dot_at_end,           /* dot not followed by a value */
+   read_error_unclosed_parenthesis, /* closing parenthesis is missing */
+   read_error_unopened_parenthesis, /* opening parenthesis is missing */
+   read_error_unbound_unquote,      /* unquoting but no quasi quoting */
+   read_error_unbound_datum,        /* invalid datum reference */
+   read_error_duplicated_datum,     /* already set datum */
+   read_error_illegal_token         /* invalid token */
 };
 /*
 * kind of compile error reported
@@ -987,7 +1010,7 @@ static tr7_t get_stdport(tr7_engine_t tsc, int num);
 static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
 static eval_status_t do_raise_value(tr7_engine_t tsc, int continuable);
 static eval_status_t do_raise(tr7_engine_t tsc, int continuable, tr7_t errobj);
-static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok);
+static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t tok);
 static int do_load(tr7_engine_t tsc);
 #if WITH_DEBUG
 static int compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
@@ -6200,7 +6223,7 @@ static int is_a_delimiter(tr7_char_t car)
 /*
 * read non standard sharp expressions
 */
-static int read_other_sharp(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
+static token_type_t read_other_sharp(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
 {
    strbuff_start(tsc);
    if (strbuff_add(tsc, '#'))
@@ -6218,7 +6241,7 @@ static int read_other_sharp(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
    return Token_Error; /* oom */
 }
 
-static int skip_directive_port(tr7_engine_t tsc, port_t *pt)
+static token_type_t skip_directive_port(tr7_engine_t tsc, port_t *pt)
 {
    static const char nfc[] = "no-fold-case";
    int sts = read_directive(tsc, pt);
@@ -6236,7 +6259,7 @@ static int skip_directive_port(tr7_engine_t tsc, port_t *pt)
 }
 
 /* get token */
-static int read_token(tr7_engine_t tsc, port_t *pt)
+static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
 {
    tr7_char_t car;
    int idx, res;
@@ -8219,7 +8242,7 @@ static void guard_pop(tr7_engine_t tsc)
 * create a new guard objet for the 'handler' of 'type'
 * capture the current state for restoring it
 */
-static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
+static int guard_push(tr7_engine_t tsc, tr7_t handler, guard_type_t type)
 {
    tr7_t item = alloc_vector(tsc, Guard_Count);
    if (TR7_IS_NIL(item))
@@ -8241,7 +8264,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable, tr7_t errobj)
 {
    tr7_t handler;
    tr7_t guard;
-   enum guard_type type;
+   guard_type_t type;
 
    for(;;) {
       /* get current guard */
@@ -8255,7 +8278,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable, tr7_t errobj)
       tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Previous);
       /* restore the found guard environment */
       handler = TR7_ITEM_VECTOR(guard, Guard_Handler);
-      type = TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Type));
+      type = (guard_type_t)TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Type));
       tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Locals);
       if (!continuable || type != Guard_Type_Handler) {
          tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Stack));
@@ -11848,21 +11871,6 @@ static eval_status_t proc_load_extension(tr7_engine_t tsc, int nargs)
 * SECTION READ
 * ------------
 */
-enum read_errors {
-   read_no_error,
-   read_error_oom,
-   read_error_unexpected_end,
-   read_error_dot_at_begin,
-   read_error_dot_at_middle,
-   read_error_dot_at_end,
-   read_error_unclosed_parenthesis,
-   read_error_unopened_parenthesis,
-   read_error_unbound_unquote,
-   read_error_unbound_datum,
-   read_error_duplicated_datum,
-   read_error_illegal_token
-};
-
 
 static int do_read_set(tr7_engine_t tsc, tr7_t item, int stsok)
 {
@@ -11887,7 +11895,7 @@ static int do_read_mix_status(int prvsts, int newsts)
 
 static int do_read(tr7_engine_t tsc, port_t *pt, int funq)
 {
-   int tok = read_token(tsc, pt);
+   token_type_t tok = read_token(tsc, pt);
    return do_read_with_token(tsc, pt, funq, tok);
 }
 
@@ -11895,7 +11903,9 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
 {
    tr7_t pair, head = TR7_NIL;
    tr7_t *prev = &head;
-   int sts = 0, insts, tok;
+   int sts = 0;
+   int insts;
+   token_type_t tok;
 #if WITH_DEBUG
    tr7_t holder = line_starts_holder_get(tsc, pt);
 #endif
@@ -11959,7 +11969,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
    return sts;
 }
 
-static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
+static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t tok)
 {
    int sts;
 
@@ -12110,7 +12120,6 @@ static tr7_t solve_datums(tr7_t item, tr7_t datums)
    }
    return item;
 }
-
 /*
 * Read from the port 'pt', either just one s-expr when 'all'==0
 * or a list of all s-expr until end of file when 'all'!=0.
@@ -12119,10 +12128,14 @@ static tr7_t solve_datums(tr7_t item, tr7_t datums)
 * expression.
 * When debug (WITH_DEBUG!=0) is required, returns 3 values:
 * the readen s-expr, the filename (string) and line indications
+* Returns 1 (one) if a value is returned without error.
+* Returns 0 (zero) if no value is returned (end-of-input) without error.
+* Returns a negative value from enum read_status.
 */
 static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
 {
-   int sts, tok;
+   int sts;
+   int tok;
    tr7_t result = TR7_NIL;
 #if WITH_DEBUG
    tr7_t filename = pt->flags & port_file ? pt->rep.stdio.filename : TR7_VOID;
