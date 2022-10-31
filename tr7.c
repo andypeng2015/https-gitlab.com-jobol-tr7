@@ -662,6 +662,28 @@ enum record_desc_indexes {
    Record_Desc_Idx_First_Field   /* index of the first field description */
 };
 /*
+* constants for tokens
+*/
+enum token_type {
+   Token_EOF,           /* END OF INPUT */
+   Token_Left_Par,      /* ( left perenthesis */
+   Token_Right_Par,     /* ) right parenthesis */
+   Token_Dot,           /* . dot */
+   Token_Quote,         /* ' quote */
+   Token_Back_Quote,    /* ` backquote = quasi-quote */
+   Token_Comma,         /* , comma = unquote */
+   Token_At,            /* @, unquote-splicing */
+   Token_Sharp,         /* # */
+   Token_Vector,        /* #( */
+   Token_Byte_Vector,   /* #u8( */
+   Token_Value,         /* VALUE */
+   Token_Datum_Set,     /* #N= define data */
+   Token_Datum_Ref,     /* #N# reference data */
+   Token_Comment_Datum, /* #; comment data */
+   Token_Comment,       /* COMMENT */
+   Token_Error,         /* ERROR */
+};
+/*
 * kind of compile error reported
 */
 enum cpl_error_kind {
@@ -1178,6 +1200,7 @@ static unsigned freecells_queue(tr7_engine_t tsc, tr7_cell_t head, unsigned coun
       while (it != end)
 #define FREE_MEMORY_MARK ((tr7_head_t)-1)
          (it++)->head = FREE_MEMORY_MARK;
+#undef FREE_MEMORY_MARK
    }
 #endif
    return fc->count = count;
@@ -6155,24 +6178,6 @@ static int skip_block_comment_port(tr7_engine_t tsc, port_t *pt)
    }
 }
 
-#define TOK_EOF     0   /* END OF INPUT */
-#define TOK_LPAREN  1   /* ( left perenthesis */
-#define TOK_RPAREN  2   /* ) right parenthesis */
-#define TOK_DOT     3   /* . dot */
-#define TOK_QUOTE   4   /* ' quote */
-#define TOK_BQUOTE  5   /* ` backquote = quasi-quote */
-#define TOK_COMMA   6   /* , comma = unquote */
-#define TOK_ATMARK  7   /* @, unquote-splicing */
-#define TOK_SHARP   8   /* # */
-#define TOK_VEC     9   /* #( */
-#define TOK_VEC_U8  10  /* #u8( */
-#define TOK_ERROR   11  /* ERROR */
-#define TOK_VALUE   12  /* VALUE */
-#define TOK_DATSET  13  /* #N= define data */
-#define TOK_DATREF  14  /* #N# reference data */
-#define TOK_COMDAT  15  /* #; comment data */
-#define TOK_COMMENT 16  /* COMMENT */
-
 static int is_a_delimiter(tr7_char_t car)
 {
    switch (car) {
@@ -6207,10 +6212,10 @@ static int read_other_sharp(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
             if (car != WEOF)
                port_unread_char(tsc, pt, car);
             tsc->values[0] = strbuff_string(tsc);
-            return TOK_SHARP;
+            return Token_Sharp;
          }
       }
-   return TOK_ERROR; /* oom */
+   return Token_Error; /* oom */
 }
 
 static int skip_directive_port(tr7_engine_t tsc, port_t *pt)
@@ -6218,16 +6223,16 @@ static int skip_directive_port(tr7_engine_t tsc, port_t *pt)
    static const char nfc[] = "no-fold-case";
    int sts = read_directive(tsc, pt);
    if (sts < 0)
-      return TOK_ERROR;
+      return Token_Error;
    if (!strcmp(&strbuff_head(tsc)[2], nfc))
       tsc->loadflags &= ~LOADF_FOLDCASE;
    else if (!strcmp(&strbuff_head(tsc)[2], &nfc[3]))
       tsc->loadflags |= LOADF_FOLDCASE;
    else {
       tsc->values[0] = strbuff_string(tsc);
-      return TOK_SHARP;
+      return Token_Sharp;
    }
-   return sts ? TOK_COMMENT : TOK_EOF;
+   return sts ? Token_Comment : Token_EOF;
 }
 
 /* get token */
@@ -6239,7 +6244,7 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
       car = port_read_char(tsc, pt);
       switch (car) {
       case WEOF:
-         return TOK_EOF;
+         return Token_EOF;
       case '\n':
 #if WITH_DEBUG
          pt->line++;
@@ -6252,28 +6257,28 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
       case ';':
          while ((car = port_read_char(tsc, pt)) != '\n')
             if (car == WEOF)
-               return TOK_EOF;
+               return Token_EOF;
 #if WITH_DEBUG
          pt->line++;
 #endif
          break;
       case '(':
-         return TOK_LPAREN;
+         return Token_Left_Par;
       case ')':
-         return TOK_RPAREN;
+         return Token_Right_Par;
       case '\'':
-         return TOK_QUOTE;
+         return Token_Quote;
       case '`':
-         return TOK_BQUOTE;
+         return Token_Back_Quote;
       case ',':
          if ((car = port_read_char(tsc, pt)) == '@')
-            return TOK_ATMARK;
+            return Token_At;
          port_unread_char(tsc, pt, car);
-         return TOK_COMMA;
+         return Token_Comma;
       case '|':
       case '"':
          if (!read_str_like_exp_port(tsc, pt, car))
-            return TOK_ERROR;
+            return Token_Error;
          if (car == '"')
             tsc->values[0] = strbuff_string(tsc);
          else
@@ -6281,21 +6286,21 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
 #if WITH_DEBUG
             line_starts_update(tsc, pt, tsc->values[0]);
 #endif
-         return TOK_VALUE;
+         return Token_Value;
       case '#':
          car = port_read_char(tsc, pt);
          switch (car) {
          case ';':
-            return TOK_COMDAT;
+            return Token_Comment_Datum;
          case '(':
-            return TOK_VEC;
+            return Token_Vector;
          case '|':
             if (skip_block_comment_port(tsc, pt))
-               return TOK_EOF;
+               return Token_EOF;
             break;
          case '!':
             res = skip_directive_port(tsc, pt);
-            if (res != TOK_COMMENT)
+            if (res != Token_Comment)
                return res;
             break;
          case 'u':
@@ -6303,7 +6308,7 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
             if (car == '8') {
                car = port_read_char(tsc, pt);
                if (car == '(')
-                  return TOK_VEC_U8;
+                  return Token_Byte_Vector;
                port_unread_char(tsc, pt, car);
                car = '8';
             }
@@ -6319,20 +6324,20 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
             strbuff_start(tsc);
             while (car != WEOF && !is_a_delimiter(car)) {
                if (!strbuff_add(tsc, car))
-                  return TOK_ERROR;
+                  return Token_Error;
                car = port_read_char(tsc, pt);
             }
             if (strbuff_head(tsc)[0] != '\\' || strbuff_length(tsc) != 1)
                port_unread_char(tsc, pt, car);
             else if (car == WEOF || !strbuff_add(tsc, car))
-               return TOK_ERROR;
+               return Token_Error;
             if (!strbuff_stop(tsc))
-               return TOK_ERROR;
+               return Token_Error;
             tsc->values[0] = mk_sharp_const(tsc, strbuff_head(tsc), strbuff_length(tsc));
 #if WITH_DEBUG
             line_starts_update(tsc, pt, tsc->values[0]);
 #endif
-            return TR7_IS_NIL(tsc->values[0]) ? TOK_ERROR : TOK_VALUE;
+            return TR7_IS_NIL(tsc->values[0]) ? Token_Error : Token_Value;
          default:
             if (car < '0' || car > '9')
                return read_other_sharp(tsc, pt, car);
@@ -6342,10 +6347,10 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
                if (car >= '0' && car <= '9')
                   idx = 10 * idx + (int)(car - '0');
                else if (car != '=' && car != '#')
-                  return TOK_ERROR;
+                  return Token_Error;
                else if (car == '=' || car == '#') {
                   tsc->values[0] = TR7_FROM_INT(idx);
-                  return car == '=' ? TOK_DATSET : TOK_DATREF;
+                  return car == '=' ? Token_Datum_Set : Token_Datum_Ref;
                }
             }
          }
@@ -6354,19 +6359,19 @@ static int read_token(tr7_engine_t tsc, port_t *pt)
          strbuff_start(tsc);
          do {
             if (!strbuff_add(tsc, car))
-               return TOK_ERROR;
+               return Token_Error;
             car = port_read_char(tsc, pt);
          } while (car != WEOF && !is_a_delimiter(car));
          port_unread_char(tsc, pt, car);
          if (!strbuff_stop(tsc))
-            return TOK_ERROR;
+            return Token_Error;
          if (strbuff_length(tsc) == 1 && *strbuff_head(tsc) == '.')
-            return TOK_DOT;
+            return Token_Dot;
          tsc->values[0] = mk_atom(tsc, strbuff_head(tsc), strbuff_length(tsc));
 #if WITH_DEBUG
          line_starts_update(tsc, pt, tsc->values[0]);
 #endif
-         return TOK_VALUE;
+         return Token_Value;
       }
    }
 }
@@ -11895,16 +11900,16 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
    tr7_t holder = line_starts_holder_get(tsc, pt);
 #endif
    tok = read_token(tsc, pt);
-   if (tok != TOK_RPAREN) {
+   if (tok != Token_Right_Par) {
       /* treat special cases of of quoting */
-      if (tok == TOK_VALUE) {
+      if (tok == Token_Value) {
          if (TR7EQ(tsc->values[0], SYMBOL(QUASIQUOTE)))
             funq++;
          else if (TR7EQ(tsc->values[0], SYMBOL(UNQUOTE))
                || TR7EQ(tsc->values[0], SYMBOL(UNQUOTE_SPLICING)))
             sts = 1;
       }
-      while(tok != TOK_RPAREN && tok != TOK_EOF && tok != TOK_DOT) {
+      while(tok != Token_Right_Par && tok != Token_EOF && tok != Token_Dot) {
          insts = do_read_with_token(tsc, pt, funq, tok);
          if (insts >= 0 && sts >= 0) {
             pair = tr7_cons(tsc, tsc->values[0], TR7_NIL);
@@ -11926,25 +11931,25 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
          sts = do_read_mix_status(sts, insts);
          tok = read_token(tsc, pt);
       }
-      if (tok == TOK_DOT) {
+      if (tok == Token_Dot) {
          if (TR7_IS_NIL(head))
             sts = -read_error_dot_at_begin;
          tok = read_token(tsc, pt);
-         if (tok == TOK_RPAREN)
+         if (tok == Token_Right_Par)
             sts = do_read_mix_status(sts, -read_error_dot_at_end);
-         else if (tok != TOK_EOF) {
+         else if (tok != Token_EOF) {
             insts = do_read_with_token(tsc, pt, funq, tok);
             *prev = tsc->values[0];
             sts = do_read_mix_status(sts, insts);
             tok = read_token(tsc, pt);
-            while (tok != TOK_RPAREN && tok != TOK_EOF) {
+            while (tok != Token_Right_Par && tok != Token_EOF) {
                sts = do_read_mix_status(sts, -read_error_dot_at_middle);
                do_read_with_token(tsc, pt, funq, tok);
                tok = read_token(tsc, pt);
             }
          }
       }
-      if (tok != TOK_RPAREN)
+      if (tok != Token_Right_Par)
          sts = do_read_mix_status(sts, -read_error_unclosed_parenthesis);
    }
 #if WITH_DEBUG
@@ -11959,7 +11964,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
    int sts;
 
    switch (tok) {
-   case TOK_VEC_U8: /* #u8( */
+   case Token_Byte_Vector: /* #u8( */
       sts = do_read_list(tsc, pt, funq);
       if (sts == 0)
          sts = do_read_set(tsc, list_to_bytevector(tsc, tsc->values[0]), 0);
@@ -11970,7 +11975,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
       }
       break;
 
-   case TOK_VEC: /* #( */
+   case Token_Vector: /* #( */
       sts = do_read_list(tsc, pt, funq);
       if (sts == 0)
          sts = do_read_set(tsc, tr7_list_to_vector(tsc, tsc->values[0]), 0);
@@ -11981,24 +11986,24 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
       }
       break;
 
-   case TOK_RPAREN: /* ) */
+   case Token_Right_Par: /* ) */
       sts = -read_error_unopened_parenthesis;
       break;
 
-   case TOK_LPAREN: /* ( */
+   case Token_Left_Par: /* ( */
       sts = do_read_list(tsc, pt, funq);
       break;
 
-   case TOK_QUOTE: /* ' */
+   case Token_Quote: /* ' */
       sts = do_read(tsc, pt, funq);
       if (sts >= 0)
          sts = do_read_set_list2(tsc, SYMBOL(QUOTE), sts);
       break;
 
-   case TOK_BQUOTE: /* ` */
+   case Token_Back_Quote: /* ` */
       tok = read_token(tsc, pt);
       switch(tok) {
-      case TOK_VEC_U8: /* `#u8( */
+      case Token_Byte_Vector: /* `#u8( */
          sts = do_read_list(tsc, pt, funq + 1);
          if (sts == 0)
             sts = do_read_set(tsc, list_to_bytevector(tsc, tsc->values[0]), 0);
@@ -12007,7 +12012,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
             sts = do_read_set_list3(tsc, SYMBOL(APPLY), SYMBOL(BYTEVECTOR), sts);
          }
          break;
-      case TOK_VEC: /* `#( */
+      case Token_Vector: /* `#( */
          sts = do_read_list(tsc, pt, funq + 1);
          if (sts == 0)
             sts = do_read_set(tsc, tr7_list_to_vector(tsc, tsc->values[0]), 0);
@@ -12026,7 +12031,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
       }
       break;
 
-   case TOK_COMMA: /* , */
+   case Token_Comma: /* , */
       sts = do_read(tsc, pt, funq - !!funq);
       if (!funq)
          sts = -read_error_unbound_unquote;
@@ -12034,7 +12039,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
          sts = do_read_set_list2(tsc, SYMBOL(UNQUOTE), sts + 1);
       break;
 
-   case TOK_ATMARK: /* @, */
+   case Token_At: /* @, */
       sts = do_read(tsc, pt, funq - !!funq);
       if (!funq)
          sts = -read_error_unbound_unquote;
@@ -12042,20 +12047,20 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
          sts = do_read_set_list2(tsc, SYMBOL(UNQUOTE_SPLICING), sts + 1);
       break;
 
-   case TOK_VALUE: /* ? */
+   case Token_Value: /* ? */
       sts = 0;
       break;
 
-   case TOK_COMDAT: /* #; */
+   case Token_Comment_Datum: /* #; */
       sts = do_read(tsc, pt, funq);
       sts = do_read_mix_status(sts, do_read(tsc, pt, funq));
       break;
 
-   case TOK_SHARP: /* #... */
+   case Token_Sharp: /* #... */
       sts = do_read_set_list2(tsc, PROC(SHARP), 0);
       break;
 
-   case TOK_DATSET: /* #N= */
+   case Token_Datum_Set: /* #N= */
       if (tr7_assq_pair(tsc->values[0], tsc->datums))
          sts = do_read_mix_status(do_read(tsc, pt, funq), -read_error_duplicated_datum);
       else {
@@ -12067,17 +12072,17 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok)
       }
       break;
 
-   case TOK_DATREF: /* #N# */
+   case Token_Datum_Ref: /* #N# */
       tsc->values[0] = tr7_assq(tsc->values[0], tsc->datums);
       sts = TR7_IS_NIL(tsc->values[0]) ? -read_error_unbound_datum : 0;
       break;
 
-   case TOK_EOF:
+   case Token_EOF:
       sts = -read_error_unexpected_end;
       break;
 
    default:
-   case TOK_ERROR:
+   case Token_Error:
       sts = -read_error_illegal_token;
       break;
    }
@@ -12128,7 +12133,7 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
    tsc->datums = TR7_NIL;
    do {
       tok = read_token(tsc, pt);
-      if (tok == TOK_EOF) {
+      if (tok == Token_EOF) {
          if (all) {
             result = tr7_reverse_in_place(result, TR7_NIL);
             sts = !TR7_IS_NIL(result);
