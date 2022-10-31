@@ -435,6 +435,10 @@
 */
 #define DIGIT2CHAR(digit)  ((char)((digit) < 10 ? ('0' + (digit)) : (('a' - 10) + (digit))))
 /*
+* return an HASH code for a pointer 'p'
+*/
+#define HASHPTR(p)  ((int)((((uintptr_t)(p))>>4) & 0x7ffffff))
+/*
 * HACK FOR OPERATORS
 *
 * the macro below are TEMPORARILY defining representation
@@ -560,6 +564,10 @@
 #define POP(tsc,n) \
             ((tsc)->stack.cur += (n))
 /*
+* Compute size of the vector for a frame of 'nlocals'
+*/
+#define FRAME_VECSIZE(nlocals)   (Frame_Idx_Arg0 + (nlocals))
+/*
 **************************************************************************
 * SECTION TYPING
 * --------------
@@ -612,62 +620,71 @@ typedef enum {
 /*
 * defines the types of error handler
 */
-typedef
-enum guard_type {
+typedef enum {
    Guard_Type_Guard,    /* implement 'guard' */
    Guard_Type_Handler,  /* implement 'with-exception-handler' */
    Guard_Type_Root,     /* root REPL evaluation */
    Guard_Type_Repeat    /* implement reraising exceptions */
-}
-   guard_type_t;
+} guard_type_t;
 /*
 * indexes and count of items in guard vectors
 */
-enum guard_indexes {
-   Guard_Previous,   /* link to the guard of the guard */
-   Guard_Handler,    /* the handler */
-   Guard_Type,       /* the type as TR7_FROM_INT(type) */
-   Guard_Locals,     /* head locals of the handler */
-   Guard_Stack,      /* size of the stack of the handler */
-   Guard_Params,     /* head of parameters in the handler */
-   Guard_DynWind,    /* head of dynamic-wind in the handler */
-   Guard_Count       /* count of items for recording a guard */
-};
+typedef enum {
+   Guard_Idx_Previous,   /* link to the guard of the guard */
+   Guard_Idx_Handler,    /* the handler */
+   Guard_Idx_Type,       /* the type as TR7_FROM_INT(type) */
+   Guard_Idx_Locals,     /* head locals of the handler */
+   Guard_Idx_Stack,      /* size of the stack of the handler */
+   Guard_Idx_Params,     /* head of parameters in the handler */
+   Guard_Idx_DynWind,    /* head of dynamic-wind in the handler */
+   Guard_Count_Idx       /* count of items for recording a guard */
+} guard_index_t;
 /*
 * indexes and count of items in dynawind vectors
 */
-enum dynawind_indexes {
-   DynaWind_Previous,   /* link to the upper dynamic-wind */
-   DynaWind_Depth,      /* depth of the dynamic-wind as tr7_t value */
-   DynaWind_Before,     /* thunk before */
-   DynaWind_After,      /* thunk after */
-   DynaWind_Locals,     /* head of locals */
-   DynaWind_Stack,      /* size of the stack of the dynamic-wind */
-   DynaWind_Params,     /* head of parameters */
-   DynaWind_Count       /* count of items for recording dynamic-wind */
-};
+typedef enum {
+   DynaWind_Idx_Previous,   /* link to the upper dynamic-wind */
+   DynaWind_Idx_Depth,      /* depth of the dynamic-wind as tr7_t value */
+   DynaWind_Idx_Before,     /* thunk before */
+   DynaWind_Idx_After,      /* thunk after */
+   DynaWind_Idx_Locals,     /* head of locals */
+   DynaWind_Idx_Stack,      /* size of the stack of the dynamic-wind */
+   DynaWind_Idx_Params,     /* head of parameters */
+   DynaWind_Count_Idx       /* count of items for recording dynamic-wind */
+} dynawind_index_t;
 /*
 * The records are internally handled in the same way that vectors
 */
-enum record_indexes {
+typedef enum {
    Record_Idx_RecId, /* index of the record identifier (the record type) */
    Record_Idx_First  /* index of the first real item of the record */
-};
+} record_index_t;
 /*
 * The records descriptors are records whose record identifier is itself.
 */
-enum record_desc_indexes {
+typedef enum {
    Record_Desc_Idx_Self,         /* itself */
    Record_Desc_Idx_Name,         /* name of the record type */
    Record_Desc_Idx_Parent,       /* parent record descriptor */
    Record_Desc_Idx_Field_Count,  /* count of fields */
    Record_Desc_Idx_First_Field   /* index of the first field description */
-};
+} record_desc_index_t;
+/*
+* errors are records
+*/
+typedef enum {
+   Error_Idx_Message = Record_Idx_First, /* message of the error */
+   Error_Idx_Irritants,                  /* irritants */
+#if WITH_DEBUG
+   Error_Idx_Stack,                      /* call stack for debugging */
+#endif
+   _Error_Idx_Last_,                     /* hack for computing count of fields */
+   Error_Count_Fields = _Error_Idx_Last_ - Error_Idx_Message
+} error_index_t;
 /*
 * constants for tokens
 */
-typedef
-enum token_type {
+typedef enum {
    Token_EOF,           /* END OF INPUT */
    Token_Left_Par,      /* ( left perenthesis */
    Token_Right_Par,     /* ) right parenthesis */
@@ -685,14 +702,13 @@ enum token_type {
    Token_Comment_Datum, /* #; comment data */
    Token_Comment,       /* COMMENT */
    Token_Error,         /* ERROR */
-}
-   token_type_t;
+} token_type_t;
 /*
 * constants for read errors
 * read error are returned using negative values
 * here the value defined are positives
 */
-enum read_status {
+typedef enum {
    read_no_error = 0,               /* no error, must be zero */
    read_error_oom,                  /* Out Of Memory */
    read_error_unexpected_end,       /* unexpected end */
@@ -705,49 +721,79 @@ enum read_status {
    read_error_unbound_datum,        /* invalid datum reference */
    read_error_duplicated_datum,     /* already set datum */
    read_error_illegal_token         /* invalid token */
-};
+} read_status_t;
 /*
 * kind of compile error reported
 */
-enum cpl_error_kind {
-   CPL_ERROR_NONE,     /* no error */
-   CPL_ERROR_SYNTAX,   /* syntax error */
-   CPL_ERROR_VALIDITY, /* validity error */
-   CPL_ERROR_INTERNAL  /* internal error */
-};
+typedef enum {
+   Cpl_No_Error,       /* no error */
+   Cpl_Error_Syntax,   /* syntax error */
+   Cpl_Error_Validity, /* validity error */
+   Cpl_Error_Internal  /* internal error */
+} cpl_error_kind_t;
 /*
 * Constants for frames: frames are
 * arrays structured as: #(parent args... locals...)
 */
-enum {
-   FRAME_IDX_LINK = 0,  /* index of link to parent frame */
+typedef enum {
+   Frame_Idx_Link = 0,  /* index of link to parent frame */
 #if WITH_DEBUG
-   FRAME_IDX_LAMBDA,    /* index refering the lambda */
-   FRAME_IDX_CALLER,    /* index refering the caller frame */
-   FRAME_IDX_CODE,      /* index refering the current code */
+   Frame_Idx_Lambda,    /* index refering the lambda */
+   Frame_Idx_Caller,    /* index refering the caller frame */
+   Frame_Idx_Code,      /* index refering the current code */
 #endif
-   FRAME_IDX_ARG0       /* index of the first argument */
-};
-#define FRAME_IDX_ARG(iarg)      (FRAME_IDX_ARG0 + (iarg))
-#define FRAME_VECSIZE(nlocals)   (FRAME_IDX_ARG0 + (nlocals))
+   Frame_Idx_Arg0       /* index of the first argument */
+} frame_index_t;
 /*
 * Constants for lambdas descriptors: lambdas descriptors are
 * arrays structured
 */
-enum {
-   LAMBDA_IDX_NARGS = 0, /* count of arguments received */
-   LAMBDA_IDX_NLOCALS,   /* count of local slots required */
+typedef enum {
+   Lambda_Idx_nArgs = 0, /* count of arguments received */
+   Lambda_Idx_nLocals,   /* count of local slots required (including args) */
 #if GLOBAL_STACK_SAFETY
-   LAMBDA_IDX_SDEPTH,    /* maximum extension of the stack */
+   Lambda_Idx_nStack,    /* maximum extension of the stack */
 #endif
-   LAMBDA_IDX_CODE,      /* the code to be executed */
+   Lambda_Idx_Code,      /* the code to be executed */
 #if WITH_DEBUG
-   LAMBDA_IDX_NAME,      /* name of the lambda */
-   LAMBDA_IDX_FILENAME,  /* filename */
-   LAMBDA_IDX_LINETRACK, /* linetrack data */
+   Lambda_Idx_Name,      /* name of the lambda */
+   Lambda_Idx_Filename,  /* filename */
+   Lambda_Idx_LineTrack, /* linetrack data */
 #endif
-   LAMBDA_VECSIZE        /* size of the vector for lambda description */
-};
+   Lambda_Count_Idx      /* size of the vector for lambda description */
+} lambda_index_t;
+/*
+* Definition of eval status
+* -------------------------
+* TODO: comment
+*/
+typedef enum eval_status {
+   Cycle_Continue,
+   Cycle_Goto,
+   Cycle_Return,
+   Cycle_Error,
+   Cycle_Raise,
+   Cycle_Raise_Cont,
+   Cycle_Exit,
+   Cycle_OOM,
+   Cycle_Leave
+} eval_status_t;
+/*
+*  defining port_flag, the flags for handling ports
+*/
+typedef enum {
+   port_free = 0,         /* the port is neither active nor used */
+   port_file = 1,         /* the port is a FILE */
+   port_string = 2,       /* the port is for a string */
+   port_bytevector = 4,   /* the port is for a bytevector */
+   port_scratch = 8,      /* the port is a scratch buffer */
+   port_input = 16,       /* the port is for input */
+   port_output = 32,      /* the port is for output */
+   port_saw_EOF = 64,     /* indicates that EOF was reached */
+   port_closeit = 128,    /* indicates that the FILE can be closed */
+   port_binary = 256,     /* indicates that the port is binary (not textual) */
+   port_ownbuf = 512      /* indicates that the port holds its buffer */
+}port_flag_t;
 /*
 * structure for reporting compiling errors
 */
@@ -755,7 +801,7 @@ typedef struct cpl_error_s {
    const char *text;   /* text explaining the error */
    tr7_t       args;   /* arguments of the error */
    tr7_t       expr;   /* compiled expression */
-   enum cpl_error_kind kind;   /* kind of error if any */
+   cpl_error_kind_t kind;   /* kind of error if any */
 #if WITH_DEBUG
    int         line;   /* line of the error */
 #endif
@@ -801,41 +847,6 @@ typedef struct cpl_vars_s {
 *  - the list expression to compile
 */
 typedef int (*cplcb_t)(cpl_t, tr7_t);
-/*
-* Definition of eval status
-* -------------------------
-* TODO: comment
-*/
-typedef enum eval_status {
-   Cycle_Continue,
-   Cycle_Goto,
-   Cycle_Return,
-   Cycle_Error,
-   Cycle_Raise,
-   Cycle_Raise_Cont,
-   Cycle_Exit,
-   Cycle_OOM,
-   Cycle_Leave
-} eval_status_t;
-/*
-* Definition of ports
-* -------------------
-*
-* First defining port_flag, the flags for handling ports
-*/
-enum port_flag {
-   port_free = 0,         /* the port is neither active nor used */
-   port_file = 1,         /* the port is a FILE */
-   port_string = 2,       /* the port is for a string */
-   port_bytevector = 4,   /* the port is for a bytevector */
-   port_scratch = 8,      /* the port is a scratch buffer */
-   port_input = 16,       /* the port is for input */
-   port_output = 32,      /* the port is for output */
-   port_saw_EOF = 64,     /* indicates that EOF was reached */
-   port_closeit = 128,    /* indicates that the FILE can be closed */
-   port_binary = 256,     /* indicates that the port is binary (not textual) */
-   port_ownbuf = 512      /* indicates that the port holds its buffer */
-};
 /*
 * The same structure is used for file io,
 * for byte or character in-memory buffers
@@ -4294,8 +4305,6 @@ tr7_t mk_environment(tr7_engine_t tsc, tr7_t lower, int len)
    return push_recent_cell(tsc, env);
 }
 
-#define hashptr(p)  ((int)((((uintptr_t)(p))>>4) & 0x7ffffff))
-
 static tr7_pair_t environment_location(tr7_engine_t tsc, tr7_t env, tr7_t symbol)
 {
    tr7_t h, y;
@@ -4306,7 +4315,7 @@ static tr7_pair_t environment_location(tr7_engine_t tsc, tr7_t env, tr7_t symbol
    for ( ; !TR7_IS_NIL(env) ; env = e->lower) {
       e = TR7_TO_ENVIRONMENT(env);
       count = (int)TR7_HEAD_VALUE(e->head);
-      index = count == 1 ? 0 : hashptr(symbol) % count;
+      index = count == 1 ? 0 : HASHPTR(symbol) % count;
       y = h = e->items[index];
       pair = tr7_unsafe_assq_pair(symbol, y);
       if (pair != NULL)
@@ -4521,19 +4530,19 @@ static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdept
 static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdepth, tr7_t expr)
 #endif
 {
-   tr7_t lambda_desc = alloc_vector(tsc, LAMBDA_VECSIZE);
+   tr7_t lambda_desc = alloc_vector(tsc, Lambda_Count_Idx);
    if (!TR7_IS_NIL(lambda_desc)) {
       tr7_vector_t desc = TR7_TO_VECTOR(lambda_desc);
-      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NARGS) = TR7_FROM_INT(nargs);
-      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NLOCALS) = TR7_FROM_INT(nlocals);
-      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_CODE) = expr;
+      TR7_VECTOR_ITEM(desc, Lambda_Idx_nArgs) = TR7_FROM_INT(nargs);
+      TR7_VECTOR_ITEM(desc, Lambda_Idx_nLocals) = TR7_FROM_INT(nlocals);
+      TR7_VECTOR_ITEM(desc, Lambda_Idx_Code) = expr;
 #if GLOBAL_STACK_SAFETY
-      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_SDEPTH) = TR7_FROM_INT(stdepth);
+      TR7_VECTOR_ITEM(desc, Lambda_Idx_nStack) = TR7_FROM_INT(stdepth);
 #endif
 #if WITH_DEBUG
-      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NAME) = name;
-      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_FILENAME) = filename;
-      TR7_VECTOR_ITEM(desc, LAMBDA_IDX_LINETRACK) = linestarts;
+      TR7_VECTOR_ITEM(desc, Lambda_Idx_Name) = name;
+      TR7_VECTOR_ITEM(desc, Lambda_Idx_Filename) = filename;
+      TR7_VECTOR_ITEM(desc, Lambda_Idx_LineTrack) = linestarts;
 #endif
    }
    return lambda_desc;
@@ -5956,7 +5965,7 @@ static int track_line(tr7_t linetrack, tr7_t item, tr7_t root, int line, tr7_t t
       return 0;
 
    /* update the trail to include this root */
-   here.car = item;
+   here.car = root;
    here.cdr = trail;
    trail = TR7_FROM_PAIR(&here);
 
@@ -7369,6 +7378,9 @@ int tr7_equal(tr7_t a, tr7_t b)
 */
 static const char *feature_list[] = {
    "r7rs",
+#if USE_RATIOS
+   "ratios",
+#endif
 #if USE_MATH
    "tr7-use-math",
 #endif
@@ -7378,8 +7390,8 @@ static const char *feature_list[] = {
 #if USE_TRACING
    "tr7-trace",
 #endif
-#if USE_RATIOS
-   "ratios",
+#if WITH_DEBUG
+   "tr7-debug",
 #endif
    "tr7"
 };
@@ -7806,20 +7818,20 @@ static int dynawind_push(tr7_engine_t tsc, tr7_t before, tr7_t after)
 {
    tr7_int_t depth = 1;
    /* allocates the dynamic-wind vector */
-   tr7_t item = alloc_vector(tsc, DynaWind_Count);
+   tr7_t item = alloc_vector(tsc, DynaWind_Count_Idx);
    if (TR7_IS_NIL(item))
       return -1;
    /* compute the depth */
    if (TR7_IS_VECTOR(tsc->stof_dynawinds))
-      depth += TR7_TO_INT(TR7_ITEM_VECTOR(tsc->stof_dynawinds, DynaWind_Depth));
+      depth += TR7_TO_INT(TR7_ITEM_VECTOR(tsc->stof_dynawinds, DynaWind_Idx_Depth));
    /* initialize */
-   TR7_ITEM_VECTOR(item, DynaWind_Previous) = tsc->stof_dynawinds; /* link */
-   TR7_ITEM_VECTOR(item, DynaWind_Depth) = TR7_FROM_INT(depth); /* depth */
-   TR7_ITEM_VECTOR(item, DynaWind_Before) = before;    /* guard */
-   TR7_ITEM_VECTOR(item, DynaWind_After) = after;    /* guard */
-   TR7_ITEM_VECTOR(item, DynaWind_Locals) = tsc->stof_locals; /* locals */
-   TR7_ITEM_VECTOR(item, DynaWind_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
-   TR7_ITEM_VECTOR(item, DynaWind_Params) = tsc->stof_params; /* params */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Previous) = tsc->stof_dynawinds; /* link */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Depth) = TR7_FROM_INT(depth); /* depth */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Before) = before;    /* guard */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_After) = after;    /* guard */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Locals) = tsc->stof_locals; /* locals */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Params) = tsc->stof_params; /* params */
    /* push */
    tsc->stof_dynawinds = item;
    return 0;
@@ -7835,19 +7847,19 @@ static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
    if (!TR7EQ(fromdw, todw)) {
       /* yes, then get depths */
       tr7_uint_t fromdepth = TR7_IS_NIL(fromdw) ? 0
-                     : TR7_TO_INT(TR7_ITEM_VECTOR(fromdw, DynaWind_Depth));
+                     : TR7_TO_INT(TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Depth));
       tr7_uint_t todepth = TR7_IS_NIL(todw) ? 0
-                     : TR7_TO_INT(TR7_ITEM_VECTOR(todw, DynaWind_Depth));
+                     : TR7_TO_INT(TR7_ITEM_VECTOR(todw, DynaWind_Idx_Depth));
       /* deduce action from differences in depths */
       if (todepth > fromdepth) {
          /* queue entering destination */
          stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
          /* change from 'fromdw' to previous of 'todw' */
-         dynawind_compute_actions(tsc, fromdw, TR7_ITEM_VECTOR(todw, DynaWind_Previous));
+         dynawind_compute_actions(tsc, fromdw, TR7_ITEM_VECTOR(todw, DynaWind_Idx_Previous));
       }
       else if (todepth < fromdepth) {
          /* change from previous of 'fromdw' to 'todw' */
-         dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Previous), todw);
+         dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Previous), todw);
          /* queue leaving current 'fromdw' */
          stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
       }
@@ -7855,7 +7867,7 @@ static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
          /* queue entering destination */
          stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
          /* change from previous of 'fromdw' to previous of 'todw' */
-         dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Previous), TR7_ITEM_VECTOR(todw, DynaWind_Previous));
+         dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Previous), TR7_ITEM_VECTOR(todw, DynaWind_Idx_Previous));
          /* queue leaving current 'fromdw' */
          stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
       }
@@ -7933,69 +7945,100 @@ static void init_stdports(tr7_engine_t tsc)
 
 /*
 **************************************************************************
-* SECTION ERROR
-* =============
+* SECTION CALL_STACK
+* ------------------
 *
 */
-#define ERROR_FIELD_MESSAGE    (Record_Idx_First + 0)
-#define ERROR_FIELD_IRRITANTS  (Record_Idx_First + 1)
-#define ERROR_FIELD_COUNT      2
 #if WITH_DEBUG
-#define ERROR_FIELD_STACK      (Record_Idx_First + 2)
-#undef  ERROR_FIELD_COUNT
-#define ERROR_FIELD_COUNT      3
+/*
+* Returns the list of frames
+*/
+static tr7_t call_stack(tr7_engine_t tsc)
+{
+   tr7_t result = TR7_NIL;
+   tr7_t iter = tsc->stof_locals;
+   while (TR7_IS_VECTOR(iter)) {
+      tr7_vector_t frame = TR7_TO_VECTOR(iter);
+      tr7_t lambda = TR7_VECTOR_ITEM(frame, Frame_Idx_Lambda);
+      tr7_vector_t desc = TR7_TO_VECTOR(lambda);
+      tr7_t code = TR7_VECTOR_ITEM(frame, Frame_Idx_Code);
+      tr7_t name = TR7_VECTOR_ITEM(desc, Lambda_Idx_Name);
+      tr7_t file = TR7_VECTOR_ITEM(desc, Lambda_Idx_Filename);
+      int line = search_line(TR7_VECTOR_ITEM(desc, Lambda_Idx_LineTrack), code, TR7_VOID);
+      int nargs = TR7_TO_INT(TR7_VECTOR_ITEM(desc, Lambda_Idx_nArgs));
+      tr7_t *arg0 = &TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0);
+      tr7_t args = tr7_cons_n(tsc, nargs < 0 ? -nargs : nargs, arg0, TR7_NIL);
+      tr7_t cur = TR7_LIST4(tsc, name, args, file, TR7_FROM_INT(line));
+      result = TR7_CONS2(tsc, cur, result);
+      iter = TR7_VECTOR_ITEM(frame, Frame_Idx_Caller);
+   }
+   return result;
+}
 #endif
-
+/*
+**************************************************************************
+* SECTION ERROR
+* =============
+* Errors are instances of a record type. SRFI 136 is used for inheritance
+* of record types: read-error and file-error both inherit error.
+*/
 static void init_errors(tr7_engine_t tsc)
 {
-   tsc->typdesc_error = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, ERROR_FIELD_COUNT);
+   tsc->typdesc_error = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, Error_Count_Fields);
    tsc->typdesc_read_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
    tsc->typdesc_file_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
 }
-
-/* test if item is an error */
+/*
+* test if item is an error
+*/
 int tr7_is_error(tr7_engine_t tsc, tr7_t item)
 {
    return tr7_is_record_type(item, tsc->typdesc_error);
 }
-
-/* test if item is a read error */
+/*
+* test if item is a read error
+*/
 int tr7_is_read_error(tr7_engine_t tsc, tr7_t item)
 {
    return tr7_is_record_type(item, tsc->typdesc_read_error);
 }
-
-/* test if item is a file error */
+/*
+* test if item is a file error
+*/
 int tr7_is_file_error(tr7_engine_t tsc, tr7_t item)
 {
    return tr7_is_record_type(item, tsc->typdesc_file_error);
 }
-
-/* helper for accessing error-object items */
+/*
+* helper for accessing error-object items
+*/
 static tr7_t error_item(tr7_engine_t tsc, tr7_t errobj, int index)
 {
    tr7_record_t rec = tr7_as_record_cond(errobj, tsc->typdesc_error);
-   return rec->items[index];
+   return rec == NULL ? TR7_NIL : rec->items[index];
 }
-
-/* access error message */
+/*
+* access error message
+*/
 tr7_t tr7_error_message(tr7_engine_t tsc, tr7_t errobj)
 {
-   return error_item(tsc, errobj, ERROR_FIELD_MESSAGE);
+   return error_item(tsc, errobj, Error_Idx_Message);
 }
-
-/* access error irritants */
+/*
+* access error irritants
+*/
 tr7_t tr7_error_irritants(tr7_engine_t tsc, tr7_t errobj)
 {
-   return error_item(tsc, errobj, ERROR_FIELD_IRRITANTS);
+   return error_item(tsc, errobj, Error_Idx_Irritants);
 }
-
-/* create an instance of error */
+/*
+* create an instance of error
+*/
 static tr7_t mk_error_instance(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t irritants)
 {
    tr7_t rest = TR7_NIL;
 #if WITH_DEBUG
-   rest = TR7_CONS2(tsc, TR7_NIL, rest);
+   rest = TR7_CONS2(tsc, call_stack(tsc), rest);
 #endif
    return mk_record_instance(tsc, errdsc, TR7_CONS3(tsc, msg, irritants, rest));
 }
@@ -8161,8 +8204,8 @@ static eval_status_t _oper_cont(tr7_engine_t tsc)
 */
 static eval_status_t _oper_dwhandler(tr7_engine_t tsc, tr7_t dw, tr7_t handler)
 {
-   tsc->stof_dynawinds = TR7_ITEM_VECTOR(dw, DynaWind_Previous);
-   tsc->stof_params = TR7_ITEM_VECTOR(dw, DynaWind_Params);
+   tsc->stof_dynawinds = TR7_ITEM_VECTOR(dw, DynaWind_Idx_Previous);
+   tsc->stof_params = TR7_ITEM_VECTOR(dw, DynaWind_Idx_Params);
    tsc->code = TR7_NIL; /*!!!!!*/
    return execute_call(tsc, handler, 0);
 }
@@ -8173,7 +8216,7 @@ static eval_status_t _oper_dwbefore(tr7_engine_t tsc)
 {
    tr7_t dw = tsc->stack.cur[0];
    POP(tsc, 1);
-   return _oper_dwhandler(tsc, dw, TR7_ITEM_VECTOR(dw, DynaWind_Before));
+   return _oper_dwhandler(tsc, dw, TR7_ITEM_VECTOR(dw, DynaWind_Idx_Before));
 }
 /*
 * implement OPERID(DWAFTER)
@@ -8182,14 +8225,14 @@ static eval_status_t _oper_dwafter(tr7_engine_t tsc)
 {
    tr7_t dw = tsc->stack.cur[0];
    POP(tsc, 1);
-   return _oper_dwhandler(tsc, dw, TR7_ITEM_VECTOR(dw, DynaWind_After));
+   return _oper_dwhandler(tsc, dw, TR7_ITEM_VECTOR(dw, DynaWind_Idx_After));
 }
 /*
 * implement OPERID(DWPOP)
 */
 static eval_status_t _oper_dwpop(tr7_engine_t tsc)
 {
-   tsc->stof_dynawinds = TR7_ITEM_VECTOR(tsc->stof_dynawinds, DynaWind_Previous);
+   tsc->stof_dynawinds = TR7_ITEM_VECTOR(tsc->stof_dynawinds, DynaWind_Idx_Previous);
    return Cycle_Return;
 }
 /*
@@ -8236,7 +8279,7 @@ static eval_status_t _oper_reraise(tr7_engine_t tsc)
 */
 static void guard_pop(tr7_engine_t tsc)
 {
-   tsc->stof_guards = TR7_ITEM_VECTOR(tsc->stof_guards, Guard_Previous);
+   tsc->stof_guards = TR7_ITEM_VECTOR(tsc->stof_guards, Guard_Idx_Previous);
 }
 /*
 * create a new guard objet for the 'handler' of 'type'
@@ -8244,16 +8287,16 @@ static void guard_pop(tr7_engine_t tsc)
 */
 static int guard_push(tr7_engine_t tsc, tr7_t handler, guard_type_t type)
 {
-   tr7_t item = alloc_vector(tsc, Guard_Count);
+   tr7_t item = alloc_vector(tsc, Guard_Count_Idx);
    if (TR7_IS_NIL(item))
       return -1;
-   TR7_ITEM_VECTOR(item, Guard_Previous) = tsc->stof_guards; /* link */
-   TR7_ITEM_VECTOR(item, Guard_Handler) = handler;    /* guard */
-   TR7_ITEM_VECTOR(item, Guard_Type) = TR7_FROM_INT(type);    /* type */
-   TR7_ITEM_VECTOR(item, Guard_Locals) = tsc->stof_locals; /* locals */
-   TR7_ITEM_VECTOR(item, Guard_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
-   TR7_ITEM_VECTOR(item, Guard_Params) = tsc->stof_params; /* params */
-   TR7_ITEM_VECTOR(item, Guard_DynWind) = tsc->stof_dynawinds; /* dyn-wind */
+   TR7_ITEM_VECTOR(item, Guard_Idx_Previous) = tsc->stof_guards; /* link */
+   TR7_ITEM_VECTOR(item, Guard_Idx_Handler) = handler;    /* guard */
+   TR7_ITEM_VECTOR(item, Guard_Idx_Type) = TR7_FROM_INT(type);    /* type */
+   TR7_ITEM_VECTOR(item, Guard_Idx_Locals) = tsc->stof_locals; /* locals */
+   TR7_ITEM_VECTOR(item, Guard_Idx_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
+   TR7_ITEM_VECTOR(item, Guard_Idx_Params) = tsc->stof_params; /* params */
+   TR7_ITEM_VECTOR(item, Guard_Idx_DynWind) = tsc->stof_dynawinds; /* dyn-wind */
    tsc->stof_guards = item;
    return 0;
 }
@@ -8275,16 +8318,16 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable, tr7_t errobj)
       }
       /* pop curent guard and ensure it is not discarded before used */
       push_recent_alloc(tsc, guard);
-      tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Previous);
+      tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Idx_Previous);
       /* restore the found guard environment */
-      handler = TR7_ITEM_VECTOR(guard, Guard_Handler);
-      type = (guard_type_t)TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Type));
-      tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Locals);
+      handler = TR7_ITEM_VECTOR(guard, Guard_Idx_Handler);
+      type = (guard_type_t)TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Idx_Type));
+      tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Idx_Locals);
       if (!continuable || type != Guard_Type_Handler) {
-         tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Stack));
-         tsc->stof_params = TR7_ITEM_VECTOR(guard, Guard_Params);
+         tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Idx_Stack));
+         tsc->stof_params = TR7_ITEM_VECTOR(guard, Guard_Idx_Params);
       }
-      tsc->stof_dynawinds = TR7_ITEM_VECTOR(guard, Guard_DynWind);
+      tsc->stof_dynawinds = TR7_ITEM_VECTOR(guard, Guard_Idx_DynWind);
       /* inspect the found guard type */
       switch (type) {
       case Guard_Type_Guard:
@@ -8468,8 +8511,6 @@ static eval_status_t proc_make_promise(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, 1, x);
 }
 #endif
-/*================= macro (4.3) ====================*/
-
 
 /*================= record type ====================*/
 
@@ -12459,44 +12500,22 @@ static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, nargs, s.list);
 }
 
-/*
-**************************************************************************
-* SECTION CALL_STACK
-* ------------------
-*
-*/
 #if WITH_DEBUG
-/*
-* Returns the list of frames
-*/
-static tr7_t call_stack(tr7_engine_t tsc)
-{
-   tr7_t result = TR7_NIL;
-   tr7_t iter = tsc->stof_locals;
-   while (TR7_IS_VECTOR(iter)) {
-      tr7_vector_t frame = TR7_TO_VECTOR(iter);
-      tr7_t lambda = TR7_VECTOR_ITEM(frame, FRAME_IDX_LAMBDA);
-      tr7_vector_t desc = TR7_TO_VECTOR(lambda);
-      tr7_t code = TR7_VECTOR_ITEM(frame, FRAME_IDX_CODE);
-      tr7_t name = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NAME);
-      tr7_t file = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_FILENAME);
-      int line = search_line(TR7_VECTOR_ITEM(desc, LAMBDA_IDX_LINETRACK), code, TR7_VOID);
-      int nargs = TR7_TO_INT(TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NARGS));
-      tr7_t *arg0 = &TR7_VECTOR_ITEM(frame, FRAME_IDX_ARG0);
-      tr7_t args = tr7_cons_n(tsc, nargs < 0 ? -nargs : nargs, arg0, TR7_NIL);
-      tr7_t cur = TR7_LIST4(tsc, name, args, file, TR7_FROM_INT(line));
-      result = TR7_CONS2(tsc, cur, result);
-      iter = TR7_VECTOR_ITEM(frame, FRAME_IDX_CALLER);
-   }
-   return result;
-}
 /*
 * procedure 'tr7-call-stack'
 */
 static eval_status_t proc_call_stack(tr7_engine_t tsc, int nargs)
 {
    tr7_t cs = call_stack(tsc);
-   return do_pop_continue_single(tsc, nargs, cs);
+   return do_pop_continue_single(tsc, 0, cs);
+}
+/*
+* procedure 'error-object-stack'
+*/
+static eval_status_t proc_error_stack(tr7_engine_t tsc, int nargs)
+{
+   tr7_t st = error_item(tsc, tsc->stack.cur[0], Error_Idx_Stack);
+   return do_pop_continue_single(tsc, 1, st);
 }
 #endif
 /*
@@ -12692,7 +12711,7 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
 
    /* get argument count and dotted status */
    desc = TR7_TO_VECTOR(lambda_desc);
-   x = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NARGS);
+   x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nArgs);
    nparam = (int)TR7_TO_INT(x);
    if (nparam < 0) {
       dotted = 1;
@@ -12707,35 +12726,35 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
       return Error_0(tsc, "not enough arguments");
 
    /* get count of locals and allocate it */
-   x = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_NLOCALS);
+   x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nLocals);
    nlocals = (int)TR7_TO_INT(x);
-   locals = alloc_vector(tsc, FRAME_VECSIZE(nlocals));
+   locals = alloc_vector(tsc, Frame_Idx_Arg0 + nlocals);
    /* TODO CHECK!!! */
    frame = TR7_TO_VECTOR(locals);
 
    /* link locals with parents */
-   TR7_VECTOR_ITEM(frame, FRAME_IDX_LINK) = closure->activation_frames;
+   TR7_VECTOR_ITEM(frame, Frame_Idx_Link) = closure->activation_frames;
 
    /* debugging */
 #if WITH_DEBUG
-   TR7_VECTOR_ITEM(frame, FRAME_IDX_LAMBDA) = lambda_desc;
+   TR7_VECTOR_ITEM(frame, Frame_Idx_Lambda) = lambda_desc;
    x = tsc->stof_locals;
    if (TR7_IS_NIL(tsc->code) && TR7_IS_VECTOR(x))
-      x = TR7_ITEM_VECTOR(x, FRAME_IDX_CALLER);
-   TR7_VECTOR_ITEM(frame, FRAME_IDX_CALLER) = x;
-   TR7_VECTOR_ITEM(frame, FRAME_IDX_CODE) = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_CODE);
+      x = TR7_ITEM_VECTOR(x, Frame_Idx_Caller);
+   TR7_VECTOR_ITEM(frame, Frame_Idx_Caller) = x;
+   TR7_VECTOR_ITEM(frame, Frame_Idx_Code) = TR7_VECTOR_ITEM(desc, Lambda_Idx_Code);
 #endif
 
    /* set locals with arguments */
    if (nparam > 0)
-      memcpy(&TR7_VECTOR_ITEM(frame, FRAME_IDX_ARG0), tsc->stack.cur, nparam * sizeof(tr7_t));
+      memcpy(&TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0), tsc->stack.cur, nparam * sizeof(tr7_t));
    while (nparam < nlocals)
-      TR7_VECTOR_ITEM(frame, FRAME_IDX_ARG0 + --nlocals) = TR7_VOID;
+      TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + --nlocals) = TR7_VOID;
    if (dotted) {
       x = TR7_NIL;
       if (nargs > nparam)
          x = tr7_cons_n(tsc, nargs - nparam, &tsc->stack.cur[nparam], x);
-      TR7_VECTOR_ITEM(frame, FRAME_IDX_ARG0 + nparam) = x;
+      TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + nparam) = x;
    }
    POP(tsc, nargs);
    save_code_next(tsc);
@@ -12745,10 +12764,10 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
 
    /* evaluate the expresion in the current context */
 #if GLOBAL_STACK_SAFETY
-   x = TR7_VECTOR_ITEM(desc, LAMBDA_IDX_SDEPTH);
+   x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nStack);
    stack_safe(tsc, 1 /* for s_run */  + (unsigned)TR7_TO_INT(x)); /* TODO CHECK!!! */
 #endif
-   return s_run(tsc, TR7_VECTOR_ITEM(desc, LAMBDA_IDX_CODE));
+   return s_run(tsc, TR7_VECTOR_ITEM(desc, Lambda_Idx_Code));
 }
 /*
 */
@@ -12811,7 +12830,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
          z = closure->description;
          while(TR7_IS_PAIR(z)) {
             x = TR7_CAR(z);
-            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(x, LAMBDA_IDX_NARGS));
+            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(x, Lambda_Idx_nArgs));
             if (idx >= 0 ? idx == nargs : -(1 + idx) <= nargs)
                return execute_lambda(tsc, closure, nargs, x);
             z = TR7_CDR(z);
@@ -12889,7 +12908,7 @@ static tr7_t exec_store(tr7_engine_t tsc, tr7_t code, tr7_t val)
       if (TR7EQ(item, INSTR(SETL))) {
          inest = (int)TR7_TO_INT(TR7_CAR(code));
          while(inest > 0) {
-            locals = TR7_TO_VECTOR(TR7_VECTOR_ITEM(locals, FRAME_IDX_LINK));
+            locals = TR7_TO_VECTOR(TR7_VECTOR_ITEM(locals, Frame_Idx_Link));
             inest--;
          }
          code = TR7_CDR(code);
@@ -12948,7 +12967,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
    eval_status_t sts;
    tr7_vector_t sublocs, locals = TR7_AS_VECTOR(tsc->stof_locals);
 #if WITH_DEBUG
-   tr7_t fake, *savcode = locals == NULL ? &fake : &TR7_VECTOR_ITEM(locals, FRAME_IDX_CODE);
+   tr7_t fake, *savcode = locals == NULL ? &fake : &TR7_VECTOR_ITEM(locals, Frame_Idx_Code);
 #endif
    while(!TR7_IS_NIL(code)) {
       tsc->code = code;
@@ -13076,7 +13095,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
          sublocs = locals;
          inest = TR7_TO_INT(TR7_CAR(code));
          while(inest > 0) {
-            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, FRAME_IDX_LINK));
+            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
             inest--;
          }
          code = TR7_CDR(code);
@@ -13090,7 +13109,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
          sublocs = locals;
          inest = TR7_TO_INT(TR7_CAR(code));
          while(inest > 0) {
-            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, FRAME_IDX_LINK));
+            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
             inest--;
          }
          code = TR7_CDR(code);
@@ -13124,7 +13143,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
          sublocs = locals;
          inest = TR7_TO_INT(TR7_CAR(code));
          while(inest > 0) {
-            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, FRAME_IDX_LINK));
+            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
             inest--;
          }
          code = TR7_CDR(code);
@@ -13199,7 +13218,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(MKRECORD))
 
          recdsc = TR7_CAR(code);
-         var1 = TR7_VECTOR_ITEM(locals, FRAME_IDX_ARG0); /* the list of parameters */
+         var1 = TR7_VECTOR_ITEM(locals, Frame_Idx_Arg0); /* the list of parameters */
          var2 = mk_record_instance(tsc, recdsc, var1);
          if (TR7_IS_NIL(var2))
             return Error_1(tsc, "error type constructor", recdsc);
@@ -13210,7 +13229,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(TSTRECORD))
 
          recdsc = TR7_CAR(code);
-         var1 = TR7_VECTOR_ITEM(locals, FRAME_IDX_ARG0);
+         var1 = TR7_VECTOR_ITEM(locals, Frame_Idx_Arg0);
          tsc->values[0] = tr7_is_record_type(var1, recdsc) ? TR7_TRUE : TR7_FALSE;
          tsc->nvalues = 1;
          return Cycle_Return;
@@ -13220,7 +13239,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
          recdsc = TR7_CAR(code);
          code = TR7_CDR(code);
          recidx = TR7_CAR(code);
-         var1 = TR7_VECTOR_ITEM(locals, FRAME_IDX_ARG0);
+         var1 = TR7_VECTOR_ITEM(locals, Frame_Idx_Arg0);
          rec = tr7_as_record_cond(var1, recdsc);
          if (rec == NULL)
             return Error_1(tsc, "bad type", var1);
@@ -13233,11 +13252,11 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
          recdsc = TR7_CAR(code);
          code = TR7_CDR(code);
          recidx = TR7_CAR(code);
-         var1 = TR7_VECTOR_ITEM(locals, FRAME_IDX_ARG0);
+         var1 = TR7_VECTOR_ITEM(locals, Frame_Idx_Arg0);
          rec = tr7_as_record_cond(var1, recdsc);
          if (rec == NULL)
             return Error_1(tsc, "bad type", var1);
-         var2 = TR7_VECTOR_ITEM(locals, FRAME_IDX_ARG0 + 1);
+         var2 = TR7_VECTOR_ITEM(locals, Frame_Idx_Arg0 + 1);
          rec->items[TR7_TO_INT(recidx)] = var2;
          tsc->values[0] = var2;
          tsc->nvalues = 1;
@@ -13320,7 +13339,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
       switch(es) {
       case Cycle_Return:
          if (TR7_IS_VECTOR(tsc->stof_locals))
-            tsc->stof_locals = TR7_ITEM_VECTOR(tsc->stof_locals, FRAME_IDX_LINK);
+            tsc->stof_locals = TR7_ITEM_VECTOR(tsc->stof_locals, Frame_Idx_Link);
 #if USE_TRACING
          trace_return_proc(tsc);
          /*@fallthrough@*/
@@ -13372,7 +13391,7 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    error->text = NULL;
    error->args = TR7_VOID;
    error->expr = TR7_VOID;
-   error->kind = CPL_ERROR_NONE;
+   error->kind = Cpl_No_Error;
 #if WITH_DEBUG
    cpl->cur_line = TR7_IS_PAIR(linetrack) ? TR7_CDAR(linetrack) : TR7_FROM_INT(0);
    cpl->line_starts = TR7_NIL;
@@ -13427,7 +13446,7 @@ static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 /*
 * report a compilation error
 */
-static int cpl_error(cpl_t cpl, const char *text, tr7_t args, enum cpl_error_kind kind)
+static int cpl_error(cpl_t cpl, const char *text, tr7_t args, cpl_error_kind_t kind)
 {
    cpl->error->text = text;
    cpl->error->args = args;
@@ -13442,21 +13461,21 @@ static int cpl_error(cpl_t cpl, const char *text, tr7_t args, enum cpl_error_kin
 */
 static int cpl_error_syntax(cpl_t cpl, const char *text, tr7_t args)
 {
-   return cpl_error(cpl, text, args, CPL_ERROR_SYNTAX);
+   return cpl_error(cpl, text, args, Cpl_Error_Syntax);
 }
 /*
 * report a validity error
 */
 static int cpl_error_validity(cpl_t cpl, const char *text, tr7_t args)
 {
-   return cpl_error(cpl, text, args, CPL_ERROR_VALIDITY);
+   return cpl_error(cpl, text, args, Cpl_Error_Validity);
 }
 /*
 * report an internal error
 */
 static int cpl_error_internal(cpl_t cpl, const char *text, tr7_t args)
 {
-   return cpl_error(cpl, text, args, CPL_ERROR_INTERNAL);
+   return cpl_error(cpl, text, args, Cpl_Error_Internal);
 }
 /*
 * report a out of memory error
@@ -13727,7 +13746,7 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
       if (rc <= 0)
          rc = cpl_emit2(cpl, INSTR(SETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
       else {
-         tr7_t index = TR7_FROM_INT(FRAME_IDX_ARG0 + TR7_TO_INT(loc->cdr));
+         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(loc->cdr));
          if (--rc)
             rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc), index);
          else
@@ -13750,7 +13769,7 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
       else if (rc <= 0)
          rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
       else {
-         tr7_t index = TR7_FROM_INT(FRAME_IDX_ARG0 + TR7_TO_INT(loc->cdr));
+         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(loc->cdr));
          if (--rc)
             rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc), index);
          else
@@ -14494,7 +14513,7 @@ static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
 
 static int cpl_bind_var(cpl_t cpl, int index)
 {
-   return cpl_emit2(cpl, INSTR(SETL0), TR7_FROM_INT(FRAME_IDX_ARG0 + index));
+   return cpl_emit2(cpl, INSTR(SETL0), TR7_FROM_INT(Frame_Idx_Arg0 + index));
 }
 
 static int cpl_bind_values(cpl_t cpl, int base, int count)
@@ -17063,7 +17082,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
    if (rc >= 0)
       set_value(tsc, TR7_IS_NIL(cpl.cont) ? TR7_VOID : cpl.cont);
    else {
-      if (error.kind == CPL_ERROR_NONE)
+      if (error.kind == Cpl_No_Error)
          cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
       set_value(tsc, mk_error_1(tsc, error.text, error.args, tsc->typdesc_error));
    }
@@ -18140,6 +18159,7 @@ _END_LIBRARY_(tr7_trace)
 #if WITH_DEBUG
 _BEGIN_LIBRARY_(tr7_debug, "tr7/debug")
    _PROC___(proc_call_stack, "tr7-call-stack", 0, 0, NULL, CALL_STACK)
+   _PROC___(proc_error_stack, "error-object-stack", 1, 1, TR7ARG_ERROBJ, ERRORSTACK)
 _END_LIBRARY_(tr7_debug)
 #endif
 
