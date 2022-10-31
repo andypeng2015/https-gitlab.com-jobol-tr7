@@ -621,7 +621,7 @@ enum guard_type {
 /*
 * indexes and count of items in guard vectors
 */
-enum guard_index {
+enum guard_indexes {
    Guard_Previous,   /* link to the guard of the guard */
    Guard_Handler,    /* the handler */
    Guard_Type,       /* the type as TR7_FROM_INT(type) */
@@ -634,7 +634,7 @@ enum guard_index {
 /*
 * indexes and count of items in dynawind vectors
 */
-enum dynawind_index {
+enum dynawind_indexes {
    DynaWind_Previous,   /* link to the upper dynamic-wind */
    DynaWind_Depth,      /* depth of the dynamic-wind as tr7_t value */
    DynaWind_Before,     /* thunk before */
@@ -644,8 +644,23 @@ enum dynawind_index {
    DynaWind_Params,     /* head of parameters */
    DynaWind_Count       /* count of items for recording dynamic-wind */
 };
-
-
+/*
+* The records are internally handled in the same way that vectors
+*/
+enum record_indexes {
+   Record_Idx_RecId, /* index of the record identifier (the record type) */
+   Record_Idx_First  /* index of the first real item of the record */
+};
+/*
+* The records descriptors are records whose record identifier is itself.
+*/
+enum record_desc_indexes {
+   Record_Desc_Idx_Self,         /* itself */
+   Record_Desc_Idx_Name,         /* name of the record type */
+   Record_Desc_Idx_Parent,       /* parent record descriptor */
+   Record_Desc_Idx_Field_Count,  /* count of fields */
+   Record_Desc_Idx_First_Field   /* index of the first field description */
+};
 /*
 * kind of compile error reported
 */
@@ -4597,23 +4612,12 @@ static tr7_t mk_promise(tr7_engine_t tsc, int flags, tr7_t expr, tr7_t stlocs)
 **************************************************************************
 * SECTION RECORD
 * --------------
-* The records are internally handled accordingly to the SRFI 136.
-* A record descriptor is a record whose recid is itself.
-*/
-#define RECORD_RECID              0
-#define RECORD_FIELD_OFFSET       1
-#define RECORD_DESC_SELF          0
-#define RECORD_DESC_NAME          1
-#define RECORD_DESC_PARENT        2
-#define RECORD_DESC_FIELD_COUNT   3
-#define RECORD_DESC_FIELDS_OFFSET 4
-/*
 * Return the record pointer if 'item' is a record descriptor, or otherwise NULL
 */
 tr7_record_t tr7_as_record_desc(tr7_t item)
 {
    tr7_record_t desc = TR7_AS_RECORD(item);
-   return (desc != NULL && TR7_RECORD_ITEM(desc, RECORD_DESC_SELF) == item) ? desc : NULL;
+   return (desc != NULL && TR7_RECORD_ITEM(desc, Record_Desc_Idx_Self) == item) ? desc : NULL;
 }
 /*
 * Is 'item' a record descriptor?
@@ -4626,7 +4630,7 @@ int tr7_is_record_desc(tr7_t item)
 */
 static unsigned record_desc_field_count(tr7_t recdesc)
 {
-   tr7_t fv = TR7_ITEM_RECORD(recdesc, RECORD_DESC_FIELD_COUNT);
+   tr7_t fv = TR7_ITEM_RECORD(recdesc, Record_Desc_Idx_Field_Count);
    return (unsigned)TR7_TO_UINT(fv);
 }
 /*
@@ -4635,7 +4639,7 @@ static unsigned record_desc_field_count(tr7_t recdesc)
 static tr7_t mk_record_desc(tr7_engine_t tsc, tr7_t name, tr7_t parent, unsigned count)
 {
    unsigned idx, nrfields = count;
-   unsigned len = RECORD_DESC_FIELDS_OFFSET + 2 * count;
+   unsigned len = Record_Desc_Idx_First_Field + 2 * count;
    tr7_record_t par, desc = get_cells(tsc, 1 + len, 0);
    if (!desc)
       return TR7_VOID;
@@ -4647,11 +4651,11 @@ static tr7_t mk_record_desc(tr7_engine_t tsc, tr7_t name, tr7_t parent, unsigned
          parent = TR7_FALSE;
    }
    desc->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_RECORD);
-   TR7_RECORD_ITEM(desc, RECORD_DESC_SELF) = TR7_FROM_RECORD(desc);
-   TR7_RECORD_ITEM(desc, RECORD_DESC_NAME) = name;
-   TR7_RECORD_ITEM(desc, RECORD_DESC_PARENT) = parent;
-   TR7_RECORD_ITEM(desc, RECORD_DESC_FIELD_COUNT) = TR7_FROM_INT(nrfields);
-   for (idx = RECORD_DESC_FIELDS_OFFSET ; idx < len ; idx++)
+   TR7_RECORD_ITEM(desc, Record_Desc_Idx_Self) = TR7_FROM_RECORD(desc);
+   TR7_RECORD_ITEM(desc, Record_Desc_Idx_Name) = name;
+   TR7_RECORD_ITEM(desc, Record_Desc_Idx_Parent) = parent;
+   TR7_RECORD_ITEM(desc, Record_Desc_Idx_Field_Count) = TR7_FROM_INT(nrfields);
+   for (idx = Record_Desc_Idx_First_Field ; idx < len ; idx++)
       TR7_RECORD_ITEM(desc, idx) = TR7_FALSE;
 
    return push_recent_cell(tsc, desc);
@@ -4662,7 +4666,7 @@ static tr7_t mk_record_desc(tr7_engine_t tsc, tr7_t name, tr7_t parent, unsigned
 static int record_desc_put_field(tr7_engine_t tsc, tr7_t recdesc, unsigned index, tr7_t name, int mutable)
 {
    tr7_record_t desc = TR7_TO_RECORD(recdesc);
-   unsigned idx = RECORD_DESC_FIELDS_OFFSET + 2 * index;
+   unsigned idx = Record_Desc_Idx_First_Field + 2 * index;
    if (idx >= TR7_RECORD_LENGTH(desc))
       return 0;
    TR7_RECORD_ITEM(desc, idx) = name;
@@ -4677,24 +4681,24 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
    tr7_vector_t vec;
    unsigned idx;
    unsigned nrfld = record_desc_field_count(recdesc);
-   unsigned count = nrfld + RECORD_FIELD_OFFSET;
+   unsigned count = nrfld + Record_Idx_First;
    tr7_record_t rec = get_cells(tsc, 1 + count, 0);
    if (rec == NULL)
       return TR7_VOID;
 
    /* Record it as a record so that gc understands it. */
    rec->head = TR7_MAKE_HEAD(count, TR7_HEAD_KIND_RECORD);
-   TR7_RECORD_ITEM(rec, RECORD_RECID) = recdesc;
+   TR7_RECORD_ITEM(rec, Record_Idx_RecId) = recdesc;
 
    vec = TR7_AS_VECTOR(init);
    if (vec) {
       if (TR7_VECTOR_LENGTH(vec) != nrfld)
          return TR7_VOID;
-      for (idx = RECORD_FIELD_OFFSET ; idx < count ; idx++)
-         TR7_RECORD_ITEM(rec, idx) = TR7_VECTOR_ITEM(vec, idx - RECORD_FIELD_OFFSET);
+      for (idx = Record_Idx_First ; idx < count ; idx++)
+         TR7_RECORD_ITEM(rec, idx) = TR7_VECTOR_ITEM(vec, idx - Record_Idx_First);
    }
    else {
-      for (idx = RECORD_FIELD_OFFSET ; idx < count && TR7_IS_PAIR(init) ; idx++, init = TR7_CDR(init))
+      for (idx = Record_Idx_First ; idx < count && TR7_IS_PAIR(init) ; idx++, init = TR7_CDR(init))
          TR7_RECORD_ITEM(rec, idx) = TR7_CAR(init);
       if (idx < count || !TR7_IS_NIL(init))
          return TR7_VOID;
@@ -4736,12 +4740,12 @@ static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 
 static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
-   return mk_record_fun3(tsc, 1, 1, INSTR(GETRECORD), recdesc, TR7_FROM_INT(idx + RECORD_FIELD_OFFSET));
+   return mk_record_fun3(tsc, 1, 1, INSTR(GETRECORD), recdesc, TR7_FROM_INT(idx + Record_Idx_First));
 }
 
 static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
 {
-   return mk_record_fun3(tsc, 2, 2, INSTR(SETRECORD), recdesc, TR7_FROM_INT(idx + RECORD_FIELD_OFFSET));
+   return mk_record_fun3(tsc, 2, 2, INSTR(SETRECORD), recdesc, TR7_FROM_INT(idx + Record_Idx_First));
 }
 /*
 * Is 'item' a record?
@@ -4749,7 +4753,7 @@ static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
 int tr7_is_record(tr7_t item)
 {
    tr7_record_t rec = TR7_AS_RECORD(item);
-   return rec && TR7_RECORD_ITEM(rec, RECORD_RECID) != item;
+   return rec && TR7_RECORD_ITEM(rec, Record_Idx_RecId) != item;
 }
 /*
 * Get the record descriptor of the record 'item' or TR7_VOID when not a record
@@ -4757,7 +4761,7 @@ int tr7_is_record(tr7_t item)
 tr7_t tr7_record_desc(tr7_t item)
 {
    tr7_record_t rec = TR7_AS_RECORD(item);
-   return (rec && TR7_RECORD_ITEM(rec, RECORD_RECID) != item) ? TR7_RECORD_ITEM(rec, RECORD_RECID) : TR7_VOID;
+   return (rec && TR7_RECORD_ITEM(rec, Record_Idx_RecId) != item) ? TR7_RECORD_ITEM(rec, Record_Idx_RecId) : TR7_VOID;
 }
 /*
 * Returns the record structure of item or 0 if its type doesn't match recdesc
@@ -4768,14 +4772,14 @@ tr7_record_t tr7_as_record_cond(tr7_t item, tr7_t recdesc)
    tr7_record_t recdsc, rec = TR7_AS_RECORD(item);
    if (item == recdesc || rec == NULL)
       return NULL;
-   desc = TR7_RECORD_ITEM(rec, RECORD_RECID);
+   desc = TR7_RECORD_ITEM(rec, Record_Idx_RecId);
    if (desc == item)
       return NULL; /* a record descriptor */
    while (desc != recdesc) {
       recdsc = TR7_AS_RECORD(desc);
       if (!recdsc)
          return NULL;
-      desc = TR7_RECORD_ITEM(recdsc, RECORD_DESC_PARENT);
+      desc = TR7_RECORD_ITEM(recdsc, Record_Desc_Idx_Parent);
    }
    return rec;
 }
@@ -4790,13 +4794,13 @@ int tr7_is_record_type(tr7_t item, tr7_t recdesc)
 tr7_t tr7_record_desc_name(tr7_t item)
 {
    tr7_record_t rec = TR7_AS_RECORD(item);
-   return (rec && TR7_RECORD_ITEM(rec, RECORD_RECID) == item) ? TR7_RECORD_ITEM(rec, RECORD_DESC_NAME) : TR7_VOID;
+   return (rec && TR7_RECORD_ITEM(rec, Record_Idx_RecId) == item) ? TR7_RECORD_ITEM(rec, Record_Desc_Idx_Name) : TR7_VOID;
 }
 
 tr7_t tr7_record_desc_parent(tr7_t item)
 {
    tr7_record_t rec = TR7_AS_RECORD(item);
-   return (rec && TR7_RECORD_ITEM(rec, RECORD_RECID) == item) ? TR7_RECORD_ITEM(rec, RECORD_DESC_PARENT) : TR7_VOID;
+   return (rec && TR7_RECORD_ITEM(rec, Record_Idx_RecId) == item) ? TR7_RECORD_ITEM(rec, Record_Desc_Idx_Parent) : TR7_VOID;
 }
 
 const char *tr7_record_desc_name_string(tr7_t item)
@@ -4808,8 +4812,8 @@ const char *tr7_record_desc_name_string(tr7_t item)
 const char *tr7_record_typename_string(tr7_t item)
 {
    tr7_record_t rec = TR7_AS_RECORD(item);
-   if (rec && TR7_RECORD_ITEM(rec, RECORD_RECID) != item)
-      return tr7_record_desc_name_string(TR7_RECORD_ITEM(rec, RECORD_RECID));
+   if (rec && TR7_RECORD_ITEM(rec, Record_Idx_RecId) != item)
+      return tr7_record_desc_name_string(TR7_RECORD_ITEM(rec, Record_Idx_RecId));
    return "?";
 }
 
@@ -4881,11 +4885,11 @@ static tr7_t record_desc_fields_srfi136(tr7_engine_t tsc, tr7_t recdesc)
    tr7_t nam, mut, acc, mod, par, resu = TR7_NIL;
    tr7_record_t rec = tr7_as_record_desc(recdesc);
    if (rec != NULL) {
-      fld = (unsigned)TR7_TO_INT(TR7_RECORD_ITEM(rec, RECORD_DESC_FIELD_COUNT));
-      par = TR7_RECORD_ITEM(rec, RECORD_DESC_PARENT);
+      fld = (unsigned)TR7_TO_INT(TR7_RECORD_ITEM(rec, Record_Desc_Idx_Field_Count));
+      par = TR7_RECORD_ITEM(rec, Record_Desc_Idx_Parent);
       parfld = TR7_IS_FALSE(par) ? 0 : record_desc_field_count(par);
       while (fld > parfld) {
-         idx = RECORD_DESC_FIELDS_OFFSET + 2 * (--fld - parfld);
+         idx = Record_Desc_Idx_First_Field + 2 * (--fld - parfld);
          nam = TR7_RECORD_ITEM(rec, idx);
          mut = TR7_RECORD_ITEM(rec, idx + 1);
          acc = mk_record_accessor(tsc, recdesc, fld);
@@ -7905,11 +7909,11 @@ static void init_stdports(tr7_engine_t tsc)
 * =============
 *
 */
-#define ERROR_FIELD_MESSAGE    (RECORD_FIELD_OFFSET + 0)
-#define ERROR_FIELD_IRRITANTS  (RECORD_FIELD_OFFSET + 1)
+#define ERROR_FIELD_MESSAGE    (Record_Idx_First + 0)
+#define ERROR_FIELD_IRRITANTS  (Record_Idx_First + 1)
 #define ERROR_FIELD_COUNT      2
 #if WITH_DEBUG
-#define ERROR_FIELD_STACK      (RECORD_FIELD_OFFSET + 2)
+#define ERROR_FIELD_STACK      (Record_Idx_First + 2)
 #undef  ERROR_FIELD_COUNT
 #define ERROR_FIELD_COUNT      3
 #endif
@@ -8196,7 +8200,6 @@ static eval_status_t _oper_reraise(tr7_engine_t tsc)
 {
    return do_raise(tsc, 0, tsc->stack.cur[0]);
 }
-
 /*************************************************************************
 * SECTION GUARDS
 * --------------
@@ -13543,8 +13546,8 @@ static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
                   mk_record_instance((tsc), (tsc)->typdesc_syntax_var, \
                         TR7_LIST2((tsc), name, loc))
 #define IS_SYNVAR(tsc,item)   tr7_is_record_type((item), (tsc)->typdesc_syntax_var)
-#define SYNVAR_NAME(item)     TR7_ITEM_RECORD((item),RECORD_FIELD_OFFSET)
-#define SYNVAR_LOC(item)      TR7_ITEM_RECORD((item),(RECORD_FIELD_OFFSET + 1))
+#define SYNVAR_NAME(item)     TR7_ITEM_RECORD((item),Record_Idx_First)
+#define SYNVAR_LOC(item)      TR7_ITEM_RECORD((item),(Record_Idx_First + 1))
 /*
 * get the name of the possibly pseudo symbol
 */
