@@ -610,8 +610,42 @@ typedef enum {
    SYMBOLID(MAXDEFINED)
 } symbolid_t;
 /*
-* definitions for compiling
+* defines the types of error handler
 */
+enum guard_type {
+   Guard_Type_Guard,    /* implement 'guard' */
+   Guard_Type_Handler,  /* implement 'with-exception-handler' */
+   Guard_Type_Root,     /* root REPL evaluation */
+   Guard_Type_Repeat    /* implement reraising exceptions */
+};
+/*
+* indexes and count of items in guard vectors
+*/
+enum guard_index {
+   Guard_Previous,   /* link to the guard of the guard */
+   Guard_Handler,    /* the handler */
+   Guard_Type,       /* the type as TR7_FROM_INT(type) */
+   Guard_Locals,     /* head locals of the handler */
+   Guard_Stack,      /* size of the stack of the handler */
+   Guard_Params,     /* head of parameters in the handler */
+   Guard_DynWind,    /* head of dynamic-wind in the handler */
+   Guard_Count       /* count of items for recording a guard */
+};
+/*
+* indexes and count of items in dynawind vectors
+*/
+enum dynawind_index {
+   DynaWind_Previous,   /* link to the upper dynamic-wind */
+   DynaWind_Depth,      /* depth of the dynamic-wind as tr7_t value */
+   DynaWind_Before,     /* thunk before */
+   DynaWind_After,      /* thunk after */
+   DynaWind_Locals,     /* head of locals */
+   DynaWind_Stack,      /* size of the stack of the dynamic-wind */
+   DynaWind_Params,     /* head of parameters */
+   DynaWind_Count       /* count of items for recording dynamic-wind */
+};
+
+
 /*
 * kind of compile error reported
 */
@@ -717,6 +751,8 @@ typedef enum eval_status {
    Cycle_Goto,
    Cycle_Return,
    Cycle_Error,
+   Cycle_Raise,
+   Cycle_Raise_Cont,
    Cycle_Exit,
    Cycle_OOM,
    Cycle_Leave
@@ -912,7 +948,8 @@ static void finalize_port(tr7_engine_t tsc, tr7_cell_t a);
 static int port_write_utf8_length(tr7_engine_t tsc, port_t *pt, const char *s, unsigned len);
 static tr7_t get_stdport(tr7_engine_t tsc, int num);
 static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
-static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable);
+static eval_status_t do_raise_value(tr7_engine_t tsc, int continuable);
+static eval_status_t do_raise(tr7_engine_t tsc, int continuable, tr7_t errobj);
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, int tok);
 static int do_load(tr7_engine_t tsc);
 #if WITH_DEBUG
@@ -7658,7 +7695,7 @@ static eval_status_t do_pop_continue_u8_or_EOF(tr7_engine_t tsc, int nargs, int 
 static void save_code_next(tr7_engine_t tsc)
 {
    if (!TR7_IS_NIL(tsc->code)) {
-      stack_push_safe_3(tsc, OPER(XRUN), tsc->code, tsc->stof_locals);
+      stack_push_safe_3(tsc, OPER(XRUN), tsc->stof_locals, tsc->code);
       tsc->code = TR7_NIL;
    }
 }
@@ -7670,24 +7707,24 @@ static void save_code_next_after_args(tr7_engine_t tsc, int nargs)
    if (!TR7_IS_NIL(tsc->code)) {
       switch (nargs) {
       case 0:
-         stack_push_safe_3(tsc, OPER(XRUN), tsc->code, tsc->stof_locals);
+         stack_push_safe_3(tsc, OPER(XRUN), tsc->stof_locals, tsc->code);
          break;
       case 1:
-         stack_push_safe_3(tsc, tsc->stack.cur[0], OPER(XRUN), tsc->code);
-         tsc->stack.cur[3] = tsc->stof_locals;
+         stack_push_safe_3(tsc, tsc->stack.cur[0], OPER(XRUN), tsc->stof_locals);
+         tsc->stack.cur[3] = tsc->code;
          break;
       case 2:
          stack_push_safe_3(tsc, tsc->stack.cur[0], tsc->stack.cur[1], OPER(XRUN));
-         tsc->stack.cur[3] = tsc->code;
-         tsc->stack.cur[4] = tsc->stof_locals;
+         tsc->stack.cur[3] = tsc->stof_locals;
+         tsc->stack.cur[4] = tsc->code;
          break;
       default:
          stack_push_safe_3(tsc, tsc->stack.cur[0], tsc->stack.cur[1], tsc->stack.cur[2]);
          for (i = 3 ; i < nargs ; i++)
             tsc->stack.cur[i] = tsc->stack.cur[i + 3];
          tsc->stack.cur[nargs] = OPER(XRUN);
-         tsc->stack.cur[nargs + 1] = tsc->code;
-         tsc->stack.cur[nargs + 2] = tsc->stof_locals;
+         tsc->stack.cur[nargs + 1] = tsc->stof_locals;
+         tsc->stack.cur[nargs + 2] = tsc->code;
          break;
       }
       tsc->code = TR7_NIL;
@@ -7727,66 +7764,77 @@ static eval_status_t s_exec_2(tr7_engine_t tsc, tr7_t oper, tr7_t arg1, tr7_t ar
    stack_push_safe_5(tsc, OPER(CALL), TR7_FROM_INT(2), oper, arg1, arg2);
    return Cycle_Goto;
 }
-
-/* ========== Evaluation Cycle: handling dynamic wind ========== */
-
-enum dynawind_index {
-   DynaWind_Previous,
-   DynaWind_Depth,
-   DynaWind_Before,
-   DynaWind_After,
-   DynaWind_Locals,
-   DynaWind_Stack,
-   DynaWind_Params,
-   DynaWind_Count
-};
-
 /*
+**************************************************************************
+* SECTION DYNAMIC_WIND
+* --------------------
+* add a new dynamic-wind frame for thunks 'before' and 'after' in the environment
 */
 static int dynawind_push(tr7_engine_t tsc, tr7_t before, tr7_t after)
 {
    tr7_int_t depth = 1;
+   /* allocates the dynamic-wind vector */
    tr7_t item = alloc_vector(tsc, DynaWind_Count);
    if (TR7_IS_NIL(item))
       return -1;
-   TR7_ITEM_VECTOR(item, DynaWind_Previous) = tsc->stof_dynawinds; /* link */
+   /* compute the depth */
    if (TR7_IS_VECTOR(tsc->stof_dynawinds))
       depth += TR7_TO_INT(TR7_ITEM_VECTOR(tsc->stof_dynawinds, DynaWind_Depth));
+   /* initialize */
+   TR7_ITEM_VECTOR(item, DynaWind_Previous) = tsc->stof_dynawinds; /* link */
    TR7_ITEM_VECTOR(item, DynaWind_Depth) = TR7_FROM_INT(depth); /* depth */
    TR7_ITEM_VECTOR(item, DynaWind_Before) = before;    /* guard */
    TR7_ITEM_VECTOR(item, DynaWind_After) = after;    /* guard */
    TR7_ITEM_VECTOR(item, DynaWind_Locals) = tsc->stof_locals; /* locals */
    TR7_ITEM_VECTOR(item, DynaWind_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
    TR7_ITEM_VECTOR(item, DynaWind_Params) = tsc->stof_params; /* params */
+   /* push */
    tsc->stof_dynawinds = item;
    return 0;
 }
-
-/* pushes action to perform when changing of dynamic environment */
+/*
+* pushes action to perform when changing of dynamic environment from 'fromdw'
+* to 'todw'.
+* TODO (or not?) break recursion
+*/
 static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
 {
-   tr7_uint_t fromdepth, todepth;
+   /* check if somethign is to be done */
    if (!TR7EQ(fromdw, todw)) {
-      fromdepth = TR7_IS_NIL(fromdw) ? 0 : TR7_TO_INT(TR7_ITEM_VECTOR(fromdw, DynaWind_Depth));
-      todepth = TR7_IS_NIL(todw) ? 0 : TR7_TO_INT(TR7_ITEM_VECTOR(todw, DynaWind_Depth));
+      /* yes, then get depths */
+      tr7_uint_t fromdepth = TR7_IS_NIL(fromdw) ? 0
+                     : TR7_TO_INT(TR7_ITEM_VECTOR(fromdw, DynaWind_Depth));
+      tr7_uint_t todepth = TR7_IS_NIL(todw) ? 0
+                     : TR7_TO_INT(TR7_ITEM_VECTOR(todw, DynaWind_Depth));
+      /* deduce action from differences in depths */
       if (todepth > fromdepth) {
+         /* queue entering destination */
          stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
+         /* change from 'fromdw' to previous of 'todw' */
          dynawind_compute_actions(tsc, fromdw, TR7_ITEM_VECTOR(todw, DynaWind_Previous));
       }
       else if (todepth < fromdepth) {
+         /* change from previous of 'fromdw' to 'todw' */
          dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Previous), todw);
+         /* queue leaving current 'fromdw' */
          stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
       }
       else {
+         /* queue entering destination */
          stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
+         /* change from previous of 'fromdw' to previous of 'todw' */
          dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Previous), TR7_ITEM_VECTOR(todw, DynaWind_Previous));
+         /* queue leaving current 'fromdw' */
          stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
       }
    }
 }
-
-/* ========== Evaluation Cycle: saving parameters ========== */
-
+/*
+**************************************************************************
+* SECTION PARAMETERS
+* ------------------
+*
+*/
 static tr7_t parameter_get(tr7_engine_t tsc, tr7_t param)
 {
    tr7_pair_t latest = tr7_assq_pair(param, tsc->stof_params);
@@ -7954,7 +8002,7 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
 static eval_status_t Error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
    tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_error);
-   return do_raise(tsc, e, 0);
+   return do_raise(tsc, 0, e);
 }
 
 static eval_status_t Error_0(tr7_engine_t tsc, const char *s)
@@ -7993,30 +8041,34 @@ static eval_status_t error_division_by_zero(tr7_engine_t tsc)
 static eval_status_t read_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
    tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_read_error);
-   return do_raise(tsc, e, 0);
+   return do_raise(tsc, 0, e);
 }
 
 static eval_status_t file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
    tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_file_error);
-   return do_raise(tsc, e, 0);
+   return do_raise(tsc, 0, e);
 }
 
 /*************************************************************************
-* SECTION SCHEME_BASE
-* -------------------
+* SECTION OPERATORS
+* -----------------
+* operators act at very low level, on stack and on execution status
+*
+* implement OPERID(XRUN)
+* this operator restore from arg0
+* and then ensure the code arg1 is executed
 */
-
-/* implement OPERID(XRUN) */
 static eval_status_t _oper_xrun(tr7_engine_t tsc)
 {
-   tsc->code = tsc->stack.cur[0];
-   tsc->stof_locals = tsc->stack.cur[1];
-   POP(tsc, 2);
-   return loop_code(tsc, tsc->code);
+   tsc->stof_locals = tsc->stack.cur[0];
+   POP(tsc, 1);
+   return Cycle_Goto;
 }
-
-/* implement OPERID(IEVAL) */
+/*
+* implement OPERID(IEVAL)
+* compile arg0 and run it on success or throw the error
+*/
 static eval_status_t _oper_ieval(tr7_engine_t tsc)
 {
    int rc;
@@ -8026,16 +8078,22 @@ static eval_status_t _oper_ieval(tr7_engine_t tsc)
    rc = compile(tsc, tsc->stack.cur[0]);
 #endif
    POP(tsc, 1);
-   return rc >= 0 ? s_run(tsc, tsc->values[0]) : do_raise(tsc, tsc->values[0], 0);
+   return rc >= 0 ? s_run(tsc, tsc->values[0]) : do_raise_value(tsc, 0);
 }
-/* implement OPERID(SENV) */
+/*
+* implement OPERID(SENV)
+* set the environment from arg0
+*/
 static eval_status_t _oper_senv(tr7_engine_t tsc)
 {
    tsc->envir = tsc->stack.cur[0];
    POP(tsc, 1);
    return Cycle_Goto;
 }
-/* implement OPERID(CALL) NARGS PROC ARGS... */
+/*
+* implement OPERID(CALL) NARGS PROC ARGS...
+* calls arg1 with the arg0 count of arguments starting at arg2
+*/
 static eval_status_t _oper_call(tr7_engine_t tsc)
 {
    int nargs = (int)TR7_TO_INT(tsc->stack.cur[0]);
@@ -8044,24 +8102,31 @@ static eval_status_t _oper_call(tr7_engine_t tsc)
    tsc->code = TR7_NIL; /*!!???!!*/
    return execute_call(tsc, proc, nargs);
 }
-
-/* implement OPERID(LEAVE) */
+/*
+* implement OPERID(LEAVE)
+* leave the current REPL
+*/
 static eval_status_t _oper_leave(tr7_engine_t tsc)
 {
    return Cycle_Leave;
 }
-/* implement OPERID(CONT) */
+/*
+* implement OPERID(CONT)
+* after processing dynamic winds, activates the continuation
+* given at arg0 with arg1 count of args starting at arg2
+*/
 static eval_status_t _oper_cont(tr7_engine_t tsc)
 {
    tr7_continuation_t item = TR7_TO_CONTINUATION(tsc->stack.cur[0]);
    int nargs = (int)TR7_TO_INT(tsc->stack.cur[1]);
-   tsc->stof_dynawinds = item->dynawind;
    set_values(tsc, (unsigned)nargs, &tsc->stack.cur[2]);
    POP(tsc, 2 + nargs);
+   tsc->stof_dynawinds = item->dynawind;
    return Cycle_Return;
 }
-
-/* helper for dynamic wind */
+/*
+* helper for implementation of dynamic wind OPERID(DWBEFORE) and OPERID(DWAFTER)
+*/
 static eval_status_t _oper_dwhandler(tr7_engine_t tsc, tr7_t dw, tr7_t handler)
 {
    tsc->stof_dynawinds = TR7_ITEM_VECTOR(dw, DynaWind_Previous);
@@ -8069,31 +8134,153 @@ static eval_status_t _oper_dwhandler(tr7_engine_t tsc, tr7_t dw, tr7_t handler)
    tsc->code = TR7_NIL; /*!!!!!*/
    return execute_call(tsc, handler, 0);
 }
-/* implement OPERID(DWBEFORE) */
+/*
+* implement OPERID(DWBEFORE)
+*/
 static eval_status_t _oper_dwbefore(tr7_engine_t tsc)
 {
    tr7_t dw = tsc->stack.cur[0];
    POP(tsc, 1);
    return _oper_dwhandler(tsc, dw, TR7_ITEM_VECTOR(dw, DynaWind_Before));
 }
-/* implement OPERID(DWAFTER) */
+/*
+* implement OPERID(DWAFTER)
+*/
 static eval_status_t _oper_dwafter(tr7_engine_t tsc)
 {
    tr7_t dw = tsc->stack.cur[0];
    POP(tsc, 1);
    return _oper_dwhandler(tsc, dw, TR7_ITEM_VECTOR(dw, DynaWind_After));
 }
-/* implement OPERID(DWPOP) */
+/*
+* implement OPERID(DWPOP)
+*/
 static eval_status_t _oper_dwpop(tr7_engine_t tsc)
 {
    tsc->stof_dynawinds = TR7_ITEM_VECTOR(tsc->stof_dynawinds, DynaWind_Previous);
    return Cycle_Return;
 }
+/*
+* implement OPERID(MKPARAMCVT)
+*/
+static eval_status_t _oper_mkparamcvt(tr7_engine_t tsc)
+{
+   tr7_t par = tsc->stack.cur[0];
+   TR7_TO_PARAMETER(par)->value = tsc->values[0];
+   set_value(tsc, par);
+   POP(tsc, 1);
+   return Cycle_Return;
+}
+/*
+* implement OPERID(PARAMCVT)
+*/
+static eval_status_t _oper_paramcvt(tr7_engine_t tsc)
+{
+   tr7_t par = tsc->stack.cur[0];
+   parameter_set(tsc, par, tsc->values[0]);
+   POP(tsc, 1);
+   return Cycle_Return;
+}
+/*
+* implement OPERID(PARAMPOP1)
+*/
+static eval_status_t _oper_parampop1(tr7_engine_t tsc)
+{
+   parameter_pop(tsc, 1);
+   return Cycle_Return;
+}
+/*
+* implement OPERID(RERAISE)
+*/
+static eval_status_t _oper_reraise(tr7_engine_t tsc)
+{
+   return do_raise(tsc, 0, tsc->stack.cur[0]);
+}
 
-/* ========== Evaluation Cycle ========== */
+/*************************************************************************
+* SECTION GUARDS
+* --------------
+*
+* remove the top guard object
+*/
+static void guard_pop(tr7_engine_t tsc)
+{
+   tsc->stof_guards = TR7_ITEM_VECTOR(tsc->stof_guards, Guard_Previous);
+}
+/*
+* create a new guard objet for the 'handler' of 'type'
+* capture the current state for restoring it
+*/
+static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
+{
+   tr7_t item = alloc_vector(tsc, Guard_Count);
+   if (TR7_IS_NIL(item))
+      return -1;
+   TR7_ITEM_VECTOR(item, Guard_Previous) = tsc->stof_guards; /* link */
+   TR7_ITEM_VECTOR(item, Guard_Handler) = handler;    /* guard */
+   TR7_ITEM_VECTOR(item, Guard_Type) = TR7_FROM_INT(type);    /* type */
+   TR7_ITEM_VECTOR(item, Guard_Locals) = tsc->stof_locals; /* locals */
+   TR7_ITEM_VECTOR(item, Guard_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
+   TR7_ITEM_VECTOR(item, Guard_Params) = tsc->stof_params; /* params */
+   TR7_ITEM_VECTOR(item, Guard_DynWind) = tsc->stof_dynawinds; /* dyn-wind */
+   tsc->stof_guards = item;
+   return 0;
+}
+/*
+* raise the error 'errobj', use current guard to process it.
+*/
+static eval_status_t do_raise(tr7_engine_t tsc, int continuable, tr7_t errobj)
+{
+   tr7_t handler;
+   tr7_t guard;
+   enum guard_type type;
 
-
-/* ========== parameter ========== */
+   for(;;) {
+      /* get current guard */
+      guard = tsc->stof_guards;
+      if (TR7_IS_NIL(guard)) {
+         tsc->values[0] = errobj;
+         return Cycle_Exit;
+      }
+      /* pop curent guard and ensure it is not discarded before used */
+      push_recent_alloc(tsc, guard);
+      tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Previous);
+      /* restore the found guard environment */
+      handler = TR7_ITEM_VECTOR(guard, Guard_Handler);
+      type = TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Type));
+      tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Locals);
+      if (!continuable || type != Guard_Type_Handler) {
+         tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Stack));
+         tsc->stof_params = TR7_ITEM_VECTOR(guard, Guard_Params);
+      }
+      tsc->stof_dynawinds = TR7_ITEM_VECTOR(guard, Guard_DynWind);
+      /* inspect the found guard type */
+      switch (type) {
+      case Guard_Type_Guard:
+         set_value(tsc, errobj);
+         return s_run(tsc, handler);
+      case Guard_Type_Handler:
+         guard_push(tsc, tsc->stof_guards, Guard_Type_Repeat);
+         if (!continuable)
+            stack_push_safe_2(tsc, OPER(RERAISE), errobj);
+         return s_exec_1(tsc, handler, errobj);
+      case Guard_Type_Root:
+         stack_push_safe_2(tsc, handler, errobj);
+         return Cycle_Goto;
+      case Guard_Type_Repeat:
+         tsc->stof_guards = handler;
+         break;
+      }
+   }
+}
+static eval_status_t do_raise_value(tr7_engine_t tsc, int continuable)
+{
+   return do_raise(tsc, continuable, tsc->values[0]);
+}
+/*************************************************************************
+* SECTION SCHEME_BASE
+* -------------------
+*/
 
 /* implement 'make-parameter' */
 static eval_status_t proc_mkparam(tr7_engine_t tsc, int nargs)
@@ -8116,122 +8303,6 @@ static eval_status_t proc_mkparam(tr7_engine_t tsc, int nargs)
    return s_exec_1(tsc, cvt, ini);
 }
 
-static eval_status_t _oper_mkparamcvt(tr7_engine_t tsc)
-{
-   tr7_t par = tsc->stack.cur[0];
-   TR7_TO_PARAMETER(par)->value = tsc->values[0];
-   set_value(tsc, par);
-   POP(tsc, 1);
-   return Cycle_Return;
-}
-
-static eval_status_t _oper_paramcvt(tr7_engine_t tsc)
-{
-   tr7_t par = tsc->stack.cur[0];
-   parameter_set(tsc, par, tsc->values[0]);
-   POP(tsc, 1);
-   return Cycle_Return;
-}
-
-static eval_status_t _oper_parampop1(tr7_engine_t tsc)
-{
-   parameter_pop(tsc, 1);
-   return Cycle_Return;
-}
-
-/*************************************************************************
-* SECTION PROC_EXCEPTION
-* --------------------
-*/
-/* ========== exception ========== */
-
-enum guard_index {
-   Guard_Previous,
-   Guard_Handler,
-   Guard_Type,
-   Guard_Locals,
-   Guard_Stack,
-   Guard_Params,
-   Guard_DynWind,
-   Guard_Count
-};
-enum guard_type {
-   Guard_Type_Guard,
-   Guard_Type_Handler,
-   Guard_Type_Root,
-   Guard_Type_Repeat
-};
-
-static void guard_pop(tr7_engine_t tsc)
-{
-   tsc->stof_guards = TR7_ITEM_VECTOR(tsc->stof_guards, Guard_Previous);
-}
-
-static int guard_push(tr7_engine_t tsc, tr7_t handler, enum guard_type type)
-{
-   tr7_t item = alloc_vector(tsc, Guard_Count);
-   if (TR7_IS_NIL(item))
-      return -1;
-   TR7_ITEM_VECTOR(item, Guard_Previous) = tsc->stof_guards; /* link */
-   TR7_ITEM_VECTOR(item, Guard_Handler) = handler;    /* guard */
-   TR7_ITEM_VECTOR(item, Guard_Type) = TR7_FROM_INT(type);    /* type */
-   TR7_ITEM_VECTOR(item, Guard_Locals) = tsc->stof_locals; /* locals */
-   TR7_ITEM_VECTOR(item, Guard_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
-   TR7_ITEM_VECTOR(item, Guard_Params) = tsc->stof_params; /* params */
-   TR7_ITEM_VECTOR(item, Guard_DynWind) = tsc->stof_dynawinds; /* dyn-wind */
-   tsc->stof_guards = item;
-   return 0;
-}
-
-static int guard_push_guard(tr7_engine_t tsc, tr7_t handler)
-{
-   return guard_push(tsc, handler, Guard_Type_Guard);
-}
-
-static eval_status_t do_raise(tr7_engine_t tsc, tr7_t errobj, int continuable)
-{
-   tr7_t handler;
-   tr7_t guard;
-   enum guard_type type;
-
-   for(;;) {
-      /* get current guard */
-      guard = tsc->stof_guards;
-      if (TR7_IS_NIL(guard)) {
-         tsc->values[0] = errobj;
-         return Cycle_Exit;
-      }
-      /* ensure current guard not discarded before used */
-      push_recent_alloc(tsc, guard);
-      /* inspect the found guard */
-      tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Previous);
-      handler = TR7_ITEM_VECTOR(guard, Guard_Handler);
-      type = TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Type));
-      tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Locals);
-      if (!continuable || type != Guard_Type_Handler) {
-         tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Stack));
-         tsc->stof_params = TR7_ITEM_VECTOR(guard, Guard_Params);
-      }
-      tsc->stof_dynawinds = TR7_ITEM_VECTOR(guard, Guard_DynWind);
-      switch (type) {
-      case Guard_Type_Guard:
-         set_value(tsc, errobj);
-         return s_run(tsc, handler);
-      case Guard_Type_Handler:
-         guard_push(tsc, tsc->stof_guards, Guard_Type_Repeat);
-         if (!continuable)
-            stack_push_safe_2(tsc, OPER(RERAISE), errobj);
-         return s_exec_1(tsc, handler, errobj);
-      case Guard_Type_Root:
-         stack_push_safe_2(tsc, handler, errobj);
-         return Cycle_Goto;
-      case Guard_Type_Repeat:
-         tsc->stof_guards = handler;
-         break;
-      }
-   }
-}
-
 static eval_status_t proc_with_exception_handler(tr7_engine_t tsc, int nargs)
 {
    tsc->values[0] = tsc->stack.cur[0];
@@ -8247,7 +8318,7 @@ static eval_status_t proc_with_exception_handler(tr7_engine_t tsc, int nargs)
 /* implement 'raise' */
 static eval_status_t proc_raise(tr7_engine_t tsc, int nargs)
 {
-   return do_raise(tsc, tsc->stack.cur[0], 0);
+   return do_raise(tsc, 0, tsc->stack.cur[0]);
 }
 
 /* implement 'raise-continuable' */
@@ -8257,13 +8328,7 @@ static eval_status_t proc_raise_continuable(tr7_engine_t tsc, int nargs)
    tsc->nvalues = 1;
    POP(tsc, 1);
    save_code_next(tsc);
-   return do_raise(tsc, tsc->values[0], 1);
-}
-
-/* implement OPERID(RERAISE) */
-static eval_status_t _oper_reraise(tr7_engine_t tsc)
-{
-   return do_raise(tsc, tsc->stack.cur[0], 0);
+   return do_raise_value(tsc, 1);
 }
 
 /* implement 'error' */
@@ -8271,7 +8336,7 @@ static eval_status_t proc_error(tr7_engine_t tsc, int nargs)
 {
    tr7_t irr = tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL);
    tr7_t err = mk_error_instance(tsc, tsc->typdesc_error, tsc->stack.cur[0], irr);
-   return do_raise(tsc, err, 0);
+   return do_raise(tsc, 0, err);
 }
 
 /* implement 'error-object?' */
@@ -11044,7 +11109,7 @@ static eval_status_t proc_dynamic_wind(tr7_engine_t tsc, int nargs)
 static eval_status_t do_call_with_port(tr7_engine_t tsc, tr7_t port)
 {
    if (!TR7_IS_PORT(port))
-      return do_raise(tsc, port, 0);
+      return do_raise(tsc, 0, port);
    tr7_t proc = tsc->stack.cur[1];
    POP(tsc, 2);
    save_code_next(tsc);
@@ -11692,25 +11757,32 @@ static eval_status_t proc_features(tr7_engine_t tsc, int nargs)
 * SECTION SCHEME_EVAL
 * -------------------
 */
-
 #if USE_SCHEME_EVAL
-/* implement 'eval' */
+/*
+* implement 'eval'
+*/
 static eval_status_t proc_eval(tr7_engine_t tsc, int nargs)
 {
    save_code_next_after_args(tsc, nargs);
    if (nargs == 1)
+      /* eval argument in current environment */
+      /* stack before EXPR */
       stack_push_safe_1(tsc, OPER(IEVAL));
+      /* stack after IEVAL EXPR */
    else {
+      /* stack before EXPR ENV */
       tr7_t env = tsc->envir;
       tsc->envir = tsc->stack.cur[1];
       tsc->stack.cur[1] = env;
       stack_push_safe_2(tsc, OPER(IEVAL), tsc->stack.cur[0]);
       tsc->stack.cur[2] = OPER(SENV);
+      /* stack after IEVAL EXPR SENV env */
    }
    return Cycle_Goto;
 }
-
-/* implement 'environment' */
+/*
+* implement 'environment'
+*/
 static eval_status_t proc_environment(tr7_engine_t tsc, int nargs)
 {
    return Error_not_yet_implemented(tsc);
@@ -12484,7 +12556,7 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
       break;
    }
    tsc->values[0] = mk_error_1(tsc, msg, tr7_list_n(tsc, nargs, tsc->stack.cur), tsc->typdesc_error);
-   return do_raise(tsc, tsc->values[0], 0);
+   return do_raise_value(tsc, 0);
 }
 static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr)
 {
@@ -13074,7 +13146,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(GUARD))
 
-         guard_push_guard(tsc, TR7_CAR(code));
+         guard_push(tsc, TR7_CAR(code), Guard_Type_Guard);
          code = TR7_CDR(code);
 
       CASE(item, INSTR(UNGUARD))
@@ -13208,18 +13280,22 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
       if (tsc->tracing) {
          log_str(tsc, "\n---loop exec -> ");
          switch(es) {
-         case Cycle_Goto:   log_str(tsc, "GOTO"); break;
-         case Cycle_Return: log_str(tsc, "RETURN"); break;
-         case Cycle_Exit:   log_str(tsc, "EXIT"); break;
-         case Cycle_OOM:    log_str(tsc, "OOM"); break;
-         case Cycle_Leave:  log_str(tsc, "LEAVE"); break;
-         default:           log_str(tsc, "?"); break;
+         case Cycle_Goto:    log_str(tsc, "GOTO"); break;
+         case Cycle_Return:  log_str(tsc, "RETURN"); break;
+         case Cycle_Raise:   log_str(tsc, "RAISE"); break;
+         case Cycle_Raise_Cont: log_str(tsc, "RAISECONT"); break;
+         case Cycle_Exit:    log_str(tsc, "EXIT"); break;
+         case Cycle_OOM:     log_str(tsc, "OOM"); break;
+         case Cycle_Leave:   log_str(tsc, "LEAVE"); break;
+         default:            log_str(tsc, "?"); break;
          }
          log_str(tsc, "\n");
          stack_dump(tsc, 7);
       }
 #endif
       ok_to_freely_gc(tsc);
+      while(es == Cycle_Raise || es == Cycle_Raise_Cont)
+         es = do_raise_value(tsc, es == Cycle_Raise_Cont);
       switch(es) {
       case Cycle_Return:
          if (TR7_IS_VECTOR(tsc->stof_locals))
@@ -16261,6 +16337,32 @@ static int cpl_importset(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, void *
    return rc;
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
 * compile import: does not produce code but add symbols to current global environment
 */
@@ -16960,7 +17062,7 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
    int rc = compile(tsc, expr);
 #endif
    if (rc < 0)
-      return do_raise(tsc, tsc->values[0], 0);
+      return do_raise_value(tsc, 0);
    return Cycle_Return;
 }
 
