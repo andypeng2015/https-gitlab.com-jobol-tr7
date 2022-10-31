@@ -365,6 +365,13 @@
 #else
 #  include <unistd.h>
 #endif
+#if USE_DL
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+#endif
 /*
 * get tr7.h
 */
@@ -1029,6 +1036,25 @@ static const libdef_t builtin_libs[] = {
 #include __FILE__
 #undef _LIBCNT_END_
 };
+/*
+* constants for loadable libraries
+*/
+#if USE_DL
+/*
+* suffixes to try to add
+*/
+static const char *extensions_suffixes[] = {
+#ifdef _WIN32
+   ".dll"
+#else
+   ".so"
+#endif
+};
+/*
+* name of the symbol to search
+*/
+static const char extensions_functions[] = "_tr7_C_functions_";
+#endif
 /*
 **************************************************************************
 * SECTION MEMORY
@@ -3252,106 +3278,69 @@ static int search_access_file(
 
 /*
 **************************************************************************
-*
+* SECTION DYNAMIC_LIBRARIES
+* -------------------------
 * Handle shared library for load-extension
 */
 #if USE_DL
 
 #ifdef _WIN32
 
-#include <windows.h>
-
-#define EXTSTDEXT ".dll"
-
-static void display_w32_error_msg(const char *additional_message)
+static const void *extension_get(const char *extension, const char *entry)
 {
-   LPVOID msg_buf;
-
-   FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER, NULL, GetLastError(), 0, (LPTSTR) & msg_buf, 0, NULL);
-   fprintf(stderr, "scheme load-extension: %s: %s", additional_message, msg_buf);
-   LocalFree(msg_buf);
-}
-
-static HMODULE dl_attach(const char *module)
-{
-   HMODULE dll = LoadLibrary(module);
-   if (!dll)
-      display_w32_error_msg(module);
-   return dll;
-}
-
-static FARPROC dl_proc(HMODULE mo, const char *proc)
-{
-   FARPROC procedure = GetProcAddress(mo, proc);
-   if (!procedure)
-      display_w32_error_msg(proc);
-   return procedure;
-}
-
-static void dl_detach(HMODULE mo)
-{
-   (void) FreeLibrary(mo);
+   const void *result = NULL;
+   HMODULE handle = LoadLibrary(module);
+   if (handle != NULL)
+      result = (const void*)GetProcAddress(handle, entry);
+   if (result == NULL) {
+      LPVOID msg_buf;
+      FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER,
+                     NULL, GetLastError(), 0, (LPTSTR) & msg_buf, 0, NULL);
+      fprintf(stderr, "Error loading extension \"%s\": %s\n", extension, msg_buf);
+      LocalFree(msg_buf);
+      if (handle != NULL)
+         FreeLibrary(handle);
+   }
+   return result;
 }
 
 #else
 
-#include <dlfcn.h>
-
-#define EXTSTDEXT ".so"
-
-typedef void *HMODULE;
-typedef void (*FARPROC)();
-
-static HMODULE dl_attach(const char *module)
+static const void *extension_get(const char *extension, const char *entry)
 {
-   HMODULE so = dlopen(module, RTLD_LAZY);
-   if (!so) {
-      fprintf(stderr, "Error loading scheme extension \"%s\": %s\n", module, dlerror());
+   const void *result = NULL;
+   void *handle = dlopen(extension, RTLD_LAZY);
+   if (handle != NULL)
+      result = dlsym(handle, entry);
+   if (result == NULL) {
+      fprintf(stderr, "Error loading extension \"%s\": %s\n", extension, dlerror());
+      if (handle != NULL)
+         dlclose(handle);
    }
-   return so;
+   return result;
 }
 
-static FARPROC dl_proc(HMODULE mo, const char *proc)
-{
-   const char *errmsg;
-   FARPROC fp = (FARPROC) dlsym(mo, proc);
-   if ((errmsg = dlerror()) == NULL) {
-      return fp;
-   }
-   fprintf(stderr, "Error initializing scheme module \"%s\": %s\n", proc, errmsg);
-   return NULL;
-}
-
-static void dl_detach(HMODULE mo)
-{
-   (void) dlclose(mo);
-}
 #endif
-
-static const char *suffixes_extension[] = { EXTSTDEXT };
-
-static const char dl_init_function_name[] = "init_tr7";
 
 static int dl_load_ext(tr7_engine_t tsc, const char *name)
 {
    char filename[PATH_MAX + 1];
-   HMODULE handle;
-   void (*module_init)(tr7_engine_t tsc);
+   const tr7_C_func_list_t *funlist;
+   unsigned funcount;
    int found;
 
    found = search_access_file(tsc, name, strlen(name), filename, sizeof filename,
-               suffixes_extension, (int)(sizeof suffixes_extension / sizeof *suffixes_extension),
+               extensions_suffixes,
+                  (int)(sizeof extensions_suffixes / sizeof *extensions_suffixes),
                tsc->strings[Tr7_StrID_Extension_Path]);
-   if (found) {
-      handle = dl_attach(filename);
-      if (handle != NULL) {
-         module_init = (void (*)(tr7_engine_t )) dl_proc(handle, dl_init_function_name);
-         if (module_init == NULL)
-            dl_detach(handle);
-         else {
-            (*module_init) (tsc);
-            return 1;
-         }
+   if (!found)
+      fprintf(stderr, "Error location extension \"%s\"\n", name);
+   else {
+      funlist = (const tr7_C_func_list_t*)extension_get(filename, extensions_functions);
+      if (funlist != NULL) {
+         for (funcount = 0 ; funlist[funcount].name != NULL ; funcount++);
+         tr7_register_C_func_list(tsc, funlist, funcount);
+         return 1;
       }
    }
    return 0;
