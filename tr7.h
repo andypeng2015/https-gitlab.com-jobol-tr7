@@ -1415,6 +1415,12 @@ TR7_EXPORT void tr7_display(tr7_engine_t tsc, tr7_t item);
 TR7_EXPORT int tr7_display_string(tr7_engine_t tsc, const char *s);
 TR7_EXPORT void tr7_flush(tr7_engine_t tsc);
 
+TR7_EXPORT int tr7_is_error(tr7_engine_t tsc, tr7_t item);
+TR7_EXPORT int tr7_is_read_error(tr7_engine_t tsc, tr7_t item);
+TR7_EXPORT int tr7_is_file_error(tr7_engine_t tsc, tr7_t item);
+TR7_EXPORT tr7_t tr7_error_message(tr7_engine_t tsc, tr7_t errobj);
+TR7_EXPORT tr7_t tr7_error_irritants(tr7_engine_t tsc, tr7_t errobj);
+TR7_EXPORT tr7_t tr7_error_stack(tr7_engine_t tsc, tr7_t errobj);
 /*
 **************************************************************************
 *

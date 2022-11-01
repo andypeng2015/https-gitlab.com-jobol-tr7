@@ -8022,7 +8022,7 @@ int tr7_is_file_error(tr7_engine_t tsc, tr7_t item)
 static tr7_t error_item(tr7_engine_t tsc, tr7_t errobj, int index)
 {
    tr7_record_t rec = tr7_as_record_cond(errobj, tsc->typdesc_error);
-   return rec == NULL ? TR7_NIL : rec->items[index];
+   return rec == NULL ? TR7_VOID : rec->items[index];
 }
 /*
 * access error message
@@ -8037,6 +8037,17 @@ tr7_t tr7_error_message(tr7_engine_t tsc, tr7_t errobj)
 tr7_t tr7_error_irritants(tr7_engine_t tsc, tr7_t errobj)
 {
    return error_item(tsc, errobj, Error_Idx_Irritants);
+}
+/*
+* access error call stack
+*/
+tr7_t tr7_error_stack(tr7_engine_t tsc, tr7_t errobj)
+{
+#if WITH_DEBUG
+   return error_item(tsc, errobj, Error_Idx_Stack);
+#else
+   return TR7_VOID;
+#endif
 }
 /*
 * create an instance of error
