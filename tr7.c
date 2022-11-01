@@ -210,7 +210,7 @@
 *  STACK_INITIAL_SIZE         :  1000 : Initial stack size
 *  STACK_GROW_MUL             :     3 : Stack grow multiplier
 *  STACK_GROW_DIV             :     3 : Stack grow divisor
-*  STACK_GROW_INC             :     3 : Stack grow incrment
+*  STACK_GROW_INC             :     3 : Stack grow increment
 */
 #ifndef ITEM_NSEGMENT
 //#define ITEM_NSEGMENT   10
@@ -278,7 +278,7 @@
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
-*  STACKED_GC                 : 1 : GC use the program stack to mark recursively
+*  STACKED_GC                 : 0 : GC use the program stack to mark recursively
 *  INSTR_FOR_PROC             : 0 : Use instruction for procedures
 *  INSTR_SWITCH_CASE          : 0 : Use switch case for decoding instructions
 *  GLOBAL_STACK_SAFETY        : 0 : Ensure stack safety globally
@@ -292,9 +292,12 @@
 # define STRESS_GC_RESILIENCE 0
 #endif
 /*
+* Stacked GC (STACKED_GC!=0) uses C stack when it explores
+* live objects. Otherwise, the GC mostly uses objects it explore
+* to keep track of its exploration.
 */
 #ifndef STACKED_GC
-# define STACKED_GC 1
+# define STACKED_GC 0
 #endif
 /*
 * Creates and use instructions for procedures
@@ -327,10 +330,6 @@
 * SECTION INCLUDING
 * -----------------
 *
-* Set the standard, in old one works.
-*/
-#define _XOPEN_SOURCE 500
-/*
 * Get the standards headers
 */
 #include <string.h>
@@ -545,28 +544,32 @@
 * This macro is a helper for allocating cells for a typed pointer ptr
 */
 #define GET_CELLS(tsc,ptr,final) get_cells(tsc,NCELL_OF_PTR(ptr),final)
-
+/*
+* Push the item on the stack without checking if push is possible
+*/
 #define PUSH_UNSAFE(tsc,item) \
             *(--((tsc)->stack.cur)) = (item);
-
+/*
+* Push the item on the stack, take care to resize the stack if needed
+*/
 #define PUSH_SAFE(tsc,item) \
             if (tsc->stack.head == tsc->stack.cur) \
                stack_push_rescue((tsc), (item)); \
             else \
                PUSH_UNSAFE((tsc),(item))
-
+/*
+* Push item on the stack, using the default strategy
+*/
 #if GLOBAL_STACK_SAFETY
 # define PUSH(tsc,item) PUSH_UNSAFE(tsc,item)
 #else
 # define PUSH(tsc,item) PUSH_SAFE(tsc,item)
 #endif
-
+/*
+* Pop 'n' items from the stack without checking if it is possible
+*/
 #define POP(tsc,n) \
             ((tsc)->stack.cur += (n))
-/*
-* Compute size of the vector for a frame of 'nlocals'
-*/
-#define FRAME_VECSIZE(nlocals)   (Frame_Idx_Arg0 + (nlocals))
 /*
 **************************************************************************
 * SECTION TYPING
