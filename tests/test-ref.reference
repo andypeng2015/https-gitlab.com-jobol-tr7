@@ -1295,7 +1295,6 @@ tr7> (file-exists? "invalidfile")
 tr7> (with-input-from-file "invalidfile" cat)
 "hello world"
 tr7> (delete-file "invalidfile")
-#t
 tr7> (file-exists? "invalidfile")
 #f
 tr7> (define-record-type <root> root root? (value root-get root-set!))
@@ -1405,5 +1404,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 56307 items were recovered (450456), 149987517 free now (1199900136/1200000000).
+gc...done: 56371 items were recovered (450968), 149987513 free now (1199900104/1200000000).
 tr7> 

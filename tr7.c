@@ -2471,10 +2471,12 @@ static int char_cmp(tr7_char_t a, tr7_char_t b)
 /*
 * compare characters, ignoring case
 */
+#if USE_SCHEME_CHAR
 static int char_cmp_ci(tr7_char_t a, tr7_char_t b)
 {
    return char_cmp(towupper(a), towupper(b));
 }
+#endif
 /*
 * handle utf8 internal encoding
 * even if not optimal in most cases, internal utf8 encoding was
@@ -4630,6 +4632,7 @@ static tr7_t mk_continuation(tr7_engine_t tsc)
 * ---------------
 *
 */
+#if USE_SCHEME_LAZY
 static int promise_was_forced(tr7_t p)
 {
    return TR7_TO_PROMISE(p)->head & TR7_PROMISE_FLAG_FORCED;
@@ -4662,7 +4665,7 @@ static tr7_t mk_promise(tr7_engine_t tsc, int flags, tr7_t expr, tr7_t stlocs)
    x->stlocs = stlocs;
    return push_recent_cell(tsc, x);
 }
-
+#endif
 /*
 **************************************************************************
 * SECTION RECORD
@@ -5115,10 +5118,12 @@ static port_t *port_rep_from_file(tr7_engine_t tsc, FILE * f, int prop)
    return port_rep_for_file(tsc, f, prop, NULL);
 }
 
+#if USE_SCHEME_FILE
 static port_t *port_rep_from_filename(tr7_engine_t tsc, const char *fn, int prop)
 {
    return port_rep_for_file(tsc, NULL, prop, fn);
 }
+#endif
 
 static void port_rep_init(port_t *pt, tr7_t item, uint8_t *start, uint8_t *end, int flags)
 {
@@ -5272,10 +5277,12 @@ static tr7_t mk_port_cond(tr7_engine_t tsc, port_t * pt)
    return pt ? mk_port(tsc, pt) : TR7_FALSE;
 }
 
+#if USE_SCHEME_FILE
 static tr7_t port_from_filename(tr7_engine_t tsc, const char *fn, int prop)
 {
    return mk_port_cond(tsc, port_rep_from_filename(tsc, fn, prop));
 }
+#endif
 
 static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, int prop)
 {
@@ -7707,11 +7714,6 @@ static eval_status_t do_pop_continue_false(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, nargs, TR7_FALSE);
 }
 
-static eval_status_t do_pop_continue_true(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_continue_single(tsc, nargs, TR7_TRUE);
-}
-
 static eval_status_t do_pop_continue_EOF(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_single(tsc, nargs, TR7_EOF);
@@ -7923,11 +7925,13 @@ static void set_stdport(tr7_engine_t tsc, tr7_t value, int num)
    parameter_set(tsc, tsc->stdports[num], value);
 }
 
+#if USE_SCHEME_FILE
 static void push_stdport(tr7_engine_t tsc, tr7_t value, int num)
 {
    parameter_push(tsc, tsc->stdports[num], value);
    stack_push_safe_1(tsc, OPER(PARAMPOP1));
 }
+#endif
 
 static void make_stdport(tr7_engine_t tsc, tr7_t symbol, int idx)
 {
@@ -11190,35 +11194,6 @@ static eval_status_t do_call_with_port(tr7_engine_t tsc, tr7_t port)
    return Cycle_Goto;
 }
 
-static eval_status_t do_call_with_file(tr7_engine_t tsc, int prop)
-{
-   tr7_t file = tsc->stack.cur[0];
-   tr7_t proc = tsc->stack.cur[1];
-   tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(file), prop);
-   if (!TR7_IS_PORT(port))
-      return file_error_1(tsc, "can't open", file);
-   POP(tsc, 2);/* TODO GC */
-   save_code_next(tsc);
-   stack_push_safe_2(tsc, OPER(CLOPORT), port);
-   stack_push_safe_4(tsc, OPER(CALL), TR7_FROM_INT(1), proc, port);
-   return Cycle_Goto;
-}
-
-/* helper for calling with a port */
-static eval_status_t do_with_file(tr7_engine_t tsc, int prop, int idx)
-{
-   tr7_t file = tsc->stack.cur[0];
-   tr7_t thunk = tsc->stack.cur[1];
-   tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(file), prop);
-   if (!TR7_IS_PORT(port))
-      return file_error_1(tsc, "can't open", file);
-   POP(tsc, 2);/* TODO GC */
-   save_code_next(tsc);
-   push_stdport(tsc, port, idx);
-   s_exec_1(tsc, PROC(CLOSE_PORT), port);
-   return s_exec_0(tsc, thunk);
-}
-
 /* implementation of 'call-with-port' */
 static eval_status_t proc_call_with_port(tr7_engine_t tsc, int nargs)
 {
@@ -11322,15 +11297,6 @@ static eval_status_t proc_open_output_bytevector(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_get_output_bytevector(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_single(tsc, 1, port_get_bytevector(tsc, tsc->stack.cur[0]));
-}
-
-/* helper for opening file */
-static eval_status_t do_open_file(tr7_engine_t tsc, int prop)
-{
-   tr7_t p = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), prop);
-   if (TR7_IS_FALSE(p))
-      return file_error_1(tsc, "can't open", tsc->stack.cur[0]);
-   return do_pop_continue_single(tsc, 1, p);
 }
 
 static port_t *get_optional_port(tr7_engine_t tsc, int nargs, int iarg, int stdidx)
@@ -11752,6 +11718,44 @@ static eval_status_t proc_load(tr7_engine_t tsc, int nargs)
 * -------------------
 */
 #if USE_SCHEME_FILE
+static eval_status_t do_call_with_file(tr7_engine_t tsc, int prop)
+{
+   tr7_t file = tsc->stack.cur[0];
+   tr7_t proc = tsc->stack.cur[1];
+   tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(file), prop);
+   if (!TR7_IS_PORT(port))
+      return file_error_1(tsc, "can't open", file);
+   POP(tsc, 2);/* TODO GC */
+   save_code_next(tsc);
+   stack_push_safe_2(tsc, OPER(CLOPORT), port);
+   stack_push_safe_4(tsc, OPER(CALL), TR7_FROM_INT(1), proc, port);
+   return Cycle_Goto;
+}
+
+/* helper for calling with a port */
+static eval_status_t do_with_file(tr7_engine_t tsc, int prop, int idx)
+{
+   tr7_t file = tsc->stack.cur[0];
+   tr7_t thunk = tsc->stack.cur[1];
+   tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(file), prop);
+   if (!TR7_IS_PORT(port))
+      return file_error_1(tsc, "can't open", file);
+   POP(tsc, 2);/* TODO GC */
+   save_code_next(tsc);
+   push_stdport(tsc, port, idx);
+   s_exec_1(tsc, PROC(CLOSE_PORT), port);
+   return s_exec_0(tsc, thunk);
+}
+
+/* helper for opening file */
+static eval_status_t do_open_file(tr7_engine_t tsc, int prop)
+{
+   tr7_t p = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), prop);
+   if (TR7_IS_FALSE(p))
+      return file_error_1(tsc, "can't open", tsc->stack.cur[0]);
+   return do_pop_continue_single(tsc, 1, p);
+}
+
 /* implement 'file-exists?' */
 static eval_status_t proc_file_exists(tr7_engine_t tsc, int nargs)
 {
@@ -11765,7 +11769,7 @@ static eval_status_t proc_delete_file(tr7_engine_t tsc, int nargs)
    const char *filename = (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]);
    if (unlink(filename) < 0) /* TODO: file-error */
       return Error_1(tsc, "can't delete", tsc->stack.cur[0]);
-   return do_pop_continue_true(tsc, 1);
+   return do_pop_continue_void(tsc, 1);
 }
 
 /* implementation of 'open-input-file' */
@@ -13158,31 +13162,11 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
          code = exec_multistore_values(tsc, code, &tsc->stack.cur[0], (unsigned)nargs);
          POP(tsc, nargs);
 
-#if USE_SCHEME_CASE_LAMBDA
-      CASE(item, INSTR(CASE_LAMBDA))
-
-         tsc->nvalues = 1;
-         tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, TR7_HEAD_KIND_CASE_LAMBDA);
-         code = TR7_CDR(code);
-#endif
-
       CASE(item, INSTR(MVAL))
 
          code = exec_multistore_values(tsc, code, tsc->values, tsc->nvalues);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
-
-      CASE(item, INSTR(DELAY))
-
-         tsc->nvalues = 1;
-         tsc->values[0] = mk_promise(tsc, 0, TR7_CAR(code), tsc->stof_locals);
-         code = TR7_CDR(code);
-
-      CASE(item, INSTR(DELAYFORCE))
-
-         tsc->nvalues = 1;
-         tsc->values[0] = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, TR7_CAR(code), tsc->stof_locals);
-         code = TR7_CDR(code);
 
       CASE(item, INSTR(GUARD))
 
@@ -13261,6 +13245,28 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
          tsc->values[0] = var2;
          tsc->nvalues = 1;
          return Cycle_Return;
+
+#if USE_SCHEME_CASE_LAMBDA
+      CASE(item, INSTR(CASE_LAMBDA))
+
+         tsc->nvalues = 1;
+         tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, TR7_HEAD_KIND_CASE_LAMBDA);
+         code = TR7_CDR(code);
+#endif
+
+#if USE_SCHEME_LAZY
+      CASE(item, INSTR(DELAY))
+
+         tsc->nvalues = 1;
+         tsc->values[0] = mk_promise(tsc, 0, TR7_CAR(code), tsc->stof_locals);
+         code = TR7_CDR(code);
+
+      CASE(item, INSTR(DELAYFORCE))
+
+         tsc->nvalues = 1;
+         tsc->values[0] = mk_promise(tsc, TR7_PROMISE_FLAG_DELAY_FORCE, TR7_CAR(code), tsc->stof_locals);
+         code = TR7_CDR(code);
+#endif
 
 #if INSTR_FOR_PROC
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  \
@@ -15038,6 +15044,7 @@ static int syn_guard(cpl_t upper, tr7_t args)
    /* enter the guard */
    return cpl_emit2(upper, INSTR(GUARD), guard);
 }
+#if USE_SCHEME_LAZY
 /*
 * common compilation of 'delay' and 'delay-force'
 */
@@ -15066,6 +15073,7 @@ static int syn_delay_force(cpl_t cpl, tr7_t args)
 {
    return compile_delay(cpl, args, INSTR(DELAYFORCE));
 }
+#endif
 
 static int declare_define_record_type(cpl_t cpl, tr7_t args)
 {
@@ -17548,12 +17556,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _INSTR__(QUOTA)         /* (QUOTA X ...)      push X              */
    _INSTR__(MVAL)          /* (MVAL S... ...)    multi set VALUES    */
    _INSTR__(MSET)          /* (MSET CNT S... ...) multi set CNT S from ARGS */
-   _INSTR__(DELAY)         /* (DELAY EXPR ...)   set VAL with delay(expr) */
-   _INSTR__(DELAYFORCE)    /* (DELAYFORCE EXPR ...)   set VAL with delayforce(expr) */
    _INSTR__(LAMBDA)        /* (LAMBDA FUN ...)  set VAL with lambda(FUN) */
-#if USE_SCHEME_CASE_LAMBDA
-   _INSTR__(CASE_LAMBDA)   /* (CASE_LAMBDA FUNS ...)  set VAL with lambdas(FUNS) */
-#endif
    _INSTR__(CASE)          /* (CASE (V...) IFIN . ELSE...) if VAL in V... IFIN ELSE */
    _INSTR__(GUARD)         /* (GUARD CLAUSE ...)  push guard CLAUSE */
    _INSTR__(UNGUARD)       /* (UNGAURD ...)       pop last guard */
@@ -17564,6 +17567,13 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    _INSTR__(TSTRECORD)     /* (TSTRECORD RECDSC) test if first arg is of type RECDSC */
    _INSTR__(GETRECORD)     /* (GETRECORD RECDSC IDX) set VAL with field IDX of first arg */
    _INSTR__(SETRECORD)     /* (SETRECORD RECDSC IDX) set field IDX of first arg with value of second arg */
+#if USE_SCHEME_CASE_LAMBDA
+   _INSTR__(CASE_LAMBDA)   /* (CASE_LAMBDA FUNS ...)  set VAL with lambdas(FUNS) */
+#endif
+#if USE_SCHEME_LAZY
+   _INSTR__(DELAY)         /* (DELAY EXPR ...)   set VAL with delay(expr) */
+   _INSTR__(DELAYFORCE)    /* (DELAYFORCE EXPR ...)   set VAL with delayforce(expr) */
+#endif
 /*
 **************************************************************************
 * SECTION OPERATIONS
