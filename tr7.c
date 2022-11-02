@@ -770,7 +770,7 @@ typedef enum {
 * -------------------------
 * TODO: comment
 */
-typedef enum eval_status {
+typedef enum {
    Cycle_Continue,
    Cycle_Goto,
    Cycle_Return,
@@ -800,7 +800,7 @@ typedef enum {
 /*
 * structure for reporting compiling errors
 */
-typedef struct cpl_error_s {
+typedef struct {
    const char *text;   /* text explaining the error */
    tr7_t       args;   /* arguments of the error */
    tr7_t       expr;   /* compiled expression */
@@ -839,7 +839,7 @@ typedef struct cpl_s {
 /*
 * structure used for saving context of variables
 */
-typedef struct cpl_vars_s {
+typedef struct {
    tr7_t  vars;      /* saved vars */
    tr7_t  vsyn;      /* list of pairs (syntax . vars) */
    int    inlet;     /* saved inlet */
@@ -887,22 +887,20 @@ struct _port_ {
 * A memory segment holds a fixed count of cells, the list of free
 * cells it has and 2 binary flags per cell.
 */
-typedef struct memseg memseg_t;
-struct memseg {
+typedef struct {
    unsigned       count;      /* count of cells in the segment */
    uint32_t      *flags;      /* bit array for flags (mark & final) */
    union tr7_cell cells[];    /* cells of the memory segment
                                * on 32 bits, alignment to 8 bytes boundaries
                                * is ensured if memseg is on 8 bytes itself */
-};
+} memseg_t;
 /*
 * The list of successives free cells.
 */
-typedef struct freecells freecells_t;
-struct freecells {
-   tr7_uint_t     count;      /* count of successive free cells */
-   freecells_t   *next;       /* link to next item of the list */
-};
+typedef struct freecell {
+   tr7_uint_t      count;     /* count of successive free cells */
+   struct freecell *next;     /* link to next item of the list */
+} freecells_t;
 /*
 * Definition of tr7_engine_t
 * --------------------------
@@ -990,11 +988,11 @@ typedef eval_status_t (*tr7_proc_t)(tr7_engine_t,int);
 * definition of operation description
 */
 typedef struct {
-   int8_t min_arity;
-   int8_t max_arity;
-   uint16_t symbolid;
-   const char *argtypes;
-   tr7_proc_t proc;
+   int8_t min_arity;     /* minimum count of arguments */
+   int8_t max_arity;     /* maximum count of arguments */
+   uint16_t symbolid;    /* id of the symbol of the procedure */
+   const char *argtypes; /* description of arguments' types */
+   tr7_proc_t proc;      /* callback implementation function */
 } proc_desc_t;
 /*
 * definition a predefined libraries
@@ -1009,6 +1007,7 @@ typedef struct {
 * SECTION DECLARATION
 * -------------------
 *
+* forward declarations of some functions
 */
 static int compile_expression_arg(cpl_t cpl, tr7_t args);
 static int compile_expression(cpl_t cpl, tr7_t args);
@@ -8124,7 +8123,6 @@ static eval_status_t error_division_by_zero(tr7_engine_t tsc)
    return Error_0(tsc, "division by zero");
 }
 
-#define Error_unavailable_feature(tsc, feat) Error_0(tsc, "unavailable feature (" feat "=0)")
 #define Error_not_yet_implemented(tsc) Error_0(tsc, "not yet implemented")
 
 static eval_status_t read_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
@@ -17075,7 +17073,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
 {
    int rc;
    struct cpl_s cpl;
-   struct cpl_error_s error;
+   cpl_error_t error;
 
    push_recent_alloc(tsc, expr); /*TODO remove that line when possible */
 
