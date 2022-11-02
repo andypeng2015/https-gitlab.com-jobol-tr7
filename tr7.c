@@ -2201,6 +2201,9 @@ tr7_t tr7_reverse_in_place(tr7_t head, tr7_t tail)
    return TR7_IS_NIL(head) ? tail : TR7_VOID;   /* signal an error if improper  list */
 }
 /*
+* returns the list containing items of all given list in the order
+* the last list is not copied but is referenced as the tail of the
+* returned list.
 */
 tr7_t tr7_append(tr7_engine_t tsc, int nitems, tr7_t items[])
 {
@@ -2221,13 +2224,6 @@ tr7_t tr7_append(tr7_engine_t tsc, int nitems, tr7_t items[])
    }
    *tail = x;
    return head;
-}
-/*
-*/
-tr7_t tr7_append2(tr7_engine_t tsc, tr7_t first, tr7_t second)
-{
-   tr7_t items[2] = { first, second };
-   return tr7_append(tsc, 2, items);
 }
 /*
 * Get, at max, 'count' pairs of the 'list' in 'pairs' and return the found count

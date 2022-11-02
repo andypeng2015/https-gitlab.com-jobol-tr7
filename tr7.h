@@ -1188,7 +1188,6 @@ TR7_EXPORT int        tr7_list_length(tr7_t a);
 TR7_EXPORT tr7_t      tr7_reverse(tr7_engine_t tsc, tr7_t head, tr7_t tail);
 TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
 TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
-TR7_EXPORT tr7_t      tr7_append2(tr7_engine_t tsc, tr7_t first, tr7_t second);
 TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
 TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
 
