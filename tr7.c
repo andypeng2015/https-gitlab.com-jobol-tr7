@@ -1005,6 +1005,10 @@ typedef struct {
    unsigned syn_last;   /* indice of the syntax just after the last of the library */
 } libdef_t;
 /*
+* callback for enumerating items of environments: the couples 'symbol', 'value'
+*/
+typedef int (*env_enum_cb_t)(tr7_engine_t tsc, tr7_t symbol, tr7_t value, void *closure);
+/*
 **************************************************************************
 * SECTION DECLARATION
 * -------------------
@@ -4364,7 +4368,7 @@ static void new_slot_in_env(tr7_engine_t tsc, tr7_t variable, tr7_t value)
 * and call the function 'fun' with closure, name and value
 * until it returns a non zero value.
 */
-static int environment_enumerate_depth(tr7_t env, int fun(void*, tr7_t, tr7_t), void *closure, int depth)
+static int environment_enumerate_depth(tr7_engine_t tsc, tr7_t env, env_enum_cb_t fun, void *closure, int depth)
 {
    tr7_t y, x;
    int count, idx, sts;
@@ -4377,7 +4381,7 @@ static int environment_enumerate_depth(tr7_t env, int fun(void*, tr7_t, tr7_t), 
          y = e->items[idx];
          while (sts == 0 && !TR7_IS_NIL(y)) {
             x = TR7_CAR(y);
-            sts = fun(closure, TR7_CAR(x), TR7_CDR(x));
+            sts = fun(tsc, TR7_CAR(x), TR7_CDR(x), closure);
             y = TR7_CDR(y);
          }
       }
@@ -4389,9 +4393,9 @@ static int environment_enumerate_depth(tr7_t env, int fun(void*, tr7_t, tr7_t), 
 * and call the function 'fun' with closure, name and value
 * until it returns a non zero value.
 */
-static int environment_enumerate(tr7_t env, int fun(void*, tr7_t, tr7_t), void *closure)
+static int environment_enumerate(tr7_engine_t tsc, tr7_t env, int fun(tr7_engine_t, tr7_t, tr7_t, void*), void *closure)
 {
-   return environment_enumerate_depth(env, fun, closure, INT_MAX);
+   return environment_enumerate_depth(tsc, env, fun, closure, INT_MAX);
 }
 /*
 **************************************************************************
@@ -12494,24 +12498,18 @@ static eval_status_t proc_new_segment(tr7_engine_t tsc, int nargs)
 
 
 /* apply tr7-environment->list */
-struct env2list_s {
-   tr7_engine_t tsc;
-   tr7_t list;
-};
-static int env2list_cb(void *closure, tr7_t sym, tr7_t val)
+static int env2list_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
 {
-   struct env2list_s *s = (struct env2list_s*)closure;
-   s->list = tr7_cons(s->tsc, sym, s->list);
+   tr7_t *pl = (tr7_t*)closure;
+   *pl = tr7_cons(tsc, sym, *pl);
    return 0;
 }
 static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
 {
-   struct env2list_s s;
    tr7_t env = nargs > 0 ? tsc->stack.cur[0] : tsc->envir;
-   s.tsc = tsc;
-   s.list = TR7_NIL;
-   environment_enumerate(env, env2list_cb, &s);
-   return do_pop_continue_single(tsc, nargs, s.list);
+   tr7_t list = TR7_NIL;
+   environment_enumerate(tsc, env, env2list_cb, &list);
+   return do_pop_continue_single(tsc, nargs, list);
 }
 
 #if WITH_DEBUG
@@ -16368,7 +16366,7 @@ static int cpl_import_prefix(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, vo
 /*
 * adapt env-enum callback to import callback
 */
-static int cpl_importset_cb(void *closure, tr7_t sym, tr7_t val)
+static int cpl_importset_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
 {
    struct cpl_importset_s *s = (struct cpl_importset_s *)closure;
    return s->callback(s->cpl, sym, val, s->closure);
@@ -16403,7 +16401,7 @@ static int cpl_importset(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, void *
       s.callback = importer;
       s.closure = closure;
       s.cpl = cpl;
-      rc = environment_enumerate(env, cpl_importset_cb, &s);
+      rc = environment_enumerate(cpl->tsc, env, cpl_importset_cb, &s);
    }
    return rc;
 }
