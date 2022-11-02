@@ -732,7 +732,8 @@ typedef enum {
    Cpl_No_Error,       /* no error */
    Cpl_Error_Syntax,   /* syntax error */
    Cpl_Error_Validity, /* validity error */
-   Cpl_Error_Internal  /* internal error */
+   Cpl_Error_Internal, /* internal error */
+   Cpl_Error_Eval      /* error reported during evaluation */
 } cpl_error_kind_t;
 /*
 * Constants for frames: frames are
@@ -801,13 +802,14 @@ typedef enum {
 * structure for reporting compiling errors
 */
 typedef struct {
-   const char *text;   /* text explaining the error */
-   tr7_t       args;   /* arguments of the error */
-   tr7_t       expr;   /* compiled expression */
    cpl_error_kind_t kind;   /* kind of error if any */
 #if WITH_DEBUG
    int         line;   /* line of the error */
 #endif
+   const char *text;   /* text explaining the error */
+   tr7_t       args;   /* arguments of the error */
+   tr7_t       expr;   /* compiled expression */
+   tr7_t       error;  /* reported error when kind == Cpl_Error_Eval */
 } cpl_error_t;
 /*
 * Compilation occurs in reverse order, continuations are compiled first.
@@ -13405,6 +13407,7 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    error->text = NULL;
    error->args = TR7_VOID;
    error->expr = TR7_VOID;
+   error->error = TR7_VOID;
    error->kind = Cpl_No_Error;
 #if WITH_DEBUG
    cpl->cur_line = TR7_IS_PAIR(linetrack) ? TR7_CDAR(linetrack) : TR7_FROM_INT(0);
@@ -13462,12 +13465,24 @@ static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 */
 static int cpl_error(cpl_t cpl, const char *text, tr7_t args, cpl_error_kind_t kind)
 {
-   cpl->error->text = text;
-   cpl->error->args = args;
    cpl->error->kind = kind;
 #if WITH_DEBUG
    cpl->error->line = TR7_TO_INT(cpl->cur_line);
 #endif
+   cpl->error->text = text;
+   cpl->error->args = args;
+   return -1;
+}
+/*
+* report a compilation error during evaluation
+*/
+static int cpl_error_eval(cpl_t cpl, tr7_t error)
+{
+   cpl->error->kind = Cpl_Error_Eval;
+#if WITH_DEBUG
+   cpl->error->line = TR7_TO_INT(cpl->cur_line);
+#endif
+   cpl->error->error = error;
    return -1;
 }
 /*
@@ -16463,6 +16478,7 @@ static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
       rc = cpl_eval_cond_expand(cpl, TR7_CAR(rest));
       return rc < 0 ? rc : !rc;
    }
+
    if (TR7EQ(head, SYMBOL(LIBRARY))) {
       if (!TR7_IS_PAIR(rest))
          return -1;
@@ -16475,6 +16491,7 @@ static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
       rc = 1;
    else
       return -1;
+
    while(TR7_IS_PAIR(rest)) {
       rcs = cpl_eval_cond_expand(cpl, TR7_CAR(rest));
       if (rcs != rc)
@@ -17100,7 +17117,9 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
    else {
       if (error.kind == Cpl_No_Error)
          cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
-      set_value(tsc, mk_error_1(tsc, error.text, error.args, tsc->typdesc_error));
+      if (TR7_IS_VOID(error.error))
+         error.error = mk_error_1(tsc, error.text, error.args, tsc->typdesc_error);
+      set_value(tsc, error.error);
    }
    return rc;
 }
