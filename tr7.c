@@ -767,6 +767,18 @@ typedef enum {
    Lambda_Count_Idx      /* size of the vector for lambda description */
 } lambda_index_t;
 /*
+* Constants for error when getting libraries
+* Here defined values are positives
+*/
+typedef enum {
+   GetLib_No_Error = 0,   /* no error, must be zero */
+   GetLib_Error_Invalid_Name,   /* invalid library name */
+   GetLib_Error_Name_Too_Long,  /* library name too long */
+   GetLib_Error_Not_Found,      /* no file found for the library */
+   GetLib_Error_Name_Mismatch,  /* loaded file doesn't declare library */
+   GetLib_Error_Eval      /* error while loading (eval) the library */
+} getlib_error_t;
+/*
 * Definition of eval status
 * -------------------------
 * TODO: comment
@@ -4393,7 +4405,7 @@ static int environment_enumerate_depth(tr7_engine_t tsc, tr7_t env, env_enum_cb_
 * and call the function 'fun' with closure, name and value
 * until it returns a non zero value.
 */
-static int environment_enumerate(tr7_engine_t tsc, tr7_t env, int fun(tr7_engine_t, tr7_t, tr7_t, void*), void *closure)
+static int environment_enumerate(tr7_engine_t tsc, tr7_t env, env_enum_cb_t fun, void *closure)
 {
    return environment_enumerate_depth(tsc, env, fun, closure, INT_MAX);
 }
@@ -7484,6 +7496,82 @@ static int get_libname(tr7_t libname, char buffer[], int size)
 
    /* return the length excluding 0 */
    return pos;
+}
+/*
+* search the library of name 'libname'
+* and return its environment in 'libenv'
+* when 'load' is zero, only already existing libraries
+* are searched: no attempt is done to load anything
+*/
+static int get_library(tr7_engine_t tsc, tr7_t libname, tr7_t *libenv, int load)
+{
+   char basename[BASENAME_SIZE + 1];
+   const libdef_t *slib;
+   int len;
+   tr7_t env, libdsc;
+   tr7_pair_t pair;
+
+   /* check if already here */
+   pair = tr7_asse_pair(libname, tsc->libraries);
+   if (pair != NULL) {
+      /* found */
+      *libenv = pair->cdr;
+      return 0;
+   }
+
+   if (!load)
+      return -GetLib_Error_Not_Found;
+
+   /* validate the name */
+   if (!is_valid_libname(libname))
+      return -GetLib_Error_Invalid_Name;
+
+   /* convert libname to basename */
+   len = get_libname(libname, basename, (int)sizeof basename);
+   if (len > BASENAME_SIZE)
+      return -GetLib_Error_Name_Too_Long;
+   basename[len] = 0;
+
+   /* search a standard library */
+   slib = search_builtin_lib(basename);
+   if (slib) {
+      env = mk_environment(tsc, TR7_NIL, 1);
+      libdsc = tr7_cons(tsc, libname, env);
+      tsc->libraries = tr7_cons(tsc, libdsc, tsc->libraries);
+      add_builtin_lib(tsc, env, slib);
+      *libenv = env;
+      return 0;
+   }
+
+   /* push open the load the file */
+   if (!load_enter_search_import(tsc, basename, len))
+      return -GetLib_Error_Not_Found;
+
+   /* evaluate the found library file */
+   save_from_C_call(tsc);
+   do_load(tsc);
+   restore_from_C_call(tsc);
+   if (tsc->retcode)
+      return -GetLib_Error_Eval;
+
+   /* check if loaded file declared the library */
+   pair = tr7_asse_pair(libname, tsc->libraries);
+   if (pair == NULL)
+      return -GetLib_Error_Name_Mismatch;
+
+   /* found */
+   *libenv = pair->cdr;
+   return 0;
+}
+/*
+* Check if library of name 'libname' exists
+* when 'load' is zero, only already existing libraries
+* are searched: no attempt is done to load anything
+*/
+static int has_library(tr7_engine_t tsc, tr7_t libname, int load)
+{
+   tr7_t libenv;
+   return get_library(tsc, libname, &libenv, load) >= 0;
 }
 
 /* ========== Evaluation Cycle: handling stack ========== */
@@ -16120,80 +16208,41 @@ static int syn_macro(cpl_t cpl, tr7_t args)
 
 
 
-/*
-* load a library
-*/
-static int cpl_load_library(cpl_t cpl, tr7_t libname)
-{
-   char basename[BASENAME_SIZE + 1];
-   const libdef_t *slib;
-   int rc, len;
 
-   /* validate the name */
-   if (!is_valid_libname(libname))
-      return cpl_error_validity(cpl, "invalid library name", libname);
-
-   /* convert libname to basename */
-   len = get_libname(libname, basename, (int)sizeof basename);
-   if (len > BASENAME_SIZE)
-      return cpl_error_validity(cpl, "library name too long", libname);
-
-   /* search a standard library */
-   rc = 0;
-   basename[len] = 0;
-   slib = search_builtin_lib(basename);
-   if (slib) {
-      tr7_t env = mk_environment(cpl->tsc, TR7_NIL, 1);
-      tr7_t libdsc = tr7_cons(cpl->tsc, libname, env);
-      cpl->tsc->libraries = tr7_cons(cpl->tsc, libdsc, cpl->tsc->libraries);
-      add_builtin_lib(cpl->tsc, env, slib);
-   }
-   else {
-      /* load the file */
-      if (!load_enter_search_import(cpl->tsc, basename, len))
-         rc = cpl_error_validity(cpl, "unable to locate library", libname);
-      else {
-         save_from_C_call(cpl->tsc);
-         do_load(cpl->tsc);
-         restore_from_C_call(cpl->tsc);
-         rc = cpl->tsc->retcode;
-      }
-   }
-   return rc;
-}
 
 /*
 * search the library and return its environment
 */
 static int cpl_get_library(cpl_t cpl, tr7_t libname, tr7_t *libenv)
 {
-   tr7_pair_t pair;
-   int rc;
-
-   /* check if already here */
-   pair = tr7_asse_pair(libname, cpl->tsc->libraries);
-   if (pair == NULL) {
-      /* load the library */
-      rc = cpl_load_library(cpl, libname);
-      if (rc < 0)
-         return rc;
-
-      /* check if loaded */
-      pair = tr7_asse_pair(libname, cpl->tsc->libraries);
-      if (pair == NULL)
-         return cpl_error_validity(cpl, "library not found (mismatch of names?)", libname);
+   int rc = get_library(cpl->tsc, libname, libenv, 1);
+   switch (-rc) {
+   case GetLib_No_Error:
+      break;
+   case GetLib_Error_Invalid_Name:
+      rc = cpl_error_validity(cpl, "invalid library name", libname);
+      break;
+   case GetLib_Error_Name_Too_Long:
+      rc = cpl_error_validity(cpl, "library name too long", libname);
+      break;
+   case GetLib_Error_Not_Found:
+      rc = cpl_error_validity(cpl, "unable to locate library", libname);
+      break;
+   case GetLib_Error_Name_Mismatch:
+      rc = cpl_error_validity(cpl, "found file doesn't export library", libname);
+      break;
+   case GetLib_Error_Eval:
+      rc = cpl_error_eval(cpl, cpl->tsc->values[0]);
+      break;
    }
-   /* found */
-   *libenv = pair->cdr;
-   return 0;
+   return rc;
 }
 /*
 * check if library is available
 */
 static int cpl_has_library(cpl_t cpl, tr7_t libname)
 {
-   tr7_t libenv;
-   return cpl_get_library(cpl, libname, &libenv) >= 0;
+   return has_library(cpl->tsc, libname, 1);
 }
 
 typedef int (*cpl_import_cb_t)(cpl_t cpl, tr7_t sym, tr7_t val, void *closure);
