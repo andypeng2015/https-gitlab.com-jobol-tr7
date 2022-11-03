@@ -211,6 +211,7 @@
 *  STACK_GROW_MUL             :     3 : Stack grow multiplier
 *  STACK_GROW_DIV             :     3 : Stack grow divisor
 *  STACK_GROW_INC             :     3 : Stack grow increment
+*  SIZE_PREFIXING_BUFFER      :   200 : size of the buffer used when prefixing
 */
 #ifndef ITEM_NSEGMENT
 //#define ITEM_NSEGMENT   10
@@ -271,6 +272,9 @@
 #endif
 #ifndef STACK_GROW_INC
 #define STACK_GROW_INC        0
+#endif
+#ifndef SIZE_PREFIXING_BUFFER
+#define SIZE_PREFIXING_BUFFER 200
 #endif
 /*
 * Tunable code optimizations:
@@ -16246,8 +16250,6 @@ static int cpl_has_library(cpl_t cpl, tr7_t libname)
 }
 
 typedef int (*cpl_import_cb_t)(cpl_t cpl, tr7_t sym, tr7_t val, void *closure);
-
-#define SIZE_PREFIXING_BUFFER 200
 
 struct cpl_importset_s {
    cpl_import_cb_t callback;
