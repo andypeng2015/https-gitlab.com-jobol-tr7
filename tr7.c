@@ -4445,12 +4445,12 @@ static void add_builtin_op(tr7_engine_t tsc, tr7_t envir, symbolid_t symbolid, i
 /*
 * search the builtin library of name
 */
-static const libdef_t *search_builtin_lib(const char *name)
+static const libdef_t *search_builtin_lib(const char *name, unsigned len)
 {
    const libdef_t *it = builtin_libs;
    const libdef_t *end = &builtin_libs[sizeof builtin_libs / sizeof builtin_libs[0]];
    for( ; it != end ; it++)
-      if (0 == strcmp(name, it->name))
+      if (0 == memcmp(name, it->name, len) && it->name[len] == 0)
          return it;
    return 0;
 }
@@ -7399,188 +7399,6 @@ int tr7_equal(tr7_t a, tr7_t b)
    return equal_unchecked(a, b, NULL);
 }
 
-/*
-**************************************************************************
-* SECTION FEATURING
-* -----------------
-*
-* The feature list
-*/
-static const char *feature_list[] = {
-   "r7rs",
-#if USE_RATIOS
-   "ratios",
-#endif
-#if USE_MATH
-   "tr7-use-math",
-#endif
-#if USE_SRFI_136
-   "tr7-srfi-136",
-#endif
-#if USE_TRACING
-   "tr7-trace",
-#endif
-#if WITH_DEBUG
-   "tr7-debug",
-#endif
-   "tr7"
-};
-/*
-* get feature's list
-*/
-static tr7_t get_features_list(tr7_engine_t tsc)
-{
-   tr7_t sym, res = TR7_NIL;
-   unsigned n = sizeof feature_list / sizeof *feature_list;
-   while (n) {
-      sym = tr7_get_symbol(tsc, feature_list[--n], 0);
-      res = tr7_cons(tsc, sym, res);
-   }
-   return res;
-}
-/*
-* check a feature
-*/
-static int has_feature(tr7_t sym)
-{
-   int res = 0;
-   if (TR7_IS_SYMBOL(sym)) {
-      const char *str = tr7_symbol_string(sym);
-      unsigned n = sizeof feature_list / sizeof *feature_list;
-      while (n > 0 && !res)
-         res = !strcmp(str, feature_list[--n]);
-   }
-   return res;
-}
-/* ========== Management of libraries ======================== */
-
-/* test if libname is valid */
-static int is_valid_libname(tr7_t libname)
-{
-   while (TR7_IS_PAIR(libname)) {
-      tr7_t k = TR7_CAR(libname);
-      if (TR7_IS_SYMBOL(k) || (TR7_IS_INT(k) && TR7_TO_INT(k) >= 0)) {
-         libname = TR7_CDR(libname);
-         if (TR7_IS_NIL(libname))
-            return 1;
-      }
-   }
-   return 0;
-}
-
-/* translate a valid libname to filename ex: (hi guy 1) -> hi/guy/1 */
-static int get_libname(tr7_t libname, char buffer[], int size)
-{
-   char bufint[30];
-   const char *ptr;
-   tr7_t x;
-   int pos = 0;
-
-   do {
-      /* get the car, should be a symbol or a non negative integer */
-      x = TR7_CAR(libname);
-      if (TR7_IS_SYMBOL(x))
-         ptr = (char*)TR7_CONTENT_SYMBOL(x);
-      else {
-         snprintf(bufint, sizeof bufint, "%lld", (long long)TR7_TO_INT(x));
-         ptr = bufint;
-      }
-
-      /* append the value found */
-      if (pos) {
-         if (pos < size) buffer[pos] = LIB_SEP_CHAR;
-         pos++;
-      }
-      while(*ptr) {
-         if (pos < size) buffer[pos] = *ptr;
-         pos++;
-         ptr++;
-      }
-
-      /* next of the list */
-      libname = TR7_CDR(libname);
-   } while(!TR7_IS_NIL(libname));
-
-   /* return the length excluding 0 */
-   return pos;
-}
-/*
-* search the library of name 'libname'
-* and return its environment in 'libenv'
-* when 'load' is zero, only already existing libraries
-* are searched: no attempt is done to load anything
-*/
-static int get_library(tr7_engine_t tsc, tr7_t libname, tr7_t *libenv, int load)
-{
-   char basename[BASENAME_SIZE + 1];
-   const libdef_t *slib;
-   int len;
-   tr7_t env, libdsc;
-   tr7_pair_t pair;
-
-   /* check if already here */
-   pair = tr7_asse_pair(libname, tsc->libraries);
-   if (pair != NULL) {
-      /* found */
-      *libenv = pair->cdr;
-      return 0;
-   }
-
-   if (!load)
-      return -GetLib_Error_Not_Found;
-
-   /* validate the name */
-   if (!is_valid_libname(libname))
-      return -GetLib_Error_Invalid_Name;
-
-   /* convert libname to basename */
-   len = get_libname(libname, basename, (int)sizeof basename);
-   if (len > BASENAME_SIZE)
-      return -GetLib_Error_Name_Too_Long;
-   basename[len] = 0;
-
-   /* search a standard library */
-   slib = search_builtin_lib(basename);
-   if (slib) {
-      env = mk_environment(tsc, TR7_NIL, 1);
-      libdsc = tr7_cons(tsc, libname, env);
-      tsc->libraries = tr7_cons(tsc, libdsc, tsc->libraries);
-      add_builtin_lib(tsc, env, slib);
-      *libenv = env;
-      return 0;
-   }
-
-   /* push open the load the file */
-   if (!load_enter_search_import(tsc, basename, len))
-      return -GetLib_Error_Not_Found;
-
-   /* evaluate the found library file */
-   save_from_C_call(tsc);
-   do_load(tsc);
-   restore_from_C_call(tsc);
-   if (tsc->retcode)
-      return -GetLib_Error_Eval;
-
-   /* check if loaded file declared the library */
-   pair = tr7_asse_pair(libname, tsc->libraries);
-   if (pair == NULL)
-      return -GetLib_Error_Name_Mismatch;
-
-   /* found */
-   *libenv = pair->cdr;
-   return 0;
-}
-/*
-* Check if library of name 'libname' exists
-* when 'load' is zero, only already existing libraries
-* are searched: no attempt is done to load anything
-*/
-static int has_library(tr7_engine_t tsc, tr7_t libname, int load)
-{
-   tr7_t libenv;
-   return get_library(tsc, libname, &libenv, load) >= 0;
-}
-
 /* ========== Evaluation Cycle: handling stack ========== */
 
 #if EXTRA_TRACING && USE_TRACING
@@ -8236,6 +8054,195 @@ static eval_status_t file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
    tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_file_error);
    return do_raise(tsc, 0, e);
+}
+/*
+**************************************************************************
+* SECTION FEATURING
+* -----------------
+*
+* The feature list
+*/
+static const char *feature_list[] = {
+   "r7rs",
+#if USE_RATIOS
+   "ratios",
+#endif
+#if USE_MATH
+   "tr7-use-math",
+#endif
+#if USE_SRFI_136
+   "tr7-srfi-136",
+#endif
+#if USE_TRACING
+   "tr7-trace",
+#endif
+#if WITH_DEBUG
+   "tr7-debug",
+#endif
+   "tr7"
+};
+/*
+* get feature's list
+*/
+static tr7_t get_features_list(tr7_engine_t tsc)
+{
+   tr7_t sym, res = TR7_NIL;
+   unsigned n = sizeof feature_list / sizeof *feature_list;
+   while (n) {
+      sym = tr7_get_symbol(tsc, feature_list[--n], 0);
+      res = tr7_cons(tsc, sym, res);
+   }
+   return res;
+}
+/*
+* check a feature
+*/
+static int has_feature(tr7_t sym)
+{
+   int res = 0;
+   if (TR7_IS_SYMBOL(sym)) {
+      const char *str = tr7_symbol_string(sym);
+      unsigned n = sizeof feature_list / sizeof *feature_list;
+      while (n > 0 && !res)
+         res = !strcmp(str, feature_list[--n]);
+   }
+   return res;
+}
+/*
+**************************************************************************
+* SECTION LIBRARY
+* ---------------
+*
+* test if libname is valid
+*/
+static int is_valid_libname(tr7_t libname)
+{
+   while (TR7_IS_PAIR(libname)) {
+      tr7_t k = TR7_CAR(libname);
+      if (TR7_IS_SYMBOL(k) || (TR7_IS_INT(k) && TR7_TO_INT(k) >= 0)) {
+         libname = TR7_CDR(libname);
+         if (TR7_IS_NIL(libname))
+            return 1;
+      }
+   }
+   return 0;
+}
+/*
+* translate a valid libname to filename ex: (hi guy 1) -> hi/guy/1
+* return the count of bytes needed by the name but don't fill more
+* that size
+*/
+static unsigned get_libname(tr7_t libname, char buffer[], unsigned size)
+{
+   char bufint[30];
+   const char *ptr;
+   tr7_t x;
+   unsigned pos = 0;
+
+   do {
+      /* get the car, should be a symbol or a non negative integer */
+      x = TR7_CAR(libname);
+      if (TR7_IS_SYMBOL(x))
+         ptr = (char*)TR7_CONTENT_SYMBOL(x);
+      else {
+         snprintf(bufint, sizeof bufint, "%lld", (long long)TR7_TO_INT(x));
+         ptr = bufint;
+      }
+
+      /* append the value found */
+      if (pos) {
+         if (pos < size) buffer[pos] = LIB_SEP_CHAR;
+         pos++;
+      }
+      while(*ptr) {
+         if (pos < size) buffer[pos] = *ptr;
+         pos++;
+         ptr++;
+      }
+
+      /* next of the list */
+      libname = TR7_CDR(libname);
+   } while(!TR7_IS_NIL(libname));
+
+   /* return the length excluding 0 */
+   return pos;
+}
+/*
+* search the library of name 'libname'
+* and return its environment in 'libenv'
+* when 'load' is zero, only already existing libraries
+* are searched: no attempt is done to load anything
+* returns 0 on success or a negtive error code getlib_error_t
+*/
+static int get_library(tr7_engine_t tsc, tr7_t libname, tr7_t *libenv, int load)
+{
+   char basename[BASENAME_SIZE + 1];
+   const libdef_t *slib;
+   unsigned len;
+   tr7_t env, libdsc;
+   tr7_pair_t pair;
+
+   /* check if already here */
+   pair = tr7_asse_pair(libname, tsc->libraries);
+   if (pair != NULL) {
+      /* found */
+      *libenv = pair->cdr;
+      return 0;
+   }
+
+   if (!load)
+      return -GetLib_Error_Not_Found;
+
+   /* validate the name */
+   if (!is_valid_libname(libname))
+      return -GetLib_Error_Invalid_Name;
+
+   /* convert libname to basename */
+   len = get_libname(libname, basename, sizeof basename);
+   if (len >= sizeof basename)
+      return -GetLib_Error_Name_Too_Long;
+   basename[len] = 0;
+
+   /* search a standard library */
+   slib = search_builtin_lib(basename, len);
+   if (slib) {
+      env = mk_environment(tsc, TR7_NIL, 1);
+      libdsc = tr7_cons(tsc, libname, env);
+      tsc->libraries = tr7_cons(tsc, libdsc, tsc->libraries);
+      add_builtin_lib(tsc, env, slib);
+      *libenv = env;
+      return 0;
+   }
+
+   /* push open the load the file */
+   if (!load_enter_search_import(tsc, basename, len))
+      return -GetLib_Error_Not_Found;
+
+   /* evaluate the found library file */
+   save_from_C_call(tsc);
+   do_load(tsc);
+   restore_from_C_call(tsc);
+   if (tsc->retcode)
+      return -GetLib_Error_Eval;
+
+   /* check if loaded file declared the library */
+   pair = tr7_asse_pair(libname, tsc->libraries);
+   if (pair == NULL)
+      return -GetLib_Error_Name_Mismatch;
+
+   /* found */
+   *libenv = pair->cdr;
+   return 0;
+}
+/*
+* Check if library of name 'libname' exists
+* when 'load' is zero, only already existing libraries
+* are searched: no attempt is done to load anything
+*/
+static int has_library(tr7_engine_t tsc, tr7_t libname, int load)
+{
+   tr7_t libenv;
+   return get_library(tsc, libname, &libenv, load) >= 0;
 }
 
 /*************************************************************************
