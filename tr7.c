@@ -7996,6 +7996,7 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
       }
    }
 #endif
+
    if (offset) {
       sts = snprintf(&sbuf[offset], (sizeof sbuf) - offset, "%s", str);
       if (sts > 0 && offset + sts < (int)sizeof sbuf)
@@ -8004,6 +8005,23 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
 
    t = tr7_make_string_copy(tsc, str);
    return mk_error_instance(tsc, errdsc, t, a);
+}
+
+static int set_error_desc(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
+{
+   tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_error);
+   set_value(tsc, e);
+   return -1;
+}
+
+static int set_error(tr7_engine_t tsc, const char *s, tr7_t a)
+{
+   return set_error_desc(tsc, s, a, tsc->typdesc_error);
+}
+
+static int set_error_oom(tr7_engine_t tsc)
+{
+   return set_error(tsc, "out of memory", TR7_FALSE);
 }
 
 static eval_status_t Error_1(tr7_engine_t tsc, const char *s, tr7_t a)
