@@ -998,10 +998,13 @@ struct tr7_engine {
    } strbuff;
 };
 /*
-* definition of a operator function
+* definition of a operator functions
 */
-typedef eval_status_t (*tr7_oper_t)(tr7_engine_t);
-typedef eval_status_t (*tr7_proc_t)(tr7_engine_t,int);
+typedef eval_status_t (*tr7_oper_t)(tr7_engine_t tsc);
+/*
+* definition of a procedure functions
+*/
+typedef eval_status_t (*tr7_proc_t)(tr7_engine_t tsc, int nargs);
 /*
 * definition of operation description
 */
