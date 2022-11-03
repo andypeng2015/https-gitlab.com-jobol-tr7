@@ -869,6 +869,28 @@ typedef struct {
 */
 typedef int (*cplcb_t)(cpl_t, tr7_t);
 /*
+* callback for enumerating items of environments: the couples 'symbol', 'value'
+*/
+typedef int (*env_enum_cb_t)(tr7_engine_t tsc, tr7_t symbol, tr7_t value, void *closure);
+/*
+* structure used for wraping rename, only and except during import
+*/
+typedef struct {
+   env_enum_cb_t callback; /* next processing */
+   void         *closure;  /* closure of next processing */
+   tr7_t         list;     /* list specified */
+   tr7_t         done;     /* list of processed items */
+} import_list_t;
+/*
+* structure used for wraping prefix during import
+*/
+typedef struct {
+   env_enum_cb_t callback; /* next processing */
+   void         *closure;  /* closure of next processing */
+   unsigned       offset;  /* offset at end of prefix in buffer */
+   char buffer[SIZE_PREFIXING_BUFFER]; /* buffer for building names */
+} import_prefix_t;
+/*
 * The same structure is used for file io,
 * for byte or character in-memory buffers
 */
@@ -1024,10 +1046,6 @@ typedef struct {
    unsigned syn_last;   /* indice of the syntax just after the last of the library */
 } libdef_t;
 /*
-* callback for enumerating items of environments: the couples 'symbol', 'value'
-*/
-typedef int (*env_enum_cb_t)(tr7_engine_t tsc, tr7_t symbol, tr7_t value, void *closure);
-/*
 **************************************************************************
 * SECTION DECLARATION
 * -------------------
@@ -1062,6 +1080,12 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code);
 
 void save_from_C_call(tr7_engine_t tsc);
 void restore_from_C_call(tr7_engine_t tsc);
+static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t import, void *closure);
+
+
+
+
+
 /*
 * predeclaration of functions for being referenced in arrays
 */
@@ -8262,7 +8286,219 @@ static int has_library(tr7_engine_t tsc, tr7_t libname, int load)
    tr7_t libenv;
    return get_library(tsc, libname, &libenv, load) >= 0;
 }
+/*
+**************************************************************************
+* SECTION IMPORT
+* --------------
+*
+* import symbol value to environment
+*/
+static int import_env_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
+{
+   tr7_t envir = (tr7_t)closure;
+   int rc = environment_set(tsc, sym, val, envir, 1);
+   return rc ? 0 : set_error_oom(tsc);
+}
+/*
+* import possibly renamed symbol
+*/
+static int import_rename_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
+{
+   import_list_t *s = (import_list_t*)closure;
+   tr7_pair_t ren = tr7_assq_pair(sym, s->list);
+   if (ren != NULL) {
+      s->done = TR7_CONS(tsc, sym, s->done);
+      sym = TR7_CAR(ren->cdr);
+   }
+   return s->callback(tsc, sym, val, s->closure);
+}
+/*
+* import only symbols
+*/
+static int import_only_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
+{
+   import_list_t *s = (import_list_t*)closure;
+   if (tr7_memq_pair(sym, s->list) == NULL)
+      return 0;
+   s->done = TR7_CONS(tsc, sym, s->done);
+   return s->callback(tsc, sym, val, s->closure);
+}
+/*
+* import except symbols
+*/
+static int import_except_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
+{
+   import_list_t *s = (import_list_t*)closure;
+   if (tr7_memq_pair(sym, s->list) == NULL)
+      return s->callback(tsc, sym, val, s->closure);
+   s->done = TR7_CONS(tsc, sym, s->done);
+   return 0;
+}
+/*
+* common processing for import only, except, rename
+*/
+static int import_list(tr7_engine_t tsc, tr7_t set, env_enum_cb_t importer, void *closure, env_enum_cb_t process, int isrename)
+{
+   int rc;
+   tr7_t args, subset, iter, nfound, sym;
+   import_list_t s;
 
+   /* from set==(key subset args) extracts subset and args */
+   args = TR7_CDR(set);
+   if (!TR7_IS_PAIR(args))
+      return set_error(tsc, "bad import set", set);
+   subset = TR7_CAR(args);
+   args = TR7_CDR(args);
+
+   /* check arguments */
+   for (iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      sym = TR7_CAR(iter);
+      if (isrename) {
+         if (!TR7_IS_PAIR(sym) || !TR7_IS_PAIR(TR7_CDR(sym))
+          || !TR7_IS_NIL(TR7_CDDR(sym)) || !TR7_IS_SYMBOL(TR7_CADR(sym)))
+            return set_error(tsc, "bad rename spec", sym);
+         sym = TR7_CAR(sym);
+      }
+      if (!TR7_IS_SYMBOL(sym))
+         return set_error(tsc, "not a symbol", sym);
+   }
+   if (!TR7_IS_NIL(iter))
+         return set_error(tsc, "improper import", args);
+
+   /* process */
+   s.callback = importer;
+   s.closure = closure;
+   s.list = args;
+   s.done = TR7_NIL;
+   rc = import_importset(tsc, subset, process, &s);
+   if (rc < 0 || tr7_list_length(s.done) == tr7_list_length(s.list))
+      return rc;
+
+   /* some symbol are not found */
+   for (nfound = TR7_NIL, iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      sym = isrename ? TR7_CAAR(iter) : TR7_CAR(iter);
+      if (tr7_memq_pair(sym, s.done) == NULL)
+         nfound = TR7_CONS2(tsc, sym, nfound);
+   }
+   return -1; //tsc_error_validity(tsc, "imported symbol(s) not found", nfound);
+}
+/*
+* import prefixed symbol
+*/
+static int import_prefix_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
+{
+   tr7_t nsym;
+   import_prefix_t *s = (import_prefix_t*)closure;
+   const char *post = tr7_symbol_string(sym);
+   size_t length = tr7_symbol_length(sym);
+   if (length + s->offset >= sizeof s->buffer)
+      return -1; //tsc_error_validity(tsc, "prefixed too long", sym);
+   memcpy(&s->buffer[s->offset], post, length);
+   nsym = tr7_get_symbol_length(tsc, s->buffer, length + s->offset, 1);
+   if (TR7_IS_NIL(nsym))
+      return -1; //tsc_oom(tsc);
+   return s->callback(tsc, nsym, val, s->closure);
+}
+/*
+* prepare importing prefixed symbols
+*/
+static int import_prefix(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t importer, void *closure)
+{
+   import_prefix_t s;
+   const char *prestr;
+   size_t prelen;
+   tr7_t pre, subset;
+
+   /* from set==(prefix subset pre) extracts subset and pre */
+   pre = TR7_CDR(set);
+   if (!TR7_IS_PAIR(pre))
+      return set_error(tsc, "bad import set", set);
+   subset = TR7_CAR(pre);
+   pre = TR7_CDR(pre);
+   if (!TR7_IS_PAIR(pre) || !TR7_IS_NIL(TR7_CDR(pre)))
+      return set_error(tsc, "bad import set", set);
+   pre = TR7_CAR(pre);
+   if (!TR7_IS_SYMBOL(pre))
+      return set_error(tsc, "bad import set", set);
+
+   /* extract and copy prefix string */
+   prestr = tr7_symbol_string(pre);
+   prelen = tr7_symbol_length(pre);
+   if (prelen >= sizeof s.buffer)
+      return set_error(tsc, "prefix too long", pre);
+
+   s.offset = (unsigned)prelen;
+   memcpy(s.buffer, prestr, prelen);
+   s.callback = importer;
+   s.closure = closure;
+   return import_importset(tsc, subset, import_prefix_cb, &s);
+}
+/*
+* import any import set
+*/
+static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t importer, void *closure)
+{
+   int rc;
+   tr7_t head, env;
+
+   /* check if pair */
+   if (!TR7_IS_PAIR(set))
+      return set_error(tsc, "bad import set", set);
+   head = TR7_CAR(set);
+
+   /* check for only, except, rename and prefix */
+   if (TR7EQ(head, SYMBOL(ONLY)))
+      return import_list(tsc, set, importer, closure, import_only_cb, 0);
+   if (TR7EQ(head, SYMBOL(EXCEPT)))
+      return import_list(tsc, set, importer, closure, import_except_cb, 0);
+   if (TR7EQ(head, SYMBOL(RENAME)))
+      return import_list(tsc, set, importer, closure, import_rename_cb, 1);
+   if (TR7EQ(head, SYMBOL(PREFIX)))
+      return import_prefix(tsc, set, importer, closure);
+
+   /* get/load the library environment in 'env' */
+   rc = get_library(tsc, set, &env, 1);
+   if (rc < 0) {
+      switch (-rc) {
+      case GetLib_Error_Invalid_Name:
+         return set_error(tsc, "invalid library name", set);
+      case GetLib_Error_Name_Too_Long:
+         return set_error(tsc, "library name too long", set);
+      case GetLib_Error_Not_Found:
+         return set_error(tsc, "unable to locate library", set);
+      case GetLib_Error_Name_Mismatch:
+         return set_error(tsc, "found file doesn't export library", set);
+      case GetLib_Error_Eval:
+      default:
+         return -1;
+      }
+   }
+
+   /* process import of of environment */
+   return environment_enumerate(tsc, env, importer, closure);
+}
+/*
+* import the list of importset given by 'args' in the environment 'envir'
+* does not produce code but add symbols to current given environment
+*/
+static int import(tr7_engine_t tsc, tr7_t args, tr7_t envir)
+{
+   int rc;
+   tr7_t iter, set;
+
+   /* import all importset of the list */
+   for (iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      set = TR7_CAR(args);
+      rc = import_importset(tsc, set, import_env_cb, (void*)envir);
+      if (rc < 0)
+         return rc;
+   }
+   if (!TR7_IS_NIL(iter))
+      return set_error(tsc, "bad import set", iter);
+   if (iter == args)
+      return set_error(tsc, "empty import set", args);
+   return 0;
+}
 /*************************************************************************
 * SECTION OPERATORS
 * -----------------
@@ -16187,349 +16423,15 @@ static int syn_macro(cpl_t cpl, tr7_t args)
    return -1; /* unsupported for ever */
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-/*
-* search the library and return its environment
-*/
-static int cpl_get_library(cpl_t cpl, tr7_t libname, tr7_t *libenv)
-{
-   int rc = get_library(cpl->tsc, libname, libenv, 1);
-   switch (-rc) {
-   case GetLib_No_Error:
-      break;
-   case GetLib_Error_Invalid_Name:
-      rc = cpl_error_validity(cpl, "invalid library name", libname);
-      break;
-   case GetLib_Error_Name_Too_Long:
-      rc = cpl_error_validity(cpl, "library name too long", libname);
-      break;
-   case GetLib_Error_Not_Found:
-      rc = cpl_error_validity(cpl, "unable to locate library", libname);
-      break;
-   case GetLib_Error_Name_Mismatch:
-      rc = cpl_error_validity(cpl, "found file doesn't export library", libname);
-      break;
-   case GetLib_Error_Eval:
-      rc = cpl_error_eval(cpl, cpl->tsc->values[0]);
-      break;
-   }
-   return rc;
-}
-/*
-* check if library is available
-*/
-static int cpl_has_library(cpl_t cpl, tr7_t libname)
-{
-   return has_library(cpl->tsc, libname, 1);
-}
-
-typedef int (*cpl_import_cb_t)(cpl_t cpl, tr7_t sym, tr7_t val, void *closure);
-
-struct cpl_importset_s {
-   cpl_import_cb_t callback;
-   void *closure;
-   cpl_t cpl;
-};
-
-struct cpl_importset_list_s {
-   cpl_import_cb_t callback;
-   void *closure;
-   tr7_t list;
-   tr7_t done;
-};
-
-struct cpl_importset_prefix_s {
-   cpl_import_cb_t callback;
-   void *closure;
-   unsigned offset;
-   char buffer[SIZE_PREFIXING_BUFFER];
-};
-
-static int cpl_importset(cpl_t cpl,  tr7_t set, cpl_import_cb_t import, void *closure);
-/*
-* import symbol value to environment
-*/
-static int cpl_importset_add_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
-{
-   tr7_t envir = (tr7_t)closure;
-   return environment_set(cpl->tsc, sym, val, envir, 1) ? 0 : cpl_oom(cpl);
-}
-/*
-* import possibly renamed symbol
-*/
-static int cpl_importset_rename_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
-{
-   struct cpl_importset_list_s *s = (struct cpl_importset_list_s*)closure;
-   tr7_pair_t ren = tr7_assq_pair(sym, s->list);
-   if (ren != NULL) {
-      s->done = TR7_CONS(cpl->tsc, sym, s->done);
-      sym = TR7_CAR(ren->cdr);
-   }
-   return s->callback(cpl, sym, val, s->closure);
-}
-/*
-* import only symbols
-*/
-static int cpl_importset_only_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
-{
-   struct cpl_importset_list_s *s = (struct cpl_importset_list_s*)closure;
-   if (tr7_memq_pair(sym, s->list) == NULL)
-      return 0;
-   s->done = TR7_CONS(cpl->tsc, sym, s->done);
-   return s->callback(cpl, sym, val, s->closure);
-}
-/*
-* import except symbols
-*/
-static int cpl_importset_except_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
-{
-   struct cpl_importset_list_s *s = (struct cpl_importset_list_s*)closure;
-   if (tr7_memq_pair(sym, s->list) == NULL)
-      return s->callback(cpl, sym, val, s->closure);
-   s->done = TR7_CONS(cpl->tsc, sym, s->done);
-   return 0;
-}
-/*
-* common processing for import only, except, rename
-*/
-static int cpl_import_list(cpl_t cpl, tr7_t set, cpl_import_cb_t importer, void *closure, cpl_import_cb_t process, int isrename)
-{
-   int rc;
-   tr7_t args, subset, iter, nfound, sym;
-   struct cpl_importset_list_s s;
-
-   /* from set==(key subset args) extracts subset and args */
-   args = TR7_CDR(set);
-   if (!TR7_IS_PAIR(args))
-      return cpl_error_syntax(cpl, "bad import set", set);
-   subset = TR7_CAR(args);
-   args = TR7_CDR(args);
-
-   /* check arguments */
-   for (iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
-      sym = TR7_CAR(iter);
-      if (isrename) {
-         if (!TR7_IS_PAIR(sym) || !TR7_IS_PAIR(TR7_CDR(sym))
-          || !TR7_IS_NIL(TR7_CDDR(sym)) || !cpl_is_symbol(cpl, TR7_CADR(sym)))
-            return cpl_error_syntax(cpl, "bad rename spec", sym);
-         sym = TR7_CAR(sym);
-      }
-      if (!cpl_is_symbol(cpl, sym))
-         return cpl_error_syntax(cpl, "not a symbol", sym);
-   }
-   if (!TR7_IS_NIL(iter))
-         return cpl_error_syntax(cpl, "improper import", args);
-
-   /* process */
-   s.callback = importer;
-   s.closure = closure;
-   s.list = args;
-   s.done = TR7_NIL;
-   rc = cpl_importset(cpl, subset, process, &s);
-   if (rc < 0 || tr7_list_length(s.done) == tr7_list_length(s.list))
-      return rc;
-
-   /* some symbol not found */
-   for (nfound = TR7_NIL, iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
-      sym = isrename ? TR7_CAAR(iter) : TR7_CAR(iter);
-      if (tr7_memq_pair(sym, s.done) == NULL)
-         nfound = TR7_CONS2(cpl->tsc, sym, nfound);
-   }
-   return cpl_error_validity(cpl, "imported symbol(s) not found", nfound);
-}
-/*
-* import prefixed symbol
-*/
-static int cpl_import_prefix_cb(cpl_t cpl, tr7_t sym, tr7_t val, void *closure)
-{
-   tr7_t nsym;
-   struct cpl_importset_prefix_s *s = (struct cpl_importset_prefix_s*)closure;
-   const char *post = tr7_symbol_string(sym);
-   size_t length = tr7_symbol_length(sym);
-   if (length + s->offset >= sizeof s->buffer)
-      return cpl_error_validity(cpl, "prefixed too long", sym);
-   memcpy(&s->buffer[s->offset], post, length);
-   nsym = tr7_get_symbol_length(cpl->tsc, s->buffer, length + s->offset, 1);
-   if (TR7_IS_NIL(nsym))
-      return cpl_oom(cpl);
-   return s->callback(cpl, nsym, val, s->closure);
-}
-/*
-* prepare importing prefixed symbols
-*/
-static int cpl_import_prefix(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, void *closure)
-{
-   struct cpl_importset_prefix_s s;
-   const char *prestr;
-   size_t prelen;
-   tr7_t pre, subset;
-
-   /* from set==(prefix subset pre) extracts subset and pre */
-   pre = TR7_CDR(set);
-   if (!TR7_IS_PAIR(pre))
-      return cpl_error_syntax(cpl, "bad import set", set);
-   subset = TR7_CAR(pre);
-   pre = TR7_CDR(pre);
-   if (!TR7_IS_PAIR(pre) || !TR7_IS_NIL(TR7_CDR(pre)))
-      return cpl_error_syntax(cpl, "bad import set", set);
-   pre = TR7_CAR(pre);
-   if (!cpl_is_symbol(cpl, pre))
-      return cpl_error_syntax(cpl, "bad import set", set);
-
-   /* extract and copy prefix string */
-   prestr = tr7_symbol_string(pre);
-   prelen = tr7_symbol_length(pre);
-   if (prelen >= sizeof s.buffer)
-      return cpl_error_validity(cpl, "prefix too long", pre);
-
-   s.offset = (unsigned)prelen;
-   memcpy(s.buffer, prestr, prelen);
-   s.callback = importer;
-   s.closure = closure;
-   return cpl_importset(cpl, subset, cpl_import_prefix_cb, &s);
-}
-/*
-* adapt env-enum callback to import callback
-*/
-static int cpl_importset_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
-{
-   struct cpl_importset_s *s = (struct cpl_importset_s *)closure;
-   return s->callback(s->cpl, sym, val, s->closure);
-}
-/*
-* import any import set
-*/
-static int cpl_importset(cpl_t cpl,  tr7_t set, cpl_import_cb_t importer, void *closure)
-{
-   int rc;
-   tr7_t head, env;
-   struct cpl_importset_s s;
-
-   if (!TR7_IS_PAIR(set))
-      return cpl_error_syntax(cpl, "bad import set", set);
-   head = TR7_CAR(set);
-
-   if (TR7EQ(head, SYMBOL(ONLY)))
-      return cpl_import_list(cpl, set, importer, closure, cpl_importset_only_cb, 0);
-
-   if (TR7EQ(head, SYMBOL(EXCEPT)))
-      return cpl_import_list(cpl, set, importer, closure, cpl_importset_except_cb, 0);
-
-   if (TR7EQ(head, SYMBOL(RENAME)))
-      return cpl_import_list(cpl, set, importer, closure, cpl_importset_rename_cb, 1);
-
-   if (TR7EQ(head, SYMBOL(PREFIX)))
-      return cpl_import_prefix(cpl, set, importer, closure);
-
-   rc = cpl_get_library(cpl, set, &env);
-   if (rc >= 0) {
-      s.callback = importer;
-      s.closure = closure;
-      s.cpl = cpl;
-      rc = environment_enumerate(cpl->tsc, env, cpl_importset_cb, &s);
-   }
-   return rc;
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 /*
 * compile import: does not produce code but add symbols to current global environment
 */
 static int syn_import(cpl_t cpl, tr7_t args)
 {
-   int rc;
-   tr7_t iter, set;
-
-   for (iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
-      set = TR7_CAR(args);
-      rc = cpl_importset(cpl, set, cpl_importset_add_cb, (void*)cpl->tsc->envir);
-      if (rc < 0)
-         return rc;
-   }
-   if (!TR7_IS_NIL(iter))
-      return cpl_error_syntax(cpl, "bad import set", iter);
-   if (iter == args)
-      return cpl_error_validity(cpl, "empty import set", args);
-   return 0;
+   int rc = import(cpl->tsc, args, cpl->tsc->envir);
+   if (rc < 0)
+      rc = cpl_error_eval(cpl, cpl->tsc->values[0]);
+   return rc;
 }
 
 static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
@@ -16559,7 +16461,7 @@ static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
    if (TR7EQ(head, SYMBOL(LIBRARY))) {
       if (!TR7_IS_PAIR(rest))
          return -1;
-      return cpl_has_library(cpl, TR7_CAR(rest));
+      return has_library(cpl->tsc, TR7_CAR(rest), 1);
    }
 
    if (TR7EQ(head, SYMBOL(OR)))
