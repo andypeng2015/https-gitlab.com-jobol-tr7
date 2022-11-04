@@ -1200,6 +1200,10 @@ static const libdef_t builtin_libs[] = {
 #undef _LIBCNT_END_
 };
 /*
+* possible extensions when search a scheme file
+*/
+static const char *suffixes_scheme[] = { ".scm", ".sld", "/init.scm" };
+/*
 * constants for loadable libraries
 */
 #if USE_DL
@@ -3340,10 +3344,6 @@ static tr7_t symbols_set_all_symbols(tr7_engine_t tsc)
 * -------------------
 *
 */
-
-/* possible extensions when search a scheme file */
-static const char *suffixes_scheme[] = { ".scm", "/init.scm" };
-
 /* locate a file based on a dirname of dirlength,
  * a basename of baselength and set of possible suffixes
  * return the opened file for read or NULL
