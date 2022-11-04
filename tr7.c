@@ -206,7 +206,8 @@
 *  PATH_SEP_CHAR              :   ':' : Path list item separator charater
 *  LIB_SEP_CHAR       :  DIR_SEP_CHAR : Separator of library item for paths
 *  BASENAME_SIZE              :   200 : Maximum length of library path
-*  SYMBOLS_SET_SIZE           :   461 : Vector size for symbols' set
+*  GLOBAL_ENV_SIZE            :   461 : Vector size for global environment
+*  DEFAULT_ENV_SIZE           :    11 : Vector size for other environments
 *  STACK_INITIAL_SIZE         :  1000 : Initial stack size
 *  STACK_GROW_MUL             :     3 : Stack grow multiplier
 *  STACK_GROW_DIV             :     3 : Stack grow divisor
@@ -258,8 +259,11 @@
 #ifndef BASENAME_SIZE
 #define BASENAME_SIZE  200
 #endif
-#ifndef SYMBOLS_SET_SIZE
-#define SYMBOLS_SET_SIZE 461 /* interaction-environment has about 372 names */
+#ifndef GLOBAL_ENV_SIZE
+#define GLOBAL_ENV_SIZE 461 /* interaction-environment has about 372 names */
+#endif
+#ifndef DEFAULT_ENV_SIZE
+#define DEFAULT_ENV_SIZE 11
 #endif
 #ifndef STACK_INITIAL_SIZE
 #define STACK_INITIAL_SIZE    1000
@@ -4329,21 +4333,13 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 
 /*
 **************************************************************************
-* SECTION
-* --------------
-*
-*/
-
-/*
-**************************************************************************
-*
-* ========== Environment implementation  ==========
+* SECTION ENVIRONMENT
+* -------------------
 *
 * In this implementation, each frame of the environment may be
 * a hash table: a vector of alists hashed by symbol pointer
 * In practice, we use a vector only for the initial frame;
 */
-
 tr7_t mk_environment(tr7_engine_t tsc, tr7_t lower, int len)
 {
    tr7_environment_t env = get_cells(tsc, 2 + (len > 0 ? len : 1), 0);
@@ -8248,7 +8244,7 @@ static int get_library(tr7_engine_t tsc, tr7_t libname, tr7_t *libenv, int load)
    /* search a standard library */
    slib = search_builtin_lib(basename, len);
    if (slib) {
-      env = mk_environment(tsc, TR7_NIL, 1);
+      env = mk_environment(tsc, TR7_NIL, DEFAULT_ENV_SIZE);
       libdsc = tr7_cons(tsc, libname, env);
       tsc->libraries = tr7_cons(tsc, libdsc, tsc->libraries);
       add_builtin_lib(tsc, env, slib);
@@ -12231,7 +12227,12 @@ static eval_status_t proc_eval(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_environment(tr7_engine_t tsc, int nargs)
 {
-   return Error_not_yet_implemented(tsc);
+   tr7_t env = mk_environment(tsc, TR7_NIL, DEFAULT_ENV_SIZE);
+   tr7_t list = tr7_cons_n(tsc, nargs, &tsc->stack.cur[0], TR7_NIL);
+   int rc = import(tsc, list, env);
+   if (rc < 0)
+      return do_raise(tsc, 0, tsc->values[0]);
+   return do_pop_continue_single(tsc, nargs, env);
 }
 #endif
 
@@ -16779,7 +16780,7 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
 #else
    cpl_init(&lcpl, cpl->tsc, cpl->error);
 #endif
-   libenv = mk_environment(lcpl.tsc, lcpl.tsc->global_env, 1);
+   libenv = mk_environment(lcpl.tsc, lcpl.tsc->global_env, DEFAULT_ENV_SIZE);
 
    /* process definitions of expanded content and restore environment */
    save_from_C_call(cpl->tsc);
@@ -16789,7 +16790,7 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
 
    /* export the environment */
    if (rc >= 0) {
-      expenv = mk_environment(lcpl.tsc, TR7_NIL, 1);
+      expenv = mk_environment(lcpl.tsc, TR7_NIL, DEFAULT_ENV_SIZE);
       rc = cpl_deflib_export(cpl, libexp, libenv, expenv);
       if (rc >= 0) {
          libdsc = tr7_cons(lcpl.tsc, libname, expenv);
@@ -17136,7 +17137,7 @@ static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 
 void tr7_config_init_default(tr7_config_t *config)
 {
-   config->main_dictionary_size = SYMBOLS_SET_SIZE;
+   config->main_dictionary_size = GLOBAL_ENV_SIZE;
    config->malloc = malloc;
    config->free = free;
 }
@@ -17205,7 +17206,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 
    tsc->symbols_set = symbols_set_initial_value(tsc, config->main_dictionary_size);
    /* init global_env */
-   tsc->global_env = mk_environment(tsc, TR7_NIL, SYMBOLS_SET_SIZE);
+   tsc->global_env = mk_environment(tsc, TR7_NIL, config->main_dictionary_size);
    tsc->envir = tsc->global_env;
    symbols_set_add_predefined_symbols(tsc);
    init_stdports(tsc);
