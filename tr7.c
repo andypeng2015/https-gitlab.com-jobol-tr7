@@ -962,7 +962,6 @@ struct tr7_engine {
    tr7_t stof_params;        /* head of parameters a-list */
    tr7_t stof_dynawinds;     /* head of dynamic-wind list */
    tr7_t code;               /* next executed code */
-   tr7_t envir;              /* stack register for current environment */
    tr7_t typdesc_error;      /* record descriptor of error */
    tr7_t typdesc_read_error; /* record descriptor of read error */
    tr7_t typdesc_file_error; /* record descriptor of file error */
@@ -999,6 +998,8 @@ struct tr7_engine {
    int retcode;
 
    tr7_t global_env;         /* tr7_t to global environment */
+   tr7_t envir;              /* stack register for current environment */
+
    tr7_t c_nest;             /* stack for nested calls from C */
    tr7_t c_holds;            /* list of values held by external C */
    tr7_t libraries;          /* available libraries */
@@ -1911,10 +1912,10 @@ static void collect_garbage(tr7_engine_t tsc)
    /* mark system globals */
    mark(tsc, tsc->symbols_set);
    mark(tsc, tsc->global_env);
+   mark(tsc, tsc->envir);
    mark(tsc, tsc->libraries);
 
    /* mark current registers */
-   mark(tsc, tsc->envir);
    for (i = 0 ; i < tsc->nvalues ; i++)
       mark(tsc, tsc->values[i]);
    mark(tsc, tsc->stof_locals);
@@ -17156,13 +17157,13 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->loadenv = TR7_NIL;
    tsc->loadflags = 0;
    tsc->global_env = TR7_NIL;
+   tsc->envir = TR7_NIL;
    tsc->libraries = TR7_NIL;
    tsc->stof_locals = TR7_NIL;
    tsc->stof_guards = TR7_NIL;
    tsc->stof_params = TR7_NIL;
    tsc->stof_dynawinds = TR7_NIL;
    tsc->code = TR7_NIL;
-   tsc->envir = TR7_NIL;
    tsc->stack.head = NULL;
    tsc->stack.cur = NULL;
    tsc->stack.tail = NULL;
@@ -17230,13 +17231,13 @@ static void scheme_deinit(tr7_engine_t tsc)
    strbuff_start(tsc);
    tsc->symbols_set = TR7_NIL;
    tsc->global_env = TR7_NIL;
+   tsc->envir = TR7_NIL;
    tsc->libraries = TR7_NIL;
    tsc->stof_locals = TR7_NIL;
    tsc->stof_guards = TR7_NIL;
    tsc->stack.head = NULL;
    tsc->stack.cur = NULL;
    tsc->stack.tail = NULL;
-   tsc->envir = TR7_NIL;
    tsc->nvalues = 0;
    tsc->loadport = TR7_NIL;
    tsc->stdports[IDX_STDIN] = TR7_NIL;
