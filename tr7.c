@@ -1000,7 +1000,7 @@ struct tr7_engine {
 
    tr7_t global_env;         /* tr7_t to global environment */
    tr7_t c_nest;             /* stack for nested calls from C */
-   tr7_t held;               /* list of held values */
+   tr7_t c_holds;            /* list of values held by external C */
    tr7_t libraries;          /* available libraries */
 
    /* parameter implementation of standard ports */
@@ -1948,7 +1948,7 @@ static void collect_garbage(tr7_engine_t tsc)
       mark(tsc, tsc->recents[--i]);
    /* Mark any older stuff above nested C calls */
    mark(tsc, tsc->c_nest);
-   mark(tsc, tsc->held);
+   mark(tsc, tsc->c_holds);
 
    /* garbage collect */
    gc_collect(tsc);
@@ -17169,7 +17169,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->nvalues = 0;
    tsc->symbols_set = TR7_NIL;
    tsc->c_nest = TR7_NIL;
-   tsc->held = TR7_NIL;
+   tsc->c_holds = TR7_NIL;
    tsc->datums = TR7_NIL;
 #if WITH_DEBUG
    tsc->last_line = 0;
@@ -17244,6 +17244,8 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->stdports[IDX_STDERR] = TR7_NIL;
    tsc->loadenv = TR7_NIL;
    tsc->datums = TR7_NIL;
+   tsc->c_nest = TR7_NIL;
+   tsc->c_holds = TR7_NIL;
 #if WITH_DEBUG
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
@@ -17367,12 +17369,12 @@ void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_list_t *list, u
 
 void tr7_hold(tr7_engine_t tsc, tr7_t value)
 {
-   tsc->held = tr7_cons(tsc, value, tsc->held);
+   tsc->c_holds = tr7_cons(tsc, value, tsc->c_holds);
 }
 
 void tr7_unhold(tr7_engine_t tsc, tr7_t value)
 {
-   tr7_t *p = &tsc->held, c = tsc->held;
+   tr7_t *p = &tsc->c_holds, c = tsc->c_holds;
    while (!TR7_IS_NIL(c))
       if (!TR7EQ(value, TR7_CAR(c)))
          c = *(p = &TR7_CDR(c));
