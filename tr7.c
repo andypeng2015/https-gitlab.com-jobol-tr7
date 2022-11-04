@@ -8080,8 +8080,6 @@ static eval_status_t error_division_by_zero(tr7_engine_t tsc)
    return Error_0(tsc, "division by zero");
 }
 
-#define Error_not_yet_implemented(tsc) Error_0(tsc, "not yet implemented")
-
 static eval_status_t read_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
    tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_read_error);
