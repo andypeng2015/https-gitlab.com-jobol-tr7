@@ -456,7 +456,7 @@
 /*
 * return an HASH code for a pointer 'p'
 */
-#define HASHPTR(p)  ((int)((((uintptr_t)(p))>>4) & 0x7ffffff))
+#define HASHPTR(p)  ((unsigned)((((uintptr_t)(p))>>4) & 0x7ffffff))
 /*
 * HACK FOR OPERATORS
 *
@@ -1011,12 +1011,12 @@ struct tr7_engine {
 
    /* environments */
    struct {
+      tr7_t current;         /* the current environment */
       tr7_t null;            /* the null environment */
       tr7_t base;            /* the base environment */
 #if USE_SCHEME_REPL
       tr7_t interaction;     /* the interaction environment */
 #endif
-      tr7_t current;         /* the current environment */
    } env;
    tr7_t global_env;         /* tr7_t to global environment */
    tr7_t envir;              /* stack register for current environment */
@@ -1932,12 +1932,12 @@ static void collect_garbage(tr7_engine_t tsc)
 
    /* mark system globals */
    mark(tsc, tsc->symbols_set);
+   mark(tsc, tsc->env.current);
    mark(tsc, tsc->env.null);
    mark(tsc, tsc->env.base);
 #if USE_SCHEME_REPL
    mark(tsc, tsc->env.interaction);
 #endif
-   mark(tsc, tsc->env.current);
    mark(tsc, tsc->global_env);
    mark(tsc, tsc->envir);
    mark(tsc, tsc->libraries);
@@ -4359,7 +4359,6 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
    }
    return 0;
 }
-
 /*
 **************************************************************************
 * SECTION ENVIRONMENT
@@ -4378,36 +4377,50 @@ tr7_t mk_environment(tr7_engine_t tsc, tr7_t lower, int len)
       env->items[--len] = TR7_NIL;
    return push_recent_cell(tsc, env);
 }
-
+/*
+* search the location for the 'symbol' in 'env'
+* if found return it
+* otherwise, if tsc is not NULL, create it and return it
+* if tsc is NULL, search an existing location in lower environments
+*/
 static tr7_pair_t environment_location(tr7_engine_t tsc, tr7_t env, tr7_t symbol)
 {
    tr7_t h, y;
-   int count, index;
    tr7_environment_t e;
-   tr7_pair_t pair;
-
-   for ( ; !TR7_IS_NIL(env) ; env = e->lower) {
+   tr7_pair_t pair = NULL;
+   unsigned index, hash = HASHPTR(symbol);
+   while (TR7_IS_ENVIRONMENT(env)) {
+      /* search the symbol in current 'env' */
       e = TR7_TO_ENVIRONMENT(env);
-      count = (int)TR7_HEAD_VALUE(e->head);
-      index = count == 1 ? 0 : HASHPTR(symbol) % count;
+      index = hash % (unsigned)TR7_HEAD_UVALUE(e->head);
       y = h = e->items[index];
       pair = tr7_unsafe_assq_pair(symbol, y);
-      if (pair != NULL)
-         return pair;
-      if (tsc != NULL) {
-         pair = (tr7_pair_t)get_cells(tsc, 4, 0);
-         pair[0].car = symbol;
-         pair[0].cdr = TR7_VOID;
-         pair[1].car = TR7_FROM_PAIR(pair);
-         pair[1].cdr = h;
-         y = e->items[index] = TR7_FROM_PAIR(&pair[1]);
-         push_recent_alloc(tsc, y);
-         return pair;
+      if (pair == NULL) {
+         /* not found */
+         if (tsc == NULL) {
+            /* go lower */
+            env = e->lower;
+            continue;
+         }
+         /* creation ((symbol . VOID) . h) */
+         pair = (tr7_pair_t)get_cells(tsc, NCELL_OF_SIZE(2*sizeof*pair), 0);
+         if (pair != NULL) {
+            pair[0].car = symbol;
+            pair[0].cdr = TR7_VOID;
+            pair[1].car = TR7_FROM_PAIR(pair);
+            pair[1].cdr = h;
+            y = e->items[index] = TR7_FROM_PAIR(&pair[1]);
+            push_recent_alloc(tsc, y);
+         }
       }
+      break;
    }
-   return NULL;
+   return pair;
 }
-
+/*
+* get the value of 'symbol' in 'env'
+* return 1 if found or else 0
+*/
 static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
 {
    tr7_pair_t loc = environment_location(NULL, env, symbol);
@@ -4416,40 +4429,49 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
    *value = loc->cdr;
    return 1;
 }
-
-static int environment_set(tr7_engine_t tsc, tr7_t symbol, tr7_t value, tr7_t env, int create)
+/*
+* set the 'value' to the 'symbol' in 'env'
+* create the value if doesn't already exist
+* return 0 on memory exhaustion or 1 otherwise
+*/
+static int environment_set(tr7_engine_t tsc, tr7_t symbol, tr7_t value, tr7_t env)
 {
-   tr7_pair_t loc = environment_location(create ? tsc : NULL, env, symbol);
+   tr7_pair_t loc = environment_location(tsc, env, symbol);
    if (loc == NULL)
       return 0;
    loc->cdr = value;
    return 1;
 }
-
-static void new_slot_in_env(tr7_engine_t tsc, tr7_t variable, tr7_t value)
+/*
+* set the 'value' to the 'symbol' in current environment
+* return 0 on memory exhaustion or 1 otherwise
+*/
+static int new_slot_in_env(tr7_engine_t tsc, tr7_t symbol, tr7_t value)
 {
-   environment_set(tsc, variable, value, tsc->envir, 1);
+   return environment_set(tsc, symbol, value, tsc->envir);
 }
-
-/**
+/*
 * enumerate all the values of the given environment
 * and call the function 'fun' with closure, name and value
 * until it returns a non zero value.
 */
 static int environment_enumerate_depth(tr7_engine_t tsc, tr7_t env, env_enum_cb_t fun, void *closure, int depth)
 {
-   tr7_t y, x;
-   int count, idx, sts;
+   tr7_t cur, y;
+   tr7_pair_t loc;
+   unsigned count, idx;
+   int sts;
    tr7_environment_t e;
 
-   for (sts = 0 ; sts == 0 && !TR7_IS_NIL(env) && depth > 0 ; env = e->lower, depth--) {
-      e = TR7_TO_ENVIRONMENT(env);
-      count = (int)TR7_HEAD_VALUE(e->head);
+   for (sts = 0, cur = env ; sts == 0 && TR7_IS_ENVIRONMENT(cur) && depth > 0 ; cur = e->lower, depth--) {
+      e = TR7_TO_ENVIRONMENT(cur);
+      count = (unsigned)TR7_HEAD_UVALUE(e->head);
       for (idx = 0 ; !sts && idx < count ; idx++) {
          y = e->items[idx];
          while (sts == 0 && !TR7_IS_NIL(y)) {
-            x = TR7_CAR(y);
-            sts = fun(tsc, TR7_CAR(x), TR7_CDR(x), closure);
+            loc = TR7_TO_PAIR(TR7_CAR(y));
+            if (loc == environment_location(tsc, env, loc->car))
+               sts = fun(tsc, loc->car, loc->cdr, closure);
             y = TR7_CDR(y);
          }
       }
@@ -4485,12 +4507,6 @@ static const char *get_syn_name(tr7_uint_t index)
    return (const char*)predefined_symbols[synsymbs[index]].content;
 }
 
-static void add_builtin_op(tr7_engine_t tsc, tr7_t envir, symbolid_t symbolid, int opnum, int issyntax)
-{
-   tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_PROC(opnum);
-   tr7_t sb = SYMBOL_AT(symbolid);
-   environment_set(tsc, sb, op, envir, 1);
-}
 /*
 * search the builtin library of name
 */
@@ -4502,6 +4518,12 @@ static const libdef_t *search_builtin_lib(const char *name, unsigned len)
       if (0 == memcmp(name, it->name, len) && it->name[len] == 0)
          return it;
    return 0;
+}
+static void add_builtin_op(tr7_engine_t tsc, tr7_t envir, symbolid_t symbolid, int opnum, int issyntax)
+{
+   tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_PROC(opnum);
+   tr7_t sb = SYMBOL_AT(symbolid);
+   environment_set(tsc, sb, op, envir);
 }
 /*
 * record operators of a builtin library
@@ -8356,7 +8378,7 @@ static int has_library(tr7_engine_t tsc, tr7_t libname, int load)
 static int import_env_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
 {
    tr7_t envir = (tr7_t)closure;
-   int rc = environment_set(tsc, sym, val, envir, 1);
+   int rc = environment_set(tsc, sym, val, envir);
    return rc ? 0 : set_error_oom(tsc);
 }
 /*
@@ -16782,7 +16804,7 @@ static int cpl_export(cpl_t cpl, tr7_t args, tr7_t fromenv, tr7_t toenv)
          return cpl_error_validity(cpl, "export symbol not found", exports[1]);
       if (TR7_IS_VOID(value))
          return cpl_error_validity(cpl, "export symbol not defined", exports[1]);
-      rc = environment_set(cpl->tsc, exports[2], value, toenv, 1);
+      rc = environment_set(cpl->tsc, exports[2], value, toenv);
       if (!rc)
          return cpl_oom(cpl);
    }
@@ -17425,7 +17447,7 @@ void tr7_define(tr7_engine_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
       envir = tsc->envir;
    if (TR7_IS_NIL(envir))
       envir = tsc->global_env;
-   environment_set(tsc, symbol, value, envir, 1);
+   environment_set(tsc, symbol, value, envir);
 }
 
 void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure)
