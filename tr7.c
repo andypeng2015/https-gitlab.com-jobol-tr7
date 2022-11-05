@@ -1068,7 +1068,7 @@ typedef struct {
 */
 typedef struct {
    const char *name;    /* name ex: (scheme eval) become "scheme/eval" */
-   unsigned oper_last;  /* indice of the operator just after the last of the library */
+   unsigned proc_last;  /* indice of the procedure just after the last of the library */
    unsigned syn_last;   /* indice of the syntax just after the last of the library */
 } libdef_t;
 /*
@@ -2788,13 +2788,15 @@ static unsigned int utf8str_hash(const uint8_t *sutf8, size_t length)
    return hashed;
 }
 /*
+* convert 'length' bytes of 'src' in lower characters in 'dst'
+* TODO not frankly neither UNICODE nor UTF8, to be fixed
 */
-static const char *fold(char *low, const char *p, size_t length)
+static const char *fold(char *dst, const char *src, size_t length)
 {
    size_t i;
-   for (*low = 0, i = 0 ; i < length ; i++)
-      low[i] = towlower(p[i]);
-   return low;
+   for (*dst = 0, i = 0 ; i < length ; i++)
+      dst[i] = towlower(src[i]);
+   return dst;
 }
 /*
 **************************************************************************
@@ -3372,11 +3374,11 @@ static tr7_t symbols_set_all_symbols(tr7_engine_t tsc)
 * SECTION FILE_SEARCH
 * -------------------
 *
+* locate a file based on a dirname of dirlength,
+* a basename of baselength and set of possible suffixes
+* return the opened file for read or NULL
+* on success, path holds the filename
 */
-/* locate a file based on a dirname of dirlength,
- * a basename of baselength and set of possible suffixes
- * return the opened file for read or NULL
- * on success, path holds the filename */
 static int search_access_file_in(
    const char *dirname, int dirlength,
    const char *basename, int baselength,
@@ -3421,10 +3423,11 @@ static int search_access_file_in(
       }
    }
 }
-
-/* locate a file based basename of baselength, current context and envar
- * return the opened file for read or NULL
- * on success, path holds the filename */
+/*
+* locate a file based basename of baselength, current context and envar
+* return the opened file for read or NULL
+* on success, path holds the filename
+*/
 static int search_access_file(
    tr7_engine_t tsc,
    const char *basename, int baselength,
@@ -3466,7 +3469,6 @@ static int search_access_file(
    }
    return found;
 }
-
 /*
 **************************************************************************
 * SECTION DYNAMIC_LIBRARIES
@@ -3474,9 +3476,7 @@ static int search_access_file(
 * Handle shared library for load-extension
 */
 #if USE_DL
-
 #ifdef _WIN32
-
 static const void *extension_get(const char *extension, const char *entry)
 {
    const void *result = NULL;
@@ -3494,9 +3494,7 @@ static const void *extension_get(const char *extension, const char *entry)
    }
    return result;
 }
-
 #else
-
 static const void *extension_get(const char *extension, const char *entry)
 {
    const void *result = NULL;
@@ -3510,9 +3508,7 @@ static const void *extension_get(const char *extension, const char *entry)
    }
    return result;
 }
-
 #endif
-
 static int dl_load_ext(tr7_engine_t tsc, const char *name)
 {
    char filename[PATH_MAX + 1];
@@ -3536,18 +3532,11 @@ static int dl_load_ext(tr7_engine_t tsc, const char *name)
    }
    return 0;
 }
-
 #endif
-
-
 /*
 **************************************************************************
 * SECTION
 * --------------
-*
-*/
-/*
-**************************************************************************
 *
 */
 #if !USE_MATH
@@ -4489,24 +4478,23 @@ static int environment_enumerate(tr7_engine_t tsc, tr7_t env, env_enum_cb_t fun,
 }
 /*
 **************************************************************************
-* SECTION
-* --------------
+* SECTION BUILTIN_PROC_SYNTAX
+* ---------------------------
 *
+* returns the name of the procedure of index
 */
-
-static const char *get_proc_name(tr7_uint_t index, const char *defname)
+static const char *get_proc_name(tr7_uint_t index)
 {
    const proc_desc_t *ifo = &procedures[index];
    return (const char*)predefined_symbols[ifo->symbolid].content;
 }
-
+/*
+* returns the name of the syntax of index
+*/
 static const char *get_syn_name(tr7_uint_t index)
 {
-   if (index >= sizeof synsymbs / sizeof synsymbs[0])
-      return NULL;
    return (const char*)predefined_symbols[synsymbs[index]].content;
 }
-
 /*
 * search the builtin library of name
 */
@@ -4519,27 +4507,19 @@ static const libdef_t *search_builtin_lib(const char *name, unsigned len)
          return it;
    return 0;
 }
-static void add_builtin_op(tr7_engine_t tsc, tr7_t envir, symbolid_t symbolid, int opnum, int issyntax)
-{
-   tr7_t op = issyntax ? TR7_FROM_SYNTAX(opnum) : TR7_FROM_PROC(opnum);
-   tr7_t sb = SYMBOL_AT(symbolid);
-   environment_set(tsc, sb, op, envir);
-}
 /*
 * record operators of a builtin library
 */
 static void add_builtin_lib_oper(tr7_engine_t tsc, tr7_t envir, const libdef_t *slib)
 {
-   unsigned idx = slib == builtin_libs ? 0 : (slib-1)->oper_last;
-   unsigned end = slib->oper_last;
-   const proc_desc_t *op = &procedures[idx];
-
-   for ( ; idx != end ; idx++, op++)
-      add_builtin_op(tsc, envir, (symbolid_t)op->symbolid, idx, 0);
+   unsigned idx = slib == builtin_libs ? 0 : (slib-1)->proc_last;
+   unsigned end = slib->proc_last;
+   for ( ; idx != end ; idx++)
+      environment_set(tsc, SYMBOL_AT(procedures[idx].symbolid), TR7_FROM_PROC(idx), envir);
 
    /* aliases for (scheme base) */
    if (slib == builtin_libs)
-      add_builtin_op(tsc, envir, SYMBOLID(CALL_CC), PROCID(CALLCC), 0);
+      environment_set(tsc, SYMBOL(CALL_CC), PROC(CALLCC), envir);
 }
 /*
 * record operators of a builtin library
@@ -4549,12 +4529,12 @@ static void add_builtin_lib_syntax(tr7_engine_t tsc, tr7_t envir, const libdef_t
    unsigned idx = slib == builtin_libs ? 0 : (slib-1)->syn_last;
    unsigned end = slib->syn_last;
    for ( ; idx != end ; idx++)
-      add_builtin_op(tsc, envir, synsymbs[idx], idx, 1);
+      environment_set(tsc, SYMBOL_AT(synsymbs[idx]), TR7_FROM_SYNTAX(idx), envir);
 
    /* aliases for (scheme base) */
 #if !NO_WCHAR
    if (slib == builtin_libs)
-      add_builtin_op(tsc, envir, SYMBOLID(LAMBDA_CHAR), SYNTAXID(LAMBDA), 1);
+      environment_set(tsc, SYMBOL(LAMBDA_CHAR), SYNTAX(LAMBDA), envir);
 #endif
 }
 /*
@@ -4603,13 +4583,6 @@ static void init_environments(tr7_engine_t tsc)
 * --------------
 *
 */
-
-
-
-/*
-**************************************************************************
-*
-*/
 tr7_t tr7_make_C_func(tr7_engine_t tsc, tr7_t symbol, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure)
 {
    tr7_ff_t ff;
@@ -4639,12 +4612,6 @@ tr7_t tr7_make_C_func(tr7_engine_t tsc, tr7_t symbol, int min_args, int max_args
 * --------------
 *
 */
-
-/*
-**************************************************************************
-*
-*/
-
 /* make closure. */
 static tr7_t mk_closure(tr7_engine_t tsc, tr7_t description, tr7_t activation_frames, int kind)
 {
@@ -4688,11 +4655,6 @@ static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdept
 *
 */
 
-/*
-**************************************************************************
-*
-*/
-
 tr7_t mk_macro(tr7_engine_t tsc, tr7_t p)
 {
    if (TR7_IS_LAMBDA(p))
@@ -4717,11 +4679,6 @@ int tr7_is_proc(tr7_t t)
 **************************************************************************
 * SECTION
 * --------------
-*
-*/
-
-/*
-**************************************************************************
 *
 * Create a parameter object
 */
@@ -7104,7 +7061,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          port_write_utf8(tsc, pt, "#<");
          if (TR7_IS_PROC(item)) {
             /* operator */
-            const char *opname = get_proc_name(TR7_TO_PROC(item), NULL);
+            const char *opname = get_proc_name(TR7_TO_PROC(item));
             if (opname != NULL)
                port_write_utf8(tsc, pt, opname);
             else {
