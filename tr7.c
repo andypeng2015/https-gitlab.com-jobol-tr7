@@ -17262,7 +17262,6 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 
 
    /* init else */
-   new_slot_in_env(tsc, SYMBOL(ELSE), TR7_TRUE);    /* should really else be #t ? yes evals to true */
    stack_grow(tsc);
 
    tsc->no_recent = 0;           /* init done, record recents */
