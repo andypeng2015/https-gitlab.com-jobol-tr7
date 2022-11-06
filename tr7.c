@@ -4430,14 +4430,6 @@ static int environment_set(tr7_engine_t tsc, tr7_t symbol, tr7_t value, tr7_t en
    return 1;
 }
 /*
-* set the 'value' to the 'symbol' in current environment
-* return 0 on memory exhaustion or 1 otherwise
-*/
-static int new_slot_in_env(tr7_engine_t tsc, tr7_t symbol, tr7_t value)
-{
-   return environment_set(tsc, symbol, value, tsc->env.current);
-}
-/*
 * enumerate all the values of the given environment
 * and call the function 'fun' with closure, name and value
 * until it returns a non zero value.
