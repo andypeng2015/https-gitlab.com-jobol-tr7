@@ -4506,9 +4506,9 @@ static const libdef_t *search_builtin_lib(const char *name, unsigned len)
    return 0;
 }
 /*
-* record operators of a builtin library
+* record procedures of a builtin library
 */
-static void add_builtin_lib_oper(tr7_engine_t tsc, tr7_t envir, const libdef_t *slib)
+static void add_builtin_lib_proc(tr7_engine_t tsc, tr7_t envir, const libdef_t *slib)
 {
    unsigned idx = slib == builtin_libs ? 0 : (slib-1)->proc_last;
    unsigned end = slib->proc_last;
@@ -4516,8 +4516,12 @@ static void add_builtin_lib_oper(tr7_engine_t tsc, tr7_t envir, const libdef_t *
       environment_set(tsc, SYMBOL_AT(procedures[idx].symbolid), TR7_FROM_PROC(idx), envir);
 
    /* aliases for (scheme base) */
-   if (slib == builtin_libs)
+   if (slib == builtin_libs) {
       environment_set(tsc, SYMBOL(CALL_CC), PROC(CALLCC), envir);
+      environment_set(tsc, SYMBOL(CURR_INPORT), tsc->stdports[IDX_STDIN], envir);
+      environment_set(tsc, SYMBOL(CURR_OUTPORT), tsc->stdports[IDX_STDOUT], envir);
+      environment_set(tsc, SYMBOL(CURR_ERRPORT), tsc->stdports[IDX_STDERR], envir);
+   }
 }
 /*
 * record operators of a builtin library
@@ -4540,7 +4544,7 @@ static void add_builtin_lib_syntax(tr7_engine_t tsc, tr7_t envir, const libdef_t
 */
 static void add_builtin_lib(tr7_engine_t tsc, tr7_t envir, const libdef_t *slib)
 {
-   add_builtin_lib_oper(tsc, envir, slib);
+   add_builtin_lib_proc(tsc, envir, slib);
    add_builtin_lib_syntax(tsc, envir, slib);
 }
 /*
@@ -4554,7 +4558,7 @@ static void init_environments(tr7_engine_t tsc)
       add_builtin_lib(tsc, tsc->env.current, it);
 
    add_builtin_lib_syntax(tsc, tsc->env.null, builtin_libs);
-   add_builtin_lib_oper(tsc, tsc->env.base, builtin_libs);
+   add_builtin_lib_proc(tsc, tsc->env.base, builtin_libs);
 #if USE_SCHEME_REPL
 #define ADDLIB(name) add_builtin_lib(tsc, tsc->env.interaction, search_builtin_lib(name, strlen(name)))
 #if USE_SCHEME_FILE
@@ -7890,6 +7894,9 @@ static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
 }
 /*
 **************************************************************************
+* SECTION STDPORTS
+* ----------------
+*
 *
 */
 static tr7_t get_stdport(tr7_engine_t tsc, int num)
@@ -7910,18 +7917,11 @@ static void push_stdport(tr7_engine_t tsc, tr7_t value, int num)
 }
 #endif
 
-static void make_stdport(tr7_engine_t tsc, tr7_t symbol, int idx)
-{
-   tr7_t param = mk_parameter(tsc, TR7_NIL, TR7_NIL);
-   tsc->stdports[idx] = param;
-   new_slot_in_env(tsc, symbol, param);
-}
-
 static void init_stdports(tr7_engine_t tsc)
 {
-   make_stdport(tsc, SYMBOL(CURR_INPORT), IDX_STDIN);
-   make_stdport(tsc, SYMBOL(CURR_OUTPORT), IDX_STDOUT);
-   make_stdport(tsc, SYMBOL(CURR_ERRPORT), IDX_STDERR);
+   tsc->stdports[IDX_STDIN] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
+   tsc->stdports[IDX_STDOUT] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
+   tsc->stdports[IDX_STDERR] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
 }
 
 /*
@@ -17240,7 +17240,16 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->gc_verbose = 0;
    tsc->tracing = 0;
 
+   /* init port parameters */
+   init_stdports(tsc);
+
+   /* init symbols */
    tsc->symbols_set = symbols_set_initial_value(tsc, config->main_dictionary_size);
+   symbols_set_add_predefined_symbols(tsc);
+
+   init_errors(tsc);
+   tsc->typdesc_syntax_var = mk_record_desc(tsc, SYMBOL(SYNVAR), TR7_FALSE, 2);
+
    /* init global_env */
    tsc->global_env = mk_environment(tsc, TR7_NIL, config->main_dictionary_size);
    tsc->env.current = tsc->global_env;
@@ -17249,11 +17258,8 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 #if USE_SCHEME_REPL
    tsc->env.interaction = mk_environment(tsc, tsc->env.base, INTERACTION_ENV_SIZE);
 #endif
-   symbols_set_add_predefined_symbols(tsc);
-   init_stdports(tsc);
-   init_errors(tsc);
    init_environments(tsc);
-   tsc->typdesc_syntax_var = mk_record_desc(tsc, SYMBOL(SYNVAR), TR7_FALSE, 2);
+
 
    /* init else */
    new_slot_in_env(tsc, SYMBOL(ELSE), TR7_TRUE);    /* should really else be #t ? yes evals to true */
