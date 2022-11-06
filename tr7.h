@@ -1080,6 +1080,13 @@ struct tr7_ff {
 *****************************************************************************
 */
 
+typedef enum {
+   Tr7_Env_Null,
+   Tr7_Env_Base,
+   Tr7_Env_Interaction,
+   Tr7_Env_Full
+} tr7_env_kind_t;
+
 typedef struct tr7_config tr7_config_t;
 typedef void *(*tr7_malloc_t)(size_t);
 typedef void (*tr7_free_t)(void *);

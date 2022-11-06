@@ -1010,19 +1010,12 @@ struct tr7_engine {
    int retcode;
 
    /* environments */
-   struct {
-      tr7_t current;         /* the current environment */
-      tr7_t null;            /* the null environment */
-      tr7_t base;            /* the base environment */
-#if USE_SCHEME_REPL
-      tr7_t interaction;     /* the interaction environment */
-#endif
-   } env;
-   tr7_t global_env;         /* tr7_t to global environment */
+   tr7_t curenv;            /* the current environment */
+   tr7_t global_env;        /* tr7_t to global environment */
 
-   tr7_t c_nest;             /* stack for nested calls from C */
-   tr7_t c_holds;            /* list of values held by external C */
-   tr7_t libraries;          /* available libraries */
+   tr7_t c_nest;            /* stack for nested calls from C */
+   tr7_t c_holds;           /* list of values held by external C */
+   tr7_t libraries;         /* available libraries */
 
    /* parameter implementation of standard ports */
    tr7_t stdports[COUNT_IDX_STD];
@@ -1931,12 +1924,7 @@ static void collect_garbage(tr7_engine_t tsc)
 
    /* mark system globals */
    mark(tsc, tsc->symbols_set);
-   mark(tsc, tsc->env.current);
-   mark(tsc, tsc->env.null);
-   mark(tsc, tsc->env.base);
-#if USE_SCHEME_REPL
-   mark(tsc, tsc->env.interaction);
-#endif
+   mark(tsc, tsc->curenv);
    mark(tsc, tsc->global_env);
    mark(tsc, tsc->libraries);
 
@@ -4540,6 +4528,50 @@ static void add_builtin_lib(tr7_engine_t tsc, tr7_t envir, const libdef_t *slib)
    add_builtin_lib_syntax(tsc, envir, slib);
 }
 /*
+*/
+static tr7_t make_initial_environment(tr7_engine_t tsc, tr7_env_kind_t kind, unsigned size)
+{
+   const libdef_t *it;
+   tr7_t env = mk_environment(tsc, TR7_NIL, size);
+   if (!TR7_IS_NIL(env)) {
+      switch(kind) {
+      case Tr7_Env_Interaction:
+#define ADDLIB(name) add_builtin_lib(tsc, env, search_builtin_lib(name, strlen(name)))
+#if USE_SCHEME_FILE
+         ADDLIB("scheme/file");
+#endif
+#if USE_SCHEME_LOAD
+         ADDLIB("scheme/load");
+#endif
+#if USE_SCHEME_PROCESS_CONTEXT
+         ADDLIB("scheme/process-context");
+#endif
+#if USE_SCHEME_READ
+         ADDLIB("scheme/read");
+#endif
+#if USE_SCHEME_WRITE
+         ADDLIB("scheme/write");
+#endif
+#undef ADDLIB
+         /*@fallthrough@*/
+      default:
+      case Tr7_Env_Base:
+         add_builtin_lib_proc(tsc, env, builtin_libs);
+         /*@fallthrough@*/
+      case Tr7_Env_Null:
+         add_builtin_lib_syntax(tsc, env, builtin_libs);
+         break;
+      case Tr7_Env_Full:
+         it = &builtin_libs[sizeof builtin_libs / sizeof builtin_libs[0]];
+         while(it != builtin_libs)
+            add_builtin_lib(tsc, env, --it);
+         break;
+      }
+   }
+   return env;
+}
+
+/*
 * record the predefined operators
 */
 static void init_environments(tr7_engine_t tsc)
@@ -4547,29 +4579,7 @@ static void init_environments(tr7_engine_t tsc)
    const libdef_t *it = builtin_libs;
    const libdef_t *end = &builtin_libs[sizeof builtin_libs / sizeof builtin_libs[0]];
    for( ; it != end ; it++)
-      add_builtin_lib(tsc, tsc->env.current, it);
-
-   add_builtin_lib_syntax(tsc, tsc->env.null, builtin_libs);
-   add_builtin_lib_proc(tsc, tsc->env.base, builtin_libs);
-#if USE_SCHEME_REPL
-#define ADDLIB(name) add_builtin_lib(tsc, tsc->env.interaction, search_builtin_lib(name, strlen(name)))
-#if USE_SCHEME_FILE
-   ADDLIB("scheme/file");
-#endif
-#if USE_SCHEME_LOAD
-   ADDLIB("scheme/load");
-#endif
-#if USE_SCHEME_PROCESS_CONTEXT
-   ADDLIB("scheme/process-context");
-#endif
-#if USE_SCHEME_READ
-   ADDLIB("scheme/read");
-#endif
-#if USE_SCHEME_WRITE
-   ADDLIB("scheme/write");
-#endif
-#undef ADDLIB
-#endif
+      add_builtin_lib(tsc, tsc->curenv, it);
 }
 /*
 **************************************************************************
@@ -8561,7 +8571,7 @@ static eval_status_t _oper_ieval(tr7_engine_t tsc)
 */
 static eval_status_t _oper_senv(tr7_engine_t tsc)
 {
-   tsc->env.current = tsc->stack.cur[0];
+   tsc->curenv = tsc->stack.cur[0];
    POP(tsc, 1);
    return Cycle_Goto;
 }
@@ -12096,15 +12106,17 @@ static eval_status_t proc_jiffies_per_second(tr7_engine_t tsc, int nargs)
 /* implement 'load' */
 static eval_status_t proc_load(tr7_engine_t tsc, int nargs)
 {
+
    tr7_t file = tsc->stack.cur[0];
    const char *base = (const char*)TR7_CONTENT_STRING(file);
-   tr7_t env = nargs == 2 ? tsc->stack.cur[1] : tsc->env.current;
+   tr7_t env = nargs == 2 ? tsc->stack.cur[1]
+                : make_initial_environment(tsc, Tr7_Env_Interaction, SYMBOL_SET_SIZE);
    if (!load_enter_search_load(tsc, NULL, base, 0))
       return Error_1(tsc, "unable to open", file);
    POP(tsc, nargs);
    save_code_next(tsc);
-   stack_push_safe_3(tsc, OPER(REPL_READ), OPER(SENV), tsc->env.current);
-   tsc->env.current = env;
+   stack_push_safe_3(tsc, OPER(REPL_READ), OPER(SENV), tsc->curenv);
+   tsc->curenv = env;
    return Cycle_Goto;
 }
 #endif
@@ -12243,8 +12255,8 @@ static eval_status_t proc_eval(tr7_engine_t tsc, int nargs)
       /* stack after IEVAL EXPR */
    else {
       /* stack before EXPR ENV */
-      tr7_t env = tsc->env.current;
-      tsc->env.current = tsc->stack.cur[1];
+      tr7_t env = tsc->curenv;
+      tsc->curenv = tsc->stack.cur[1];
       tsc->stack.cur[1] = env;
       stack_push_safe_2(tsc, OPER(IEVAL), tsc->stack.cur[0]);
       tsc->stack.cur[2] = OPER(SENV);
@@ -12274,7 +12286,8 @@ static eval_status_t proc_environment(tr7_engine_t tsc, int nargs)
 /* implement 'interaction-environment' */
 static eval_status_t proc_interaction_environment(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 0, tsc->env.interaction);
+   tr7_t env = make_initial_environment(tsc, Tr7_Env_Interaction, SYMBOL_SET_SIZE);
+   return do_pop_continue_single(tsc, 0, env);
 }
 #endif
 
@@ -12287,7 +12300,7 @@ static eval_status_t proc_is_environment(tr7_engine_t tsc, int nargs)
 /* procedure 'defined?' */
 static eval_status_t proc_is_defined(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x, env = nargs > 1 ? tsc->stack.cur[1] : tsc->env.current;
+   tr7_t x, env = nargs > 1 ? tsc->stack.cur[1] : tsc->curenv;
    return do_pop_continue_boolean(tsc, nargs, environment_get(env, tsc->stack.cur[0], &x));
 }
 
@@ -12300,7 +12313,7 @@ static eval_status_t proc_symbols_set(tr7_engine_t tsc, int nargs)
 /* procedure 'current-environment' */
 static eval_status_t proc_current_environment(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 0, tsc->env.current);
+   return do_pop_continue_single(tsc, 0, tsc->curenv);
 }
 
 #if USE_DL
@@ -12688,7 +12701,7 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
 {
    /* If interactive, be nice to user. */
    if (tsc->loadflags & LOADF_SHOW_PROMPT) {
-      tsc->env.current = tsc->global_env;
+      tsc->curenv = tsc->global_env;
       if (tsc->strings[Tr7_StrID_Prompt]) {
          tr7_display_string(tsc, tsc->strings[Tr7_StrID_Prompt]);
          tr7_flush(tsc);
@@ -12893,7 +12906,7 @@ static int env2list_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
 }
 static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
 {
-   tr7_t env = nargs > 0 ? tsc->stack.cur[0] : tsc->env.current;
+   tr7_t env = nargs > 0 ? tsc->stack.cur[0] : tsc->curenv;
    tr7_t list = TR7_NIL;
    environment_enumerate(tsc, env, env2list_cb, &list);
    return do_pop_continue_single(tsc, nargs, list);
@@ -14103,7 +14116,7 @@ static int compile_search_pseudoloc_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *pse
 */
 static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc)
 {
-   return compile_search_pseudoloc_env(cpl, symbol, pseudoloc, cpl->tsc->env.current);
+   return compile_search_pseudoloc_env(cpl, symbol, pseudoloc, cpl->tsc->curenv);
 }
 /*
 * find the symbol item in the compiling environment
@@ -15786,7 +15799,7 @@ static tr7_pair_t syntax_search_in_definition(struct trfmr *trf, tr7_t symbol)
    else {
       vars = trf->cpltrf->vars;
       trf->cpltrf->vars = trf->dvars;
-      compile_get_pseudoloc(trf->cpltrf, symbol, &loc, trf->cpltrf->tsc->env.current, 0);
+      compile_get_pseudoloc(trf->cpltrf, symbol, &loc, trf->cpltrf->tsc->curenv, 0);
       trf->cpltrf->vars = vars;
    }
    return loc;
@@ -15795,7 +15808,7 @@ static tr7_pair_t syntax_search_in_definition(struct trfmr *trf, tr7_t symbol)
 static tr7_pair_t syntax_search_for_expression(struct trfmr *trf, tr7_t symbol)
 {
    tr7_pair_t loc;
-   compile_get_pseudoloc(trf->cpl, symbol, &loc, trf->cpl->tsc->env.current, 0);
+   compile_get_pseudoloc(trf->cpl, symbol, &loc, trf->cpl->tsc->curenv, 0);
    return loc;
 }
 /*
@@ -16313,7 +16326,7 @@ static int declare_transformer_spec(cpl_t cpl, tr7_t trfspec, tr7_t keyword, tr7
       return -1;
 
    /* record the rule */
-   *result = x = mk_transform(cpl->tsc, keyword, ellipsis, literals, rules, cpl->tsc->env.current);
+   *result = x = mk_transform(cpl->tsc, keyword, ellipsis, literals, rules, cpl->tsc->curenv);
    return TR7_IS_NIL(x) ? -1 : 0;
 }
 
@@ -16340,7 +16353,7 @@ static int declare_define_syntax(cpl_t cpl, tr7_t args)
       cpl->vars = TR7_CONS2(cpl->tsc, vardef, cpl->vars);
    }
    else {
-      tr7_pair_t loc = environment_location(cpl->tsc, cpl->tsc->env.current, keyword);
+      tr7_pair_t loc = environment_location(cpl->tsc, cpl->tsc->curenv, keyword);
       if (loc == NULL)
          return cpl_oom(cpl);
       loc->cdr = TR7_VOID;
@@ -16370,7 +16383,7 @@ static int compile_define_syntax_wvars(cpl_t cpl, tr7_t args, tr7_t wvars)
       loc = tr7_assq_pair(keyword, wvars);
    }
    else
-      loc = environment_location(cpl->tsc, cpl->tsc->env.current, keyword);
+      loc = environment_location(cpl->tsc, cpl->tsc->curenv, keyword);
    if (loc == NULL)
       return cpl_oom(cpl);
    loc->cdr = trf;
@@ -16459,7 +16472,7 @@ static int syn_macro(cpl_t cpl, tr7_t args)
 */
 static int syn_import(cpl_t cpl, tr7_t args)
 {
-   int rc = import(cpl->tsc, args, cpl->tsc->env.current);
+   int rc = import(cpl->tsc, args, cpl->tsc->curenv);
    if (rc < 0)
       rc = cpl_error_eval(cpl, cpl->tsc->values[0]);
    return rc;
@@ -16814,7 +16827,7 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
 
    /* process definitions of expanded content and restore environment */
    save_from_C_call(cpl->tsc);
-   lcpl.tsc->env.current = libenv;
+   lcpl.tsc->curenv = libenv;
    rc = cpl_deflib_defines(&lcpl, libexp);
    restore_from_C_call(cpl->tsc);
 
@@ -17180,12 +17193,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->loadport = TR7_NIL;
    tsc->loadenv = TR7_NIL;
    tsc->loadflags = 0;
-   tsc->env.current = TR7_NIL;
-   tsc->env.null = TR7_NIL;
-   tsc->env.base = TR7_NIL;
-#if USE_SCHEME_REPL
-   tsc->env.interaction = TR7_NIL;
-#endif
+   tsc->curenv = TR7_NIL;
    tsc->global_env = TR7_NIL;
    tsc->libraries = TR7_NIL;
    tsc->stof_locals = TR7_NIL;
@@ -17244,14 +17252,8 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 
    /* init global_env */
    tsc->global_env = mk_environment(tsc, TR7_NIL, config->main_dictionary_size);
-   tsc->env.current = tsc->global_env;
-   tsc->env.null = mk_environment(tsc, TR7_NIL, NULL_ENV_SIZE);
-   tsc->env.base = mk_environment(tsc, tsc->env.null, BASE_ENV_SIZE);
-#if USE_SCHEME_REPL
-   tsc->env.interaction = mk_environment(tsc, tsc->env.base, INTERACTION_ENV_SIZE);
-#endif
+   tsc->curenv = tsc->global_env;
    init_environments(tsc);
-
 
    /* init else */
    stack_grow(tsc);
@@ -17269,12 +17271,7 @@ static void scheme_deinit(tr7_engine_t tsc)
 
    strbuff_start(tsc);
    tsc->symbols_set = TR7_NIL;
-   tsc->env.current = TR7_NIL;
-   tsc->env.null = TR7_NIL;
-   tsc->env.base = TR7_NIL;
-#if USE_SCHEME_REPL
-   tsc->env.interaction = TR7_NIL;
-#endif
+   tsc->curenv = TR7_NIL;
    tsc->global_env = TR7_NIL;
    tsc->libraries = TR7_NIL;
    tsc->stof_locals = TR7_NIL;
@@ -17375,7 +17372,7 @@ int tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename)
                            fin == stdin ? LOADF_INTERACTIVE : 0))
       return 0; /* not found */
 
-   tsc->env.current = tsc->global_env;
+   tsc->curenv = tsc->global_env;
    do_load(tsc);
    return 1;
 }
@@ -17384,14 +17381,14 @@ void tr7_load_string(tr7_engine_t tsc, const char *cmd)
 {
    load_enter_string(tsc, (uint8_t*)cmd, NULL, 0);
 
-   tsc->env.current = tsc->global_env;
+   tsc->curenv = tsc->global_env;
    do_load(tsc);
 }
 
 void tr7_define(tr7_engine_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
 {
    if (TR7_IS_VOID(envir))
-      envir = tsc->env.current;
+      envir = tsc->curenv;
    if (TR7_IS_NIL(envir))
       envir = tsc->global_env;
    environment_set(tsc, symbol, value, envir);
@@ -17444,7 +17441,7 @@ void save_from_C_call(tr7_engine_t tsc)
    tsc->recent_count = 1;
    v = alloc_vector(tsc, 7);
    vec = TR7_TO_VECTOR(v);
-   vec->items[1] = tsc->env.current;
+   vec->items[1] = tsc->curenv;
    vec->items[2] = recents;
    vec->items[3] = tsc->stof_locals;
    vec->items[4] = tsc->stof_guards;
@@ -17460,7 +17457,7 @@ void save_from_C_call(tr7_engine_t tsc)
 void restore_from_C_call(tr7_engine_t tsc)
 {
    tr7_vector_t vec = TR7_TO_VECTOR(tsc->c_nest);
-   tsc->env.current = vec->items[1];
+   tsc->curenv = vec->items[1];
    tr7_t recents = vec->items[2];
    tsc->stof_locals = vec->items[3];
    tsc->stof_guards = vec->items[4];
@@ -17478,7 +17475,7 @@ tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args)
    tr7_uint_t old_loadflags = tsc->loadflags;
    tsc->loadflags = 0;
    save_from_C_call(tsc);
-   tsc->env.current = tsc->global_env;
+   tsc->curenv = tsc->global_env;
    tsc->retcode = 0;
    stack_push_safe_1(tsc, OPER(LEAVE));
    tsc->code = TR7_NIL;
