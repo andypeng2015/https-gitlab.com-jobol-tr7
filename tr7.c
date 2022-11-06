@@ -4570,17 +4570,6 @@ static tr7_t make_initial_environment(tr7_engine_t tsc, tr7_env_kind_t kind, uns
    }
    return env;
 }
-
-/*
-* record the predefined operators
-*/
-static void init_environments(tr7_engine_t tsc)
-{
-   const libdef_t *it = builtin_libs;
-   const libdef_t *end = &builtin_libs[sizeof builtin_libs / sizeof builtin_libs[0]];
-   for( ; it != end ; it++)
-      add_builtin_lib(tsc, tsc->curenv, it);
-}
 /*
 **************************************************************************
 * SECTION
@@ -17173,6 +17162,7 @@ static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 
 void tr7_config_init_default(tr7_config_t *config)
 {
+   config->default_environment = Tr7_Env_Base;
    config->main_dictionary_size = SYMBOL_SET_SIZE;
    config->malloc = malloc;
    config->free = free;
@@ -17251,9 +17241,8 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->typdesc_syntax_var = mk_record_desc(tsc, SYMBOL(SYNVAR), TR7_FALSE, 2);
 
    /* init global_env */
-   tsc->global_env = mk_environment(tsc, TR7_NIL, config->main_dictionary_size);
+   tsc->global_env = make_initial_environment(tsc, config->default_environment, config->main_dictionary_size);
    tsc->curenv = tsc->global_env;
-   init_environments(tsc);
 
    /* init else */
    stack_grow(tsc);

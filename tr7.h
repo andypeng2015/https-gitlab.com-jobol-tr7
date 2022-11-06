@@ -1093,9 +1093,10 @@ typedef void (*tr7_free_t)(void *);
 
 struct tr7_config
 {
-   int           main_dictionary_size;
-   tr7_malloc_t  malloc;
-   tr7_free_t    free;
+   tr7_env_kind_t default_environment;
+   unsigned       main_dictionary_size;
+   tr7_malloc_t   malloc;
+   tr7_free_t     free;
 };
 
 
@@ -1424,6 +1425,7 @@ TR7_EXPORT void tr7_flush(tr7_engine_t tsc);
 TR7_EXPORT int tr7_is_error(tr7_engine_t tsc, tr7_t item);
 TR7_EXPORT int tr7_is_read_error(tr7_engine_t tsc, tr7_t item);
 TR7_EXPORT int tr7_is_file_error(tr7_engine_t tsc, tr7_t item);
+
 TR7_EXPORT tr7_t tr7_error_message(tr7_engine_t tsc, tr7_t errobj);
 TR7_EXPORT tr7_t tr7_error_irritants(tr7_engine_t tsc, tr7_t errobj);
 TR7_EXPORT tr7_t tr7_error_stack(tr7_engine_t tsc, tr7_t errobj);

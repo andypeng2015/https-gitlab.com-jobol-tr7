@@ -217,6 +217,7 @@ int main()
 
 int main(int argc, char **argv)
 {
+   tr7_config_t cfg;
    tr7_engine_t tsc;
    int retcode;
    int isfile = 1;
@@ -235,7 +236,9 @@ int main(int argc, char **argv)
    setvbuf(stdin, NULL, _IOLBF, 0);
    setvbuf(stdout, NULL, _IOLBF, 0);
    setvbuf(stderr, NULL, _IOLBF, 0);
-   tsc = tr7_engine_create(NULL);
+   tr7_config_init_default(&cfg);
+   cfg.default_environment = Tr7_Env_Full;
+   tsc = tr7_engine_create(&cfg);
    if (!tsc) {
       fprintf(stderr, "Could not initialize!\n");
       return 2;
