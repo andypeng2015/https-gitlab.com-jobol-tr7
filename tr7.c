@@ -4672,11 +4672,10 @@ int tr7_is_proc(tr7_t t)
           || TR7_IS_CONTINUATION(t)
           || TR7_IS_FF(t);
 }
-
 /*
 **************************************************************************
-* SECTION
-* --------------
+* SECTION PARAMETERS
+* ------------------
 *
 * Create a parameter object
 */
@@ -4688,6 +4687,40 @@ static tr7_t mk_parameter(tr7_engine_t tsc, tr7_t init, tr7_t converter)
    p->value = init;
    p->converter = converter;
    return push_recent_cell(tsc, p);
+}
+/*
+*/
+static tr7_t parameter_get(tr7_engine_t tsc, tr7_t param)
+{
+   tr7_pair_t latest = tr7_assq_pair(param, tsc->stof_params);
+   return latest ? latest->cdr : TR7_TO_PARAMETER(param)->value;
+}
+/*
+*/
+static void parameter_set(tr7_engine_t tsc, tr7_t param, tr7_t value)
+{
+   tr7_pair_t latest = tr7_assq_pair(param, tsc->stof_params);
+   if (latest)
+      latest->cdr = value;
+   else
+      TR7_TO_PARAMETER(param)->value = value;
+}
+/*
+*/
+static void parameter_push(tr7_engine_t tsc, tr7_t param, tr7_t value)
+{
+   tsc->stof_params = tr7_cons(tsc, tr7_cons(tsc, param, value), tsc->stof_params);
+}
+/*
+*/
+static void parameter_pop(tr7_engine_t tsc, int count)
+{
+   tr7_t top = tsc->stof_params;
+   while(count) {
+      top = TR7_CDR(top);
+      count--;
+   }
+   tsc->stof_params = top;
 }
 /*
 **************************************************************************
@@ -7855,42 +7888,6 @@ static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
       }
    }
 }
-/*
-**************************************************************************
-* SECTION PARAMETERS
-* ------------------
-*
-*/
-static tr7_t parameter_get(tr7_engine_t tsc, tr7_t param)
-{
-   tr7_pair_t latest = tr7_assq_pair(param, tsc->stof_params);
-   return latest ? latest->cdr : TR7_TO_PARAMETER(param)->value;
-}
-
-static void parameter_set(tr7_engine_t tsc, tr7_t param, tr7_t value)
-{
-   tr7_pair_t latest = tr7_assq_pair(param, tsc->stof_params);
-   if (latest)
-      latest->cdr = value;
-   else
-      TR7_TO_PARAMETER(param)->value = value;
-}
-
-static void parameter_push(tr7_engine_t tsc, tr7_t param, tr7_t value)
-{
-   tsc->stof_params = tr7_cons(tsc, tr7_cons(tsc, param, value), tsc->stof_params);
-}
-
-static void parameter_pop(tr7_engine_t tsc, int count)
-{
-   tr7_t top = tsc->stof_params;
-   while(count) {
-      top = TR7_CDR(top);
-      count--;
-   }
-   tsc->stof_params = top;
-}
-
 /*
 **************************************************************************
 *
