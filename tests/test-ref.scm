@@ -1,6 +1,13 @@
 ;#! ./tr7 -1
 ;
 ; vim: noai ts=3 sw=3 expandtab
+(import (tr7 trace) (tr7 gc)
+   (scheme base)
+   (scheme case-lambda)
+   (scheme char)
+   (scheme cxr)
+   (scheme inexact)
+   (scheme lazy))
 ;(tr7-tracing 1)
 (tr7-show-eval #t)
 ;(tr7-show-compile #t)

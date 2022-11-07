@@ -3,7 +3,7 @@
 (tr7-show-prompt #t)
 #f
 tr7> TOTO
-Error: (test-ref.scm : 11) unbound variable: TOTO
+Error: (test-ref.scm : 18) unbound variable: TOTO
 tr7> (define |two words| "due parole")
 tr7> |two words|
 "due parole"
@@ -13,13 +13,13 @@ tr7> (define fact (lambda (n) (if (= n 0) 1 (* n (fact (- n 1))))))
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (test-ref.scm : 28) unbound variable: FACT
+Error: (test-ref.scm : 35) unbound variable: FACT
 tr7> (fact 5)
 120
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (test-ref.scm : 33) unbound variable: FACT
+Error: (test-ref.scm : 40) unbound variable: FACT
 tr7> (fact 5)
 120
 tr7> (let ((x (list 'a 'b 'c))) (set-cdr! (cddr x) x) x)
@@ -68,7 +68,7 @@ tr7> (+ 3 4)
 tr7> ((if #f + *) 3 4)
 12
 tr7> (lambda (x) (+ x x))
-#<LAMBDA #(1 1 #1=(__GETLA0__ 4 __GETLA0__ 4 __PROC__ 2 #<+>) #<VOID> "test-ref.scm" ((#1# . 82)))>
+#<LAMBDA #(1 1 #1=(__GETLA0__ 4 __GETLA0__ 4 __PROC__ 2 #<+>) #<VOID> "test-ref.scm" ((#1# . 89)))>
 tr7> ((lambda (x) (+ x x)) 4)
 8
 tr7> (define reverse-subtract (lambda (x y) (- y x)))
@@ -82,7 +82,7 @@ tr7> ((lambda x x) 3 4 5 6)
 tr7> ((lambda (x y . z) z) 3 4 5 6)
 (5 6)
 tr7> ((lambda x (list 'hello . x)) 3 4 5 6)
-Error: (test-ref.scm : 96) improper list: ('hello . x)
+Error: (test-ref.scm : 103) improper list: ('hello . x)
 tr7> (if (> 3 2) 'yes 'no)
 yes
 tr7> (if (> 2 3) 'yes 'no)
@@ -290,7 +290,7 @@ tr7> (be-like-begin sequence)
 tr7> (sequence 1 2 3 4)
 4
 tr7> (let-syntax ((simple-let (syntax-rules () ((_ (head ... ((x . y) val) . tail) body1 body2 ...) (syntax-error "expected an identifier but got" (x . y))) ((_ ((name val) ...) body1 body2 ...) ((lambda (name ...) body1 body2 ...) val ...))))) (simple-let (z ((2 3) 4) 9) body))
-Error: (test-ref.scm : 463) syntax-error reporting: ("expected an identifier but got" (2 3))
+Error: (test-ref.scm : 470) syntax-error reporting: ("expected an identifier but got" (2 3))
 tr7> (define add3 (lambda (x) (+ x 3)))
 tr7> (add3 3)
 6
@@ -658,13 +658,13 @@ tr7> (car '((a) b c d))
 tr7> (car '(1 . 2))
 1
 tr7> (car '())
-Error: (test-ref.scm : 754) when calling car, argument 1 must be pair: (())
+Error: (test-ref.scm : 761) when calling car, argument 1 must be pair: (())
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
-Error: (test-ref.scm : 758) when calling cdr, argument 1 must be pair: (())
+Error: (test-ref.scm : 765) when calling cdr, argument 1 must be pair: (())
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -816,7 +816,7 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (test-ref.scm : 867) invalid argument
+Error: (test-ref.scm : 874) invalid argument
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1404,5 +1404,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 56371 items were recovered (450968), 149987513 free now (1199900104/1200000000).
+gc...done: 56882 items were recovered (455056), 149986121 free now (1199888968/1200000000).
 tr7> 

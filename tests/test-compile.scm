@@ -1,6 +1,7 @@
 ;;; testing compilation
 
-(import (scheme write))
+(import (scheme write) (scheme eval)
+        (scheme lazy) (scheme case-lambda))
 
 (define a '<a>)
 (define b '<b>)

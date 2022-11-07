@@ -1,4 +1,6 @@
 ;;; testing of tr7
+(import (tr7 trace) (tr7 gc) (scheme char))
+
 (tr7-gc-verbose #t)
 (tr7-gc)
 ;(tr7-tracing 1)

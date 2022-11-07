@@ -237,7 +237,7 @@ int main(int argc, char **argv)
    setvbuf(stdout, NULL, _IOLBF, 0);
    setvbuf(stderr, NULL, _IOLBF, 0);
    tr7_config_init_default(&cfg);
-   cfg.default_environment = Tr7_Env_Full;
+   cfg.default_environment = Tr7_Env_Interaction;
    tsc = tr7_engine_create(&cfg);
    if (!tsc) {
       fprintf(stderr, "Could not initialize!\n");

@@ -292,6 +292,9 @@
 #ifndef SIZE_PREFIXING_BUFFER
 #define SIZE_PREFIXING_BUFFER 200
 #endif
+#ifndef DEFAULT_ENVIRONMENT
+#define DEFAULT_ENVIRONMENT   Tr7_Env_Base
+#endif
 /*
 * Tunable code optimizations:
 * ----------------------------+---+----------------------------------
@@ -12095,7 +12098,6 @@ static eval_status_t proc_jiffies_per_second(tr7_engine_t tsc, int nargs)
 /* implement 'load' */
 static eval_status_t proc_load(tr7_engine_t tsc, int nargs)
 {
-
    tr7_t file = tsc->stack.cur[0];
    const char *base = (const char*)TR7_CONTENT_STRING(file);
    tr7_t env = nargs == 2 ? tsc->stack.cur[1]
@@ -17162,7 +17164,7 @@ static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 
 void tr7_config_init_default(tr7_config_t *config)
 {
-   config->default_environment = Tr7_Env_Base;
+   config->default_environment = DEFAULT_ENVIRONMENT;
    config->main_dictionary_size = SYMBOL_SET_SIZE;
    config->malloc = malloc;
    config->free = free;
