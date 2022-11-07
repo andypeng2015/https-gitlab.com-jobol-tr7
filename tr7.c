@@ -8513,7 +8513,7 @@ static int import(tr7_engine_t tsc, tr7_t args, tr7_t envir)
 
    /* import all importset of the list */
    for (iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
-      set = TR7_CAR(args);
+      set = TR7_CAR(iter);
       rc = import_importset(tsc, set, import_env_cb, (void*)envir);
       if (rc < 0)
          return rc;
