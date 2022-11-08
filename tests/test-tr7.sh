@@ -8,6 +8,8 @@ export TR7_LIB_PATH=$(dirname $PWD)
 
 list=
 for x in "$@"; do
+  x=${x#test-}
+  x=${x%.scm}
   list="$list test-$x.scm"
 done
 if [ -z "$list" ]; then
