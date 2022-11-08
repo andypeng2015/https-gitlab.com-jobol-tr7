@@ -216,6 +216,7 @@
 *  STACK_GROW_DIV             :     3 : Stack grow divisor
 *  STACK_GROW_INC             :     3 : Stack grow increment
 *  SIZE_PREFIXING_BUFFER      :   200 : size of the buffer used when prefixing
+*  DEFAULT_ENVIRONMENT : Tr7_Env_Base : The default environment
 */
 #ifndef ITEM_NSEGMENT
 //#define ITEM_NSEGMENT   10
