@@ -66,7 +66,6 @@
 *  USE_SCHEME_REPL            : 1 : Implement (scheme repl)
 *  USE_SCHEME_TIME            : 1 : Implement (scheme time)
 *  USE_SCHEME_WRITE           : 1 : Implement (scheme write)
-*  USE_SCHEME_R5RS            : 0 : Implement part of (scheme r5rs)
 *  USE_SRFI_136               : 1 : Implement (srfi 136)
 */
 #ifndef USE_SCHEME_CASE_LAMBDA
@@ -110,9 +109,6 @@
 #endif
 #ifndef USE_SCHEME_WRITE
 #define USE_SCHEME_WRITE 1
-#endif
-#ifndef USE_SCHEME_R5RS
-#define USE_SCHEME_R5RS 0
 #endif
 /*
 * Other SRFI
@@ -18181,10 +18177,6 @@ _BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
    _PROC___(proc_symbols_set, "symbols-set", 0, 0, NULL, SYMSET)
    _PROC___(proc_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
    _PROC___(proc_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
-#if USE_SCHEME_R5RS
-/*   _PROC___(_oper_schreportenv, "scheme-report-environment", 1, 1, TR7ARG_NATURAL, SCH_ENV) */
-/*   _PROC___(_oper_nullenv, "null-environment", 1, 1, TR7ARG_NATURAL, NUL_ENV) */
-#endif
 _END_LIBRARY_(tr7_environment)
 
 #if USE_DL

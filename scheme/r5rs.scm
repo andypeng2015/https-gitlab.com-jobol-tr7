@@ -55,10 +55,10 @@
           char-downcase char-lower-case? char-numeric? char-upcase char-upper-case?
           char-whitespace? string-ci<=? string-ci<? string-ci=? string-ci>=? string-ci>?)))
 
-;  (cond-expand
-;    ((library (scheme complex))
-;        (import (scheme complex))
-;         (export angle imag-part magnitude make-polar make-rectangular real-part)))
+  (cond-expand
+    ((library (scheme complex))
+        (import (scheme complex))
+         (export angle imag-part magnitude make-polar make-rectangular real-part)))
 
   (cond-expand
     ((library (scheme cxr))
@@ -111,9 +111,28 @@
        (import (only (scheme write) display write))
         (export display write)))
 
-;  (cond-expand
-;    ((library (tr7 environment))
-;        (import (tr7 environment))
-;         (export null-environment scheme-report-environment)))
+  (cond-expand
+    ((library (scheme eval))
+      (import (only (scheme eval) environment))
+      (export null-environment scheme-report-environment)
+
+      (begin
+
+        (define (scheme-report-environment version)
+          (if (equal? version 5)
+            (environment '(scheme r5rs))
+            (error "unsupported version" version)))
+
+        (define (null-environment version)
+          (if (equal? version 5)
+            (environment '(only (scheme base)
+                and begin case cond cond-expand define
+                define-library define-record-type define-syntax
+                define-values do guard if import include
+                include-ci lambda let let* letrec letrec*
+                letrec-syntax let-syntax let*-values let-values
+                or quasiquote quote set!  syntax-error unless
+                when))
+            (error "unsupported version" version))))))
 )
 
