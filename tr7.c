@@ -17643,6 +17643,12 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    ___OPER_(_oper_dwafter, DWAFTER)
    ___OPER_(_oper_dwpop, DWPOP)
 
+   ___OPER_(_oper_repl_read, REPL_READ)
+   ___OPER_(_oper_repl_compile, REPL_COMPILE)
+   ___OPER_(_oper_repl_eval, REPL_EVAL)
+   ___OPER_(_oper_repl_print, REPL_PRINT)
+   ___OPER_(_oper_repl_guard, REPL_GUARD)
+
    _PROC___(proc_compile, "compile", 1, 1, TR7ARG_ANY, COMPILE)
 
    /*------- derived (4.2) ----------*/
@@ -18212,14 +18218,6 @@ _BEGIN_LIBRARY_(tr7_debug, "tr7/debug")
    _PROC___(proc_error_stack, "error-object-stack", 1, 1, TR7ARG_ERROBJ, ERRORSTACK)
 _END_LIBRARY_(tr7_debug)
 #endif
-
-_BEGIN_LIBRARY_(tr7_repl, "tr7/repl")
-   ___OPER_(_oper_repl_read, REPL_READ)
-   ___OPER_(_oper_repl_compile, REPL_COMPILE)
-   ___OPER_(_oper_repl_eval, REPL_EVAL)
-   ___OPER_(_oper_repl_print, REPL_PRINT)
-   ___OPER_(_oper_repl_guard, REPL_GUARD)
-_END_LIBRARY_(tr7_repl)
 
 /*================= tuning ====================*/
 #ifdef TR7_EXTRA_CODE
