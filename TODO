@@ -3,10 +3,7 @@ TODO LIST
 
 conformity
 ----------
- - implement 'scheme-report-environment' and 'null-environment'
  - implement immutable pairs, improve management of immutables
- - finalize import of built-in (scheme ...) libraries (today always in the environment)
- - implement partial stack for dynamic-wind+call/cc
 
 fixes
 -----
@@ -19,11 +16,6 @@ fixes
  - detecting errors in define-record-type
  - modify mk_atom to not use fold with fixed length
  - correctly process records in writes (loop/shared)
- - change load-extension to import a NULL terminated
-   list of named functions because it solves the issue
-   of converting object pointer to function pointer
-   and it looks more direct (use conventional "#init#"
-   for init)
 
 features
 --------
@@ -34,5 +26,4 @@ features
  - candidate built-in srfi: 151 (bit ops) & 13 (strings) & 4 (vectors) & 181 (ports) ... ?
  - improve debugging experience
  - collect unused symbols (but dangerous)
- - precompilation before evaluation
  - extendable equal? from list of (predicate . compare): (and (predicate a) (predicate b) (compare a b))
