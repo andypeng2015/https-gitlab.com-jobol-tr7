@@ -1091,7 +1091,6 @@ static int compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
 #endif
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs);
-static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code);
 
 void save_from_C_call(tr7_engine_t tsc);
 void restore_from_C_call(tr7_engine_t tsc);
@@ -13261,19 +13260,17 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
       case TR7_HEAD_KIND_PARAMETER:
          if (nargs == 0) {
             set_value(tsc, parameter_get(tsc, oper));
-            save_code_next(tsc); /* TODO: must be removed at end */
-            return Cycle_Return;
+            return Cycle_Continue;
          }
          if (nargs != 1)
             return Error_0(tsc, "too much parameter argument");
          x = tsc->stack.cur[0];
-         POP(tsc, 1);
          zz = TR7_TO_PARAMETER(oper)->converter;
+         POP(tsc, 1);
          if (TR7_IS_NIL(zz)) {
-            parameter_set(tsc, oper, x);
             set_value(tsc, x);
-            save_code_next(tsc); /* TODO: must be removed at end */
-            return Cycle_Return;
+            parameter_set(tsc, oper, x);
+            return Cycle_Continue;
          }
          save_code_next(tsc);
          stack_push_safe_2(tsc, OPER(PARAMCVT), oper);
@@ -13285,7 +13282,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
       }
    }
 
-   return Error_1(tsc, "illegal function", oper);
+   return Error_1(tsc, "invalid callable", oper);
 }
 /*
 */
@@ -13584,7 +13581,9 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
             return Error_1(tsc, "not a parameter", tsc->values[0]);
          parameter_push(tsc, tsc->values[0], TR7_TO_PARAMETER(tsc->values[0])->value);
          tsc->code = code;
-         return execute_call(tsc, tsc->values[0], 1);
+         sts = execute_call(tsc, tsc->values[0], 1);
+         if (sts != Cycle_Continue)
+            return sts;
 
       CASE(item, INSTR(DEFRECORD))
 
