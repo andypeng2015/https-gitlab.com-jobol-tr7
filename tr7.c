@@ -801,13 +801,12 @@ typedef enum {
 /*
 * Definition of eval status
 * -------------------------
-* TODO: comment
+* TODO: cleanup and comment
 */
 typedef enum {
    Cycle_Continue,
    Cycle_Goto,
    Cycle_Return,
-   Cycle_Error,
    Cycle_Raise,
    Cycle_Raise_Cont,
    Cycle_Exit,
@@ -1082,8 +1081,6 @@ static void finalize_port(tr7_engine_t tsc, tr7_cell_t a);
 static int port_write_utf8_length(tr7_engine_t tsc, port_t *pt, const char *s, unsigned len);
 static tr7_t get_stdport(tr7_engine_t tsc, int num);
 static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
-static eval_status_t do_raise_value(tr7_engine_t tsc, int continuable);
-static eval_status_t do_raise(tr7_engine_t tsc, int continuable, tr7_t errobj);
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t tok);
 static int do_load(tr7_engine_t tsc);
 #if WITH_DEBUG
@@ -8060,7 +8057,7 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
 
 static int set_error_desc(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
 {
-   tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_error);
+   tr7_t e = mk_error_1(tsc, s, a, errdsc);
    set_value(tsc, e);
    return -1;
 }
@@ -8075,10 +8072,20 @@ static int set_error_oom(tr7_engine_t tsc)
    return set_error(tsc, "out of memory", TR7_FALSE);
 }
 
+static eval_status_t raise_error(tr7_engine_t tsc, tr7_t error)
+{
+   set_value(tsc, error);
+   return Cycle_Raise;
+}
+
+static eval_status_t raise_make_error(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
+{
+   return raise_error(tsc, mk_error_1(tsc, s, a, errdsc));
+}
+
 static eval_status_t Error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_error);
-   return do_raise(tsc, 0, e);
+   return raise_make_error(tsc, s, a, tsc->typdesc_error);
 }
 
 static eval_status_t Error_0(tr7_engine_t tsc, const char *s)
@@ -8113,14 +8120,12 @@ static eval_status_t error_division_by_zero(tr7_engine_t tsc)
 
 static eval_status_t read_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_read_error);
-   return do_raise(tsc, 0, e);
+   return raise_make_error(tsc, s, a, tsc->typdesc_read_error);
 }
 
 static eval_status_t file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   tr7_t e = mk_error_1(tsc, s, a, tsc->typdesc_file_error);
-   return do_raise(tsc, 0, e);
+   return raise_make_error(tsc, s, a, tsc->typdesc_file_error);
 }
 /*
 **************************************************************************
@@ -8552,7 +8557,7 @@ static eval_status_t _oper_ieval(tr7_engine_t tsc)
    rc = compile(tsc, tsc->stack.cur[0]);
 #endif
    POP(tsc, 1);
-   return rc >= 0 ? s_run(tsc, tsc->values[0]) : do_raise_value(tsc, 0);
+   return rc >= 0 ? s_run(tsc, tsc->values[0]) : Cycle_Raise;
 }
 /*
 * implement OPERID(SENV)
@@ -8668,7 +8673,7 @@ static eval_status_t _oper_parampop1(tr7_engine_t tsc)
 */
 static eval_status_t _oper_reraise(tr7_engine_t tsc)
 {
-   return do_raise(tsc, 0, tsc->stack.cur[0]);
+   return raise_error(tsc, tsc->stack.cur[0]);
 }
 /*************************************************************************
 * SECTION GUARDS
@@ -8700,13 +8705,12 @@ static int guard_push(tr7_engine_t tsc, tr7_t handler, guard_type_t type)
    return 0;
 }
 /*
-* raise the error 'errobj', use current guard to process it.
+* raise the error in current value, use current guard to process it.
 */
-static eval_status_t do_raise(tr7_engine_t tsc, int continuable, tr7_t errobj)
+static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
 {
-   tr7_t handler;
-   tr7_t guard;
    guard_type_t type;
+   tr7_t handler, guard, errobj = tsc->values[0];
 
    for(;;) {
       /* get current guard */
@@ -8745,10 +8749,6 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable, tr7_t errobj)
          break;
       }
    }
-}
-static eval_status_t do_raise_value(tr7_engine_t tsc, int continuable)
-{
-   return do_raise(tsc, continuable, tsc->values[0]);
 }
 /*************************************************************************
 * SECTION SCHEME_BASE
@@ -8791,7 +8791,7 @@ static eval_status_t proc_with_exception_handler(tr7_engine_t tsc, int nargs)
 /* implement 'raise' */
 static eval_status_t proc_raise(tr7_engine_t tsc, int nargs)
 {
-   return do_raise(tsc, 0, tsc->stack.cur[0]);
+   return raise_error(tsc, tsc->stack.cur[0]);
 }
 
 /* implement 'raise-continuable' */
@@ -8801,7 +8801,7 @@ static eval_status_t proc_raise_continuable(tr7_engine_t tsc, int nargs)
    tsc->nvalues = 1;
    POP(tsc, 1);
    save_code_next(tsc);
-   return do_raise_value(tsc, 1);
+   return Cycle_Raise_Cont;
 }
 
 /* implement 'error' */
@@ -8809,7 +8809,7 @@ static eval_status_t proc_error(tr7_engine_t tsc, int nargs)
 {
    tr7_t irr = tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL);
    tr7_t err = mk_error_instance(tsc, tsc->typdesc_error, tsc->stack.cur[0], irr);
-   return do_raise(tsc, 0, err);
+   return raise_error(tsc, err);
 }
 
 /* implement 'error-object?' */
@@ -11580,7 +11580,7 @@ static eval_status_t proc_dynamic_wind(tr7_engine_t tsc, int nargs)
 static eval_status_t do_call_with_port(tr7_engine_t tsc, tr7_t port)
 {
    if (!TR7_IS_PORT(port))
-      return do_raise(tsc, 0, port);
+      return raise_error(tsc, port);
    tr7_t proc = tsc->stack.cur[1];
    POP(tsc, 2);
    save_code_next(tsc);
@@ -12261,7 +12261,7 @@ static eval_status_t proc_environment(tr7_engine_t tsc, int nargs)
    tr7_t list = tr7_cons_n(tsc, nargs, &tsc->stack.cur[0], TR7_NIL);
    int rc = import(tsc, list, env);
    if (rc < 0)
-      return do_raise(tsc, 0, tsc->values[0]);
+      return Cycle_Raise;
    return do_pop_continue_single(tsc, nargs, env);
 }
 #endif
@@ -12995,8 +12995,7 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
       offset += snprintf(&msg[offset], sizeof msg - offset, "unexpected situation");
       break;
    }
-   tsc->values[0] = mk_error_1(tsc, msg, tr7_list_n(tsc, nargs, tsc->stack.cur), tsc->typdesc_error);
-   return do_raise_value(tsc, 0);
+   return raise_make_error(tsc, msg, tr7_list_n(tsc, nargs, tsc->stack.cur), tsc->typdesc_error);
 }
 static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr)
 {
@@ -13737,7 +13736,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
 #endif
       ok_to_freely_gc(tsc);
       while(es == Cycle_Raise || es == Cycle_Raise_Cont)
-         es = do_raise_value(tsc, es == Cycle_Raise_Cont);
+         es = do_raise(tsc, es == Cycle_Raise_Cont);
       switch(es) {
       case Cycle_Return:
          if (TR7_IS_VECTOR(tsc->stof_locals))
@@ -17140,9 +17139,7 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 #else
    int rc = compile(tsc, expr);
 #endif
-   if (rc < 0)
-      return do_raise_value(tsc, 0);
-   return Cycle_Return;
+   return rc < 0 ? Cycle_Raise : Cycle_Return;
 }
 
 /* procedure 'compile' */
@@ -17153,7 +17150,7 @@ static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 #else
    int rc = compile(tsc, tsc->stack.cur[0]);
 #endif
-   return do_pop_status(tsc, 1 /*nargs==1*/, rc >= 0 ? Cycle_Continue : Cycle_Error);
+   return do_pop_status(tsc, 1 /*nargs==1*/, rc >= 0 ? Cycle_Continue : Cycle_Raise);
 }
 /* ========== Initialization of internals ========== */
 
