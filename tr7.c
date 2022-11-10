@@ -7738,179 +7738,6 @@ static eval_status_t do_pop_continue_u8_or_EOF(tr7_engine_t tsc, int nargs, int 
    return do_pop_continue_single(tsc, nargs, byte == EOF ? TR7_EOF : TR7_FROM_INT(byte));
 }
 
-/***********************************************************/
-
-/*
-*/
-static void save_code_next(tr7_engine_t tsc)
-{
-   if (!TR7_IS_NIL(tsc->code)) {
-      stack_push_safe_3(tsc, OPER(XRUN), tsc->stof_locals, tsc->code);
-      tsc->code = TR7_NIL;
-   }
-}
-/*
-*/
-static void save_code_next_after_args(tr7_engine_t tsc, int nargs)
-{
-   int i;
-   if (!TR7_IS_NIL(tsc->code)) {
-      switch (nargs) {
-      case 0:
-         stack_push_safe_3(tsc, OPER(XRUN), tsc->stof_locals, tsc->code);
-         break;
-      case 1:
-         stack_push_safe_3(tsc, tsc->stack.cur[0], OPER(XRUN), tsc->stof_locals);
-         tsc->stack.cur[3] = tsc->code;
-         break;
-      case 2:
-         stack_push_safe_3(tsc, tsc->stack.cur[0], tsc->stack.cur[1], OPER(XRUN));
-         tsc->stack.cur[3] = tsc->stof_locals;
-         tsc->stack.cur[4] = tsc->code;
-         break;
-      default:
-         stack_push_safe_3(tsc, tsc->stack.cur[0], tsc->stack.cur[1], tsc->stack.cur[2]);
-         for (i = 3 ; i < nargs ; i++)
-            tsc->stack.cur[i] = tsc->stack.cur[i + 3];
-         tsc->stack.cur[nargs] = OPER(XRUN);
-         tsc->stack.cur[nargs + 1] = tsc->stof_locals;
-         tsc->stack.cur[nargs + 2] = tsc->code;
-         break;
-      }
-      tsc->code = TR7_NIL;
-   }
-}
-/*
-* execute the compiled 'code'
-*/
-static eval_status_t s_run(tr7_engine_t tsc, tr7_t code)
-{
-   if (TR7_IS_VOID(code)) {
-      set_value(tsc, TR7_VOID);
-      return Cycle_Return;
-   }
-   PUSH_SAFE(tsc, code);
-   return Cycle_Goto;
-}
-
-/*
-* execute a procedure
-*/
-
-static eval_status_t s_exec_0(tr7_engine_t tsc, tr7_t oper)
-{
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), oper);
-   return Cycle_Goto;
-}
-
-static eval_status_t s_exec_1(tr7_engine_t tsc, tr7_t oper, tr7_t arg1)
-{
-   stack_push_safe_4(tsc, OPER(CALL), TR7_FROM_INT(1), oper, arg1);
-   return Cycle_Goto;
-}
-
-static eval_status_t s_exec_2(tr7_engine_t tsc, tr7_t oper, tr7_t arg1, tr7_t arg2)
-{
-   stack_push_safe_5(tsc, OPER(CALL), TR7_FROM_INT(2), oper, arg1, arg2);
-   return Cycle_Goto;
-}
-/*
-**************************************************************************
-* SECTION DYNAMIC_WIND
-* --------------------
-* add a new dynamic-wind frame for thunks 'before' and 'after' in the environment
-*/
-static int dynawind_push(tr7_engine_t tsc, tr7_t before, tr7_t after)
-{
-   tr7_int_t depth = 1;
-   /* allocates the dynamic-wind vector */
-   tr7_t item = alloc_vector(tsc, DynaWind_Count_Idx);
-   if (TR7_IS_NIL(item))
-      return -1;
-   /* compute the depth */
-   if (TR7_IS_VECTOR(tsc->stof_dynawinds))
-      depth += TR7_TO_INT(TR7_ITEM_VECTOR(tsc->stof_dynawinds, DynaWind_Idx_Depth));
-   /* initialize */
-   TR7_ITEM_VECTOR(item, DynaWind_Idx_Previous) = tsc->stof_dynawinds; /* link */
-   TR7_ITEM_VECTOR(item, DynaWind_Idx_Depth) = TR7_FROM_INT(depth); /* depth */
-   TR7_ITEM_VECTOR(item, DynaWind_Idx_Before) = before;    /* guard */
-   TR7_ITEM_VECTOR(item, DynaWind_Idx_After) = after;    /* guard */
-   TR7_ITEM_VECTOR(item, DynaWind_Idx_Locals) = tsc->stof_locals; /* locals */
-   TR7_ITEM_VECTOR(item, DynaWind_Idx_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
-   TR7_ITEM_VECTOR(item, DynaWind_Idx_Params) = tsc->stof_params; /* params */
-   /* push */
-   tsc->stof_dynawinds = item;
-   return 0;
-}
-/*
-* pushes action to perform when changing of dynamic environment from 'fromdw'
-* to 'todw'.
-* TODO (or not?) break recursion
-*/
-static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
-{
-   /* check if somethign is to be done */
-   if (!TR7EQ(fromdw, todw)) {
-      /* yes, then get depths */
-      tr7_uint_t fromdepth = TR7_IS_NIL(fromdw) ? 0
-                     : TR7_TO_INT(TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Depth));
-      tr7_uint_t todepth = TR7_IS_NIL(todw) ? 0
-                     : TR7_TO_INT(TR7_ITEM_VECTOR(todw, DynaWind_Idx_Depth));
-      /* deduce action from differences in depths */
-      if (todepth > fromdepth) {
-         /* queue entering destination */
-         stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
-         /* change from 'fromdw' to previous of 'todw' */
-         dynawind_compute_actions(tsc, fromdw, TR7_ITEM_VECTOR(todw, DynaWind_Idx_Previous));
-      }
-      else if (todepth < fromdepth) {
-         /* change from previous of 'fromdw' to 'todw' */
-         dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Previous), todw);
-         /* queue leaving current 'fromdw' */
-         stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
-      }
-      else {
-         /* queue entering destination */
-         stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
-         /* change from previous of 'fromdw' to previous of 'todw' */
-         dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Previous), TR7_ITEM_VECTOR(todw, DynaWind_Idx_Previous));
-         /* queue leaving current 'fromdw' */
-         stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
-      }
-   }
-}
-/*
-**************************************************************************
-* SECTION STDPORTS
-* ----------------
-*
-*
-*/
-static tr7_t get_stdport(tr7_engine_t tsc, int num)
-{
-   return parameter_get(tsc, tsc->stdports[num]);
-}
-
-static void set_stdport(tr7_engine_t tsc, tr7_t value, int num)
-{
-   parameter_set(tsc, tsc->stdports[num], value);
-}
-
-#if USE_SCHEME_FILE
-static void push_stdport(tr7_engine_t tsc, tr7_t value, int num)
-{
-   parameter_push(tsc, tsc->stdports[num], value);
-   stack_push_safe_1(tsc, OPER(PARAMPOP1));
-}
-#endif
-
-static void init_stdports(tr7_engine_t tsc)
-{
-   tsc->stdports[IDX_STDIN] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
-   tsc->stdports[IDX_STDOUT] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
-   tsc->stdports[IDX_STDERR] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
-}
-
 /*
 **************************************************************************
 * SECTION CALL_STACK
@@ -8126,6 +7953,178 @@ static eval_status_t file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
    return raise_make_error(tsc, s, a, tsc->typdesc_file_error);
 }
+/***********************************************************/
+
+/*
+*/
+static void save_code_next(tr7_engine_t tsc)
+{
+   if (!TR7_IS_NIL(tsc->code)) {
+      stack_push_safe_3(tsc, OPER(XRUN), tsc->stof_locals, tsc->code);
+      tsc->code = TR7_NIL;
+   }
+}
+/*
+*/
+static void save_code_next_after_args(tr7_engine_t tsc, int nargs)
+{
+   int i;
+   if (!TR7_IS_NIL(tsc->code)) {
+      switch (nargs) {
+      case 0:
+         stack_push_safe_3(tsc, OPER(XRUN), tsc->stof_locals, tsc->code);
+         break;
+      case 1:
+         stack_push_safe_3(tsc, tsc->stack.cur[0], OPER(XRUN), tsc->stof_locals);
+         tsc->stack.cur[3] = tsc->code;
+         break;
+      case 2:
+         stack_push_safe_3(tsc, tsc->stack.cur[0], tsc->stack.cur[1], OPER(XRUN));
+         tsc->stack.cur[3] = tsc->stof_locals;
+         tsc->stack.cur[4] = tsc->code;
+         break;
+      default:
+         stack_push_safe_3(tsc, tsc->stack.cur[0], tsc->stack.cur[1], tsc->stack.cur[2]);
+         for (i = 3 ; i < nargs ; i++)
+            tsc->stack.cur[i] = tsc->stack.cur[i + 3];
+         tsc->stack.cur[nargs] = OPER(XRUN);
+         tsc->stack.cur[nargs + 1] = tsc->stof_locals;
+         tsc->stack.cur[nargs + 2] = tsc->code;
+         break;
+      }
+      tsc->code = TR7_NIL;
+   }
+}
+/*
+* execute the compiled 'code'
+*/
+static eval_status_t s_run(tr7_engine_t tsc, tr7_t code)
+{
+   if (TR7_IS_VOID(code)) {
+      set_value(tsc, TR7_VOID);
+      return Cycle_Return;
+   }
+   PUSH_SAFE(tsc, code);
+   return Cycle_Goto;
+}
+
+/*
+* execute a procedure
+*/
+
+static eval_status_t s_exec_0(tr7_engine_t tsc, tr7_t oper)
+{
+   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), oper);
+   return Cycle_Goto;
+}
+
+static eval_status_t s_exec_1(tr7_engine_t tsc, tr7_t oper, tr7_t arg1)
+{
+   stack_push_safe_4(tsc, OPER(CALL), TR7_FROM_INT(1), oper, arg1);
+   return Cycle_Goto;
+}
+
+static eval_status_t s_exec_2(tr7_engine_t tsc, tr7_t oper, tr7_t arg1, tr7_t arg2)
+{
+   stack_push_safe_5(tsc, OPER(CALL), TR7_FROM_INT(2), oper, arg1, arg2);
+   return Cycle_Goto;
+}
+/*
+**************************************************************************
+* SECTION DYNAMIC_WIND
+* --------------------
+* add a new dynamic-wind frame for thunks 'before' and 'after' in the environment
+*/
+static int dynawind_push(tr7_engine_t tsc, tr7_t before, tr7_t after)
+{
+   tr7_int_t depth = 1;
+   /* allocates the dynamic-wind vector */
+   tr7_t item = alloc_vector(tsc, DynaWind_Count_Idx);
+   if (TR7_IS_NIL(item))
+      return -1;
+   /* compute the depth */
+   if (TR7_IS_VECTOR(tsc->stof_dynawinds))
+      depth += TR7_TO_INT(TR7_ITEM_VECTOR(tsc->stof_dynawinds, DynaWind_Idx_Depth));
+   /* initialize */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Previous) = tsc->stof_dynawinds; /* link */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Depth) = TR7_FROM_INT(depth); /* depth */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Before) = before;    /* guard */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_After) = after;    /* guard */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Locals) = tsc->stof_locals; /* locals */
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
+   TR7_ITEM_VECTOR(item, DynaWind_Idx_Params) = tsc->stof_params; /* params */
+   /* push */
+   tsc->stof_dynawinds = item;
+   return 0;
+}
+/*
+* pushes action to perform when changing of dynamic environment from 'fromdw'
+* to 'todw'.
+* TODO (or not?) break recursion
+*/
+static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
+{
+   /* check if somethign is to be done */
+   if (!TR7EQ(fromdw, todw)) {
+      /* yes, then get depths */
+      tr7_uint_t fromdepth = TR7_IS_NIL(fromdw) ? 0
+                     : TR7_TO_INT(TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Depth));
+      tr7_uint_t todepth = TR7_IS_NIL(todw) ? 0
+                     : TR7_TO_INT(TR7_ITEM_VECTOR(todw, DynaWind_Idx_Depth));
+      /* deduce action from differences in depths */
+      if (todepth > fromdepth) {
+         /* queue entering destination */
+         stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
+         /* change from 'fromdw' to previous of 'todw' */
+         dynawind_compute_actions(tsc, fromdw, TR7_ITEM_VECTOR(todw, DynaWind_Idx_Previous));
+      }
+      else if (todepth < fromdepth) {
+         /* change from previous of 'fromdw' to 'todw' */
+         dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Previous), todw);
+         /* queue leaving current 'fromdw' */
+         stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
+      }
+      else {
+         /* queue entering destination */
+         stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
+         /* change from previous of 'fromdw' to previous of 'todw' */
+         dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Previous), TR7_ITEM_VECTOR(todw, DynaWind_Idx_Previous));
+         /* queue leaving current 'fromdw' */
+         stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
+      }
+   }
+}
+**************************************************************************
+* SECTION STDPORTS
+* ----------------
+*
+*
+*/
+static tr7_t get_stdport(tr7_engine_t tsc, int num)
+{
+   return parameter_get(tsc, tsc->stdports[num]);
+}
+
+static void set_stdport(tr7_engine_t tsc, tr7_t value, int num)
+{
+   parameter_set(tsc, tsc->stdports[num], value);
+}
+
+#if USE_SCHEME_FILE
+static void push_stdport(tr7_engine_t tsc, tr7_t value, int num)
+{
+   parameter_push(tsc, tsc->stdports[num], value);
+   stack_push_safe_1(tsc, OPER(PARAMPOP1));
+}
+#endif
+
+static void init_stdports(tr7_engine_t tsc)
+{
+   tsc->stdports[IDX_STDIN] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
+   tsc->stdports[IDX_STDOUT] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
+   tsc->stdports[IDX_STDERR] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
+}
+
 /*
 **************************************************************************
 * SECTION FEATURING
