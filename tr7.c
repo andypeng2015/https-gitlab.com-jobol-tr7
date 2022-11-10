@@ -1473,7 +1473,6 @@ mark_cell:
 
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
-   case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_LAMBDA:
 #if USE_SCHEME_CASE_LAMBDA
    case TR7_HEAD_KIND_CASE_LAMBDA:
@@ -1609,7 +1608,6 @@ mark_cell:
 
    case TR7_HEAD_KIND_PROMISE:
    case TR7_HEAD_KIND_PARAMETER:
-   case TR7_HEAD_KIND_MACRO:
    case TR7_HEAD_KIND_LAMBDA:
 #if USE_SCHEME_CASE_LAMBDA
    case TR7_HEAD_KIND_CASE_LAMBDA:
@@ -4644,13 +4642,6 @@ static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdept
 *
 */
 
-tr7_t mk_macro(tr7_engine_t tsc, tr7_t p)
-{
-   if (TR7_IS_LAMBDA(p))
-      TR7_TO_CLOSURE(p)->head = TR7_HEAD_KIND_MACRO;
-   return p;
-}
-
 int tr7_is_proc(tr7_t t)
 {
      /*--
@@ -7166,10 +7157,6 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
 
       case TR7_HEAD_KIND_COMPLEX:
-         break;
-
-      case TR7_HEAD_KIND_MACRO:
-         str = "#<MACRO>";
          break;
 
       case TR7_HEAD_KIND_LAMBDA:
@@ -16445,11 +16432,6 @@ static int syn_syntax_error(cpl_t cpl, tr7_t args)
    return cpl_error_syntax(cpl, "syntax-error reporting", args);
 }
 
-static int syn_macro(cpl_t cpl, tr7_t args)
-{
-   return -1; /* unsupported for ever */
-}
-
 /*
 * compile import: does not produce code but add symbols to current global environment
 */
@@ -17679,8 +17661,6 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _SYNTAX_(syn_let_syntax, "let-syntax", LET0SYN)
    _SYNTAX_(syn_letrec_syntax, "letrec-syntax", LET0SYNREC)
    _SYNTAX_(syn_syntax_error, "syntax-error", SYNERR)
-
-   _SYNTAX_(syn_macro, "macro", MACRO)
 
    _SYNTAX_(syn_import, "import", IMPORT)
 

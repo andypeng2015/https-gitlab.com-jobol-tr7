@@ -718,22 +718,21 @@ union tr7_cell {
 /*
 * size 3
 */
-#define TR7_HEAD_KIND_MACRO          9
-#define TR7_HEAD_KIND_LAMBDA        10
-#define TR7_HEAD_KIND_CASE_LAMBDA   11
-#define TR7_HEAD_KIND_PROMISE       12
-#define TR7_HEAD_KIND_PARAMETER     13
+#define TR7_HEAD_KIND_LAMBDA         9
+#define TR7_HEAD_KIND_CASE_LAMBDA   10
+#define TR7_HEAD_KIND_PROMISE       11
+#define TR7_HEAD_KIND_PARAMETER     12
 /*
 * size 5
 */
-#define TR7_HEAD_KIND_TRANSFORM     14
+#define TR7_HEAD_KIND_TRANSFORM     13
 /*
 * size ...
 */
-#define TR7_HEAD_KIND_ENVIRONMENT   15
-#define TR7_HEAD_KIND_RECORD        16
-#define TR7_HEAD_KIND_VECTOR        17
-#define TR7_HEAD_KIND_BIGINT        18  /* reserved */
+#define TR7_HEAD_KIND_ENVIRONMENT   14
+#define TR7_HEAD_KIND_RECORD        15
+#define TR7_HEAD_KIND_VECTOR        16
+#define TR7_HEAD_KIND_BIGINT        17  /* reserved */
 /*
 **************************************************************************
 *
@@ -873,7 +872,6 @@ struct tr7_closure {
    tr7_t activation_frames;
 };
 #define TR7_TO_CLOSURE(t)     ((tr7_closure_t)TR7_TO_CELL(t))
-#define TR7_IS_MACRO(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_MACRO)
 #define TR7_IS_LAMBDA(t)      TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_LAMBDA)
 #define TR7_IS_CASE_LAMBDA(t) TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_CASE_LAMBDA)
 /*
