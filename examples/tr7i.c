@@ -9,10 +9,6 @@
 #include <signal.h>
 #ifdef WIN32
 #  define snprintf _snprintf
-#else
-#  include <unistd.h>
-#  include <termios.h>
-#  include <sys/ioctl.h>
 #endif
 
 #include "tr7.h"
@@ -40,23 +36,6 @@
 #define PROMPTVAR      "TR7_PROMPT"      /* for the prompt string */
 #endif
 
-#define NO_RAW_TTY 1 /* doesn't work at the moment */
-
-static int memo_is_tty = 0;
-static int memo_nrow = 0;
-static int memo_ncol = 0;
-
-
-static tr7_t is_tty(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
-{
-   return memo_is_tty ? TR7_TRUE : TR7_FALSE;
-}
-
-static tr7_t tty_size(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
-{
-   return tr7_cons(tsc, tr7_from_int(tsc, memo_nrow), tr7_from_int(tsc, memo_ncol));
-}
-
 static tr7_t shell(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
 {
    if (!TR7_IS_STRING(args[0]))
@@ -66,131 +45,9 @@ static tr7_t shell(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
    return TR7_FALSE;
 }
 
-#if defined(_WIN32)
-
-static void get_tty_size()
-{
-   HANDLE handle;
-   CONSOLE_SCREEN_BUFFER_INFO info;
-
-   handle = (HANDLE)_get_osfhandle(0);
-   if (GetConsoleScreenBufferInfo(handle, &info)) {
-      memo_nrow = ws.ws_row;
-      memo_ncol = ws.ws_col;
-   }
-}
-
-#if !NO_RAW_TTY
-/* Windows 10 built-in VT100 emulation */
-#define __ENABLE_VIRTUAL_TERMINAL_PROCESSING 0x0004
-#define __ENABLE_VIRTUAL_TERMINAL_INPUT 0x0200
-
-static void set_tty_raw()
-{
-   HANDLE handle;
-
-   handle = (HANDLE)_get_osfhandle(0);
-   SetConsoleMode(handle, ENABLE_WINDOW_INPUT | __ENABLE_VIRTUAL_TERMINAL_INPUT);
-   handle = (HANDLE)_get_osfhandle(1); /* corresponding output */
-   SetConsoleMode(handle, ENABLE_PROCESSED_OUTPUT | ENABLE_WRAP_AT_EOL_OUTPUT | __ENABLE_VIRTUAL_TERMINAL_PROCESSING);
-}
-#endif
-
-#else
-
-static void get_tty_size()
-{
-   struct winsize ws;
-   if (ioctl(0, TIOCGWINSZ, &ws) == 0 && ws.ws_col >= 4 && ws.ws_row >= 4) {
-      memo_nrow = ws.ws_row;
-      memo_ncol = ws.ws_col;
-   }
-}
-
-#if !NO_RAW_TTY
-static struct termios oldtty;
-
-static void term_exit(void)
-{
-    tcsetattr(0, TCSANOW, &oldtty);
-}
-
-/* XXX: should add a way to go back to normal mode */
-static void set_tty_raw()
-{
-    struct termios tty;
-    
-    memset(&tty, 0, sizeof(tty));
-    tcgetattr(0, &tty);
-    oldtty = tty;
-
-    tty.c_iflag &= ~(IGNBRK|BRKINT|PARMRK|ISTRIP
-                          |INLCR|IGNCR|ICRNL|IXON);
-    tty.c_oflag |= OPOST;
-    tty.c_lflag &= ~(ICANON|IEXTEN);
-    tty.c_lflag &= ~(ECHO|ECHONL|ICANON|IEXTEN);
-    tty.c_cflag &= ~(CSIZE|PARENB);
-    tty.c_cflag |= CS8;
-    tty.c_cc[VMIN] = 1;
-    tty.c_cc[VTIME] = 0;
-
-    tcsetattr(0, TCSANOW, &tty);
-
-    atexit(term_exit);
-}
-#endif
-
-#endif /* !_WIN32 */
-
-static void on_sigint(int sig)
-{
-   exit(0); /* TODO: send a ^C */
-}
-
-#ifdef SIGWINCH
-static void on_sigwinch(int sig)
-{
-   get_tty_size();
-}
-#endif
-
-static void inisig()
-{
-#ifdef __STRICT_ANSI__
-   signal(SIGINT, on_sigint);
-#ifdef SIGWINCH
-   signal(SIGWINCH, on_sigwinch);
-#endif
-#else
-   struct sigaction sa;
-   memset(&sa, 0, sizeof sa);
-#ifndef SA_RESTART
-#define SA_RESTART 0
-#endif
-   sa.sa_flags = SA_RESTART;
-   sa.sa_handler = on_sigint;
-   sigaction(SIGINT, &sa, 0);
-#ifdef SIGWINCH
-   sa.sa_handler = on_sigwinch;
-   sigaction(SIGWINCH, &sa, 0);
-#endif
-#endif
-}
-
 static void init(tr7_engine_t tsc)
 {
-   memo_is_tty = isatty(0) > 0 && isatty(1) > 0;
-   tr7_register_C_func(tsc, "tty?", 0, 0, 0, is_tty, 0);
-   tr7_register_C_func(tsc, "tty-size", 0, 0, 0, tty_size, 0);
    tr7_register_C_func(tsc, "shell", 1, 1, TR7ARG_STRING, shell, 0);
-   if (memo_is_tty) {
-      setvbuf(stdin, NULL, _IONBF, 0);
-#if !NO_RAW_TTY
-      set_tty_raw();
-#endif
-      get_tty_size();
-      inisig();
-   }
 }
 
 static void addenvstr(tr7_engine_t tsc,
@@ -233,9 +90,6 @@ int main(int argc, char **argv)
       printf("Use - as filename for stdin.\n");
       return 0;
    }
-   setvbuf(stdin, NULL, _IOLBF, 0);
-   setvbuf(stdout, NULL, _IOLBF, 0);
-   setvbuf(stderr, NULL, _IOLBF, 0);
    tr7_config_init_default(&cfg);
    cfg.default_environment = Tr7_Env_Interaction;
    tsc = tr7_engine_create(&cfg);
