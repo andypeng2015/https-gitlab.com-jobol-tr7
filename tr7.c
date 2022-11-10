@@ -12715,6 +12715,7 @@ static eval_status_t _oper_repl_compile(tr7_engine_t tsc)
    if (tsc->loadflags & LOADF_SHOW_EVAL) {
       tr7_write(tsc, expr);
       tr7_display_string(tsc, "\n");
+      tr7_flush(tsc);
    }
    stack_push_safe_1(tsc, OPER(REPL_EVAL));
 #if WITH_DEBUG
@@ -12737,6 +12738,7 @@ static eval_status_t _oper_repl_eval(tr7_engine_t tsc)
    if (tsc->loadflags & LOADF_SHOW_COMPILE) {
       tr7_write(tsc, x);
       tr7_display_string(tsc, "\n");
+      tr7_flush(tsc);
    }
    stack_push_safe_1(tsc, OPER(REPL_READ));
    /* OPERID(REPL_PRINT) is always pushed, because when changing from
