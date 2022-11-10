@@ -298,7 +298,7 @@
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
-*  STACKED_GC                 : 0 : GC use the program stack to mark recursively
+*  STACKED_GC                 : 1 : GC use the program stack to mark recursively
 *  INSTR_FOR_PROC             : 0 : Use instruction for procedures
 *  INSTR_SWITCH_CASE          : 0 : Use switch case for decoding instructions
 *  GLOBAL_STACK_SAFETY        : 0 : Ensure stack safety globally
@@ -317,7 +317,7 @@
 * to keep track of its exploration.
 */
 #ifndef STACKED_GC
-# define STACKED_GC 0
+# define STACKED_GC 1
 #endif
 /*
 * Creates and use instructions for procedures
