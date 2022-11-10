@@ -1,6 +1,9 @@
 # Makefile for TR7
 
 .PHONY: all test chkopt clean updtref
+CC ?= cc
+AR ?= ar
+RM ?= rm
 
 MAJOR = 1
 MINOR = 00
@@ -10,7 +13,7 @@ VFLAGS = '-DVERSION="${VERSION}"'
 
 SFLAGS = -std=c99 -D_POSIX_C_SOURCE=200809L -pedantic
 PFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
-WFLAGS = -Wall -Wextra -Wno-unused-parameter # -Wno-unused-function
+WFLAGS = -Wall -Wextra -Wno-unused-parameter
 OFLAGS = -g -O0
 FFLAGS = -DDUMP_LAMBDAS=1
 EFLAGS =
@@ -24,51 +27,34 @@ TR7I = tr7i
 
 ALL = $(LIBSTA) $(TR7I) tags
 
-ifeq ($(wchar),no)
-  MFLAGS += -DNO_WCHAR=1
-endif
-ifeq ($(dynlib),no)
-  MFLAGS += -DUSE_DL=0
-else
-  SYSLIBS += -ldl
-endif
-ifeq ($(stressgc),yes)
-  MFLAGS += -DSTRESS_GC_RESILIENCE=1
-endif
-ifneq ($(shared),no)
-  ALL += $(LIBSO)
-endif
-
 CFLAGS := $(CFLAGS) $(VFLAGS) $(SFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
 
 all: $(ALL)
 
 $(LIBSTA): tr7.sta.o
-	$(AR) crs $@ $< 
+	$(AR) crs $(LIBSTA) tr7.sta.o
 
 $(LIBSO): tr7.dyn.o
-	$(CC) -shared -o $@ $< $(SYSLIBS) -Wl,-soname,$(LIBSO)
+	$(CC) -shared -o $(LIBSO) tr7.dyn.o $(SYSLIBS) -Wl,-soname,$(LIBSO)
 
 $(TR7I): examples/tr7i.o $(LIBSTA)
-	$(CC) $(CFLAGS) -o $@ $^ -Wl,--gc-sections  $(SYSLIBS)
+	$(CC) $(CFLAGS) -o $(TR7I) examples/tr7i.o $(LIBSTA) -Wl,--gc-sections  $(SYSLIBS)
 
 tr7.sta.o: tr7.c tr7.h
-	$(CC) $(CFLAGS) -c -o $@ $< -ffunction-sections
+	$(CC) $(CFLAGS) -c -o tr7.sta.o  tr7.c -ffunction-sections
 
 tr7.dyn.o: tr7.c tr7.h
-	$(CC) $(CFLAGS) -c -o $@ $< -fPIC
+	$(CC) $(CFLAGS) -c -o tr7.dyn.o tr7.c -fPIC
 
 examples/tr7i.o: examples/tr7i.c tr7.h
-	$(CC) -I. $(CFLAGS) -c -o $@ $<
+	$(CC) -I. $(CFLAGS) -c -o examples/tr7i.o examples/tr7i.c
 
 clean:
 	$(RM) tr7i libtr7.* *.o */*.o tests/*.result
 
 tags: tr7.h tr7.c examples/tr7i.c
-	ctags $^
-
-TAGS: tr7.h tr7.c examples/tr7i.c
-	etags $^
+	ctags tr7.h tr7.c examples/tr7i.c || true
+	etags tr7.h tr7.c examples/tr7i.c || true
 
 test: $(TR7I)
 	TSTEXCL=$(TSTEXCL) tests/test-tr7.sh
