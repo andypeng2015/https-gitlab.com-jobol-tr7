@@ -859,6 +859,7 @@ struct tr7_continuation {
 #define TR7_CELL_TO_CONTINUATION(c)  ((tr7_continuation_t)(c))
 #define TR7_IS_CONTINUATION(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_CONTINUATION)
 #define TR7_TO_CONTINUATION(t)       ((tr7_continuation_t)TR7_TO_CELL(t))
+#define TR7_FROM_CONTINUATION(c)     TR7_FROM_CELL(c)
 /*
 **************************************************************************
 *

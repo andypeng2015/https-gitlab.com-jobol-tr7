@@ -4715,29 +4715,6 @@ static void parameter_pop(tr7_engine_t tsc, int count)
 }
 /*
 **************************************************************************
-* SECTION
-* --------------
-*
-*/
-
-/*
-**************************************************************************
-*
-* make continuation
-*/
-
-static tr7_t mk_continuation(tr7_engine_t tsc)
-{
-   size_t szstack = (size_t)(tsc->stack.tail - tsc->stack.cur);
-   tr7_continuation_t x = get_cells(tsc, szstack + NCELL_OF_PTR(x), 0);
-   x->head = TR7_MAKE_HEAD(szstack, TR7_HEAD_KIND_CONTINUATION);
-   x->dynawind = tsc->stof_dynawinds;
-   memcpy(&x->stack, tsc->stack.cur, szstack * sizeof(tr7_t));
-   return push_recent_cell(tsc, x);
-}
-
-/*
-**************************************************************************
 * SECTION PROMISE
 * ---------------
 *
@@ -8094,6 +8071,38 @@ static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
       }
    }
 }
+/*
+**************************************************************************
+* SECTION CONTINUATION
+* --------------------
+*
+* make continuation
+*/
+static tr7_t mk_continuation(tr7_engine_t tsc)
+{
+   size_t szstack = (size_t)(tsc->stack.tail - tsc->stack.cur);
+   tr7_continuation_t x = get_cells(tsc, szstack + NCELL_OF_PTR(x), 0);
+   x->head = TR7_MAKE_HEAD(szstack, TR7_HEAD_KIND_CONTINUATION);
+   x->dynawind = tsc->stof_dynawinds;
+   memcpy(&x->stack, tsc->stack.cur, szstack * sizeof(tr7_t));
+   return push_recent_cell(tsc, x);
+}
+/*
+*/
+static eval_status_t call_continuation(tr7_engine_t tsc, tr7_continuation_t cont, int nargs)
+{
+   tr7_int_t szstack = TR7_HEAD_VALUE(cont->head);
+   tr7_t *ncur = tsc->stack.tail - (szstack + nargs);
+   if (stack_ensure(tsc, (unsigned)(szstack + nargs)) < 0)
+      return error_out_of_memory(tsc);
+   memmove(ncur, tsc->stack.cur, nargs * sizeof(tr7_t));
+   memcpy(&ncur[nargs], &cont->stack, szstack * sizeof(tr7_t));
+   tsc->stack.cur = ncur;
+   stack_push_safe_3(tsc, OPER(CONT), TR7_FROM_CONTINUATION(cont), TR7_FROM_INT(nargs));
+   dynawind_compute_actions(tsc, tsc->stof_dynawinds, cont->dynawind);
+   return Cycle_Return;
+}
+/*
 **************************************************************************
 * SECTION STDPORTS
 * ----------------
@@ -13195,13 +13204,12 @@ static eval_status_t execute_ff(tr7_engine_t tsc, tr7_ff_t ff, int nargs)
    r = ff->func(tsc, nargs, argv, ff->closure);
    return do_pop_continue_single(tsc, nargs, r);
 }
-
 /*
 */
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 {
    int idx;
-   tr7_t x, z, zz;
+   tr7_t list, desc, value, converter;
    tr7_cell_t cell;
    tr7_closure_t closure;
 
@@ -13224,13 +13232,13 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 #if USE_SCHEME_CASE_LAMBDA
       case TR7_HEAD_KIND_CASE_LAMBDA:
          closure = (tr7_closure_t)cell;
-         z = closure->description;
-         while(TR7_IS_PAIR(z)) {
-            x = TR7_CAR(z);
-            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(x, Lambda_Idx_nArgs));
+         list = closure->description;
+         while(TR7_IS_PAIR(list)) {
+            desc = TR7_CAR(list);
+            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Lambda_Idx_nArgs));
             if (idx >= 0 ? idx == nargs : -(1 + idx) <= nargs)
-               return execute_lambda(tsc, closure, nargs, x);
-            z = TR7_CDR(z);
+               return execute_lambda(tsc, closure, nargs, desc);
+            list = TR7_CDR(list);
          }
          return Error_0(tsc, "unbound case-lambda");
 #endif
@@ -13241,19 +13249,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
       /* CONTINUATION */
       case TR7_HEAD_KIND_CONTINUATION:
-         {
-         tr7_continuation_t cont = (tr7_continuation_t)cell;
-         tr7_int_t szstack = TR7_HEAD_VALUE(cont->head);
-         tr7_t *ncur = tsc->stack.tail - (szstack + nargs);
-         if (stack_ensure(tsc, (unsigned)(szstack + nargs)) < 0)
-            return error_out_of_memory(tsc);
-         memmove(ncur, tsc->stack.cur, nargs * sizeof(tr7_t));
-         memcpy(&ncur[nargs], &cont->stack, szstack * sizeof(tr7_t));
-         tsc->stack.cur = ncur;
-         stack_push_safe_3(tsc, OPER(CONT), oper, TR7_FROM_INT(nargs));
-         dynawind_compute_actions(tsc, tsc->stof_dynawinds, cont->dynawind);
-         return Cycle_Return;
-         }
+         return call_continuation(tsc, (tr7_continuation_t)cell, nargs);
 
       /* PARAMETER */
       case TR7_HEAD_KIND_PARAMETER:
@@ -13263,17 +13259,17 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
          }
          if (nargs != 1)
             return Error_0(tsc, "too much parameter argument");
-         x = tsc->stack.cur[0];
-         zz = TR7_TO_PARAMETER(oper)->converter;
+         value = tsc->stack.cur[0];
+         converter = TR7_TO_PARAMETER(oper)->converter;
          POP(tsc, 1);
-         if (TR7_IS_NIL(zz)) {
-            set_value(tsc, x);
-            parameter_set(tsc, oper, x);
+         if (TR7_IS_NIL(converter)) {
+            set_value(tsc, value);
+            parameter_set(tsc, oper, value);
             return Cycle_Continue;
          }
          save_code_next(tsc);
          stack_push_safe_2(tsc, OPER(PARAMCVT), oper);
-         return s_exec_1(tsc, zz, x);
+         return s_exec_1(tsc, converter, value);
 
       /* ELSE */
       default:
