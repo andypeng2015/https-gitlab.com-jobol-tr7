@@ -13734,8 +13734,10 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
       }
 #endif
       ok_to_freely_gc(tsc);
-      while(es == Cycle_Raise || es == Cycle_Raise_Cont)
-         es = do_raise(tsc, es == Cycle_Raise_Cont);
+      if (es == Cycle_Raise)
+         es = do_raise(tsc, 0);
+      else if(es == Cycle_Raise_Cont)
+         es = do_raise(tsc, 1);
       switch(es) {
       case Cycle_Return:
          if (TR7_IS_VECTOR(tsc->stof_locals))
