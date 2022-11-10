@@ -828,7 +828,7 @@ typedef enum {
    port_closeit = 128,    /* indicates that the FILE can be closed */
    port_binary = 256,     /* indicates that the port is binary (not textual) */
    port_ownbuf = 512      /* indicates that the port holds its buffer */
-}port_flag_t;
+} port_flag_t;
 /*
 * structure for reporting compiling errors
 */
