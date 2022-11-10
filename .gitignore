@@ -3,6 +3,7 @@
 *.a
 tr7i
 tags
+TAGS
 *.result
 *.swp
 *~
