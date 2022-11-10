@@ -13740,12 +13740,12 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          es = do_raise(tsc, 1);
       switch(es) {
       case Cycle_Return:
-         if (TR7_IS_VECTOR(tsc->stof_locals))
-            tsc->stof_locals = TR7_ITEM_VECTOR(tsc->stof_locals, Frame_Idx_Link);
 #if USE_TRACING
          trace_return_proc(tsc);
-         /*@fallthrough@*/
 #endif
+         if (TR7_IS_VECTOR(tsc->stof_locals))
+            tsc->stof_locals = TR7_ITEM_VECTOR(tsc->stof_locals, Frame_Idx_Link);
+         /*@fallthrough@*/
       default:
       case Cycle_Goto:
          break;
