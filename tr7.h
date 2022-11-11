@@ -10,8 +10,21 @@
 */
 #ifndef _TR7_H
 #define _TR7_H
-#include <stdint.h>
 #include <stddef.h>
+#include <stdint.h>
+#include <stdio.h>
+/*
+*****************************************************************************
+* Default values of TR7_EXPORT used for exporting symbols
+* When compiling for static library or for unix/bsd systems, there is
+* no need to define TR7_EXPORT.
+* But if you are compiling for windows, you must define it to either:
+*  - __declspec(dllexport) when creating/compiling the DLL
+*  - __declspec(dllimport) when compiling the client program
+*/
+#ifndef TR7_EXPORT
+#define TR7_EXPORT
+#endif
 /*
 *****************************************************************************
 * Defining tr7_t types
@@ -483,8 +496,8 @@ typedef tr7_pair_t tr7_t;
 * A pair is a simple structure having 2 fields: car and cdr.
 */
 struct tr7_pair {
-   tr7_t cdr;  /* the CDR, in first for speeding list-length */
-   tr7_t car;  /* the CAR, in second */
+   tr7_t cdr;  /* the CDR */
+   tr7_t car;  /* the CAR */
 };
 /*
 * Macros for manipulating pairs, tr7_t value wraps a pointer to a pair.
@@ -502,7 +515,7 @@ struct tr7_pair {
 /*
 * Level 1 helper macros for accessing pairs.
 *
-* !WARNING! This macros are not checking type of the tr7_t value.
+* !WARNING! Unsafe! These macros are not checking anything
 *
 * TR7_PAIR_CAR(p): returns the tr7_t car of the tr7_pair_t p
 * TR7_PAIR_CDR(p): returns the tr7_t cdr of the tr7_pair_t p
@@ -516,7 +529,7 @@ struct tr7_pair {
 /*
 * Level 2 helpers
 *
-* !WARNING! This macros are not checking type of the tr7_t value.
+* !WARNING! Unsafe! These macros are not checking anything
 */
 #define TR7_CAAR(t)      TR7_CAR(TR7_CAR(t))
 #define TR7_CADR(t)      TR7_CAR(TR7_CDR(t))
@@ -525,7 +538,7 @@ struct tr7_pair {
 /*
 * Level 3 helpers
 *
-* !WARNING! This macros are not checking type of the tr7_t value.
+* !WARNING! Unsafe! These macros are not checking anything
 */
 #define TR7_CAAAR(t)     TR7_CAR(TR7_CAAR(t))
 #define TR7_CAADR(t)     TR7_CAR(TR7_CADR(t))
@@ -538,7 +551,7 @@ struct tr7_pair {
 /*
 * Level 4 helpers
 *
-* !WARNING! This macros are not checking type of the tr7_t value.
+* !WARNING! Unsafe! These macros are not checking anything
 */
 #define TR7_CAAAAR(t)    TR7_CAR(TR7_CAAAR(t))
 #define TR7_CAAADR(t)    TR7_CAR(TR7_CAADR(t))
@@ -652,132 +665,213 @@ union tr7_cell {
 #define TR7_AS_CELL(t)         ((tr7_cell_t)TR7_AS_PTR(t,TR7_TAG_CELL))
 #define TR7_FROM_CELL(c)       TR7_FROM_PTR(c,TR7_TAG_CELL)
 /*
-* Macros for manipulating head from tr7_cell_t pointers
+* Macros for manipulating cell's head from tr7_cell_t pointers
 *
 * TR7_CELL_HEAD(c): Returns the head of the tr7_cell_t c
 * TR7_CELL_KIND(c): Returns the kind of the tr7_cell_t c
 * TR7_CELL_IS_KIND(c,k): Returns a boolean true if the tr7_cell_t c is of kind k
 * TR7_CELL_IS_IMMUTABLE(c): Returns a boolean true if the tr7_cell_t c is immutable
 * TR7_CELL_SET_IMMUTABLE(c): makes the tr7_cell_t c immutable
-* TR7_CELL_FLAGS(c): Returns a boolean true if the tr7_cell_t c is immutable
+* TR7_CELL_VALUE(c): Returns the head's signed value of the tr7_cell_t c
+* TR7_CELL_UVALUE(c): Returns the head's unsigned value of the tr7_cell_t c
+* TR7_CELL_SET_VALUE(c,v): Sets the head's signed value of the tr7_cell_t c to v
+* TR7_CELL_SET_UVALUE(c,v): Sets the head's unsigned value of the tr7_cell_t c to v
 */
 #define TR7_CELL_HEAD(c)          ((c)->head)
 #define TR7_CELL_KIND(c)          TR7_HEAD_KIND(TR7_CELL_HEAD(c))
 #define TR7_CELL_IS_KIND(c,k)     (TR7_CELL_KIND(c) == (k))
 #define TR7_CELL_IS_IMMUTABLE(c)  TR7_HEAD_IS_IMMUTABLE(TR7_CELL_HEAD(c))
 #define TR7_CELL_SET_IMMUTABLE(c) (TR7_CELL_HEAD(c) = TR7_HEAD_SET_IMMUTABLE(TR7_CELL_HEAD(c)))
-#define TR7_CELL_FLAGS(c)         TR7_HEAD_FLAGS(TR7_CELL_HEAD(c))
 #define TR7_CELL_VALUE(c)         TR7_HEAD_VALUE(TR7_CELL_HEAD(c))
 #define TR7_CELL_UVALUE(c)        TR7_HEAD_UVALUE(TR7_CELL_HEAD(c))
 #define TR7_CELL_SET_VALUE(c,v)   (TR7_CELL_HEAD(c) = TR7_HEAD_SET_VALUE(TR7_CELL_HEAD(c),v))
 #define TR7_CELL_SET_UVALUE(c,v)  (TR7_CELL_HEAD(c) = TR7_HEAD_SET_UVALUE(TR7_CELL_HEAD(c),v))
 /*
+* Macros for manipulating cell's head from tr7_t values
+*
+* TR7_HEAD_CELL(t): Returns the head of the tr7_t t
+* TR7_KIND_CELL(t): Returns the kind of the tr7_t t
+* TR7_IS_CELL_KIND(t,k): Returns a boolean true if the tr7_t t is of kind k
+* TR7_IS_IMMUTABLE_CELL(t): Returns a boolean true if the tr7_t t is immutable
+* TR7_SET_IMMUTABLE_CELL(t): makes the tr7_t t immutable
+* TR7_VALUE_CELL(t): Returns the head's signed value of the tr7_t t
+* TR7_UVALUE_CELL(t): Returns the head's unsigned value of the tr7_t t
+* TR7_SET_VALUE_CELL(t,v): Sets the head's signed value of the tr7_t t to v
+* TR7_SET_UVALUE_CELL(t,v): Sets the head's unsigned value of the tr7_t t to v
 */
-#define TR7_HEAD_CELL(t)       TR7_CELL_HEAD(TR7_TO_CELL(t))
-#define TR7_KIND_CELL(t)  TR7_CELL_KIND(TR7_TO_CELL(t))
-#define TR7_IS_CELL_KIND(t,k)  (TR7_IS_CELL(t) && (TR7_CELL_IS_KIND(TR7_TO_CELL(t), (k))))
-
-#define TR7_IS_IMMUTABLE_CELL(t)   TR7_CELL_IS_IMMUTABLE(TR7_TO_CELL(t))
-#define TR7_SET_IMMUTABLE_CELL(t)  TR7_CELL_SET_IMMUTABLE(TR7_TO_CELL(t))
-
-#define TR7_FLAGS_CELL(t)          TR7_CELL_FLAGS(TR7_TO_CELL(t))
-#define TR7_VALUE_CELL(t)          TR7_CELL_VALUE(TR7_TO_CELL(t))
-#define TR7_UVALUE_CELL(t)         TR7_CELL_UVALUE(TR7_TO_CELL(t))
+#define TR7_HEAD_CELL(t)          TR7_CELL_HEAD(TR7_TO_CELL(t))
+#define TR7_KIND_CELL(t)          TR7_CELL_KIND(TR7_TO_CELL(t))
+#define TR7_IS_CELL_KIND(t,k)     (TR7_IS_CELL(t) && (TR7_CELL_IS_KIND(TR7_TO_CELL(t), (k))))
+#define TR7_AS_CELL_KIND(t,k)     (TR7_IS_CELL_KIND(t,k) ? TR7_TO_CELL(t) : NULL)
+#define TR7_IS_IMMUTABLE_CELL(t)  TR7_CELL_IS_IMMUTABLE(TR7_TO_CELL(t))
+#define TR7_SET_IMMUTABLE_CELL(t) TR7_CELL_SET_IMMUTABLE(TR7_TO_CELL(t))
+#define TR7_VALUE_CELL(t)         TR7_CELL_VALUE(TR7_TO_CELL(t))
+#define TR7_UVALUE_CELL(t)        TR7_CELL_UVALUE(TR7_TO_CELL(t))
+#define TR7_SET_VALUE_CELL(t,v)   TR7_CELL_SET_VALUE(TR7_TO_CELL(t))
+#define TR7_SET_UVALUE_CELL(t,v)  TR7_CELL_SET_UVALUE(TR7_TO_CELL(t))
 /*
 **************************************************************************
+* Defining the kinds of the cells
+* -------------------------------
 *
-*
+* The following values are used as cell kinds for the TR7 internal cells.
 */
-#define TR7_HEAD_KIND_NONE           0
-/*
-* size 2
-*/
-#define TR7_HEAD_KIND_STRING         1
-#define TR7_HEAD_KIND_SYMBOL         2
-#define TR7_HEAD_KIND_BYTEVECTOR     3
-#define TR7_HEAD_KIND_PORT           4
-#define TR7_HEAD_KIND_FOREIGN        5
-#define TR7_HEAD_KIND_CONTINUATION   6
-#define TR7_HEAD_KIND_RATIONAL       7  /* reserved */
-#define TR7_HEAD_KIND_COMPLEX        8  /* reserved */
-/*
-* size 3
-*/
-#define TR7_HEAD_KIND_LAMBDA         9
-#define TR7_HEAD_KIND_CASE_LAMBDA   10
-#define TR7_HEAD_KIND_PROMISE       11
-#define TR7_HEAD_KIND_PARAMETER     12
-/*
-* size 5
-*/
-#define TR7_HEAD_KIND_TRANSFORM     13
-/*
-* size ...
-*/
-#define TR7_HEAD_KIND_ENVIRONMENT   14
-#define TR7_HEAD_KIND_RECORD        15
-#define TR7_HEAD_KIND_VECTOR        16
-#define TR7_HEAD_KIND_BIGINT        17  /* reserved */
+#define TR7_HEAD_KIND_NONE           0  /* reserved for not being used */
+#define TR7_HEAD_KIND_STRING         1  /* strings */
+#define TR7_HEAD_KIND_SYMBOL         2  /* symbols */
+#define TR7_HEAD_KIND_BYTEVECTOR     3  /* bytevectors */
+#define TR7_HEAD_KIND_PORT           4  /* ports */
+#define TR7_HEAD_KIND_FOREIGN        5  /* callable foreign functions */
+#define TR7_HEAD_KIND_CONTINUATION   6  /* continuations */
+#define TR7_HEAD_KIND_RATIONAL       7  /* reserved for encoding rational numbers */
+#define TR7_HEAD_KIND_COMPLEX        8  /* reserved for encoding complex numbers */
+#define TR7_HEAD_KIND_LAMBDA         9  /* callable lambdas */
+#define TR7_HEAD_KIND_CASE_LAMBDA   10  /* callable case-lambds */
+#define TR7_HEAD_KIND_PROMISE       11  /* promises */
+#define TR7_HEAD_KIND_PARAMETER     12  /* parameters */
+#define TR7_HEAD_KIND_TRANSFORM     13  /* defined syntaxes */
+#define TR7_HEAD_KIND_ENVIRONMENT   14  /* environments */
+#define TR7_HEAD_KIND_RECORD        15  /* records */
+#define TR7_HEAD_KIND_VECTOR        16  /* vectors */
+#define TR7_HEAD_KIND_BIGINT        17  /* reserved for encoding big integers */
 /*
 **************************************************************************
+* Defining the buffers
+* --------------------
 *
-* Definition of buffers. Buffers are used for strings, symbols
-* and bytevectors
-*
+* Buffers are used for strings, symbols and bytevectors
 */
 typedef struct tr7_buffer *tr7_buffer_t;
-
+/*
+* They are a structure made of:
+*/
 struct tr7_buffer {
-   tr7_head_t head;
-   uint8_t *content;
+   tr7_head_t head;   /* content length, immutability and kind */
+   uint8_t *content;  /* pointer to the content */
 };
-
+/*
+* Macros for manipulating buffers from tr7_buffer_t values
+*
+* TR7_BUFFER_HEAD(b): Returns the head of the tr7_buffer_t b
+* TR7_BUFFER_CONTENT(b): Returns the content of the tr7_buffer_t b
+* TR7_BUFFER_LENGTH(b): Returns the unsigned length of the tr7_buffer_t b
+* TR7_BUFFER_SET_LENGTH(b,v): Sets the unsigned length of the tr7_buffer_t b to v
+*/
 #define TR7_BUFFER_HEAD(b)          (b)->head
 #define TR7_BUFFER_CONTENT(b)       ((b)->content)
 #define TR7_BUFFER_LENGTH(b)        TR7_HEAD_UVALUE(TR7_BUFFER_HEAD(b))
 #define TR7_BUFFER_SET_LENGTH(b,v)  (TR7_BUFFER_HEAD(b) = TR7_HEAD_SET_UVALUE(TR7_BUFFER_HEAD(b),v))
-
+/*
+* Macros for manipulating buffers from tr7_cell_t values
+*
+* TR7_CELL_TO_BUFFER(c): Returns the buffer value of the tr7_cell_t c
+* TR7_CELL_CONTENT_BUFFER(c): Returns the buffer content of the tr7_cell_t c
+* TR7_CELL_LENGTH_BUFFER(c): Returns the buffer unsigned length of the tr7_cell_t c
+*/
 #define TR7_CELL_TO_BUFFER(c)       ((tr7_buffer_t)(c))
 #define TR7_CELL_CONTENT_BUFFER(c)  TR7_BUFFER_CONTENT(TR7_CELL_TO_BUFFER(c))
 #define TR7_CELL_LENGTH_BUFFER(c)   TR7_BUFFER_LENGTH(TR7_CELL_TO_BUFFER(c))
-
+/*
+* Macros for manipulating buffers from tr7_t values
+*
+* TR7_TO_BUFFER(t): Returns the buffer value of the tr7_t t
+* TR7_FROM_BUFFER(b): Returns the tr7_t value of the tr7_buffer_t b
+* TR7_CONTENT_BUFFER(t): Returns the buffer content of the tr7_t t
+* TR7_LENGTH_BUFFER(t): Returns the buffer unsigned length of the tr7_t t
+* TR7_SET_LENGTH_BUFFER(t,v): Sets the buffer unsigned length of the tr7_t t to v
+*/
 #define TR7_TO_BUFFER(t)            TR7_CELL_TO_BUFFER(TR7_TO_CELL(t))
 #define TR7_FROM_BUFFER(b)          TR7_FROM_CELL(b)
 #define TR7_CONTENT_BUFFER(t)       TR7_BUFFER_CONTENT(TR7_TO_BUFFER(t))
 #define TR7_LENGTH_BUFFER(t)        TR7_BUFFER_LENGTH(TR7_TO_BUFFER(t))
 #define TR7_SET_LENGTH_BUFFER(t,v)  TR7_BUFFER_SET_LENGTH(TR7_TO_BUFFER(t),v)
-
-
-
-#define TR7_BYTEVECTOR_LENGTH(b)    TR7_BUFFER_LENGTH(b)
-#define TR7_BYTEVECTOR_CONTENT(b)   TR7_BUFFER_CONTENT(b)
-#define TR7_BYTEVECTOR_SET_LENGTH(b,v)  TR7_BUFFER_SET_LENGTH(b,v)
-
+/*
+**************************************************************************
+* Defining bytevectors
+* --------------------
+*
+* Bytevectors are implemented using buffers
+*
+* Macros for manipulating buffers from tr7_buffer_t values
+*
+* TR7_BYTEVECTOR_CONTENT(b): Returns the content of the tr7_buffer_t b
+* TR7_BYTEVECTOR_LENGTH(b): Returns the unsigned length of the tr7_buffer_t b
+* TR7_BYTEVECTOR_SET_LENGTH(b,v): Sets the unsigned length of the tr7_buffer_t b to v
+*/
+#define TR7_BYTEVECTOR_CONTENT(b)      TR7_BUFFER_CONTENT(b)
+#define TR7_BYTEVECTOR_LENGTH(b)       TR7_BUFFER_LENGTH(b)
+#define TR7_BYTEVECTOR_SET_LENGTH(b,v) TR7_BUFFER_SET_LENGTH(b,v)
+/*
+* Macros for manipulating bytevectors from tr7_cell_t values
+*
+* TR7_CELL_IS_BYTEVECTOR(c): Returns true if the tr7_cell_t c is a bytevector
+* TR7_CELL_TO_BYTEVECTOR(c): Returns the bytevector value of the tr7_cell_t c
+* TR7_CELL_CONTENT_BYTEVECTOR(c): Returns the bytevector content of the tr7_cell_t c
+* TR7_CELL_LENGTH_BYTEVECTOR(c): Returns the bytevector unsigned length of the tr7_cell_t c
+*/
 #define TR7_CELL_IS_BYTEVECTOR(c)      TR7_CELL_IS_KIND(c, TR7_HEAD_KIND_BYTEVECTOR)
 #define TR7_CELL_TO_BYTEVECTOR(c)      TR7_CELL_TO_BUFFER(c)
 #define TR7_CELL_CONTENT_BYTEVECTOR(c) TR7_BYTEVECTOR_CONTENT(TR7_CELL_TO_BYTEVECTOR(c))
 #define TR7_CELL_LENGTH_BYTEVECTOR(c)  TR7_BYTEVECTOR_LENGTH(TR7_CELL_TO_BYTEVECTOR(c))
-
-#define TR7_IS_BYTEVECTOR(t)      TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_BYTEVECTOR)
-#define TR7_TO_BYTEVECTOR(t)      TR7_TO_BUFFER(t)
-#define TR7_AS_BYTEVECTOR(t)      (TR7_IS_BYTEVECTOR(t) ? TR7_TO_BYTEVECTOR(t) : NULL)
-#define TR7_FROM_BYTEVECTOR(b)    TR7_FROM_BUFFER(b)
-#define TR7_CONTENT_BYTEVECTOR(t) TR7_BYTEVECTOR_CONTENT(TR7_TO_BYTEVECTOR(t))
-#define TR7_LENGTH_BYTEVECTOR(t)  TR7_BYTEVECTOR_LENGTH(TR7_TO_BYTEVECTOR(t))
-#define TR7_SET_LENGTH_BYTEVECTOR(t,v)  TR7_BYTEVECTOR_SET_LENGTH(TR7_TO_BYTEVECTOR(t),v)
-
-
-
-
+/*
+* Macros for manipulating bytevectors from tr7_t values
+*
+* TR7_IS_BYTEVECTOR(t): Returns true if the tr7_t t is a bytevector
+* TR7_TO_BYTEVECTOR(t): Returns the bytevector value of the tr7_t t
+* TR7_AS_BYTEVECTOR(t): Returns the bytevector value of the tr7_t t
+*                       or return NULL when t is not a bytevector
+* TR7_FROM_BYTEVECTOR(b): Returns the tr7_t value of the tr7_buffer_t b
+* TR7_CONTENT_BYTEVECTOR(t): Returns the bytevector content of the tr7_t t
+* TR7_LENGTH_BYTEVECTOR(t): Returns the bytevector unsigned length of the tr7_t t
+* TR7_SET_LENGTH_BYTEVECTOR(t,v): Sets the bytevector unsigned length of the tr7_t t to v
+*/
+#define TR7_IS_BYTEVECTOR(t)           TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_BYTEVECTOR)
+#define TR7_TO_BYTEVECTOR(t)           TR7_TO_BUFFER(t)
+#define TR7_AS_BYTEVECTOR(t)           (TR7_IS_BYTEVECTOR(t) ? TR7_TO_BYTEVECTOR(t) : NULL)
+#define TR7_FROM_BYTEVECTOR(b)         TR7_FROM_BUFFER(b)
+#define TR7_CONTENT_BYTEVECTOR(t)      TR7_BYTEVECTOR_CONTENT(TR7_TO_BYTEVECTOR(t))
+#define TR7_LENGTH_BYTEVECTOR(t)       TR7_BYTEVECTOR_LENGTH(TR7_TO_BYTEVECTOR(t))
+#define TR7_SET_LENGTH_BYTEVECTOR(t,v) TR7_BYTEVECTOR_SET_LENGTH(TR7_TO_BYTEVECTOR(t),v)
+/*
+**************************************************************************
+* Defining strings
+* ----------------
+*
+* Strings are implemented using buffers
+*
+* Macros for manipulating strings from tr7_buffer_t values
+*
+* TR7_STRING_CONTENT(s): Returns the content of the tr7_buffer_t s
+* TR7_STRING_LENGTH(s): Returns the unsigned length of the tr7_buffer_t s
+* TR7_STRING_SET_LENGTH(s,v): Sets the unsigned length of the tr7_buffer_t s to v
+*/
 #define TR7_STRING_LENGTH(s)        TR7_BUFFER_LENGTH(s)
 #define TR7_STRING_CONTENT(s)       TR7_BUFFER_CONTENT(s)
 #define TR7_STRING_SET_LENGTH(s,v)  TR7_BUFFER_SET_LENGTH(s,v)
-
+/*
+* Macros for manipulating strings from tr7_cell_t values
+*
+* TR7_CELL_IS_STRING(c): Returns true if the tr7_cell_t c is a string
+* TR7_CELL_TO_STRING(c): Returns the string value of the tr7_cell_t c
+* TR7_CELL_CONTENT_STRING(c): Returns the string content of the tr7_cell_t c
+* TR7_CELL_LENGTH_STRING(c): Returns the string unsigned length of the tr7_cell_t c
+*/
 #define TR7_CELL_IS_STRING(c)       TR7_CELL_IS_KIND(c, TR7_HEAD_KIND_STRING)
 #define TR7_CELL_TO_STRING(c)       TR7_CELL_TO_BUFFER(c)
 #define TR7_CELL_CONTENT_STRING(c)  TR7_STRING_CONTENT(TR7_CELL_TO_STRING(c))
 #define TR7_CELL_LENGTH_STRING(c)   TR7_STRING_LENGTH(TR7_CELL_TO_STRING(c))
-
+/*
+* Macros for manipulating strings from tr7_t values
+*
+* TR7_IS_STRING(t): Returns true if the tr7_t t is a string
+* TR7_TO_STRING(t): Returns the string value of the tr7_t t
+* TR7_AS_STRING(t): Returns the string value of the tr7_t t
+*                   or return NULL when t is not a string
+* TR7_FROM_STRING(s): Returns the tr7_t value of the tr7_buffer_t s
+* TR7_CONTENT_STRING(t): Returns the string content of the tr7_t t
+* TR7_LENGTH_STRING(t): Returns the string unsigned length of the tr7_t t
+* TR7_SET_LENGTH_STRING(t,v): Sets the string unsigned length of the tr7_t t to v
+*/
 #define TR7_IS_STRING(t)            TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_STRING)
 #define TR7_TO_STRING(t)            TR7_TO_BUFFER(t)
 #define TR7_AS_STRING(t)            (TR7_IS_STRING(t) ? TR7_TO_STRING(t) : NULL)
@@ -785,55 +879,109 @@ struct tr7_buffer {
 #define TR7_CONTENT_STRING(t)       TR7_STRING_CONTENT(TR7_TO_STRING(t))
 #define TR7_LENGTH_STRING(t)        TR7_STRING_LENGTH(TR7_TO_STRING(t))
 #define TR7_SET_LENGTH_STRING(t,v)  TR7_STRING_SET_LENGTH(TR7_TO_STRING(t),v)
-
-
+/*
+**************************************************************************
+* Defining symbols
+* ----------------
+*
+* Strings are implemented using buffers
+*
+* Macros for manipulating symbols from tr7_buffer_t values
+*
+* TR7_SYMBOL_CONTENT(s): Returns the content of the tr7_buffer_t s
+* TR7_SYMBOL_LENGTH(s): Returns the unsigned length of the tr7_buffer_t s
+*/
 #define TR7_SYMBOL_LENGTH(s)      TR7_BUFFER_LENGTH(s)
 #define TR7_SYMBOL_CONTENT(s)     TR7_BUFFER_CONTENT(s)
-
+/*
+* Macros for manipulating symbols from tr7_cell_t values
+*
+* TR7_CELL_IS_SYMBOL(c): Returns true if the tr7_cell_t c is a symbol
+* TR7_CELL_TO_SYMBOL(c): Returns the symbol value of the tr7_cell_t c
+* TR7_CELL_CONTENT_SYMBOL(c): Returns the symbol content of the tr7_cell_t c
+* TR7_CELL_LENGTH_SYMBOL(c): Returns the symbol unsigned length of the tr7_cell_t c
+*/
 #define TR7_CELL_IS_SYMBOL(c)      TR7_CELL_IS_KIND(c, TR7_HEAD_KIND_SYMBOL)
 #define TR7_CELL_TO_SYMBOL(c)      TR7_CELL_TO_BUFFER(c)
 #define TR7_CELL_CONTENT_SYMBOL(c) TR7_SYMBOL_CONTENT(TR7_CELL_TO_SYMBOL(c))
 #define TR7_CELL_LENGTH_SYMBOL(c)  TR7_SYMBOL_LENGTH(TR7_CELL_TO_SYMBOL(c))
-
+/*
+* Macros for manipulating symbols from tr7_t values
+*
+* TR7_IS_SYMBOL(t): Returns true if the tr7_t t is a symbol
+* TR7_TO_SYMBOL(t): Returns the symbol value of the tr7_t t
+* TR7_AS_SYMBOL(t): Returns the symbol value of the tr7_t t
+*                   or return NULL when t is not a symbol
+* TR7_FROM_SYMBOL(s): Returns the tr7_t value of the tr7_buffer_t s
+* TR7_CONTENT_SYMBOL(t): Returns the symbol content of the tr7_t t
+* TR7_LENGTH_SYMBOL(t): Returns the symbol unsigned length of the tr7_t t
+*/
 #define TR7_IS_SYMBOL(t)        TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_SYMBOL)
 #define TR7_TO_SYMBOL(t)        TR7_TO_BUFFER(t)
 #define TR7_AS_SYMBOL(t)        (TR7_IS_SYMBOL(t) ? TR7_TO_SYMBOL(t) : NULL)
 #define TR7_FROM_SYMBOL(s)      TR7_FROM_BUFFER(s)
 #define TR7_CONTENT_SYMBOL(t)   TR7_SYMBOL_CONTENT(TR7_TO_SYMBOL(t))
 #define TR7_LENGTH_SYMBOL(t)    TR7_SYMBOL_LENGTH(TR7_TO_SYMBOL(t))
-
-
 /*
 **************************************************************************
 * Definition of tr7_port_t
 * ------------------------
+*
+* Ports are used for referencing internal ports
 */
-struct _port_;
 typedef struct tr7_port *tr7_port_t;
-
+/*
+* The structure of ports is made of:
+*/
 struct tr7_port {
-   tr7_head_t head;
-   struct _port_ *_port_;
+   tr7_head_t head;       /* the kind */
+   struct _port_ *_port_; /* opaque pointer */
 };
+/*
+* Macros for manipulating ports from tr7_port_t values
+*
+* TR7_PORT__PORT_(p): Returns the opaque port of the tr7_port_t p
+*/
+#define TR7_PORT__PORT_(p)       (p)->_port_
+/*
+* Macros for manipulating ports from tr7_cell_t values
+*
+* TR7_CELL_IS_PORT(c): Returns true if the tr7_cell_t c is a port
+* TR7_CELL_TO_PORT(c): Returns the port value of the tr7_cell_t c
+* TR7_CELL_AS_PORT(c): Returns the symbol value of the tr7_cell_t c
+*                      or return NULL when c is not a symbol
+* TR7_CELL_PORT__PORT_(c): Returns the opaque port of the tr7_cell_t c
+*/
 #define TR7_CELL_IS_PORT(c)      TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_PORT)
 #define TR7_CELL_TO_PORT(c)      ((tr7_port_t)(c))
 #define TR7_CELL_AS_PORT(c)      (TR7_CELL_IS_PORT(c) ? TR7_CELL_TO_PORT(c) : NULL)
-
+#define TR7_CELL_PORT__PORT_(c)  TR7_PORT__PORT_(TR7_CELL_TO_PORT(c))
+/*
+* Macros for manipulating ports from tr7_t values
+*
+* TR7_IS_PORT(t): Returns true if the tr7_t t is a port
+* TR7_TO_PORT(t): Returns the port value of the tr7_t t
+* TR7_AS_PORT(t): Returns the port value of the tr7_t t
+*                   or return NULL when t is not a port
+* TR7_FROM_PORT(p): Returns the tr7_t value of the tr7_port_t p
+* TR7__PORT__PORT(t): Returns the opaque port of the tr7_t t
+*/
 #define TR7_IS_PORT(t)           TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_PORT)
 #define TR7_TO_PORT(t)           ((tr7_port_t)TR7_TO_CELL(t))
 #define TR7_AS_PORT(t)           (TR7_IS_PORT(t) ? TR7_TO_PORT(t) : NULL)
 #define TR7_FROM_PORT(p)         TR7_FROM_CELL(p)
-
-#define TR7_PORT__PORT_(p)       (p)->_port_
-#define TR7_CELL_PORT__PORT_(c)  TR7_PORT__PORT_(TR7_CELL_TO_PORT(c))
 #define TR7__PORT__PORT(c)       TR7_PORT__PORT_(TR7_TO_PORT(c))
 /*
 **************************************************************************
-*
 * Definition of continuations
+* ---------------------------
+*
+* Continuations are used for implementing call/cc
 */
 typedef struct tr7_continuation *tr7_continuation_t;
-
+/*
+* The structure of continuations is made of:
+*/
 struct tr7_continuation {
    tr7_head_t head;
    tr7_t dynawind;
@@ -847,7 +995,7 @@ struct tr7_continuation {
 /*
 **************************************************************************
 *
-* Definition of closures for lambda, case-lambda and macro
+* Definition of closures for lambda and case-lambda
 */
 typedef struct tr7_closure *tr7_closure_t;
 
@@ -1028,33 +1176,8 @@ struct tr7_ff {
 
 #define TR7_NARGS_MIN_FF(t)       TR7_FF_NARGS_MIN(TR7_TO_FF(t))
 #define TR7_NARGS_MAX_FF(t)       TR7_FF_NARGS_MAX(TR7_TO_FF(t))
-
-
 /*
 *****************************************************************************
-*/
-#include <stdio.h>
-#include <stdbool.h>
-
-/*
-*****************************************************************************
-* Default values for #define'd symbols
-*/
-#ifndef TR7_EXPORT
-#  ifndef _MSC_VER
-#    define TR7_EXPORT
-#  else
-#    ifdef TR7_SOURCE
-#      define TR7_EXPORT __declspec(dllexport)
-#    else
-#      define TR7_EXPORT __declspec(dllimport)
-#    endif
-#  endif
-#endif
-
-/*
-*****************************************************************************
-*
 * Definition of comparison results
 */
 #define TR7_CMP_LESSER  1
@@ -1083,6 +1206,99 @@ struct tr7_config
    tr7_free_t     free;
 };
 
+#define TR7ARG_ANY_NUM         001
+#define TR7ARG_STRING_NUM      002
+#define TR7ARG_SYMBOL_NUM      003
+#define TR7ARG_PORT_NUM        004
+#define TR7ARG_INPORT_NUM      005
+#define TR7ARG_OUTPORT_NUM     006
+#define TR7ARG_ENVIRONMENT_NUM 007
+#define TR7ARG_PAIR_NUM        010
+#define TR7ARG_ANY_LIST_NUM    011
+#define TR7ARG_CHAR_NUM        012
+#define TR7ARG_VECTOR_NUM      013
+#define TR7ARG_NUMBER_NUM      014
+#define TR7ARG_INTEGER_NUM     015
+#define TR7ARG_NATURAL_NUM     016
+#define TR7ARG_BYTEVEC_NUM     017
+#define TR7ARG_PROC_NUM        020
+#define TR7ARG_ERROBJ_NUM      021
+#define TR7ARG_BYTE_NUM        022
+#define TR7ARG_RECORD_NUM      023
+#define TR7ARG_RECORD_DESC_NUM 024
+#define TR7ARG_PROPER_LIST_NUM 025
+
+#define _TR7ARG_AUX_(x) #x
+#define _TR7ARG_(x) _TR7ARG_AUX_(\x)
+
+#define TR7ARG_ANY             _TR7ARG_(TR7ARG_ANY_NUM)
+#define TR7ARG_STRING          _TR7ARG_(TR7ARG_STRING_NUM)
+#define TR7ARG_SYMBOL          _TR7ARG_(TR7ARG_SYMBOL_NUM)
+#define TR7ARG_PORT            _TR7ARG_(TR7ARG_PORT_NUM)
+#define TR7ARG_INPORT          _TR7ARG_(TR7ARG_INPORT_NUM)
+#define TR7ARG_OUTPORT         _TR7ARG_(TR7ARG_OUTPORT_NUM)
+#define TR7ARG_ENVIRONMENT     _TR7ARG_(TR7ARG_ENVIRONMENT_NUM)
+#define TR7ARG_PAIR            _TR7ARG_(TR7ARG_PAIR_NUM)
+#define TR7ARG_ANY_LIST        _TR7ARG_(TR7ARG_ANY_LIST_NUM)
+#define TR7ARG_CHAR            _TR7ARG_(TR7ARG_CHAR_NUM)
+#define TR7ARG_VECTOR          _TR7ARG_(TR7ARG_VECTOR_NUM)
+#define TR7ARG_NUMBER          _TR7ARG_(TR7ARG_NUMBER_NUM)
+#define TR7ARG_INTEGER         _TR7ARG_(TR7ARG_INTEGER_NUM)
+#define TR7ARG_NATURAL         _TR7ARG_(TR7ARG_NATURAL_NUM)
+#define TR7ARG_BYTEVEC         _TR7ARG_(TR7ARG_BYTEVEC_NUM)
+#define TR7ARG_PROC            _TR7ARG_(TR7ARG_PROC_NUM)
+#define TR7ARG_ERROBJ          _TR7ARG_(TR7ARG_ERROBJ_NUM)
+#define TR7ARG_BYTE            _TR7ARG_(TR7ARG_BYTE_NUM)
+#define TR7ARG_RECORD          _TR7ARG_(TR7ARG_RECORD_NUM)
+#define TR7ARG_RECORD_DESC     _TR7ARG_(TR7ARG_RECORD_DESC_NUM)
+#define TR7ARG_PROPER_LIST     _TR7ARG_(TR7ARG_PROPER_LIST_NUM)
+
+
+
+/*
+* defining functions
+*/
+typedef struct tr7_C_func_list tr7_C_func_list_t;
+
+struct tr7_C_func_list
+{
+   const char *name;
+   int min_args;
+   int max_args;
+   const char *typargs;
+   tr7_C_func_t func;
+   void *closure;
+};
+
+
+
+/*
+* This enumeration is for setting strings used internally.
+* This strings are:
+*
+* - Tr7_StrID_Path:            default path and load path
+* - Tr7_StrID_Library_Path:    path for libraries
+* - Tr7_StrID_Include_Path:    path for includes
+* - Tr7_StrID_Extension_Path:  path for extensions
+* - Tr7_StrID_Prompt:          prompt string for default REPL
+*/
+enum tr7_strid
+{
+   Tr7_StrID_Path,
+   Tr7_StrID_Library_Path,
+   Tr7_StrID_Include_Path,
+   Tr7_StrID_Extension_Path,
+   Tr7_StrID_Prompt,
+   __Tr7_StrID_Count__   /* DON'T USE EXCEPT FOR COUNTING STRINGS */
+};
+/*
+* A tiny typedef for identifiers of strings
+*/
+typedef enum tr7_strid tr7_strid_t;
+
+
+
+
 
 TR7_EXPORT void         tr7_config_init_default(tr7_config_t *config);
 TR7_EXPORT tr7_engine_t tr7_engine_create(tr7_config_t *config);
@@ -1106,10 +1322,10 @@ TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
 
+TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
+
 #define TR7_CONS(tsc,a,b)                         tr7_cons(tsc,a,b)
 #define TR7_CONS2(tsc,a,b)                        tr7_cons(tsc,a,b)
-
-TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
 
 #define TR7_CONS3(tsc,a,b,c)                      tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
 #define TR7_CONS4(tsc,a,b,c,d)                    tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
@@ -1256,71 +1472,6 @@ TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, size_t ielem, tr7_t a);
 
 TR7_EXPORT int tr7_is_proc(tr7_t t);
 
-#define TR7ARG_ANY_NUM         001
-#define TR7ARG_STRING_NUM      002
-#define TR7ARG_SYMBOL_NUM      003
-#define TR7ARG_PORT_NUM        004
-#define TR7ARG_INPORT_NUM      005
-#define TR7ARG_OUTPORT_NUM     006
-#define TR7ARG_ENVIRONMENT_NUM 007
-#define TR7ARG_PAIR_NUM        010
-#define TR7ARG_ANY_LIST_NUM    011
-#define TR7ARG_CHAR_NUM        012
-#define TR7ARG_VECTOR_NUM      013
-#define TR7ARG_NUMBER_NUM      014
-#define TR7ARG_INTEGER_NUM     015
-#define TR7ARG_NATURAL_NUM     016
-#define TR7ARG_BYTEVEC_NUM     017
-#define TR7ARG_PROC_NUM        020
-#define TR7ARG_ERROBJ_NUM      021
-#define TR7ARG_BYTE_NUM        022
-#define TR7ARG_RECORD_NUM      023
-#define TR7ARG_RECORD_DESC_NUM 024
-#define TR7ARG_PROPER_LIST_NUM 025
-
-#define _TR7ARG_AUX_(x) #x
-#define _TR7ARG_(x) _TR7ARG_AUX_(\x)
-
-#define TR7ARG_ANY             _TR7ARG_(TR7ARG_ANY_NUM)
-#define TR7ARG_STRING          _TR7ARG_(TR7ARG_STRING_NUM)
-#define TR7ARG_SYMBOL          _TR7ARG_(TR7ARG_SYMBOL_NUM)
-#define TR7ARG_PORT            _TR7ARG_(TR7ARG_PORT_NUM)
-#define TR7ARG_INPORT          _TR7ARG_(TR7ARG_INPORT_NUM)
-#define TR7ARG_OUTPORT         _TR7ARG_(TR7ARG_OUTPORT_NUM)
-#define TR7ARG_ENVIRONMENT     _TR7ARG_(TR7ARG_ENVIRONMENT_NUM)
-#define TR7ARG_PAIR            _TR7ARG_(TR7ARG_PAIR_NUM)
-#define TR7ARG_ANY_LIST        _TR7ARG_(TR7ARG_ANY_LIST_NUM)
-#define TR7ARG_CHAR            _TR7ARG_(TR7ARG_CHAR_NUM)
-#define TR7ARG_VECTOR          _TR7ARG_(TR7ARG_VECTOR_NUM)
-#define TR7ARG_NUMBER          _TR7ARG_(TR7ARG_NUMBER_NUM)
-#define TR7ARG_INTEGER         _TR7ARG_(TR7ARG_INTEGER_NUM)
-#define TR7ARG_NATURAL         _TR7ARG_(TR7ARG_NATURAL_NUM)
-#define TR7ARG_BYTEVEC         _TR7ARG_(TR7ARG_BYTEVEC_NUM)
-#define TR7ARG_PROC            _TR7ARG_(TR7ARG_PROC_NUM)
-#define TR7ARG_ERROBJ          _TR7ARG_(TR7ARG_ERROBJ_NUM)
-#define TR7ARG_BYTE            _TR7ARG_(TR7ARG_BYTE_NUM)
-#define TR7ARG_RECORD          _TR7ARG_(TR7ARG_RECORD_NUM)
-#define TR7ARG_RECORD_DESC     _TR7ARG_(TR7ARG_RECORD_DESC_NUM)
-#define TR7ARG_PROPER_LIST     _TR7ARG_(TR7ARG_PROPER_LIST_NUM)
-
-
-
-/*
-* defining functions
-*/
-typedef struct tr7_C_func_list tr7_C_func_list_t;
-
-struct tr7_C_func_list
-{
-   const char *name;
-   int min_args;
-   int max_args;
-   const char *typargs;
-   tr7_C_func_t func;
-   void *closure;
-};
-
-
 TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_list_t *list, unsigned n);
 TR7_EXPORT void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
 
@@ -1369,29 +1520,6 @@ TR7_EXPORT void tr7_define(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t valu
 TR7_EXPORT int tr7_is_immutable(tr7_t p);
 TR7_EXPORT void tr7_set_immutable(tr7_t p);
 
-/*
-* This enumeration is for setting strings used internally.
-* This strings are:
-*
-* - Tr7_StrID_Path:            default path and load path
-* - Tr7_StrID_Library_Path:    path for libraries
-* - Tr7_StrID_Include_Path:    path for includes
-* - Tr7_StrID_Extension_Path:  path for extensions
-* - Tr7_StrID_Prompt:          prompt string for default REPL
-*/
-enum tr7_strid
-{
-   Tr7_StrID_Path,
-   Tr7_StrID_Library_Path,
-   Tr7_StrID_Include_Path,
-   Tr7_StrID_Extension_Path,
-   Tr7_StrID_Prompt,
-   __Tr7_StrID_Count__   /* DON'T USE EXCEPT FOR COUNTING STRINGS */
-};
-/*
-* A tiny typedef for identifiers of strings
-*/
-typedef enum tr7_strid tr7_strid_t;
 /*
 * Function to set the 'value' of the string of id 'strid'
 */
