@@ -1339,7 +1339,7 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 #define TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,l)   tr7_cons_n(tsc,11,(tr7_t[11]){a,b,c,d,e,f,g,h,i,j,k},l)
 #define TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,m) tr7_cons_n(tsc,12,(tr7_t[12]){a,b,c,d,e,f,g,h,i,j,k,l},m)
 
-#define tr7_list_n(tsc,count,cars)              tr7_cons_n((tsc),(count),(cars),TR7_NIL)
+#define TR7_LIST_N(tsc,count,cars)              tr7_cons_n((tsc),(count),(cars),TR7_NIL)
 
 #define TR7_LIST1(tsc,a)                        tr7_cons(tsc,a,TR7_NIL)
 #define TR7_LIST2(tsc,a,b)                      TR7_CONS3(tsc,a,b,TR7_NIL)

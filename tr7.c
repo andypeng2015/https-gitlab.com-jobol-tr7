@@ -9643,7 +9643,7 @@ static eval_status_t proc_make_list(tr7_engine_t tsc, int nargs)
 /* implement 'list' */
 static eval_status_t proc_list(tr7_engine_t tsc, int nargs)
 {
-   tr7_t r = tr7_list_n(tsc, nargs, tsc->stack.cur);
+   tr7_t r = TR7_LIST_N(tsc, nargs, tsc->stack.cur);
    return do_pop_continue_single(tsc, nargs, r);
 }
 
@@ -12954,7 +12954,7 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
       offset += snprintf(&msg[offset], sizeof msg - offset, "unexpected situation");
       break;
    }
-   return raise_make_error(tsc, msg, tr7_list_n(tsc, nargs, tsc->stack.cur), tsc->typdesc_error);
+   return raise_make_error(tsc, msg, TR7_LIST_N(tsc, nargs, tsc->stack.cur), tsc->typdesc_error);
 }
 static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr)
 {
@@ -13148,7 +13148,7 @@ static eval_status_t execute_ff(tr7_engine_t tsc, tr7_ff_t ff, int nargs)
             memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
          else {
             memcpy(argv, tsc->stack.cur, i * sizeof(tr7_t));
-            argv[i] = tr7_list_n(tsc, nargs - i, &tsc->stack.cur[i]);
+            argv[i] = TR7_LIST_N(tsc, nargs - i, &tsc->stack.cur[i]);
             nargs = i + 1;
          }
       }
