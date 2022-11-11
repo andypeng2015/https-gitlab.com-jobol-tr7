@@ -1,33 +1,62 @@
 # Makefile for TR7
 
+# targets
 .PHONY: all test chkopt clean updtref
+
+# tools
 CC ?= cc
 AR ?= ar
 RM ?= rm
 
+# version
 MAJOR = 1
 MINOR = 00
-RELEASE = wip
+RELEASE = 00
 VERSION = $(MAJOR).$(MINOR).$(RELEASE)
-VFLAGS = '-DVERSION="${VERSION}"'
 
+# compilation flags
+# SFLAGS source conformity flags
+# GFLAGS generation flags
+# WFLAGS warming flags
+# OFLAGS optimisation/debug flags
+# FFLAGS feature flags
+# EFLAGS extra flags
+# MFLAGS internal make flags
 SFLAGS = -std=c99 -D_POSIX_C_SOURCE=200809L -pedantic
-PFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
+GFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-unused-parameter
 OFLAGS = -g -O0
 FFLAGS = -DDUMP_LAMBDAS=1
 EFLAGS =
-MFLAGS =
+MFLAGS = '-DVERSION="${VERSION}"'
 TSTEXCL =
 SYSLIBS = -lm
 
+# name of binary targets
 LIBSTA = libtr7.a
 LIBSO = libtr7.so.$(MAJOR)
 TR7I = tr7i
 
+# default targets
 ALL = $(LIBSTA) $(TR7I) tags
 
-CFLAGS := $(CFLAGS) $(VFLAGS) $(SFLAGS) $(PFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
+# uncomment below to compile shared library
+#ALL += $(LIBSO)
+
+# uncomment below to avoid using wchar
+#MFLAGS += -DNO_WCHAR=1
+
+# comment below to remove loading extensions
+MFLAGS += -DUSE_DL=1
+SYSLIBS += -ldl
+
+# uncomment below to dump lambdas
+#MFLAGS += -DDUMP_LAMBDAS=1
+
+# set CFLAGS now
+CFLAGS := $(CFLAGS) $(SFLAGS) $(GFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
+
+# rules
 
 all: $(ALL)
 
@@ -37,8 +66,8 @@ $(LIBSTA): tr7.sta.o
 $(LIBSO): tr7.dyn.o
 	$(CC) -shared -o $(LIBSO) tr7.dyn.o $(SYSLIBS) -Wl,-soname,$(LIBSO)
 
-$(TR7I): examples/tr7i.o $(LIBSTA)
-	$(CC) $(CFLAGS) -o $(TR7I) examples/tr7i.o $(LIBSTA) -Wl,--gc-sections  $(SYSLIBS)
+$(TR7I): examples/tr7i.c $(LIBSTA)
+	$(CC) $(CFLAGS) -I. -o $(TR7I) examples/tr7i.c $(LIBSTA) -Wl,--gc-sections  $(SYSLIBS)
 
 tr7.sta.o: tr7.c tr7.h
 	$(CC) $(CFLAGS) -c -o tr7.sta.o  tr7.c -ffunction-sections
@@ -46,11 +75,8 @@ tr7.sta.o: tr7.c tr7.h
 tr7.dyn.o: tr7.c tr7.h
 	$(CC) $(CFLAGS) -c -o tr7.dyn.o tr7.c -fPIC
 
-examples/tr7i.o: examples/tr7i.c tr7.h
-	$(CC) -I. $(CFLAGS) -c -o examples/tr7i.o examples/tr7i.c
-
 clean:
-	$(RM) tr7i libtr7.* *.o */*.o tests/*.result
+	$(RM) -f tr7i libtr7.* *.o */*.o tests/*.result
 
 tags: tr7.h tr7.c examples/tr7i.c
 	ctags tr7.h tr7.c examples/tr7i.c || true
@@ -59,9 +85,11 @@ tags: tr7.h tr7.c examples/tr7i.c
 test: $(TR7I)
 	TSTEXCL=$(TSTEXCL) tests/test-tr7.sh
 
+# for updating reference of tests
 updtref:
 	tests/update-references.sh
 
+# for checking that all flags are compiling
 allopts = \
 	USE_SCHEME_CASE_LAMBDA     \
 	USE_SCHEME_CHAR            \
