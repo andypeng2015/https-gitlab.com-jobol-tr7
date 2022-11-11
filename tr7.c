@@ -129,7 +129,7 @@
 *  WITH_DEBUG                 : 1 : Allows to keep data for debugging
 *  SHOW_OPCODES               : 1 : Allows to show names of opcodes
 *  USE_ASCII_NAMES            : 1 : Allows naming ASCII control codes
-*  USE_DL                     : 1 : Allows use of loading shared library modules
+*  USE_DL                     : 0 : Allows use of loading shared library modules
 *  USE_MATH                   : 1 : Allows use of functions of math.h
 *  USE_NO_FEATURES            : 0 : Removes all features (as setting each to 0)
 *  USE_TRACING                : 1 : Allows to trace execution (for debugging)
@@ -150,7 +150,7 @@
 #define USE_ASCII_NAMES 1
 #endif
 #ifndef USE_DL
-#define USE_DL 1
+#define USE_DL 0
 #endif
 #ifndef USE_MATH
 #define USE_MATH 1
