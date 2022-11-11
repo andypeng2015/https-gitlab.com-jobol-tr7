@@ -650,27 +650,38 @@ typedef intptr_t tr7_head_t;
 */
 union tr7_cell {
    tr7_head_t head;  /* common case, standard head of a cell */
-   tr7_cell_t link;  /* used by memory manager to link free cells */
    tr7_t      ____;  /* not used, here to ensure coherency of union */
 };
 /*
 * Macros for manipulating cells, tr7_t value wraps a pointer to a cell
 *
-* TR7_IS_CELL(t): returns a boolean true if the tr7 value t points a cell
-* TR7_TO_CELL(t): returns the tr_cell_t (pointer to cell) of the tr7 value t
-* TR7_AS_PAIR(t): returns the tr7_cell_t of the tr7 value t if of the kind
+* TR7_IS_CELL(t): returns a boolean true if the tr7_t value t is for a cell
+* TR7_TO_CELL(t): returns the tr_cell_t (pointer to cell) of the tr7_t value t
+* TR7_AS_PAIR(t): returns the tr7_cell_t of the tr7_t value t if t is for a
 *                 cell, or otherwise, if t isn't a cell, returns NULL
-* TR7_FROM_CELL(p): returns the tr7_t value for the tr7_cell_t c
+* TR7_FROM_CELL(c): returns the tr7_t value for the tr7_cell_t c
 */
 #define TR7_IS_CELL(t)         TR7_IS_PTR_KIND(t,TR7_KIND_CELL)
 #define TR7_TO_CELL(t)         ((tr7_cell_t)TR7_TO_PTR(t,TR7_KIND_CELL))
 #define TR7_AS_CELL(t)         ((tr7_cell_t)TR7_AS_PTR(t,TR7_KIND_CELL))
 #define TR7_FROM_CELL(c)       TR7_FROM_PTR(c,TR7_KIND_CELL)
 /*
+* Macros for manipulating cells from tr7_cell_t pointers
+*
+* TR7_CELL_HEAD(c): Returns the head of the tr7_cell_t c
+* TR7_CELL_KIND(c): Returns the kind of the tr7_cell_t c
+* TR7_CELL_IS_KIND(c,k): Returns a boolean true if the tr7_cell_t c is of kind k
 */
 #define TR7_CELL_HEAD(c)       ((c)->head)
 #define TR7_CELL_KIND(c)       TR7_HEAD_KIND(TR7_CELL_HEAD(c))
 #define TR7_CELL_IS_KIND(c,k)  (TR7_CELL_KIND(c) == (k))
+/*
+* Macros for manipulating MARKIDX of cells
+*
+* TR7_CELL_HEAD(c): Returns the head of the tr7_cell_t c
+* TR7_CELL_KIND(c): Returns the kind of the tr7_cell_t c
+* TR7_CELL_IS_KIND(c,k): Returns a boolean true if the tr7_cell_t c is of kind k
+*/
 
 #define TR7_CELL_MARKIDX_HEAD(c) TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(c))
 #define TR7_CELL_SET_MARKIDX_HEAD(c, v) (TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), v))
