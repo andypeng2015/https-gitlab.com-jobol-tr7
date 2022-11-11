@@ -4605,7 +4605,7 @@ static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdept
 *
 */
 
-int tr7_is_proc(tr7_t t)
+int tr7_is_procedure(tr7_t t)
 {
      /*--
       * continuation should be procedure by the example
@@ -11156,7 +11156,7 @@ static eval_status_t proc_string_to_utf8(tr7_engine_t tsc, int nargs)
 /* implement 'procedure?' */
 static eval_status_t proc_procedure(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_proc(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_procedure(tsc->stack.cur[0]));
 }
 
 /* implement 'apply' */
@@ -12992,7 +12992,7 @@ static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, c
       case TR7ARG_INTEGER_NUM: if (!(tr7_is_integer(arg))) goto badarg; break;
       case TR7ARG_NATURAL_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0)) goto badarg; break;
       case TR7ARG_BYTEVEC_NUM: if (!(TR7_IS_BYTEVECTOR(arg))) goto badarg; break;
-      case TR7ARG_PROC_NUM: if (!(tr7_is_proc(arg))) goto badarg; break;
+      case TR7ARG_PROC_NUM: if (!(tr7_is_procedure(arg))) goto badarg; break;
       case TR7ARG_ERROBJ_NUM: if (!tr7_is_error(tsc, arg)) goto badarg; break;
       case TR7ARG_BYTE_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0 && tr7_to_int(arg) <= 255)) goto badarg; break;
       case TR7ARG_RECORD_NUM: if (!tr7_is_record(arg)) goto badarg; break;

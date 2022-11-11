@@ -1470,7 +1470,7 @@ TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, size_t ielem, tr7_t a);
 
 
 
-TR7_EXPORT int tr7_is_proc(tr7_t t);
+TR7_EXPORT int tr7_is_procedure(tr7_t t);
 
 TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_list_t *list, unsigned n);
 TR7_EXPORT void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
