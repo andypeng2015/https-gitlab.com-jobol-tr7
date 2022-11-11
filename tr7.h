@@ -1,8 +1,6 @@
 /*
 *****************************************************************************
-* T R 7    0 . 0 1
-*
-* tiny R7RS-small scheme interpreter
+* TR7: tiny R7RS-small scheme interpreter
 * This header comes with tr7, a tiny scheme interpreter.
 *
 * SPDX-License-Identifier: 0BSD
@@ -99,9 +97,10 @@ typedef tr7_pair_t tr7_t;
 #define TR7_IS_VOID(t)    TR7EQ(t, TR7_VOID)
 /*
 * As written above, tr7_t use the lower bits of a pointer compatible integer
-* to encode the kind of data it represent.
+* to encode the kind of data it represent. A technic known as pointer
+* tagging.
 *
-* The count of bits used is fixed to 3.
+* The count of bits used for tags is fixed to 3.
 *
 * Using 3 bits is not worrying on 64 bits processors because the natural
 * alignemnt of pointers is 8 bytes, implying that the 3 least significants
@@ -113,28 +112,28 @@ typedef tr7_pair_t tr7_t;
 * Note that the alignement on 8 byte is natural for doubles but not guaranteed.
 * But take care of it if you intend to forge your own tr7_t values.
 */
-#define TR7_WIDTH_KIND     3   /* bit count for mask of kinds */
-#define TR7_MASK_KIND      007 /* mask for the kinds */
+#define TR7_WIDTH_TAG      3   /* bit count for mask of tag */
+#define TR7_MASK_TAG       007 /* mask for the kinds */
 /*
 * (*MINOR NOTE* The above definitions are respecting a rule in naming
 * for TR7: the width or the mask prefixes the name attributed. Then
 * the name can be used as prefix for its values, as below)
 *
-* For TR7_WIDTH_KIND = 3, a tr7 value is made of:
+* For TR7_WIDTH_TAG = 3, a tr7 value is made of:
 *   - a kind on its 3 lower bits
 *   - a value on its 29 or 61 upper bits
 *
 * The 3 least bits are representing 8 values. This values are
 * attributed as below:
 */
-#define TR7_KIND_PAIR      000 /* pointer to a pair or NIL */
-#define TR7_KIND_EINT      001 /* even integers */
-#define TR7_KIND_CELL      002 /* pointer to a cell */
-#define TR7_KIND_SPECIAL   003 /* special cases */
-#define TR7_KIND_DOUBLE    004 /* pointer to a double */
-#define TR7_KIND_OINT      005 /* odd integers (must be 4 + TR7_KIND_EINT) */
-#define TR7_KIND_SPARE1    006 /* spare pointer */
-#define TR7_KIND_SPARE2    007 /* spare value */
+#define TR7_TAG_PAIR      000 /* pointer to a pair or NIL */
+#define TR7_TAG_EINT      001 /* even integers */
+#define TR7_TAG_CELL      002 /* pointer to a cell */
+#define TR7_TAG_SPECIAL   003 /* special cases */
+#define TR7_TAG_DOUBLE    004 /* pointer to a double */
+#define TR7_TAG_OINT      005 /* odd integers (must be 4 + TR7_TAG_EINT) */
+#define TR7_TAG_SPARE1    006 /* spare pointer */
+#define TR7_TAG_SPARE2    007 /* spare value */
 /*
 * The idea is to implement the following schema:
 *
@@ -188,7 +187,7 @@ typedef tr7_pair_t tr7_t;
 *                   !WARNING! for TR7_MAKE_EQ the 3 lower bits of v
 *                   MUST be zero
 */
-#define TR7_KIND(t)       (TR72I(t) & TR7_MASK_KIND)
+#define TR7_KIND(t)       (TR72I(t) & TR7_MASK_TAG )
 #define TR7_IS_KIND(t,k)  (TR7_KIND(t) == (k))
 #define TR7_MAKE_EQ(v,k)  I2TR7((intptr_t)(v) | (intptr_t)(k))
 /*
@@ -229,7 +228,7 @@ typedef tr7_pair_t tr7_t;
 *
 * Integers use 2 kinds, this let one more bit for encoding integer values,
 * leading integer values of 30 or 62 bits depending on the target.
-* For this reason, the equality 4 == TR7_KIND_OINT - TR7_KIND_EINT
+* For this reason, the equality 4 == TR7_TAG_OINT - TR7_TAG_EINT
 * must be kept.
 *
 * For performance, it is needed to define a sub class of tr7_t that merge
@@ -244,7 +243,7 @@ typedef tr7_pair_t tr7_t;
 */
 #define TR7_WIDTH_INT      2   /* count of bit used to identify integers */
 #define TR7_MASK_INT       003 /* mask for identifying integers */
-#define TR7_TAG_INT        (TR7_KIND_EINT & TR7_MASK_INT)/* value identifying integers */
+#define TR7_TAG_INT        (TR7_TAG_EINT & TR7_MASK_INT)/* value identifying integers */
 /*
 * Macros for manipulating integers are:
 *
@@ -288,16 +287,16 @@ typedef tr7_pair_t tr7_t;
 *                 real, or otherwise, if t isn't a real, returns NULL
 * TR7_FROM_DOUBLE(p): returns the tr7_t value for the tr7_double_t p
 */
-#define TR7_IS_DOUBLE(t)    TR7_IS_PTR_KIND(t,TR7_KIND_DOUBLE)
-#define TR7_TO_DOUBLE(t)    ((tr7_double_t)TR7_TO_PTR(t,TR7_KIND_DOUBLE))
-#define TR7_AS_DOUBLE(t)    ((tr7_double_t)TR7_AS_PTR(t,TR7_KIND_DOUBLE))
-#define TR7_FROM_DOUBLE(p)  TR7_FROM_PTR(p,TR7_KIND_DOUBLE)
+#define TR7_IS_DOUBLE(t)    TR7_IS_PTR_KIND(t,TR7_TAG_DOUBLE)
+#define TR7_TO_DOUBLE(t)    ((tr7_double_t)TR7_TO_PTR(t,TR7_TAG_DOUBLE))
+#define TR7_AS_DOUBLE(t)    ((tr7_double_t)TR7_AS_PTR(t,TR7_TAG_DOUBLE))
+#define TR7_FROM_DOUBLE(p)  TR7_FROM_PTR(p,TR7_TAG_DOUBLE)
 /*
 *****************************************************************************
 * Defining specials
 * -----------------
 *
-* The kind "special" (TR7_KIND_SPECIAL) is subdivided in 4 sub kinds
+* The kind "special" (TR7_TAG_SPECIAL) is subdivided in 4 sub kinds
 * called "very special cases" and noted kind of VSP.
 *
 * VSP are used to encode NIL, booleans, eof, procedure, syntaxes and characters
@@ -321,8 +320,8 @@ typedef tr7_pair_t tr7_t;
 * To improve computing, the 5 lower bits of tr7_t items are treated
 * altogether.
 */
-#define TR7_WIDTH_VSP     (2 + TR7_WIDTH_KIND)
-#define TR7_MASK_VSP      (030 | TR7_MASK_KIND)
+#define TR7_WIDTH_VSP     (2 + TR7_WIDTH_TAG)
+#define TR7_MASK_VSP      (030 | TR7_MASK_TAG )
 /*
 * Macros for manipulating very specials are:
 *
@@ -333,7 +332,7 @@ typedef tr7_pair_t tr7_t;
 * TR7_VSP_UVALUE(t): returns the unsigned value of a special tr7_t t
 * TR7_MAKE_VSP(k,v): returns a special tr7_t of ind k and value v
 */
-#define TR7_TAG_VSP(k)      (((k) << TR7_WIDTH_KIND) | TR7_KIND_SPECIAL)
+#define TR7_TAG_VSP(k)      (((k) << TR7_WIDTH_TAG) | TR7_TAG_SPECIAL)
 #define TR7_VSP_TAG(t)      (TR72I(t) & TR7_MASK_VSP)
 #define TR7_IS_VSP(k,t)     (TR7_VSP_TAG(t) == TR7_TAG_VSP(k))
 #define TR7_VSP_VALUE(t)    (TR72I(t) >> TR7_WIDTH_VSP)
@@ -496,10 +495,10 @@ struct tr7_pair {
 *                 pair, or otherwise, if t isn't a pair, returns NULL
 * TR7_FROM_PAIR(p): returns the tr7_t value for the pointer p
 */
-#define TR7_IS_PAIR(t)    TR7_IS_PTR_KIND(t,TR7_KIND_PAIR)
-#define TR7_TO_PAIR(t)    ((tr7_pair_t)TR7_TO_PTR(t,TR7_KIND_PAIR))
-#define TR7_AS_PAIR(t)    ((tr7_pair_t)TR7_AS_PTR(t,TR7_KIND_PAIR))
-#define TR7_FROM_PAIR(p)  TR7_FROM_PTR(p,TR7_KIND_PAIR)
+#define TR7_IS_PAIR(t)    TR7_IS_PTR_KIND(t,TR7_TAG_PAIR)
+#define TR7_TO_PAIR(t)    ((tr7_pair_t)TR7_TO_PTR(t,TR7_TAG_PAIR))
+#define TR7_AS_PAIR(t)    ((tr7_pair_t)TR7_AS_PTR(t,TR7_TAG_PAIR))
+#define TR7_FROM_PAIR(p)  TR7_FROM_PTR(p,TR7_TAG_PAIR)
 /*
 * Level 1 helper macros for accessing pairs.
 *
@@ -600,16 +599,16 @@ typedef intptr_t tr7_head_t;
 #define TR7_WIDTH_HEAD_FLAGS       (TR7_WIDTH_HEAD_KIND + TR7_WIDTH_HEAD_IMMUTABLE)
 #define TR7_MASK_HEAD_FLAGS        (((1 << TR7_WIDTH_HEAD_FLAGS) - 1) << TR7_SHIFT_HEAD_KIND)
 /*
-* Extract the kind of a cell's header
+* Extract the kind of a header
 */
 #define TR7_HEAD_KIND(h)           ((h) & TR7_MASK_HEAD_KIND)
 /*
-* Get and set the IMMUTABLE value of a cell's header
+* Get and set the IMMUTABLE value of a header
 */
 #define TR7_HEAD_IS_IMMUTABLE(h)   ((h) & TR7_MASK_HEAD_IMMUTABLE)
 #define TR7_HEAD_SET_IMMUTABLE(h)  ((h) | TR7_MASK_HEAD_IMMUTABLE)
 /*
-* Get the meta values of FLAGS of a cell's header
+* Get the meta values of FLAGS of a header
 */
 #define TR7_HEAD_FLAGS(h)          ((h) & TR7_MASK_HEAD_FLAGS)
 /*
@@ -617,12 +616,12 @@ typedef intptr_t tr7_head_t;
 */
 #define TR7_MAKE_HEAD(v,f)         (((v) << TR7_WIDTH_HEAD_FLAGS) | (f))
 /*
-* Get and set signed VALUE of a cell's header
+* Get and set signed VALUE of a header
 */
 #define TR7_HEAD_VALUE(h)          (((tr7_int_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
 #define TR7_HEAD_SET_VALUE(h,v)    TR7_MAKE_HEAD(v,TR7_HEAD_FLAGS(h))
 /*
-* Get and set unsigned VALUE of a cell's header
+* Get and set unsigned VALUE of a header
 */
 #define TR7_HEAD_UVALUE(h)         (((tr7_uint_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
 #define TR7_HEAD_SET_UVALUE(h,v)   TR7_MAKE_HEAD(v,TR7_HEAD_FLAGS(h))
@@ -648,44 +647,42 @@ union tr7_cell {
 *                 cell, or otherwise, if t isn't a cell, returns NULL
 * TR7_FROM_CELL(c): returns the tr7_t value for the tr7_cell_t c
 */
-#define TR7_IS_CELL(t)         TR7_IS_PTR_KIND(t,TR7_KIND_CELL)
-#define TR7_TO_CELL(t)         ((tr7_cell_t)TR7_TO_PTR(t,TR7_KIND_CELL))
-#define TR7_AS_CELL(t)         ((tr7_cell_t)TR7_AS_PTR(t,TR7_KIND_CELL))
-#define TR7_FROM_CELL(c)       TR7_FROM_PTR(c,TR7_KIND_CELL)
+#define TR7_IS_CELL(t)         TR7_IS_PTR_KIND(t,TR7_TAG_CELL)
+#define TR7_TO_CELL(t)         ((tr7_cell_t)TR7_TO_PTR(t,TR7_TAG_CELL))
+#define TR7_AS_CELL(t)         ((tr7_cell_t)TR7_AS_PTR(t,TR7_TAG_CELL))
+#define TR7_FROM_CELL(c)       TR7_FROM_PTR(c,TR7_TAG_CELL)
 /*
-* Macros for manipulating kind from tr7_cell_t pointers
+* Macros for manipulating head from tr7_cell_t pointers
 *
 * TR7_CELL_HEAD(c): Returns the head of the tr7_cell_t c
 * TR7_CELL_KIND(c): Returns the kind of the tr7_cell_t c
 * TR7_CELL_IS_KIND(c,k): Returns a boolean true if the tr7_cell_t c is of kind k
+* TR7_CELL_IS_IMMUTABLE(c): Returns a boolean true if the tr7_cell_t c is immutable
+* TR7_CELL_SET_IMMUTABLE(c): makes the tr7_cell_t c immutable
+* TR7_CELL_FLAGS(c): Returns a boolean true if the tr7_cell_t c is immutable
 */
-#define TR7_CELL_HEAD(c)       ((c)->head)
-#define TR7_CELL_KIND(c)       TR7_HEAD_KIND(TR7_CELL_HEAD(c))
-#define TR7_CELL_IS_KIND(c,k)  (TR7_CELL_KIND(c) == (k))
-/*
-* Macros for manipulating of  cells
-*
-*/
-#define TR7_CELL_IS_IMMUTABLE_HEAD(c) TR7_HEAD_IS_IMMUTABLE(TR7_CELL_HEAD(c))
-#define TR7_CELL_SET_IMMUTABLE_HEAD(c) (TR7_CELL_HEAD(c) = TR7_HEAD_SET_IMMUTABLE(TR7_CELL_HEAD(c)))
-
-#define TR7_CELL_FLAGS_HEAD(c)          TR7_HEAD_FLAGS(TR7_CELL_HEAD(c))
-#define TR7_CELL_VALUE_HEAD(c)          TR7_HEAD_VALUE(TR7_CELL_HEAD(c))
-#define TR7_CELL_UVALUE_HEAD(c)         TR7_HEAD_UVALUE(TR7_CELL_HEAD(c))
-#define TR7_CELL_SET_VALUE_HEAD(c,v)    (TR7_CELL_HEAD(c) = TR7_HEAD_SET_VALUE(TR7_CELL_HEAD(c),v))
-#define TR7_CELL_SET_UVALUE_HEAD(c,v)   (TR7_CELL_HEAD(c) = TR7_HEAD_SET_UVALUE(TR7_CELL_HEAD(c),v))
+#define TR7_CELL_HEAD(c)          ((c)->head)
+#define TR7_CELL_KIND(c)          TR7_HEAD_KIND(TR7_CELL_HEAD(c))
+#define TR7_CELL_IS_KIND(c,k)     (TR7_CELL_KIND(c) == (k))
+#define TR7_CELL_IS_IMMUTABLE(c)  TR7_HEAD_IS_IMMUTABLE(TR7_CELL_HEAD(c))
+#define TR7_CELL_SET_IMMUTABLE(c) (TR7_CELL_HEAD(c) = TR7_HEAD_SET_IMMUTABLE(TR7_CELL_HEAD(c)))
+#define TR7_CELL_FLAGS(c)         TR7_HEAD_FLAGS(TR7_CELL_HEAD(c))
+#define TR7_CELL_VALUE(c)         TR7_HEAD_VALUE(TR7_CELL_HEAD(c))
+#define TR7_CELL_UVALUE(c)        TR7_HEAD_UVALUE(TR7_CELL_HEAD(c))
+#define TR7_CELL_SET_VALUE(c,v)   (TR7_CELL_HEAD(c) = TR7_HEAD_SET_VALUE(TR7_CELL_HEAD(c),v))
+#define TR7_CELL_SET_UVALUE(c,v)  (TR7_CELL_HEAD(c) = TR7_HEAD_SET_UVALUE(TR7_CELL_HEAD(c),v))
 /*
 */
 #define TR7_HEAD_CELL(t)       TR7_CELL_HEAD(TR7_TO_CELL(t))
-#define TR7_KIND_CELL_HEAD(t)  TR7_CELL_KIND(TR7_TO_CELL(t))
+#define TR7_KIND_CELL(t)  TR7_CELL_KIND(TR7_TO_CELL(t))
 #define TR7_IS_CELL_KIND(t,k)  (TR7_IS_CELL(t) && (TR7_CELL_IS_KIND(TR7_TO_CELL(t), (k))))
 
-#define TR7_IS_IMMUTABLE_CELL_HEAD(t)   TR7_CELL_IS_IMMUTABLE_HEAD(TR7_TO_CELL(t))
-#define TR7_SET_IMMUTABLE_CELL_HEAD(t)  TR7_CELL_SET_IMMUTABLE_HEAD(TR7_TO_CELL(t))
+#define TR7_IS_IMMUTABLE_CELL(t)   TR7_CELL_IS_IMMUTABLE(TR7_TO_CELL(t))
+#define TR7_SET_IMMUTABLE_CELL(t)  TR7_CELL_SET_IMMUTABLE(TR7_TO_CELL(t))
 
-#define TR7_FLAGS_CELL_HEAD(t)          TR7_CELL_FLAGS_HEAD(TR7_TO_CELL(t))
-#define TR7_VALUE_CELL_HEAD(t)          TR7_CELL_VALUE_HEAD(TR7_TO_CELL(t))
-#define TR7_UVALUE_CELL_HEAD(t)         TR7_CELL_UVALUE_HEAD(TR7_TO_CELL(t))
+#define TR7_FLAGS_CELL(t)          TR7_CELL_FLAGS(TR7_TO_CELL(t))
+#define TR7_VALUE_CELL(t)          TR7_CELL_VALUE(TR7_TO_CELL(t))
+#define TR7_UVALUE_CELL(t)         TR7_CELL_UVALUE(TR7_TO_CELL(t))
 /*
 **************************************************************************
 *
