@@ -1251,8 +1251,8 @@ tr7> (call-with-current-continuation (lambda (k) (with-exception-handler (lambda
 condition: an-error
 exception
 tr7> (with-exception-handler (lambda (x) (display "something went wrong\n")) (lambda () (+ 1 (raise 'an-error))))
-something went wrong
 Exception: an-error
+something went wrong
 tr7> (with-exception-handler (lambda (con) (cond ((string? con) (display con)) (else (display "a warning has been issued\n"))) 42) (lambda () (+ (raise-continuable "should be a number\n") 23)))
 should be a number
 65
@@ -1404,5 +1404,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 56882 items were recovered (455056), 149986121 free now (1199888968/1200000000).
+gc...done: 56882 items were recovered (455056), 149986157 free now (1199889256/1200000000).
 tr7> 
