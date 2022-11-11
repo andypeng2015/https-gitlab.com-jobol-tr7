@@ -1634,23 +1634,10 @@ mark_cell:
    extend = 1 + exmark;
 
 mark_cell_next:
-   if (setmarked(tsc, cell, extend))
-      goto mark_next;
-   if (exmark == 0)
-      goto mark_next;
-
-   /* be partially recursive if too much items */
-   while (exmark > TR7_MAX_HEAD_MARKIDX + 1)
-      mark(tsc, ((tr7_vector_t)cell)->items[--exmark]);
-
-   /* backtrack algo E */
-   exmark--;
-   TR7_CELL_HEAD(cell) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(cell), exmark);
-   tmp = ((tr7_vector_t)cell)->items[exmark];
-   ((tr7_vector_t)cell)->items[exmark] = upper;
-   upper = current;
-   current = tmp;
-   goto mark_a;
+   if (!setmarked(tsc, cell, extend)) {
+      while (exmark > 0)
+         mark(tsc, ((tr7_vector_t)cell)->items[--exmark]);
+   }
 
 mark_next:                    /* up.  Undo the link switching from steps E4 and E5. */
    if (TR7_IS_NIL(upper))
@@ -1669,39 +1656,15 @@ mark_next:                    /* up.  Undo the link switching from steps E4 and 
       goto mark_a;
    }
 
-   if (TR7_IS_PAIR(upper)) {
-      pair = TR7_TO_PAIR(upper);
-      /* restore cdr */
-      tmp = pair->cdr;
-      pair->cdr = current;
-      /* move upper */
-      current = upper;
-      upper = tmp;
-      /* upper continue to mark */
-      goto mark_next;
-   }
-
-   /* for sure it is a cell */
-   cell = TR7_TO_CELL(upper);
-   /* restore the item for current */
-   exmark = TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(cell));
-   tmp = ((tr7_vector_t)cell)->items[exmark];
-   ((tr7_vector_t)cell)->items[exmark] = current;
-   if (exmark == 0) {
-      /* move upper */
-      current = upper;
-      upper = tmp;
-      /* upper continue to mark */
-      goto mark_next;
-   }
-
-   /* enter the previous sibling in the cell */
-   exmark--;
-   TR7_CELL_HEAD(cell) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(cell), exmark);
-   current = ((tr7_vector_t)cell)->items[exmark];
-   ((tr7_vector_t)cell)->items[exmark] = tmp;
-   /* mark sibling */
-   goto mark_a;
+   pair = TR7_TO_PAIR(upper);
+   /* restore cdr */
+   tmp = pair->cdr;
+   pair->cdr = current;
+   /* move upper */
+   current = upper;
+   upper = tmp;
+   /* upper continue to mark */
+   goto mark_next;
 }
 #endif
 /*

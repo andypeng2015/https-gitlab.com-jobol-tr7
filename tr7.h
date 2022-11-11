@@ -567,20 +567,19 @@ struct tr7_pair {
 */
 typedef intptr_t tr7_head_t;
 /*
-* The 8 least significant bits are used to hold flags.
+* The 6 least significant bits are used to hold flags.
 * The remaining bits can be used to store any value.
 *
 * The idea is to implement the following schema:
 *
-*      <- 24 or 56 bits ->  7   6   5   4   3   2   1   0
-*     +---+---+ - - - - - +---+---+---+---+---+---+---+---+
-*     |   V A L U E       |MUT|MARKIDX|    K I N D        |
-*     +---+---+ - - - - - +---+---+---+---+---+---+---+---+
-*                         <············HEAD···············>
+*      <- 26 or 58 bits ->  5   4   3   2   1   0
+*     +---+---+ - - - - - +---+---+---+---+---+---+
+*     |   V A L U E       |MUT|    K I N D        |
+*     +---+---+ - - - - - +---+---+---+---+---+---+
+*                         <········HEAD···········>
 *
 * Where:
 * - KIND    indicates the kind of cell (string, vector, ...)
-* - MARKIDX can be used internally by the garbage collector
 * - MUT     if set indicates immutability of the cell (IMMUTABLE)
 * - VALUE   any value having mean for the kind
 *
@@ -590,32 +589,20 @@ typedef intptr_t tr7_head_t;
 #define TR7_WIDTH_HEAD_KIND        5
 #define TR7_MASK_HEAD_KIND         (((1 << TR7_WIDTH_HEAD_KIND) - 1) << TR7_SHIFT_HEAD_KIND)
 /*
-* Values for bit field MARKIDX
-*/
-#define TR7_SHIFT_HEAD_MARKIDX     (TR7_SHIFT_HEAD_KIND + TR7_WIDTH_HEAD_KIND)
-#define TR7_WIDTH_HEAD_MARKIDX     2
-#define TR7_MASK_HEAD_MARKIDX      (((1 << TR7_WIDTH_HEAD_MARKIDX) - 1) << TR7_SHIFT_HEAD_MARKIDX)
-#define TR7_MAX_HEAD_MARKIDX       ((1 << TR7_WIDTH_HEAD_MARKIDX) - 1)
-/*
 * Values for bit field IMMUTABLE
 */
-#define TR7_SHIFT_HEAD_IMMUTABLE   (TR7_SHIFT_HEAD_MARKIDX + TR7_WIDTH_HEAD_MARKIDX)
+#define TR7_SHIFT_HEAD_IMMUTABLE   (TR7_SHIFT_HEAD_KIND + TR7_WIDTH_HEAD_KIND)
 #define TR7_WIDTH_HEAD_IMMUTABLE   1
 #define TR7_MASK_HEAD_IMMUTABLE    (((1 << TR7_WIDTH_HEAD_IMMUTABLE) - 1) << TR7_SHIFT_HEAD_IMMUTABLE)
 /*
 * Values for meta bit field FLAGS
 */
-#define TR7_WIDTH_HEAD_FLAGS       (TR7_WIDTH_HEAD_KIND + TR7_WIDTH_HEAD_MARKIDX + TR7_WIDTH_HEAD_IMMUTABLE)
+#define TR7_WIDTH_HEAD_FLAGS       (TR7_WIDTH_HEAD_KIND + TR7_WIDTH_HEAD_IMMUTABLE)
 #define TR7_MASK_HEAD_FLAGS        (((1 << TR7_WIDTH_HEAD_FLAGS) - 1) << TR7_SHIFT_HEAD_KIND)
 /*
 * Extract the kind of a cell's header
 */
 #define TR7_HEAD_KIND(h)           ((h) & TR7_MASK_HEAD_KIND)
-/*
-* Get and set the MARKIDX value of a cell's header
-*/
-#define TR7_HEAD_MARKIDX_GET(h)    (((h) >> TR7_SHIFT_HEAD_MARKIDX) & TR7_MAX_HEAD_MARKIDX)
-#define TR7_HEAD_MARKIDX_SET(h,v)  (((h) & ~TR7_MASK_HEAD_MARKIDX) | ((v) << TR7_SHIFT_HEAD_MARKIDX))
 /*
 * Get and set the IMMUTABLE value of a cell's header
 */
@@ -666,7 +653,7 @@ union tr7_cell {
 #define TR7_AS_CELL(t)         ((tr7_cell_t)TR7_AS_PTR(t,TR7_KIND_CELL))
 #define TR7_FROM_CELL(c)       TR7_FROM_PTR(c,TR7_KIND_CELL)
 /*
-* Macros for manipulating cells from tr7_cell_t pointers
+* Macros for manipulating kind from tr7_cell_t pointers
 *
 * TR7_CELL_HEAD(c): Returns the head of the tr7_cell_t c
 * TR7_CELL_KIND(c): Returns the kind of the tr7_cell_t c
@@ -676,16 +663,9 @@ union tr7_cell {
 #define TR7_CELL_KIND(c)       TR7_HEAD_KIND(TR7_CELL_HEAD(c))
 #define TR7_CELL_IS_KIND(c,k)  (TR7_CELL_KIND(c) == (k))
 /*
-* Macros for manipulating MARKIDX of cells
+* Macros for manipulating of  cells
 *
-* TR7_CELL_HEAD(c): Returns the head of the tr7_cell_t c
-* TR7_CELL_KIND(c): Returns the kind of the tr7_cell_t c
-* TR7_CELL_IS_KIND(c,k): Returns a boolean true if the tr7_cell_t c is of kind k
 */
-
-#define TR7_CELL_MARKIDX_HEAD(c) TR7_HEAD_MARKIDX_GET(TR7_CELL_HEAD(c))
-#define TR7_CELL_SET_MARKIDX_HEAD(c, v) (TR7_CELL_HEAD(c) = TR7_HEAD_MARKIDX_SET(TR7_CELL_HEAD(c), v))
-
 #define TR7_CELL_IS_IMMUTABLE_HEAD(c) TR7_HEAD_IS_IMMUTABLE(TR7_CELL_HEAD(c))
 #define TR7_CELL_SET_IMMUTABLE_HEAD(c) (TR7_CELL_HEAD(c) = TR7_HEAD_SET_IMMUTABLE(TR7_CELL_HEAD(c)))
 
@@ -699,9 +679,6 @@ union tr7_cell {
 #define TR7_HEAD_CELL(t)       TR7_CELL_HEAD(TR7_TO_CELL(t))
 #define TR7_KIND_CELL_HEAD(t)  TR7_CELL_KIND(TR7_TO_CELL(t))
 #define TR7_IS_CELL_KIND(t,k)  (TR7_IS_CELL(t) && (TR7_CELL_IS_KIND(TR7_TO_CELL(t), (k))))
-
-#define TR7_MARKIDX_CELL_HEAD(t)        TR7_CELL_MARKIDX_HEAD(TR7_TO_CELL(t))
-#define TR7_SET_MARKIDX_CELL_HEAD(t, v) TR7_CELL_SET_MARKIDX_HEAD(TR7_TO_CELL(t))
 
 #define TR7_IS_IMMUTABLE_CELL_HEAD(t)   TR7_CELL_IS_IMMUTABLE_HEAD(TR7_TO_CELL(t))
 #define TR7_SET_IMMUTABLE_CELL_HEAD(t)  TR7_CELL_SET_IMMUTABLE_HEAD(TR7_TO_CELL(t))
