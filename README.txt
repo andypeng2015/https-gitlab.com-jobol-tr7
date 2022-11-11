@@ -1,4 +1,4 @@
-                          TR7 Version 1.0.wip
+                          TR7 Version 1.00.00
 
      "La perfection est atteinte, non pas lorsqu'il n'y a plus rien à ajouter,
                 mais lorsqu'il n'y a plus rien à retirer."
@@ -16,19 +16,13 @@
      R7RS small of scheme programming language.
 
      It is meant to be used as an embedded scripting interpreter for
-     other programs. As such, it does not offer IDEs or extensive toolkits.
-     A lot of functionality in TR7 is included conditionally, to allow
-     developers freedom in balancing features and footprint.
+     other programs.  A lot of functionality in TR7 is included conditionally,
+     to allow developers freedom in balancing features and footprint.
 
-     As an embedded interpreter, it allows multiple interpreter states to
-     coexist in the same program, without any interference between them.
-     Programmatically, foreign functions in C can be added and values
-     can be defined in the Scheme environment. Being a quite small program,
-     it is easy to comprehend, get to grips with, and use.
-
-     This version, v1.0, is the first implementing pseudo copiling
+     This version, v1.0, is the first implementing pseudo compiling
      of the code in order to improve performance and conformity to
-     standard (Scheme is normally compiled)
+     standard (Scheme is normally compiled). It is also the first
+     version that enforce use of import.
 
      Download TR7 at https://gitlab.com/jobol/tr7
 
@@ -42,15 +36,14 @@
      ----------------
 
      TR7 fully implements R7RS small (see r7rs.pdf file or
-     https://small.r7rs.org/)
-
-     Well I'm lying, very few things are still missing (see TODO), but
-     will be fixed quickly:
-       - null-environment
-       - scheme-report-environment
-       - include-library-declarations
-       - string intraline spaces escape
+     https://small.r7rs.org/). R7RS doesn't enforce the following
+     features that are currently missing:
        - immutable pairs
+       - big integers: to be implemented in 1.01.
+       - rationals: to be implemented in 1.01.
+            Use (cond-expand ((ratios) ... for checking.
+       - complexs: to be implemented in 1.01.
+            Use (cond-expand ((library (scheme complex)) .... for checking
 
      If something seems to be missing or buggy, please use gitlab's tracker
      https://gitlab.com/jobol/tr7/-/issues.
