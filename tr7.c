@@ -391,6 +391,9 @@
 #include <dlfcn.h>
 #endif
 #endif
+#ifndef PATH_MAX
+#define PATH_MAX 255
+#endif
 /*
 * get tr7.h
 */
