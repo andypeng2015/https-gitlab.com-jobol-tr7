@@ -26,11 +26,10 @@ SFLAGS = -std=c99 -D_POSIX_C_SOURCE=200809L -pedantic
 GFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-unused-parameter
 OFLAGS = -g -O0
-FFLAGS = -DDUMP_LAMBDAS=1
+FFLAGS =
 EFLAGS =
 MFLAGS = '-DVERSION="${VERSION}"'
-TSTEXCL =
-SYSLIBS = -lm
+SYSLIBS += -lm
 
 # name of binary targets
 LIBSTA = libtr7.a
@@ -46,18 +45,17 @@ ALL = $(LIBSTA) $(TR7I) tags
 # uncomment below to avoid using wchar
 #MFLAGS += -DNO_WCHAR=1
 
-# comment below to remove loading extensions
-MFLAGS += -DUSE_DL=1
-SYSLIBS += -ldl
+# uncomment below to remove loading extensions
+#MFLAGS += -DUSE_DL=1
+#SYSLIBS += -ldl
 
 # uncomment below to dump lambdas
-#MFLAGS += -DDUMP_LAMBDAS=1
+#FFLAGS += -DDUMP_LAMBDAS=1
 
 # set CFLAGS now
 CFLAGS := $(CFLAGS) $(SFLAGS) $(GFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
 
 # rules
-
 all: $(ALL)
 
 $(LIBSTA): tr7.sta.o
@@ -82,12 +80,19 @@ tags: tr7.h tr7.c examples/tr7i.c
 	ctags tr7.h tr7.c examples/tr7i.c || true
 	etags tr7.h tr7.c examples/tr7i.c || true
 
+#---------------------
+# testing
+
+TSTEXCL =
+
 test: $(TR7I)
 	TSTEXCL=$(TSTEXCL) tests/test-tr7.sh
 
 # for updating reference of tests
 updtref:
 	tests/update-references.sh
+
+
 
 # for checking that all flags are compiling
 allopts = \

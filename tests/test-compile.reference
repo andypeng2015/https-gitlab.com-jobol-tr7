@@ -205,15 +205,15 @@ a
 
 (lambda () e)
   ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC e>) #<VOID> #<VOID> ()))
-  ... #<LAMBDA #(0 0 (__GETG__ #<LOC e>) #<VOID> #<VOID> ())>
+  ... #<LAMBDA>
 
 (lambda (a b) e a)
   ==> (__LAMBDA__ #(2 2 (__GETG__ #<LOC e> __GETL0__ 4) #<VOID> #<VOID> ()))
-  ... #<LAMBDA #(2 2 (__GETG__ #<LOC e> __GETL0__ 4) #<VOID> #<VOID> ())>
+  ... #<LAMBDA>
 
 (lambda (a . b) (lambda u (+ e a c)))
   ==> (__LAMBDA__ #(-2 2 (__LAMBDA__ #(-1 1 (__GETGA__ #<LOC c> __GETLA__ 1 4 __GETGA__ #<LOC e> __PROC__ 3 #<+>) #<VOID> #<VOID> ())) #<VOID> #<VOID> ()))
-  ... #<LAMBDA #(-2 2 (__LAMBDA__ #(-1 1 (__GETGA__ #<LOC c> __GETLA__ 1 4 __GETGA__ #<LOC e> __PROC__ 3 #<+>) #<VOID> #<VOID> ())) #<VOID> #<VOID> ())>
+  ... #<LAMBDA>
 
 (pass a)
   ==> (__GETGA__ #<LOC a> __PROC__ 1 #<list>)
@@ -319,7 +319,7 @@ a
 
 (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
   ==> (__CASE_LAMBDA__ (#(1 1 (__GETL0__ 4) #<VOID> #<VOID> ()) #(2 2 (__GETL0__ 5) #<VOID> #<VOID> ()) #(3 3 (__GETL0__ 6) #<VOID> #<VOID> ()) #(-1 1 (__GETL0__ 4) #<VOID> #<VOID> ())))
-  ... #<CASE-LAMBDA (#(1 1 (__GETL0__ 4) #<VOID> #<VOID> ()) #(2 2 (__GETL0__ 5) #<VOID> #<VOID> ()) #(3 3 (__GETL0__ 6) #<VOID> #<VOID> ()) #(-1 1 (__GETL0__ 4) #<VOID> #<VOID> ()))>
+  ... #<CASE-LAMBDA>
 
 (let ((a (make-parameter 8)) (b (make-parameter 9))) (cons (parameterize ((a 1) (b 2)) (cons (a) (b))) (cons (a) (b))))
   ==> (__LAMBDA__ #(0 2 (__QUOTA__ 8 __PROC__ 1 #<make-parameter> __SETL0__ 4 __QUOTA__ 9 __PROC__ 1 #<make-parameter> __SETL0__ 5 __GETL0__ 5 __CALL__ 0 __ARG__ __GETL0__ 4 __CALL__ 0 __ARG__ __PROC__ 2 #<cons> __ARG__ __QUOTA__ 1 __GETL0__ 4 __PARAMETER__ __QUOTA__ 2 __GETL0__ 5 __PARAMETER__ __GETL0__ 5 __CALL__ 0 __ARG__ __GETL0__ 4 __CALL__ 0 __ARG__ __PROC__ 2 #<cons> __ENDPARAMETERIZE__ 2 __ARG__ __PROC__ 2 #<cons>) #<VOID> #<VOID> ()) __CALL__ 0)
