@@ -1276,20 +1276,24 @@ struct tr7_C_func_list
 * This enumeration is for setting strings used internally.
 * This strings are:
 *
+* - Tr7_StrID_Prompt:          prompt string for default REPL
 * - Tr7_StrID_Path:            default path and load path
 * - Tr7_StrID_Library_Path:    path for libraries
 * - Tr7_StrID_Include_Path:    path for includes
 * - Tr7_StrID_Extension_Path:  path for extensions
-* - Tr7_StrID_Prompt:          prompt string for default REPL
+*
+* Except for prompt, all the strings for paths can list many
+* directories in the usual way. Search is done in the given
+* order as expected.
 */
 enum tr7_strid
 {
+   Tr7_StrID_Prompt,
    Tr7_StrID_Path,
    Tr7_StrID_Library_Path,
    Tr7_StrID_Include_Path,
    Tr7_StrID_Extension_Path,
-   Tr7_StrID_Prompt,
-   __Tr7_StrID_Count__   /* DON'T USE EXCEPT FOR COUNTING STRINGS */
+   __Tr7_StrID_Count__   /* NOT USED EXCEPT FOR COUNTING STRINGS */
 };
 /*
 * A tiny typedef for identifiers of strings

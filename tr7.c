@@ -248,10 +248,10 @@
 # define NVALUESMAX 20
 #endif
 #ifndef DIR_SEP_CHAR
-#define DIR_SEP_CHAR   '/'
+#define DIR_SEP_CHAR   DEFAULT_DIR_SEP_CHAR
 #endif
 #ifndef PATH_SEP_CHAR
-#define PATH_SEP_CHAR  ':'
+#define PATH_SEP_CHAR  DEFAULT_PATH_SEP_CHAR
 #endif
 #ifndef LIB_SEP_CHAR
 #define LIB_SEP_CHAR   DIR_SEP_CHAR
@@ -379,7 +379,7 @@
 #if USE_MATH
 #  include <math.h>
 #endif
-#ifdef WIN32
+#ifdef _WIN32
 #  define snprintf _snprintf
 #else
 #  include <unistd.h>
@@ -393,6 +393,13 @@
 #endif
 #ifndef PATH_MAX
 #define PATH_MAX 255
+#endif
+#ifdef _WIN32
+#define DEFAULT_DIR_SEP_CHAR  '\\'
+#define DEFAULT_PATH_SEP_CHAR ';'
+#else
+#define DEFAULT_DIR_SEP_CHAR  '/'
+#define DEFAULT_PATH_SEP_CHAR ':'
 #endif
 /*
 * get tr7.h
@@ -17150,11 +17157,11 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
 #endif
+   tsc->strings[Tr7_StrID_Prompt] = NULL;
    tsc->strings[Tr7_StrID_Path] = NULL;
    tsc->strings[Tr7_StrID_Library_Path] = NULL;
    tsc->strings[Tr7_StrID_Include_Path] = NULL;
    tsc->strings[Tr7_StrID_Extension_Path] = NULL;
-   tsc->strings[Tr7_StrID_Prompt] = NULL;
 
    tsc->free_cells = 0;
    tsc->nmemseg = 0;
