@@ -7,16 +7,34 @@
 #include <wchar.h>
 #include <locale.h>
 #include <signal.h>
-#ifdef WIN32
+#ifdef _WIN32
 #  define snprintf _snprintf
 #endif
 
 #include "tr7.h"
 
 #define INITVAR        "TR7INIT"
+
 #ifndef INITFILE
 #define INITFILE       "tr7-init.scm"
 #endif
+
+#ifndef DEFPATH
+#define DEFPATH        NULL
+#endif
+
+#ifndef DEFLIBPATH
+#define DEFLIBPATH        DEFPATH
+#endif
+
+#ifndef DEFINCPATH
+#define DEFINCPATH        DEFPATH
+#endif
+
+#ifndef DEFEXTPATH
+#define DEFEXTPATH        DEFPATH
+#endif
+
 #define BANNER         "Tiny R7RS interpreter TR7 " VERSION "\n"
 #define PROMPT         "tr7> "
 
@@ -99,10 +117,10 @@ int main(int argc, char **argv)
    }
    tr7_set_standard_ports(tsc);
    tr7_set_argv(argv);
-   addenvstr(tsc, Tr7_StrID_Path, PATHVAR, NULL);
-   addenvstr(tsc, Tr7_StrID_Library_Path, LIBPATHVAR, NULL);
-   addenvstr(tsc, Tr7_StrID_Include_Path, INCPATHVAR, NULL);
-   addenvstr(tsc, Tr7_StrID_Extension_Path, EXTPATHVAR, NULL);
+   addenvstr(tsc, Tr7_StrID_Path, PATHVAR, DEFPATH);
+   addenvstr(tsc, Tr7_StrID_Library_Path, LIBPATHVAR, DEFLIBPATH);
+   addenvstr(tsc, Tr7_StrID_Include_Path, INCPATHVAR, DEFINCPATH);
+   addenvstr(tsc, Tr7_StrID_Extension_Path, EXTPATHVAR, DEFEXTPATH);
    addenvstr(tsc, Tr7_StrID_Prompt, PROMPTVAR, PROMPT);
    init(tsc);
    if (argc == 1) tr7_display_string(tsc, BANNER);
