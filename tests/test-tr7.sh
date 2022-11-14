@@ -4,7 +4,7 @@ testdir=$(dirname $0)
 cd $testdir
 
 export PATH=..:$PATH
-export TR7_LIB_PATH=$(dirname $PWD)
+export TR7_LIB_PATH=$(dirname $PWD)/tr7libs
 
 list=
 for x in "$@"; do
