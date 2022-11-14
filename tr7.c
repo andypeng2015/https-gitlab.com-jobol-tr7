@@ -190,7 +190,7 @@
 *  Macro                       Default  Description
 * ----------------------------+-------+----------------------------------
 *  ITEM_NSEGMENT              :    10 : Maximum count of segments
-*  ITEM_SEGSIZE               : 15000 : Count of cell per segment
+*  ITEM_SEGSIZE           : 150000000 : Count of cell per segment
 *  NSEGMENT_INITIAL           :     3 : Initial count of segment
 *  NRECENTS                   :    30 : Count of temporary protected cells
 *  STRBUFFSIZE                :   256 : Size internal buffer
@@ -215,11 +215,9 @@
 *  DEFAULT_ENVIRONMENT : Tr7_Env_Base : The default environment
 */
 #ifndef ITEM_NSEGMENT
-//#define ITEM_NSEGMENT   10
-#define ITEM_NSEGMENT   3
+#define ITEM_NSEGMENT   10
 #endif
 #ifndef ITEM_SEGSIZE
-//#define ITEM_SEGSIZE    15000
 #define ITEM_SEGSIZE    150000000
 #endif
 #ifndef NSEGMENT_INITIAL
