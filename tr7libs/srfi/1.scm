@@ -32,7 +32,7 @@
    lset-union  lset-intersection  lset-difference  lset-xor  lset-diff+intersection
    lset-union! lset-intersection! lset-difference! lset-xor! lset-diff+intersection!
   )
-  (include "srfi-1.scm")
+  (begin (include "srfi-1.scm"))
 )
 
 
