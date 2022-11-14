@@ -51,60 +51,10 @@
      TR7 has a built-in implementation of SRFI-136 (see
      https://srfi.schemers.org/srfi-136/srfi-136.html).
 
-     Some available extra features are listed below, note that because of the
-     youth of TR7, these extra features may change in later versions.
+     Some available extra features specific to TR7 are listed below.
+     Note that because of the youth of TR7, these extra features may change
+     in later versions.
 
-     (environment? ANY)
-
-        is ANY an environment?
-
-     (defined? SYMBOL [ENV])
-
-        is SYMBOL attached to a value in ENV (current environment by default)
-
-     (current-environment)
-
-        the current environment
-
-     (load-extension STRING)
-
-        loads the shared library of path STRING
-
-     (symbols-set)
-
-        list of known symbols
-
-     (new-segment [NUM])
-
-        add NUM (default is 1) new segment(s) in the memory pool
-
-     (tr7-tracing NUM)
-
-        activates tracing if num is not 0
-
-     (tr7-gc [BOOL])
-
-        perform a garbage collection if BOOL is true, emits report
-
-     (tr7-gc-verbose [BOOL])
-
-        without argument, return the current verbosity state of the GC
-        with an argument, set the verbosity of GC and return the previous one
-
-     (tr7-show-prompt [BOOL])
-
-        without argument, return the current show-prompt status
-        with an argument, set the show-prompt status and return the previous one
-
-     (tr7-show-eval [BOOL])
-
-        without argument, return the current show-eval status
-        with an argument, set the show-eval status and return the previous one
-
-     (tr7-show-result [BOOL])
-
-        without argument, return the current show-result status
-        with an argument, set the show-result status and return the previous one
 
 
 
@@ -129,11 +79,6 @@
        - libtr7.a       static library containing the engine
        - libtr7.so.0    dynamic library containing the engine
        - tr7i           a tiny scheme interpreter using the engine
-
-     Options avalaible when compiling:
-       - shared=no      don't create shared library libtr7.so.0
-       - dynlib=no      don't activate loading of dynamic libraries
-       - wchar=no       remove reference to wchar_t and wchar.h
 
      Current SRFIs:
        - SRFI-1: lists
@@ -234,4 +179,107 @@
      TR7 implementation of R7RS small has few holes:
 
        - TODO...
+
+
+     TR7 libraries
+     -------------
+
+     Some available extra features specific to TR7 are listed below.
+     Note that because of the youth of TR7, these extra features may change
+     in later versions.
+
+
+     library (tr7 environment)
+     -------------------------
+
+     (environment? ANY)
+
+        is ANY an environment?
+
+     (defined? SYMBOL [ENV])
+
+        is SYMBOL attached to a value in ENV (current environment by default)
+
+     (symbols-set)
+
+        list of known symbols
+
+     (current-environment)
+
+        the current environment
+
+     (tr7-environment->list [ENV])
+
+        list the symbols of the environment
+
+
+     library (tr7 environment)
+     -------------------------
+
+     (load-extension STRING)
+
+        loads the shared library of path STRING
+
+
+     library (tr7 gc)
+     ----------------
+
+     (tr7-gc [VERBOSE])
+
+        performs a garbage collection
+        makes it verbosely if VERBOSE is given and not #f
+
+     (tr7-gc-verbose [VERBOSE])
+
+        if VERBOSE is given, set GC verbosity to its value
+        returns the value of GC verbosity before the new setting
+
+     (new-segment [COUNT])
+
+        allocates COUNT segments (1 if not COUNT is given) to the memory pool
+
+
+     library (tr7 trace)
+     -------------------
+
+     (tr7-tracing NUM)
+
+        activates tracing if num is not 0
+
+     (tr7-show-prompt [BOOL])
+
+        without argument, return the current show-prompt status
+        with an argument, set the show-prompt status and return the previous one
+        when show-prompt is set to true, the is shown before reading the s-expr
+
+     (tr7-show-eval [BOOL])
+
+        without argument, return the current show-eval status
+        with an argument, set the show-eval status and return the previous one
+        when show-eval is set to true, the s-expr evaluated is shown
+
+     (tr7-show-compile [BOOL])
+
+        without argument, return the current show-compile status
+        with an argument, set the show-compile status and return the previous one
+        when show-compile is set to true, the compiled code is shown
+
+     (tr7-show-result [BOOL])
+
+        without argument, return the current show-result status
+        with an argument, set the show-result status and return the previous one
+        when show-result is set to true, the result code is shown
+
+
+     library (tr7 debug)
+     -------------------
+
+     (tr7-call-stack)
+
+        returns a representation of the current stack
+
+     (error-object-stack ERROR)
+
+        returns a representation of the stack when the error occured
+
 

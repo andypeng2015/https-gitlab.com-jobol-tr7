@@ -18121,7 +18121,7 @@ _BEGIN_LIBRARY_(srfi_136, "srfi/136")
 _END_LIBRARY_(srfi_136)
 #endif
 
-/*================= not standard ====================*/
+/*================= (tr7 environment) ====================*/
 _BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
    _PROC___(proc_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
    _PROC___(proc_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
@@ -18130,22 +18130,21 @@ _BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
    _PROC___(proc_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
 _END_LIBRARY_(tr7_environment)
 
+/*================= (tr7 extension) ====================*/
 #if USE_DL
 _BEGIN_LIBRARY_(tr7_extension, "tr7/extension")
    _PROC___(proc_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
 _END_LIBRARY_(tr7_extension)
 #endif
 
-_BEGIN_LIBRARY_(tr7_sharp, "tr7/sharp")
-   _PROC___(proc_sharp, "*sharp-hook*", 1, 1, NULL, SHARP)
-_END_LIBRARY_(tr7_sharp)
-
+/*================= (tr7 gc) ====================*/
 _BEGIN_LIBRARY_(tr7_gc, "tr7/gc")
    _PROC___(proc_gc, "tr7-gc", 0, 1, NULL, GC)
    _PROC___(proc_gc_verbose, "tr7-gc-verbose", 0, 1, NULL, GCVERB)
    _PROC___(proc_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
 _END_LIBRARY_(tr7_gc)
 
+/*================= (tr7 trace) ====================*/
 #if USE_TRACING
 _BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
    _PROC___(proc_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
@@ -18156,12 +18155,18 @@ _BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
 _END_LIBRARY_(tr7_trace)
 #endif
 
+/*================= (tr7 debug) ====================*/
 #if WITH_DEBUG
 _BEGIN_LIBRARY_(tr7_debug, "tr7/debug")
    _PROC___(proc_call_stack, "tr7-call-stack", 0, 0, NULL, CALL_STACK)
    _PROC___(proc_error_stack, "error-object-stack", 1, 1, TR7ARG_ERROBJ, ERRORSTACK)
 _END_LIBRARY_(tr7_debug)
 #endif
+
+/*================= (tr7 sharp) ====================*/
+_BEGIN_LIBRARY_(tr7_sharp, "tr7/sharp")
+   _PROC___(proc_sharp, "*sharp-hook*", 1, 1, NULL, SHARP)
+_END_LIBRARY_(tr7_sharp)
 
 /*================= tuning ====================*/
 #ifdef TR7_EXTRA_CODE
