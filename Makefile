@@ -1,7 +1,7 @@
 # Makefile for TR7
 
 # targets
-.PHONY: all test chkopt clean updtref
+.PHONY: all test chkopt clean updtref html
 
 # tools
 CC ?= cc
@@ -79,6 +79,12 @@ clean:
 tags: tr7.h tr7.c examples/tr7i.c
 	ctags tr7.h tr7.c examples/tr7i.c || true
 	etags tr7.h tr7.c examples/tr7i.c || true
+
+#---------------------
+html: tr7.html
+
+tr7.html: $(TR7I) examples/genedoc.scm tr7.h
+	cat tr7.h | $(TR7I) examples/genedoc.scm > tr7.html
 
 #---------------------
 # testing
