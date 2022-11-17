@@ -739,24 +739,27 @@ union tr7_cell {
 *
 * The following values are used as cell kinds for the TR7 internal cells.
 */
-#define TR7_HEAD_KIND_NONE           0  /* reserved for not being used */
-#define TR7_HEAD_KIND_STRING         1  /* strings */
-#define TR7_HEAD_KIND_SYMBOL         2  /* symbols */
-#define TR7_HEAD_KIND_BYTEVECTOR     3  /* bytevectors */
-#define TR7_HEAD_KIND_PORT           4  /* ports */
-#define TR7_HEAD_KIND_FOREIGN        5  /* callable foreign functions */
-#define TR7_HEAD_KIND_CONTINUATION   6  /* continuations */
-#define TR7_HEAD_KIND_RATIONAL       7  /* reserved for encoding rational numbers */
-#define TR7_HEAD_KIND_COMPLEX        8  /* reserved for encoding complex numbers */
-#define TR7_HEAD_KIND_LAMBDA         9  /* callable lambdas */
-#define TR7_HEAD_KIND_CASE_LAMBDA   10  /* callable case-lambds */
-#define TR7_HEAD_KIND_PROMISE       11  /* promises */
-#define TR7_HEAD_KIND_PARAMETER     12  /* parameters */
-#define TR7_HEAD_KIND_TRANSFORM     13  /* defined syntaxes */
-#define TR7_HEAD_KIND_ENVIRONMENT   14  /* environments */
-#define TR7_HEAD_KIND_RECORD        15  /* records */
-#define TR7_HEAD_KIND_VECTOR        16  /* vectors */
-#define TR7_HEAD_KIND_BIGINT        17  /* reserved for encoding big integers */
+enum tr7_head_kind {
+   Tr7_Head_Kind_None,           /* reserved */
+   Tr7_Head_Kind_String,         /* strings */
+   Tr7_Head_Kind_Symbol,         /* symbols */
+   Tr7_Head_Kind_Byte_Vector,    /* bytevectors */
+   Tr7_Head_Kind_Port,           /* ports */
+   Tr7_Head_Kind_Foreign,        /* callable foreign functions */
+   Tr7_Head_Kind_Continuation,   /* continuations */
+   Tr7_Head_Kind_Rational,       /* reserved for encoding rational numbers */
+   Tr7_Head_Kind_Complex,        /* reserved for encoding complex numbers */
+   Tr7_Head_Kind_Lambda,         /* callable lambdas */
+   Tr7_Head_Kind_Case_Lambda,    /* callable case-lambds */
+   Tr7_Head_Kind_Promise,        /* promises */
+   Tr7_Head_Kind_Parameter,      /* parameters */
+   Tr7_Head_Kind_Transform,      /* defined syntaxes */
+   Tr7_Head_Kind_Environment,    /* environments */
+   Tr7_Head_Kind_Record,         /* records */
+   Tr7_Head_Kind_Vector,         /* vectors */
+   Tr7_Head_Kind_Big_Int,        /* reserved for encoding big integers */
+   _Tr7_Head_Kind_Count_         /* total count of kinds */
+};
 /*
 **************************************************************************
 * Defining the buffers
@@ -832,7 +835,7 @@ struct tr7_buffer {
 * - TR7_CELL_CONTENT_BYTEVECTOR(c): Returns the bytevector content of the tr7_cell_t c
 * - TR7_CELL_LENGTH_BYTEVECTOR(c): Returns the bytevector unsigned length of the tr7_cell_t c
 */
-#define TR7_CELL_IS_BYTEVECTOR(c)      TR7_CELL_IS_KIND(c, TR7_HEAD_KIND_BYTEVECTOR)
+#define TR7_CELL_IS_BYTEVECTOR(c)      TR7_CELL_IS_KIND(c, Tr7_Head_Kind_Byte_Vector)
 #define TR7_CELL_TO_BYTEVECTOR(c)      TR7_CELL_TO_BUFFER(c)
 #define TR7_CELL_CONTENT_BYTEVECTOR(c) TR7_BYTEVECTOR_CONTENT(TR7_CELL_TO_BYTEVECTOR(c))
 #define TR7_CELL_LENGTH_BYTEVECTOR(c)  TR7_BYTEVECTOR_LENGTH(TR7_CELL_TO_BYTEVECTOR(c))
@@ -848,7 +851,7 @@ struct tr7_buffer {
 * - TR7_LENGTH_BYTEVECTOR(t): Returns the bytevector unsigned length of the tr7_t t
 * - TR7_SET_LENGTH_BYTEVECTOR(t,v): Sets the bytevector unsigned length of the tr7_t t to v
 */
-#define TR7_IS_BYTEVECTOR(t)           TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_BYTEVECTOR)
+#define TR7_IS_BYTEVECTOR(t)           TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Byte_Vector)
 #define TR7_TO_BYTEVECTOR(t)           TR7_TO_BUFFER(t)
 #define TR7_AS_BYTEVECTOR(t)           (TR7_IS_BYTEVECTOR(t) ? TR7_TO_BYTEVECTOR(t) : NULL)
 #define TR7_FROM_BYTEVECTOR(b)         TR7_FROM_BUFFER(b)
@@ -879,7 +882,7 @@ struct tr7_buffer {
 * - TR7_CELL_CONTENT_STRING(c): Returns the string content of the tr7_cell_t c
 * - TR7_CELL_LENGTH_STRING(c): Returns the string unsigned length of the tr7_cell_t c
 */
-#define TR7_CELL_IS_STRING(c)       TR7_CELL_IS_KIND(c, TR7_HEAD_KIND_STRING)
+#define TR7_CELL_IS_STRING(c)       TR7_CELL_IS_KIND(c, Tr7_Head_Kind_String)
 #define TR7_CELL_TO_STRING(c)       TR7_CELL_TO_BUFFER(c)
 #define TR7_CELL_CONTENT_STRING(c)  TR7_STRING_CONTENT(TR7_CELL_TO_STRING(c))
 #define TR7_CELL_LENGTH_STRING(c)   TR7_STRING_LENGTH(TR7_CELL_TO_STRING(c))
@@ -895,7 +898,7 @@ struct tr7_buffer {
 * - TR7_LENGTH_STRING(t): Returns the string unsigned length of the tr7_t t
 * - TR7_SET_LENGTH_STRING(t,v): Sets the string unsigned length of the tr7_t t to v
 */
-#define TR7_IS_STRING(t)            TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_STRING)
+#define TR7_IS_STRING(t)            TR7_IS_CELL_KIND((t), Tr7_Head_Kind_String)
 #define TR7_TO_STRING(t)            TR7_TO_BUFFER(t)
 #define TR7_AS_STRING(t)            (TR7_IS_STRING(t) ? TR7_TO_STRING(t) : NULL)
 #define TR7_FROM_STRING(s)          TR7_FROM_BUFFER(s)
@@ -924,7 +927,7 @@ struct tr7_buffer {
 * - TR7_CELL_CONTENT_SYMBOL(c): Returns the symbol content of the tr7_cell_t c
 * - TR7_CELL_LENGTH_SYMBOL(c): Returns the symbol unsigned length of the tr7_cell_t c
 */
-#define TR7_CELL_IS_SYMBOL(c)      TR7_CELL_IS_KIND(c, TR7_HEAD_KIND_SYMBOL)
+#define TR7_CELL_IS_SYMBOL(c)      TR7_CELL_IS_KIND(c, Tr7_Head_Kind_Symbol)
 #define TR7_CELL_TO_SYMBOL(c)      TR7_CELL_TO_BUFFER(c)
 #define TR7_CELL_CONTENT_SYMBOL(c) TR7_SYMBOL_CONTENT(TR7_CELL_TO_SYMBOL(c))
 #define TR7_CELL_LENGTH_SYMBOL(c)  TR7_SYMBOL_LENGTH(TR7_CELL_TO_SYMBOL(c))
@@ -939,7 +942,7 @@ struct tr7_buffer {
 * - TR7_CONTENT_SYMBOL(t): Returns the symbol content of the tr7_t t
 * - TR7_LENGTH_SYMBOL(t): Returns the symbol unsigned length of the tr7_t t
 */
-#define TR7_IS_SYMBOL(t)        TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_SYMBOL)
+#define TR7_IS_SYMBOL(t)        TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Symbol)
 #define TR7_TO_SYMBOL(t)        TR7_TO_BUFFER(t)
 #define TR7_AS_SYMBOL(t)        (TR7_IS_SYMBOL(t) ? TR7_TO_SYMBOL(t) : NULL)
 #define TR7_FROM_SYMBOL(s)      TR7_FROM_BUFFER(s)
@@ -975,7 +978,7 @@ struct tr7_port {
 *                      or return NULL when c is not a symbol
 * - TR7_CELL_PORT__PORT_(c): Returns the opaque port of the tr7_cell_t c
 */
-#define TR7_CELL_IS_PORT(c)      TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_PORT)
+#define TR7_CELL_IS_PORT(c)      TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Port)
 #define TR7_CELL_TO_PORT(c)      ((tr7_port_t)(c))
 #define TR7_CELL_AS_PORT(c)      (TR7_CELL_IS_PORT(c) ? TR7_CELL_TO_PORT(c) : NULL)
 #define TR7_CELL_PORT__PORT_(c)  TR7_PORT__PORT_(TR7_CELL_TO_PORT(c))
@@ -989,7 +992,7 @@ struct tr7_port {
 * - TR7_FROM_PORT(p): Returns the tr7_t value of the tr7_port_t p
 * - TR7__PORT__PORT(t): Returns the opaque port of the tr7_t t
 */
-#define TR7_IS_PORT(t)           TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_PORT)
+#define TR7_IS_PORT(t)           TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Port)
 #define TR7_TO_PORT(t)           ((tr7_port_t)TR7_TO_CELL(t))
 #define TR7_AS_PORT(t)           (TR7_IS_PORT(t) ? TR7_TO_PORT(t) : NULL)
 #define TR7_FROM_PORT(p)         TR7_FROM_CELL(p)
@@ -1010,9 +1013,9 @@ struct tr7_continuation {
    tr7_t dynawind;
    tr7_t stack[];
 };
-#define TR7_CELL_IS_CONTINUATION(c)  TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_CONTINUATION)
+#define TR7_CELL_IS_CONTINUATION(c)  TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Continuation)
 #define TR7_CELL_TO_CONTINUATION(c)  ((tr7_continuation_t)(c))
-#define TR7_IS_CONTINUATION(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_CONTINUATION)
+#define TR7_IS_CONTINUATION(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Continuation)
 #define TR7_TO_CONTINUATION(t)       ((tr7_continuation_t)TR7_TO_CELL(t))
 #define TR7_FROM_CONTINUATION(c)     TR7_FROM_CELL(c)
 /*
@@ -1028,8 +1031,8 @@ struct tr7_closure {
    tr7_t activation_frames;
 };
 #define TR7_TO_CLOSURE(t)     ((tr7_closure_t)TR7_TO_CELL(t))
-#define TR7_IS_LAMBDA(t)      TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_LAMBDA)
-#define TR7_IS_CASE_LAMBDA(t) TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_CASE_LAMBDA)
+#define TR7_IS_LAMBDA(t)      TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Lambda)
+#define TR7_IS_CASE_LAMBDA(t) TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Case_Lambda)
 /*
 **************************************************************************
 *
@@ -1042,7 +1045,7 @@ struct tr7_promise {
    tr7_t code_or_value;
    tr7_t stlocs;
 };
-#define TR7_IS_PROMISE(t)             TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_PROMISE)
+#define TR7_IS_PROMISE(t)             TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Promise)
 #define TR7_TO_PROMISE(t)             ((tr7_promise_t)TR7_TO_CELL(t))
 #define TR7_PROMISE_FLAG_FORCED       TR7_MAKE_HEAD(1,0)
 #define TR7_PROMISE_FLAG_DELAY_FORCE  TR7_MAKE_HEAD(2,0)
@@ -1064,7 +1067,7 @@ struct tr7_parameter {
    tr7_t converter;
 };
 
-#define TR7_IS_PARAMETER(t)   TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_PARAMETER)
+#define TR7_IS_PARAMETER(t)   TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Parameter)
 #define TR7_TO_PARAMETER(t)   ((tr7_parameter_t)TR7_TO_CELL(t))
 #define TR7_FROM_PARAMETER(p) TR7_FROM_CELL(p)
 /*
@@ -1081,7 +1084,7 @@ struct tr7_transform {
    tr7_t rules;
    tr7_t env;
 };
-#define TR7_IS_TRANSFORM(t)       TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_TRANSFORM)
+#define TR7_IS_TRANSFORM(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Transform)
 #define TR7_TO_TRANSFORM(t)       ((tr7_transform_t)TR7_TO_CELL(t))
 #define TR7_FROM_TRANSFORM(p)     TR7_FROM_CELL(p)
 /*
@@ -1096,7 +1099,7 @@ struct tr7_environment {
    tr7_t lower;             /* lower environment */
    tr7_t items[];           /* content */
 };
-#define TR7_IS_ENVIRONMENT(t)    TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_ENVIRONMENT)
+#define TR7_IS_ENVIRONMENT(t)    TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Environment)
 #define TR7_TO_ENVIRONMENT(t)    ((tr7_environment_t)TR7_TO_CELL(t))
 /*
 **************************************************************************
@@ -1114,9 +1117,9 @@ struct tr7_vector {
 /*
 * Macros for manipulating vectors are:
 */
-#define TR7_CELL_IS_VECTOR(c)       TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_VECTOR)
+#define TR7_CELL_IS_VECTOR(c)       TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Vector)
 #define TR7_CELL_TO_VECTOR(c)       ((tr7_vector_t)(c))
-#define TR7_IS_VECTOR(t)            TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_VECTOR)
+#define TR7_IS_VECTOR(t)            TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Vector)
 #define TR7_TO_VECTOR(t)            ((tr7_vector_t)TR7_TO_CELL(t))
 #define TR7_AS_VECTOR(t)            (TR7_IS_VECTOR(t) ? TR7_TO_VECTOR(t) : NULL)
 #define TR7_FROM_VECTOR(v)          TR7_FROM_CELL(v)
@@ -1143,9 +1146,9 @@ typedef struct tr7_vector *tr7_record_t;
 /*
 * Macros for manipulating records are:
 */
-#define TR7_CELL_IS_RECORD(c)       TR7_CELL_IS_KIND((c), TR7_HEAD_KIND_RECORD)
+#define TR7_CELL_IS_RECORD(c)       TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Record)
 #define TR7_CELL_TO_RECORD(c)       ((tr7_record_t)(c))
-#define TR7_IS_RECORD(t)            TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_RECORD)
+#define TR7_IS_RECORD(t)            TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Record)
 #define TR7_TO_RECORD(t)            ((tr7_record_t)TR7_TO_CELL(t))
 #define TR7_AS_RECORD(t)            (TR7_IS_RECORD(t) ? TR7_TO_RECORD(t) : NULL)
 #define TR7_FROM_RECORD(r)          TR7_FROM_CELL(r)
@@ -1180,7 +1183,7 @@ struct tr7_ff {
    const char   *typargs;
 };
 
-#define TR7_IS_FF(t)              TR7_IS_CELL_KIND((t), TR7_HEAD_KIND_FOREIGN)
+#define TR7_IS_FF(t)              TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Foreign)
 #define TR7_TO_FF(t)              ((tr7_ff_t)TR7_TO_CELL(t))
 #define TR7_FROM_FF(f)            TR7_TO_CELL(f)
 
@@ -1188,11 +1191,11 @@ struct tr7_ff {
 #define TR7_FF_NARGS_MASK         ((1 << TR7_FF_NARGS_WIDTH) - 1)
 #define TR7_FF_NARGS_MAXIMUM      TR7_FF_NARGS_MASK
 
-#define TR7_MAKE_FF_HEAD(M,m)     TR7_MAKE_HEAD((((M) << TR7_FF_NARGS_WIDTH) | (m)), TR7_HEAD_KIND_FOREIGN)
+#define TR7_MAKE_FF_HEAD(M,m)     TR7_MAKE_HEAD((((M) << TR7_FF_NARGS_WIDTH) | (m)), Tr7_Head_Kind_Foreign)
 #define TR7_FF_NARGS_MIN(f)       (TR7_HEAD_VALUE((f)->head) & TR7_FF_NARGS_MASK)
 #define TR7_FF_NARGS_MAX(f)       (TR7_HEAD_VALUE((f)->head) >> TR7_FF_NARGS_WIDTH)
 
-#define TR7_CELL_IS_FF(c)         TR7_CELL_IS_KIND(c, TR7_HEAD_KIND_FOREIGN)
+#define TR7_CELL_IS_FF(c)         TR7_CELL_IS_KIND(c, Tr7_Head_Kind_Foreign)
 #define TR7_CELL_TO_FF(c)         ((tr7_ff_t)(c))
 #define TR7_CELL_FF_NARGS_MIN(c)  TR7_FF_NARGS_MIN(TR7_CELL_TO_FF(c))
 #define TR7_CELL_FF_NARGS_MAX(c)  TR7_FF_NARGS_MAX(TR7_CELL_TO_FF(c))

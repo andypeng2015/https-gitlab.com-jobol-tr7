@@ -1125,7 +1125,7 @@ static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t import, 
 static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 
 #define PRDFSYM(symbol) {\
-            .head = TR7_MAKE_HEAD(sizeof(symbol)-1,TR7_HEAD_KIND_SYMBOL), \
+            .head = TR7_MAKE_HEAD(sizeof(symbol)-1,Tr7_Head_Kind_Symbol), \
             .content = (uint8_t*)symbol }
 
 #define _SYMBOL_(NAME,CODE)                   PRDFSYM(NAME),
@@ -1449,58 +1449,58 @@ mark_cell:
    /* mark a cell */
    cell = TR7_TO_CELL(current);
    switch (TR7_CELL_KIND(cell)) {
-   case TR7_HEAD_KIND_RATIONAL:
-   case TR7_HEAD_KIND_COMPLEX:
+   case Tr7_Head_Kind_Rational:
+   case Tr7_Head_Kind_Complex:
    default:
       /* should not happen! */
       /* ns of 0 */
       return;
 
-   case TR7_HEAD_KIND_PORT:
+   case Tr7_Head_Kind_Port:
       if (TR7_CELL_PORT__PORT_(cell)->flags & (port_string | port_bytevector))
          mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
       else if (TR7_CELL_PORT__PORT_(cell)->flags & port_file)
          mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.stdio.filename);
       /*@fallthrough@*/
 
-   case TR7_HEAD_KIND_STRING:
-   case TR7_HEAD_KIND_SYMBOL:
-   case TR7_HEAD_KIND_BYTEVECTOR:
+   case Tr7_Head_Kind_String:
+   case Tr7_Head_Kind_Symbol:
+   case Tr7_Head_Kind_Byte_Vector:
       exmark = 0;
       extend = 2;
       goto mark_cell_next;
 
-   case TR7_HEAD_KIND_FOREIGN:
+   case Tr7_Head_Kind_Foreign:
       exmark = 1;
       extend = 5;
       goto mark_cell_next;
 
-   case TR7_HEAD_KIND_CONTINUATION:
+   case Tr7_Head_Kind_Continuation:
       exmark = 1 + TR7_HEAD_VALUE(cell->head);
       break;
 
-   case TR7_HEAD_KIND_PROMISE:
-   case TR7_HEAD_KIND_PARAMETER:
-   case TR7_HEAD_KIND_LAMBDA:
+   case Tr7_Head_Kind_Promise:
+   case Tr7_Head_Kind_Parameter:
+   case Tr7_Head_Kind_Lambda:
 #if USE_SCHEME_CASE_LAMBDA
-   case TR7_HEAD_KIND_CASE_LAMBDA:
+   case Tr7_Head_Kind_Case_Lambda:
 #endif
       exmark = 2;
       break;
 
-   case TR7_HEAD_KIND_TRANSFORM:
+   case Tr7_Head_Kind_Transform:
       exmark = 4;
       break;
 
-   case TR7_HEAD_KIND_ENVIRONMENT:
+   case Tr7_Head_Kind_Environment:
       exmark = 1 + TR7_HEAD_VALUE(cell->head);
       break;
 
-   case TR7_HEAD_KIND_VECTOR:
+   case Tr7_Head_Kind_Vector:
       exmark = TR7_CELL_VECTOR_LENGTH(cell);
       break;
 
-   case TR7_HEAD_KIND_RECORD:
+   case Tr7_Head_Kind_Record:
       exmark = TR7_CELL_RECORD_LENGTH(cell);
       break;
    }
@@ -1584,58 +1584,58 @@ mark_cell:
    /* mark a cell */
    cell = TR7_TO_CELL(current);
    switch (TR7_CELL_KIND(cell)) {
-   case TR7_HEAD_KIND_RATIONAL:
-   case TR7_HEAD_KIND_COMPLEX:
+   case Tr7_Head_Kind_Rational:
+   case Tr7_Head_Kind_Complex:
    default:
       /* should not happen! */
       /* ns of 0 */
       goto mark_next;
 
-   case TR7_HEAD_KIND_PORT:
+   case Tr7_Head_Kind_Port:
       if (TR7_CELL_PORT__PORT_(cell)->flags & (port_string | port_bytevector))
          mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
       else if (TR7_CELL_PORT__PORT_(cell)->flags & port_file)
          mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.stdio.filename);
       /*@fallthrough@*/
 
-   case TR7_HEAD_KIND_STRING:
-   case TR7_HEAD_KIND_SYMBOL:
-   case TR7_HEAD_KIND_BYTEVECTOR:
+   case Tr7_Head_Kind_String:
+   case Tr7_Head_Kind_Symbol:
+   case Tr7_Head_Kind_Byte_Vector:
       exmark = 0;
       extend = 2;
       goto mark_cell_next;
 
-   case TR7_HEAD_KIND_FOREIGN:
+   case Tr7_Head_Kind_Foreign:
       exmark = 1;
       extend = 5;
       goto mark_cell_next;
 
-   case TR7_HEAD_KIND_CONTINUATION:
+   case Tr7_Head_Kind_Continuation:
       exmark = 1 + TR7_HEAD_VALUE(cell->head);
       break;
 
-   case TR7_HEAD_KIND_PROMISE:
-   case TR7_HEAD_KIND_PARAMETER:
-   case TR7_HEAD_KIND_LAMBDA:
+   case Tr7_Head_Kind_Promise:
+   case Tr7_Head_Kind_Parameter:
+   case Tr7_Head_Kind_Lambda:
 #if USE_SCHEME_CASE_LAMBDA
-   case TR7_HEAD_KIND_CASE_LAMBDA:
+   case Tr7_Head_Kind_Case_Lambda:
 #endif
       exmark = 2;
       break;
 
-   case TR7_HEAD_KIND_TRANSFORM:
+   case Tr7_Head_Kind_Transform:
       exmark = 4;
       break;
 
-   case TR7_HEAD_KIND_ENVIRONMENT:
+   case Tr7_Head_Kind_Environment:
       exmark = 1 + TR7_HEAD_VALUE(cell->head);
       break;
 
-   case TR7_HEAD_KIND_VECTOR:
+   case Tr7_Head_Kind_Vector:
       exmark = TR7_CELL_VECTOR_LENGTH(cell);
       break;
 
-   case TR7_HEAD_KIND_RECORD:
+   case Tr7_Head_Kind_Record:
       exmark = TR7_CELL_RECORD_LENGTH(cell);
       break;
    }
@@ -1741,12 +1741,12 @@ static void gc_collect(tr7_engine_t tsc)
                         maskfinal ^= maskcell;/*reset finalizer*/
                         /* add cases here for finalizing */
                         switch (TR7_CELL_KIND(itcells)) {
-                        case TR7_HEAD_KIND_STRING:
-                        case TR7_HEAD_KIND_SYMBOL:
-                        case TR7_HEAD_KIND_BYTEVECTOR:
+                        case Tr7_Head_Kind_String:
+                        case Tr7_Head_Kind_Symbol:
+                        case Tr7_Head_Kind_Byte_Vector:
                            finalize_buffer(tsc, itcells);
                            break;
-                        case TR7_HEAD_KIND_PORT:
+                        case Tr7_Head_Kind_Port:
                            finalize_port(tsc, itcells);
                            break;
                         default:
@@ -1997,7 +1997,7 @@ static tr7_t wrap_recent_allocs(tr7_engine_t tsc)
    if (nrec) {
       tr7_vector_t vec = get_cells(tsc, 1 + nrec, 0);
       if (vec != NULL) {
-         vec->head = TR7_MAKE_HEAD(nrec, TR7_HEAD_KIND_VECTOR);
+         vec->head = TR7_MAKE_HEAD(nrec, Tr7_Head_Kind_Vector);
          for(i = 0 ; i < nrec ; i++)
             vec->items[i] = tsc->recents[i];
          return TR7_FROM_VECTOR(vec);
@@ -2869,7 +2869,7 @@ static void finalize_buffer(tr7_engine_t tsc, tr7_cell_t a)
 */
 static tr7_t make_bytevector(tr7_engine_t tsc, uint8_t *mem, size_t len)
 {
-   return mem ? create_buffer(tsc, mem, len, 1, TR7_HEAD_KIND_BYTEVECTOR) : TR7_NIL;
+   return mem ? create_buffer(tsc, mem, len, 1, Tr7_Head_Kind_Byte_Vector) : TR7_NIL;
 }
 /*
 * get a new bytevector holding a copy of 'len' 'bytes'
@@ -2901,7 +2901,7 @@ tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len)
 */
 static tr7_t make_string(tr7_engine_t tsc, char *mem, size_t length, int final)
 {
-   unsigned kind = final ? TR7_HEAD_KIND_STRING : TR7_HEAD_KIND_STRING|TR7_MASK_HEAD_IMMUTABLE;
+   unsigned kind = final ? Tr7_Head_Kind_String : Tr7_Head_Kind_String|TR7_MASK_HEAD_IMMUTABLE;
    return create_buffer(tsc, (uint8_t*)mem, length, final, kind);
 }
 /*
@@ -3077,7 +3077,7 @@ int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car)
 static tr7_t make_symbol(tr7_engine_t tsc, char *mem, size_t length, int final)
 {
    return create_buffer(tsc, (uint8_t*)mem, length, final,
-                     TR7_HEAD_KIND_SYMBOL|TR7_MASK_HEAD_IMMUTABLE);
+                     Tr7_Head_Kind_Symbol|TR7_MASK_HEAD_IMMUTABLE);
 }
 /*
 * create a new symbol by copying UTF8 name of sutf8
@@ -3146,7 +3146,7 @@ static tr7_t alloc_vector(tr7_engine_t tsc, size_t len)
    tr7_vector_t vec = get_cells(tsc, 1 + len, 0);
    if (vec == NULL)
       return TR7_NIL;
-   vec->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_VECTOR);
+   vec->head = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Vector);
    return push_recent_cell(tsc, vec);
 }
 /*
@@ -4316,7 +4316,7 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 tr7_t mk_environment(tr7_engine_t tsc, tr7_t lower, int len)
 {
    tr7_environment_t env = get_cells(tsc, 2 + (len > 0 ? len : 1), 0);
-   env->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_ENVIRONMENT);
+   env->head = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Environment);
    env->lower = lower;
    while (len)
       env->items[--len] = TR7_NIL;
@@ -4641,7 +4641,7 @@ static tr7_t mk_parameter(tr7_engine_t tsc, tr7_t init, tr7_t converter)
 {
    tr7_parameter_t p = GET_CELLS(tsc, p, 0);
 
-   p->head = TR7_HEAD_KIND_PARAMETER;
+   p->head = Tr7_Head_Kind_Parameter;
    p->value = init;
    p->converter = converter;
    return push_recent_cell(tsc, p);
@@ -4714,7 +4714,7 @@ static tr7_t mk_promise(tr7_engine_t tsc, int flags, tr7_t expr, tr7_t stlocs)
 {
    tr7_promise_t x = GET_CELLS(tsc, x, 0);
 
-   x->head = TR7_HEAD_KIND_PROMISE | flags;
+   x->head = Tr7_Head_Kind_Promise | flags;
    x->code_or_value = expr;
    x->stlocs = stlocs;
    return push_recent_cell(tsc, x);
@@ -4762,7 +4762,7 @@ static tr7_t mk_record_desc(tr7_engine_t tsc, tr7_t name, tr7_t parent, unsigned
       else
          parent = TR7_FALSE;
    }
-   desc->head = TR7_MAKE_HEAD(len, TR7_HEAD_KIND_RECORD);
+   desc->head = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Record);
    TR7_RECORD_ITEM(desc, Record_Desc_Idx_Self) = TR7_FROM_RECORD(desc);
    TR7_RECORD_ITEM(desc, Record_Desc_Idx_Name) = name;
    TR7_RECORD_ITEM(desc, Record_Desc_Idx_Parent) = parent;
@@ -4799,7 +4799,7 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
       return TR7_VOID;
 
    /* Record it as a record so that gc understands it. */
-   rec->head = TR7_MAKE_HEAD(count, TR7_HEAD_KIND_RECORD);
+   rec->head = TR7_MAKE_HEAD(count, Tr7_Head_Kind_Record);
    TR7_RECORD_ITEM(rec, Record_Idx_RecId) = recdesc;
 
    vec = TR7_AS_VECTOR(init);
@@ -4827,7 +4827,7 @@ static tr7_t mk_record_fun(tr7_engine_t tsc, int nargs, int nlocals, tr7_t fun)
       mk_lambda_desc(tsc, nargs, nlocals, 0, fun),
 #endif
       TR7_NIL,
-      TR7_HEAD_KIND_LAMBDA);
+      Tr7_Head_Kind_Lambda);
 }
 
 static tr7_t mk_record_fun2(tr7_engine_t tsc, int nargs, int nlocals, tr7_t x1, tr7_t x2)
@@ -5085,7 +5085,7 @@ static tr7_t mk_transform(tr7_engine_t tsc, tr7_t name, tr7_t ellipsis, tr7_t li
    if (t == NULL)
       return TR7_NIL;
 
-   t->head = TR7_HEAD_KIND_TRANSFORM;
+   t->head = Tr7_Head_Kind_Transform;
    t->ellipsis = TR7_IS_FALSE(tr7_memq(ellipsis, literals)) ? ellipsis : TR7_NIL;
    t->literals = litt;
    t->rules = rules;
@@ -5309,7 +5309,7 @@ static tr7_t mk_port(tr7_engine_t tsc, port_t * p)
 {
    tr7_port_t x = GET_CELLS(tsc, x, 1);
 
-   x->head = TR7_HEAD_KIND_PORT;
+   x->head = Tr7_Head_Kind_Port;
    x->_port_ = p;
    return push_recent_cell(tsc, x);
 }
@@ -7091,7 +7091,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
       switch (TR7_CELL_KIND(cell)) {
 
       /* strings */
-      case TR7_HEAD_KIND_STRING:
+      case Tr7_Head_Kind_String:
          str = (char*)TR7_CELL_CONTENT_STRING(cell);
          lenstr = TR7_CELL_LENGTH_STRING(cell);
          if (pflags)
@@ -7101,7 +7101,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          return;
 
       /* symbols */
-      case TR7_HEAD_KIND_SYMBOL:
+      case Tr7_Head_Kind_Symbol:
          str = (char*)TR7_CELL_CONTENT_SYMBOL(cell);
          lenstr = TR7_CELL_LENGTH_SYMBOL(cell);
          if (!is_simple_symbol(str))
@@ -7111,31 +7111,31 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          return;
 
       /* bytevector */
-      case TR7_HEAD_KIND_BYTEVECTOR:
+      case Tr7_Head_Kind_Byte_Vector:
          print_bytevector(tsc, pt, (tr7_buffer_t)cell);
          return;
 
-      case TR7_HEAD_KIND_PORT:
+      case Tr7_Head_Kind_Port:
          str = "#<PORT>";
          break;
 
-      case TR7_HEAD_KIND_FOREIGN:
+      case Tr7_Head_Kind_Foreign:
          port_write_utf8(tsc, pt, "#<FOREIGN PROCEDURE ");
          print_int(tsc, pt, 16, (intptr_t)((tr7_ff_t)cell)->func);
          port_write_utf8(tsc, pt, ">");
          return;
 
-      case TR7_HEAD_KIND_CONTINUATION:
+      case Tr7_Head_Kind_Continuation:
          str = "#<CONTINUATION>";
          break;
 
-      case TR7_HEAD_KIND_RATIONAL:
+      case Tr7_Head_Kind_Rational:
          break;
 
-      case TR7_HEAD_KIND_COMPLEX:
+      case Tr7_Head_Kind_Complex:
          break;
 
-      case TR7_HEAD_KIND_LAMBDA:
+      case Tr7_Head_Kind_Lambda:
          port_write_utf8(tsc, pt, "#<LAMBDA");
 #if DUMP_LAMBDAS
          port_write_char(tsc, pt, ' ');
@@ -7145,7 +7145,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          return;
 
 #if USE_SCHEME_CASE_LAMBDA
-      case TR7_HEAD_KIND_CASE_LAMBDA:
+      case Tr7_Head_Kind_Case_Lambda:
          port_write_utf8(tsc, pt, "#<CASE-LAMBDA");
 #if DUMP_LAMBDAS
          port_write_char(tsc, pt, ' ');
@@ -7155,25 +7155,25 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          return;
 #endif
 
-      case TR7_HEAD_KIND_PROMISE:
+      case Tr7_Head_Kind_Promise:
          str = "#<PROMISE>";
          break;
 
-      case TR7_HEAD_KIND_PARAMETER:
+      case Tr7_Head_Kind_Parameter:
          str = "#<PARAMETER>";
          break;
 
-      case TR7_HEAD_KIND_TRANSFORM:
+      case Tr7_Head_Kind_Transform:
          port_write_utf8(tsc, pt, "#<TRANSFORM ");
          port_write_utf8(tsc, pt, transform_name(item));
          port_write_utf8(tsc, pt, ">");
          return;
 
-      case TR7_HEAD_KIND_ENVIRONMENT:
+      case Tr7_Head_Kind_Environment:
          str = "#<ENVIRONMENT>";
          break;
 
-      case TR7_HEAD_KIND_RECORD:
+      case Tr7_Head_Kind_Record:
          if (tr7_is_record_desc(item)) {
             port_write_utf8(tsc, pt, "#<RECORD-DESC ");
             port_write_utf8(tsc, pt, tr7_record_desc_name_string(item));
@@ -7189,11 +7189,11 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          port_write_utf8(tsc, pt, ">");
          return;
 
-      case TR7_HEAD_KIND_VECTOR:
+      case Tr7_Head_Kind_Vector:
          print_vector(tsc, pt, pflags, (tr7_vector_t)cell, anchors);
          return;
 
-      case TR7_HEAD_KIND_BIGINT:
+      case Tr7_Head_Kind_Big_Int:
          break;
 
       default: /*TODO*/
@@ -7359,17 +7359,17 @@ static int cellequal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
 
    if (TR7_HEAD_KIND(heada ^ headb) == 0)
       switch (TR7_HEAD_KIND(heada)) {
-      case TR7_HEAD_KIND_STRING:
-      case TR7_HEAD_KIND_BYTEVECTOR:
+      case Tr7_Head_Kind_String:
+      case Tr7_Head_Kind_Byte_Vector:
          length = TR7_HEAD_UVALUE(heada);
          return length == TR7_HEAD_UVALUE(headb)
             && !memcmp(((tr7_buffer_t)cella)->content, ((tr7_buffer_t)cellb)->content, length);
-      case TR7_HEAD_KIND_RECORD:
+      case Tr7_Head_Kind_Record:
          if (heada != headb)
             return 0;
          length = TR7_CELL_RECORD_LENGTH(cella);
          goto itemseq;
-      case TR7_HEAD_KIND_VECTOR:
+      case Tr7_Head_Kind_Vector:
          length = TR7_HEAD_UVALUE(heada);
          if (length != TR7_HEAD_UVALUE(headb))
             return 0;
@@ -8045,7 +8045,7 @@ static tr7_t mk_continuation(tr7_engine_t tsc)
 {
    size_t szstack = (size_t)(tsc->stack.tail - tsc->stack.cur);
    tr7_continuation_t x = get_cells(tsc, szstack + NCELL_OF_PTR(x), 0);
-   x->head = TR7_MAKE_HEAD(szstack, TR7_HEAD_KIND_CONTINUATION);
+   x->head = TR7_MAKE_HEAD(szstack, Tr7_Head_Kind_Continuation);
    x->dynawind = tsc->stof_dynawinds;
    memcpy(&x->stack, tsc->stack.cur, szstack * sizeof(tr7_t));
    return push_recent_cell(tsc, x);
@@ -13190,12 +13190,12 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
       cell = TR7_TO_CELL(oper);
       switch (TR7_CELL_KIND(cell)) {
 
-      case TR7_HEAD_KIND_LAMBDA:
+      case Tr7_Head_Kind_Lambda:
          closure = (tr7_closure_t)cell;
          return execute_lambda(tsc, closure, nargs, closure->description);
 
 #if USE_SCHEME_CASE_LAMBDA
-      case TR7_HEAD_KIND_CASE_LAMBDA:
+      case Tr7_Head_Kind_Case_Lambda:
          closure = (tr7_closure_t)cell;
          list = closure->description;
          while(TR7_IS_PAIR(list)) {
@@ -13209,15 +13209,15 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 #endif
 
       /* FOREIGN FUNCTION */
-      case TR7_HEAD_KIND_FOREIGN:
+      case Tr7_Head_Kind_Foreign:
          return execute_ff(tsc, TR7_TO_FF(oper), nargs);
 
       /* CONTINUATION */
-      case TR7_HEAD_KIND_CONTINUATION:
+      case Tr7_Head_Kind_Continuation:
          return call_continuation(tsc, (tr7_continuation_t)cell, nargs);
 
       /* PARAMETER */
-      case TR7_HEAD_KIND_PARAMETER:
+      case Tr7_Head_Kind_Parameter:
          if (nargs == 0) {
             set_value(tsc, parameter_get(tsc, oper));
             return Cycle_Continue;
@@ -13424,7 +13424,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(LAMBDA))
 
          tsc->nvalues = 1;
-         tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, TR7_HEAD_KIND_LAMBDA);
+         tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, Tr7_Head_Kind_Lambda);
          code = TR7_CDR(code);
 
       CASE(item, INSTR(SETG))
@@ -13604,7 +13604,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(CASE_LAMBDA))
 
          tsc->nvalues = 1;
-         tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, TR7_HEAD_KIND_CASE_LAMBDA);
+         tsc->values[0] = mk_closure(tsc, TR7_CAR(code), tsc->stof_locals, Tr7_Head_Kind_Case_Lambda);
          code = TR7_CDR(code);
 #endif
 
