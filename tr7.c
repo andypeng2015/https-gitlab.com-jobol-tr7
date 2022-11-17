@@ -3468,7 +3468,7 @@ static const void *extension_get(const char *extension, const char *entry)
 static int dl_load_ext(tr7_engine_t tsc, const char *name)
 {
    char filename[PATH_MAX + 1];
-   const tr7_C_func_list_t *funlist;
+   const tr7_C_func_def_t *funlist;
    unsigned funcount;
    int found;
 
@@ -3479,7 +3479,7 @@ static int dl_load_ext(tr7_engine_t tsc, const char *name)
    if (!found)
       fprintf(stderr, "Error location extension \"%s\"\n", name);
    else {
-      funlist = (const tr7_C_func_list_t*)extension_get(filename, extensions_functions);
+      funlist = (const tr7_C_func_def_t*)extension_get(filename, extensions_functions);
       if (funlist != NULL) {
          for (funcount = 0 ; funlist[funcount].name != NULL ; funcount++);
          tr7_register_C_func_list(tsc, funlist, funcount);
@@ -17343,9 +17343,9 @@ void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_args, int m
       tr7_define(tsc, tsc->global_env, symbol, cfunc);
 }
 
-void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_list_t *list, unsigned count)
+void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *list, unsigned count)
 {
-   const tr7_C_func_list_t *end = &list[count];
+   const tr7_C_func_def_t *end = &list[count];
    for (; list != end ; list++)
       tr7_register_C_func(tsc, list->name, list->min_args, list->max_args, list->typargs, list->func, list->closure);
 }

@@ -44,12 +44,13 @@
 * meaning, i.e. a pair of values). A tr7_cell_t is a pointer to one of the
 * internal data used by tr7. A tr7_double_t is a pointer to a double.
 */
-typedef struct tr7_pair *tr7_pair_t;
-typedef union  tr7_cell *tr7_cell_t;
-typedef double          *tr7_double_t;
-typedef intptr_t         tr7_int_t;
-typedef uintptr_t        tr7_uint_t;
-typedef unsigned int     tr7_char_t; /* compatible with wint_t */
+typedef double            *tr7_double_t;
+typedef intptr_t           tr7_int_t;
+typedef uintptr_t          tr7_uint_t;
+typedef unsigned int       tr7_char_t; /* compatible with wint_t */
+typedef struct tr7_pair   *tr7_pair_t;
+typedef union  tr7_cell   *tr7_cell_t;
+typedef struct tr7_engine *tr7_engine_t;
 /*
 *****************************************************************************
 * Defining tr7_t
@@ -512,7 +513,8 @@ typedef tr7_pair_t tr7_t;
 *
 * A pair is a simple structure having 2 fields: car and cdr.
 */
-struct tr7_pair {
+struct tr7_pair
+{
    tr7_t cdr;  /* the CDR */
    tr7_t car;  /* the CAR */
 };
@@ -670,7 +672,8 @@ typedef intptr_t tr7_head_t;
 * Though defining it with the union is safer and allows more cleaner
 * code.
 */
-union tr7_cell {
+union tr7_cell
+{
    tr7_head_t head;  /* common case, standard head of a cell */
    tr7_t      ____;  /* not used, here to ensure coherency of union */
 };
@@ -739,7 +742,8 @@ union tr7_cell {
 *
 * The following values are used as cell kinds for the TR7 internal cells.
 */
-enum tr7_head_kind {
+typedef enum tr7_head_kind
+{
    Tr7_Head_Kind_None,           /* reserved */
    Tr7_Head_Kind_String,         /* strings */
    Tr7_Head_Kind_Symbol,         /* symbols */
@@ -759,7 +763,8 @@ enum tr7_head_kind {
    Tr7_Head_Kind_Vector,         /* vectors */
    Tr7_Head_Kind_Big_Int,        /* reserved for encoding big integers */
    _Tr7_Head_Kind_Count_         /* total count of kinds */
-};
+}
+   tr7_head_kind_t;
 /*
 **************************************************************************
 * Defining the buffers
@@ -953,16 +958,15 @@ struct tr7_buffer {
 * Definition of tr7_port_t
 * ------------------------
 *
-* Ports are used for referencing internal ports
-*/
-typedef struct tr7_port *tr7_port_t;
-/*
+* Ports are used for referencing internal ports.
 * The structure of ports is made of:
 */
-struct tr7_port {
+typedef struct tr7_port
+{
    tr7_head_t head;       /* the kind */
    struct _port_ *_port_; /* opaque pointer */
-};
+}
+   *tr7_port_t;
 /*
 * Macros for manipulating ports from tr7_port_t values
 *
@@ -1002,17 +1006,16 @@ struct tr7_port {
 * Definition of continuations
 * ---------------------------
 *
-* Continuations are used for implementing call/cc
-*/
-typedef struct tr7_continuation *tr7_continuation_t;
-/*
+* Continuations are used for implementing call/cc.
 * The structure of continuations is made of:
 */
-struct tr7_continuation {
+typedef struct tr7_continuation
+{
    tr7_head_t head;
    tr7_t dynawind;
    tr7_t stack[];
-};
+}
+   *tr7_continuation_t;
 #define TR7_CELL_IS_CONTINUATION(c)  TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Continuation)
 #define TR7_CELL_TO_CONTINUATION(c)  ((tr7_continuation_t)(c))
 #define TR7_IS_CONTINUATION(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Continuation)
@@ -1023,13 +1026,14 @@ struct tr7_continuation {
 *
 * Definition of closures for lambda and case-lambda
 */
-typedef struct tr7_closure *tr7_closure_t;
-
-struct tr7_closure {
+typedef struct tr7_closure
+{
    tr7_head_t head;
    tr7_t description;
    tr7_t activation_frames;
-};
+}
+   *tr7_closure_t;
+
 #define TR7_TO_CLOSURE(t)     ((tr7_closure_t)TR7_TO_CELL(t))
 #define TR7_IS_LAMBDA(t)      TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Lambda)
 #define TR7_IS_CASE_LAMBDA(t) TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Case_Lambda)
@@ -1038,13 +1042,14 @@ struct tr7_closure {
 *
 * Definition of promises
 */
-typedef struct tr7_promise *tr7_promise_t;
-
-struct tr7_promise {
+typedef struct tr7_promise
+{
    tr7_head_t head;
    tr7_t code_or_value;
    tr7_t stlocs;
-};
+}
+   *tr7_promise_t;
+
 #define TR7_IS_PROMISE(t)             TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Promise)
 #define TR7_TO_PROMISE(t)             ((tr7_promise_t)TR7_TO_CELL(t))
 #define TR7_PROMISE_FLAG_FORCED       TR7_MAKE_HEAD(1,0)
@@ -1059,13 +1064,13 @@ struct tr7_promise {
 * A parameter has a current value and a converter
 * The head is used only to record the kind
 */
-typedef struct tr7_parameter *tr7_parameter_t;
-
-struct tr7_parameter {
+typedef struct tr7_parameter
+{
    tr7_head_t head;
    tr7_t value;
    tr7_t converter;
-};
+}
+   *tr7_parameter_t;
 
 #define TR7_IS_PARAMETER(t)   TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Parameter)
 #define TR7_TO_PARAMETER(t)   ((tr7_parameter_t)TR7_TO_CELL(t))
@@ -1075,15 +1080,15 @@ struct tr7_parameter {
 *
 * Definition of syntax transforms
 */
-typedef struct tr7_transform *tr7_transform_t;
-
-struct tr7_transform {
+typedef struct tr7_transform
+{
    tr7_head_t head;
    tr7_t ellipsis;
    tr7_t literals;
    tr7_t rules;
    tr7_t env;
-};
+}
+   *tr7_transform_t;
 #define TR7_IS_TRANSFORM(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Transform)
 #define TR7_TO_TRANSFORM(t)       ((tr7_transform_t)TR7_TO_CELL(t))
 #define TR7_FROM_TRANSFORM(p)     TR7_FROM_CELL(p)
@@ -1092,13 +1097,14 @@ struct tr7_transform {
 *
 * Definition of environments
 */
-typedef struct tr7_environment *tr7_environment_t;
-
-struct tr7_environment {
+typedef struct tr7_environment
+{
    tr7_head_t head;         /* count */
    tr7_t lower;             /* lower environment */
    tr7_t items[];           /* content */
-};
+}
+   *tr7_environment_t;
+
 #define TR7_IS_ENVIRONMENT(t)    TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Environment)
 #define TR7_TO_ENVIRONMENT(t)    ((tr7_environment_t)TR7_TO_CELL(t))
 /*
@@ -1108,12 +1114,12 @@ struct tr7_environment {
 *
 * Vectors are contiguous cells held together.
 */
-typedef struct tr7_vector *tr7_vector_t;
-
-struct tr7_vector {
+typedef struct tr7_vector
+{
    tr7_head_t head;     /* the head */
    tr7_t      items[];  /* the items */
-};
+}
+   *tr7_vector_t;
 /*
 * Macros for manipulating vectors are:
 */
@@ -1169,19 +1175,18 @@ typedef struct tr7_vector *tr7_record_t;
 * Defining of foreign functions
 * ------------------------------
 */
-typedef struct tr7_engine *tr7_engine_t;
 
 typedef tr7_t (*tr7_C_func_t)(tr7_engine_t, int, tr7_t*, void*);
 
-typedef struct tr7_ff *tr7_ff_t;
-
-struct tr7_ff {
+typedef struct tr7_ff
+{
    tr7_head_t    head;
    tr7_t         symbol;
    tr7_C_func_t  func;
    void         *closure;
    const char   *typargs;
-};
+}
+   *tr7_ff_t;
 
 #define TR7_IS_FF(t)              TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Foreign)
 #define TR7_TO_FF(t)              ((tr7_ff_t)TR7_TO_CELL(t))
@@ -1212,13 +1217,14 @@ struct tr7_ff {
 /*
 *****************************************************************************
 */
-
-typedef enum {
+typedef enum tr7_env_kind
+{
    Tr7_Env_Null,
    Tr7_Env_Base,
    Tr7_Env_Interaction,
    Tr7_Env_Full
-} tr7_env_kind_t;
+}
+   tr7_env_kind_t;
 
 typedef struct tr7_config tr7_config_t;
 typedef void *(*tr7_malloc_t)(size_t);
@@ -1284,9 +1290,7 @@ struct tr7_config
 /*
 * defining functions
 */
-typedef struct tr7_C_func_list tr7_C_func_list_t;
-
-struct tr7_C_func_list
+typedef struct tr7_C_func_def
 {
    const char *name;
    int min_args;
@@ -1294,7 +1298,8 @@ struct tr7_C_func_list
    const char *typargs;
    tr7_C_func_t func;
    void *closure;
-};
+}
+   tr7_C_func_def_t;
 
 
 
@@ -1312,7 +1317,7 @@ struct tr7_C_func_list
 * directories in the usual way. Search is done in the given
 * order as expected.
 */
-enum tr7_strid
+typedef enum tr7_strid
 {
    Tr7_StrID_Prompt,
    Tr7_StrID_Path,
@@ -1320,12 +1325,8 @@ enum tr7_strid
    Tr7_StrID_Include_Path,
    Tr7_StrID_Extension_Path,
    __Tr7_StrID_Count__   /* NOT USED EXCEPT FOR COUNTING STRINGS */
-};
-/*
-* A tiny typedef for identifiers of strings
-*/
-typedef enum tr7_strid tr7_strid_t;
-
+}
+   tr7_strid_t;
 
 
 
@@ -1502,7 +1503,7 @@ TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, size_t ielem, tr7_t a);
 
 TR7_EXPORT int tr7_is_procedure(tr7_t t);
 
-TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_list_t *list, unsigned n);
+TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *list, unsigned n);
 TR7_EXPORT void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
 
 TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, tr7_t symbol, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
