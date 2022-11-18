@@ -1177,14 +1177,12 @@ typedef struct tr7_vector *tr7_record_t;
 */
 
 typedef tr7_t (*tr7_C_func_t)(tr7_engine_t, int, tr7_t*, void*);
+typedef struct tr7_C_func_def tr7_C_func_def_t;
 
 typedef struct tr7_ff
 {
-   tr7_head_t    head;
-   tr7_t         symbol;
-   tr7_C_func_t  func;
-   void         *closure;
-   const char   *typargs;
+   tr7_head_t       head;
+   const tr7_C_func_def_t *definition;
 }
    *tr7_ff_t;
 
@@ -1192,21 +1190,8 @@ typedef struct tr7_ff
 #define TR7_TO_FF(t)              ((tr7_ff_t)TR7_TO_CELL(t))
 #define TR7_FROM_FF(f)            TR7_TO_CELL(f)
 
-#define TR7_FF_NARGS_WIDTH        5
-#define TR7_FF_NARGS_MASK         ((1 << TR7_FF_NARGS_WIDTH) - 1)
-#define TR7_FF_NARGS_MAXIMUM      TR7_FF_NARGS_MASK
-
-#define TR7_MAKE_FF_HEAD(M,m)     TR7_MAKE_HEAD((((M) << TR7_FF_NARGS_WIDTH) | (m)), Tr7_Head_Kind_Foreign)
-#define TR7_FF_NARGS_MIN(f)       (TR7_HEAD_VALUE((f)->head) & TR7_FF_NARGS_MASK)
-#define TR7_FF_NARGS_MAX(f)       (TR7_HEAD_VALUE((f)->head) >> TR7_FF_NARGS_WIDTH)
-
 #define TR7_CELL_IS_FF(c)         TR7_CELL_IS_KIND(c, Tr7_Head_Kind_Foreign)
 #define TR7_CELL_TO_FF(c)         ((tr7_ff_t)(c))
-#define TR7_CELL_FF_NARGS_MIN(c)  TR7_FF_NARGS_MIN(TR7_CELL_TO_FF(c))
-#define TR7_CELL_FF_NARGS_MAX(c)  TR7_FF_NARGS_MAX(TR7_CELL_TO_FF(c))
-
-#define TR7_NARGS_MIN_FF(t)       TR7_FF_NARGS_MIN(TR7_TO_FF(t))
-#define TR7_NARGS_MAX_FF(t)       TR7_FF_NARGS_MAX(TR7_TO_FF(t))
 /*
 *****************************************************************************
 * Definition of comparison results
@@ -1290,16 +1275,15 @@ struct tr7_config
 /*
 * defining functions
 */
-typedef struct tr7_C_func_def
+struct tr7_C_func_def
 {
    const char *name;
-   int min_args;
-   int max_args;
-   const char *typargs;
    tr7_C_func_t func;
    void *closure;
-}
-   tr7_C_func_def_t;
+   const char *typargs;
+   char min_args;
+   char max_args;
+};
 
 
 
@@ -1503,10 +1487,10 @@ TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, size_t ielem, tr7_t a);
 
 TR7_EXPORT int tr7_is_procedure(tr7_t t);
 
-TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *list, unsigned n);
-TR7_EXPORT void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
-
-TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, tr7_t symbol, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure);
+TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *funclist);
+TR7_EXPORT void tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *functions, unsigned count);
+TR7_EXPORT tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
+TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
 
 
 /*

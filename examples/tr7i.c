@@ -63,9 +63,13 @@ static tr7_t shell(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
    return TR7_FALSE;
 }
 
+static const struct tr7_C_func_def cexports[] = {
+   {  "shell", shell, NULL, TR7ARG_STRING, 1, 1 }
+};
+
 static void init(tr7_engine_t tsc)
 {
-   tr7_register_C_func(tsc, "shell", 1, 1, TR7ARG_STRING, shell, 0);
+   tr7_register_C_functions(tsc, cexports, sizeof cexports / sizeof *cexports);
 }
 
 static void addenvstr(tr7_engine_t tsc,

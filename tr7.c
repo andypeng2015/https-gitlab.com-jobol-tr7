@@ -1466,13 +1466,9 @@ mark_cell:
    case Tr7_Head_Kind_String:
    case Tr7_Head_Kind_Symbol:
    case Tr7_Head_Kind_Byte_Vector:
+   case Tr7_Head_Kind_Foreign:
       exmark = 0;
       extend = 2;
-      goto mark_cell_next;
-
-   case Tr7_Head_Kind_Foreign:
-      exmark = 1;
-      extend = 5;
       goto mark_cell_next;
 
    case Tr7_Head_Kind_Continuation:
@@ -1601,13 +1597,9 @@ mark_cell:
    case Tr7_Head_Kind_String:
    case Tr7_Head_Kind_Symbol:
    case Tr7_Head_Kind_Byte_Vector:
+   case Tr7_Head_Kind_Foreign:
       exmark = 0;
       extend = 2;
-      goto mark_cell_next;
-
-   case Tr7_Head_Kind_Foreign:
-      exmark = 1;
-      extend = 5;
       goto mark_cell_next;
 
    case Tr7_Head_Kind_Continuation:
@@ -3469,7 +3461,6 @@ static int dl_load_ext(tr7_engine_t tsc, const char *name)
 {
    char filename[PATH_MAX + 1];
    const tr7_C_func_def_t *funlist;
-   unsigned funcount;
    int found;
 
    found = search_access_file(tsc, name, strlen(name), filename, sizeof filename,
@@ -3481,8 +3472,7 @@ static int dl_load_ext(tr7_engine_t tsc, const char *name)
    else {
       funlist = (const tr7_C_func_def_t*)extension_get(filename, extensions_functions);
       if (funlist != NULL) {
-         for (funcount = 0 ; funlist[funcount].name != NULL ; funcount++);
-         tr7_register_C_func_list(tsc, funlist, funcount);
+         tr7_register_C_func_list(tsc, funlist);
          return 1;
       }
    }
@@ -4542,31 +4532,50 @@ static tr7_t make_initial_environment(tr7_engine_t tsc, tr7_env_kind_t kind, uns
 }
 /*
 **************************************************************************
-* SECTION
-* --------------
+* SECTION CFUNCTION
+* -----------------
 *
 */
-tr7_t tr7_make_C_func(tr7_engine_t tsc, tr7_t symbol, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure)
+
+void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *functions)
+{
+   while (functions->name != NULL)
+      tr7_register_C_func(tsc, functions++);
+}
+
+void tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *functions, unsigned count)
+{
+   while (count)
+      tr7_register_C_func(tsc, &functions[--count]);
+}
+
+tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
+{
+   tr7_t symbol = tr7_get_symbol(tsc, funcdef->name, 1);
+   tr7_t cfunc = tr7_make_C_func(tsc, funcdef);
+   if (!TR7_IS_SYMBOL(symbol) || !TR7_IS_FF(cfunc))
+      return TR7_FALSE;
+   tr7_define(tsc, tsc->global_env, symbol, cfunc);
+   return cfunc;
+}
+
+tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
 {
    tr7_ff_t ff;
 
-   if ((!TR7_IS_SYMBOL(symbol) && !TR7_IS_FALSE(symbol))
-    || min_args < 0 || min_args > TR7_FF_NARGS_MAXIMUM
-    || (max_args >= 0 && (max_args < min_args || max_args > TR7_FF_NARGS_MAXIMUM))
-    || (max_args < 0 && (max_args + min_args < -1 || max_args + min_args > 0 || -max_args > TR7_FF_NARGS_MAXIMUM)))
+   if (funcdef->min_args < 0
+    || (funcdef->max_args >= 0 && funcdef->max_args < funcdef->min_args))
       return TR7_FALSE;
 
    ff = GET_CELLS(tsc, ff, 0);
    if (!ff)
       return TR7_FALSE;
 
-   ff->head = TR7_MAKE_FF_HEAD(max_args, min_args);
-   ff->symbol = symbol;
-   ff->func = func;
-   ff->closure = closure;
-   ff->typargs = typargs;
+   ff->head = TR7_MAKE_HEAD(0, Tr7_Head_Kind_Foreign);
+   ff->definition = funcdef;
    return push_recent_cell(tsc, ff);
 }
+
 
 
 /*
@@ -7121,7 +7130,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
 
       case Tr7_Head_Kind_Foreign:
          port_write_utf8(tsc, pt, "#<FOREIGN PROCEDURE ");
-         print_int(tsc, pt, 16, (intptr_t)((tr7_ff_t)cell)->func);
+         print_int(tsc, pt, 16, (intptr_t)((tr7_ff_t)cell)->definition->func);
          port_write_utf8(tsc, pt, ">");
          return;
 
@@ -13142,31 +13151,22 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
 }
 /*
 */
-static eval_status_t execute_ff(tr7_engine_t tsc, tr7_ff_t ff, int nargs)
+static eval_status_t execute_ff(tr7_engine_t tsc, const tr7_C_func_def_t *ff, int nargs)
 {
-   tr7_t r, argv[TR7_FF_NARGS_MAXIMUM];
-   int cksts, min_args, max_args;
-
-   min_args = TR7_FF_NARGS_MIN(ff);
-   max_args = TR7_FF_NARGS_MAX(ff);
-   cksts = check_args(tsc, nargs, min_args, max_args, ff->typargs);
-   if (cksts != CHECK_ARG_OK)
-      return raise_check_args_error(tsc, cksts, nargs, ff->symbol, ff->typargs);
-   if (nargs) {
-      if (max_args > 0)
-         memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
-      else if (max_args < 0) {
-         int i = -1 - max_args;
-         if (nargs < i)
-            memcpy(argv, tsc->stack.cur, nargs * sizeof(tr7_t));
-         else {
-            memcpy(argv, tsc->stack.cur, i * sizeof(tr7_t));
-            argv[i] = TR7_LIST_N(tsc, nargs - i, &tsc->stack.cur[i]);
-            nargs = i + 1;
-         }
-      }
+   tr7_t r, s;
+   int ilarg, cntargs = nargs, cksts = check_args(tsc, nargs, ff->min_args, ff->max_args, ff->typargs);
+   if (cksts != CHECK_ARG_OK) {
+      s = ff->name == NULL ? TR7_FALSE : tr7_get_symbol(tsc, ff->name, 0);
+      return raise_check_args_error(tsc, cksts, nargs, s, ff->typargs);
    }
-   r = ff->func(tsc, nargs, argv, ff->closure);
+   if (nargs && ff->max_args < 0) {
+         ilarg = -1 - ff->max_args;
+         if (nargs >= ilarg) {
+            tsc->stack.cur[ilarg] = TR7_LIST_N(tsc, nargs - ilarg, &tsc->stack.cur[ilarg]);
+            cntargs = ilarg + 1;
+         }
+   }
+   r = ff->func(tsc, cntargs, tsc->stack.cur, ff->closure);
    return do_pop_continue_single(tsc, nargs, r);
 }
 /*
@@ -13210,7 +13210,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
       /* FOREIGN FUNCTION */
       case Tr7_Head_Kind_Foreign:
-         return execute_ff(tsc, TR7_TO_FF(oper), nargs);
+         return execute_ff(tsc, TR7_TO_FF(oper)->definition, nargs);
 
       /* CONTINUATION */
       case Tr7_Head_Kind_Continuation:
@@ -17333,21 +17333,6 @@ void tr7_define(tr7_engine_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
    if (TR7_IS_NIL(envir))
       envir = tsc->global_env;
    environment_set(tsc, symbol, value, envir);
-}
-
-void tr7_register_C_func(tr7_engine_t tsc, const char *name, int min_args, int max_args, const char *typargs, tr7_C_func_t func, void *closure)
-{
-   tr7_t symbol = tr7_get_symbol(tsc, name, 1);
-   tr7_t cfunc = tr7_make_C_func(tsc, symbol, min_args, max_args, typargs, func, closure);
-   if (!TR7_IS_FALSE(cfunc))
-      tr7_define(tsc, tsc->global_env, symbol, cfunc);
-}
-
-void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *list, unsigned count)
-{
-   const tr7_C_func_def_t *end = &list[count];
-   for (; list != end ; list++)
-      tr7_register_C_func(tsc, list->name, list->min_args, list->max_args, list->typargs, list->func, list->closure);
 }
 
 void tr7_hold(tr7_engine_t tsc, tr7_t value)
