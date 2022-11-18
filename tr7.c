@@ -2496,15 +2496,15 @@ int tr7_is_character(tr7_t t)
 /*
 * compare characters
 */
-static int char_cmp(tr7_char_t a, tr7_char_t b)
+static tr7_compare_t char_cmp(tr7_char_t a, tr7_char_t b)
 {
-   return a < b ? TR7_CMP_LESSER : a == b ? TR7_CMP_EQUAL : TR7_CMP_GREATER;
+   return a < b ? Tr7_Cmp_Lesser : a == b ? Tr7_Cmp_Equal : Tr7_Cmp_Greater;
 }
 /*
 * compare characters, ignoring case
 */
 #if USE_SCHEME_CHAR
-static int char_cmp_ci(tr7_char_t a, tr7_char_t b)
+static tr7_compare_t char_cmp_ci(tr7_char_t a, tr7_char_t b)
 {
    return char_cmp(towupper(a), towupper(b));
 }
@@ -3647,7 +3647,7 @@ static int is_zero_double(double x)
 */
 
 /* compares a and b */
-int tr7_cmp_num(tr7_t a, tr7_t b)
+tr7_compare_t tr7_cmp_num(tr7_t a, tr7_t b)
 {
    tr7_int_t ia, ib;
    double da, db;
@@ -3659,7 +3659,7 @@ int tr7_cmp_num(tr7_t a, tr7_t b)
       case TR7_TAG_EINT:
       case TR7_TAG_OINT:
          ib = TR7_TO_INT(b);
-         return ia == ib ? TR7_CMP_EQUAL : ia < ib ? TR7_CMP_LESSER : TR7_CMP_GREATER;
+         return ia == ib ? Tr7_Cmp_Equal : ia < ib ? Tr7_Cmp_Lesser : Tr7_Cmp_Greater;
       case TR7_TAG_DOUBLE:
          da = (double)ia;
          db = *TR7_TO_DOUBLE(b);
@@ -3685,7 +3685,7 @@ int tr7_cmp_num(tr7_t a, tr7_t b)
    default:
       return 0;
    }
-   return da == db ? TR7_CMP_EQUAL : da < db ? TR7_CMP_LESSER : da > db ? TR7_CMP_GREATER : 0;
+   return da == db ? Tr7_Cmp_Equal : da < db ? Tr7_Cmp_Lesser : da > db ? Tr7_Cmp_Greater : 0;
 }
 
 /*
@@ -7306,7 +7306,7 @@ int tr7_eqv(tr7_t a, tr7_t b)
    if (TR7EQ(a, b))
       return 1; /* symbols, integers, specials, identity */
 
-   return tr7_cmp_num(a, b) == TR7_CMP_EQUAL; /* TODO: avoid equality if inexacts */
+   return tr7_cmp_num(a, b) == Tr7_Cmp_Equal; /* TODO: avoid equality if inexacts */
 }
 
 /* protection against infinite equality search */
@@ -7427,7 +7427,7 @@ static int equal_unchecked(tr7_t a, tr7_t b, struct eqguard *prv)
    if (TR7_IS_CELL(guard.a))
       return TR7_IS_CELL(guard.b) && cellequal_checked(guard.a, guard.b, &guard);
 
-   return tr7_cmp_num(guard.a, guard.b) == TR7_CMP_EQUAL; /* TODO: avoid equality if inexacts */
+   return tr7_cmp_num(guard.a, guard.b) == Tr7_Cmp_Equal; /* TODO: avoid equality if inexacts */
 }
 
 int tr7_equal(tr7_t a, tr7_t b)
@@ -9071,7 +9071,7 @@ static eval_status_t proc_is_even(tr7_engine_t tsc, int nargs)
 }
 
 /* operate number comparison */
-static eval_status_t do_number_compare(tr7_engine_t tsc, int nargs, int comp)
+static eval_status_t do_number_compare(tr7_engine_t tsc, int nargs, tr7_compare_t comp)
 {
    int idx = 0;
    tr7_t res = TR7_TRUE, a, b = tsc->stack.cur[idx];
@@ -9089,31 +9089,31 @@ static eval_status_t do_number_compare(tr7_engine_t tsc, int nargs, int comp)
 /* implement '=' */
 static eval_status_t proc_number_eq(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, nargs, TR7_CMP_EQUAL);
+   return do_number_compare(tsc, nargs, Tr7_Cmp_Equal);
 }
 
 /* implement '<' */
 static eval_status_t proc_number_lt(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, nargs, TR7_CMP_LESSER);
+   return do_number_compare(tsc, nargs, Tr7_Cmp_Lesser);
 }
 
 /* implement '>' */
 static eval_status_t proc_number_gt(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, nargs, TR7_CMP_GREATER);
+   return do_number_compare(tsc, nargs, Tr7_Cmp_Greater);
 }
 
 /* implement '<=' */
 static eval_status_t proc_number_le(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, nargs, TR7_CMP_LESSER | TR7_CMP_EQUAL);
+   return do_number_compare(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal);
 }
 
 /* implement '>=' */
 static eval_status_t proc_number_ge(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, nargs, TR7_CMP_GREATER | TR7_CMP_EQUAL);
+   return do_number_compare(tsc, nargs, Tr7_Cmp_Greater_Or_Equal);
 }
 
 static eval_status_t do_max_min(tr7_engine_t tsc, int nargs, void (*func)(tr7_num_t*, tr7_t))
@@ -10048,7 +10048,7 @@ static eval_status_t proc_is_char(tr7_engine_t tsc, int nargs)
    return do_pop_continue_boolean(tsc, 1, TR7_IS_CHAR(tsc->stack.cur[0]));
 }
 
-static eval_status_t do_char_cmp_fun(tr7_engine_t tsc, int nargs, int cmpmsk, int (*cmpfun)(tr7_char_t,tr7_char_t))
+static eval_status_t do_char_cmp_fun(tr7_engine_t tsc, int nargs, tr7_compare_t cmpmsk, tr7_compare_t (*cmpfun)(tr7_char_t,tr7_char_t))
 {
    int idx = 0;
    tr7_char_t c, pc = TR7_TO_CHAR(tsc->stack.cur[idx]);
@@ -10061,7 +10061,7 @@ static eval_status_t do_char_cmp_fun(tr7_engine_t tsc, int nargs, int cmpmsk, in
    return do_pop_continue_boolean(tsc, nargs, res);
 }
 
-static eval_status_t do_char_cmp(tr7_engine_t tsc, int nargs, int cmpmsk)
+static eval_status_t do_char_cmp(tr7_engine_t tsc, int nargs, tr7_compare_t cmpmsk)
 {
    return do_char_cmp_fun(tsc, nargs, cmpmsk, char_cmp);
 }
@@ -10069,31 +10069,31 @@ static eval_status_t do_char_cmp(tr7_engine_t tsc, int nargs, int cmpmsk)
 /* implement 'char=?' */
 static eval_status_t proc_char_eq(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp(tsc, nargs, TR7_CMP_EQUAL);
+   return do_char_cmp(tsc, nargs, Tr7_Cmp_Equal);
 }
 
 /* implement 'char<?' */
 static eval_status_t proc_char_lt(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp(tsc, nargs, TR7_CMP_LESSER);
+   return do_char_cmp(tsc, nargs, Tr7_Cmp_Lesser);
 }
 
 /* implement 'char>?' */
 static eval_status_t proc_char_gt(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp(tsc, nargs, TR7_CMP_GREATER);
+   return do_char_cmp(tsc, nargs, Tr7_Cmp_Greater);
 }
 
 /* implement 'char<=?' */
 static eval_status_t proc_char_le(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp(tsc, nargs, TR7_CMP_LESSER | TR7_CMP_EQUAL);
+   return do_char_cmp(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal);
 }
 
 /* implement 'char>=?' */
 static eval_status_t proc_char_ge(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp(tsc, nargs, TR7_CMP_GREATER | TR7_CMP_EQUAL);
+   return do_char_cmp(tsc, nargs, Tr7_Cmp_Greater_Or_Equal);
 }
 
 /* implement 'char->integer' */
@@ -10180,7 +10180,7 @@ static eval_status_t proc_string_set(tr7_engine_t tsc, int nargs)
    return do_pop_continue_void(tsc, 3);
 }
 
-static eval_status_t do_string_cmp(tr7_engine_t tsc, int nargs, int cmp, int (*cmpfun)(tr7_char_t,tr7_char_t))
+static eval_status_t do_string_cmp(tr7_engine_t tsc, int nargs, tr7_compare_t cmp, tr7_compare_t (*cmpfun)(tr7_char_t,tr7_char_t))
 {
    int c, iarg = 0, res = 1;
    tr7_char_t car, car2;
@@ -10193,14 +10193,14 @@ static eval_status_t do_string_cmp(tr7_engine_t tsc, int nargs, int cmp, int (*c
       len2 = TR7_LENGTH_STRING(x);
       for (idx = idx2 = 0; ; ) {
          if (idx >= len)
-            c = idx2 >= len2 ? TR7_CMP_EQUAL : TR7_CMP_LESSER;
+            c = idx2 >= len2 ? Tr7_Cmp_Equal : Tr7_Cmp_Lesser;
          else if (idx2 >= len2)
-            c = TR7_CMP_GREATER;
+            c = Tr7_Cmp_Greater;
          else {
             idx += utf8_to_char(&str[idx], &car);
             idx2 += utf8_to_char(&str2[idx2], &car2);
             c = cmpfun(car, car2);
-            if (c == TR7_CMP_EQUAL)
+            if (c == Tr7_Cmp_Equal)
                continue;
          }
          break;
@@ -10212,7 +10212,7 @@ static eval_status_t do_string_cmp(tr7_engine_t tsc, int nargs, int cmp, int (*c
    return do_pop_continue_boolean(tsc, nargs, res);
 }
 
-static eval_status_t do_string_compare(tr7_engine_t tsc, int nargs, int cmp)
+static eval_status_t do_string_compare(tr7_engine_t tsc, int nargs, tr7_compare_t cmp)
 {
       return do_string_cmp(tsc, nargs, cmp, char_cmp);
 }
@@ -10220,31 +10220,31 @@ static eval_status_t do_string_compare(tr7_engine_t tsc, int nargs, int cmp)
 /* implement 'string=?' */
 static eval_status_t proc_string_eq(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare(tsc, nargs, TR7_CMP_EQUAL);
+   return do_string_compare(tsc, nargs, Tr7_Cmp_Equal);
 }
 
 /* implement 'string<?' */
 static eval_status_t proc_string_lt(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare(tsc, nargs, TR7_CMP_LESSER);
+   return do_string_compare(tsc, nargs, Tr7_Cmp_Lesser);
 }
 
 /* implement 'string>?' */
 static eval_status_t proc_string_gt(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare(tsc, nargs, TR7_CMP_GREATER);
+   return do_string_compare(tsc, nargs, Tr7_Cmp_Greater);
 }
 
 /* implement 'string<=?' */
 static eval_status_t proc_string_le(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare(tsc, nargs, TR7_CMP_LESSER |TR7_CMP_EQUAL);
+   return do_string_compare(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal);
 }
 
 /* implement 'string>=?' */
 static eval_status_t proc_string_ge(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare(tsc, nargs, TR7_CMP_GREATER |TR7_CMP_EQUAL);
+   return do_string_compare(tsc, nargs, Tr7_Cmp_Greater_Or_Equal);
 }
 
 /* implement 'string-append' */
@@ -10532,7 +10532,7 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
 * ------------------------
 */
 #if USE_SCHEME_CHAR
-static eval_status_t do_char_cmp_ci(tr7_engine_t tsc, int nargs, int cmpmsk)
+static eval_status_t do_char_cmp_ci(tr7_engine_t tsc, int nargs, tr7_compare_t cmpmsk)
 {
    return do_char_cmp_fun(tsc, nargs, cmpmsk, char_cmp_ci);
 }
@@ -10540,31 +10540,31 @@ static eval_status_t do_char_cmp_ci(tr7_engine_t tsc, int nargs, int cmpmsk)
 /* implement 'char-ci=?' */
 static eval_status_t proc_char_eq_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp_ci(tsc, nargs, TR7_CMP_EQUAL);
+   return do_char_cmp_ci(tsc, nargs, Tr7_Cmp_Equal);
 }
 
 /* implement 'char-ci<?' */
 static eval_status_t proc_char_lt_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp_ci(tsc, nargs, TR7_CMP_LESSER);
+   return do_char_cmp_ci(tsc, nargs, Tr7_Cmp_Lesser);
 }
 
 /* implement 'char-ci>?' */
 static eval_status_t proc_char_gt_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp_ci(tsc, nargs, TR7_CMP_GREATER);
+   return do_char_cmp_ci(tsc, nargs, Tr7_Cmp_Greater);
 }
 
 /* implement 'char-ci<=?' */
 static eval_status_t proc_char_le_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp_ci(tsc, nargs, TR7_CMP_LESSER | TR7_CMP_EQUAL);
+   return do_char_cmp_ci(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal);
 }
 
 /* implement 'char-ci>=?' */
 static eval_status_t proc_char_ge_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_char_cmp_ci(tsc, nargs, TR7_CMP_GREATER | TR7_CMP_EQUAL);
+   return do_char_cmp_ci(tsc, nargs, Tr7_Cmp_Greater_Or_Equal);
 }
 
 /* implement 'char-alphabetic?' */
@@ -10623,7 +10623,7 @@ static eval_status_t proc_char_digit_value(tr7_engine_t tsc, int nargs)
    return do_pop_continue_integer(tsc, 1, value);
 }
 
-static eval_status_t do_string_compare_ci(tr7_engine_t tsc, int nargs, int cmp)
+static eval_status_t do_string_compare_ci(tr7_engine_t tsc, int nargs, tr7_compare_t cmp)
 {
       return do_string_cmp(tsc, nargs, cmp, char_cmp_ci);
 }
@@ -10631,31 +10631,31 @@ static eval_status_t do_string_compare_ci(tr7_engine_t tsc, int nargs, int cmp)
 /* implement 'string-ci=?' */
 static eval_status_t proc_string_eq_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare_ci(tsc, nargs, TR7_CMP_EQUAL);
+   return do_string_compare_ci(tsc, nargs, Tr7_Cmp_Equal);
 }
 
 /* implement 'string-ci<?' */
 static eval_status_t proc_string_lt_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare_ci(tsc, nargs, TR7_CMP_LESSER);
+   return do_string_compare_ci(tsc, nargs, Tr7_Cmp_Lesser);
 }
 
 /* implement 'string-ci>?' */
 static eval_status_t proc_string_gt_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare_ci(tsc, nargs, TR7_CMP_GREATER);
+   return do_string_compare_ci(tsc, nargs, Tr7_Cmp_Greater);
 }
 
 /* implement 'string-ci<=?' */
 static eval_status_t proc_string_le_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare_ci(tsc, nargs, TR7_CMP_LESSER |TR7_CMP_EQUAL);
+   return do_string_compare_ci(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal);
 }
 
 /* implement 'string-ci>=?' */
 static eval_status_t proc_string_ge_ci(tr7_engine_t tsc, int nargs)
 {
-   return do_string_compare_ci(tsc, nargs, TR7_CMP_GREATER |TR7_CMP_EQUAL);
+   return do_string_compare_ci(tsc, nargs, Tr7_Cmp_Greater_Or_Equal);
 }
 
 static eval_status_t do_change_case(tr7_engine_t tsc, int nargs, tr7_char_t (*cvtfun)(tr7_char_t))

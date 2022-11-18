@@ -1196,9 +1196,18 @@ typedef struct tr7_ff
 *****************************************************************************
 * Definition of comparison results
 */
-#define TR7_CMP_LESSER  1
-#define TR7_CMP_EQUAL   2
-#define TR7_CMP_GREATER 4
+typedef enum tr7_compare
+{
+   Tr7_Cmp_Unrelated        = 0,
+   Tr7_Cmp_Lesser           = 1,
+   Tr7_Cmp_Equal            = 2,
+   Tr7_Cmp_Lesser_Or_Equal  = 3,
+   Tr7_Cmp_Greater          = 4,
+   Tr7_Cmp_Different        = 5,
+   Tr7_Cmp_Greater_Or_Equal = 6,
+   Tr7_Cmp_Any              = 7
+}
+   tr7_compare_t;
 /*
 *****************************************************************************
 */
