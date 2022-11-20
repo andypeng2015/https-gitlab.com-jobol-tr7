@@ -35,6 +35,10 @@
 #define DEFEXTPATH        DEFPATH
 #endif
 
+#ifndef VERSION
+#define VERSION        "?.?.?"
+#endif
+
 #define BANNER         "Tiny R7RS interpreter TR7 " VERSION "\n"
 #define PROMPT         "tr7> "
 
@@ -60,7 +64,7 @@ static tr7_C_return_t shell(tr7_engine_t tsc, int nargs, tr7_t *args, void *clos
    return tr7_C_return_single(tsc, status == 0 ? TR7_TRUE : TR7_FALSE);
 }
 
-static const struct tr7_C_func_def cexports[] = {
+static const tr7_C_func_def_t cexports[] = {
    {  "shell", shell, NULL, TR7ARG_STRING, 1, 1 }
 };
 

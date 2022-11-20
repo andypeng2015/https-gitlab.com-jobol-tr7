@@ -1,9 +1,10 @@
 ;;; generation of the documentation
 
-(write-string "<meta charset='utf-8' emacsmode='-*- markdown -*-'>\n")
-(write-string "<link rel='stylesheet' href='https://casual-effects.com/markdeep/latest/apidoc.css?'>\n")
+(define automate-pass '(
+   (init #t
+      (else init))))
 
-(define auto '(
+(define automate-std '(
    (init #f
       (#\/  init-slash)
       (else init))
@@ -38,22 +39,66 @@
       (else      code "/" #f))
 ))
 
-(define (print-state? state)
+(define (print-state? auto state)
    (cadr (assq state auto)))
 
-(define (next-state char state)
+(define (next-state auto state char)
    (let* ((item (assq state auto))
           (inst (or (assq char item) (assq 'else item)))
           (next (cadr inst))
           (prin (cddr inst)))
       (for-each (lambda (x) (write-string (or x (string char)))) prin)
       next))
-      
-(do ((char  (read-char) (read-char))
-     (state 'init       (next-state char state)))
-   ((eof-object? char))
-   (if (print-state? state)
-      (write-char char)))
+ 
+(define (process-auto auto)
+   (do ((char  (read-char) (read-char))
+        (state 'init       (next-state auto state char)))
+      ((eof-object? char))
+      (if (print-state? auto state)
+         (write-char char))))
 
-(write-string "<script>markdeepOptions={tocStyle:'medium'};</script>\n")
-(write-string "<!-- Markdeep: --><script src='https://casual-effects.com/markdeep/latest/markdeep.min.js?'></script>\n")
+(define (prelude)
+   (write-string "<meta charset='utf-8' emacsmode='-*- markdown -*-'>\n")
+   (write-string "<link rel='stylesheet' href='https://casual-effects.com/markdeep/latest/apidoc.css?'>\n"))
+
+(define (postlude)
+   (write-string "<script>markdeepOptions={tocStyle:'medium'};</script>\n")
+   (write-string "<!-- Markdeep: --><script src='https://casual-effects.com/markdeep/latest/markdeep.min.js?'></script>\n"))
+
+(define (process-std)
+   (process-auto automate-std))
+
+(define (process-pass)
+   (process-auto automate-pass))
+
+(define (process-std-file file)
+   (define flen (string-length file))
+   (define (has-ext? ext)
+      (define elen (string-length ext))
+      (and (<= elen flen) (string=? ext (string-copy file (- flen elen)))))
+   (define (has-one-ext? . exts)
+      (let next ((exts exts))
+         (and (not (null? exts))
+              (or (has-ext? (car exts)) (next (cdr exts))))))
+   (define processor
+      (cond
+        ((has-one-ext? ".md" ".txt") process-pass)
+        ((has-one-ext? ".c" ".h") process-std)
+        (else process-pass)))
+   (with-input-from-file file processor))
+
+(define (process files)
+   (prelude)
+   (if (null? files)
+      (process-std)
+      (for-each process-std-file files))
+   (postlude))
+
+;(import (tr7 trace))(tr7-tracing 1)
+(cond-expand
+   ((library (scheme process-context))
+      (import (only (scheme process-context) command-line))
+      (process (cdr (command-line))))
+   (else
+      (process '())))
+

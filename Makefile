@@ -78,17 +78,15 @@ tr7.dyn.o: tr7.c tr7.h
 	$(CC) $(CFLAGS) -c -o tr7.dyn.o tr7.c -fPIC
 
 clean:
-	$(RM) -f tr7i libtr7.* *.o */*.o tests/*.result
+	$(RM) -f tr7i libtr7.* *.o */*.o tests/*.result tr7.html
 
 tags: tr7.h tr7.c examples/tr7i.c
 	ctags tr7.h tr7.c examples/tr7i.c || true
 	etags tr7.h tr7.c examples/tr7i.c || true
 
 #---------------------
-html: tr7.html
-
-tr7.html: $(TR7I) examples/genedoc.scm tr7.h
-	cat tr7.h | $(TR7I) examples/genedoc.scm > tr7.html
+tr7.html: $(TR7I) examples/genedoc.scm tr7.h README.md
+	./$(TR7I) -1 examples/genedoc.scm README.md tr7.h > tr7.html
 
 #---------------------
 # testing
