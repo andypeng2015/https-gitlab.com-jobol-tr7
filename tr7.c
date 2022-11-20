@@ -15915,7 +15915,7 @@ static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
 static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
 {
    int found;
-   tr7_t y, i, pat;
+   tr7_t oriscan, iscan, pat;
 
    /* match list */
    do {
@@ -15931,14 +15931,14 @@ static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int c
       } else {
          /* ellipsis... advance pattern */
          pattern = TR7_CDR(pattern);
-         /* match longuest prefix, without capturing */
-         i = y = scan;
-         found = syntax_match_pattern(trf, pattern, i, -1);
-         while (TR7_IS_PAIR(i) && syntax_match_pattern(trf, pat, TR7_CAR(i), -1)) {
-            i = TR7_CDR(i);
-            if (syntax_match_pattern(trf, pattern, i, -1) > 0) {
+         /* match longest prefix, without capturing */
+         iscan = oriscan = scan;
+         found = syntax_match_pattern(trf, pattern, iscan, -1);
+         while (TR7_IS_PAIR(iscan) && syntax_match_pattern(trf, pat, TR7_CAR(iscan), -1)) {
+            iscan = TR7_CDR(iscan);
+            if (syntax_match_pattern(trf, pattern, iscan, -1) > 0) {
                found = 1;
-               scan = i;
+               scan = iscan;
             }
          }
          if (!found)
@@ -15949,10 +15949,8 @@ static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int c
                return 0;
             /* capturing... */
             trf->indexes[capture_depth] = 0;
-            i = y;
-            while (!TR7EQ(i, scan)) {
-               syntax_match_pattern(trf, pat, TR7_CAR(i), capture_depth + 1);
-               i = TR7_CDR(i);
+            for (iscan = oriscan ; !TR7EQ(iscan, scan) ; iscan = TR7_CDR(iscan)) {
+               syntax_match_pattern(trf, pat, TR7_CAR(iscan), capture_depth + 1);
                trf->indexes[capture_depth]++;
             }
          }
