@@ -15801,6 +15801,41 @@ static tr7_t syntax_get_symbol(struct trfmr *trf, tr7_t symbol)
    return resu;
 }
 
+static void syntax_capture(struct trfmr *trf, tr7_t symbol, tr7_t value, int capture_depth)
+{
+   tr7_pair_t pair;
+   int depth;
+   tr7_t x, y, i;
+
+   /* get the capture data */
+   pair = tr7_assq_pair(symbol, trf->variables);
+   if (pair != NULL)
+      x = pair->cdr; /* skip recorded depth */
+   else {
+      /* not found, add it */
+      x =  TR7_LIST1(trf->tsc, TR7_FROM_INT(capture_depth));
+      y = TR7_CONS2(trf->tsc, symbol, x);
+      trf->variables = tr7_cons(trf->tsc, y, trf->variables);
+   }
+
+   /* capture the value */
+   for (depth = 0 ; depth < capture_depth - 1 ; depth++) {
+      i = TR7_FROM_INT(trf->indexes[depth]);
+      y = tr7_assq(i, TR7_CDR(x));
+      if (TR7_IS_FALSE(y)) {
+         y = TR7_LIST1(trf->tsc, i);
+         TR7_CDR(x) = TR7_CONS2(trf->tsc, y, TR7_CDR(x));
+      }
+      x = y;
+   }
+   /* append capture at end */
+   if (!TR7_IS_VOID(value)) {
+      while(!TR7_IS_NIL(TR7_CDR(x)))
+         x = TR7_CDR(x);
+      TR7_CDR(x) = TR7_LIST1(trf->tsc, value);
+   }
+}
+
 static int syntax_match_pattern(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth);
 static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth);
 static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth);
@@ -15855,8 +15890,6 @@ static int hook_syntax_match_pattern(struct trfmr *trf, tr7_t pattern, tr7_t sca
 static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
 {
    tr7_pair_t pair;
-   int depth;
-   tr7_t x, y, i;
 
    /* case of underscore: always fit without capture */
    if (cpl_is_the_keyword(trf->cpl, pattern, SYMBOL(UNDERSCORE)))
@@ -15874,34 +15907,8 @@ static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
    }
 
    /* matches a non literal */
-   if (capture_depth >= 0) {
-
-      /* get the capture data */
-      pair = tr7_assq_pair(pattern, trf->variables);
-      if (pair != NULL)
-         x = pair->cdr; /* skip recorded depth */
-      else {
-         /* not found, add it */
-         x =  TR7_LIST1(trf->tsc, TR7_FROM_INT(capture_depth));
-         y = TR7_CONS2(trf->tsc, pattern, x);
-         trf->variables = tr7_cons(trf->tsc, y, trf->variables);
-      }
-
-      /* capture the value */
-      for (depth = 0 ; depth < capture_depth - 1 ; depth++) {
-         i = TR7_FROM_INT(trf->indexes[depth]);
-         y = tr7_assq(i, TR7_CDR(x));
-         if (TR7_IS_FALSE(y)) {
-            y = TR7_LIST1(trf->tsc, i);
-            TR7_CDR(x) = TR7_CONS2(trf->tsc, y, TR7_CDR(x));
-         }
-         x = y;
-      }
-      /* append capture at end */
-      while(!TR7_IS_NIL(TR7_CDR(x)))
-         x = TR7_CDR(x);
-      TR7_CDR(x) = TR7_LIST1(trf->tsc, scan);
-   }
+   if (capture_depth >= 0)
+      syntax_capture(trf, pattern, scan, capture_depth);
    return 1;
 }
 
