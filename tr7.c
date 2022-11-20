@@ -15969,6 +15969,10 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7
 static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t *result);
 static int syntax_apply_vector(struct trfmr *trf, tr7_t template, int depth, tr7_t *result);
 
+#define TR7_APPLY_NONE       0
+#define TR7_APPLY_ANY        1
+#define TR7_APPLY_VARIABLE   2
+
 static int syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
 {
    *result = TR7_NIL;
@@ -15983,7 +15987,7 @@ static int syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, t
 
    /* transform others */
    *result = template;
-   return 1;
+   return TR7_APPLY_ANY;
 }
 
 #if TRACE_SYNTAX
@@ -16019,7 +16023,7 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7
       else
          x = syntax_get_symbol(trf, template);
       *result = x; /* yes -> its value */
-      return 1;
+      return TR7_APPLY_ANY;
    }
 
    /* the captured item */
@@ -16042,9 +16046,9 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7
       j--;
    }
    if (!TR7_IS_PAIR(x))
-      return 0;
+      return TR7_APPLY_NONE;
    *result = TR7_CAR(x);
-   return 2;
+   return TR7_APPLY_VARIABLE;
 }
 
 static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
@@ -16059,14 +16063,13 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t
       if (!TR7_IS_PAIR(next) || !TR7_IS_NIL(TR7_CDR(next)))
          return cpl_error_validity(trf->cpl, "wrong ellipsis escape", template);
       *result = TR7_CAR(next);
-      return 1;
+      return TR7_APPLY_ANY;
    }
    /* make a list */
    head = TR7_NIL;
    tail = &head;
-   status = 0;
+   status = TR7_APPLY_NONE;
    for (;;) {
-      substatus = 0;
       /* advance depth of ellipsis */
       updepth = depth;
       while (TR7_IS_PAIR(next) && TR7EQ(TR7_CAR(next), trf->ellipsis)) {
@@ -16077,6 +16080,7 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t
       for (d = depth ; d < updepth ; d++)
          trf->indexes[d] = 0;
       /* iterate for depth */
+      substatus = TR7_APPLY_NONE;
       for (;;) {
          /* get a template instance */
          rc = syntax_apply_template(trf, item, updepth, &x);
