@@ -42,8 +42,12 @@
 		  (f (lambda (v)
 		       (reset (k v))))))))))
 
+(define-syntax p
+  (syntax-rules ()
+    ((_ ?e ...) (begin (for-each display (list (quote ?e) " = " ?e "\n")) ...))))
 
+(p
 (+ 1 (reset (* 2 (shift k 4))))
 (+ 1 (reset (* 2 (shift k (k 4)))))
 (+ 1 (reset (* 2 (shift k (k (k 4))))))
-
+)
