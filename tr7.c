@@ -15912,6 +15912,43 @@ static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
    return 1;
 }
 
+static void syntax_match_capture_void(struct trfmr *trf, tr7_t pattern, int capture_depth)
+{
+   /* match a vectors */
+   if (TR7_IS_VECTOR(pattern))
+      pattern = tr7_vector_to_list(trf->tsc, pattern);
+
+   /* match a lists */
+   if (TR7_IS_PAIR(pattern)) {
+      while (TR7_IS_PAIR(pattern)) {
+         if (TR7_IS_PAIR(TR7_CDR(pattern)) && TR7EQ(TR7_CADR(pattern), trf->ellipsis)) {
+            trf->indexes[capture_depth] = 0;
+            syntax_match_capture_void(trf, TR7_CAR(pattern), capture_depth + 1);
+            pattern = TR7_CDDR(pattern);
+         }
+         else {
+            syntax_match_capture_void(trf, TR7_CAR(pattern), capture_depth);
+            pattern = TR7_CDR(pattern);
+         }
+      }
+   }
+
+   /* match a symbols */
+   if (!cpl_is_symbol(trf->cpl, pattern))
+      return;
+
+   /* case of underscore */
+   if (cpl_is_the_keyword(trf->cpl, pattern, SYMBOL(UNDERSCORE)))
+      return;
+
+   /* literal ? */
+   if (NULL != tr7_memq_pair(pattern, trf->literals))
+      return;
+
+   /* get the capture data */
+   syntax_capture(trf, pattern, TR7_VOID, capture_depth);
+}
+
 static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
 {
    int found;
@@ -15949,9 +15986,14 @@ static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int c
                return 0;
             /* capturing... */
             trf->indexes[capture_depth] = 0;
-            for (iscan = oriscan ; !TR7EQ(iscan, scan) ; iscan = TR7_CDR(iscan)) {
-               syntax_match_pattern(trf, pat, TR7_CAR(iscan), capture_depth + 1);
-               trf->indexes[capture_depth]++;
+            if (TR7EQ(oriscan, scan)) {
+               /* empty case */
+               syntax_match_capture_void(trf, pat, capture_depth + 1);
+            } else {
+               for (iscan = oriscan ; !TR7EQ(iscan, scan) ; iscan = TR7_CDR(iscan)) {
+                  syntax_match_pattern(trf, pat, TR7_CAR(iscan), capture_depth + 1);
+                  trf->indexes[capture_depth]++;
+               }
             }
          }
       }
@@ -16126,6 +16168,8 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t
             status |= rc;
             *tail = x;
          }
+         if (depth > 0 && (status & TR7_APPLY_VARIABLE) == 0)
+            return TR7_APPLY_NONE;
          *result = head;
          return status;
       }
