@@ -211,8 +211,11 @@
 *  STACK_GROW_MUL             :     3 : Stack grow multiplier
 *  STACK_GROW_DIV             :     3 : Stack grow divisor
 *  STACK_GROW_INC             :     3 : Stack grow increment
-*  SIZE_PREFIXING_BUFFER      :   200 : size of the buffer used when prefixing
+*  SIZE_PREFIXING_BUFFER      :   200 : Size of the buffer used when prefixing
 *  DEFAULT_ENVIRONMENT : Tr7_Env_Base : The default environment
+*  TRANSFORM_DEPTH_MAX        :     8 : Transformation depth of imbrication
+*  DEBUG_SYNTAX               :     0 : Show syntax processing (high level)
+*  TRACE_SYNTAX               :     0 : Trace syntax processing (low level)
 */
 #ifndef ITEM_NSEGMENT
 #define ITEM_NSEGMENT   10
@@ -289,6 +292,15 @@
 #endif
 #ifndef DEFAULT_ENVIRONMENT
 #define DEFAULT_ENVIRONMENT   Tr7_Env_Base
+#endif
+#ifndef TRANSFORM_DEPTH_MAX
+#define TRANSFORM_DEPTH_MAX   8
+#endif
+#ifndef DEBUG_SYNTAX
+#define DEBUG_SYNTAX 0
+#endif
+#ifndef TRACE_SYNTAX
+#define TRACE_SYNTAX 0
 #endif
 /*
 * Tunable code optimizations:
@@ -15717,8 +15729,6 @@ static int syn_define_record_type(cpl_t cpl, tr7_t args)
    return rc < 0 ? rc : compile_define_record_type(cpl, args);
 }
 
-#define TRANSFORM_DEPTH_MAX   8
-
 /*
 * The structure records items needed
 * for expansion of the transformer
@@ -15819,7 +15829,7 @@ static int syntax_match_pattern(struct trfmr *trf, tr7_t pattern, tr7_t scan, in
    return tr7_equal(pattern, scan);
 }
 
-#if 0
+#if TRACE_SYNTAX
 static int hook_syntax_match_pattern(struct trfmr *trf, tr7_t pattern, tr7_t scan, int capture_depth)
 {
    int r = syntax_match_pattern(trf, pattern, scan, capture_depth);
@@ -15860,17 +15870,6 @@ static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
       /* if found, is a literal */
       tr7_pair_t locx = syntax_search_in_definition(trf, pattern);
       tr7_pair_t locy = syntax_search_for_expression(trf, scan);
-#if 0
-log_str(trf->tsc, "        pattern ");
-log_item(trf->tsc, pattern);
-log_str(trf->tsc, " -> ");
-log_item(trf->tsc, locx == NULL ? TR7_VOID : TR7_FROM_PAIR(locx));
-log_str(trf->tsc, "\n           scan ");
-log_item(trf->tsc, scan);
-log_str(trf->tsc, " -> ");
-log_item(trf->tsc, locy == NULL ? TR7_VOID : TR7_FROM_PAIR(locy));
-log_str(trf->tsc, "\n");
-#endif
       return locx == locy && (TR7EQ(pattern, scan) || locx == NULL);
    }
 
@@ -15987,7 +15986,7 @@ static int syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, t
    return 1;
 }
 
-#if 0
+#if TRACE_SYNTAX
 static int hook_syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
 {
    int r = syntax_apply_template(trf, template, depth, result);
@@ -16158,7 +16157,6 @@ static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr,
       /* inspect the rule */
       pattern = TR7_CAAR(rules);
       /* skip heads */
-#define DEBUG_SYNTAX 0
 #if DEBUG_SYNTAX
       log_str(trf.tsc, "\nmatching\n");
       log_str(trf.tsc, "      syntax match expr:    ");
