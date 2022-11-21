@@ -4544,54 +4544,6 @@ static tr7_t make_initial_environment(tr7_engine_t tsc, tr7_env_kind_t kind, uns
 }
 /*
 **************************************************************************
-* SECTION CFUNCTION
-* -----------------
-*
-*/
-
-void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *functions)
-{
-   while (functions->name != NULL)
-      tr7_register_C_func(tsc, functions++);
-}
-
-void tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *functions, unsigned count)
-{
-   while (count)
-      tr7_register_C_func(tsc, &functions[--count]);
-}
-
-tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
-{
-   tr7_t symbol = tr7_get_symbol(tsc, funcdef->name, 1);
-   tr7_t cfunc = tr7_make_C_func(tsc, funcdef);
-   if (!TR7_IS_SYMBOL(symbol) || !TR7_IS_FF(cfunc))
-      return TR7_FALSE;
-   tr7_define(tsc, tsc->global_env, symbol, cfunc);
-   return cfunc;
-}
-
-tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
-{
-   tr7_ff_t ff;
-
-   if (funcdef->min_args < 0
-    || (funcdef->max_args >= 0 && funcdef->max_args < funcdef->min_args))
-      return TR7_FALSE;
-
-   ff = GET_CELLS(tsc, ff, 0);
-   if (!ff)
-      return TR7_FALSE;
-
-   ff->head = TR7_MAKE_HEAD(0, Tr7_Head_Kind_Foreign);
-   ff->definition = funcdef;
-   return push_recent_cell(tsc, ff);
-}
-
-
-
-/*
-**************************************************************************
 * SECTION
 * --------------
 *
@@ -8116,6 +8068,76 @@ static void init_stdports(tr7_engine_t tsc)
    tsc->stdports[IDX_STDIN] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
    tsc->stdports[IDX_STDOUT] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
    tsc->stdports[IDX_STDERR] = mk_parameter(tsc, TR7_NIL, TR7_NIL);
+}
+
+/*
+**************************************************************************
+* SECTION CFUNCTION
+* -----------------
+*
+*/
+
+void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *functions)
+{
+   while (functions->name != NULL)
+      tr7_register_C_func(tsc, functions++);
+}
+
+void tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *functions, unsigned count)
+{
+   while (count)
+      tr7_register_C_func(tsc, &functions[--count]);
+}
+
+tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
+{
+   tr7_t symbol = tr7_get_symbol(tsc, funcdef->name, 1);
+   tr7_t cfunc = tr7_make_C_func(tsc, funcdef);
+   if (!TR7_IS_SYMBOL(symbol) || !TR7_IS_FF(cfunc))
+      return TR7_FALSE;
+   tr7_define(tsc, tsc->global_env, symbol, cfunc);
+   return cfunc;
+}
+
+tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
+{
+   tr7_ff_t ff;
+
+   if (funcdef->min_args < 0
+    || (funcdef->max_args >= 0 && funcdef->max_args < funcdef->min_args))
+      return TR7_FALSE;
+
+   ff = GET_CELLS(tsc, ff, 0);
+   if (!ff)
+      return TR7_FALSE;
+
+   ff->head = TR7_MAKE_HEAD(0, Tr7_Head_Kind_Foreign);
+   ff->definition = funcdef;
+   return push_recent_cell(tsc, ff);
+}
+
+tr7_C_return_t tr7_C_return(tr7_engine_t tsc)
+{
+   set_value(tsc, TR7_VOID);
+   return Tr7_C_Return_Ok;
+}
+
+tr7_C_return_t tr7_C_return_single(tr7_engine_t tsc, tr7_t value)
+{
+   set_value(tsc, value);
+   return Tr7_C_Return_Ok;
+}
+
+tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t values[])
+{
+   set_values(tsc, count, values);
+   return Tr7_C_Return_Ok;
+}
+
+tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants)
+{
+   set_error(tsc, utf8msg, irritants);
+   return Tr7_C_Return_Error;
 }
 
 /*
@@ -13165,7 +13187,8 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
 */
 static eval_status_t execute_ff(tr7_engine_t tsc, const tr7_C_func_def_t *ff, int nargs)
 {
-   tr7_t r, s;
+   tr7_C_return_t r;
+   tr7_t s;
    int ilarg, cntargs = nargs, cksts = check_args(tsc, nargs, ff->min_args, ff->max_args, ff->typargs);
    if (cksts != CHECK_ARG_OK) {
       s = ff->name == NULL ? TR7_FALSE : tr7_get_symbol(tsc, ff->name, 0);
@@ -13179,7 +13202,7 @@ static eval_status_t execute_ff(tr7_engine_t tsc, const tr7_C_func_def_t *ff, in
          }
    }
    r = ff->func(tsc, cntargs, tsc->stack.cur, ff->closure);
-   return do_pop_continue_single(tsc, nargs, r);
+   return do_pop_status(tsc, nargs, r ? Cycle_Continue : Cycle_Raise);
 }
 /*
 */

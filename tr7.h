@@ -1176,7 +1176,16 @@ typedef struct tr7_vector *tr7_record_t;
 * ------------------------------
 */
 
-typedef tr7_t (*tr7_C_func_t)(tr7_engine_t, int, tr7_t*, void*);
+/*
+*/
+typedef enum tr7_C_return
+{
+   Tr7_C_Return_Error = 0,
+   Tr7_C_Return_Ok = 1
+}
+   tr7_C_return_t;
+
+typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t, int, tr7_t*, void*);
 typedef struct tr7_C_func_def tr7_C_func_def_t;
 
 typedef struct tr7_ff
@@ -1496,10 +1505,15 @@ TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, size_t ielem, tr7_t a);
 
 TR7_EXPORT int tr7_is_procedure(tr7_t t);
 
+
 TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *funclist);
 TR7_EXPORT void tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *functions, unsigned count);
 TR7_EXPORT tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
 TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
+TR7_EXPORT tr7_C_return_t tr7_C_return(tr7_engine_t tsc);
+TR7_EXPORT tr7_C_return_t tr7_C_return_single(tr7_engine_t tsc, tr7_t value);
+TR7_EXPORT tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t values[]);
+TR7_EXPORT tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants);
 
 
 /*

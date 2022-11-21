@@ -54,13 +54,10 @@
 #define PROMPTVAR      "TR7_PROMPT"      /* for the prompt string */
 #endif
 
-static tr7_t shell(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
+static tr7_C_return_t shell(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
 {
-   if (!TR7_IS_STRING(args[0]))
-      return TR7_FALSE;
-   if (system(tr7_string_buffer(args[0])) == 0)
-      return TR7_TRUE;
-   return TR7_FALSE;
+   int status = system(tr7_string_buffer(args[0]));
+   return tr7_C_return_single(tsc, status == 0 ? TR7_TRUE : TR7_FALSE);
 }
 
 static const struct tr7_C_func_def cexports[] = {
