@@ -46,8 +46,8 @@ ALL = $(LIBSTA) $(TR7I) tags
 # uncomment below to avoid using wchar
 #MFLAGS += -DNO_WCHAR=1
 
-# uncomment below to remove loading extensions
-#MFLAGS += -DUSE_DL=1
+# uncomment below to add load of extensions
+#MFLAGS += -DUSE_TR7_EXTENSION=1
 #SYSLIBS += -ldl
 
 # uncomment below to dump lambdas
@@ -104,6 +104,8 @@ updtref:
 
 
 
+#---------------------
+# GNUMake compatible only
 # for checking that all flags are compiling
 allopts = \
 	USE_SCHEME_CASE_LAMBDA     \
@@ -122,14 +124,15 @@ allopts = \
 	USE_SCHEME_WRITE           \
 	USE_SCHEME_R5RS            \
 	USE_SRFI_136               \
+	USE_TR7_ENVIRONMENT        \
+	USE_TR7_EXTENSION          \
+	USE_TR7_GC                 \
+	USE_TR7_DEBUG              \
+	USE_TR7_TRACE              \
 	DUMP_LAMBDAS               \
-	WITH_DEBUG                 \
 	SHOW_OPCODES               \
 	USE_ASCII_NAMES            \
-	USE_DL                     \
 	USE_MATH                   \
-	USE_NO_FEATURES            \
-	USE_TRACING                \
 	WITH_SHARP_HOOK            \
 	AUTO_SHARP_TO_SYMBOL       \
 	STACKED_GC                 \

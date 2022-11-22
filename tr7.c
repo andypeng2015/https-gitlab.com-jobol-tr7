@@ -67,6 +67,11 @@
 *  USE_SCHEME_TIME            : 1 : Implement (scheme time)
 *  USE_SCHEME_WRITE           : 1 : Implement (scheme write)
 *  USE_SRFI_136               : 1 : Implement (srfi 136)
+*  USE_TR7_ENVIRONMENT        : 1 : Implement (tr7 environment)
+*  USE_TR7_EXTENSION          : 0 : Implement (tr7 extension)
+*  USE_TR7_GC                 : 1 : Implement (tr7 gc)
+*  USE_TR7_DEBUG              : 1 : Implement (tr7 debug)
+*  USE_TR7_TRACE              : 1 : Implement (tr7 trace)
 */
 #ifndef USE_SCHEME_CASE_LAMBDA
 #define USE_SCHEME_CASE_LAMBDA 1
@@ -110,15 +115,23 @@
 #ifndef USE_SCHEME_WRITE
 #define USE_SCHEME_WRITE 1
 #endif
-/*
-* Other SRFI
-* ----------------------------+---+----------------------------------
-*  Macro                       Def  Description
-* ----------------------------+---+----------------------------------
-*  USE_SRFI_136               : 1 : Implement (srfi 136)
-*/
 #ifndef USE_SRFI_136
 #define USE_SRFI_136 1
+#endif
+#ifndef USE_TR7_ENVIRONMENT
+#define USE_TR7_ENVIRONMENT 1
+#endif
+#ifndef USE_TR7_EXTENSION
+#define USE_TR7_EXTENSION 1
+#endif
+#ifndef USE_TR7_GC
+#define USE_TR7_GC 1
+#endif
+#ifndef USE_TR7_DEBUG
+#define USE_TR7_DEBUG 1
+#endif
+#ifndef USE_TR7_TRACE
+#define USE_TR7_TRACE 1
 #endif
 /*
 * TR7 specific features
@@ -126,22 +139,16 @@
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
 *  DUMP_LAMBDAS               : 0 : Allows to dump code of lambdas
-*  WITH_DEBUG                 : 1 : Allows to keep data for debugging
 *  SHOW_OPCODES               : 1 : Allows to show names of opcodes
 *  USE_ASCII_NAMES            : 1 : Allows naming ASCII control codes
-*  USE_DL                     : 0 : Allows use of loading shared library modules
+*  USE_TR7_EXTENSION     : USE_TR7_EXTENSION : Allows use of loading shared library modules
 *  USE_MATH                   : 1 : Allows use of functions of math.h
-*  USE_NO_FEATURES            : 0 : Removes all features (as setting each to 0)
-*  USE_TRACING                : 1 : Allows to trace execution (for debugging)
-*  EXTRA_TRACING              : 1 : Add extra data to trace execution (if USE_TRACING)
+*  EXTRA_TRACING              : 1 : Add extra data to trace execution (if USE_TR7_TRACE)
 *  AUTO_SHARP_TO_SYMBOL       : 1 : Translate unknown sharp expression to symbol
 *  NO_WCHAR                   : 0 : Dont use wchar.h
 */
 #ifndef DUMP_LAMBDAS
 #define DUMP_LAMBDAS 0
-#endif
-#ifndef WITH_DEBUG
-#define WITH_DEBUG 1
 #endif
 #ifndef SHOW_OPCODES
 #define SHOW_OPCODES 1
@@ -149,14 +156,11 @@
 #ifndef USE_ASCII_NAMES
 #define USE_ASCII_NAMES 1
 #endif
-#ifndef USE_DL
-#define USE_DL 0
+#ifndef USE_TR7_EXTENSION
+#define USE_TR7_EXTENSION 0
 #endif
 #ifndef USE_MATH
 #define USE_MATH 1
-#endif
-#ifndef USE_TRACING
-#define USE_TRACING 1
 #endif
 #ifndef EXTRA_TRACING
 #define EXTRA_TRACING 1
@@ -169,20 +173,6 @@
 #endif
 #ifndef NO_WCHAR
 #define NO_WCHAR 0
-#endif
-
-#if USE_NO_FEATURES
-#  undef DUMP_LAMBDAS
-#  undef WITH_DEBUG
-#  undef SHOW_OPCODES
-#  undef USE_ASCII_NAMES
-#  undef USE_DL
-#  undef USE_MATH
-#  undef USE_TRACING
-#  undef EXTRA_TRACING
-#  undef AUTO_SHARP_TO_SYMBOL
-#  undef USE_RATIOS
-#  undef NO_WCHAR
 #endif
 /*
 * Internal constants
@@ -394,7 +384,7 @@
 #else
 #  include <unistd.h>
 #endif
-#if USE_DL
+#if USE_TR7_EXTENSION
 #ifdef _WIN32
 #include <windows.h>
 #else
@@ -718,7 +708,7 @@ typedef enum {
 typedef enum {
    Error_Idx_Message = Record_Idx_First, /* message of the error */
    Error_Idx_Irritants,                  /* irritants */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    Error_Idx_Stack,                      /* call stack for debugging */
 #endif
    _Error_Idx_Last_,                     /* hack for computing count of fields */
@@ -781,7 +771,7 @@ typedef enum {
 */
 typedef enum {
    Frame_Idx_Link = 0,  /* index of link to parent frame */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    Frame_Idx_Lambda,    /* index refering the lambda */
    Frame_Idx_Caller,    /* index refering the caller frame */
    Frame_Idx_Code,      /* index refering the current code */
@@ -799,7 +789,7 @@ typedef enum {
    Lambda_Idx_nStack,    /* maximum extension of the stack */
 #endif
    Lambda_Idx_Code,      /* the code to be executed */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    Lambda_Idx_Name,      /* name of the lambda */
    Lambda_Idx_Filename,  /* filename */
    Lambda_Idx_LineTrack, /* linetrack data */
@@ -854,7 +844,7 @@ typedef enum {
 */
 typedef struct {
    cpl_error_kind_t kind;   /* kind of error if any */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    int         line;   /* line of the error */
 #endif
    const char *text;   /* text explaining the error */
@@ -882,7 +872,7 @@ typedef struct cpl_s {
    int           std;     /* current stack depth */
    int           maxstd;  /* max stack depth */
    cpl_error_t  *error;   /* error reporting */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    tr7_t         cur_line;    /* current line */
    tr7_t         line_starts; /* alist of line starts */
    tr7_t         filename;    /* filename */
@@ -932,7 +922,7 @@ typedef struct {
 typedef struct _port_ port_t;
 struct _port_ {
    unsigned flags;        /* flags of the port */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    int line;              /* current line number */
 #endif
    union {
@@ -1045,7 +1035,7 @@ struct tr7_engine {
 
    const char *strings[__Tr7_StrID_Count__];
    tr7_t datums;        /* handling references when reading s-expr */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    int last_line;       /* last readen line or start of line_starts */
    tr7_t line_starts;   /* a-list of starts of lines */
 #endif
@@ -1103,7 +1093,7 @@ static tr7_t get_stdport(tr7_engine_t tsc, int num);
 static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t tok);
 static int do_load(tr7_engine_t tsc);
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
 static int compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
 #else
@@ -1236,7 +1226,7 @@ static const char *suffixes_scheme[] = { ".scm", ".sld", "/init.scm" };
 /*
 * constants for loadable libraries
 */
-#if USE_DL
+#if USE_TR7_EXTENSION
 /*
 * suffixes to try to add
 */
@@ -1907,7 +1897,7 @@ static void collect_garbage(tr7_engine_t tsc)
    mark(tsc, tsc->loadport);
    mark(tsc, tsc->loadenv);
    mark(tsc, tsc->datums);
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    mark(tsc, tsc->line_starts);
 #endif
    mark(tsc, tsc->typdesc_error);
@@ -3317,6 +3307,7 @@ static void symbols_set_add_predefined_symbols(tr7_engine_t tsc)
       TR7_ITEM_VECTOR(tsc->symbols_set, index) = tr7_cons(tsc, symbol, x);
    }
 }
+#if USE_TR7_ENVIRONMENT
 /*
 * returns the list of all symbols of the symbols' set
 */
@@ -3329,6 +3320,7 @@ static tr7_t symbols_set_all_symbols(tr7_engine_t tsc)
          result = tr7_cons(tsc, TR7_CAR(x), result);
    return result;
 }
+#endif
 /*
 **************************************************************************
 * SECTION FILE_SEARCH
@@ -3435,7 +3427,7 @@ static int search_access_file(
 * -------------------------
 * Handle shared library for load-extension
 */
-#if USE_DL
+#if USE_TR7_EXTENSION
 #ifdef _WIN32
 static const void *extension_get(const char *extension, const char *entry)
 {
@@ -4559,7 +4551,7 @@ static tr7_t mk_closure(tr7_engine_t tsc, tr7_t description, tr7_t activation_fr
    return push_recent_cell(tsc, x);
 }
 
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
 static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdepth, tr7_t expr,
    tr7_t name, tr7_t filename, tr7_t linestarts)
 #else
@@ -4575,7 +4567,7 @@ static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdept
 #if GLOBAL_STACK_SAFETY
       TR7_VECTOR_ITEM(desc, Lambda_Idx_nStack) = TR7_FROM_INT(stdepth);
 #endif
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
       TR7_VECTOR_ITEM(desc, Lambda_Idx_Name) = name;
       TR7_VECTOR_ITEM(desc, Lambda_Idx_Filename) = filename;
       TR7_VECTOR_ITEM(desc, Lambda_Idx_LineTrack) = linestarts;
@@ -4794,7 +4786,7 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
 static tr7_t mk_record_fun(tr7_engine_t tsc, int nargs, int nlocals, tr7_t fun)
 {
    return mk_closure(tsc,
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
       mk_lambda_desc(tsc, nargs, nlocals, 0, fun, TR7_VOID, TR7_VOID, TR7_NIL),
 #else
       mk_lambda_desc(tsc, nargs, nlocals, 0, fun),
@@ -5130,7 +5122,7 @@ static port_t *port_rep_for_file(tr7_engine_t tsc, FILE * f, unsigned prop, cons
       pt->flags = port_file | prop;
       pt->rep.stdio.file = f;
       pt->rep.stdio.filename = fn == NULL ? TR7_VOID : tr7_make_string_copy(tsc, fn);
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
       pt->line = 1;
 #endif
       pt->unread.count = 0;
@@ -5155,7 +5147,7 @@ static port_t *port_rep_from_filename(tr7_engine_t tsc, const char *fn, int prop
 static void port_rep_init(port_t *pt, tr7_t item, uint8_t *start, uint8_t *end, int flags)
 {
    pt->flags = flags;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    pt->line = 1;
 #endif
    pt->rep.inmem.item = item;
@@ -5969,7 +5961,7 @@ static tr7_t strbuff_string(tr7_engine_t tsc)
 * This coding is chosen for its short use of memory
 * in soite of its low performance on queries.
 */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
 /*
 * Helper for function search_line below.
 */
@@ -6195,7 +6187,7 @@ static int read_directive(tr7_engine_t tsc, port_t *pt)
          if (car == '\n' || car == WEOF) {
             if (!strbuff_stop_trim(tsc))
                break;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
             if (car == '\n')
                pt->line++;
 #endif
@@ -6234,7 +6226,7 @@ static int skip_block_comment_port(tr7_engine_t tsc, port_t *pt)
          }
          break;
       default:
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
          if (car == '\n')
             pt->line++;
 #endif
@@ -6312,7 +6304,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
       case WEOF:
          return Token_EOF;
       case '\n':
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
          pt->line++;
          /*@fallthrough@*/
 #endif
@@ -6324,7 +6316,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
          while ((car = port_read_char(tsc, pt)) != '\n')
             if (car == WEOF)
                return Token_EOF;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
          pt->line++;
 #endif
          break;
@@ -6349,7 +6341,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
             tsc->values[0] = strbuff_string(tsc);
          else
             tsc->values[0] = tr7_get_symbol_length(tsc, strbuff_head(tsc), strbuff_length(tsc), 1);
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
             line_starts_update(tsc, pt, tsc->values[0]);
 #endif
          return Token_Value;
@@ -6400,7 +6392,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
             if (!strbuff_stop(tsc))
                return Token_Error;
             tsc->values[0] = mk_sharp_const(tsc, strbuff_head(tsc), strbuff_length(tsc));
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
             line_starts_update(tsc, pt, tsc->values[0]);
 #endif
             return TR7_IS_NIL(tsc->values[0]) ? Token_Error : Token_Value;
@@ -6434,7 +6426,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
          if (strbuff_length(tsc) == 1 && *strbuff_head(tsc) == '.')
             return Token_Dot;
          tsc->values[0] = mk_atom(tsc, strbuff_head(tsc), strbuff_length(tsc));
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
          line_starts_update(tsc, pt, tsc->values[0]);
 #endif
          return Token_Value;
@@ -7401,7 +7393,7 @@ int tr7_equal(tr7_t a, tr7_t b)
 
 /* ========== Evaluation Cycle: handling stack ========== */
 
-#if EXTRA_TRACING && USE_TRACING
+#if EXTRA_TRACING && USE_TR7_TRACE
 /*
 * Dumps the current stack on a given length
 */
@@ -7657,7 +7649,7 @@ static eval_status_t do_pop_continue_u8_or_EOF(tr7_engine_t tsc, int nargs, int 
 * ------------------
 *
 */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
 /*
 * Returns the list of frames
 */
@@ -7744,7 +7736,7 @@ tr7_t tr7_error_irritants(tr7_engine_t tsc, tr7_t errobj)
 */
 tr7_t tr7_error_stack(tr7_engine_t tsc, tr7_t errobj)
 {
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    return error_item(tsc, errobj, Error_Idx_Stack);
 #else
    return TR7_VOID;
@@ -7756,7 +7748,7 @@ tr7_t tr7_error_stack(tr7_engine_t tsc, tr7_t errobj)
 static tr7_t mk_error_instance(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t irritants)
 {
    tr7_t rest = TR7_NIL;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    rest = TR7_CONS2(tsc, call_stack(tsc), rest);
 #endif
    return mk_record_instance(tsc, errdsc, TR7_CONS3(tsc, msg, irritants, rest));
@@ -7769,7 +7761,7 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
    int sts, offset = 0;
    tr7_t t;
 
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    /* make sure error is not in REPL */
    if (TR7_IS_PORT(tsc->loadport)) {
       port_t *pt = TR7__PORT__PORT(tsc->loadport);
@@ -8158,10 +8150,10 @@ static const char *feature_list[] = {
 #if USE_SRFI_136
    "tr7-srfi-136",
 #endif
-#if USE_TRACING
+#if USE_TR7_TRACE
    "tr7-trace",
 #endif
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    "tr7-debug",
 #endif
    "tr7"
@@ -8564,7 +8556,7 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
 static eval_status_t _oper_ieval(tr7_engine_t tsc)
 {
    int rc;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    rc = compile(tsc, tsc->stack.cur[0], TR7_VOID, TR7_NIL);
 #else
    rc = compile(tsc, tsc->stack.cur[0]);
@@ -12292,32 +12284,7 @@ static eval_status_t proc_interaction_environment(tr7_engine_t tsc, int nargs)
 }
 #endif
 
-/* procedure 'environment?' */
-static eval_status_t proc_is_environment(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_ENVIRONMENT(tsc->stack.cur[0]));
-}
-
-/* procedure 'defined?' */
-static eval_status_t proc_is_defined(tr7_engine_t tsc, int nargs)
-{
-   tr7_t x, env = nargs > 1 ? tsc->stack.cur[1] : tsc->curenv;
-   return do_pop_continue_boolean(tsc, nargs, environment_get(env, tsc->stack.cur[0], &x));
-}
-
-/* procedure 'symbols-set' */
-static eval_status_t proc_symbols_set(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_continue_single(tsc, 0, symbols_set_all_symbols(tsc));
-}
-
-/* procedure 'current-environment' */
-static eval_status_t proc_current_environment(tr7_engine_t tsc, int nargs)
-{
-   return do_pop_continue_single(tsc, 0, tsc->curenv);
-}
-
-#if USE_DL
+#if USE_TR7_EXTENSION
 /* procedure 'load-extension' */
 static eval_status_t proc_load_extension(tr7_engine_t tsc, int nargs)
 {
@@ -12366,7 +12333,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
    int sts = 0;
    int insts;
    token_type_t tok;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    tr7_t holder = line_starts_holder_get(tsc, pt);
 #endif
    tok = read_token(tsc, pt);
@@ -12383,7 +12350,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
          insts = do_read_with_token(tsc, pt, funq, tok);
          if (insts >= 0 && sts >= 0) {
             pair = tr7_cons(tsc, tsc->values[0], TR7_NIL);
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
             line_starts_holder_set(tsc, holder, pair);
 #endif
             if (!TR7_IS_PAIR(pair))
@@ -12393,7 +12360,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
                prev = &TR7_CDR(pair);
             }
          }
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
          else
             line_starts_holder_drop(tsc, holder);
          holder = line_starts_holder_get(tsc, pt);
@@ -12422,7 +12389,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
       if (tok != Token_Right_Par)
          sts = do_read_mix_status(sts, -read_error_unclosed_parenthesis);
    }
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    line_starts_holder_drop(tsc, holder);
 #endif
    tsc->values[0] = sts < 0 ? TR7_NIL : head;
@@ -12586,7 +12553,7 @@ static tr7_t solve_datums(tr7_t item, tr7_t datums)
 * Solves the internal datum references.
 * When no debug is required, set the single value with the read
 * expression.
-* When debug (WITH_DEBUG!=0) is required, returns 3 values:
+* When debug (USE_TR7_DEBUG!=0) is required, returns 3 values:
 * the readen s-expr, the filename (string) and line indications
 * Returns 1 (one) if a value is returned without error.
 * Returns 0 (zero) if no value is returned (end-of-input) without error.
@@ -12597,7 +12564,7 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
    int sts;
    int tok;
    tr7_t result = TR7_NIL;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    tr7_t filename = pt->flags & port_file ? pt->rep.stdio.filename : TR7_VOID;
    int line = pt->line;
    tsc->last_line = line;
@@ -12639,7 +12606,7 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
    }
    while (all);
    tsc->values[0] = result;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    tsc->line_starts = tr7_reverse_in_place(tsc->line_starts, TR7_NIL);
    tsc->values[1] = filename;
    tsc->values[2] = tsc->line_starts;
@@ -12690,7 +12657,7 @@ static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
    POP(tsc, nargs);
    save_code_next(tsc);
    rc = read_port(tsc, pt);
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    tsc->nvalues = 1; /* drop extra values */
 #endif
    return rc;
@@ -12721,7 +12688,7 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
 static eval_status_t _oper_repl_compile(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->values[0];
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    tr7_t filename = tsc->values[1];
    tr7_t linetrack = tsc->values[2];
 #endif
@@ -12737,7 +12704,7 @@ static eval_status_t _oper_repl_compile(tr7_engine_t tsc)
       tr7_flush(tsc);
    }
    stack_push_safe_1(tsc, OPER(REPL_EVAL));
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    return do_compile(tsc, expr, filename, linetrack);
 #else
    return do_compile(tsc, expr);
@@ -12816,7 +12783,7 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
    return Cycle_Goto;
 }
 
-#if USE_TRACING
+#if USE_TR7_TRACE
 /*
 * procedure 'tr7-tracing'
 */
@@ -12863,11 +12830,13 @@ static eval_status_t proc_show_result(tr7_engine_t tsc, int nargs)
    return do_show(tsc, nargs, LOADF_SHOW_RESULT);
 }
 #endif
-
-/*************************************************************************
+/*
+*************************************************************************
 * LIBRARY_TR7_GC
 * --------------
-*
+*/
+#if USE_TR7_GC
+/*
 * procedure 'tr7-gc'
 */
 static eval_status_t proc_gc(tr7_engine_t tsc, int nargs)
@@ -12898,8 +12867,13 @@ static eval_status_t proc_new_segment(tr7_engine_t tsc, int nargs)
    memseg_multi_alloc(tsc, nr, ITEM_SEGSIZE);
    return do_pop_continue_void(tsc, nargs);
 }
-
-
+#endif
+/*
+*************************************************************************
+* LIBRARY_TR7_ENVIRONMENT
+* -----------------------
+*/
+#if USE_TR7_ENVIRONMENT
 /* apply tr7-environment->list */
 static int env2list_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
 {
@@ -12914,8 +12888,38 @@ static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
    environment_enumerate(tsc, env, env2list_cb, &list);
    return do_pop_continue_single(tsc, nargs, list);
 }
+/* procedure 'environment?' */
+static eval_status_t proc_is_environment(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_ENVIRONMENT(tsc->stack.cur[0]));
+}
 
-#if WITH_DEBUG
+/* procedure 'defined?' */
+static eval_status_t proc_is_defined(tr7_engine_t tsc, int nargs)
+{
+   tr7_t x, env = nargs > 1 ? tsc->stack.cur[1] : tsc->curenv;
+   return do_pop_continue_boolean(tsc, nargs, environment_get(env, tsc->stack.cur[0], &x));
+}
+
+/* procedure 'symbols-set' */
+static eval_status_t proc_symbols_set(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, 0, symbols_set_all_symbols(tsc));
+}
+
+/* procedure 'current-environment' */
+static eval_status_t proc_current_environment(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, 0, tsc->curenv);
+}
+
+#endif
+/*
+*************************************************************************
+* LIBRARY_TR7_DEBUG
+* -----------------------
+*/
+#if USE_TR7_DEBUG
 /*
 * procedure 'tr7-call-stack'
 */
@@ -13071,7 +13075,7 @@ badarg:
 * ---------------
 *
 */
-#if USE_TRACING
+#if USE_TR7_TRACE
 static void trace_invoke_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
 {
    if (tsc->tracing) {
@@ -13150,7 +13154,7 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
    TR7_VECTOR_ITEM(frame, Frame_Idx_Link) = closure->activation_frames;
 
    /* debugging */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    TR7_VECTOR_ITEM(frame, Frame_Idx_Lambda) = lambda_desc;
    x = tsc->stof_locals;
    if (TR7_IS_NIL(tsc->code) && TR7_IS_VECTOR(x))
@@ -13213,7 +13217,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
    tr7_cell_t cell;
    tr7_closure_t closure;
 
-#if USE_TRACING
+#if USE_TR7_TRACE
    trace_invoke_proc(tsc, oper, nargs);
 #endif
 
@@ -13357,7 +13361,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
    tr7_record_t rec;
    eval_status_t sts;
    tr7_vector_t sublocs, locals = TR7_AS_VECTOR(tsc->stof_locals);
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    tr7_t fake, *savcode = locals == NULL ? &fake : &TR7_VECTOR_ITEM(locals, Frame_Idx_Code);
 #endif
    while(!TR7_IS_NIL(code)) {
@@ -13365,7 +13369,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
       item = TR7_CAR(code);
       code = TR7_CDR(code);
 
-#if EXTRA_TRACING && USE_TRACING
+#if EXTRA_TRACING && USE_TR7_TRACE
       if (tsc->tracing) {
          log_str(tsc, "execute ");
          log_item(tsc, item);
@@ -13399,7 +13403,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(PROC))
 
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
          *savcode = code;
 #endif
          nargs = TR7_TO_INT(TR7_CAR(code));
@@ -13407,7 +13411,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
          proc = TR7_CAR(code);
          code = TR7_CDR(code);
          tsc->code = code;
-#if USE_TRACING
+#if USE_TR7_TRACE
          trace_invoke_proc(tsc, proc, nargs);
 #endif
          sts = execute_proc(tsc, proc, nargs);
@@ -13416,7 +13420,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(CALL))
 
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
          *savcode = code;
 #endif
          nargs = TR7_TO_INT(TR7_CAR(code));
@@ -13685,7 +13689,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
       tr7_t oper = tsc->stack.cur[0];
       POP(tsc, 1);
       if (IS_OPER(oper)) {
-#if EXTRA_TRACING && USE_TRACING
+#if EXTRA_TRACING && USE_TR7_TRACE
          if (tsc->tracing) {
             log_str(tsc, "\nloop exec ");
             log_item(tsc, oper);
@@ -13696,7 +13700,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          es = operators[TO_OPER(oper)](tsc);
       }
       else {
-#if EXTRA_TRACING && USE_TRACING
+#if EXTRA_TRACING && USE_TR7_TRACE
          if (tsc->tracing) {
             log_str(tsc, "\nLOOP EXEC ");
             log_item(tsc, oper);
@@ -13711,7 +13715,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          log_str(tsc, "No memory!\n");
          es = Cycle_OOM;
       }
-#if EXTRA_TRACING && USE_TRACING
+#if EXTRA_TRACING && USE_TR7_TRACE
       if (tsc->tracing) {
          log_str(tsc, "\n---loop exec -> ");
          switch(es) {
@@ -13735,7 +13739,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          es = do_raise(tsc, 1);
       switch(es) {
       case Cycle_Return:
-#if USE_TRACING
+#if USE_TR7_TRACE
          trace_return_proc(tsc);
 #endif
          if (TR7_IS_VECTOR(tsc->stof_locals))
@@ -13769,7 +13773,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 /*
 * Initialisation of a compiling context for a given engine and upper.
 */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
 static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error, tr7_t filename, tr7_t linetrack)
 #else
 static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
@@ -13790,7 +13794,7 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    error->expr = TR7_VOID;
    error->error = TR7_VOID;
    error->kind = Cpl_No_Error;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    cpl->cur_line = TR7_IS_PAIR(linetrack) ? TR7_CDAR(linetrack) : TR7_FROM_INT(0);
    cpl->line_starts = TR7_NIL;
    cpl->force_line = 1;
@@ -13814,7 +13818,7 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
    cpl->std = 0;
    cpl->maxstd = 0;
    cpl->error = upper->error;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    cpl->cur_line = upper->cur_line;
    cpl->line_starts = TR7_NIL;
    cpl->filename = upper->filename;
@@ -13847,7 +13851,7 @@ static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 static int cpl_error(cpl_t cpl, const char *text, tr7_t args, cpl_error_kind_t kind)
 {
    cpl->error->kind = kind;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    cpl->error->line = TR7_TO_INT(cpl->cur_line);
 #endif
    cpl->error->text = text;
@@ -13860,7 +13864,7 @@ static int cpl_error(cpl_t cpl, const char *text, tr7_t args, cpl_error_kind_t k
 static int cpl_error_eval(cpl_t cpl, tr7_t error)
 {
    cpl->error->kind = Cpl_Error_Eval;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    cpl->error->line = TR7_TO_INT(cpl->cur_line);
 #endif
    cpl->error->error = error;
@@ -13921,7 +13925,7 @@ static int cpl_error_not_a_symbol(cpl_t cpl, tr7_t args)
 */
 static int cpl_emit(cpl_t cpl, tr7_t cont)
 {
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    if (!TR7EQ(cpl->cur_line, TR7_FROM_INT(0))) {
       int setline = cpl->force_line;
       if (setline)
@@ -13972,7 +13976,7 @@ static int cpl_emit4(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3, tr7_t v4)
 */
 static int cpl_make_lambda(cpl_t cpl, tr7_t name, int nargs, tr7_t *result)
 {
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    *result = mk_lambda_desc(cpl->tsc, nargs, cpl->count, cpl->maxstd, cpl->cont,
                                           name, cpl->filename, cpl->line_starts);
 #else
@@ -14620,7 +14624,7 @@ static int syn_if(cpl_t cpl, tr7_t args)
    if (TR7_IS_NIL(iffalse))
       iffalse = cont;
    else {
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
       cpl->force_line = 1;
 #endif
       compile_expression(cpl, iffalse);
@@ -14630,13 +14634,13 @@ static int syn_if(cpl_t cpl, tr7_t args)
    if (TR7_IS_NIL(iftrue))
       iftrue = cont;
    else {
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
       cpl->force_line = 1;
 #endif
       compile_expression(cpl, iftrue);
       iftrue = cpl->cont;
    }
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    cpl->force_line = 1;
 #endif
    cpl->cont = iffalse;
@@ -16607,7 +16611,7 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
 
       /* process the content */
       if (rc > 0) {
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
          tr7_t cur_line = cpl->cur_line;
          tr7_t filename = cpl->filename;
          tr7_t line_starts = cpl->line_starts;
@@ -16617,7 +16621,7 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
          cpl->line_starts = cpl->tsc->values[2];
 #endif
          rc = fun(cpl, cpl->tsc->values[0], closure);
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
          cpl->force_line = 1;
          cpl->cur_line = cur_line;
          cpl->filename = filename;
@@ -16835,7 +16839,7 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
       return rc;
 
    /* enter the new environment */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    cpl_init(&lcpl, cpl->tsc, cpl->error, cpl->filename, cpl->tsc->line_starts);
 #else
    cpl_init(&lcpl, cpl->tsc, cpl->error);
@@ -17082,7 +17086,7 @@ static int compile_expr_checked(cpl_t cpl, tr7_t expr, int predeclared)
 static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared)
 {
    int rc;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    tr7_t line = cpl->cur_line;
    tr7_pair_t pos = tr7_assq_pair(expr, cpl->tsc->line_starts);
    if (pos != NULL)
@@ -17091,7 +17095,7 @@ static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared)
    rc = compile_expr_checked(cpl, expr, predeclared);
    if (rc < 0 && TR7_IS_VOID(cpl->error->expr))
       cpl->error->expr = expr;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    cpl->cur_line = line;
 #endif
    return rc;
@@ -17115,7 +17119,7 @@ static int compile_expression_arg(cpl_t cpl, tr7_t expr)
 }
 
 /* procedure 'compile' */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
 static int compile(tr7_engine_t tsc, tr7_t expr, tr7_t filename, tr7_t linetrack)
 #else
 static int compile(tr7_engine_t tsc, tr7_t expr)
@@ -17127,7 +17131,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
 
    push_recent_alloc(tsc, expr); /*TODO remove that line when possible */
 
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    push_recent_alloc(tsc, filename); /*TODO remove that line when possible */
    tsc->line_starts = linetrack; /*TODO move to cpl? */
    cpl_init(&cpl, tsc, &error, filename, linetrack);
@@ -17139,7 +17143,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
    /* create a context for locals if any */
    if (rc >= 0 && cpl.count > 0) {
       rc = cpl_make_lambda(&cpl, TR7_VOID, 0, &cpl.cont);
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
       cpl.force_line = 1;
 #endif
       if (rc >= 0)
@@ -17158,13 +17162,13 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
 }
 
 /* procedure 'compile' */
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr, tr7_t filename, tr7_t linetrack)
 #else
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 #endif
 {
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    int rc = compile(tsc, expr, filename, linetrack);
 #else
    int rc = compile(tsc, expr);
@@ -17175,7 +17179,7 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 /* procedure 'compile' */
 static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 {
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    int rc = compile(tsc, tsc->stack.cur[0], TR7_VOID, TR7_NIL);
 #else
    int rc = compile(tsc, tsc->stack.cur[0]);
@@ -17225,7 +17229,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->c_nest = TR7_NIL;
    tsc->c_holds = TR7_NIL;
    tsc->datums = TR7_NIL;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
 #endif
@@ -17303,7 +17307,7 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->datums = TR7_NIL;
    tsc->c_nest = TR7_NIL;
    tsc->c_holds = TR7_NIL;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
 #endif
@@ -17492,7 +17496,7 @@ tr7_t tr7_eval(tr7_engine_t tsc, tr7_t expr)
    tsc->loadflags = 0;
    save_from_C_call(tsc);
    tsc->retcode = 0;
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
    rc = compile(tsc, expr, TR7_VOID, TR7_NIL);
 #else
    rc = compile(tsc, expr);
@@ -18181,6 +18185,7 @@ _END_LIBRARY_(srfi_136)
 #endif
 
 /*================= (tr7 environment) ====================*/
+#if USE_TR7_ENVIRONMENT
 _BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
    _PROC___(proc_is_environment, "environment?", 1, 1, TR7ARG_ANY, ENVP)
    _PROC___(proc_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
@@ -18188,23 +18193,26 @@ _BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
    _PROC___(proc_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
    _PROC___(proc_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
 _END_LIBRARY_(tr7_environment)
+#endif
 
 /*================= (tr7 extension) ====================*/
-#if USE_DL
+#if USE_TR7_EXTENSION
 _BEGIN_LIBRARY_(tr7_extension, "tr7/extension")
    _PROC___(proc_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
 _END_LIBRARY_(tr7_extension)
 #endif
 
 /*================= (tr7 gc) ====================*/
+#if USE_TR7_GC
 _BEGIN_LIBRARY_(tr7_gc, "tr7/gc")
    _PROC___(proc_gc, "tr7-gc", 0, 1, NULL, GC)
    _PROC___(proc_gc_verbose, "tr7-gc-verbose", 0, 1, NULL, GCVERB)
    _PROC___(proc_new_segment, "new-segment", 0, 1, TR7ARG_NUMBER, NEWSEGMENT)
 _END_LIBRARY_(tr7_gc)
+#endif
 
 /*================= (tr7 trace) ====================*/
-#if USE_TRACING
+#if USE_TR7_TRACE
 _BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
    _PROC___(proc_tracing, "tr7-tracing", 1, 1, TR7ARG_NATURAL, TRACING)
    _PROC___(proc_show_prompt, "tr7-show-prompt", 0, 1, NULL, SHOW_PROMPT)
@@ -18215,7 +18223,7 @@ _END_LIBRARY_(tr7_trace)
 #endif
 
 /*================= (tr7 debug) ====================*/
-#if WITH_DEBUG
+#if USE_TR7_DEBUG
 _BEGIN_LIBRARY_(tr7_debug, "tr7/debug")
    _PROC___(proc_call_stack, "tr7-call-stack", 0, 0, NULL, CALL_STACK)
    _PROC___(proc_error_stack, "error-object-stack", 1, 1, TR7ARG_ERROBJ, ERRORSTACK)
