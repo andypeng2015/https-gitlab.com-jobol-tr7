@@ -1,12 +1,13 @@
 # Makefile for TR7
 
 # targets
-.PHONY: all test chkopt clean updtref html
+.PHONY: all test chkopt clean updtref libtr7.so
 
 # tools
 CC ?= cc
 AR ?= ar
 RM ?= rm
+LN ?= ln
 
 # version
 MAJOR = 1
@@ -60,6 +61,9 @@ all: $(ALL)
 
 $(LIBSTA): tr7.sta.o
 	$(AR) crs $(LIBSTA) tr7.sta.o
+
+libtr7.so: $(LIBSO)
+	$(LN) -sf $(LIBSO) libtr7.so
 
 $(LIBSO): tr7.dyn.o
 	$(CC) -shared -o $(LIBSO) tr7.dyn.o $(SYSLIBS) -Wl,-soname,$(LIBSO)
