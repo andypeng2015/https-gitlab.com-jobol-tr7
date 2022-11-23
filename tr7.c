@@ -12960,6 +12960,7 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
    static const char *descriptions[] = {
       NULL,
       NULL,
+      NULL,
       "string",
       "symbol",
       "port",
@@ -13002,7 +13003,7 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
          nxttst = *++tststr;
          for(i = 0 ; nxttst && i < val ; i++, nxttst = *++tststr)
             curtst = nxttst;
-         if (curtst > TR7ARG_ANY_NUM  && curtst < (int)(sizeof descriptions / sizeof *descriptions)) {
+         if (curtst > _TR7ARGNUM_ANY_  && curtst < (int)(sizeof descriptions / sizeof *descriptions)) {
             offset += snprintf(&msg[offset], sizeof msg - offset,
                            "argument %d must be %s",
                            val + 1, descriptions[curtst]);
@@ -13038,26 +13039,26 @@ static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, c
       /* check the type of the argument */
       arg = tsc->stack.cur[i];
       switch (curtst) {
-      case TR7ARG_STRING_NUM: if (!(TR7_IS_STRING(arg))) goto badarg; break;
-      case TR7ARG_SYMBOL_NUM: if (!(TR7_IS_SYMBOL(arg))) goto badarg; break;
-      case TR7ARG_PORT_NUM: if (!(TR7_IS_PORT(arg))) goto badarg; break;
-      case TR7ARG_INPORT_NUM: if (!(tr7_is_input_port(arg))) goto badarg; break;
-      case TR7ARG_OUTPORT_NUM: if (!(tr7_is_output_port(arg))) goto badarg; break;
-      case TR7ARG_ENVIRONMENT_NUM: if (!(TR7_IS_ENVIRONMENT(arg))) goto badarg; break;
-      case TR7ARG_PAIR_NUM: if (!(TR7_IS_PAIR(arg))) goto badarg; break;
-      case TR7ARG_ANY_LIST_NUM: if (!(TR7_IS_PAIR(arg) || TR7_IS_NIL(arg))) goto badarg; break;
-      case TR7ARG_CHAR_NUM: if (!(TR7_IS_CHAR(arg))) goto badarg; break;
-      case TR7ARG_VECTOR_NUM: if (!(TR7_IS_VECTOR(arg))) goto badarg; break;
-      case TR7ARG_NUMBER_NUM: if (!(tr7_is_number(arg))) goto badarg; break;
-      case TR7ARG_INTEGER_NUM: if (!(tr7_is_integer(arg))) goto badarg; break;
-      case TR7ARG_NATURAL_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0)) goto badarg; break;
-      case TR7ARG_BYTEVEC_NUM: if (!(TR7_IS_BYTEVECTOR(arg))) goto badarg; break;
-      case TR7ARG_PROC_NUM: if (!(tr7_is_procedure(arg))) goto badarg; break;
-      case TR7ARG_ERROBJ_NUM: if (!tr7_is_error(tsc, arg)) goto badarg; break;
-      case TR7ARG_BYTE_NUM: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0 && tr7_to_int(arg) <= 255)) goto badarg; break;
-      case TR7ARG_RECORD_NUM: if (!tr7_is_record(arg)) goto badarg; break;
-      case TR7ARG_RECORD_DESC_NUM: if (!tr7_is_record_desc(arg)) goto badarg; break;
-      case TR7ARG_PROPER_LIST_NUM: if (tr7_list_length(arg) < 0) goto badarg; break;
+      case _TR7ARGNUM_STRING_: if (!(TR7_IS_STRING(arg))) goto badarg; break;
+      case _TR7ARGNUM_SYMBOL_: if (!(TR7_IS_SYMBOL(arg))) goto badarg; break;
+      case _TR7ARGNUM_PORT_: if (!(TR7_IS_PORT(arg))) goto badarg; break;
+      case _TR7ARGNUM_INPORT_: if (!(tr7_is_input_port(arg))) goto badarg; break;
+      case _TR7ARGNUM_OUTPORT_: if (!(tr7_is_output_port(arg))) goto badarg; break;
+      case _TR7ARGNUM_ENVIRONMENT_: if (!(TR7_IS_ENVIRONMENT(arg))) goto badarg; break;
+      case _TR7ARGNUM_PAIR_: if (!(TR7_IS_PAIR(arg))) goto badarg; break;
+      case _TR7ARGNUM_ANY_LIST_: if (!(TR7_IS_PAIR(arg) || TR7_IS_NIL(arg))) goto badarg; break;
+      case _TR7ARGNUM_CHAR_: if (!(TR7_IS_CHAR(arg))) goto badarg; break;
+      case _TR7ARGNUM_VECTOR_: if (!(TR7_IS_VECTOR(arg))) goto badarg; break;
+      case _TR7ARGNUM_NUMBER_: if (!(tr7_is_number(arg))) goto badarg; break;
+      case _TR7ARGNUM_INTEGER_: if (!(tr7_is_integer(arg))) goto badarg; break;
+      case _TR7ARGNUM_NATURAL_: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0)) goto badarg; break;
+      case _TR7ARGNUM_BYTEVEC_: if (!(TR7_IS_BYTEVECTOR(arg))) goto badarg; break;
+      case _TR7ARGNUM_PROC_: if (!(tr7_is_procedure(arg))) goto badarg; break;
+      case _TR7ARGNUM_ERROBJ_: if (!tr7_is_error(tsc, arg)) goto badarg; break;
+      case _TR7ARGNUM_BYTE_: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0 && tr7_to_int(arg) <= 255)) goto badarg; break;
+      case _TR7ARGNUM_RECORD_: if (!tr7_is_record(arg)) goto badarg; break;
+      case _TR7ARGNUM_RECORD_DESC_: if (!tr7_is_record_desc(arg)) goto badarg; break;
+      case _TR7ARGNUM_PROPER_LIST_: if (tr7_list_length(arg) < 0) goto badarg; break;
       default: break;
       }
       if (nxttst) {
