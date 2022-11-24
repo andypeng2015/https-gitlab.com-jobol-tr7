@@ -144,7 +144,8 @@
 *  USE_TR7_EXTENSION     : USE_TR7_EXTENSION : Allows use of loading shared library modules
 *  USE_MATH                   : 1 : Allows use of functions of math.h
 *  EXTRA_TRACING              : 1 : Add extra data to trace execution (if USE_TR7_TRACE)
-*  AUTO_SHARP_TO_SYMBOL       : 1 : Translate unknown sharp expression to symbol
+*  IGNORE_UNKNOWN_SHARP       : 1 : Ignore unknown sharp expression
+*  AUTO_SHARP_TO_SYMBOL       : 0 : Translate unknown sharp expression to symbol
 *  NO_WCHAR                   : 0 : Dont use wchar.h
 */
 #ifndef DUMP_LAMBDAS
@@ -164,6 +165,14 @@
 #endif
 #ifndef EXTRA_TRACING
 #define EXTRA_TRACING 1
+#endif
+#ifndef IGNORE_UNKNOWN_SHARP
+#ifndef AUTO_SHARP_TO_SYMBOL
+#define IGNORE_UNKNOWN_SHARP 1
+#define AUTO_SHARP_TO_SYMBOL 0
+#else
+#define IGNORE_UNKNOWN_SHARP !AUTO_SHARP_TO_SYMBOL
+#endif
 #endif
 #ifndef AUTO_SHARP_TO_SYMBOL
 #define AUTO_SHARP_TO_SYMBOL 1
@@ -12494,7 +12503,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
       break;
 
    case Token_Sharp: /* #... */
-      sts = do_read_set_list2(tsc, PROC(SHARP), 0);
+      sts = do_read_set_list2(tsc, SYMBOL(SHARP), 0);
       break;
 
    case Token_Datum_Set: /* #N= */
@@ -12624,12 +12633,15 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
 */
 static eval_status_t proc_sharp(tr7_engine_t tsc, int nargs)
 {
+#if IGNORE_UNKNOWN_SHARP
+   return do_pop_continue_void(tsc, 1);
+#elif AUTO_SHARP_TO_SYMBOL
    tr7_t expr = tsc->stack.cur[0];
-#if AUTO_SHARP_TO_SYMBOL
    return do_pop_continue_single_alloc(tsc, 1, tr7_get_symbol_length(tsc,
             (const char*)TR7_CONTENT_STRING(expr),
             TR7_LENGTH_STRING(expr), 1));
 #else
+   tr7_t expr = tsc->stack.cur[0];
    return Error_1(tsc, "undefined sharp expression", expr);
 #endif
 }
@@ -17978,6 +17990,10 @@ _BEGIN_LIBRARY_(base, "scheme/base")
 
    /*------- feature ----------*/
    _PROC___(proc_features, "features", 0, 0, NULL, FEATURES)
+
+   /*------- SHARP HOOKING ----------*/
+   _PROC___(proc_sharp, "*sharp-hook*", 1, 1, NULL, SHARP)
+
 _END_LIBRARY_(base)
 
 /*================= (scheme case-lambda) ====================*/
@@ -18230,11 +18246,6 @@ _BEGIN_LIBRARY_(tr7_debug, "tr7/debug")
    _PROC___(proc_error_stack, "error-object-stack", 1, 1, TR7ARG_ERROBJ, ERRORSTACK)
 _END_LIBRARY_(tr7_debug)
 #endif
-
-/*================= (tr7 sharp) ====================*/
-_BEGIN_LIBRARY_(tr7_sharp, "tr7/sharp")
-   _PROC___(proc_sharp, "*sharp-hook*", 1, 1, NULL, SHARP)
-_END_LIBRARY_(tr7_sharp)
 
 /*================= tuning ====================*/
 #ifdef TR7_EXTRA_CODE
