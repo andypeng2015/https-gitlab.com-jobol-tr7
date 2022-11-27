@@ -97,7 +97,6 @@ int main()
 
 int main(int argc, char **argv)
 {
-   tr7_config_t cfg;
    tr7_engine_t tsc;
    int retcode;
    int isfile = 1;
@@ -113,13 +112,18 @@ int main(int argc, char **argv)
       printf("Use - as filename for stdin.\n");
       return 0;
    }
-   tr7_config_init_default(&cfg);
-   cfg.default_environment = Tr7_Env_Interaction;
-   tsc = tr7_engine_create(&cfg);
+   tsc = tr7_engine_create(NULL);
    if (!tsc) {
       fprintf(stderr, "Could not initialize!\n");
       return 2;
    }
+   tr7_import_lib(tsc, "scheme/base");
+   tr7_import_lib(tsc, "scheme/read");
+   tr7_import_lib(tsc, "scheme/write");
+   tr7_import_lib(tsc, "scheme/file");
+   tr7_import_lib(tsc, "scheme/load");
+   tr7_import_lib(tsc, "scheme/eval");
+   tr7_import_lib(tsc, "scheme/process-context");
    tr7_set_standard_ports(tsc);
    tr7_set_argv(argv);
    addenvstr(tsc, Tr7_StrID_Path, PATHVAR, DEFPATH);

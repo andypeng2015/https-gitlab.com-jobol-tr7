@@ -209,7 +209,8 @@
 ;;;
 ;;; The SRFI discussion record contains more discussion on this topic.
 
-(import (scheme cxr))
+(import (scheme base) (scheme cxr))
+;(import (scheme cxr))
 
 (define (check-arg pred val caller)
   (let lp ((val val))

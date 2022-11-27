@@ -880,8 +880,8 @@ struct tr7_buffer {
 * - TR7_STRING_LENGTH(s): Returns the unsigned length of the tr7_buffer_t s
 * - TR7_STRING_SET_LENGTH(s,v): Sets the unsigned length of the tr7_buffer_t s to v
 */
-#define TR7_STRING_LENGTH(s)        TR7_BUFFER_LENGTH(s)
 #define TR7_STRING_CONTENT(s)       TR7_BUFFER_CONTENT(s)
+#define TR7_STRING_LENGTH(s)        TR7_BUFFER_LENGTH(s)
 #define TR7_STRING_SET_LENGTH(s,v)  TR7_BUFFER_SET_LENGTH(s,v)
 /*
 * Macros for manipulating strings from tr7_cell_t values
@@ -1207,7 +1207,8 @@ typedef struct tr7_ff
 #define TR7_CELL_TO_FF(c)         ((tr7_ff_t)(c))
 /*
 *****************************************************************************
-* Definition of comparison results
+* Defining comparison results
+* ---------------------------
 */
 typedef enum tr7_compare
 {
@@ -1221,17 +1222,6 @@ typedef enum tr7_compare
    Tr7_Cmp_Any              = 7
 }
    tr7_compare_t;
-/*
-*****************************************************************************
-*/
-typedef enum tr7_env_kind
-{
-   Tr7_Env_Null,
-   Tr7_Env_Base,
-   Tr7_Env_Interaction,
-   Tr7_Env_Full
-}
-   tr7_env_kind_t;
 
 typedef struct tr7_config tr7_config_t;
 typedef void *(*tr7_malloc_t)(size_t);
@@ -1239,11 +1229,11 @@ typedef void (*tr7_free_t)(void *);
 
 struct tr7_config
 {
-   tr7_env_kind_t default_environment;
    unsigned       main_dictionary_size;
    tr7_malloc_t   malloc;
    tr7_free_t     free;
 };
+
 
 #define _TR7ARGNUM_RESERVED_    001
 #define _TR7ARGNUM_ANY_         002
@@ -1584,6 +1574,26 @@ TR7_EXPORT int tr7_is_file_error(tr7_engine_t tsc, tr7_t item);
 TR7_EXPORT tr7_t tr7_error_message(tr7_engine_t tsc, tr7_t errobj);
 TR7_EXPORT tr7_t tr7_error_irritants(tr7_engine_t tsc, tr7_t errobj);
 TR7_EXPORT tr7_t tr7_error_stack(tr7_engine_t tsc, tr7_t errobj);
+
+/*
+* Constants for error when getting libraries
+* Here defined values are positives
+*/
+typedef enum {
+   Tr7_GetLib_No_Error = 0,         /* no error, must be zero */
+   Tr7_GetLib_Error_Invalid_Name,   /* invalid library name */
+   Tr7_GetLib_Error_Name_Too_Long,  /* library name too long */
+   Tr7_GetLib_Error_Not_Found,      /* no file found for the library */
+   Tr7_GetLib_Error_Name_Mismatch,  /* loaded file doesn't declare library */
+   Tr7_GetLib_Error_Eval            /* error while loading (eval) the library */
+}
+   tr7_getlib_error_t;
+TR7_EXPORT int tr7_has_lib(tr7_engine_t tsc, const char *name);
+TR7_EXPORT int tr7_load_lib(tr7_engine_t tsc, const char *name);
+TR7_EXPORT int tr7_import_lib(tr7_engine_t tsc, const char *name);
+TR7_EXPORT int tr7_has_lib_length(tr7_engine_t tsc, const char *name, unsigned length);
+TR7_EXPORT int tr7_load_lib_length(tr7_engine_t tsc, const char *name, unsigned length);
+TR7_EXPORT int tr7_import_lib_length(tr7_engine_t tsc, const char *name, unsigned length);
 /*
 **************************************************************************
 *

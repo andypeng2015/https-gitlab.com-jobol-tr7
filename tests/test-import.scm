@@ -6,7 +6,7 @@
 (tr7-show-prompt #t)
 
 (define-library (test-import)
-   (import (prefix (srfi 1) s-))
+   (import (scheme base) (prefix (srfi 1) s-))
 
    (include-library-declarations "test-import.scm.aux")
 
