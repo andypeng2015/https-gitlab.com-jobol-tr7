@@ -1029,7 +1029,7 @@ struct tr7_engine {
 
    /* environments */
    tr7_t curenv;            /* the current environment */
-   tr7_t global_env;        /* tr7_t to global environment */
+   tr7_t global_env;        /* global environment */
 
    tr7_t c_nest;            /* stack for nested calls from C */
    tr7_t c_holds;           /* list of values held by external C */
@@ -8096,7 +8096,7 @@ tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
    tr7_t cfunc = tr7_make_C_func(tsc, funcdef);
    if (!TR7_IS_SYMBOL(symbol) || !TR7_IS_FF(cfunc))
       return TR7_FALSE;
-   tr7_define(tsc, tsc->global_env, symbol, cfunc);
+   tr7_define(tsc, tsc->curenv, symbol, cfunc);
    return cfunc;
 }
 
