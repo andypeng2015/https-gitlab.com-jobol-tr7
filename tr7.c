@@ -1231,7 +1231,7 @@ static const libdef_t builtin_libs[] = {
 /*
 * possible extensions when search a scheme file
 */
-static const char *suffixes_scheme[] = { ".scm", ".sld", "/init.scm" };
+static const char *suffixes_scheme[] = { ".sld", ".scm", "/init.scm" };
 /*
 * constants for loadable libraries
 */
