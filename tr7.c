@@ -655,6 +655,7 @@ typedef enum {
    Guard_Type_Guard,    /* implement 'guard' */
    Guard_Type_Handler,  /* implement 'with-exception-handler' */
    Guard_Type_Root,     /* root REPL evaluation */
+   Guard_Type_Leave,    /* leave the loop */
    Guard_Type_Repeat    /* implement reraising exceptions */
 } guard_type_t;
 /*
@@ -807,7 +808,8 @@ typedef enum {
    Cycle_Raise_Cont,
    Cycle_Exit,
    Cycle_OOM,
-   Cycle_Leave
+   Cycle_Leave,
+   Cycle_Leave_Error
 } eval_status_t;
 /*
 *  defining port_flag, the flags for handling ports
@@ -7391,6 +7393,7 @@ static void stack_push_rescue(tr7_engine_t tsc, tr7_t item)
 
 static int stack_push_list(tr7_engine_t tsc, tr7_t list)
 {
+   /* TODO: improve, count sz, allocate, iterate directly */
    int r = 0;
    if (TR7_IS_PAIR(list)) {
       r = 1 + stack_push_list(tsc, TR7_CDR(list));
@@ -8599,6 +8602,84 @@ static tr7_t make_interaction_environment(tr7_engine_t tsc, unsigned size)
 }
 /*
 ************************************************************************
+* SECTION GUARDS
+* --------------
+*
+* remove the top guard object
+*/
+static void guard_pop(tr7_engine_t tsc)
+{
+   tsc->stof_guards = TR7_ITEM_VECTOR(tsc->stof_guards, Guard_Idx_Previous);
+}
+/*
+* create a new guard objet for the 'handler' of 'type'
+* capture the current state for restoring it
+*/
+static int guard_push(tr7_engine_t tsc, tr7_t handler, guard_type_t type)
+{
+   tr7_t item = alloc_vector(tsc, Guard_Count_Idx);
+   if (TR7_IS_NIL(item))
+      return -1;
+   TR7_ITEM_VECTOR(item, Guard_Idx_Previous) = tsc->stof_guards; /* link */
+   TR7_ITEM_VECTOR(item, Guard_Idx_Handler) = handler;    /* guard */
+   TR7_ITEM_VECTOR(item, Guard_Idx_Type) = TR7_FROM_INT(type);    /* type */
+   TR7_ITEM_VECTOR(item, Guard_Idx_Locals) = tsc->stof_locals; /* locals */
+   TR7_ITEM_VECTOR(item, Guard_Idx_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
+   TR7_ITEM_VECTOR(item, Guard_Idx_Params) = tsc->stof_params; /* params */
+   TR7_ITEM_VECTOR(item, Guard_Idx_DynWind) = tsc->stof_dynawinds; /* dyn-wind */
+   tsc->stof_guards = item;
+   return 0;
+}
+/*
+* raise the error in current value, use current guard to process it.
+*/
+static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
+{
+   guard_type_t type;
+   tr7_t handler, guard, errobj = tsc->values[0];
+
+   for(;;) {
+      /* get current guard */
+      guard = tsc->stof_guards;
+      if (TR7_IS_NIL(guard)) {
+         tsc->values[0] = errobj;
+         return Cycle_Exit;
+      }
+      /* pop curent guard and ensure it is not discarded before used */
+      push_recent_alloc(tsc, guard);
+      tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Idx_Previous);
+      /* restore the found guard environment */
+      handler = TR7_ITEM_VECTOR(guard, Guard_Idx_Handler);
+      type = (guard_type_t)TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Idx_Type));
+      tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Idx_Locals);
+      if (!continuable || type != Guard_Type_Handler) {
+         tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Idx_Stack));
+         tsc->stof_params = TR7_ITEM_VECTOR(guard, Guard_Idx_Params);
+      }
+      tsc->stof_dynawinds = TR7_ITEM_VECTOR(guard, Guard_Idx_DynWind);
+      /* inspect the found guard type */
+      switch (type) {
+      case Guard_Type_Guard:
+         set_value(tsc, errobj);
+         return s_run(tsc, handler);
+      case Guard_Type_Handler:
+         guard_push(tsc, tsc->stof_guards, Guard_Type_Repeat);
+         if (!continuable)
+            stack_push_safe_2(tsc, OPER(RERAISE), errobj);
+         return s_exec_1(tsc, handler, errobj);
+      case Guard_Type_Root:
+         stack_push_safe_2(tsc, handler, errobj);
+         return Cycle_Goto;
+      case Guard_Type_Leave:
+         return Cycle_Leave_Error;
+      case Guard_Type_Repeat:
+         tsc->stof_guards = handler;
+         break;
+      }
+   }
+}
+/*
+************************************************************************
 * SECTION OPERATORS
 * -----------------
 * operators act at very low level, on stack and on execution status
@@ -8656,6 +8737,7 @@ static eval_status_t _oper_call(tr7_engine_t tsc)
 */
 static eval_status_t _oper_leave(tr7_engine_t tsc)
 {
+   guard_pop(tsc);
    return Cycle_Leave;
 }
 /*
@@ -8743,81 +8825,6 @@ static eval_status_t _oper_parampop1(tr7_engine_t tsc)
 static eval_status_t _oper_reraise(tr7_engine_t tsc)
 {
    return raise_error(tsc, tsc->stack.cur[0]);
-}
-/*************************************************************************
-* SECTION GUARDS
-* --------------
-*
-* remove the top guard object
-*/
-static void guard_pop(tr7_engine_t tsc)
-{
-   tsc->stof_guards = TR7_ITEM_VECTOR(tsc->stof_guards, Guard_Idx_Previous);
-}
-/*
-* create a new guard objet for the 'handler' of 'type'
-* capture the current state for restoring it
-*/
-static int guard_push(tr7_engine_t tsc, tr7_t handler, guard_type_t type)
-{
-   tr7_t item = alloc_vector(tsc, Guard_Count_Idx);
-   if (TR7_IS_NIL(item))
-      return -1;
-   TR7_ITEM_VECTOR(item, Guard_Idx_Previous) = tsc->stof_guards; /* link */
-   TR7_ITEM_VECTOR(item, Guard_Idx_Handler) = handler;    /* guard */
-   TR7_ITEM_VECTOR(item, Guard_Idx_Type) = TR7_FROM_INT(type);    /* type */
-   TR7_ITEM_VECTOR(item, Guard_Idx_Locals) = tsc->stof_locals; /* locals */
-   TR7_ITEM_VECTOR(item, Guard_Idx_Stack) = TR7_FROM_UINT(tsc->stack.tail - tsc->stack.cur);
-   TR7_ITEM_VECTOR(item, Guard_Idx_Params) = tsc->stof_params; /* params */
-   TR7_ITEM_VECTOR(item, Guard_Idx_DynWind) = tsc->stof_dynawinds; /* dyn-wind */
-   tsc->stof_guards = item;
-   return 0;
-}
-/*
-* raise the error in current value, use current guard to process it.
-*/
-static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
-{
-   guard_type_t type;
-   tr7_t handler, guard, errobj = tsc->values[0];
-
-   for(;;) {
-      /* get current guard */
-      guard = tsc->stof_guards;
-      if (TR7_IS_NIL(guard)) {
-         tsc->values[0] = errobj;
-         return Cycle_Exit;
-      }
-      /* pop curent guard and ensure it is not discarded before used */
-      push_recent_alloc(tsc, guard);
-      tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Idx_Previous);
-      /* restore the found guard environment */
-      handler = TR7_ITEM_VECTOR(guard, Guard_Idx_Handler);
-      type = (guard_type_t)TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Idx_Type));
-      tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Idx_Locals);
-      if (!continuable || type != Guard_Type_Handler) {
-         tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Idx_Stack));
-         tsc->stof_params = TR7_ITEM_VECTOR(guard, Guard_Idx_Params);
-      }
-      tsc->stof_dynawinds = TR7_ITEM_VECTOR(guard, Guard_Idx_DynWind);
-      /* inspect the found guard type */
-      switch (type) {
-      case Guard_Type_Guard:
-         set_value(tsc, errobj);
-         return s_run(tsc, handler);
-      case Guard_Type_Handler:
-         guard_push(tsc, tsc->stof_guards, Guard_Type_Repeat);
-         if (!continuable)
-            stack_push_safe_2(tsc, OPER(RERAISE), errobj);
-         return s_exec_1(tsc, handler, errobj);
-      case Guard_Type_Root:
-         stack_push_safe_2(tsc, handler, errobj);
-         return Cycle_Goto;
-      case Guard_Type_Repeat:
-         tsc->stof_guards = handler;
-         break;
-      }
-   }
 }
 /*************************************************************************
 * SECTION SCHEME_BASE
@@ -13793,6 +13800,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
          case Cycle_Exit:    log_str(tsc, "EXIT"); break;
          case Cycle_OOM:     log_str(tsc, "OOM"); break;
          case Cycle_Leave:   log_str(tsc, "LEAVE"); break;
+         case Cycle_Leave_Error: log_str(tsc, "LEAVEERROR"); break;
          default:            log_str(tsc, "?"); break;
          }
          log_str(tsc, "\n");
@@ -13818,15 +13826,23 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
       case Cycle_Exit:
       case Cycle_OOM:
       case Cycle_Leave:
+      case Cycle_Leave_Error:
          return es;
       }
    }
    return Cycle_Leave;
 }
 
+static void prepare_loop_exec(tr7_engine_t tsc)
+{
+   guard_push(tsc, TR7_NIL, Guard_Type_Leave);
+   stack_push_safe_1(tsc, OPER(LEAVE));
+}
+
 static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 {
-   stack_push_safe_2(tsc, code, OPER(LEAVE));
+   prepare_loop_exec(tsc);
+   stack_push_safe_1(tsc, code);
    return loop_execute(tsc);
 }
 
@@ -17547,13 +17563,15 @@ void restore_from_C_call(tr7_engine_t tsc)
 /* "func" and "args" are assumed to be already eval'ed. */
 tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args)
 {
+   int nr;
    tr7_uint_t old_loadflags = tsc->loadflags;
    tsc->loadflags = 0;
    save_from_C_call(tsc);
    tsc->retcode = 0;
-   stack_push_safe_1(tsc, OPER(LEAVE));
-   tsc->code = TR7_NIL;
-   execute_call(tsc, func, stack_push_list(tsc, args));
+   prepare_loop_exec(tsc);
+   nr = stack_push_list(tsc, args);
+   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nr), func);
+   loop_execute(tsc);
    tsc->loadflags = old_loadflags;
    restore_from_C_call(tsc);
    return tsc->values[0];
