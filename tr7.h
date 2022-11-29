@@ -272,7 +272,13 @@ typedef tr7_pair_t tr7_t;
 #define TR7_MASK_INT       003 /* mask for identifying integers */
 #define TR7_TAG_INT        (TR7_TAG_EINT & TR7_MASK_INT)/* value identifying integers */
 /*
-* Macros for manipulating integers are:
+* The limits of the integer in that system are:
+*/
+#define TR7_INT_MAX        (INTPTR_MAX >> TR7_WIDTH_INT)
+#define TR7_INT_MIN        (INTPTR_MIN >> TR7_WIDTH_INT)
+#define TR7_UINT_MAX       (UINTPTR_MAX >> TR7_WIDTH_INT)
+/*
+* ### Macros for manipulating integers are:
 *
 * - TR7_IS_INT(t): returns a boolean true if the tr7 value t is tr7_(u)int_t
 * - TR7_TO_INT(t): returns the tr7_int_t value of the tr7 value t
@@ -291,12 +297,6 @@ typedef tr7_pair_t tr7_t;
 #define TR7_TO_UINT(t)    (((tr7_uint_t)TR72I(t)) >> TR7_WIDTH_INT)
 #define TR7_FROM_UINT(u)  TR7_MAKE_EQ(((tr7_uint_t)(u)) << TR7_WIDTH_INT, TR7_TAG_INT)
 /*
-* The limits of the integer in that system are:
-*/
-#define TR7_INT_MAX        (INTPTR_MAX >> TR7_WIDTH_INT)
-#define TR7_INT_MIN        (INTPTR_MIN >> TR7_WIDTH_INT)
-#define TR7_UINT_MAX       (UINTPTR_MAX >> TR7_WIDTH_INT)
-/*
 *****************************************************************************
 * Defining doubles
 * ----------------
@@ -306,7 +306,7 @@ typedef tr7_pair_t tr7_t;
 * having their 3 lower bits nul. But take care the pointer MUST have
 * its 3 lower bits nul!
 *
-* Macros for manipulating reals, tr7_t value wraps a pointer to a double
+* ### Macros for manipulating reals, tr7_t value wraps a pointer to a double
 *
 * - TR7_IS_DOUBLE(t): returns a boolean true if the tr7 value t wraps a tr7_double_t
 * - TR7_TO_DOUBLE(t): returns the tr7_double_t of the tr7 value t
@@ -386,6 +386,7 @@ typedef tr7_pair_t tr7_t;
 #define TR7_IS_PREDEF(t)     TR7_IS_VSP(TR7_VSP_PREDEF,(t))
 #define TR7_IS_SPARE(t)      TR7_IS_VSP(TR7_VSP_SPARE,(t))
 /*
+*****************************************************************************
 * The VSP kind VSP_CONSTANT
 * -------------------------
 *
@@ -414,6 +415,7 @@ typedef tr7_pair_t tr7_t;
 #define TR7_IS_BOOLEAN(t) (TR7_IS_FALSE(t) || TR7_IS_TRUE(t))
 #define TR7_IS_EOF(t)     TR7EQ(t, TR7_EOF)
 /*
+*****************************************************************************
 * The VSP kind VSP_CHARACTER
 * --------------------------
 *
@@ -431,86 +433,6 @@ typedef tr7_pair_t tr7_t;
 #define TR7_FROM_CHAR(c)  TR7_MAKE_VSP(TR7_VSP_CHARACTER,c)
 #define TR7_CHAR_MAX      (TR7_VSP_UVALUE_MAX > UINT_MAX ? UINT_MAX : TR7_VSP_UVALUE_MAX)
 /*
-* The VSP kind VSP_PREDEF
-* -----------------------
-*
-* It is used to encode predefined procedures and syntaxes.
-*
-* It uses the least significant bit of the remaining
-* value to dstinguish between procedures and syntax.
-*
-* The idea is to implement the following schema:
-*
-* *******************************************************************
-* *                  <- 26 or 58 bits ->  5   4   3   2   1   0
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* *                 |   |   |           | x | PRDEF |  SPECIAL  |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* * procedures      |   |   |           | 0 | 1   0 | 0   1   1 |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* * syntaxes        |   |   |           | 1 | 1   0 | 0   1   1 |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* *******************************************************************
-*
-* The wrapped value is unsigned.
-*
-* To improve computing, the 6 lower bits of tr7_t items are treated
-* altogether.
-*/
-#define TR7_WIDTH_PREDEF  (1 + TR7_WIDTH_VSP)
-#define TR7_MASK_PREDEF   (040 | TR7_MASK_VSP)
-/*
-* Macros for manipulating very special predefineds are:
-*
-* - TR7_TAG_PREDEF(k): returns the VSP tag of the for the VSP kind k
-* - TR7_PREDEF_TAG(t): returns the VSP tag of a tr7_t t
-* - TR7_IS_PREDEF_TAG(k,t): returns true if the tr7_t t is an predefined of kind k
-* - TR7_PREDEF(t): returns the signed value of a special predefined tr7_t t
-* - TR7_PREDEF(t): returns the unsigned value of a special predefined tr7_t t
-* - TR7_MAKE_PREDEF(k,v): returns a special tr7_t of kind k and value v
-*/
-#define TR7_TAG_PREDEF(k)      (((k) << TR7_WIDTH_VSP) | TR7_TAG_VSP(TR7_VSP_PREDEF))
-#define TR7_PREDEF_TAG(t)      (TR72I(t) & TR7_MASK_PREDEF)
-#define TR7_IS_PREDEF_TAG(k,t) (TR7_PREDEF_TAG(t) == TR7_TAG_PREDEF(k))
-#define TR7_PREDEF_VALUE(t)    (TR72I(t) >> TR7_WIDTH_PREDEF)
-#define TR7_PREDEF_UVALUE(t)   (TR72U(t) >> TR7_WIDTH_PREDEF)
-#define TR7_MAKE_PREDEF(k,v)   I2TR7(((intptr_t)(v) << TR7_WIDTH_PREDEF) | (intptr_t)TR7_TAG_PREDEF(k))
-/*
-* Subtypes of predefined:
-*/
-#define TR7_PREDEF_PROCEDURE 0   /* for prodedures */
-#define TR7_PREDEF_SYNTAX    1   /* for syntaxes */
-/*
-* The sub-PREDEF, VSP_PROCEDURE
-* -----------------------------
-*
-* It is used to encode procedures. The wrapped value is unsigned.
-*
-* Macros for manipulating VSP of this kind are:
-*
-* - TR7_IS_PROC(t): returns true is tr7_t t wraps a procedure
-* - TR7_TO_PROC(t): returns the unsigned procedure wrapped by tr7_t t
-* - TR7_FROM_PROC(o): returns a tr7_t wrapping the procedure o
-*/
-#define TR7_IS_PROC(t)    TR7_IS_PREDEF_TAG(TR7_PREDEF_PROCEDURE,t)
-#define TR7_TO_PROC(t)    ((unsigned)TR7_PREDEF_UVALUE(t))
-#define TR7_FROM_PROC(o)  TR7_MAKE_PREDEF(TR7_PREDEF_PROCEDURE,o)
-/*
-* The sub-PREDEF, VSP_SYNTAX
-* --------------------------
-*
-* It is used to encode syntaxes. The wrapped value is unsigned.
-*
-* Macros for manipulating VSP of this kind are:
-*
-* - TR7_IS_SYNTAX(t): returns true is tr7_t t wraps a syntax
-* - TR7_TO_SYNTAX(t): returns the unsigned syntax wrapped by tr7_t t
-* - TR7_FROM_SYNTAX(s): returns a tr7_t wrapping the syntax s
-*/
-#define TR7_IS_SYNTAX(t)    TR7_IS_PREDEF_TAG(TR7_PREDEF_SYNTAX,t)
-#define TR7_TO_SYNTAX(t)    ((unsigned)TR7_PREDEF_UVALUE(t))
-#define TR7_FROM_SYNTAX(s)  TR7_MAKE_PREDEF(TR7_PREDEF_SYNTAX,s)
-/*
 *****************************************************************************
 * Defining tr7_pair_t
 * -------------------
@@ -523,7 +445,15 @@ struct tr7_pair
    tr7_t car;  /* the CAR */
 };
 /*
-* Macros for manipulating pairs, tr7_t value wraps a pointer to a pair.
+* ### Macros for manipulating pairs from tr7_pair_t values
+*
+* - TR7_PAIR_CAR(p): returns the tr7_t car of the tr7_pair_t p
+* - TR7_PAIR_CDR(p): returns the tr7_t cdr of the tr7_pair_t p
+*/
+#define TR7_PAIR_CAR(p)  (p)->car
+#define TR7_PAIR_CDR(p)  (p)->cdr
+/*
+* ### Macros for manipulating pairs from tr7_t values.
 *
 * - TR7_IS_PAIR(t): returns a boolean true if the tr7 value t points a pair
 * - TR7_TO_PAIR(t): returns the tr_pair_t (pointer to pair) of the tr7 value t
@@ -536,18 +466,17 @@ struct tr7_pair
 #define TR7_AS_PAIR(t)    ((tr7_pair_t)TR7_AS_PTR(t,TR7_TAG_PAIR))
 #define TR7_FROM_PAIR(p)  TR7_FROM_PTR(p,TR7_TAG_PAIR)
 /*
+* ### Macros TR7_CXR
+*
 * Level 1 helper macros for accessing pairs.
 *
 * !!! WARNING
 *    !Unsafe! These macros are not checking anything
+*    Use `tr7_cXr_or_void` functions when safety is required.
 *
-* - TR7_PAIR_CAR(p): returns the tr7_t car of the tr7_pair_t p
-* - TR7_PAIR_CDR(p): returns the tr7_t cdr of the tr7_pair_t p
 * - TR7_CAR(t): returns the tr7_t car of the tr7_t t
 * - TR7_CDR(t): returns the tr7_t cdr of the tr7_t t
 */
-#define TR7_PAIR_CAR(p)  (p)->car
-#define TR7_PAIR_CDR(p)  (p)->cdr
 #define TR7_CAR(t)       TR7_PAIR_CAR(TR7_TO_PAIR(t))
 #define TR7_CDR(t)       TR7_PAIR_CDR(TR7_TO_PAIR(t))
 /*
@@ -555,6 +484,7 @@ struct tr7_pair
 *
 * !!! WARNING
 *    !Unsafe! These macros are not checking anything
+*    Use `tr7_cXr_or_void` functions when safety is required.
 */
 #define TR7_CAAR(t)      TR7_CAR(TR7_CAR(t))
 #define TR7_CADR(t)      TR7_CAR(TR7_CDR(t))
@@ -565,6 +495,7 @@ struct tr7_pair
 *
 * !!! WARNING
 *    !Unsafe! These macros are not checking anything
+*    Use `tr7_cXr_or_void` functions when safety is required.
 */
 #define TR7_CAAAR(t)     TR7_CAR(TR7_CAAR(t))
 #define TR7_CAADR(t)     TR7_CAR(TR7_CADR(t))
@@ -579,6 +510,7 @@ struct tr7_pair
 *
 * !!! WARNING
 *    !Unsafe! These macros are not checking anything
+*    Use `tr7_cXr_or_void` functions when safety is required.
 */
 #define TR7_CAAAAR(t)    TR7_CAR(TR7_CAAAR(t))
 #define TR7_CAAADR(t)    TR7_CAR(TR7_CAADR(t))
@@ -596,6 +528,111 @@ struct tr7_pair
 #define TR7_CDDADR(t)    TR7_CDR(TR7_CDADR(t))
 #define TR7_CDDDAR(t)    TR7_CDR(TR7_CDDAR(t))
 #define TR7_CDDDDR(t)    TR7_CDR(TR7_CDDDR(t))
+/*
+* ### Functions tr7_cXr_or_void
+*
+* All these functions, as the end of their names `_or_void` indicates are
+* returning `TR7_VOID` if requested value can not be returned from the given value.
+* These functions must be called if a check as tot be done.
+*/
+TR7_EXPORT tr7_t tr7_car_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdr_or_void(tr7_t t);
+
+TR7_EXPORT tr7_t tr7_caar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cddr_or_void(tr7_t t);
+
+TR7_EXPORT tr7_t tr7_caaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cadar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cddar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdddr_or_void(tr7_t t);
+
+TR7_EXPORT tr7_t tr7_caaaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caaadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caadar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caaddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cadaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cadadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_caddar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cadddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdaaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdaadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdadar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdaddr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cddaar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cddadr_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cdddar_or_void(tr7_t t);
+TR7_EXPORT tr7_t tr7_cddddr_or_void(tr7_t t);
+/*
+* ### tr7_cons
+*
+* This function returns the `tr7_t` value representing the
+* pair `( a . b )` or returns TR7_NIL if it fails.
+*/
+TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
+/*
+* ### tr7_cons_n
+*
+* This function returns the `tr7_t` value representing the
+* list `( car[0] car[1] ... car[count-1] . cdr )` or returns `TR7_NIL` if it fails.
+* When count is zero, `cdr` is returned.
+*/
+TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
+/*
+* The function `tr7_cons_n` tries to be efficient when it reclaims pairs
+* from memory. So it is recommended to use it instead of calling repeatedly
+* `tr7_cons`. The helpers macros ̀TR7_CONSn` and `TR7_LISTn` should be used
+* to make calls simpler.
+*
+* ### Macro TR7_LIST_N
+*
+* This macro returns the list `( car[0] car[1] ... car[count-1] )`
+* or `TR7_NIL` on failure.
+*/
+#define TR7_LIST_N(tsc,count,cars)              tr7_cons_n((tsc),(count),(cars),TR7_NIL)
+/*
+* ### Macros TR7_CONSn
+*
+* Macros `TR7_CONSn` are wrappers to call the `tr7_cons` or `tr7_cons_n`.
+*
+* Example: the macro `TR7_CONS4(tsc,a,b,c,d)` returns the list `( a b c . d )`
+*/
+#define TR7_CONS2(tsc,a,b)                        tr7_cons(tsc,a,b)
+#define TR7_CONS3(tsc,a,b,c)                      tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
+#define TR7_CONS4(tsc,a,b,c,d)                    tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
+#define TR7_CONS5(tsc,a,b,c,d,e)                  tr7_cons_n(tsc,4,(tr7_t[4]){a,b,c,d},e)
+#define TR7_CONS6(tsc,a,b,c,d,e,f)                tr7_cons_n(tsc,5,(tr7_t[5]){a,b,c,d,e},f)
+#define TR7_CONS7(tsc,a,b,c,d,e,f,g)              tr7_cons_n(tsc,6,(tr7_t[6]){a,b,c,d,e,f},g)
+#define TR7_CONS8(tsc,a,b,c,d,e,f,g,h)            tr7_cons_n(tsc,7,(tr7_t[7]){a,b,c,d,e,f,g},h)
+#define TR7_CONS9(tsc,a,b,c,d,e,f,g,h,i)          tr7_cons_n(tsc,8,(tr7_t[8]){a,b,c,d,e,f,g,h},i)
+#define TR7_CONS10(tsc,a,b,c,d,e,f,g,h,i,j)       tr7_cons_n(tsc,9,(tr7_t[9]){a,b,c,d,e,f,g,h,i},j)
+#define TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,k)     tr7_cons_n(tsc,10,(tr7_t[10]){a,b,c,d,e,f,g,h,i,j},k)
+#define TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,l)   tr7_cons_n(tsc,11,(tr7_t[11]){a,b,c,d,e,f,g,h,i,j,k},l)
+#define TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,m) tr7_cons_n(tsc,12,(tr7_t[12]){a,b,c,d,e,f,g,h,i,j,k,l},m)
+/*
+* ### Macros TR7_LISTn
+*
+* Macros `TR7_LISTn` are wrappers to call the `tr7_cons` or `tr7_cons_n`.
+*
+* Example: the macro `TR7_LIST4(tsc,a,b,c,d)` returns the list `( a b c d )`
+*/
+#define TR7_LIST1(tsc,a)                        tr7_cons(tsc,a,TR7_NIL)
+#define TR7_LIST2(tsc,a,b)                      TR7_CONS3(tsc,a,b,TR7_NIL)
+#define TR7_LIST3(tsc,a,b,c)                    TR7_CONS4(tsc,a,b,c,TR7_NIL)
+#define TR7_LIST4(tsc,a,b,c,d)                  TR7_CONS5(tsc,a,b,c,d,TR7_NIL)
+#define TR7_LIST5(tsc,a,b,c,d,e)                TR7_CONS6(tsc,a,b,c,d,e,TR7_NIL)
+#define TR7_LIST6(tsc,a,b,c,d,e,f)              TR7_CONS7(tsc,a,b,c,d,e,f,TR7_NIL)
+#define TR7_LIST7(tsc,a,b,c,d,e,f,g)            TR7_CONS8(tsc,a,b,c,d,e,f,g,TR7_NIL)
+#define TR7_LIST8(tsc,a,b,c,d,e,f,g,h)          TR7_CONS9(tsc,a,b,c,d,e,f,g,h,TR7_NIL)
+#define TR7_LIST9(tsc,a,b,c,d,e,f,g,h,i)        TR7_CONS10(tsc,a,b,c,d,e,f,g,h,i,TR7_NIL)
+#define TR7_LIST10(tsc,a,b,c,d,e,f,g,h,i,j)     TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,TR7_NIL)
+#define TR7_LIST11(tsc,a,b,c,d,e,f,g,h,i,j,k)   TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,TR7_NIL)
+#define TR7_LIST12(tsc,a,b,c,d,e,f,g,h,i,j,k,l) TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,TR7_NIL)
 /*
 *****************************************************************************
 * Defining tr7_head_t
@@ -668,6 +705,36 @@ typedef intptr_t tr7_head_t;
 #define TR7_HEAD_UVALUE(h)         (((tr7_uint_t)(h)) >> TR7_WIDTH_HEAD_FLAGS)
 #define TR7_HEAD_SET_UVALUE(h,v)   TR7_MAKE_HEAD(v,TR7_HEAD_FLAGS(h))
 /*
+**************************************************************************
+* Defining kinds of heads
+* -----------------------
+*
+* The following values are used as kinds for the TR7 internal cells.
+*/
+typedef enum tr7_head_kind
+{
+   Tr7_Head_Kind_None,           /* reserved */
+   Tr7_Head_Kind_String,         /* strings */
+   Tr7_Head_Kind_Symbol,         /* symbols */
+   Tr7_Head_Kind_Byte_Vector,    /* bytevectors */
+   Tr7_Head_Kind_Port,           /* ports */
+   Tr7_Head_Kind_Foreign,        /* callable foreign functions */
+   Tr7_Head_Kind_Continuation,   /* continuations */
+   Tr7_Head_Kind_Rational,       /* reserved for encoding rational numbers */
+   Tr7_Head_Kind_Complex,        /* reserved for encoding complex numbers */
+   Tr7_Head_Kind_Lambda,         /* callable lambdas */
+   Tr7_Head_Kind_Case_Lambda,    /* callable case-lambds */
+   Tr7_Head_Kind_Promise,        /* promises */
+   Tr7_Head_Kind_Parameter,      /* parameters */
+   Tr7_Head_Kind_Transform,      /* defined syntaxes */
+   Tr7_Head_Kind_Environment,    /* environments */
+   Tr7_Head_Kind_Record,         /* records */
+   Tr7_Head_Kind_Vector,         /* vectors */
+   Tr7_Head_Kind_Big_Int,        /* reserved for encoding big integers */
+   _Tr7_Head_Kind_Count_         /* total count of kinds */
+}
+   tr7_head_kind_t;
+/*
 *****************************************************************************
 * Defining tr7_cell_t
 * -------------------
@@ -739,36 +806,6 @@ union tr7_cell
 #define TR7_UVALUE_CELL(t)        TR7_CELL_UVALUE(TR7_TO_CELL(t))
 #define TR7_SET_VALUE_CELL(t,v)   TR7_CELL_SET_VALUE(TR7_TO_CELL(t))
 #define TR7_SET_UVALUE_CELL(t,v)  TR7_CELL_SET_UVALUE(TR7_TO_CELL(t))
-/*
-**************************************************************************
-* Defining the kinds of the cells
-* -------------------------------
-*
-* The following values are used as cell kinds for the TR7 internal cells.
-*/
-typedef enum tr7_head_kind
-{
-   Tr7_Head_Kind_None,           /* reserved */
-   Tr7_Head_Kind_String,         /* strings */
-   Tr7_Head_Kind_Symbol,         /* symbols */
-   Tr7_Head_Kind_Byte_Vector,    /* bytevectors */
-   Tr7_Head_Kind_Port,           /* ports */
-   Tr7_Head_Kind_Foreign,        /* callable foreign functions */
-   Tr7_Head_Kind_Continuation,   /* continuations */
-   Tr7_Head_Kind_Rational,       /* reserved for encoding rational numbers */
-   Tr7_Head_Kind_Complex,        /* reserved for encoding complex numbers */
-   Tr7_Head_Kind_Lambda,         /* callable lambdas */
-   Tr7_Head_Kind_Case_Lambda,    /* callable case-lambds */
-   Tr7_Head_Kind_Promise,        /* promises */
-   Tr7_Head_Kind_Parameter,      /* parameters */
-   Tr7_Head_Kind_Transform,      /* defined syntaxes */
-   Tr7_Head_Kind_Environment,    /* environments */
-   Tr7_Head_Kind_Record,         /* records */
-   Tr7_Head_Kind_Vector,         /* vectors */
-   Tr7_Head_Kind_Big_Int,        /* reserved for encoding big integers */
-   _Tr7_Head_Kind_Count_         /* total count of kinds */
-}
-   tr7_head_kind_t;
 /*
 **************************************************************************
 * Defining the buffers
@@ -959,221 +996,77 @@ struct tr7_buffer {
 #define TR7_LENGTH_SYMBOL(t)    TR7_SYMBOL_LENGTH(TR7_TO_SYMBOL(t))
 /*
 **************************************************************************
-* Definition of tr7_port_t
-* ------------------------
+* Defining vectors
+* ----------------
 *
-* Ports are used for referencing internal ports.
-* The structure of ports is made of:
+* Vectors are used to store tr7_t values continguously in memory
 */
-typedef struct tr7_port
+typedef struct tr7_vector *tr7_vector_t;
+/*
+* They are a structure made of:
+*/
+struct tr7_vector
 {
-   tr7_head_t head;       /* the kind */
-   struct _port_ *_port_; /* opaque pointer */
-}
-   *tr7_port_t;
-/*
-* Macros for manipulating ports from tr7_port_t values
-*
-* - TR7_PORT__PORT_(p): Returns the opaque port of the tr7_port_t p
-*/
-#define TR7_PORT__PORT_(p)       (p)->_port_
-/*
-* Macros for manipulating ports from tr7_cell_t values
-*
-* - TR7_CELL_IS_PORT(c): Returns true if the tr7_cell_t c is a port
-* - TR7_CELL_TO_PORT(c): Returns the port value of the tr7_cell_t c
-* - TR7_CELL_AS_PORT(c): Returns the symbol value of the tr7_cell_t c
-*                      or return NULL when c is not a symbol
-* - TR7_CELL_PORT__PORT_(c): Returns the opaque port of the tr7_cell_t c
-*/
-#define TR7_CELL_IS_PORT(c)      TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Port)
-#define TR7_CELL_TO_PORT(c)      ((tr7_port_t)(c))
-#define TR7_CELL_AS_PORT(c)      (TR7_CELL_IS_PORT(c) ? TR7_CELL_TO_PORT(c) : NULL)
-#define TR7_CELL_PORT__PORT_(c)  TR7_PORT__PORT_(TR7_CELL_TO_PORT(c))
-/*
-* Macros for manipulating ports from tr7_t values
-*
-* - TR7_IS_PORT(t): Returns true if the tr7_t t is a port
-* - TR7_TO_PORT(t): Returns the port value of the tr7_t t
-* - TR7_AS_PORT(t): Returns the port value of the tr7_t t
-*                   or return NULL when t is not a port
-* - TR7_FROM_PORT(p): Returns the tr7_t value of the tr7_port_t p
-* - TR7__PORT__PORT(t): Returns the opaque port of the tr7_t t
-*/
-#define TR7_IS_PORT(t)           TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Port)
-#define TR7_TO_PORT(t)           ((tr7_port_t)TR7_TO_CELL(t))
-#define TR7_AS_PORT(t)           (TR7_IS_PORT(t) ? TR7_TO_PORT(t) : NULL)
-#define TR7_FROM_PORT(p)         TR7_FROM_CELL(p)
-#define TR7__PORT__PORT(c)       TR7_PORT__PORT_(TR7_TO_PORT(c))
-/*
-**************************************************************************
-* Definition of continuations
-* ---------------------------
-*
-* Continuations are used for implementing call/cc.
-* The structure of continuations is made of:
-*/
-typedef struct tr7_continuation
-{
-   tr7_head_t head;
-   tr7_t dynawind;
-   tr7_t stack[];
-}
-   *tr7_continuation_t;
-#define TR7_CELL_IS_CONTINUATION(c)  TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Continuation)
-#define TR7_CELL_TO_CONTINUATION(c)  ((tr7_continuation_t)(c))
-#define TR7_IS_CONTINUATION(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Continuation)
-#define TR7_TO_CONTINUATION(t)       ((tr7_continuation_t)TR7_TO_CELL(t))
-#define TR7_FROM_CONTINUATION(c)     TR7_FROM_CELL(c)
-/*
-**************************************************************************
-*
-* Definition of closures for lambda and case-lambda
-*/
-typedef struct tr7_closure
-{
-   tr7_head_t head;
-   tr7_t description;
-   tr7_t activation_frames;
-}
-   *tr7_closure_t;
-
-#define TR7_TO_CLOSURE(t)     ((tr7_closure_t)TR7_TO_CELL(t))
-#define TR7_IS_LAMBDA(t)      TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Lambda)
-#define TR7_IS_CASE_LAMBDA(t) TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Case_Lambda)
-/*
-**************************************************************************
-*
-* Definition of promises
-*/
-typedef struct tr7_promise
-{
-   tr7_head_t head;
-   tr7_t code_or_value;
-   tr7_t stlocs;
-}
-   *tr7_promise_t;
-
-#define TR7_IS_PROMISE(t)             TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Promise)
-#define TR7_TO_PROMISE(t)             ((tr7_promise_t)TR7_TO_CELL(t))
-#define TR7_PROMISE_FLAG_FORCED       TR7_MAKE_HEAD(1,0)
-#define TR7_PROMISE_FLAG_DELAY_FORCE  TR7_MAKE_HEAD(2,0)
-#define TR7_PROMISE_IS_FORCED(p)      (((p)->head & TR7_PROMISE_FLAG_FORCED) != 0)
-#define TR7_PROMISE_IS_DELAY_FORCE(p) (((p)->head & TR7_PROMISE_FLAG_DELAY_FORCE) != 0)
-/*
-**************************************************************************
-*
-* Definition of parameters
-*
-* A parameter has a current value and a converter
-* The head is used only to record the kind
-*/
-typedef struct tr7_parameter
-{
-   tr7_head_t head;
-   tr7_t value;
-   tr7_t converter;
-}
-   *tr7_parameter_t;
-
-#define TR7_IS_PARAMETER(t)   TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Parameter)
-#define TR7_TO_PARAMETER(t)   ((tr7_parameter_t)TR7_TO_CELL(t))
-#define TR7_FROM_PARAMETER(p) TR7_FROM_CELL(p)
-/*
-**************************************************************************
-*
-* Definition of syntax transforms
-*/
-typedef struct tr7_transform
-{
-   tr7_head_t head;
-   tr7_t ellipsis;
-   tr7_t literals;
-   tr7_t rules;
-   tr7_t env;
-}
-   *tr7_transform_t;
-#define TR7_IS_TRANSFORM(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Transform)
-#define TR7_TO_TRANSFORM(t)       ((tr7_transform_t)TR7_TO_CELL(t))
-#define TR7_FROM_TRANSFORM(p)     TR7_FROM_CELL(p)
-/*
-**************************************************************************
-*
-* Definition of environments
-*/
-typedef struct tr7_environment
-{
-   tr7_head_t head;         /* count */
-   tr7_t lower;             /* lower environment */
-   tr7_t items[];           /* content */
-}
-   *tr7_environment_t;
-
-#define TR7_IS_ENVIRONMENT(t)    TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Environment)
-#define TR7_TO_ENVIRONMENT(t)    ((tr7_environment_t)TR7_TO_CELL(t))
-/*
-**************************************************************************
-* Definition of tr7_vector_t
-* --------------------------
-*
-* Vectors are contiguous cells held together.
-*/
-typedef struct tr7_vector
-{
-   tr7_head_t head;     /* the head */
+   tr7_head_t head;     /* content length, immutability and kind */
    tr7_t      items[];  /* the items */
-}
-   *tr7_vector_t;
+};
 /*
-* Macros for manipulating vectors are:
+* Macros for manipulating vectors from tr7_vector_t values
+*
+* - TR7_VECTOR_LENGTH(v): Returns the unsigned length of the tr7_vector_t v
+* - TR7_VECTOR_ITEMS(v): Returns the array of items of the tr7_vector_t v
+* - TR7_VECTOR_ITEM(v,i): Returns the item of index i of the tr7_vector_t v
+*                         Can be used for geting and seting
+*/
+#define TR7_VECTOR_LENGTH(v)        TR7_HEAD_UVALUE((v)->head)
+#define TR7_VECTOR_ITEMS(v)         ((v)->items)
+#define TR7_VECTOR_ITEM(v,i)        (TR7_VECTOR_ITEMS(v)[i])
+/*
+* Macros for manipulating vectors from tr7_cell_t values
+*
+* - TR7_CELL_IS_VECTOR(c): Returns true if the tr7_cell_t c is a vector
+* - TR7_CELL_TO_VECTOR(c): Returns the vector value of the tr7_cell_t c
+* - TR7_CELL_VECTOR_LENGTH(c): Returns the vector unsigned length of the tr7_cell_t c
+* - TR7_CELL_VECTOR_ITEMS(c): Returns the vector's array of items of the tr7_cell_t c
+* - TR7_CELL_VECTOR_ITEM(c,i): Returns the vector's item of index i of the tr7_cell_t c
 */
 #define TR7_CELL_IS_VECTOR(c)       TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Vector)
 #define TR7_CELL_TO_VECTOR(c)       ((tr7_vector_t)(c))
+#define TR7_CELL_VECTOR_LENGTH(c)   TR7_VECTOR_LENGTH(TR7_CELL_TO_VECTOR(c))
+#define TR7_CELL_VECTOR_ITEMS(c)    TR7_VECTOR_ITEMS(TR7_CELL_TO_VECTOR(c))
+#define TR7_CELL_VECTOR_ITEM(c,i)   TR7_VECTOR_ITEM(TR7_CELL_TO_VECTOR(c),i)
+/*
+* Macros for manipulating vectors from tr7_t values
+*
+* - TR7_IS_VECTOR(t): Returns true if the tr7_t t is a vector
+* - TR7_TO_VECTOR(t): Returns the vector value of the tr7_t t
+* - TR7_AS_VECTOR(t): Returns the vector value of the tr7_t t
+*                   or return NULL when t is not a vector
+* - TR7_FROM_VECTOR(s): Returns the tr7_t value of the tr7_buffer_t s
+* - TR7_LENGTH_VECTOR(t): Returns the vector unsigned length of the tr7_t t
+* - TR7_ITEMS_VECTOR(t): Returns the vector's array of items of the tr7_t t
+* - TR7_ITEM_VECTOR(t,i): Returns the vector's item of index i of the tr7_t t
+*/
 #define TR7_IS_VECTOR(t)            TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Vector)
 #define TR7_TO_VECTOR(t)            ((tr7_vector_t)TR7_TO_CELL(t))
 #define TR7_AS_VECTOR(t)            (TR7_IS_VECTOR(t) ? TR7_TO_VECTOR(t) : NULL)
 #define TR7_FROM_VECTOR(v)          TR7_FROM_CELL(v)
-
-#define TR7_VECTOR_LENGTH(v)        TR7_HEAD_UVALUE((v)->head)
-#define TR7_VECTOR_ITEMS(v)         ((v)->items)
-#define TR7_VECTOR_ITEM(v,i)        (TR7_VECTOR_ITEMS(v)[i])
-
-#define TR7_CELL_VECTOR_LENGTH(c)   TR7_VECTOR_LENGTH(TR7_CELL_TO_VECTOR(c))
-#define TR7_CELL_VECTOR_ITEMS(c)    TR7_VECTOR_ITEMS(TR7_CELL_TO_VECTOR(c))
-#define TR7_CELL_VECTOR_ITEM(c,i)   TR7_VECTOR_ITEM(TR7_CELL_TO_VECTOR(c),i)
-
 #define TR7_LENGTH_VECTOR(t)         TR7_VECTOR_LENGTH(TR7_TO_VECTOR(t))
 #define TR7_ITEMS_VECTOR(t)         TR7_VECTOR_ITEMS(TR7_TO_VECTOR(t))
 #define TR7_ITEM_VECTOR(t,i)        TR7_VECTOR_ITEM(TR7_TO_VECTOR(t),i)
-/*
-**************************************************************************
-* Definition of tr7_record_t
-* --------------------------
-*
-* Record cells are just like vectors.
-*/
-typedef struct tr7_vector *tr7_record_t;
-/*
-* Macros for manipulating records are:
-*/
-#define TR7_CELL_IS_RECORD(c)       TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Record)
-#define TR7_CELL_TO_RECORD(c)       ((tr7_record_t)(c))
-#define TR7_IS_RECORD(t)            TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Record)
-#define TR7_TO_RECORD(t)            ((tr7_record_t)TR7_TO_CELL(t))
-#define TR7_AS_RECORD(t)            (TR7_IS_RECORD(t) ? TR7_TO_RECORD(t) : NULL)
-#define TR7_FROM_RECORD(r)          TR7_FROM_CELL(r)
 
-#define TR7_RECORD_LENGTH(r)        TR7_HEAD_UVALUE((r)->head)
-#define TR7_RECORD_ITEMS(r)         ((r)->items)
-#define TR7_RECORD_ITEM(r,i)        (TR7_RECORD_ITEMS(r)[i])
 
-#define TR7_CELL_RECORD_LENGTH(c)   TR7_RECORD_LENGTH(TR7_CELL_TO_RECORD(c))
-#define TR7_CELL_RECORD_ITEMS(c)    TR7_RECORD_ITEMS(TR7_CELL_TO_RECORD(c))
-#define TR7_CELL_RECORD_ITEM(c,i)   TR7_RECORD_ITEM(TR7_CELL_TO_RECORD(c),i)
 
-#define TR7_LENGTH_RECORD(t)        TR7_RECORD_LENGTH(TR7_TO_RECORD(t))
-#define TR7_ITEMS_RECORD(t)         TR7_RECORD_ITEMS(TR7_TO_RECORD(t))
-#define TR7_ITEM_RECORD(t,i)        TR7_RECORD_ITEM(TR7_TO_RECORD(t),i)
+
+
+
+
+
+
+
+
+
+
 /*
 **************************************************************************
 * Defining of foreign functions
@@ -1347,74 +1240,6 @@ TR7_EXPORT int  tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename
 TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 
-
-TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
-
-TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
-
-#define TR7_CONS(tsc,a,b)                         tr7_cons(tsc,a,b)
-#define TR7_CONS2(tsc,a,b)                        tr7_cons(tsc,a,b)
-
-#define TR7_CONS3(tsc,a,b,c)                      tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
-#define TR7_CONS4(tsc,a,b,c,d)                    tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
-#define TR7_CONS5(tsc,a,b,c,d,e)                  tr7_cons_n(tsc,4,(tr7_t[4]){a,b,c,d},e)
-#define TR7_CONS6(tsc,a,b,c,d,e,f)                tr7_cons_n(tsc,5,(tr7_t[5]){a,b,c,d,e},f)
-#define TR7_CONS7(tsc,a,b,c,d,e,f,g)              tr7_cons_n(tsc,6,(tr7_t[6]){a,b,c,d,e,f},g)
-#define TR7_CONS8(tsc,a,b,c,d,e,f,g,h)            tr7_cons_n(tsc,7,(tr7_t[7]){a,b,c,d,e,f,g},h)
-#define TR7_CONS9(tsc,a,b,c,d,e,f,g,h,i)          tr7_cons_n(tsc,8,(tr7_t[8]){a,b,c,d,e,f,g,h},i)
-#define TR7_CONS10(tsc,a,b,c,d,e,f,g,h,i,j)       tr7_cons_n(tsc,9,(tr7_t[9]){a,b,c,d,e,f,g,h,i},j)
-#define TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,k)     tr7_cons_n(tsc,10,(tr7_t[10]){a,b,c,d,e,f,g,h,i,j},k)
-#define TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,l)   tr7_cons_n(tsc,11,(tr7_t[11]){a,b,c,d,e,f,g,h,i,j,k},l)
-#define TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,m) tr7_cons_n(tsc,12,(tr7_t[12]){a,b,c,d,e,f,g,h,i,j,k,l},m)
-
-#define TR7_LIST_N(tsc,count,cars)              tr7_cons_n((tsc),(count),(cars),TR7_NIL)
-
-#define TR7_LIST1(tsc,a)                        tr7_cons(tsc,a,TR7_NIL)
-#define TR7_LIST2(tsc,a,b)                      TR7_CONS3(tsc,a,b,TR7_NIL)
-#define TR7_LIST3(tsc,a,b,c)                    TR7_CONS4(tsc,a,b,c,TR7_NIL)
-#define TR7_LIST4(tsc,a,b,c,d)                  TR7_CONS5(tsc,a,b,c,d,TR7_NIL)
-#define TR7_LIST5(tsc,a,b,c,d,e)                TR7_CONS6(tsc,a,b,c,d,e,TR7_NIL)
-#define TR7_LIST6(tsc,a,b,c,d,e,f)              TR7_CONS7(tsc,a,b,c,d,e,f,TR7_NIL)
-#define TR7_LIST7(tsc,a,b,c,d,e,f,g)            TR7_CONS8(tsc,a,b,c,d,e,f,g,TR7_NIL)
-#define TR7_LIST8(tsc,a,b,c,d,e,f,g,h)          TR7_CONS9(tsc,a,b,c,d,e,f,g,h,TR7_NIL)
-#define TR7_LIST9(tsc,a,b,c,d,e,f,g,h,i)        TR7_CONS10(tsc,a,b,c,d,e,f,g,h,i,TR7_NIL)
-#define TR7_LIST10(tsc,a,b,c,d,e,f,g,h,i,j)     TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,TR7_NIL)
-#define TR7_LIST11(tsc,a,b,c,d,e,f,g,h,i,j,k)   TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,TR7_NIL)
-#define TR7_LIST12(tsc,a,b,c,d,e,f,g,h,i,j,k,l) TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,TR7_NIL)
-
-TR7_EXPORT tr7_t tr7_car_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cdr_or_void(tr7_t t);
-
-TR7_EXPORT tr7_t tr7_caar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cadr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cdar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cddr_or_void(tr7_t t);
-
-TR7_EXPORT tr7_t tr7_caaar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_caadr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cadar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_caddr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cdaar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cdadr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cddar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cdddr_or_void(tr7_t t);
-
-TR7_EXPORT tr7_t tr7_caaaar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_caaadr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_caadar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_caaddr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cadaar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cadadr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_caddar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cadddr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cdaaar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cdaadr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cdadar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cdaddr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cddaar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cddadr_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cdddar_or_void(tr7_t t);
-TR7_EXPORT tr7_t tr7_cddddr_or_void(tr7_t t);
 
 TR7_EXPORT int tr7_eq(tr7_t a, tr7_t b);
 TR7_EXPORT int tr7_eqv(tr7_t a, tr7_t b);
@@ -1594,6 +1419,270 @@ TR7_EXPORT int tr7_import_lib(tr7_engine_t tsc, const char *name);
 TR7_EXPORT int tr7_has_lib_length(tr7_engine_t tsc, const char *name, unsigned length);
 TR7_EXPORT int tr7_load_lib_length(tr7_engine_t tsc, const char *name, unsigned length);
 TR7_EXPORT int tr7_import_lib_length(tr7_engine_t tsc, const char *name, unsigned length);
+/*
+*****************************************************************************
+* The VSP kind VSP_PREDEF
+* -----------------------
+*
+* It is used to encode predefined procedures and syntaxes.
+*
+* It uses the least significant bit of the remaining
+* value to dstinguish between procedures and syntax.
+*
+* The idea is to implement the following schema:
+*
+* *******************************************************************
+* *                  <- 26 or 58 bits ->  5   4   3   2   1   0
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* *                 |   |   |           | x | PRDEF |  SPECIAL  |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* * procedures      |   |   |           | 0 | 1   0 | 0   1   1 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* * syntaxes        |   |   |           | 1 | 1   0 | 0   1   1 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* *******************************************************************
+*
+* The wrapped value is unsigned.
+*
+* To improve computing, the 6 lower bits of tr7_t items are treated
+* altogether.
+*/
+#define TR7_WIDTH_PREDEF  (1 + TR7_WIDTH_VSP)
+#define TR7_MASK_PREDEF   (040 | TR7_MASK_VSP)
+/*
+* Macros for manipulating very special predefineds are:
+*
+* - TR7_TAG_PREDEF(k): returns the VSP tag of the for the VSP kind k
+* - TR7_PREDEF_TAG(t): returns the VSP tag of a tr7_t t
+* - TR7_IS_PREDEF_TAG(k,t): returns true if the tr7_t t is an predefined of kind k
+* - TR7_PREDEF(t): returns the signed value of a special predefined tr7_t t
+* - TR7_PREDEF(t): returns the unsigned value of a special predefined tr7_t t
+* - TR7_MAKE_PREDEF(k,v): returns a special tr7_t of kind k and value v
+*/
+#define TR7_TAG_PREDEF(k)      (((k) << TR7_WIDTH_VSP) | TR7_TAG_VSP(TR7_VSP_PREDEF))
+#define TR7_PREDEF_TAG(t)      (TR72I(t) & TR7_MASK_PREDEF)
+#define TR7_IS_PREDEF_TAG(k,t) (TR7_PREDEF_TAG(t) == TR7_TAG_PREDEF(k))
+#define TR7_PREDEF_VALUE(t)    (TR72I(t) >> TR7_WIDTH_PREDEF)
+#define TR7_PREDEF_UVALUE(t)   (TR72U(t) >> TR7_WIDTH_PREDEF)
+#define TR7_MAKE_PREDEF(k,v)   I2TR7(((intptr_t)(v) << TR7_WIDTH_PREDEF) | (intptr_t)TR7_TAG_PREDEF(k))
+/*
+* Subtypes of predefined:
+*/
+#define TR7_PREDEF_PROCEDURE 0   /* for prodedures */
+#define TR7_PREDEF_SYNTAX    1   /* for syntaxes */
+/*
+* The sub-PREDEF, VSP_PROCEDURE
+* -----------------------------
+*
+* It is used to encode procedures. The wrapped value is unsigned.
+*
+* Macros for manipulating VSP of this kind are:
+*
+* - TR7_IS_PROC(t): returns true is tr7_t t wraps a procedure
+* - TR7_TO_PROC(t): returns the unsigned procedure wrapped by tr7_t t
+* - TR7_FROM_PROC(o): returns a tr7_t wrapping the procedure o
+*/
+#define TR7_IS_PROC(t)    TR7_IS_PREDEF_TAG(TR7_PREDEF_PROCEDURE,t)
+#define TR7_TO_PROC(t)    ((unsigned)TR7_PREDEF_UVALUE(t))
+#define TR7_FROM_PROC(o)  TR7_MAKE_PREDEF(TR7_PREDEF_PROCEDURE,o)
+/*
+* The sub-PREDEF, VSP_SYNTAX
+* --------------------------
+*
+* It is used to encode syntaxes. The wrapped value is unsigned.
+*
+* Macros for manipulating VSP of this kind are:
+*
+* - TR7_IS_SYNTAX(t): returns true is tr7_t t wraps a syntax
+* - TR7_TO_SYNTAX(t): returns the unsigned syntax wrapped by tr7_t t
+* - TR7_FROM_SYNTAX(s): returns a tr7_t wrapping the syntax s
+*/
+#define TR7_IS_SYNTAX(t)    TR7_IS_PREDEF_TAG(TR7_PREDEF_SYNTAX,t)
+#define TR7_TO_SYNTAX(t)    ((unsigned)TR7_PREDEF_UVALUE(t))
+#define TR7_FROM_SYNTAX(s)  TR7_MAKE_PREDEF(TR7_PREDEF_SYNTAX,s)
+/*
+**************************************************************************
+* Definition of tr7_port_t
+* ------------------------
+*
+* Ports are used for referencing internal ports.
+* The structure of ports is made of:
+*/
+typedef struct tr7_port
+{
+   tr7_head_t head;       /* the kind */
+   struct _port_ *_port_; /* opaque pointer */
+}
+   *tr7_port_t;
+/*
+* Macros for manipulating ports from tr7_port_t values
+*
+* - TR7_PORT__PORT_(p): Returns the opaque port of the tr7_port_t p
+*/
+#define TR7_PORT__PORT_(p)       (p)->_port_
+/*
+* Macros for manipulating ports from tr7_cell_t values
+*
+* - TR7_CELL_IS_PORT(c): Returns true if the tr7_cell_t c is a port
+* - TR7_CELL_TO_PORT(c): Returns the port value of the tr7_cell_t c
+* - TR7_CELL_AS_PORT(c): Returns the symbol value of the tr7_cell_t c
+*                      or return NULL when c is not a symbol
+* - TR7_CELL_PORT__PORT_(c): Returns the opaque port of the tr7_cell_t c
+*/
+#define TR7_CELL_IS_PORT(c)      TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Port)
+#define TR7_CELL_TO_PORT(c)      ((tr7_port_t)(c))
+#define TR7_CELL_AS_PORT(c)      (TR7_CELL_IS_PORT(c) ? TR7_CELL_TO_PORT(c) : NULL)
+#define TR7_CELL_PORT__PORT_(c)  TR7_PORT__PORT_(TR7_CELL_TO_PORT(c))
+/*
+* Macros for manipulating ports from tr7_t values
+*
+* - TR7_IS_PORT(t): Returns true if the tr7_t t is a port
+* - TR7_TO_PORT(t): Returns the port value of the tr7_t t
+* - TR7_AS_PORT(t): Returns the port value of the tr7_t t
+*                   or return NULL when t is not a port
+* - TR7_FROM_PORT(p): Returns the tr7_t value of the tr7_port_t p
+* - TR7__PORT__PORT(t): Returns the opaque port of the tr7_t t
+*/
+#define TR7_IS_PORT(t)           TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Port)
+#define TR7_TO_PORT(t)           ((tr7_port_t)TR7_TO_CELL(t))
+#define TR7_AS_PORT(t)           (TR7_IS_PORT(t) ? TR7_TO_PORT(t) : NULL)
+#define TR7_FROM_PORT(p)         TR7_FROM_CELL(p)
+#define TR7__PORT__PORT(c)       TR7_PORT__PORT_(TR7_TO_PORT(c))
+/*
+**************************************************************************
+* Definition of continuations
+* ---------------------------
+*
+* Continuations are used for implementing call/cc.
+* The structure of continuations is made of:
+*/
+typedef struct tr7_continuation
+{
+   tr7_head_t head;
+   tr7_t dynawind;
+   tr7_t stack[];
+}
+   *tr7_continuation_t;
+#define TR7_CELL_IS_CONTINUATION(c)  TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Continuation)
+#define TR7_CELL_TO_CONTINUATION(c)  ((tr7_continuation_t)(c))
+#define TR7_IS_CONTINUATION(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Continuation)
+#define TR7_TO_CONTINUATION(t)       ((tr7_continuation_t)TR7_TO_CELL(t))
+#define TR7_FROM_CONTINUATION(c)     TR7_FROM_CELL(c)
+/*
+**************************************************************************
+*
+* Definition of closures for lambda and case-lambda
+*/
+typedef struct tr7_closure
+{
+   tr7_head_t head;
+   tr7_t description;
+   tr7_t activation_frames;
+}
+   *tr7_closure_t;
+
+#define TR7_TO_CLOSURE(t)     ((tr7_closure_t)TR7_TO_CELL(t))
+#define TR7_IS_LAMBDA(t)      TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Lambda)
+#define TR7_IS_CASE_LAMBDA(t) TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Case_Lambda)
+/*
+**************************************************************************
+*
+* Definition of promises
+*/
+typedef struct tr7_promise
+{
+   tr7_head_t head;
+   tr7_t code_or_value;
+   tr7_t stlocs;
+}
+   *tr7_promise_t;
+
+#define TR7_IS_PROMISE(t)             TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Promise)
+#define TR7_TO_PROMISE(t)             ((tr7_promise_t)TR7_TO_CELL(t))
+#define TR7_PROMISE_FLAG_FORCED       TR7_MAKE_HEAD(1,0)
+#define TR7_PROMISE_FLAG_DELAY_FORCE  TR7_MAKE_HEAD(2,0)
+#define TR7_PROMISE_IS_FORCED(p)      (((p)->head & TR7_PROMISE_FLAG_FORCED) != 0)
+#define TR7_PROMISE_IS_DELAY_FORCE(p) (((p)->head & TR7_PROMISE_FLAG_DELAY_FORCE) != 0)
+/*
+**************************************************************************
+*
+* Definition of parameters
+*
+* A parameter has a current value and a converter
+* The head is used only to record the kind
+*/
+typedef struct tr7_parameter
+{
+   tr7_head_t head;
+   tr7_t value;
+   tr7_t converter;
+}
+   *tr7_parameter_t;
+
+#define TR7_IS_PARAMETER(t)   TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Parameter)
+#define TR7_TO_PARAMETER(t)   ((tr7_parameter_t)TR7_TO_CELL(t))
+#define TR7_FROM_PARAMETER(p) TR7_FROM_CELL(p)
+/*
+**************************************************************************
+*
+* Definition of syntax transforms
+*/
+typedef struct tr7_transform
+{
+   tr7_head_t head;
+   tr7_t ellipsis;
+   tr7_t literals;
+   tr7_t rules;
+   tr7_t env;
+}
+   *tr7_transform_t;
+#define TR7_IS_TRANSFORM(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Transform)
+#define TR7_TO_TRANSFORM(t)       ((tr7_transform_t)TR7_TO_CELL(t))
+#define TR7_FROM_TRANSFORM(p)     TR7_FROM_CELL(p)
+/*
+**************************************************************************
+*
+* Definition of environments
+*/
+typedef struct tr7_environment
+{
+   tr7_head_t head;         /* count */
+   tr7_t lower;             /* lower environment */
+   tr7_t items[];           /* content */
+}
+   *tr7_environment_t;
+
+#define TR7_IS_ENVIRONMENT(t)    TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Environment)
+#define TR7_TO_ENVIRONMENT(t)    ((tr7_environment_t)TR7_TO_CELL(t))
+/*
+**************************************************************************
+* Definition of tr7_record_t
+* --------------------------
+*
+* Record cells are just like vectors.
+*/
+typedef struct tr7_vector *tr7_record_t;
+/*
+* Macros for manipulating records are:
+*/
+#define TR7_CELL_IS_RECORD(c)       TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Record)
+#define TR7_CELL_TO_RECORD(c)       ((tr7_record_t)(c))
+#define TR7_IS_RECORD(t)            TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Record)
+#define TR7_TO_RECORD(t)            ((tr7_record_t)TR7_TO_CELL(t))
+#define TR7_AS_RECORD(t)            (TR7_IS_RECORD(t) ? TR7_TO_RECORD(t) : NULL)
+#define TR7_FROM_RECORD(r)          TR7_FROM_CELL(r)
+
+#define TR7_RECORD_LENGTH(r)        TR7_HEAD_UVALUE((r)->head)
+#define TR7_RECORD_ITEMS(r)         ((r)->items)
+#define TR7_RECORD_ITEM(r,i)        (TR7_RECORD_ITEMS(r)[i])
+
+#define TR7_CELL_RECORD_LENGTH(c)   TR7_RECORD_LENGTH(TR7_CELL_TO_RECORD(c))
+#define TR7_CELL_RECORD_ITEMS(c)    TR7_RECORD_ITEMS(TR7_CELL_TO_RECORD(c))
+#define TR7_CELL_RECORD_ITEM(c,i)   TR7_RECORD_ITEM(TR7_CELL_TO_RECORD(c),i)
+
+#define TR7_LENGTH_RECORD(t)        TR7_RECORD_LENGTH(TR7_TO_RECORD(t))
+#define TR7_ITEMS_RECORD(t)         TR7_RECORD_ITEMS(TR7_TO_RECORD(t))
+#define TR7_ITEM_RECORD(t,i)        TR7_RECORD_ITEM(TR7_TO_RECORD(t),i)
 /*
 **************************************************************************
 *

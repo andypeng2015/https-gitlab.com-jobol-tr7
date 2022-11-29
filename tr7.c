@@ -8317,7 +8317,7 @@ static int import_rename_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closur
    import_list_t *s = (import_list_t*)closure;
    tr7_pair_t ren = tr7_assq_pair(sym, s->list);
    if (ren != NULL) {
-      s->done = TR7_CONS(tsc, sym, s->done);
+      s->done = TR7_CONS2(tsc, sym, s->done);
       sym = TR7_CAR(ren->cdr);
    }
    return s->callback(tsc, sym, val, s->closure);
@@ -8330,7 +8330,7 @@ static int import_only_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
    import_list_t *s = (import_list_t*)closure;
    if (tr7_memq_pair(sym, s->list) == NULL)
       return 0;
-   s->done = TR7_CONS(tsc, sym, s->done);
+   s->done = TR7_CONS2(tsc, sym, s->done);
    return s->callback(tsc, sym, val, s->closure);
 }
 /*
@@ -8341,7 +8341,7 @@ static int import_except_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closur
    import_list_t *s = (import_list_t*)closure;
    if (tr7_memq_pair(sym, s->list) == NULL)
       return s->callback(tsc, sym, val, s->closure);
-   s->done = TR7_CONS(tsc, sym, s->done);
+   s->done = TR7_CONS2(tsc, sym, s->done);
    return 0;
 }
 /*
@@ -9667,7 +9667,7 @@ static eval_status_t proc_is_pair(tr7_engine_t tsc, int nargs)
 /* implement 'cons' */
 static eval_status_t proc_cons(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 2, TR7_CONS(tsc, tsc->stack.cur[0], tsc->stack.cur[1]));
+   return do_pop_continue_single(tsc, 2, TR7_CONS2(tsc, tsc->stack.cur[0], tsc->stack.cur[1]));
 }
 
 /* implement 'car' */
@@ -15760,7 +15760,7 @@ static int compile_define_record_type(cpl_t cpl, tr7_t args)
          iter = TR7_CDR(iter);
          flddef = tr7_assq(fname, fields);
          if (TR7_IS_PAIR(flddef))
-            fspec = TR7_CONS(cpl->tsc, flddef, fspec);
+            fspec = TR7_CONS2(cpl->tsc, flddef, fspec);
       }
    }
 
@@ -15792,7 +15792,7 @@ static int compile_define_record_type(cpl_t cpl, tr7_t args)
          return rc;
       valcount++;
       TR7_CDR(iter) = fspec;
-      TR7_CAR(iter) = TR7_CONS(cpl->tsc, mut, fname);
+      TR7_CAR(iter) = TR7_CONS2(cpl->tsc, mut, fname);
       fspec = iter;
       iter = next;
    }
