@@ -1301,9 +1301,9 @@ static unsigned freecells_queue(tr7_engine_t tsc, tr7_cell_t head, unsigned coun
    {
       tr7_cell_t it = (tr7_cell_t)(fc + 1);
       tr7_cell_t end = &head[count];
-      while (it != end)
+      for (; it != end ; it++)
 #define FREE_MEMORY_MARK ((tr7_head_t)-1)
-         (it++)->head = FREE_MEMORY_MARK;
+         TR7_CELL_HEAD(it) = FREE_MEMORY_MARK;
 #undef FREE_MEMORY_MARK
    }
 #endif
@@ -1434,8 +1434,8 @@ mark_pair:
    if (setmarked(tsc, (tr7_cell_t) pair, NCELL_OF_PTR(pair)))
       return;
 
-   mark(tsc, pair->car);
-   current = pair->cdr;
+   mark(tsc, TR7_PAIR_CAR(pair));
+   current = TR7_PAIR_CDR(pair);
    goto next;
 
 mark_cell:
@@ -1465,7 +1465,7 @@ mark_cell:
       goto mark_cell_next;
 
    case Tr7_Head_Kind_Continuation:
-      exmark = 1 + TR7_HEAD_VALUE(cell->head);
+      exmark = 1 + TR7_HEAD_VALUE(TR7_CELL_HEAD(cell));
       break;
 
    case Tr7_Head_Kind_Promise:
@@ -1482,7 +1482,7 @@ mark_cell:
       break;
 
    case Tr7_Head_Kind_Environment:
-      exmark = 1 + TR7_HEAD_VALUE(cell->head);
+      exmark = 1 + TR7_HEAD_VALUE(TR7_CELL_HEAD(cell));
       break;
 
    case Tr7_Head_Kind_Vector:
@@ -1547,8 +1547,8 @@ mark_a:
    case KIND_TMP_PROG_LOC:
       pair = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(current));
       if (!setmarked(tsc, (tr7_cell_t) pair, NCELL_OF_PTR(pair))) {
-         mark(tsc, pair->car);
-         mark(tsc, pair->cdr);
+         mark(tsc, TR7_PAIR_CAR(pair));
+         mark(tsc, TR7_PAIR_CDR(pair));
       }
       goto mark_next;
 
@@ -1563,8 +1563,8 @@ mark_pair:
       goto mark_next;
 
    /* down car */
-   tmp = pair->car;
-   pair->car = upper;
+   tmp = TR7_PAIR_CAR(pair);
+   TR7_PAIR_CAR(pair) = upper;
    upper = I2TR7(TR72I(current) ^ TR7_MASK_PTR);  /* remove the PTR mark to tell it's CAR */
    current = tmp;
    goto mark_a;
@@ -1596,7 +1596,7 @@ mark_cell:
       goto mark_cell_next;
 
    case Tr7_Head_Kind_Continuation:
-      exmark = 1 + TR7_HEAD_VALUE(cell->head);
+      exmark = 1 + TR7_HEAD_VALUE(TR7_CELL_HEAD(cell));
       break;
 
    case Tr7_Head_Kind_Promise:
@@ -1613,7 +1613,7 @@ mark_cell:
       break;
 
    case Tr7_Head_Kind_Environment:
-      exmark = 1 + TR7_HEAD_VALUE(cell->head);
+      exmark = 1 + TR7_HEAD_VALUE(TR7_CELL_HEAD(cell));
       break;
 
    case Tr7_Head_Kind_Vector:
@@ -1641,18 +1641,18 @@ mark_next:                    /* up.  Undo the link switching from steps E4 and 
       upper = I2TR7(TR72I(upper) ^ TR7_MASK_PTR); /* restore the PTR mark */
       pair = TR7_TO_PAIR(upper);
       /* stored upper moves from car to cdr while current is set to cdr */
-      tmp = pair->car;
-      pair->car = current;
-      current = pair->cdr;
-      pair->cdr = tmp;
+      tmp = TR7_PAIR_CAR(pair);
+      TR7_PAIR_CAR(pair) = current;
+      current = TR7_PAIR_CDR(pair);
+      TR7_PAIR_CDR(pair) = tmp;
       /* mark the cdr */
       goto mark_a;
    }
 
    pair = TR7_TO_PAIR(upper);
    /* restore cdr */
-   tmp = pair->cdr;
-   pair->cdr = current;
+   tmp = TR7_PAIR_CDR(pair);
+   TR7_PAIR_CDR(pair) = current;
    /* move upper */
    current = upper;
    upper = tmp;
@@ -1985,7 +1985,7 @@ static tr7_t wrap_recent_allocs(tr7_engine_t tsc)
    if (nrec) {
       tr7_vector_t vec = get_cells(tsc, 1 + nrec, 0);
       if (vec != NULL) {
-         vec->head = TR7_MAKE_HEAD(nrec, Tr7_Head_Kind_Vector);
+         TR7_CELL_HEAD(vec) = TR7_MAKE_HEAD(nrec, Tr7_Head_Kind_Vector);
          for(i = 0 ; i < nrec ; i++)
             vec->items[i] = tsc->recents[i];
          return TR7_FROM_VECTOR(vec);
@@ -2051,12 +2051,12 @@ oneblock:
       pairs = get_cells(tsc, ncell, 0);
       result = TR7_FROM_PAIR(pairs);
       while (--count) {
-         pairs->car = *cars++;
-         pairs->cdr = TR7_FROM_PAIR(&pairs[1]);
+         TR7_PAIR_CAR(pairs) = *cars++;
+         TR7_PAIR_CDR(pairs) = TR7_FROM_PAIR(&pairs[1]);
          pairs++;
       }
-      pairs->car = *cars;
-      pairs->cdr = cdr;
+      TR7_PAIR_CAR(pairs) = *cars;
+      TR7_PAIR_CDR(pairs) = cdr;
       return push_recent_alloc(tsc, result);
    }
    if (!tsc->nsuccfrees && !tsc->no_memory) {
@@ -2080,8 +2080,8 @@ tr7_t tr7_cons(tr7_engine_t tsc, tr7_t car, tr7_t cdr)
    tr7_pair_t pair = get_cells(tsc, NCELL_OF_TYPE(struct tr7_pair), 0);
    if (!pair)
       return TR7_NIL;
-   pair->car = car;
-   pair->cdr = cdr;
+   TR7_PAIR_CAR(pair) = car;
+   TR7_PAIR_CDR(pair) = cdr;
    return push_recent_alloc(tsc, TR7_FROM_PAIR(pair));
 }
 /*
@@ -2171,9 +2171,9 @@ static int list_copy(tr7_engine_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
       copy = GET_CELLS(tsc, copy, 0);
       if (copy == NULL)
          break;
-      copy->car = iter->car;
+      TR7_PAIR_CAR(copy) = TR7_PAIR_CAR(iter);
       if (prev != NULL)
-         prev->cdr =  TR7_FROM_PAIR(copy);
+         TR7_PAIR_CDR(prev) =  TR7_FROM_PAIR(copy);
       else {
          first =  TR7_FROM_PAIR(copy);
          push_recent_alloc(tsc, first);
@@ -2181,18 +2181,18 @@ static int list_copy(tr7_engine_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
 
       /* next */
       prev = copy;
-      cdr = iter->cdr;
+      cdr = TR7_PAIR_CDR(iter);
       if (!TR7_IS_PAIR(cdr)) {
-         copy->cdr = cdr;
+         TR7_PAIR_CDR(copy) = cdr;
          break;
       }
       iter = TR7_TO_PAIR(cdr);
-      copy->cdr = TR7_NIL;
+      TR7_PAIR_CDR(copy) = TR7_NIL;
 
       /* check loop */
       i++;
       if ((i & 1) == 0) {
-         slow = TR7_TO_PAIR(slow->cdr);
+         slow = TR7_TO_PAIR(TR7_PAIR_CDR(slow));
          if (iter == slow) {
             *head = *tail = TR7_NIL;
             return 0;
@@ -2263,7 +2263,7 @@ int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
    int i = 0;
    while (i < count && TR7_IS_PAIR(list)) {
       pairs[i++] = p = TR7_TO_PAIR(list);
-      list = p->cdr;
+      list = TR7_PAIR_CDR(p);
    }
    return i;
 }
@@ -2276,8 +2276,8 @@ int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr)
    int i = 0;
    while (i < count && TR7_IS_PAIR(list)) {
       p = TR7_TO_PAIR(list);
-      cars[i++] = p->car;
-      list = p->cdr;
+      cars[i++] = TR7_PAIR_CAR(p);
+      list = TR7_PAIR_CDR(p);
    }
    if (cdr != NULL)
       *cdr = list;
@@ -2291,10 +2291,10 @@ tr7_pair_t tr7_unsafe_assq_pair(tr7_t x, tr7_t list)
 {
    tr7_pair_t plist = TR7_AS_PAIR(list);
    while (plist != NULL) {
-      tr7_pair_t pitem = TR7_AS_PAIR(plist->car);
-      if (pitem != NULL && TR7EQ(x, pitem->car))
+      tr7_pair_t pitem = TR7_AS_PAIR(TR7_PAIR_CAR(plist));
+      if (pitem != NULL && TR7EQ(x, TR7_PAIR_CAR(pitem)))
          return pitem;
-      plist = TR7_AS_PAIR(plist->cdr);
+      plist = TR7_AS_PAIR(TR7_PAIR_CDR(plist));
    }
    return plist;
 }
@@ -2306,9 +2306,9 @@ tr7_pair_t tr7_unsafe_memq_pair(tr7_t x, tr7_t list)
 {
    tr7_pair_t plist = TR7_AS_PAIR(list);
    while (plist != NULL) {
-      if (TR7EQ(x, plist->car))
+      if (TR7EQ(x, TR7_PAIR_CAR(plist)))
          return plist;
-      plist = TR7_AS_PAIR(plist->cdr);
+      plist = TR7_AS_PAIR(TR7_PAIR_CDR(plist));
    }
    return plist;
 }
@@ -2322,13 +2322,13 @@ tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t))
 
    slow = plist = TR7_AS_PAIR(list);
    while (plist != NULL) {
-      pitem = TR7_AS_PAIR(plist->car);
-      if (pitem != NULL && eq(x, pitem->car))
+      pitem = TR7_AS_PAIR(TR7_PAIR_CAR(plist));
+      if (pitem != NULL && eq(x, TR7_PAIR_CAR(pitem)))
          return pitem;
-      plist = TR7_AS_PAIR(plist->cdr);
+      plist = TR7_AS_PAIR(TR7_PAIR_CDR(plist));
       i ^= 1;
       if (i == 0) {
-         slow = TR7_TO_PAIR(slow->cdr);
+         slow = TR7_TO_PAIR(TR7_PAIR_CDR(slow));
          if (slow == plist)
             break;
       }
@@ -2366,12 +2366,12 @@ tr7_pair_t tr7_member_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t))
 
    slow = plist = TR7_AS_PAIR(list);
    while (plist != NULL) {
-      if (eq(x, plist->car))
+      if (eq(x, TR7_PAIR_CAR(plist)))
          return plist;
-      plist = TR7_AS_PAIR(plist->cdr);
+      plist = TR7_AS_PAIR(TR7_PAIR_CDR(plist));
       i ^= 1;
       if (i == 0) {
-         slow = TR7_TO_PAIR(slow->cdr);
+         slow = TR7_TO_PAIR(TR7_PAIR_CDR(slow));
          if (slow == plist)
             break;
       }
@@ -2837,7 +2837,7 @@ static tr7_t create_buffer(tr7_engine_t tsc, uint8_t *buf, size_t len, int final
          memfree(tsc, buf);
       return TR7_NIL;
    }
-   buffer->head = TR7_MAKE_HEAD(len, kind);
+   TR7_CELL_HEAD(buffer) = TR7_MAKE_HEAD(len, kind);
    buffer->content = buf;
    return push_recent_cell(tsc, buffer);
 }
@@ -3134,7 +3134,7 @@ static tr7_t alloc_vector(tr7_engine_t tsc, size_t len)
    tr7_vector_t vec = get_cells(tsc, 1 + len, 0);
    if (vec == NULL)
       return TR7_NIL;
-   vec->head = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Vector);
+   TR7_CELL_HEAD(vec) = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Vector);
    return push_recent_cell(tsc, vec);
 }
 /*
@@ -4304,7 +4304,7 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 tr7_t mk_environment(tr7_engine_t tsc, tr7_t lower, int len)
 {
    tr7_environment_t env = get_cells(tsc, 2 + (len > 0 ? len : 1), 0);
-   env->head = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Environment);
+   TR7_CELL_HEAD(env) = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Environment);
    env->lower = lower;
    while (len)
       env->items[--len] = TR7_NIL;
@@ -4325,7 +4325,7 @@ static tr7_pair_t environment_location(tr7_engine_t tsc, tr7_t env, tr7_t symbol
    while (TR7_IS_ENVIRONMENT(env)) {
       /* search the symbol in current 'env' */
       e = TR7_TO_ENVIRONMENT(env);
-      index = hash % (unsigned)TR7_HEAD_UVALUE(e->head);
+      index = hash % (unsigned)TR7_HEAD_UVALUE(TR7_CELL_HEAD(e));
       y = h = e->items[index];
       pair = tr7_unsafe_assq_pair(symbol, y);
       if (pair == NULL) {
@@ -4359,7 +4359,7 @@ static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
    tr7_pair_t loc = environment_location(NULL, env, symbol);
    if (loc == NULL)
       return 0;
-   *value = loc->cdr;
+   *value = TR7_PAIR_CDR(loc);
    return 1;
 }
 /*
@@ -4372,7 +4372,7 @@ static int environment_set(tr7_engine_t tsc, tr7_t symbol, tr7_t value, tr7_t en
    tr7_pair_t loc = environment_location(tsc, env, symbol);
    if (loc == NULL)
       return 0;
-   loc->cdr = value;
+   TR7_PAIR_CDR(loc) = value;
    return 1;
 }
 /*
@@ -4390,13 +4390,13 @@ static int environment_enumerate_depth(tr7_engine_t tsc, tr7_t env, env_enum_cb_
 
    for (sts = 0, cur = env ; sts == 0 && TR7_IS_ENVIRONMENT(cur) && depth > 0 ; cur = e->lower, depth--) {
       e = TR7_TO_ENVIRONMENT(cur);
-      count = (unsigned)TR7_HEAD_UVALUE(e->head);
+      count = (unsigned)TR7_HEAD_UVALUE(TR7_CELL_HEAD(e));
       for (idx = 0 ; !sts && idx < count ; idx++) {
          y = e->items[idx];
          while (sts == 0 && !TR7_IS_NIL(y)) {
             loc = TR7_TO_PAIR(TR7_CAR(y));
-            if (loc == environment_location(tsc, env, loc->car))
-               sts = fun(tsc, loc->car, loc->cdr, closure);
+            if (loc == environment_location(tsc, env, TR7_PAIR_CAR(loc)))
+               sts = fun(tsc, TR7_PAIR_CAR(loc), TR7_PAIR_CDR(loc), closure);
             y = TR7_CDR(y);
          }
       }
@@ -4494,7 +4494,7 @@ static tr7_t mk_closure(tr7_engine_t tsc, tr7_t description, tr7_t activation_fr
 {
    tr7_closure_t x = GET_CELLS(tsc, x, 0);
 
-   x->head = kind;
+   TR7_CELL_HEAD(x) = kind;
    x->description = description;
    x->activation_frames = activation_frames;
    return push_recent_cell(tsc, x);
@@ -4555,7 +4555,7 @@ static tr7_t mk_parameter(tr7_engine_t tsc, tr7_t init, tr7_t converter)
 {
    tr7_parameter_t p = GET_CELLS(tsc, p, 0);
 
-   p->head = Tr7_Head_Kind_Parameter;
+   TR7_CELL_HEAD(p) = Tr7_Head_Kind_Parameter;
    p->value = init;
    p->converter = converter;
    return push_recent_cell(tsc, p);
@@ -4565,7 +4565,7 @@ static tr7_t mk_parameter(tr7_engine_t tsc, tr7_t init, tr7_t converter)
 static tr7_t parameter_get(tr7_engine_t tsc, tr7_t param)
 {
    tr7_pair_t latest = tr7_assq_pair(param, tsc->stof_params);
-   return latest ? latest->cdr : TR7_TO_PARAMETER(param)->value;
+   return latest ? TR7_PAIR_CDR(latest) : TR7_TO_PARAMETER(param)->value;
 }
 /*
 */
@@ -4573,7 +4573,7 @@ static void parameter_set(tr7_engine_t tsc, tr7_t param, tr7_t value)
 {
    tr7_pair_t latest = tr7_assq_pair(param, tsc->stof_params);
    if (latest)
-      latest->cdr = value;
+      TR7_PAIR_CDR(latest) = value;
    else
       TR7_TO_PARAMETER(param)->value = value;
 }
@@ -4603,12 +4603,12 @@ static void parameter_pop(tr7_engine_t tsc, int count)
 #if USE_SCHEME_LAZY
 static int promise_was_forced(tr7_t p)
 {
-   return TR7_TO_PROMISE(p)->head & TR7_PROMISE_FLAG_FORCED;
+   return TR7_PROMISE_IS_FORCED(TR7_TO_PROMISE(p));
 }
 
 static int promise_is_delay_force(tr7_t p)
 {
-   return TR7_TO_PROMISE(p)->head & TR7_PROMISE_FLAG_DELAY_FORCE;
+   return TR7_PROMISE_IS_DELAY_FORCE(TR7_TO_PROMISE(p));
 }
 
 tr7_t tr7_promise_value(tr7_t p)
@@ -4619,7 +4619,7 @@ tr7_t tr7_promise_value(tr7_t p)
 void tr7_promise_set_value(tr7_t p, tr7_t value)
 {
    tr7_promise_t x = TR7_TO_PROMISE(p);
-   x->head |= TR7_PROMISE_FLAG_FORCED;
+   TR7_CELL_HEAD(x) |= TR7_PROMISE_FLAG_FORCED;
    x->code_or_value = value;
    x->stlocs = TR7_NIL;
 }
@@ -4628,7 +4628,7 @@ static tr7_t mk_promise(tr7_engine_t tsc, int flags, tr7_t expr, tr7_t stlocs)
 {
    tr7_promise_t x = GET_CELLS(tsc, x, 0);
 
-   x->head = Tr7_Head_Kind_Promise | flags;
+   TR7_CELL_HEAD(x) = Tr7_Head_Kind_Promise | flags;
    x->code_or_value = expr;
    x->stlocs = stlocs;
    return push_recent_cell(tsc, x);
@@ -4676,7 +4676,7 @@ static tr7_t mk_record_desc(tr7_engine_t tsc, tr7_t name, tr7_t parent, unsigned
       else
          parent = TR7_FALSE;
    }
-   desc->head = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Record);
+   TR7_CELL_HEAD(desc) = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Record);
    TR7_RECORD_ITEM(desc, Record_Desc_Idx_Self) = TR7_FROM_RECORD(desc);
    TR7_RECORD_ITEM(desc, Record_Desc_Idx_Name) = name;
    TR7_RECORD_ITEM(desc, Record_Desc_Idx_Parent) = parent;
@@ -4713,7 +4713,7 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
       return TR7_VOID;
 
    /* Record it as a record so that gc understands it. */
-   rec->head = TR7_MAKE_HEAD(count, Tr7_Head_Kind_Record);
+   TR7_CELL_HEAD(rec) = TR7_MAKE_HEAD(count, Tr7_Head_Kind_Record);
    TR7_RECORD_ITEM(rec, Record_Idx_RecId) = recdesc;
 
    vec = TR7_AS_VECTOR(init);
@@ -4999,7 +4999,7 @@ static tr7_t mk_transform(tr7_engine_t tsc, tr7_t name, tr7_t ellipsis, tr7_t li
    if (t == NULL)
       return TR7_NIL;
 
-   t->head = Tr7_Head_Kind_Transform;
+   TR7_CELL_HEAD(t) = Tr7_Head_Kind_Transform;
    t->ellipsis = TR7_IS_FALSE(tr7_memq(ellipsis, literals)) ? ellipsis : TR7_NIL;
    t->literals = litt;
    t->rules = rules;
@@ -5223,7 +5223,7 @@ static tr7_t mk_port(tr7_engine_t tsc, port_t * p)
 {
    tr7_port_t x = GET_CELLS(tsc, x, 1);
 
-   x->head = Tr7_Head_Kind_Port;
+   TR7_CELL_HEAD(x) = Tr7_Head_Kind_Port;
    x->_port_ = p;
    return push_recent_cell(tsc, x);
 }
@@ -5925,7 +5925,7 @@ static int track_line(tr7_t linetrack, tr7_t item, tr7_t root, int line, tr7_t t
    /* search root in the track */
    pair = tr7_unsafe_assq_pair(root, linetrack);
    if (pair != NULL)
-      line = TR7_TO_INT(pair->cdr);
+      line = TR7_TO_INT(TR7_PAIR_CDR(pair));
 
    /* end of search ? */
    if (TR7EQ(root, item))
@@ -5952,7 +5952,7 @@ static int track_line(tr7_t linetrack, tr7_t item, tr7_t root, int line, tr7_t t
    }
    else {
       vec = TR7_TO_VECTOR(root);
-      cnt = TR7_HEAD_UVALUE(vec->head);
+      cnt = TR7_HEAD_UVALUE(TR7_CELL_HEAD(vec));
       for(found = 0, idx = 0 ; found == 0 && idx < cnt ; idx++)
          found = track_line(linetrack, item, vec->items[idx], line, trail);
    }
@@ -5967,7 +5967,7 @@ static int search_line(tr7_t linetrack, tr7_t item, tr7_t root)
    /* search item in the track */
    tr7_pair_t pair = tr7_unsafe_assq_pair(item, linetrack);
    if (pair != NULL)
-      return TR7_TO_INT(pair->cdr); /* cool found */
+      return TR7_TO_INT(TR7_PAIR_CDR(pair)); /* cool found */
 
    /* check root */
    if (TR7_IS_VOID(root)) {
@@ -6534,8 +6534,8 @@ static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
          struct tr7_pair here;
          tr7_pair_t hpair = &here;
 #endif
-         hpair->car = item;
-         hpair->cdr = trail;
+         TR7_PAIR_CAR(hpair) = item;
+         TR7_PAIR_CDR(hpair) = trail;
          trail = TR7_FROM_PAIR(hpair);
          /* recursive scan of content of item with current trail */
          if (TR7_IS_PAIR(item)) {
@@ -6553,7 +6553,7 @@ static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
 #endif
          else {
             vec = TR7_TO_VECTOR(item);
-            cnt = TR7_HEAD_UVALUE(vec->head);
+            cnt = TR7_HEAD_UVALUE(TR7_CELL_HEAD(vec));
             for(idx = 0 ; idx < cnt ; idx++)
                anchors = do_scan_loops(tsc, vec->items[idx], anchors, trail);
          }
@@ -6594,7 +6594,7 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
       tr7_pair_t p = tr7_assq_pair(item, set);
       if (p != NULL)
          /* found in the set, increase its count */
-         p->cdr = TR7_FROM_INT(TR7_TO_INT(p->cdr) + 1);
+         TR7_PAIR_CDR(p) = TR7_FROM_INT(TR7_TO_INT(TR7_PAIR_CDR(p)) + 1);
       else {
          /* not found, add to the set */
          set = tr7_cons(tsc, tr7_cons(tsc, item, TR7_FROM_INT(0)), set);
@@ -6614,7 +6614,7 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
 #endif
          else if (TR7_IS_VECTOR(item)) {
             vec = TR7_TO_VECTOR(item);
-            cnt = TR7_HEAD_UVALUE(vec->head);
+            cnt = TR7_HEAD_UVALUE(TR7_CELL_HEAD(vec));
             for(idx = 0 ; idx < cnt ; idx++)
                set = do_scan_shareds(tsc, vec->items[idx], set);
          }
@@ -6798,7 +6798,7 @@ static void print_double(tr7_engine_t tsc, port_t *pt, int pflags, double num)
 
 static void print_vector(tr7_engine_t tsc, port_t *pt, int pflags, tr7_vector_t vector, tr7_t anchors)
 {
-   tr7_uint_t idx, cnt = TR7_HEAD_UVALUE(vector->head); /* TODO: MACRO */
+   tr7_uint_t idx, cnt = TR7_HEAD_UVALUE(TR7_CELL_HEAD(vector)); /* TODO: MACRO */
    port_write_utf8_length(tsc, pt, "#(", 2);
    for(idx = 0 ; idx < cnt ; idx++) {
       if (idx)
@@ -6865,8 +6865,8 @@ static int print_anchor(tr7_engine_t tsc, port_t *pt, tr7_t item, tr7_t anchors)
 
 static void print_pair(tr7_engine_t tsc, port_t *pt, int pflags, tr7_pair_t head, tr7_t anchors)
 {
-   tr7_t car = head->car;
-   tr7_t cdr = head->cdr;
+   tr7_t car = TR7_PAIR_CAR(head);
+   tr7_t cdr = TR7_PAIR_CDR(head);
 
 #define PRINT_ABBREV(sym, bref, len) \
    if (TR7EQ(car, SYMBOL(sym)) && TR7_IS_PAIR(cdr) && TR7_IS_NIL(TR7_CDR(cdr))) { \
@@ -7960,7 +7960,7 @@ static tr7_t mk_continuation(tr7_engine_t tsc)
 {
    size_t szstack = (size_t)(tsc->stack.tail - tsc->stack.cur);
    tr7_continuation_t x = get_cells(tsc, szstack + NCELL_OF_PTR(x), 0);
-   x->head = TR7_MAKE_HEAD(szstack, Tr7_Head_Kind_Continuation);
+   TR7_CELL_HEAD(x) = TR7_MAKE_HEAD(szstack, Tr7_Head_Kind_Continuation);
    x->dynawind = tsc->stof_dynawinds;
    memcpy(&x->stack, tsc->stack.cur, szstack * sizeof(tr7_t));
    return push_recent_cell(tsc, x);
@@ -7969,7 +7969,7 @@ static tr7_t mk_continuation(tr7_engine_t tsc)
 */
 static eval_status_t call_continuation(tr7_engine_t tsc, tr7_continuation_t cont, int nargs)
 {
-   tr7_int_t szstack = TR7_HEAD_VALUE(cont->head);
+   tr7_int_t szstack = TR7_HEAD_VALUE(TR7_CELL_HEAD(cont));
    tr7_t *ncur = tsc->stack.tail - (szstack + nargs);
    if (stack_ensure(tsc, (unsigned)(szstack + nargs)) < 0)
       return error_out_of_memory(tsc);
@@ -8053,7 +8053,7 @@ tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
    if (!ff)
       return TR7_FALSE;
 
-   ff->head = TR7_MAKE_HEAD(0, Tr7_Head_Kind_Foreign);
+   TR7_CELL_HEAD(ff) = TR7_MAKE_HEAD(0, Tr7_Head_Kind_Foreign);
    ff->definition = funcdef;
    return push_recent_cell(tsc, ff);
 }
@@ -8318,7 +8318,7 @@ static int import_rename_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closur
    tr7_pair_t ren = tr7_assq_pair(sym, s->list);
    if (ren != NULL) {
       s->done = TR7_CONS2(tsc, sym, s->done);
-      sym = TR7_CAR(ren->cdr);
+      sym = TR7_CAR(TR7_PAIR_CDR(ren));
    }
    return s->callback(tsc, sym, val, s->closure);
 }
@@ -12612,7 +12612,7 @@ static tr7_t solve_datums(tr7_t item, tr7_t datums)
    }
    else if (TR7_IS_VECTOR(item)) {
       vec = TR7_TO_VECTOR(item);
-      cnt = TR7_HEAD_UVALUE(vec->head);
+      cnt = TR7_HEAD_UVALUE(TR7_CELL_HEAD(vec));
       for(idx = 0 ; idx < cnt ; idx++)
          vec->items[idx] = solve_datums(vec->items[idx], datums);
    }
@@ -13370,7 +13370,7 @@ static tr7_t exec_store(tr7_engine_t tsc, tr7_t code, tr7_t val)
    if (TR7EQ(item, INSTR(SETG))) {
       symb = TR7_CAR(code);
       loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(symb));
-      loc->cdr = val;
+      TR7_PAIR_CDR(loc) = val;
    }
    else {
       locals = TR7_TO_VECTOR(tsc->stof_locals);
@@ -13512,9 +13512,9 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
 
          val = TR7_CAR(code);
          loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
-         if (TR7_IS_VOID(loc->cdr))
-            return Error_1(tsc, "unbound variable", loc->car);
-         tsc->values[0] = loc->cdr;
+         if (TR7_IS_VOID(TR7_PAIR_CDR(loc)))
+            return Error_1(tsc, "unbound variable", TR7_PAIR_CAR(loc));
+         tsc->values[0] = TR7_PAIR_CDR(loc);
          tsc->nvalues = 1;
          code = TR7_CDR(code);
 
@@ -13545,7 +13545,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
          val = TR7_CAR(code);
          loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
          val = tsc->values[0];
-         loc->cdr = val;
+         TR7_PAIR_CDR(loc) = val;
          code = TR7_CDR(code);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
@@ -13554,9 +13554,9 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
 
          val = TR7_CAR(code);
          loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
-         if (TR7_IS_VOID(loc->cdr))
-            return Error_1(tsc, "unbound variable", loc->car);
-         PUSH(tsc, loc->cdr);
+         if (TR7_IS_VOID(TR7_PAIR_CDR(loc)))
+            return Error_1(tsc, "unbound variable", TR7_PAIR_CAR(loc));
+         PUSH(tsc, TR7_PAIR_CDR(loc));
          code = TR7_CDR(code);
 
       CASE(item, INSTR(GETLA))
@@ -14202,7 +14202,7 @@ static int compile_search_value(cpl_t cpl, tr7_t symbol, tr7_t *value)
 {
    tr7_pair_t loc;
    int r = compile_search_pseudoloc(cpl, symbol, &loc);
-   *value = loc->cdr;
+   *value = TR7_PAIR_CDR(loc);
    return r;
 }
 /*
@@ -14243,7 +14243,7 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
       if (rc <= 0)
          rc = cpl_emit2(cpl, INSTR(SETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
       else {
-         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(loc->cdr));
+         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(TR7_PAIR_CDR(loc)));
          if (--rc)
             rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc), index);
          else
@@ -14261,12 +14261,12 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
       rc = cpl_error_not_a_symbol(cpl, name);
    else {
       rc = compile_search_pseudoloc(cpl, name, &loc);
-      if (TR7_IS_SYNTAX(loc->cdr) || TR7_IS_TRANSFORM(loc->cdr))
+      if (TR7_IS_SYNTAX(TR7_PAIR_CDR(loc)) || TR7_IS_TRANSFORM(TR7_PAIR_CDR(loc)))
          rc = cpl_error_validity(cpl, "symbol is a syntax", name);
       else if (rc <= 0)
          rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
       else {
-         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(loc->cdr));
+         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(TR7_PAIR_CDR(loc)));
          if (--rc)
             rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc), index);
          else
@@ -15920,7 +15920,7 @@ static void syntax_capture(struct trfmr *trf, tr7_t symbol, tr7_t value, int cap
    /* get the capture data */
    pair = tr7_assq_pair(symbol, trf->variables);
    if (pair != NULL)
-      x = pair->cdr; /* skip recorded depth */
+      x = TR7_PAIR_CDR(pair); /* skip recorded depth */
    else {
       /* not found, add it */
       x =  TR7_LIST1(trf->tsc, TR7_FROM_INT(capture_depth));
@@ -16184,7 +16184,7 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7
    }
 
    /* the captured item */
-   x = pair->cdr;
+   x = TR7_PAIR_CDR(pair);
    idth = TR7_TO_INT(TR7_CAR(x));
    x = TR7_CDR(x);
    d = 0;
@@ -16195,7 +16195,7 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7
       pair = tr7_assq_pair(TR7_FROM_INT(j), x);
       if (pair == NULL)
          return -1;
-      x = pair->cdr;
+      x = TR7_PAIR_CDR(pair);
    }
    j = idth ? trf->indexes[d] : 0;
    while (j && TR7_IS_PAIR(x)) {
@@ -16309,7 +16309,7 @@ static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr,
    while (cpl != NULL && (pair = tr7_assq_pair(transformer, cpl->vsyn)) == NULL)
       cpl = cpl->upper;
    trf.cpltrf = cpl;
-   trf.dvars = pair == NULL ? TR7_NIL : pair->cdr;
+   trf.dvars = pair == NULL ? TR7_NIL : TR7_PAIR_CDR(pair);
    t = TR7_TO_TRANSFORM(transformer);
    trf.trf = t;
    trf.ellipsis = t->ellipsis;
@@ -16465,7 +16465,7 @@ static int declare_define_syntax(cpl_t cpl, tr7_t args)
       tr7_pair_t loc = environment_location(cpl->tsc, cpl->tsc->curenv, keyword);
       if (loc == NULL)
          return cpl_oom(cpl);
-      loc->cdr = TR7_VOID;
+      TR7_PAIR_CDR(loc) = TR7_VOID;
    }
    return 0;
 }
@@ -16495,7 +16495,7 @@ static int compile_define_syntax_wvars(cpl_t cpl, tr7_t args, tr7_t wvars)
       loc = environment_location(cpl->tsc, cpl->tsc->curenv, keyword);
    if (loc == NULL)
       return cpl_oom(cpl);
-   loc->cdr = trf;
+   TR7_PAIR_CDR(loc) = trf;
    return 0;
 }
 
@@ -17133,14 +17133,14 @@ static int compile_expr_checked(cpl_t cpl, tr7_t expr, int predeclared)
    if (TR7_IS_PAIR(expr)) {
       /* yes, get the head of the pair */
       pair = TR7_TO_PAIR(expr);
-      head = pair->car;
+      head = TR7_PAIR_CAR(pair);
 
       if (cpl_is_symbol(cpl, head)) {
          /* when symbol, look at it */
          rc = compile_search_value(cpl, head, &vvalue);
          /* is it a predefined syntax? */
          if (TR7_IS_SYNTAX(vvalue))
-            return compile_syntax(cpl, pair->cdr, vvalue, predeclared);
+            return compile_syntax(cpl, TR7_PAIR_CDR(pair), vvalue, predeclared);
          /* is it a program syntax? */
          if (TR7_IS_TRANSFORM(vvalue)) {
             rc = eval_syntax_rules_transform(cpl, vvalue, expr, &trf);
@@ -17177,7 +17177,7 @@ static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared)
    tr7_t line = cpl->cur_line;
    tr7_pair_t pos = tr7_assq_pair(expr, cpl->tsc->line_starts);
    if (pos != NULL)
-      line = pos->cdr;
+      line = TR7_PAIR_CDR(pos);
 #endif
    rc = compile_expr_checked(cpl, expr, predeclared);
    if (rc < 0 && TR7_IS_VOID(cpl->error->expr))

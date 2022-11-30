@@ -746,7 +746,7 @@ typedef enum tr7_head_kind
 union tr7_cell
 {
    tr7_head_t head;  /* common case, standard head of a cell */
-   tr7_t      ____;  /* not used, here to ensure coherency of union */
+   tr7_t      ____;  /* not used, here to ensure the union match a tr7_t */
 };
 /*
 * Macros for manipulating cells, tr7_t value wraps a pointer to a cell
