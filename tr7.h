@@ -586,7 +586,7 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 /*
 * The function `tr7_cons_n` tries to be efficient when it reclaims pairs
 * from memory. So it is recommended to use it instead of calling repeatedly
-* `tr7_cons`. The helpers macros ̀TR7_CONSn` and `TR7_LISTn` should be used
+* `tr7_cons`. The helpers macros `TR7_CONSn` and `TR7_LISTn` should be used
 * to make calls simpler.
 *
 * ### Macro TR7_LIST_N
@@ -653,7 +653,7 @@ typedef intptr_t tr7_head_t;
 * *    +---+---+ - - - - - +---+---+---+---+---+---+
 * *    |   V A L U E       |MUT|    K I N D        |
 * *    +---+---+ - - - - - +---+---+---+---+---+---+
-* *                        <········HEAD···········>
+* *                        <--------HEAD----------->
 * *******************************************************************
 *
 * Where:
@@ -1066,15 +1066,12 @@ struct tr7_vector
 
 
 
-
 /*
 **************************************************************************
 * Defining of foreign functions
 * ------------------------------
 */
 
-/*
-*/
 typedef enum tr7_C_return
 {
    Tr7_C_Return_Error = 0,

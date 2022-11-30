@@ -30,6 +30,7 @@
       (else      doc-end))
    (code0 #f
       (#\/       uncode)
+      (#\newline code0 #f)
       (else      code #f))
    (code #t
       (#\newline code0)
@@ -101,4 +102,5 @@
       (process (cdr (command-line))))
    (else
       (process '())))
+
 
