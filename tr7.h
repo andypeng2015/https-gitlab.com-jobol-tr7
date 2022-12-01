@@ -53,45 +53,33 @@ typedef union  tr7_cell   *tr7_cell_t;
 typedef struct tr7_engine *tr7_engine_t;
 /*
 *****************************************************************************
-* Defining tr7_t
-* --------------
+* Defining `tr7_t`
+* ---------------
 *
-* A tr7_t value is a pointer with encoded low bits, a common technic
+* A `tr7_t` value is a pointer with encoded low bits, a common technic
 * to save memory and bits. And saving memory and bits a good thing no?
 *
 * The bad thing is that in most cases accessing the memory referenced
 * directly using the pointer is just not possible!
 *
-* For that reason, defining tr7_t as a pointer is a bad idea. So
+* For that reason, defining `tr7_t` as a pointer is a bad idea. So
 * tr7_t is defined as a signed integer of the size of a pointer.
 *
 * But using integer instead of pointers can be an issue when debugging
-* internals of TR7. A tiny help in some case is to in fact declare that
-* tr7_t is a pointer to a pair. Pair are of common use and, consequently,
-* are the tartget of plain pointers.
-* In that case, you can define TR7_WANT_DEBUG_POINTER like below:
-*
-* #define TR7_WANT_DEBUG_POINTER 1
-*
-* But be aware it will makes many pointers irrevelant and unaligned.
-* It is not so good in fact...
+* internals of TR7. TODO: facilities for debugging.
 */
-#if !TR7_WANT_DEBUG_POINTER
-typedef intptr_t tr7_t;     /* normal case */
-#else
-typedef tr7_pair_t tr7_t;
-#endif
+typedef intptr_t tr7_t;
 /*
 * Managing to cast pointer and integer is obvious in assembly language
 * and easy in C. But to enlight the code, improve its resilience and
 * allow to have pointers to cells instead of integers, the below
 * macros are used to cast:
 *
-* - TR72I(t): casts a tr7_t value 't' to a intptr_t value
-* - I2TR7(i): casts a intptr_t value 'i' to a tr7_t value
-* - TR72U(t): casts a tr7_t value 't' to a uintptr_t value
-* - U2TR7(u): casts a uintptr_t value 'u' to a tr7_t value
-* - TR7EQ(a,b): returns a boolean value true if a==b
+* - `TR72I(t)`: casts a tr7_t value `t` to a intptr_t value
+* - `I2TR7(i)`: casts a intptr_t value `i` to a tr7_t value
+* - `TR72U(t)`: casts a tr7_t value `t` to a uintptr_t value
+* - `U2TR7(u)`: casts a uintptr_t value `u` to a tr7_t value
+* - `TR7EQ(a,b)`: returns a boolean value true if `a` == `b`
 */
 #define TR72I(t)          ((intptr_t)(t))
 #define I2TR7(i)          ((tr7_t)(intptr_t)(i))
@@ -99,26 +87,60 @@ typedef tr7_pair_t tr7_t;
 #define U2TR7(u)          ((tr7_t)(uintptr_t)(u))
 #define TR7EQ(a,b)        ((a) == (b))
 /*
-* The special value TR7_VOID is intended to represent
-* an invalid value of TR7. On purpose, its value is equal or
-* equivalent to the C value NULL.
+* ### Comparison with `tr7_eq`
 *
-* The value TR7_VOID is used internally for indicating
+* The function `tr7_eq` is equivalent to the C macro `TR7EQ`
+* and to the *Scheme* predicat `eq?`.
+*/
+TR7_EXPORT int tr7_eq(tr7_t a, tr7_t b);
+/*
+* ### Comparison with `tr7_eqv`
+*
+* The function `tr7_eqv` is equivalent to the *Scheme* predicat `eqv?`.
+*/
+TR7_EXPORT int tr7_eqv(tr7_t a, tr7_t b);
+/*
+* ### Comparison with `tr7_equal`
+*
+* The function `tr7_equal` is equivalent to the *Scheme* predicat `equal?`.
+*/
+TR7_EXPORT int tr7_equal(tr7_t a, tr7_t b);
+/*
+*****************************************************************************
+* Defining `TR7_VOID`
+* -------------------
+*
+* The special value `TR7_VOID` is intended to represent
+* an invalid value of TR7. On purpose, its value is equal or
+* equivalent to the C value `NULL`.
+*
+* The value `TR7_VOID` is used internally for indicating
 * a non-value value (or an undefined value).
 */
 #define TR7_VOID          I2TR7(0)
 /*
-* This macro test equality to TR7_VOID:
+* This macro test equality to `TR7_VOID`:
 *
-* - TR7_IS_VOID(t): returns true if t is the predefined TR7_VOID
+* - `TR7_IS_VOID(t)`: returns true if `t` is the predefined `TR7_VOID`
 */
 #define TR7_IS_VOID(t)    TR7EQ(t, TR7_VOID)
 /*
-* As written above, tr7_t use the lower bits of a pointer compatible integer
+*****************************************************************************
+* Defining TR7's pointer tagging
+* ------------------------------
+*
+* As written above, `tr7_t` use the lower bits of a pointer compatible integer
 * to encode the kind of data it represent. A technic known as pointer
 * tagging.
 *
-* The count of bits used for tags is fixed to 3.
+* The count of bits used for tags is fixed to 3 as shown below:
+*
+* ******************************************************************
+* *              <---- 29 or 61 upper bits ---->  2   1   0
+* *             +---+---+ - - - - - +---+---+---+---+---+---+
+* *   tr7_t     |   |   |           |   |   |   | x   x   x |
+* *             +---+---+ - - - - - +---+---+---+---+---+---+
+* ******************************************************************
 *
 * Using 3 bits is not worrying on 64 bits processors because the natural
 * alignemnt of pointers is 8 bytes, implying that the 3 least significants
@@ -138,77 +160,16 @@ typedef tr7_pair_t tr7_t;
 *    for TR7: the width or the mask prefixes the name attributed. Then
 *    the name can be used as prefix for its values, as below
 *
-* For TR7_WIDTH_TAG = 3, a tr7 value is made of:
+* For `TR7_WIDTH_TAG` = 3, a tr7 value is made of:
 *   - a kind on its 3 lower bits
 *   - a value on its 29 or 61 upper bits
 *
-* The 3 least bits are representing 8 values. This values are
-* attributed as below:
-*/
-#define TR7_TAG_PAIR      000 /* pointer to a pair or NIL */
-#define TR7_TAG_EINT      001 /* even integers */
-#define TR7_TAG_CELL      002 /* pointer to a cell */
-#define TR7_TAG_SPECIAL   003 /* special cases */
-#define TR7_TAG_DOUBLE    004 /* pointer to a double */
-#define TR7_TAG_OINT      005 /* odd integers (must be 4 + TR7_TAG_EINT) */
-#define TR7_TAG_SPARE1    006 /* spare pointer */
-#define TR7_TAG_SPARE2    007 /* spare value */
-/*
-* The idea is to implement the following schema:
-*
-* Basic dichotomy:
-*
-* *********************************************************
-* *                  <--- 31 or 63 upper bits ---->   0
-* *                 +---+---+ - - - - - +---+---+---+---+
-* * pointer         |   |   |           |   |   |   | 0 |
-* *                 +---+---+ - - - - - +---+---+---+---+
-* * not pointer     |   |   |           |   |   |   | 1 |
-* *                 +---+---+ - - - - - +---+---+---+---+
-* *********************************************************
-*
-* The basic dichotomy is then refined as below:
-*
-* Wrapped pointers:
-*
-* ******************************************************************
-* *                  <--- 29 or 61 upper bits ---->   2   1   0
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* * tr7_pair_t      |   |   |           |   |   |   | 0 | 0 | 0 |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* * tr7_cell_t      |   |   |           |   |   |   | 0 | 1 | 0 |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* * tr7_double_t    |   |   |           |   |   |   | 1 | 0 | 0 |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* * SPARE POINTER   |   |   |           |   |   |   | 1 | 1 | 0 |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* ******************************************************************
-*
-* Wrapped integrals:
-*
-* *******************************************************************
-* *                  <--- 29 or 61 upper  bits ---->  2   1   0
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* * tr7_int_t even  |   |   |           |   |   |   | 0 | 0 | 1 |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* * SPECIALS        |   |   |           |   |   |   | 0 | 1 | 1 |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* * tr7_int_t odd   |   |   |           |   |   |   | 1 | 0 | 1 |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* * SPARE INTEGRAL  |   |   |           |   |   |   | 1 | 1 | 1 |
-* *                 +---+---+ - - - - - +---+---+---+---+---+---+
-* *******************************************************************
-*
-* When interpreting the meaning of a value, it is important to distinguish
-* between values that must be shifted and values that dont must not
-* be shifted. Pointers must not be shifted, while integrals should
-* generaly be shifted.
-*
 * To help manipulating TR7 values the following macro are defined.
 *
-* - TR7_KIND(t): returns a intptr_t equals to the kind of tr7 value t
-* - TR7_IS_KIND(t,k): return true if kind of tr7 value t is k
-* - TR7_MAKE_EQ(v,k): make a tr7 of kind k and value v
+* - `TR7_KIND(t)`: returns a `intptr_t` equals to the kind of tr7 value `t`
+* - `TR7_IS_KIND(t,k)`: return true if kind of tr7 value `t` is `k`
+* - `TR7_MAKE_EQ(v,k)`: make a tr7 of kind `k` and value `v` not shifted
+*
 * !!! WARNING
 *     for TR7_MAKE_EQ the 3 lower bits of v MUST be zero
 */
@@ -216,9 +177,23 @@ typedef tr7_pair_t tr7_t;
 #define TR7_IS_KIND(t,k)  (TR7_KIND(t) == (k))
 #define TR7_MAKE_EQ(v,k)  I2TR7((intptr_t)(v) | (intptr_t)(k))
 /*
-*****************************************************************************
-* Partition of pointers
-* ---------------------
+* When interpreting the meaning of a `tr7_t` value, it is may worth
+* to distinguish between values that must be shifted and values that
+* dont must not be shifted. Pointers must not be shifted, while integrals
+* should generaly be shifted.
+*
+* For this reason and maybe some other, the tags are partionned
+* in two sets, using the lowest bit: the set of tagged pointers
+* and the set of tagged integrals.
+*
+* ******************************************************************
+* *                   <--- 29 or 61 upper bits ---->   2   1   0
+* *                  +---+---+ - - - - - +---+---+---+---+---+---+
+* * tagged pointers  |   |   |           |   |   |   | x   x   0 |
+* *                  +---+---+ - - - - - +---+---+---+---+---+---+
+* * tagged integrals |   |   |           |   |   |   | x   x   1 |
+* *                  +---+---+ - - - - - +---+---+---+---+---+---+
+* ******************************************************************
 *
 * The lower bit tells if the value is a pointer or not.
 *
@@ -231,15 +206,20 @@ typedef tr7_pair_t tr7_t;
 /*
 * Macros for manipulating pointers are:
 *
-* - TR7_IS_PTR(t): returns a boolean true if the tr7 value t is a pointer
-* - TR7_IS_PTR_KIND(t,k): returns true if the tr7 value t is of kind k and not
-*                         NULL
-* - TR7_TO_PTR(t,k): returns the void* given by the tr7 value t of kind k
-* - TR7_AS_PTR(t,k): returns the void* given by the tr7 value t if of the given
-*                    kind k, or otherwise returns NULL
-* - TR7_FROM_PTR(p,k): returns the tr7_t value for the pointer p of kind k
+* - `TR7_IS_PTR(t)`: returns a boolean true if the tr7 value `t` is a pointer
+* - `TR7_IS_PTR_KIND(t,k)`: returns true if the tr7 value `t` is of kind k and not
+*                         `NULL`
+* - `TR7_TO_PTR(t,k)`: returns the void* given by the tr7 value `t` of kind `k`
+* - `TR7_AS_PTR(t,k)`: returns the void* given by the tr7 value `t` if of the given
+*                    kind `k`, or otherwise returns NULL
+* - `TR7_FROM_PTR(p,k)`: returns the tr7_t value for the pointer `p` of kind `k`
+*
 * !!! WARNING
-*    for TR7_FROM_PTR the 3 lower bits of p MUST be zero
+*    for `TR7_TO_PTR` the 3 lower bits of `p` MUST of kind `k` otherwise the
+*    result is undefined
+*
+* !!! WARNING
+*    for `TR7_FROM_PTR` the 3 lower bits of `p` MUST be zero
 */
 #define TR7_IS_PTR(t)        ((TR72I(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
 #define TR7_IS_PTR_KIND(t,k) (TR7_IS_KIND(t,k) && ((k) || (t)))
@@ -247,13 +227,55 @@ typedef tr7_pair_t tr7_t;
 #define TR7_AS_PTR(t,k)      (TR7_KIND(t) == (k) ? TR7_TO_PTR(t,k) : NULL)
 #define TR7_FROM_PTR(p,k)    TR7_MAKE_EQ(p,k)
 /*
+* The basic dichotomy between tagged pointers and tagged integrals
+* is then refined as below:
+*
+* **Tagged pointers**
+* ******************************************************************
+* *                  <--- 29 or 61 upper bits ---->   2   1   0
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* * tr7_pair_t      |   |   |           |   |   |   | 0   0   0 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* * tr7_cell_t      |   |   |           |   |   |   | 0   1   0 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* * tr7_double_t    |   |   |           |   |   |   | 1   0   0 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* * SPARE POINTER   |   |   |           |   |   |   | 1   1   0 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* ******************************************************************
+*
+* **Tagged integrals**
+* *******************************************************************
+* *                  <--- 29 or 61 upper  bits ---->  2   1   0
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* * tr7_int_t even  |   |   |           |   |   |   | 0   0   1 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* * SPECIALS        |   |   |           |   |   |   | 0   1   1 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* * tr7_int_t odd   |   |   |           |   |   |   | 1   0   1 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* * SPARE INTEGRAL  |   |   |           |   |   |   | 1   1   1 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+
+* *******************************************************************
+*
+* This leads to the attribution of tags below:
+*/
+#define TR7_TAG_PAIR      000 /* pointer to a pair or NIL */
+#define TR7_TAG_EINT      001 /* even integers */
+#define TR7_TAG_CELL      002 /* pointer to a cell */
+#define TR7_TAG_SPECIAL   003 /* special cases */
+#define TR7_TAG_DOUBLE    004 /* pointer to a double */
+#define TR7_TAG_OINT      005 /* odd integers (must be 4 + `TR7_TAG_EINT`) */
+#define TR7_TAG_SPARE1    006 /* spare pointer */
+#define TR7_TAG_SPARE2    007 /* spare value */
+/*
 *****************************************************************************
 * Defining basic integers
 * -----------------------
 *
-* Integers use 2 kinds, this let one more bit for encoding integer values,
+* Integers use 2 tags, this let one more bit for encoding integer values,
 * leading integer values of 30 or 62 bits depending on the target.
-* For this reason, the equality 4 == TR7_TAG_OINT - TR7_TAG_EINT
+* For this reason, the equality 4 == `TR7_TAG_OINT` - `TR7_TAG_EINT`
 * must be kept.
 *
 * For performance, it is needed to define a sub class of tr7_t that merge
@@ -280,11 +302,11 @@ typedef tr7_pair_t tr7_t;
 /*
 * ### Macros for manipulating integers are:
 *
-* - TR7_IS_INT(t): returns a boolean true if the tr7 value t is tr7_(u)int_t
-* - TR7_TO_INT(t): returns the tr7_int_t value of the tr7 value t
-* - TR7_FROM_INT(i): returns the tr7_t value for the tr7_int_t i
-* - TR7_TO_UINT(t): returns the tr7_uint_t value of the tr7 value t
-* - TR7_FROM_UINT(u): returns the tr7_t value for the tr7_uint_t u
+* - `TR7_IS_INT(t)`: returns a boolean true if the tr7 value `t` is `tr7_(u)int_t`
+* - `TR7_TO_INT(t)`: returns the `tr7_int_t` value of the tr7 value `t`
+* - `TR7_FROM_INT(i)`: returns the `tr7_t` value for the `tr7_int_t` `i`
+* - `TR7_TO_UINT(t)`: returns the `tr7_uint_t` value of the tr7 value `t`
+* - `TR7_FROM_UINT(u)`: returns the `tr7_t` value for the `tr7_uint_t` `u`
 *
 * Note that the system doesn't provide a way to distinguish between
 * signed and unsigned version of the wrapped integer. So it should
@@ -306,13 +328,13 @@ typedef tr7_pair_t tr7_t;
 * having their 3 lower bits nul. But take care the pointer MUST have
 * its 3 lower bits nul!
 *
-* ### Macros for manipulating reals, tr7_t value wraps a pointer to a double
+* ### Macros for manipulating reals, `tr7_t` value wraps a pointer to a double
 *
-* - TR7_IS_DOUBLE(t): returns a boolean true if the tr7 value t wraps a tr7_double_t
-* - TR7_TO_DOUBLE(t): returns the tr7_double_t of the tr7 value t
-* - TR7_AS_DOUBLE(t): returns the tr7_double_t of the tr7 value t if of the kind
-*                     real, or otherwise, if t isn't a real, returns NULL
-* - TR7_FROM_DOUBLE(p): returns the tr7_t value for the tr7_double_t p
+* - `TR7_IS_DOUBLE(t)`: returns a boolean true if the tr7 value `t` wraps a `tr7_double_t`
+* - `TR7_TO_DOUBLE(t)`: returns the `tr7_double_t` of the tr7 value `t`
+* - `TR7_AS_DOUBLE(t)`: returns the `tr7_double_t` of the tr7 value `t` if of the kind
+*                     real, or otherwise, if t isn't a real, returns `NULL`
+* - `TR7_FROM_DOUBLE(p)`: returns the `tr7_t` value for the `tr7_double_t` `p`
 */
 #define TR7_IS_DOUBLE(t)    TR7_IS_PTR_KIND(t,TR7_TAG_DOUBLE)
 #define TR7_TO_DOUBLE(t)    ((tr7_double_t)TR7_TO_PTR(t,TR7_TAG_DOUBLE))
@@ -348,7 +370,7 @@ typedef tr7_pair_t tr7_t;
 * *                 +---+---+ - - - - - +---+---+---+---+---+
 * *******************************************************************
 *
-* To improve computing, the 5 lower bits of tr7_t items are treated
+* To improve computing, the 5 lower bits of `tr7_t` items are treated
 * altogether.
 */
 #define TR7_WIDTH_VSP     (2 + TR7_WIDTH_TAG)
@@ -356,12 +378,12 @@ typedef tr7_pair_t tr7_t;
 /*
 * Macros for manipulating very specials are:
 *
-* - TR7_TAG_VSP(k): returns the VSP tag of the for the VSP kind k
-* - TR7_VSP_TAG(t): returns the VSP tag of a tr7_t t
-* - TR7_IS_VSP(k,t): returns true if the tr7_t t is a VSP of kind k
-* - TR7_VSP_VALUE(t): returns the signed value of a special tr7_t t
-* - TR7_VSP_UVALUE(t): returns the unsigned value of a special tr7_t t
-* - TR7_MAKE_VSP(k,v): returns a special tr7_t of ind k and value v
+* - `TR7_TAG_VSP(k)`: returns the VSP tag of the for the VSP kind `k`
+* - `TR7_VSP_TAG(t)`: returns the VSP tag of a `tr7_t` `t`
+* - `TR7_IS_VSP(k,t)`: returns true if the `tr7_t` `t` is a VSP of kind `k`
+* - `TR7_VSP_VALUE(t)`: returns the signed value of a special `tr7_t` `t`
+* - `TR7_VSP_UVALUE(t)`: returns the unsigned value of a special `tr7_t` `t`
+* - `TR7_MAKE_VSP(k,v)`: returns a special `tr7_t` of kind `k` and value `v`
 */
 #define TR7_TAG_VSP(k)      (((k) << TR7_WIDTH_TAG) | TR7_TAG_SPECIAL)
 #define TR7_VSP_TAG(t)      (TR72I(t) & TR7_MASK_VSP)
@@ -380,6 +402,11 @@ typedef tr7_pair_t tr7_t;
 #define TR7_VSP_SPARE        3    /* spare */
 /*
 * Check the kind of predefined
+*
+* - `TR7_IS_CONSTANT(t)`: returns true if `t` is a VSP constant
+* - `TR7_IS_CHARACTER(t)`: returns true if `t` is a character
+* - `TR7_IS_PREDEF(t)`: returns true if `t` is a VSP predefined
+* - `TR7_IS_SPARE(t)`:  returns true if `t` is a VSP SPARE
 */
 #define TR7_IS_CONSTANT(t)   TR7_IS_VSP(TR7_VSP_CONSTANT,(t))
 #define TR7_IS_CHARACTER(t)  TR7_IS_VSP(TR7_VSP_CHARACTER,(t))
@@ -392,9 +419,10 @@ typedef tr7_pair_t tr7_t;
 *
 * It is used to encode some well known constants:
 *
-*  - TR7_NIL             the "NIL" value
-*  - TR7_FALSE TR7_TRUE  the booleans values for False and True
-*  - TR7_EOF             the EOF (end-of-file) mark
+*  - `TR7_NIL`:    NIL value is used for `'()` the empty list
+*  - `TR7_FALSE`:  the boolean value #false
+*  - `TR7_TRUE`:   the boolean value #true
+*  - `TR7_EOF`:    the EOF (end-of-file) mark
 */
 #define TR7_NIL           TR7_MAKE_VSP(TR7_VSP_CONSTANT,0)
 #define TR7_FALSE         TR7_MAKE_VSP(TR7_VSP_CONSTANT,1)
@@ -403,11 +431,11 @@ typedef tr7_pair_t tr7_t;
 /*
 * Macros for manipulating VSP kind VSP_PREDEF are:
 *
-* - TR7_IS_NIL(t): returns true if t is the predefined TR7_NIL
-* - TR7_IS_FALSE(t): returns true if t is the predefined TR7_FALSE
-* - TR7_IS_TRUE(t): returns true if t is the predefined TR7_TRUE
-* - TR7_IS_BOOLEAN(t): returns true if t is TR7_TRUE or TR7_FALSE
-* - TR7_IS_EOF(t): returns true if t is the predefined TR7_EOF
+* - `TR7_IS_NIL(t)`: returns true if `t` is the predefined `TR7_NIL`
+* - `TR7_IS_FALSE(t)`: returns true if `t` is the predefined `TR7_FALSE`
+* - `TR7_IS_TRUE(t)`: returns true if `t` is the predefined `TR7_TRUE`
+* - `TR7_IS_BOOLEAN(t)`: returns true if `t` is `TR7_TRUE` or `TR7_FALSE`
+* - `TR7_IS_EOF(t)`: returns true if `t` is the predefined `TR7_EOF`
 */
 #define TR7_IS_NIL(t)     TR7EQ(t,TR7_NIL)
 #define TR7_IS_FALSE(t)   TR7EQ(t, TR7_FALSE)
@@ -423,10 +451,10 @@ typedef tr7_pair_t tr7_t;
 *
 * Macros for manipulating VSP of this kind are:
 *
-* - TR7_IS_CHAR(t): returns true is tr7_t t wraps a characters
-* - TR7_TO_CHAR(t): returns the tr7_char_t character wrapped by tr7_t t
-* - TR7_FROM_CHAR(c): returns a tr7_t wrapping the tr7_char_t c
-* - TR7_CHAR_MAX: maximum character code point
+* - `TR7_IS_CHAR(t)`: returns true is tr7_t `t` wraps a characters
+* - `TR7_TO_CHAR(t)`: returns the tr7_char_t character wrapped by tr7_t `t`
+* - `TR7_FROM_CHAR(c)`: returns a tr7_t wrapping the tr7_char_t `c`
+* - `TR7_CHAR_MAX`: maximum character code point
 */
 #define TR7_IS_CHAR(t)    TR7_IS_CHARACTER(t)
 #define TR7_TO_CHAR(t)    ((tr7_char_t)TR7_VSP_UVALUE(t))
@@ -447,26 +475,26 @@ struct tr7_pair
 /*
 * ### Macros for manipulating pairs from tr7_pair_t values
 *
-* - TR7_PAIR_CAR(p): returns the tr7_t car of the tr7_pair_t p
-* - TR7_PAIR_CDR(p): returns the tr7_t cdr of the tr7_pair_t p
+* - `TR7_PAIR_CAR(p)`: returns the tr7_t car of the tr7_pair_t `p`
+* - `TR7_PAIR_CDR(p)`: returns the tr7_t cdr of the tr7_pair_t `p`
 */
 #define TR7_PAIR_CAR(p)  (p)->car
 #define TR7_PAIR_CDR(p)  (p)->cdr
 /*
 * ### Macros for manipulating pairs from tr7_t values.
 *
-* - TR7_IS_PAIR(t): returns a boolean true if the tr7 value t points a pair
-* - TR7_TO_PAIR(t): returns the tr_pair_t (pointer to pair) of the tr7 value t
-* - TR7_AS_PAIR(t): returns the tr7_pair_t of the tr7 value t if of the kind
-*                   pair, or otherwise, if t isn't a pair, returns NULL
-* - TR7_FROM_PAIR(p): returns the tr7_t value for the pointer p
+* - `TR7_IS_PAIR(t)`: returns a boolean true if the tr7 value `t` points a pair
+* - `TR7_TO_PAIR(t)`: returns the tr_pair_t (pointer to pair) of the tr7 value `t`
+* - `TR7_AS_PAIR(t)`: returns the tr7_pair_t of the tr7 value `t` if of the kind
+*                   pair, or otherwise, if `t` isn't a pair, returns `NULL`
+* - `TR7_FROM_PAIR(p)`: returns the tr7_t value for the pointer `p`
 */
 #define TR7_IS_PAIR(t)    TR7_IS_PTR_KIND(t,TR7_TAG_PAIR)
 #define TR7_TO_PAIR(t)    ((tr7_pair_t)TR7_TO_PTR(t,TR7_TAG_PAIR))
 #define TR7_AS_PAIR(t)    ((tr7_pair_t)TR7_AS_PTR(t,TR7_TAG_PAIR))
 #define TR7_FROM_PAIR(p)  TR7_FROM_PTR(p,TR7_TAG_PAIR)
 /*
-* ### Macros TR7_CXR
+* ### Macros `TR7_CXR`
 *
 * Level 1 helper macros for accessing pairs.
 *
@@ -474,8 +502,8 @@ struct tr7_pair
 *    !Unsafe! These macros are not checking anything
 *    Use `tr7_cXr_or_void` functions when safety is required.
 *
-* - TR7_CAR(t): returns the tr7_t car of the tr7_t t
-* - TR7_CDR(t): returns the tr7_t cdr of the tr7_t t
+* - `TR7_CAR(t)`: returns the tr7_t car of the tr7_t `t`
+* - `TR7_CDR(t)`: returns the tr7_t cdr of the tr7_t `t`
 */
 #define TR7_CAR(t)       TR7_PAIR_CAR(TR7_TO_PAIR(t))
 #define TR7_CDR(t)       TR7_PAIR_CDR(TR7_TO_PAIR(t))
@@ -529,7 +557,7 @@ struct tr7_pair
 #define TR7_CDDDAR(t)    TR7_CDR(TR7_CDDAR(t))
 #define TR7_CDDDDR(t)    TR7_CDR(TR7_CDDDR(t))
 /*
-* ### Functions tr7_cXr_or_void
+* ### Functions `tr7_cXr_or_void`
 *
 * All these functions, as the end of their names `_or_void` indicates are
 * returning `TR7_VOID` if requested value can not be returned from the given value.
@@ -569,34 +597,34 @@ TR7_EXPORT tr7_t tr7_cddadr_or_void(tr7_t t);
 TR7_EXPORT tr7_t tr7_cdddar_or_void(tr7_t t);
 TR7_EXPORT tr7_t tr7_cddddr_or_void(tr7_t t);
 /*
-* ### tr7_cons
+* ### Function `tr7_cons`
 *
 * This function returns the `tr7_t` value representing the
 * pair `( a . b )` or returns TR7_NIL if it fails.
 */
 TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
 /*
-* ### tr7_cons_n
-*
-* This function returns the `tr7_t` value representing the
-* list `( car[0] car[1] ... car[count-1] . cdr )` or returns `TR7_NIL` if it fails.
-* When count is zero, `cdr` is returned.
+* ### Function `tr7_cons_n`
 */
 TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
 /*
+* This function returns the `tr7_t` value representing the
+* list `( car[0] car[1] ... car[count-1] . cdr )` or returns `TR7_NIL` if it fails.
+* When count is zero, `cdr` is returned.
+*
 * The function `tr7_cons_n` tries to be efficient when it reclaims pairs
 * from memory. So it is recommended to use it instead of calling repeatedly
 * `tr7_cons`. The helpers macros `TR7_CONSn` and `TR7_LISTn` should be used
 * to make calls simpler.
 *
-* ### Macro TR7_LIST_N
-*
-* This macro returns the list `( car[0] car[1] ... car[count-1] )`
-* or `TR7_NIL` on failure.
+* ### Macro `TR7_LIST_N`
 */
 #define TR7_LIST_N(tsc,count,cars)              tr7_cons_n((tsc),(count),(cars),TR7_NIL)
 /*
-* ### Macros TR7_CONSn
+* This macro returns the list `( car[0] car[1] ... car[count-1] )`
+* or `TR7_NIL` on failure.
+*
+* ### Macros `TR7_CONSn`
 *
 * Macros `TR7_CONSn` are wrappers to call the `tr7_cons` or `tr7_cons_n`.
 *
@@ -615,7 +643,7 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 #define TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,l)   tr7_cons_n(tsc,11,(tr7_t[11]){a,b,c,d,e,f,g,h,i,j,k},l)
 #define TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,m) tr7_cons_n(tsc,12,(tr7_t[12]){a,b,c,d,e,f,g,h,i,j,k,l},m)
 /*
-* ### Macros TR7_LISTn
+* ### Macros `TR7_LISTn`
 *
 * Macros `TR7_LISTn` are wrappers to call the `tr7_cons` or `tr7_cons_n`.
 *
@@ -633,6 +661,158 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 #define TR7_LIST10(tsc,a,b,c,d,e,f,g,h,i,j)     TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,TR7_NIL)
 #define TR7_LIST11(tsc,a,b,c,d,e,f,g,h,i,j,k)   TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,TR7_NIL)
 #define TR7_LIST12(tsc,a,b,c,d,e,f,g,h,i,j,k,l) TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,TR7_NIL)
+/*
+* ### Function `tr7_list_length`
+*/
+TR7_EXPORT int        tr7_list_length(tr7_t a);
+/*
+* This function returns the length of the list `a` if `a` is a proper list.
+* Returns -1 if a cycle is detected. Returns -2 minus length before the dot
+* if the list is not terminated by `'()`.
+*
+* Examples:
+* **************************************************
+* * tr7_list_length( '(a b c) )        -->  3
+* * tr7_list_length( '(a b . c) )      --> -4
+* * tr7_list_length( '#1=(a b . #1#) ) --> -1
+* **************************************************
+*
+* ### Function `tr7_reverse_in_place`
+*/
+TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
+/*
+* This functions reverse the list given by `head`, putting `tail` at
+* its end. Returns the head of the reversed list or returns `TR7_VOID`
+* if `head` is not a proper list.
+*
+* The pairs element of the given list are directly changed to reverse
+* the list. There is no allocation.
+*
+* !!! WARNING
+*    This function doesn't detect circular list. If called on circular
+*    list, the behaviour is strange, see below example.
+*
+* !!! WARNING
+*    If called with a dot terminated list, `TR7_VOID` is returned
+*    but the given list is mostly reversed in memory!
+*
+* Examples:
+* *******************************************************************
+* * tr7_reverse_in_place( '(a b c), '(A B C)) -->  '(c b a A B C)
+* * tr7_reverse_in_place( '(a b . c), '(A))   -->  TR7_VOID
+* * tr7_reverse_in_place( '(a . #1=(b c . #1#)), '(X Y))
+* *                                           --> '(Y X a b)
+* *******************************************************************
+*
+* ### Function `tr7_reverse`
+*/
+TR7_EXPORT tr7_t      tr7_reverse(tr7_engine_t tsc, tr7_t head, tr7_t tail);
+/*
+* This functions returns a new list that contains the reverse of the
+* given list `head`, putting `tail` (not a copy) at its end.
+* Returns the head of the reversed list or returns `TR7_VOID`
+* if `head` is not a proper list.
+*
+* !!! WARNING
+*    This function doesn't detect circular list. If called on circular
+*    list, it doesn't return until memory is exhausted.
+*
+* Examples:
+* *******************************************************************
+* * tr7_reverse( '(a b c), '(A B C))            --> '(c b a A B C)
+* * tr7_reverse( '(a b . c), '(A))              --> TR7_VOID
+* * tr7_reverse( '(a . #1=(b c . #1#)), '(X Y)) --> ???
+* *******************************************************************
+*
+* ### Function `tr7_append`
+*/
+TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
+/*
+* ### Function `tr7_get_list_pairs`
+*/
+TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
+/*
+* ### Function `tr7_get_list_cars`
+*/
+TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
+
+/*
+* ### Function `tr7_unsafe_assq_pair`
+*/
+TR7_EXPORT tr7_pair_t tr7_unsafe_assq_pair(tr7_t x, tr7_t list);
+/*
+* ### Function `tr7_unsafe_memq_pair`
+*/
+TR7_EXPORT tr7_pair_t tr7_unsafe_memq_pair(tr7_t x, tr7_t list);
+
+/*
+* ### Function `tr7_assoc_pair`
+*/
+TR7_EXPORT tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
+/*
+* ### Function `tr7_assq_pair`
+*/
+TR7_EXPORT tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
+/*
+* ### Function `tr7_assv_pair`
+*/
+TR7_EXPORT tr7_pair_t tr7_assv_pair(tr7_t x, tr7_t list);
+/*
+* ### Function `tr7_asse_pair`
+*/
+TR7_EXPORT tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list);
+
+/*
+* ### Function `tr7_member_pair`
+*/
+TR7_EXPORT tr7_pair_t tr7_member_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
+/*
+* ### Function `tr7_memq_pair`
+*/
+TR7_EXPORT tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
+/*
+* ### Function `tr7_memv_pair`
+*/
+TR7_EXPORT tr7_pair_t tr7_memv_pair(tr7_t x, tr7_t list);
+/*
+* ### Function `tr7_meme_pair`
+*/
+TR7_EXPORT tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list);
+
+/*
+* ### Function `tr7_assoc`
+*/
+TR7_EXPORT tr7_t      tr7_assoc(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
+/*
+* ### Function `tr7_assq`
+*/
+TR7_EXPORT tr7_t      tr7_assq(tr7_t x, tr7_t list);
+/*
+* ### Function `tr7_assv`
+*/
+TR7_EXPORT tr7_t      tr7_assv(tr7_t x, tr7_t list);
+/*
+* ### Function `tr7_asse`
+*/
+TR7_EXPORT tr7_t      tr7_asse(tr7_t x, tr7_t list);
+
+/*
+* ### Function `tr7_member`
+*/
+TR7_EXPORT tr7_t      tr7_member(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
+/*
+* ### Function `tr7_memq`
+*/
+TR7_EXPORT tr7_t      tr7_memq(tr7_t x, tr7_t list);
+/*
+* ### Function `tr7_memv`
+*/
+TR7_EXPORT tr7_t      tr7_memv(tr7_t x, tr7_t list);
+/*
+* ### Function `tr7_meme`
+*/
+TR7_EXPORT tr7_t      tr7_meme(tr7_t x, tr7_t list);
+
 /*
 *****************************************************************************
 * Defining tr7_head_t
@@ -751,11 +931,11 @@ union tr7_cell
 /*
 * Macros for manipulating cells, tr7_t value wraps a pointer to a cell
 *
-* - TR7_IS_CELL(t): returns a boolean true if the tr7_t value t is for a cell
-* - TR7_TO_CELL(t): returns the tr_cell_t (pointer to cell) of the tr7_t value t
-* - TR7_AS_PAIR(t): returns the tr7_cell_t of the tr7_t value t if t is for a
-*                   cell, or otherwise, if t isn't a cell, returns NULL
-* - TR7_FROM_CELL(c): returns the tr7_t value for the tr7_cell_t c
+* - `TR7_IS_CELL(t)`: returns a boolean true if the tr7_t value `t` is for a cell
+* - `TR7_TO_CELL(t)`: returns the tr_cell_t (pointer to cell) of the tr7_t value `t`
+* - `TR7_AS_PAIR(t)`: returns the tr7_cell_t of the tr7_t value `t` if `t` is for a
+*                   cell, or otherwise, if `t` isn't a cell, returns `NULL`
+* - `TR7_FROM_CELL(c)`: returns the tr7_t value for the tr7_cell_t `c`
 */
 #define TR7_IS_CELL(t)         TR7_IS_PTR_KIND(t,TR7_TAG_CELL)
 #define TR7_TO_CELL(t)         ((tr7_cell_t)TR7_TO_PTR(t,TR7_TAG_CELL))
@@ -764,15 +944,15 @@ union tr7_cell
 /*
 * Macros for manipulating cell's head from tr7_cell_t pointers
 *
-* - TR7_CELL_HEAD(c): Returns the head of the tr7_cell_t c
-* - TR7_CELL_KIND(c): Returns the kind of the tr7_cell_t c
-* - TR7_CELL_IS_KIND(c,k): Returns a boolean true if the tr7_cell_t c is of kind k
-* - TR7_CELL_IS_IMMUTABLE(c): Returns a boolean true if the tr7_cell_t c is immutable
-* - TR7_CELL_SET_IMMUTABLE(c): makes the tr7_cell_t c immutable
-* - TR7_CELL_VALUE(c): Returns the head's signed value of the tr7_cell_t c
-* - TR7_CELL_UVALUE(c): Returns the head's unsigned value of the tr7_cell_t c
-* - TR7_CELL_SET_VALUE(c,v): Sets the head's signed value of the tr7_cell_t c to v
-* - TR7_CELL_SET_UVALUE(c,v): Sets the head's unsigned value of the tr7_cell_t c to v
+* - `TR7_CELL_HEAD(c)`: Returns the head of the tr7_cell_t `c`
+* - `TR7_CELL_KIND(c)`: Returns the kind of the tr7_cell_t `c`
+* - `TR7_CELL_IS_KIND(c,k)`: Returns a boolean true if the tr7_cell_t `c` is of kind `k`
+* - `TR7_CELL_IS_IMMUTABLE(c)`: Returns a boolean true if the tr7_cell_t `c` is immutable
+* - `TR7_CELL_SET_IMMUTABLE(c)`: makes the tr7_cell_t `c` immutable
+* - `TR7_CELL_VALUE(c)`: Returns the head's signed value of the tr7_cell_t `c`
+* - `TR7_CELL_UVALUE(c)`: Returns the head's unsigned value of the tr7_cell_t `c`
+* - `TR7_CELL_SET_VALUE(c,v)`: Sets the head's signed value of the tr7_cell_t `c` to `v`
+* - `TR7_CELL_SET_UVALUE(c,v)`: Sets the head's unsigned value of the tr7_cell_t `c` to `v`
 */
 #define TR7_CELL_HEAD(c)          ((c)->head)
 #define TR7_CELL_KIND(c)          TR7_HEAD_KIND(TR7_CELL_HEAD(c))
@@ -1237,40 +1417,6 @@ TR7_EXPORT int  tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename
 TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 
-
-TR7_EXPORT int tr7_eq(tr7_t a, tr7_t b);
-TR7_EXPORT int tr7_eqv(tr7_t a, tr7_t b);
-TR7_EXPORT int tr7_equal(tr7_t a, tr7_t b);
-
-TR7_EXPORT int        tr7_list_length(tr7_t a);
-TR7_EXPORT tr7_t      tr7_reverse(tr7_engine_t tsc, tr7_t head, tr7_t tail);
-TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
-TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
-TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
-TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
-
-TR7_EXPORT tr7_pair_t tr7_unsafe_assq_pair(tr7_t x, tr7_t list);
-TR7_EXPORT tr7_pair_t tr7_unsafe_memq_pair(tr7_t x, tr7_t list);
-
-TR7_EXPORT tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
-TR7_EXPORT tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
-TR7_EXPORT tr7_pair_t tr7_assv_pair(tr7_t x, tr7_t list);
-TR7_EXPORT tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list);
-
-TR7_EXPORT tr7_pair_t tr7_member_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
-TR7_EXPORT tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
-TR7_EXPORT tr7_pair_t tr7_memv_pair(tr7_t x, tr7_t list);
-TR7_EXPORT tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list);
-
-TR7_EXPORT tr7_t      tr7_assoc(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
-TR7_EXPORT tr7_t      tr7_assq(tr7_t x, tr7_t list);
-TR7_EXPORT tr7_t      tr7_assv(tr7_t x, tr7_t list);
-TR7_EXPORT tr7_t      tr7_asse(tr7_t x, tr7_t list);
-
-TR7_EXPORT tr7_t      tr7_member(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
-TR7_EXPORT tr7_t      tr7_memq(tr7_t x, tr7_t list);
-TR7_EXPORT tr7_t      tr7_memv(tr7_t x, tr7_t list);
-TR7_EXPORT tr7_t      tr7_meme(tr7_t x, tr7_t list);
 
 
 TR7_EXPORT tr7_t tr7_make_bytevector_copy(tr7_engine_t tsc, const uint8_t *bytes, size_t len);
