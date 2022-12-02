@@ -718,16 +718,36 @@ TR7_EXPORT tr7_t      tr7_reverse(tr7_engine_t tsc, tr7_t head, tr7_t tail);
 *    list, it doesn't return until memory is exhausted.
 *
 * Examples:
-* *******************************************************************
-* * tr7_reverse( '(a b c), '(A B C))            --> '(c b a A B C)
-* * tr7_reverse( '(a b . c), '(A))              --> TR7_VOID
-* * tr7_reverse( '(a . #1=(b c . #1#)), '(X Y)) --> ???
-* *******************************************************************
+* ***********************************************************************
+* * tr7_reverse(tsc, '(a b c), '(A B C))            --> '(c b a A B C)
+* * tr7_reverse(tsc, '(a b . c), '(A))              --> TR7_VOID
+* * tr7_reverse(tsc, '(a . #1=(b c . #1#)), '(X Y)) --> CRASH, DON'T DO!
+* ***********************************************************************
 *
 * ### Function `tr7_append`
 */
 TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
 /*
+* This function appends the `nitems` lists of the array `items`
+* in a single list and returns the created new one. As for the scheme
+* procedure, the latest item is shared with the result and does not need
+* to be a neither a list nor a proper list.
+*
+* If any item before the last is not a proper list, TR7_FALSE is returned.
+*
+* Examples:
+* *******************************************************************
+* * tr7_t items[] = {
+* *         tr7_from_utf8(tsc, "#1=(A B C . #1#)"),
+* *         tr7_from_utf8(tsc, "(A B C)"),
+* *         tr7_from_utf8(tsc, "(M N O)"),
+* *         tr7_from_utf8(tsc, "(X Y Z)"),
+* *         tr7_from_int(tsc, 345) };
+* * tr7_append(tsc, 2, &items[1])    --> '(A B C M N O)
+* * tr7_append(tsc, 3, &items[2])    --> '(M N O X Y Z . 345)
+* * tr7_append(tsc, 5, &items[0])    --> TR7_FALSE
+* *******************************************************************
+*
 * ### Function `tr7_get_list_pairs`
 */
 TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);

@@ -26,13 +26,32 @@ of the code in order to improve performance and conformity to
 standard (Scheme is normally compiled). It is also the first
 version that enforce use of import.
 
-Download TR7 at https://gitlab.com/jobol/tr7
+This version, 1.0.0, is complete and efficient. Though released with a
+***WORK IN PROGRESS*** documentation.
 
-Report of issue at https://gitlab.com/jobol/tr7
+Effort is now put on documentation, so the next version, 1.0.1,
+will have a good documentation. Stay tuned.
 
-Help (very welcome) at https://gitlab.com/jobol/tr7
+Links
+-----
 
-Mailing list https://listes.lautre.net/cgi-bin/mailman/listinfo/tr7
+For TR7:
+
+- **Download TR7** at https://gitlab.com/jobol/tr7
+- **Report of issue** at https://gitlab.com/jobol/tr7
+- **Mailing list**: https://listes.lautre.net/cgi-bin/mailman/listinfo/tr7
+
+Scheme:
+
+- **R7RS-small**:      https://small.r7rs.org/
+- **SRFI**:            https://small.r7rs.org/
+- **R7RS benchmark**:  https://ecraven.github.io/r7rs-benchmarks/
+
+Alternatives:
+
+- **GNU guile**:       https://www.gnu.org/software/guile/
+- **S7**:              https://ccrma.stanford.edu/software/snd/snd/s7.html
+- **Implementations**: http://community.schemewiki.org/?scheme-faq-standards#implementations
 
 
 Very quick start
@@ -352,23 +371,33 @@ in later versions.
 
 ### library (tr7 environment)
 
+~~~~~~~~~~~~~~~~ Scheme
 (environment? ANY)
+~~~~~~~~~~~~~~~~
 
    is ANY an environment?
 
+~~~~~~~~~~~~~~~~ Scheme
 (defined? SYMBOL [ENV])
+~~~~~~~~~~~~~~~~
 
    is SYMBOL attached to a value in ENV (current environment by default)
 
+~~~~~~~~~~~~~~~~ Scheme
 (symbols-set)
+~~~~~~~~~~~~~~~~
 
    list of known symbols
 
+~~~~~~~~~~~~~~~~ Scheme
 (current-environment)
+~~~~~~~~~~~~~~~~
 
    the current environment
 
+~~~~~~~~~~~~~~~~ Scheme
 (tr7-environment->list [ENV])
+~~~~~~~~~~~~~~~~
 
    list the symbols of the environment
 
