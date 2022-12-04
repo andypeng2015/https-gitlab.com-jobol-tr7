@@ -20,13 +20,15 @@ VERSION = $(MAJOR).$(MINOR).$(RELEASE)
 # GFLAGS generation flags
 # WFLAGS warming flags
 # OFLAGS optimisation/debug flags
+# DFLAGS debugging flags
 # FFLAGS feature flags
 # EFLAGS extra flags
 # MFLAGS internal make flags
 SFLAGS = -std=c99 -D_POSIX_C_SOURCE=200809L -pedantic
 GFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-unused-parameter
-OFLAGS = -g -O0
+OFLAGS = -O2
+DFLAGS = -g
 FFLAGS =
 EFLAGS =
 MFLAGS = '-DVERSION="${VERSION}"'
@@ -54,7 +56,7 @@ ALL = $(LIBSTA) $(TR7I) tags
 #FFLAGS += -DDUMP_LAMBDAS=1
 
 # set CFLAGS now
-CFLAGS := $(CFLAGS) $(SFLAGS) $(GFLAGS) $(WFLAGS) $(OFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
+CFLAGS := $(CFLAGS) $(SFLAGS) $(GFLAGS) $(WFLAGS) $(OFLAGS) $(DFLAGS) $(FFLAGS) $(EFLAGS) $(MFLAGS)
 
 # rules
 all: $(ALL)
