@@ -1521,6 +1521,10 @@ TR7_EXPORT void tr7_define(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t valu
 TR7_EXPORT int tr7_is_immutable(tr7_t p);
 TR7_EXPORT void tr7_set_immutable(tr7_t p);
 
+TR7_EXPORT tr7_t tr7_read(tr7_engine_t tsc);
+TR7_EXPORT tr7_t tr7_from_utf8_length(tr7_engine_t tsc, const char *expr, size_t length);
+TR7_EXPORT tr7_t tr7_from_utf8(tr7_engine_t tsc, const char *expr);
+
 /*
 * Function to set the 'value' of the string of id 'strid'
 */

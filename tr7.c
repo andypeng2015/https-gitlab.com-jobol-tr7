@@ -5013,16 +5013,6 @@ static tr7_t mk_transform(tr7_engine_t tsc, tr7_t name, tr7_t ellipsis, tr7_t li
 *
 */
 
-static void port_rep_finalize(tr7_engine_t tsc, port_t *pt)
-{
-   if (pt->flags & port_file) {
-      if (pt->flags & port_closeit)
-         fclose(pt->rep.stdio.file);
-   }
-   else if (pt->flags & port_ownbuf)
-      tsc->free(pt->rep.inmem.start);
-}
-
 static void port_rep_close(tr7_engine_t tsc, port_t *pt, int flag)
 {
    pt->flags &= ~flag;
@@ -5032,8 +5022,16 @@ static void port_rep_close(tr7_engine_t tsc, port_t *pt, int flag)
             fclose(pt->rep.stdio.file);
          pt->rep.stdio.filename = TR7_VOID;
       }
+      else if (pt->flags & port_ownbuf)
+         tsc->free(pt->rep.inmem.start);
       pt->flags = port_free;
    }
+}
+
+static void port_rep_free(tr7_engine_t tsc, port_t *pt)
+{
+   port_rep_close(tsc, pt, port_input | port_output);
+   tsc->free(pt);
 }
 
 static port_t *port_rep_for_file(tr7_engine_t tsc, FILE * f, unsigned prop, const char *fn)
@@ -5235,9 +5233,7 @@ static void port_close(tr7_engine_t tsc, tr7_t p, int flag)
 
 static void finalize_port(tr7_engine_t tsc, tr7_cell_t a)
 {
-   port_t *p = TR7_CELL_PORT__PORT_(a);
-   port_rep_finalize(tsc, p);
-   tsc->free(p);
+   port_rep_free(tsc, TR7_CELL_PORT__PORT_(a));
 }
 
 static tr7_t mk_port_cond(tr7_engine_t tsc, port_t * pt)
@@ -17484,6 +17480,34 @@ int tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename)
 
    do_load(tsc);
    return 1;
+}
+
+static tr7_t do_read_pt(tr7_engine_t tsc, port_t *pt)
+{
+   int sts = do_read_with_datum(tsc, pt, 0);
+   return sts < 0 ? TR7_VOID : tsc->values[0];
+}
+
+tr7_t tr7_read(tr7_engine_t tsc)
+{
+   tr7_t port = get_stdport(tsc, IDX_STDIN);
+   return do_read_pt(tsc, TR7__PORT__PORT(port));
+}
+
+tr7_t tr7_from_utf8_length(tr7_engine_t tsc, const char *expr, size_t length)
+{
+   tr7_t result = TR7_VOID;
+   port_t *pt = port_rep_from_string(tsc, TR7_NIL, (uint8_t*)expr, (uint8_t*)&expr[length]);
+   if (pt != NULL) {
+      result = do_read_pt(tsc, pt);
+      port_rep_free(tsc, pt);
+   }
+   return result;
+}
+
+tr7_t tr7_from_utf8(tr7_engine_t tsc, const char *expr)
+{
+   return tr7_from_utf8_length(tsc, expr, strlen(expr));
 }
 
 void tr7_load_string(tr7_engine_t tsc, const char *cmd)
