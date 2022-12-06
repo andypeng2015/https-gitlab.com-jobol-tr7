@@ -122,7 +122,7 @@
 #define USE_TR7_ENVIRONMENT 1
 #endif
 #ifndef USE_TR7_EXTENSION
-#define USE_TR7_EXTENSION 1
+#define USE_TR7_EXTENSION 0
 #endif
 #ifndef USE_TR7_GC
 #define USE_TR7_GC 1
@@ -141,7 +141,6 @@
 *  DUMP_LAMBDAS               : 0 : Allows to dump code of lambdas
 *  SHOW_OPCODES               : 1 : Allows to show names of opcodes
 *  USE_ASCII_NAMES            : 1 : Allows naming ASCII control codes
-*  USE_TR7_EXTENSION     : USE_TR7_EXTENSION : Allows use of loading shared library modules
 *  USE_MATH                   : 1 : Allows use of functions of math.h
 *  EXTRA_TRACING              : 1 : Add extra data to trace execution (if USE_TR7_TRACE)
 *  IGNORE_UNKNOWN_SHARP       : 1 : Ignore unknown sharp expression
@@ -156,9 +155,6 @@
 #endif
 #ifndef USE_ASCII_NAMES
 #define USE_ASCII_NAMES 1
-#endif
-#ifndef USE_TR7_EXTENSION
-#define USE_TR7_EXTENSION 0
 #endif
 #ifndef USE_MATH
 #define USE_MATH 1
