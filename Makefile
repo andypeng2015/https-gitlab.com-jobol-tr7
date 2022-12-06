@@ -33,7 +33,7 @@ DFLAGS = -g
 FFLAGS =
 EFLAGS =
 MFLAGS = '-DVERSION="${VERSION}"'
-LDFLAGS = -Wl,--gc-sections
+LDFLAGS = -Wl,--gc-sections,-z,relro,-z,now
 SYSLIBS += -lm
 
 # name of binary targets
