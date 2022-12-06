@@ -155,8 +155,10 @@ for tuning the build. These variables are:
   GFLAGS  | generation flags
   WFLAGS  | warming flags
   OFLAGS  | optimisation/debug flags
+  DFLAGS  | debugging flags
   FFLAGS  | feature flags
   EFLAGS  | extra flags
+  LDFLAGS | linker flags
 
 So for example, the following command:
 ~~~~~~~~~~~~~~~~~~ sh

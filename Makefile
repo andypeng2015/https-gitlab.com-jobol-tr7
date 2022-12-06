@@ -16,14 +16,15 @@ RELEASE = 0
 VERSION = $(MAJOR).$(MINOR).$(RELEASE)
 
 # compilation flags
-# SFLAGS source conformity flags
-# GFLAGS generation flags
-# WFLAGS warming flags
-# OFLAGS optimisation/debug flags
-# DFLAGS debugging flags
-# FFLAGS feature flags
-# EFLAGS extra flags
-# MFLAGS internal make flags
+# SFLAGS  source conformity flags
+# GFLAGS  generation flags
+# WFLAGS  warming flags
+# OFLAGS  optimisation/debug flags
+# DFLAGS  debugging flags
+# FFLAGS  feature flags
+# EFLAGS  extra flags
+# MFLAGS  internal make flags
+# LDFLAGS linker flags
 SFLAGS = -std=c99 -D_POSIX_C_SOURCE=200809L -pedantic
 GFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-unused-parameter
@@ -32,6 +33,7 @@ DFLAGS = -g
 FFLAGS =
 EFLAGS =
 MFLAGS = '-DVERSION="${VERSION}"'
+LDFLAGS = -Wl,--gc-sections
 SYSLIBS += -lm
 
 # name of binary targets
@@ -71,7 +73,7 @@ $(LIBSO): tr7.dyn.o
 	$(CC) -shared -o $(LIBSO) tr7.dyn.o $(SYSLIBS) -Wl,-soname,$(LIBSO)
 
 $(TR7I): examples/tr7i.c $(LIBSTA)
-	$(CC) $(CFLAGS) -I. -o $(TR7I) examples/tr7i.c $(LIBSTA) -Wl,--gc-sections  $(SYSLIBS) -DDEFLIBPATH='"$(PWD)/tr7libs"'
+	$(CC) $(CFLAGS) -I. -o $(TR7I) examples/tr7i.c $(LIBSTA) $(LDFLAGS) $(SYSLIBS) -DDEFLIBPATH='"$(PWD)/tr7libs"'
 
 tr7.sta.o: tr7.c tr7.h
 	$(CC) $(CFLAGS) -c -o tr7.sta.o  tr7.c -ffunction-sections
