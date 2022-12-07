@@ -52,7 +52,7 @@ Alternatives:
 - **GNU guile**:       https://www.gnu.org/software/guile/
 - **S7**:              https://ccrma.stanford.edu/software/snd/snd/s7.html
 - **Implementations**: http://community.schemewiki.org/?scheme-faq-standards#implementations
-
+- **Comparison**:      https://irvise.xyz/Blog/scheme-implementation-comparison.html
 
 Very quick start
 ----------------
@@ -245,7 +245,7 @@ TR7 also provides some utility libraries int he directory `tr7libs`.
 Programmer's Reference
 ----------------------
 
-The program tr7i.c can be used as a demo of integration.
+The source code **examples/tr7i.c** can be used as a demo of integration.
 
 The interpreter state is initialized with 'tr7_engine_create'.
 Custom memory allocation routines can be installed by filling
@@ -256,9 +256,13 @@ code can be loaded with 'tr7_load_string'.
 
 The interpreter state should be deinitialized with 'tr7_engine_destroy'
 
-DLLs containing foreign functions should define a function named
-'init_tr7'.  This function is called with one parameter a 'tr7_engine_t'.
+The source code **examples/c.c** is showing usage of some function of
+the c interface. It can be comiled with make:
 
+~~~~~~~~~~~~~~~~~~~~~~ sh
+> make demo-c
+> ./demo-c
+~~~~~~~~~~~~~~~~~~~~~~
 
 
 Foreign Functions
@@ -312,6 +316,10 @@ static void init(tr7_engine_t tsc)
    ...
 }
 ~~~~~~~~~~~~~~~~~~~~~
+
+DLLs/shared-objects dynamically loaded when **USE_TR7_EXTENSION**
+is set to 1 must contain a static array of `tr7_C_func_def_t` (as `cexports` above)
+named `_tr7_C_functions_` and whose last element's name is NULL.
 
 
 tr7i

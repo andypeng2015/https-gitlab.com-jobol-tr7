@@ -670,7 +670,7 @@ TR7_EXPORT int        tr7_list_length(tr7_t a);
 * Returns -1 if a cycle is detected. Returns -2 minus length before the dot
 * if the list is not terminated by `'()`.
 *
-* Examples:
+* Examples (see examples/c.c:show_tr7_list_length):
 * **************************************************
 * * tr7_list_length( '(a b c) )        -->  3
 * * tr7_list_length( '(a b . c) )      --> -4
@@ -696,12 +696,12 @@ TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
 *    If called with a dot terminated list, `TR7_VOID` is returned
 *    but the given list is mostly reversed in memory!
 *
-* Examples:
+* Examples (see examples/c.c:show_tr7_reverse_in_place):
 * *******************************************************************
 * * tr7_reverse_in_place( '(a b c), '(A B C)) -->  '(c b a A B C)
 * * tr7_reverse_in_place( '(a b . c), '(A))   -->  TR7_VOID
 * * tr7_reverse_in_place( '(a . #1=(b c . #1#)), '(X Y))
-* *                                           --> '(Y X a b)
+* *                                           --> '(Y X a . #1=(b c . #1#))
 * *******************************************************************
 *
 * ### Function `tr7_reverse`
@@ -735,7 +735,7 @@ TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
 *
 * If any item before the last is not a proper list, TR7_FALSE is returned.
 *
-* Examples:
+* Example (see examples/c.c:show_tr7_append):
 * *******************************************************************
 * * tr7_t items[] = {
 * *         tr7_from_utf8(tsc, "#1=(A B C . #1#)"),

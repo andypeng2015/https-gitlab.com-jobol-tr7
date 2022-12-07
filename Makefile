@@ -82,7 +82,7 @@ tr7.dyn.o: tr7.c tr7.h
 	$(CC) $(CFLAGS) -c -o tr7.dyn.o tr7.c -fPIC
 
 clean:
-	$(RM) -f tr7i libtr7.* *.o */*.o tests/*.result tr7.html
+	$(RM) -f tr7i libtr7.* *.o */*.o tests/*.result tr7.html demo-c
 
 tags: tr7.h tr7.c examples/tr7i.c
 	ctags tr7.h tr7.c examples/tr7i.c || true
@@ -104,7 +104,11 @@ test: $(TR7I)
 updtref:
 	tests/update-references.sh
 
+#---------------------
+# C demo examples
 
+demo-c: examples/c.c $(LIBSTA)
+	$(CC) $(CFLAGS) -I. -o demo-c examples/c.c $(LIBSTA) $(LDFLAGS) $(SYSLIBS)
 
 #---------------------
 # GNUMake compatible only
