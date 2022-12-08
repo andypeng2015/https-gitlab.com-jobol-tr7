@@ -110,21 +110,22 @@ Content and building
 
 The main directory contains:
 
-  file/dir        | description
- -----------------|---------------------------------------------
-  README.txt      | this text
-  COPYING         | BSD-0 license
-  TODO            | note of what is to be done
-  Makefile        | the make file
-  r7rs.pdf        | R7RS small specification
-  tr7.c           | the scheme engine TR7
-  tr7.h           | header for using the scheme engine
-  tr7libs/        | some available libraries (see below)
-  tr7libs/srfi    | some available SRFI (see below)
-  tr7libs/scheme  | some available scheme libraries (see below)
-  tests/          | some tests
-  examples/       | some examples
-  examples/tr7i.c | standalone scheme REPL program using the engine
+  file/dir          | description
+ -------------------|---------------------------------------------
+  README.txt        | this text
+  COPYING           | BSD-0 license
+  TODO              | note of what is to be done
+  Makefile          | the make file
+  r7rs.pdf          | R7RS small specification
+  tr7.c             | the scheme engine TR7
+  tr7.h             | header for using the scheme engine
+  tr7libs/          | some available libraries (see below)
+  tr7libs/srfi      | some available SRFI (see below)
+  tr7libs/scheme    | some available scheme libraries (see below)
+  tests/            | some tests
+  examples/         | some examples
+  examples/tr7i.c   | standalone scheme REPL program using the engine
+  examples/demo-c.c | demo of integration of TR7 in C programs
 
 Compilation can be done using `make` or `bmake`.
 The targets of the `Makefile` are:
@@ -137,6 +138,7 @@ The targets of the `Makefile` are:
   libtr7.so      | dynamic library containing the engine
   test           | make tr7i and run default tests on it
   tr7.html       | make html page using [markdeep](https://casual-effects.com/markdeep)
+  demo-c         | make the C integration demo program
   clean          | remove any generated files
 
 When compiling TR7, some libraries or parts of the code

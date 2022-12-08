@@ -107,8 +107,8 @@ updtref:
 #---------------------
 # C demo examples
 
-demo-c: examples/c.c $(LIBSTA)
-	$(CC) $(CFLAGS) -I. -o demo-c examples/c.c $(LIBSTA) $(LDFLAGS) $(SYSLIBS)
+demo-c: examples/demo-c.c $(LIBSTA)
+	$(CC) $(CFLAGS) -I. -o demo-c examples/demo-c.c $(LIBSTA) $(LDFLAGS) $(SYSLIBS)
 
 #---------------------
 # GNUMake compatible only

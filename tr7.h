@@ -685,7 +685,7 @@ TR7_EXPORT int        tr7_list_length(tr7_t a);
 * Returns -1 if a cycle is detected. Returns -2 minus length before the dot
 * if the list is not terminated by `'()`.
 *
-* Examples (see examples/c.c:show_tr7_list_length):
+* Examples (see demo-c, show_tr7_list_length):
 * **************************************************
 * * tr7_list_length( '(a b c) )        -->  3
 * * tr7_list_length( '(a b . c) )      --> -4
@@ -711,7 +711,7 @@ TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
 *    If called with a dot terminated list, `TR7_VOID` is returned
 *    but the given list is mostly reversed in memory!
 *
-* Examples (see examples/c.c:show_tr7_reverse_in_place):
+* Examples (see demo-c, show_tr7_reverse_in_place):
 * **************************************************************************
 * * tr7_reverse_in_place( '(a b c), '(A B C)) -->  '(c b a A B C)
 * * tr7_reverse_in_place( '(a b . c), '(A))   -->  TR7_VOID
@@ -756,7 +756,7 @@ TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
 * !!! CAUTION
 *    Can trigger garbage collection
 *
-* Example (see examples/c.c:show_tr7_append):
+* Example (see demo-c, show_tr7_append):
 * *******************************************************************
 * * tr7_t items[] = {
 * *         tr7_from_utf8(tsc, "#1=(A B C . #1#)"),
@@ -777,7 +777,7 @@ TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs
 * and store it in `pairs`. It returns the count of pairs extracted that can be less
 * than count and even zero when `list` isn't a pair.
 *
-* Example (see examples/c.c:show_tr7_get_list_pairs):
+* Example (see demo-c, show_tr7_get_list_pairs):
 * **************************************************************************
 * *       +---------+          list
 * * pairs |    *----+------->+-------+-------+
@@ -793,7 +793,10 @@ TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs
 * *       |         |                                +-------+-------+
 * *       +---------+
 * *
+* * tr7_get_list_pairs( '1, pairs, 6)         --> 0
 * * tr7_get_list_pairs( '(A B C), pairs, 6)   --> 3
+* * tr7_get_list_pairs( '(A B C), pairs, 2)   --> 2
+* * tr7_get_list_pairs( '(A B . C), pairs, 6) --> 2
 * **************************************************************************
 *
 * ### Function `tr7_get_list_cars`
