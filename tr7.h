@@ -598,12 +598,15 @@ TR7_EXPORT tr7_t tr7_cdddar_or_void(tr7_t t);
 TR7_EXPORT tr7_t tr7_cddddr_or_void(tr7_t t);
 /*
 * ### Function `tr7_cons`
-*
-* This function returns the `tr7_t` value representing the
-* pair `( a . b )` or returns TR7_NIL if it fails.
 */
 TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
 /*
+* This function returns the `tr7_t` value representing the
+* pair `( a . b )` or returns TR7_NIL if it fails.
+*
+* !!! CAUTION
+*    Can trigger garbage collection
+*
 * ### Function `tr7_cons_n`
 */
 TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
@@ -617,6 +620,9 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 * `tr7_cons`. The helpers macros `TR7_CONSn` and `TR7_LISTn` should be used
 * to make calls simpler.
 *
+* !!! CAUTION
+*    Can trigger garbage collection
+*
 * ### Macro `TR7_LIST_N`
 */
 #define TR7_LIST_N(tsc,count,cars)              tr7_cons_n((tsc),(count),(cars),TR7_NIL)
@@ -624,9 +630,15 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 * This macro returns the list `( car[0] car[1] ... car[count-1] )`
 * or `TR7_NIL` on failure.
 *
+* !!! CAUTION
+*    Can trigger garbage collection
+*
 * ### Macros `TR7_CONSn`
 *
 * Macros `TR7_CONSn` are wrappers to call the `tr7_cons` or `tr7_cons_n`.
+*
+* !!! CAUTION
+*    Any of these macro can trigger garbage collection
 *
 * Example: the macro `TR7_CONS4(tsc,a,b,c,d)` returns the list `( a b c . d )`
 */
@@ -646,6 +658,9 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 * ### Macros `TR7_LISTn`
 *
 * Macros `TR7_LISTn` are wrappers to call the `tr7_cons` or `tr7_cons_n`.
+*
+* !!! CAUTION
+*    Any of these macro can trigger garbage collection
 *
 * Example: the macro `TR7_LIST4(tsc,a,b,c,d)` returns the list `( a b c d )`
 */
@@ -697,12 +712,12 @@ TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
 *    but the given list is mostly reversed in memory!
 *
 * Examples (see examples/c.c:show_tr7_reverse_in_place):
-* *******************************************************************
+* **************************************************************************
 * * tr7_reverse_in_place( '(a b c), '(A B C)) -->  '(c b a A B C)
 * * tr7_reverse_in_place( '(a b . c), '(A))   -->  TR7_VOID
 * * tr7_reverse_in_place( '(a . #1=(b c . #1#)), '(X Y))
 * *                                           --> '(Y X a . #1=(b c . #1#))
-* *******************************************************************
+* **************************************************************************
 *
 * ### Function `tr7_reverse`
 */
@@ -712,6 +727,9 @@ TR7_EXPORT tr7_t      tr7_reverse(tr7_engine_t tsc, tr7_t head, tr7_t tail);
 * given list `head`, putting `tail` (not a copy) at its end.
 * Returns the head of the reversed list or returns `TR7_VOID`
 * if `head` is not a proper list.
+*
+* !!! CAUTION
+*    Can trigger garbage collection
 *
 * !!! WARNING
 *    This function doesn't detect circular list. If called on circular
@@ -735,6 +753,9 @@ TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
 *
 * If any item before the last is not a proper list, TR7_FALSE is returned.
 *
+* !!! CAUTION
+*    Can trigger garbage collection
+*
 * Example (see examples/c.c:show_tr7_append):
 * *******************************************************************
 * * tr7_t items[] = {
@@ -752,6 +773,29 @@ TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
 */
 TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
 /*
+* This function extracts from the given `list` the first `count` pairs at most
+* and store it in `pairs`. It returns the count of pairs extracted that can be less
+* than count and even zero when `list` isn't a pair.
+*
+* Example (see examples/c.c:show_tr7_get_list_pairs):
+* **************************************************************************
+* *       +---------+          list
+* * pairs |    *----+------->+-------+-------+
+* *       +---------+        |   A   |   *   |
+* *       |    *----+---.    +-------+---+---+
+* *       +---------+    \               v
+* *       |    *----+-.   '------------->+-------+-------+
+* *       +---------+  \                 |   B   |   *   |
+* *       |         |   \                +-------+---+---+
+* *       +---------+    \                           v
+* *       |         |     '------------------------->+-------+-------+
+* *       +---------+                                |   C   |   /   |
+* *       |         |                                +-------+-------+
+* *       +---------+
+* *
+* * tr7_get_list_pairs( '(A B C), pairs, 6)   --> 3
+* **************************************************************************
+*
 * ### Function `tr7_get_list_cars`
 */
 TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
