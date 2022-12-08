@@ -47,7 +47,7 @@
 typedef double            *tr7_double_t;
 typedef intptr_t           tr7_int_t;
 typedef uintptr_t          tr7_uint_t;
-typedef unsigned int       tr7_char_t; /* compatible with wint_t */
+typedef unsigned int       tr7_char_t; /* internal substitute to wint_t */
 typedef struct tr7_pair   *tr7_pair_t;
 typedef union  tr7_cell   *tr7_cell_t;
 typedef struct tr7_engine *tr7_engine_t;

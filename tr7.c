@@ -344,6 +344,10 @@
 * SECTION INCLUDING
 * -----------------
 *
+* get tr7.h
+*/
+#include "tr7.h"
+/*
 * Get the standards headers
 */
 #include <string.h>
@@ -357,24 +361,57 @@
 #if !NO_WCHAR
 #  include <wchar.h>
 #  include <wctype.h>
+#  if UINT_MAX != WINT_MAX
+#     undef  WEOF
+#     define WEOF ((tr7_char_t)WINT_MAX)
+      static tr7_char_t _fgetwc_(FILE *stream) { return (tr7_char_t)fgetwc(stream); }
+      static tr7_char_t _fputwc_(tr7_char_t wc, FILE *stream) { return (tr7_char_t)fputwc((wchar_t)wc, stream); }
+#     define fgetwc _fgetwc_
+#     define fputwc _fputwc_
+      static int _iswalpha_(tr7_char_t c) { return iswalpha((wint_t)c); }
+      static int _iswdigit_(tr7_char_t c) { return iswdigit((wint_t)c); }
+      static int _iswlower_(tr7_char_t c) { return iswlower((wint_t)c); }
+      static int _iswspace_(tr7_char_t c) { return iswspace((wint_t)c); }
+      static int _iswupper_(tr7_char_t c) { return iswupper((wint_t)c); }
+#     undef iswalpha
+#     undef iswdigit
+#     undef iswlower
+#     undef iswspace
+#     undef iswupper
+#     define iswalpha _iswalpha_
+#     define iswdigit _iswdigit_
+#     define iswlower _iswlower_
+#     define iswspace _iswspace_
+#     define iswupper _iswupper_
+      static tr7_char_t _towlower_(tr7_char_t c) { return (tr7_char_t)towlower((wint_t)c); }
+      static tr7_char_t _towupper_(tr7_char_t c) { return (tr7_char_t)towupper((wint_t)c); }
+#     define towlower _towlower_
+#     define towupper _towupper_
+#  endif
 #else
-   typedef unsigned int wint_t;
-#  define WEOF ((wint_t)EOF)
-   static int iswalpha(wint_t c) { return isalpha((int)c); }
-   static int iswdigit(wint_t c) { return isdigit((int)c); }
-   static int iswspace(wint_t c) { return isspace((int)c); }
-   static int iswupper(wint_t c) { return isupper((int)c); }
-   static int iswlower(wint_t c) { return islower((int)c); }
-   static wint_t fgetwc(FILE *f) { return (wint_t)fgetc(f); }
-   static wint_t fputwc(wint_t c, FILE *f) { return (wint_t)fputc((int)c,f); }
-   static wint_t towlower(wint_t c) { return (wint_t)tolower((int)c); }
-   static wint_t towupper(wint_t c) { return (wint_t)toupper((int)c); }
+#  undef WEOF
+#  define WEOF ((tr7_char_t)EOF)
+   static int iswalpha(tr7_char_t c) { return isalpha((int)c); }
+   static int iswdigit(tr7_char_t c) { return isdigit((int)c); }
+   static int iswspace(tr7_char_t c) { return isspace((int)c); }
+   static int iswupper(tr7_char_t c) { return isupper((int)c); }
+   static int iswlower(tr7_char_t c) { return islower((int)c); }
+   static tr7_char_t fgetwc(FILE *f) { return (tr7_char_t)fgetc(f); }
+   static tr7_char_t fputwc(tr7_char_t c, FILE *f) { return (tr7_char_t)fputc((int)c,f); }
+   static tr7_char_t towlower(tr7_char_t c) { return (tr7_char_t)tolower((int)c); }
+   static tr7_char_t towupper(tr7_char_t c) { return (tr7_char_t)toupper((int)c); }
 #endif
 #if USE_MATH
 #  include <math.h>
 #endif
 #ifdef _WIN32
 #  define snprintf _snprintf
+#  include <io.h>
+#  define access _access
+#  undef R_OK
+#  undef F_OK
+#  define F_OK 00
+#  define R_OK 04
 #else
 #  include <unistd.h>
 #endif
@@ -395,10 +432,6 @@
 #define DEFAULT_DIR_SEP_CHAR  '/'
 #define DEFAULT_PATH_SEP_CHAR ':'
 #endif
-/*
-* get tr7.h
-*/
-#include "tr7.h"
 /*
 **************************************************************************
 * SECTION CONSTANTS
@@ -3422,14 +3455,14 @@ static int search_access_file(
 static const void *extension_get(const char *extension, const char *entry)
 {
    const void *result = NULL;
-   HMODULE handle = LoadLibrary(module);
+   HMODULE handle = LoadLibrary(extension);
    if (handle != NULL)
       result = (const void*)GetProcAddress(handle, entry);
    if (result == NULL) {
       LPVOID msg_buf;
       FormatMessage(FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_ALLOCATE_BUFFER,
                      NULL, GetLastError(), 0, (LPTSTR) & msg_buf, 0, NULL);
-      fprintf(stderr, "Error loading extension \"%s\": %s\n", extension, msg_buf);
+      fprintf(stderr, "Error loading extension \"%s\": %s\n", extension, (char*)msg_buf);
       LocalFree(msg_buf);
       if (handle != NULL)
          FreeLibrary(handle);
