@@ -25,7 +25,7 @@ VERSION = $(MAJOR).$(MINOR).$(RELEASE)
 # EFLAGS  extra flags
 # MFLAGS  internal make flags
 # LDFLAGS linker flags
-SFLAGS = -std=c99 -D_POSIX_C_SOURCE=200809L -pedantic
+SFLAGS = -std=c11 -D_POSIX_C_SOURCE=200809L -pedantic
 GFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-unused-parameter
 OFLAGS = -O2
