@@ -496,7 +496,7 @@
 *
 * the macro below are TEMPORARILY defining representation
 * of operators. operators aren't procedure, they are evaluated
-* int loop_execute and are not numerous. But it is important
+* int main_loop and are not numerous. But it is important
 * that they have a tr7_t value. This value is temporarily defined
 * as a subset of the constants. TODO: fix their definition.
 *
@@ -512,7 +512,7 @@
 *
 * the macro below are TEMPORARILY defining representation
 * of instructions. instructions aren't procedure, they are evaluated
-* int loop_code as instructions of the virtual processor. ATM, it is important
+* int code_loop as instructions of the virtual processor. ATM, it is important
 * that they have a tr7_t value. This may change in the future. Because
 * there is only little chance of being confused with data, it use, ATM,
 * the spare space of VSP. TODO: fix their definition.
@@ -626,68 +626,81 @@
             ((tsc)->stack.cur += (n))
 /*
 **************************************************************************
-* SECTION TYPING
-* --------------
+* SECTION TYPING-ENUMERATION
+* --------------------------
 *
 * Definition of syntaxid_t, the syntax codes enumeration
 */
-typedef enum {
+typedef enum
+{
 #define _SYNTAX_(FUNC,NAME,CODE)  SYNTAXID(CODE),
 #include __FILE__
    SYNTAXID(MAXDEFINED)
-} syntaxid_t;
+}
+   syntaxid_t;
 /*
 * Definition of procid_t, the procedure codes enumeration
 */
-typedef enum {
+typedef enum
+{
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PROCID(CODE),
 #include __FILE__
    PROCID(MAXDEFINED)
-} procid_t;
+}
+   procid_t;
 /*
 * Definition of operid_t, the operator codes enumeration
 */
-typedef enum {
+typedef enum
+{
 #define ___OPER_(FUNC,CODE)                   OPERID(CODE),
 #include __FILE__
    OPERID(MAXDEFINED)
-} operid_t;
+}
+   operid_t;
 /*
 * Definition of instrid_t, the instruction codes enumeration
 * instruction ids
 */
-typedef enum {
+typedef enum
+{
 #define _INSTR__(CODE)   INSTRID(CODE),
 #if INSTR_FOR_PROC
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   INSTRID(CODE),
 #endif
 #include __FILE__
    INSTRID(MAXDEFINED)
-} instrid_t;
+}
+   instrid_t;
 /*
 * Definition of symbolid_t, the symbol codes enumeration
 */
-typedef enum {
+typedef enum
+{
 #define _SYMBOL_(NAME,CODE)                   SYMBOLID(CODE),
 #define _SYNTAX_(FUNC,NAME,CODE)              SYMBOLID(CODE),
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  SYMBOLID(CODE),
 #include __FILE__
    SYMBOLID(MAXDEFINED)
-} symbolid_t;
+}
+   symbolid_t;
 /*
 * defines the types of error handler
 */
-typedef enum {
+typedef enum
+{
    Guard_Type_Guard,    /* implement 'guard' */
    Guard_Type_Handler,  /* implement 'with-exception-handler' */
    Guard_Type_Root,     /* root REPL evaluation */
    Guard_Type_Leave,    /* leave the loop */
    Guard_Type_Repeat    /* implement reraising exceptions */
-} guard_type_t;
+}
+   guard_type_t;
 /*
 * indexes and count of items in guard vectors
 */
-typedef enum {
+typedef enum
+{
    Guard_Idx_Previous,   /* link to the guard of the guard */
    Guard_Idx_Handler,    /* the handler */
    Guard_Idx_Type,       /* the type as TR7_FROM_INT(type) */
@@ -696,11 +709,13 @@ typedef enum {
    Guard_Idx_Params,     /* head of parameters in the handler */
    Guard_Idx_DynWind,    /* head of dynamic-wind in the handler */
    Guard_Count_Idx       /* count of items for recording a guard */
-} guard_index_t;
+}
+   guard_index_t;
 /*
 * indexes and count of items in dynawind vectors
 */
-typedef enum {
+typedef enum
+{
    DynaWind_Idx_Previous,   /* link to the upper dynamic-wind */
    DynaWind_Idx_Depth,      /* depth of the dynamic-wind as tr7_t value */
    DynaWind_Idx_Before,     /* thunk before */
@@ -709,28 +724,34 @@ typedef enum {
    DynaWind_Idx_Stack,      /* size of the stack of the dynamic-wind */
    DynaWind_Idx_Params,     /* head of parameters */
    DynaWind_Count_Idx       /* count of items for recording dynamic-wind */
-} dynawind_index_t;
+}
+   dynawind_index_t;
 /*
 * The records are internally handled in the same way that vectors
 */
-typedef enum {
+typedef enum
+{
    Record_Idx_RecId, /* index of the record identifier (the record type) */
    Record_Idx_First  /* index of the first real item of the record */
-} record_index_t;
+}
+   record_index_t;
 /*
 * The records descriptors are records whose record identifier is itself.
 */
-typedef enum {
+typedef enum
+{
    Record_Desc_Idx_Self,         /* itself */
    Record_Desc_Idx_Name,         /* name of the record type */
    Record_Desc_Idx_Parent,       /* parent record descriptor */
    Record_Desc_Idx_Field_Count,  /* count of fields */
    Record_Desc_Idx_First_Field   /* index of the first field description */
-} record_desc_index_t;
+}
+   record_desc_index_t;
 /*
 * errors are records
 */
-typedef enum {
+typedef enum
+{
    Error_Idx_Message = Record_Idx_First, /* message of the error */
    Error_Idx_Irritants,                  /* irritants */
 #if USE_TR7_DEBUG
@@ -738,11 +759,13 @@ typedef enum {
 #endif
    _Error_Idx_Last_,                     /* hack for computing count of fields */
    Error_Count_Fields = _Error_Idx_Last_ - Error_Idx_Message
-} error_index_t;
+}
+   error_index_t;
 /*
 * constants for tokens
 */
-typedef enum {
+typedef enum
+{
    Token_EOF,           /* END OF INPUT */
    Token_Left_Par,      /* ( left perenthesis */
    Token_Right_Par,     /* ) right parenthesis */
@@ -760,13 +783,15 @@ typedef enum {
    Token_Comment_Datum, /* #; comment data */
    Token_Comment,       /* COMMENT */
    Token_Error,         /* ERROR */
-} token_type_t;
+}
+   token_type_t;
 /*
 * constants for read errors
 * read error are returned using negative values
 * here the value defined are positives
 */
-typedef enum {
+typedef enum
+{
    read_no_error = 0,               /* no error, must be zero */
    read_error_oom,                  /* Out Of Memory */
    read_error_unexpected_end,       /* unexpected end */
@@ -779,22 +804,26 @@ typedef enum {
    read_error_unbound_datum,        /* invalid datum reference */
    read_error_duplicated_datum,     /* already set datum */
    read_error_illegal_token         /* invalid token */
-} read_status_t;
+}
+   read_status_t;
 /*
 * kind of compile error reported
 */
-typedef enum {
+typedef enum
+{
    Cpl_No_Error,       /* no error */
    Cpl_Error_Syntax,   /* syntax error */
    Cpl_Error_Validity, /* validity error */
    Cpl_Error_Internal, /* internal error */
    Cpl_Error_Eval      /* error reported during evaluation */
-} cpl_error_kind_t;
+}
+   cpl_error_kind_t;
 /*
 * Constants for frames: frames are
 * arrays structured as: #(parent args... locals...)
 */
-typedef enum {
+typedef enum
+{
    Frame_Idx_Link = 0,  /* index of link to parent frame */
 #if USE_TR7_DEBUG
    Frame_Idx_Lambda,    /* index refering the lambda */
@@ -802,12 +831,14 @@ typedef enum {
    Frame_Idx_Code,      /* index refering the current code */
 #endif
    Frame_Idx_Arg0       /* index of the first argument */
-} frame_index_t;
+}
+   frame_index_t;
 /*
 * Constants for lambdas descriptors: lambdas descriptors are
 * arrays structured
 */
-typedef enum {
+typedef enum
+{
    Lambda_Idx_nArgs = 0, /* count of arguments received */
    Lambda_Idx_nLocals,   /* count of local slots required (including args) */
 #if GLOBAL_STACK_SAFETY
@@ -820,27 +851,36 @@ typedef enum {
    Lambda_Idx_LineTrack, /* linetrack data */
 #endif
    Lambda_Count_Idx      /* size of the vector for lambda description */
-} lambda_index_t;
+}
+   lambda_index_t;
 /*
 * Definition of eval status
 * -------------------------
-* TODO: cleanup and comment
+* When evaluated, procedures and operators must return a status
+* indicating to the VM execution unit what is the continuation.
+* The VM has 2 stages: the main-loop and the code-loop.
+* The main-loop runs operators and code-loop until end condition.
+* The code-loop runs the code of scheme procedures until it returns
+* (or raise).
 */
-typedef enum {
-   Cycle_Continue,
-   Cycle_Goto,
-   Cycle_Return,
-   Cycle_Raise,
-   Cycle_Raise_Cont,
-   Cycle_Exit,
-   Cycle_OOM,
-   Cycle_Leave,
-   Cycle_Leave_Error
-} eval_status_t;
+typedef enum
+{
+   Cycle_Continue,    /* continue execution of current code in code-loop */
+   Cycle_Goto,        /* leave code-loop */ 
+   Cycle_Return,      /* leave code-loop and pop procedure frame */
+   Cycle_Raise,       /* leave code-loop raising non-continuable exception */
+   Cycle_Raise_Cont,  /* leave code-loop raising continuable exception */
+   Cycle_Exit,        /* exit all loops and the program */
+   Cycle_OOM,         /* exit with OUT OF MEMORY report */
+   Cycle_Leave,       /* leave code-loop and main-loop */
+   Cycle_Leave_Error  /* leave code-loop and main-loop with an error status */
+}
+   eval_status_t;
 /*
 *  defining port_flag, the flags for handling ports
 */
-typedef enum {
+typedef enum
+{
    port_free = 0,         /* the port is neither active nor used */
    port_file = 1,         /* the port is a FILE */
    port_string = 2,       /* the port is for a string */
@@ -852,11 +892,44 @@ typedef enum {
    port_closeit = 128,    /* indicates that the FILE can be closed */
    port_binary = 256,     /* indicates that the port is binary (not textual) */
    port_ownbuf = 512      /* indicates that the port holds its buffer */
-} port_flag_t;
+}
+   port_flag_t;
 /*
+**************************************************************************
+* SECTION TYPING-CALLBACKS
+* ------------------------
+*
+* Few predefinitions for callbacks
+*/
+typedef struct cpl_s *cpl_t;
+/*
+* callback for enumerating items of environments: the couples 'symbol', 'value'
+*/
+typedef int (*env_enum_cb_t)(tr7_engine_t tsc, tr7_t symbol, tr7_t value, void *closure);
+
+/*
+* definition of a operator functions
+*/
+typedef eval_status_t (*tr7_oper_t)(tr7_engine_t tsc);
+/*
+* definition of a procedure functions
+*/
+typedef eval_status_t (*tr7_proc_t)(tr7_engine_t tsc, int nargs);
+/*
+* compilation callbacks take 2 arguments:
+*  - the compilation context
+*  - the list expression to compile
+*/
+typedef int (*cplcb_t)(cpl_t, tr7_t);
+/*
+**************************************************************************
+* SECTION TYPING-STRUCTURES
+* -------------------------
+*
 * structure for reporting compiling errors
 */
-typedef struct {
+typedef struct
+{
    cpl_error_kind_t kind;   /* kind of error if any */
 #if USE_TR7_DEBUG
    int         line;   /* line of the error */
@@ -865,7 +938,8 @@ typedef struct {
    tr7_t       args;   /* arguments of the error */
    tr7_t       expr;   /* compiled expression */
    tr7_t       error;  /* reported error when kind == Cpl_Error_Eval */
-} cpl_error_t;
+}
+   cpl_error_t;
 /*
 * Compilation occurs in reverse order, continuations are compiled first.
 * Sometime, it makes code harder to understand but generally that
@@ -875,7 +949,8 @@ typedef struct {
 * There is one context per lambda and if needed an extra context
 * for let.. at global scope.
 */
-typedef struct cpl_s {
+struct cpl_s
+{
    tr7_engine_t  tsc;     /* the engine */
    tr7_t         cont;    /* currently compiled continuation */
    tr7_t         vars;    /* list of pairs (symbol . index) */
@@ -892,49 +967,45 @@ typedef struct cpl_s {
    tr7_t         filename;    /* filename */
    int           force_line;  /* force line start */
 #endif
-} *cpl_t;
+};
 /*
 * structure used for saving context of variables
 */
-typedef struct {
+typedef struct
+{
    tr7_t  vars;      /* saved vars */
    tr7_t  vsyn;      /* list of pairs (syntax . vars) */
    int    inlet;     /* saved inlet */
-} cpl_vars_t;
-/*
-* compilation callbacks take 2 arguments:
-*  - the compilation context
-*  - the list expression to compile
-*/
-typedef int (*cplcb_t)(cpl_t, tr7_t);
-/*
-* callback for enumerating items of environments: the couples 'symbol', 'value'
-*/
-typedef int (*env_enum_cb_t)(tr7_engine_t tsc, tr7_t symbol, tr7_t value, void *closure);
+}
+   cpl_vars_t;
 /*
 * structure used for wraping rename, only and except during import
 */
-typedef struct {
+typedef struct
+{
    env_enum_cb_t callback; /* next processing */
    void         *closure;  /* closure of next processing */
    tr7_t         list;     /* list specified */
    tr7_t         done;     /* list of processed items */
-} import_list_t;
+}
+   import_list_t;
 /*
 * structure used for wraping prefix during import
 */
-typedef struct {
+typedef struct
+{
    env_enum_cb_t callback; /* next processing */
    void         *closure;  /* closure of next processing */
    unsigned       offset;  /* offset at end of prefix in buffer */
    char buffer[SIZE_PREFIXING_BUFFER]; /* buffer for building names */
-} import_prefix_t;
+}
+   import_prefix_t;
 /*
 * The same structure is used for file io,
 * for byte or character in-memory buffers
 */
-typedef struct _port_ port_t;
-struct _port_ {
+typedef struct _port_
+{
    unsigned flags;        /* flags of the port */
 #if USE_TR7_DEBUG
    int line;              /* current line number */
@@ -958,7 +1029,8 @@ struct _port_ {
       tr7_char_t stack[UNREAD_COUNT];
       uint8_t count;
    } unread;
-};
+}
+   port_t;
 /*
 * Definition of memory segments
 * -----------------------------
@@ -966,25 +1038,30 @@ struct _port_ {
 * A memory segment holds a fixed count of cells, the list of free
 * cells it has and 2 binary flags per cell.
 */
-typedef struct {
+typedef struct
+{
    unsigned       count;      /* count of cells in the segment */
    uint32_t      *flags;      /* bit array for flags (mark & final) */
    union tr7_cell cells[];    /* cells of the memory segment
                                * on 32 bits, alignment to 8 bytes boundaries
                                * is ensured if memseg is on 8 bytes itself */
-} memseg_t;
+}
+   memseg_t;
 /*
 * The list of successives free cells.
 */
-typedef struct freecell {
+typedef struct freecell
+{
    tr7_uint_t      count;     /* count of successive free cells */
    struct freecell *next;     /* link to next item of the list */
-} freecells_t;
+}
+   freecells_t;
 /*
 * Definition of tr7_engine_t
 * --------------------------
 */
-struct tr7_engine {
+struct tr7_engine
+{
    struct {
          tr7_t *cur;         /* current item of the stack  */
          tr7_t *head;        /* first item of the stack */
@@ -1064,31 +1141,27 @@ struct tr7_engine {
    } strbuff;
 };
 /*
-* definition of a operator functions
-*/
-typedef eval_status_t (*tr7_oper_t)(tr7_engine_t tsc);
-/*
-* definition of a procedure functions
-*/
-typedef eval_status_t (*tr7_proc_t)(tr7_engine_t tsc, int nargs);
-/*
 * definition of operation description
 */
-typedef struct {
+typedef struct
+{
    int8_t min_arity;     /* minimum count of arguments */
    int8_t max_arity;     /* maximum count of arguments */
    uint16_t symbolid;    /* id of the symbol of the procedure */
    const char *argtypes; /* description of arguments' types */
    tr7_proc_t proc;      /* callback implementation function */
-} proc_desc_t;
+}
+   proc_desc_t;
 /*
 * definition a predefined libraries
 */
-typedef struct {
+typedef struct
+{
    const char *name;    /* name ex: (scheme eval) become "scheme/eval" */
    unsigned proc_last;  /* indice of the procedure just after the last of the library */
    unsigned syn_last;   /* indice of the syntax just after the last of the library */
-} libdef_t;
+}
+   libdef_t;
 /*
 **************************************************************************
 * SECTION DECLARATION
@@ -1122,13 +1195,8 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs);
 void save_from_C_call(tr7_engine_t tsc);
 void restore_from_C_call(tr7_engine_t tsc);
 static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t import, void *closure);
-
-
-
-
-
 /*
-* predeclaration of functions for being referenced in arrays
+* predeclaration of functions for being referenced in below data
 */
 #define _SYNTAX_(FUNC,NAME,CODE)                 static int FUNC(cpl_t, tr7_t);
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)     static eval_status_t FUNC(tr7_engine_t, int);
@@ -1151,6 +1219,7 @@ static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 #define _SYNTAX_(FUNC,NAME,CODE)              PRDFSYM(NAME),
 #define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)  PRDFSYM(NAME),
 #include __FILE__
+
 #undef PRDFSYM
 };
 /*
@@ -1202,7 +1271,6 @@ static const char *instr_names[INSTRID(MAXDEFINED)] = {
 #include __FILE__
 };
 #endif
-
 /*
 * fake enum counting the number of previous libraries
 */
@@ -1314,26 +1382,36 @@ static void memfree(tr7_engine_t tsc, void *ptr)
 */
 static unsigned freecells_queue(tr7_engine_t tsc, tr7_cell_t head, unsigned count)
 {
+   /* turns/casts head has freecell item */
    freecells_t *fc = (freecells_t*)head;
+
+   /* just ignore too small blocks */
    if (count < FREECELL_MIN_SUCC)
       return 0;
+
+   /* init freecell */
+   fc->next = NULL;
+   fc->count = count;
+
+   /* add at tail of frees' list */
    if (tsc->freestail)
       tsc->freestail->next = fc;
    else
       tsc->freeshead = fc;
    tsc->freestail = fc;
-   fc->next = NULL;
+
 #if STRESS_GC_RESILIENCE
+#define FREE_MEMORY_MARK ((tr7_head_t)-1)
+   /* if resilience is required, fill freed slots with marker */
    {
       tr7_cell_t it = (tr7_cell_t)(fc + 1);
       tr7_cell_t end = &head[count];
       for (; it != end ; it++)
-#define FREE_MEMORY_MARK ((tr7_head_t)-1)
          TR7_CELL_HEAD(it) = FREE_MEMORY_MARK;
-#undef FREE_MEMORY_MARK
    }
+#undef FREE_MEMORY_MARK
 #endif
-   return fc->count = count;
+   return count;
 }
 /*
 * dequeue the head of free list
@@ -1341,18 +1419,22 @@ static unsigned freecells_queue(tr7_engine_t tsc, tr7_cell_t head, unsigned coun
 static void freecells_dequeue(tr7_engine_t tsc)
 {
    freecells_t *fc = tsc->freeshead;
-   if (!fc)
+   if (fc == NULL)
+      /* no free slot left */
       tsc->nsuccfrees = 0;
    else {
+      /* set current frees */
       tsc->nsuccfrees = fc->count;
       tsc->firstfree = (tr7_cell_t)fc;
-      tsc->freeshead = fc = fc->next;
-      if (!fc)
-         tsc->freestail = fc;
+      /* update free list */
+      tsc->freeshead = fc->next;
+      if (fc->next == NULL)
+         tsc->freestail = NULL;
    }
 }
 /*
 * searchs the memseg containing the cell 'c', return it or 0 when not found
+* dichotomic search.
 */
 static memseg_t *search_memseg(tr7_engine_t tsc, tr7_cell_t c)
 {
@@ -12813,9 +12895,8 @@ static eval_status_t _oper_repl_eval(tr7_engine_t tsc)
 
    x = tsc->values[0];
    /* If we reached the end of file, this loop is done. */
-   if (TR7_IS_EOF(x)) {
+   if (TR7_IS_EOF(x))
       return Cycle_Return;
-   }
    if (tsc->loadflags & LOADF_SHOW_COMPILE) {
       tr7_write(tsc, x);
       tr7_display_string(tsc, "\n");
@@ -13448,7 +13529,7 @@ static tr7_t exec_multistore_values(tr7_engine_t tsc, tr7_t code, tr7_t values[]
 }
 /*
 */
-static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
+static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 {
    /*eval_status_t status;*/
    int inest, iloc, nargs;
@@ -13778,7 +13859,7 @@ static eval_status_t loop_code(tr7_engine_t tsc, tr7_t code)
    return Cycle_Return;
 }
 
-static eval_status_t loop_execute(tr7_engine_t tsc)
+static eval_status_t main_loop(tr7_engine_t tsc)
 {
    eval_status_t es;
    while(tsc->stack.cur != tsc->stack.tail) {
@@ -13804,7 +13885,7 @@ static eval_status_t loop_execute(tr7_engine_t tsc)
             stack_dump(tsc, 7);
          }
 #endif
-         es = loop_code(tsc, oper);
+         es = code_loop(tsc, oper);
          tsc->code = TR7_NIL;
       }
       if (tsc->no_memory) {
@@ -13865,7 +13946,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 {
    prepare_loop_exec(tsc);
    stack_push_safe_1(tsc, code);
-   return loop_execute(tsc);
+   return main_loop(tsc);
 }
 
 /*
@@ -17492,7 +17573,7 @@ static int do_load(tr7_engine_t tsc)
 {
    tsc->retcode = 0;
    stack_push_safe_1(tsc, OPER(REPL_READ));
-   loop_execute(tsc);
+   main_loop(tsc);
    if (tsc->retcode == 0)
       tsc->retcode = tsc->loadflags >= LOADF_NESTING;
    return 0;
@@ -17621,7 +17702,7 @@ tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args)
    prepare_loop_exec(tsc);
    nr = stack_push_list(tsc, args);
    stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nr), func);
-   loop_execute(tsc);
+   main_loop(tsc);
    tsc->loadflags = old_loadflags;
    restore_from_C_call(tsc);
    return tsc->values[0];
