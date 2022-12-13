@@ -2367,10 +2367,9 @@ tr7_t tr7_append(tr7_engine_t tsc, int nitems, tr7_t items[])
 */
 int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
 {
-   tr7_pair_t p;
    int i = 0;
    while (i < count && TR7_IS_PAIR(list)) {
-      pairs[i++] = p = TR7_TO_PAIR(list);
+      tr7_pair_t p = pairs[i++] = TR7_TO_PAIR(list);
       list = TR7_PAIR_CDR(p);
    }
    return i;
@@ -2380,10 +2379,9 @@ int tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[])
 */
 int tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr)
 {
-   tr7_pair_t p;
    int i = 0;
    while (i < count && TR7_IS_PAIR(list)) {
-      p = TR7_TO_PAIR(list);
+      tr7_pair_t p = TR7_TO_PAIR(list);
       cars[i++] = TR7_PAIR_CAR(p);
       list = TR7_PAIR_CDR(p);
    }

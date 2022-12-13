@@ -18,16 +18,17 @@
 #include <stdio.h>
 /*
 *****************************************************************************
-* Default values of TR7_EXPORT used for exporting symbols
-* When compiling for static library or for unix/bsd systems, there is
-* no need to define TR7_EXPORT.
+* Default values of TR7_EXPORT used for exporting symbols.
 *
-* But if you are compiling for windows, you must define it to either:
+* When compiling for static library or for unix/bsd systems, there is
+* no need to define TR7_EXPORT that is by default defined to `extern`.
+*
+* If you are compiling for windows, you may need to TR7_EXPORT as either:
 *  - __declspec(dllexport) when creating/compiling the DLL
 *  - __declspec(dllimport) when compiling the client program
 */
 #ifndef TR7_EXPORT
-#define TR7_EXPORT
+#define TR7_EXPORT extern
 #endif
 /*
 *****************************************************************************
@@ -88,24 +89,32 @@ typedef intptr_t tr7_t;
 #define TR7EQ(a,b)        ((a) == (b))
 /*
 * ### Comparison with `tr7_eq`
-*
-* The function `tr7_eq` is equivalent to the C macro `TR7EQ`
-* and to the *Scheme* predicat `eq?`.
 */
 TR7_EXPORT int tr7_eq(tr7_t a, tr7_t b);
 /*
-* ### Comparison with `tr7_eqv`
+* The function `tr7_eq` is equivalent to the *Scheme* predicat `eq?`.
+* It returns a non zero value when `a` and `b` are equals for `eq?`.
 *
-* The function `tr7_eqv` is equivalent to the *Scheme* predicat `eqv?`.
+* It can compare small integers, characters, booleans and empty list.
+*
+* The function `tr7_eq` uses internal the C macro `TR7EQ`
+* but it can be used as a callback or it can ensure arguments
+* are not expanded more than one time.
+*
+* ### Comparison with `tr7_eqv`
 */
 TR7_EXPORT int tr7_eqv(tr7_t a, tr7_t b);
 /*
-* ### Comparison with `tr7_equal`
+* The function `tr7_eqv` is equivalent to the *Scheme* predicat `eqv?`.
+* It returns a non zero value when `a` and `b` are equals for `eqv?`.
 *
-* The function `tr7_equal` is equivalent to the *Scheme* predicat `equal?`.
+* ### Comparison with `tr7_equal`
 */
 TR7_EXPORT int tr7_equal(tr7_t a, tr7_t b);
 /*
+* The function `tr7_equal` is equivalent to the *Scheme* predicat `equal?`.
+* It returns a non zero value when `a` and `b` are equals for `equal?`.
+*
 *****************************************************************************
 * Defining `TR7_VOID`
 * -------------------
@@ -802,8 +811,38 @@ TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs
 * ### Function `tr7_get_list_cars`
 */
 TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
-
 /*
+* This function extracts from the given `list` the first `count` CARs at most
+* and store it in `cars`. If `cdr` is not NULL, it receives the CDR value
+* corresponding to the last stored CAR.
+*
+* It returns the count of cars extracted that can be less than count.
+*
+* If `list` is not a pair, zero is returned and if not NULL `cdr` is set to `list`. 
+*
+* Example (see demo-c, show_tr7_get_list_cars):
+* **************************************************************************
+* *       +---------+          list
+* * cars  |    A    |        +-------+-------+
+* *       +---------+        |   A   |   *   |
+* *       |    B    |        +-------+---+---+
+* *       +---------+                    v
+* *                                      +-------+-------+
+* * cdr *-.                              |   B   |   *   |
+* *        |                             +-------+---+---+
+* *        v                                         v
+* *       +---------+                                +-------+-------+
+* *       |    *----+------------------------------->|   C   |   /   |
+* *       +---------+                                +-------+-------+
+* *                  
+* *
+* * tr7_get_list_cars( '1, cars, 6, &cdr)         --> 0
+* * tr7_get_list_cars( '(A B C), cars, 6, &cdr)   --> 3
+* * tr7_get_list_cars( '(A B C), cars, 2, &cdr)   --> 2
+* * tr7_get_list_cars( '(A B . C), cars, 6, &cdr) --> 2
+* **************************************************************************
+*
+* 
 * ### Function `tr7_unsafe_assq_pair`
 */
 TR7_EXPORT tr7_pair_t tr7_unsafe_assq_pair(tr7_t x, tr7_t list);

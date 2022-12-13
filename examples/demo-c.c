@@ -1,15 +1,3 @@
-#include <string.h>
-#include <stdlib.h>
-#include <limits.h>
-#include <float.h>
-#include <ctype.h>
-#include <time.h>
-#include <wchar.h>
-#include <locale.h>
-#include <signal.h>
-#ifdef _WIN32
-#  define snprintf _snprintf
-#endif
 
 #include "tr7.h"
 
@@ -123,8 +111,37 @@ void show_tr7_get_list_pairs(tr7_engine_t tsc)
    write_value(tsc, "get-list-pairs.4: ", TR7_FROM_INT(len), "\n");
 }
 /*
+* show usage of function tr7_get_list_cars
+*/
+void show_tr7_get_list_cars(tr7_engine_t tsc)
+{
+   static const int size = 6;
+   static const struct { const char *const expr; const int nbr; } inputs[] = {
+      { "1", size },
+      { "(A B C)", size },
+      { "(A B C)", 2 },
+      { "(A B . C)", size } };
+
+   tr7_t cars[size], cdr, val;
+   int iin, idx, len;
+
+   for (iin = 0 ; iin < (int)(sizeof inputs / sizeof *inputs) ; iin++) {
+      val = tr7_from_utf8(tsc, inputs[iin].expr);
+      len = tr7_get_list_cars(val, inputs[iin].nbr, cars, &cdr);
+      write_value(tsc, "get-list-cars.", TR7_FROM_INT(iin), NULL);
+      write_value(tsc, ": ", TR7_FROM_INT(len), NULL);
+      for (idx = 0 ; idx < len ; idx++) {
+         write_value(tsc, ", CAR[", TR7_FROM_INT(idx), "]=");
+         write_value(tsc, NULL, cars[idx], NULL);
+      }
+      write_value(tsc, ", CDR=", cdr, "\n");
+   }
+}
+/*
 * MAIN
 */
+#include <locale.h>
+
 #if defined(__APPLE__) && !defined (OSX)
 int main()
 {
@@ -159,6 +176,8 @@ int main(int argc, char **argv)
    show_tr7_append(tsc);
    nl(tsc);
    show_tr7_get_list_pairs(tsc);
+   nl(tsc);
+   show_tr7_get_list_cars(tsc);
    tr7_engine_destroy(tsc);
 
    return 0;
