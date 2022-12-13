@@ -242,10 +242,14 @@
 # define NVALUESMAX 20
 #endif
 #ifndef DIR_SEP_CHAR
-#define DIR_SEP_CHAR   DEFAULT_DIR_SEP_CHAR
+#define DIR_SEP_CHAR   '/'
 #endif
 #ifndef PATH_SEP_CHAR
-#define PATH_SEP_CHAR  DEFAULT_PATH_SEP_CHAR
+#ifdef _WIN32
+#define PATH_SEP_CHAR  ':'
+#else
+#define PATH_SEP_CHAR  ';'
+#endif
 #endif
 #ifndef LIB_SEP_CHAR
 #define LIB_SEP_CHAR   DIR_SEP_CHAR
@@ -424,13 +428,6 @@
 #endif
 #ifndef PATH_MAX
 #define PATH_MAX 255
-#endif
-#ifdef _WIN32
-#define DEFAULT_DIR_SEP_CHAR  '\\'
-#define DEFAULT_PATH_SEP_CHAR ';'
-#else
-#define DEFAULT_DIR_SEP_CHAR  '/'
-#define DEFAULT_PATH_SEP_CHAR ':'
 #endif
 /*
 **************************************************************************
