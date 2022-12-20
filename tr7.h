@@ -690,7 +690,7 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 */
 TR7_EXPORT int        tr7_list_length(tr7_t a);
 /*
-* This function returns the length of the list `a` if `a` is a proper list.
+* The function `tr7_list_length` returns the length of the list `a` if `a` is a proper list.
 * Returns -1 if a cycle is detected. Returns -2 minus length before the dot
 * if the list is not terminated by `'()`.
 *
@@ -705,9 +705,9 @@ TR7_EXPORT int        tr7_list_length(tr7_t a);
 */
 TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
 /*
-* This functions reverse the list given by `head`, putting `tail` at
-* its end. Returns the head of the reversed list or returns `TR7_VOID`
-* if `head` is not a proper list.
+* The function `tr7_reverse_in_place` reverse the list given by `head`,
+* putting `tail` at its end. Returns the head of the reversed list or
+* returns `TR7_VOID` if `head` is not a proper list.
 *
 * The pairs element of the given list are directly changed to reverse
 * the list. There is no allocation.
@@ -732,8 +732,8 @@ TR7_EXPORT tr7_t      tr7_reverse_in_place(tr7_t head, tr7_t tail);
 */
 TR7_EXPORT tr7_t      tr7_reverse(tr7_engine_t tsc, tr7_t head, tr7_t tail);
 /*
-* This functions returns a new list that contains the reverse of the
-* given list `head`, putting `tail` (not a copy) at its end.
+* The function `tr7_reverse` returns a new list that contains the reverse
+* of the given list `head`, putting `tail` (not a copy) at its end.
 * Returns the head of the reversed list or returns `TR7_VOID`
 * if `head` is not a proper list.
 *
@@ -755,7 +755,7 @@ TR7_EXPORT tr7_t      tr7_reverse(tr7_engine_t tsc, tr7_t head, tr7_t tail);
 */
 TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
 /*
-* This function appends the `nitems` lists of the array `items`
+* The function `tr7_append` appends the `nitems` lists of the array `items`
 * in a single list and returns the created new one. As for the scheme
 * procedure, the latest item is shared with the result and does not need
 * to be a neither a list nor a proper list.
@@ -782,9 +782,9 @@ TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
 */
 TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
 /*
-* This function extracts from the given `list` the first `count` pairs at most
-* and store it in `pairs`. It returns the count of pairs extracted that can be less
-* than count and even zero when `list` isn't a pair.
+* The function `tr7_get_list_pairs` extracts from the given `list` the first `count`
+* pairs at most and store it in `pairs`. It returns the count of pairs extracted that
+* can be less than count and even zero when `list` isn't a pair.
 *
 * Example (see demo-c, show_tr7_get_list_pairs):
 * **************************************************************************
@@ -812,8 +812,8 @@ TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs
 */
 TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
 /*
-* This function extracts from the given `list` the first `count` CARs at most
-* and store it in `cars`. If `cdr` is not NULL, it receives the CDR value
+* The function `tr7_get_list_cars` extracts from the given `list` the first `count` CARs
+* at most and store it in `cars`. If `cdr` is not NULL, it receives the CDR value
 * corresponding to the last stored CAR.
 *
 * It returns the count of cars extracted that can be less than count.
@@ -842,84 +842,80 @@ TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7
 * * tr7_get_list_cars( '(A B . C), cars, 6, &cdr) --> 2
 * **************************************************************************
 *
-* 
-* ### Function `tr7_unsafe_assq_pair`
+* ### Functions `tr7_unsafe_assq_pair` and `tr7_unsafe_memq_pair`
 */
 TR7_EXPORT tr7_pair_t tr7_unsafe_assq_pair(tr7_t x, tr7_t list);
-/*
-* ### Function `tr7_unsafe_memq_pair`
-*/
 TR7_EXPORT tr7_pair_t tr7_unsafe_memq_pair(tr7_t x, tr7_t list);
-
 /*
-* ### Function `tr7_assoc_pair`
+* The functions `tr7_unsafe_assq_pair` and `tr7_unsafe_memq_pair`
+* are equivalent to the scheme procedure `assq` and `memq`
+* but differ in two ways:
+*
+* - it returns a pointer to the pair found or NULL if not found
+* - it does not check if the list is circular, that is the reason
+*   why it is tagged as 'unsafe'
+* 
+* ### Functions `tr7_assoc_pair` and `tr7_member_pair`
 */
 TR7_EXPORT tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
-/*
-* ### Function `tr7_assq_pair`
-*/
-TR7_EXPORT tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
-/*
-* ### Function `tr7_assv_pair`
-*/
-TR7_EXPORT tr7_pair_t tr7_assv_pair(tr7_t x, tr7_t list);
-/*
-* ### Function `tr7_asse_pair`
-*/
-TR7_EXPORT tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list);
-
-/*
-* ### Function `tr7_member_pair`
-*/
 TR7_EXPORT tr7_pair_t tr7_member_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
 /*
-* ### Function `tr7_memq_pair`
+* The functions `tr7_assoc_pair` and `tr7_member_pair`
+* are equivalent to the scheme procedure `assoc` and `member`
+* but differ in two ways:
+*
+* - they return a pointer to the pair found or NULL if not found
+* - they take a C function as its equality predicate, that function
+*   must return 0 if the 2 values are not equal or else, if equal,
+*   must return a non zero value.
+*
+* Both detect the circular lists, returning NULL in that case.
+* 
+* ### Function `tr7_ass?_pair` and `tr7_mem?_pair`
 */
+TR7_EXPORT tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_assv_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_asse_pair(tr7_t x, tr7_t list);
 TR7_EXPORT tr7_pair_t tr7_memq_pair(tr7_t x, tr7_t list);
-/*
-* ### Function `tr7_memv_pair`
-*/
 TR7_EXPORT tr7_pair_t tr7_memv_pair(tr7_t x, tr7_t list);
-/*
-* ### Function `tr7_meme_pair`
-*/
 TR7_EXPORT tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list);
-
 /*
-* ### Function `tr7_assoc`
+* These functions are equivalent equivalent to the scheme
+* procedure `assq`, `assv`, `asse`, `memq`, `memv`, `meme`
+* but differ in one way:
+*
+* - they return a pointer to the pair found or NULL if not found
+*
+* They detect the circular lists, returning NULL in that case.
+* 
+* ### Function `tr7_assoc` and `tr7_member`
 */
 TR7_EXPORT tr7_t      tr7_assoc(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
-/*
-* ### Function `tr7_assq`
-*/
-TR7_EXPORT tr7_t      tr7_assq(tr7_t x, tr7_t list);
-/*
-* ### Function `tr7_assv`
-*/
-TR7_EXPORT tr7_t      tr7_assv(tr7_t x, tr7_t list);
-/*
-* ### Function `tr7_asse`
-*/
-TR7_EXPORT tr7_t      tr7_asse(tr7_t x, tr7_t list);
-
-/*
-* ### Function `tr7_member`
-*/
 TR7_EXPORT tr7_t      tr7_member(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
 /*
-* ### Function `tr7_memq`
+* The functions `tr7_assoc` and `tr7_member` are equivalent
+* to the scheme procedure `assoc` and `member` but differ in one ways:
+*
+* - they take a C function as its equality predicate, that function
+*   must return 0 if the 2 values are not equal or else, if equal,
+*   must return a non zero value.
+*
+* Both detect the circular lists, returning TR7_FALSE in that case.
+*
+* ### Functions `tr7_ass?` and `tr7_mem?`
 */
+TR7_EXPORT tr7_t      tr7_assq(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_t      tr7_assv(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_t      tr7_asse(tr7_t x, tr7_t list);
 TR7_EXPORT tr7_t      tr7_memq(tr7_t x, tr7_t list);
-/*
-* ### Function `tr7_memv`
-*/
 TR7_EXPORT tr7_t      tr7_memv(tr7_t x, tr7_t list);
-/*
-* ### Function `tr7_meme`
-*/
 TR7_EXPORT tr7_t      tr7_meme(tr7_t x, tr7_t list);
-
 /*
+* These functions are equivalent equivalent to the scheme
+* procedure `assq`, `assv`, `asse`, `memq`, `memv`, `meme`.
+*
+* They detect the circular lists, returning TR7_FALSE in that case.
+* 
 *****************************************************************************
 * Defining tr7_head_t
 * -------------------
