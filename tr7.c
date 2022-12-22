@@ -7707,7 +7707,7 @@ static eval_status_t do_pop_continue_u8_or_EOF(tr7_engine_t tsc, int nargs, int 
 */
 #if USE_TR7_DEBUG
 /*
-* Returns the list of frames
+* Returns the list of frames (name args file line)
 */
 static tr7_t call_stack(tr7_engine_t tsc)
 {
@@ -7728,7 +7728,7 @@ static tr7_t call_stack(tr7_engine_t tsc)
       result = TR7_CONS2(tsc, cur, result);
       iter = TR7_VECTOR_ITEM(frame, Frame_Idx_Caller);
    }
-   return result;
+   return tr7_reverse_in_place(result, TR7_NIL);
 }
 #endif
 /*
@@ -12956,20 +12956,29 @@ static eval_status_t _oper_repl_print(tr7_engine_t tsc)
 /* implement repl, part guard */
 static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
 {
-   tr7_t x;
+   tr7_t x, i;
 
    /* no guard found, print the error */
-   /* TODO TODO TODO TODO */
-   /* TODO TODO TODO TODO */
    x = tsc->stack.cur[0];
-   POP(tsc, 1);
-   tr7_record_t err = tr7_as_record_cond(x, tsc->typdesc_error);
-   if (err != NULL) {
+   if (tr7_is_error(tsc, x)) {
       log_str(tsc, "Error: ");
-      log_item_string(tsc, err->items[1]);
-      if (!TR7_IS_NIL(err->items[2])) {
+      log_item_string(tsc, tr7_error_message(tsc, x));
+      i = tr7_error_irritants(tsc, x);
+      if (!TR7_IS_VOID(i) && !TR7_IS_NIL(i)) {
          log_str(tsc, ": ");
-         log_item(tsc, err->items[2]);
+         log_item(tsc, i);
+      }
+      i = tr7_error_stack(tsc, x);
+      while (TR7_IS_PAIR(i)) {
+         log_str(tsc, "\n   proc ");
+         log_item_string(tsc, TR7_CAAR(i));
+         log_str(tsc, " ");
+         log_item_string(tsc, TR7_CADDAR(i));
+         log_str(tsc, ":");
+         log_item(tsc, TR7_CAR(TR7_CDDDAR(i)));
+         log_str(tsc, " ");
+         log_item(tsc, TR7_CADAR(i));
+         i = TR7_CDR(i);
       }
    }
    else {
@@ -12979,6 +12988,8 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
    log_str(tsc, "\n");
    /* TODO TODO TODO TODO */
    /* TODO hum? env? params? Exit? */
+
+   POP(tsc, 1);
    tsc->retcode = -1;
    stack_push_safe_1(tsc, OPER(REPL_READ)); /* EXIT? */
    return Cycle_Goto;
