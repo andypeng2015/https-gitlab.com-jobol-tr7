@@ -1,4 +1,5 @@
 (define-library (srfi 1)
+  (import (scheme list))
   (export
 ;;; Exported:
    xcons tree-copy list-tabulate cons* list-copy
@@ -32,7 +33,6 @@
    lset-union  lset-intersection  lset-difference  lset-xor  lset-diff+intersection
    lset-union! lset-intersection! lset-difference! lset-xor! lset-diff+intersection!
   )
-  (begin (include "1.scm"))
 )
 
 
