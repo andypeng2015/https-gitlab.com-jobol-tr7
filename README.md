@@ -380,6 +380,26 @@ Some available extra features specific to TR7 are listed below.
 Note that because of the youth of TR7, these extra features may change
 in later versions.
 
+### library (tr7 extra)
+
+~~~~~~~~~~~~~~~~ Scheme
+(car+cdr PAIR)
+~~~~~~~~~~~~~~~~
+
+   returns the values of car and cdr of PAIR (see srfi-1)
+
+~~~~~~~~~~~~~~~~ Scheme
+(length* LIST)
+~~~~~~~~~~~~~~~~
+
+   return -1 if circular list, a positive or null value for
+   proper lists, and for dotted-lists, -1 minus the count of pairs.
+
+~~~~~~~~~~~~~~~~ Scheme
+(reverse! LIST)
+~~~~~~~~~~~~~~~~
+
+   reverse the list in place (see srfi-1)
 
 ### library (tr7 environment)
 

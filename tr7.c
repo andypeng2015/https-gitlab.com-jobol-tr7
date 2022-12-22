@@ -67,6 +67,7 @@
 *  USE_SCHEME_TIME            : 1 : Implement (scheme time)
 *  USE_SCHEME_WRITE           : 1 : Implement (scheme write)
 *  USE_SRFI_136               : 1 : Implement (srfi 136)
+*  USE_TR7_EXTRA              : 1 : Implement (tr7 extra)
 *  USE_TR7_ENVIRONMENT        : 1 : Implement (tr7 environment)
 *  USE_TR7_EXTENSION          : 0 : Implement (tr7 extension)
 *  USE_TR7_GC                 : 1 : Implement (tr7 gc)
@@ -117,6 +118,9 @@
 #endif
 #ifndef USE_SRFI_136
 #define USE_SRFI_136 1
+#endif
+#ifndef USE_TR7_EXTRA
+#define USE_TR7_EXTRA 1
 #endif
 #ifndef USE_TR7_ENVIRONMENT
 #define USE_TR7_ENVIRONMENT 1
@@ -9942,6 +9946,29 @@ static eval_status_t proc_list_copy(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, 1, v);
 }
 
+#if USE_TR7_EXTRA
+/* implement 'car+cdr' */
+static eval_status_t proc_car_cdr(tr7_engine_t tsc, int nargs)
+{
+   tr7_t x = tsc->stack.cur[0];
+   return do_pop_continue_2_values(tsc, 1, TR7_CAR(x), TR7_CDR(x));
+}
+
+/* implement 'length*' */
+static eval_status_t proc_length_star(tr7_engine_t tsc, int nargs)
+{
+   tr7_int_t n = (tr7_int_t)tr7_list_length(tsc->stack.cur[0]);
+   return do_pop_continue_integer(tsc, 1, n);
+}
+
+/* implement 'reverse!' */
+static eval_status_t proc_reverse_in_place(tr7_engine_t tsc, int nargs)
+{
+   tr7_t r = tr7_reverse_in_place(tsc->stack.cur[0], TR7_NIL);
+   return do_pop_continue_single(tsc, nargs, r);
+}
+#endif
+
 /* helper for implementing member or assoc family */
 static eval_status_t do_memass(tr7_engine_t tsc, int nargs, tr7_t (*fun)(tr7_t, tr7_t))
 {
@@ -18403,6 +18430,15 @@ _BEGIN_LIBRARY_(srfi_136, "srfi/136")
    _PROC___(proc_make_record_desc, "make-record-type-descriptor", 2, 3, TR7ARG_SYMBOL TR7ARG_PROPER_LIST TR7ARG_ANY, MKRECDESC)
    _PROC___(proc_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MAKERECORD)
 _END_LIBRARY_(srfi_136)
+#endif
+
+/*================= (tr7 extra) ====================*/
+#if USE_TR7_EXTRA
+_BEGIN_LIBRARY_(tr7_extra, "tr7/extra")
+   _PROC___(proc_car_cdr, "car+cdr", 1, 1, TR7ARG_PAIR, CAR_CDR)
+   _PROC___(proc_length_star, "length*", 1, 1, TR7ARG_ANY_LIST, LIST_LENGTH_STAR)
+   _PROC___(proc_reverse_in_place, "reverse!", 1, 1, TR7ARG_PROPER_LIST, REVERSE_IN_PLACE)
+_END_LIBRARY_(tr7_extra)
 #endif
 
 /*================= (tr7 environment) ====================*/
