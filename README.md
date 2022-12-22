@@ -416,53 +416,71 @@ in later versions.
 
 ### library (tr7 extension)
 
+~~~~~~~~~~~~~~~~ Scheme
 (load-extension STRING)
+~~~~~~~~~~~~~~~~
 
    loads the shared library of path STRING
 
 
 ### library (tr7 gc)
 
+~~~~~~~~~~~~~~~~ Scheme
 (tr7-gc [VERBOSE])
+~~~~~~~~~~~~~~~~
 
    performs a garbage collection
    makes it verbosely if VERBOSE is given and not #f
 
+~~~~~~~~~~~~~~~~ Scheme
 (tr7-gc-verbose [VERBOSE])
+~~~~~~~~~~~~~~~~
 
    if VERBOSE is given, set GC verbosity to its value
    returns the value of GC verbosity before the new setting
 
+~~~~~~~~~~~~~~~~ Scheme
 (new-segment [COUNT])
+~~~~~~~~~~~~~~~~
 
    allocates COUNT segments (1 if not COUNT is given) to the memory pool
 
 
 ### library (tr7 trace)
 
+~~~~~~~~~~~~~~~~ Scheme
 (tr7-tracing NUM)
+~~~~~~~~~~~~~~~~
 
    activates tracing if num is not 0
 
+~~~~~~~~~~~~~~~~ Scheme
 (tr7-show-prompt [BOOL])
+~~~~~~~~~~~~~~~~
 
    without argument, return the current show-prompt status
    with an argument, set the show-prompt status and return the previous one
    when show-prompt is set to true, the is shown before reading the s-expr
 
+~~~~~~~~~~~~~~~~ Scheme
 (tr7-show-eval [BOOL])
+~~~~~~~~~~~~~~~~
 
    without argument, return the current show-eval status
    with an argument, set the show-eval status and return the previous one
    when show-eval is set to true, the s-expr evaluated is shown
 
+~~~~~~~~~~~~~~~~ Scheme
 (tr7-show-compile [BOOL])
+~~~~~~~~~~~~~~~~
 
    without argument, return the current show-compile status
    with an argument, set the show-compile status and return the previous one
    when show-compile is set to true, the compiled code is shown
 
+~~~~~~~~~~~~~~~~ Scheme
 (tr7-show-result [BOOL])
+~~~~~~~~~~~~~~~~
 
    without argument, return the current show-result status
    with an argument, set the show-result status and return the previous one
@@ -471,11 +489,15 @@ in later versions.
 
 ### library (tr7 debug)
 
+~~~~~~~~~~~~~~~~ Scheme
 (tr7-call-stack)
+~~~~~~~~~~~~~~~~
 
    returns a representation of the current stack
 
+~~~~~~~~~~~~~~~~ Scheme
 (error-object-stack ERROR)
+~~~~~~~~~~~~~~~~
 
    returns a representation of the stack when the error occured
 
