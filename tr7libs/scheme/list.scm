@@ -268,12 +268,23 @@
 
     (define (car+cdr pair) (values (car pair) (cdr pair)))
 
-    (define (reverse! lis)
-      (let lp ((lis lis) (ans '()))
-        (if (null-list? lis) ans
-            (let ((tail (cdr lis)))
-              (set-cdr! lis ans)
-              (lp tail lis)))))
+    (define (cons* first . rest)
+      (let recur ((x first) (rest rest))
+        (if (pair? rest)
+	    (cons x (recur (car rest) (cdr rest)))
+            x)))
+
+    (define (append-reverse! rev-head tail)
+      (let lp ((rev-head rev-head) (tail tail))
+        (if (null-list? rev-head) tail
+            (let ((next-rev (cdr rev-head)))
+              (set-cdr! rev-head tail)
+              (lp next-rev rev-head)))))
+
+    (define (append-reverse rev-head tail)
+      (let lp ((rev-head rev-head) (tail tail))
+        (if (null-list? rev-head) tail
+	    (lp (cdr rev-head) (cons (car rev-head) tail)))))
   ))
 
 ;;;;;;;;;;;;;;;;
@@ -309,12 +320,6 @@
 ;;; (cons* a1) = a1	(cons* a1 a2 ...) = (cons a1 (cons* a2 ...))
 ;;;
 ;;; (cons first (unfold not-pair? car cdr rest values))
-
-(define (cons* first . rest)
-  (let recur ((x first) (rest rest))
-    (if (pair? rest)
-	(cons x (recur (car rest) (cdr rest)))
-	x)))
 
 ;;; (unfold not-pair? car cdr lis values)
 
@@ -689,18 +694,6 @@
 ;             rev-head))
 
 ;;; Hand-inline the FOLD and PAIR-FOLD ops for speed.
-
-(define (append-reverse rev-head tail)
-  (let lp ((rev-head rev-head) (tail tail))
-    (if (null-list? rev-head) tail
-	(lp (cdr rev-head) (cons (car rev-head) tail)))))
-
-(define (append-reverse! rev-head tail)
-  (let lp ((rev-head rev-head) (tail tail))
-    (if (null-list? rev-head) tail
-	(let ((next-rev (cdr rev-head)))
-	  (set-cdr! rev-head tail)
-	  (lp next-rev rev-head)))))
 
 
 (define (concatenate  lists) (reduce-right append  '() lists))
@@ -1414,6 +1407,9 @@
 
 ;(define (reverse! lis)
 ;  (pair-fold (lambda (pair tail) (set-cdr! pair tail) pair) '() lis))
+
+(define (reverse! lis)
+  (append-reverse! lis '()))
 
 ;;; Lists-as-sets
 ;;;;;;;;;;;;;;;;;

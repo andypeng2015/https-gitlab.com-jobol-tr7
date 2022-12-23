@@ -9894,7 +9894,7 @@ static eval_status_t proc_append(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_reverse(tr7_engine_t tsc, int nargs)
 {
    tr7_t r = tr7_reverse(tsc, tsc->stack.cur[0], TR7_NIL);
-   return do_pop_continue_single(tsc, nargs, r);
+   return do_pop_continue_single(tsc, 1, r);
 }
 
 /* implement 'list-tail' */
@@ -9961,10 +9961,24 @@ static eval_status_t proc_length_star(tr7_engine_t tsc, int nargs)
    return do_pop_continue_integer(tsc, 1, n);
 }
 
-/* implement 'reverse!' */
-static eval_status_t proc_reverse_in_place(tr7_engine_t tsc, int nargs)
+/* implement 'append-reverse' */
+static eval_status_t proc_append_reverse(tr7_engine_t tsc, int nargs)
 {
-   tr7_t r = tr7_reverse_in_place(tsc->stack.cur[0], TR7_NIL);
+   tr7_t r = tr7_reverse(tsc, tsc->stack.cur[0], tsc->stack.cur[1]);
+   return do_pop_continue_single(tsc, 2, r);
+}
+
+/* implement 'append-reverse!' */
+static eval_status_t proc_append_reverse_in_place(tr7_engine_t tsc, int nargs)
+{
+   tr7_t r = tr7_reverse_in_place(tsc->stack.cur[0], tsc->stack.cur[1]);
+   return do_pop_continue_single(tsc, 2, r);
+}
+
+/* implement 'cons*' */
+static eval_status_t proc_cons_star(tr7_engine_t tsc, int nargs)
+{
+   tr7_t r = tr7_cons_n(tsc, nargs - 1, tsc->stack.cur, tsc->stack.cur[nargs - 1]);
    return do_pop_continue_single(tsc, nargs, r);
 }
 #endif
@@ -18448,7 +18462,9 @@ _END_LIBRARY_(srfi_136)
 _BEGIN_LIBRARY_(tr7_extra, "tr7/extra")
    _PROC___(proc_car_cdr, "car+cdr", 1, 1, TR7ARG_PAIR, CAR_CDR)
    _PROC___(proc_length_star, "length*", 1, 1, TR7ARG_ANY_LIST, LIST_LENGTH_STAR)
-   _PROC___(proc_reverse_in_place, "reverse!", 1, 1, TR7ARG_PROPER_LIST, REVERSE_IN_PLACE)
+   _PROC___(proc_append_reverse, "append-reverse", 2, 2, TR7ARG_PROPER_LIST TR7ARG_ANY, APPEND_REVERSE)
+   _PROC___(proc_append_reverse_in_place, "append-reverse!", 2, 2, TR7ARG_PROPER_LIST TR7ARG_ANY, APPEND_REVERSE_IN_PLACE)
+   _PROC___(proc_cons_star, "cons*", 1, INF_ARG, TR7ARG_ANY, CONS_STAR)
 _END_LIBRARY_(tr7_extra)
 #endif
 

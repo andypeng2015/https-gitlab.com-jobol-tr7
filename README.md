@@ -225,6 +225,7 @@ Current builtin libraries from R7RS-small and other:
    (scheme time)             | yes except if USE_SCHEME_TIME=0
    (scheme write)            | yes except if USE_SCHEME_WRITE=0
    (srfi 136)                | yes except if USE_SRFI_136=0
+   (tr7 extra)               | yes except if USE_TR7_EXTRA=0
    (tr7 environment)         | yes except if USE_TR7_EXTENSION=0
    (tr7 extension)           | no except if USE_TR7_EXTENSION is not 0
    (tr7 gc)                  | yes except if USE_TR7_GC=0
@@ -386,20 +387,33 @@ in later versions.
 (car+cdr PAIR)
 ~~~~~~~~~~~~~~~~
 
-   returns the values of car and cdr of PAIR (see srfi-1)
+   Returns the values of car and cdr of PAIR (see srfi-1)
 
 ~~~~~~~~~~~~~~~~ Scheme
 (length* LIST)
 ~~~~~~~~~~~~~~~~
 
-   return -1 if circular list, a positive or null value for
+   Return -1 if circular list, a positive or null value for
    proper lists, and for dotted-lists, -1 minus the count of pairs.
 
 ~~~~~~~~~~~~~~~~ Scheme
-(reverse! LIST)
+(append-reverse LIST TAIL)
 ~~~~~~~~~~~~~~~~
 
-   reverse the list in place (see srfi-1)
+   Equivalent to `(append (reverse LIST) TAIL)` (see srfi-1)
+
+~~~~~~~~~~~~~~~~ Scheme
+(append-reverse! LIST TAIL)
+~~~~~~~~~~~~~~~~
+
+   Equivalent to `(append! (reverse! LIST) TAIL)` (see srfi-1)
+
+~~~~~~~~~~~~~~~~ Scheme
+(cons* ELT1 ELT2 ...)
+~~~~~~~~~~~~~~~~
+
+   Like `list`, but the last argument provides the tail of the
+   constructed list (see srfi-1)
 
 ### library (tr7 environment)
 
