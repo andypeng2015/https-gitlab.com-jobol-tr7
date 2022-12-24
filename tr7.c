@@ -13383,11 +13383,11 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
    }
    else {
       if (nargs > nparam)
-         return Error_0(tsc, "too much arguments");
+         return Error_1(tsc, "too much arguments", TR7_FROM_INT(nargs));
       dotted = 0;
    }
    if (nargs < nparam)
-      return Error_0(tsc, "not enough arguments");
+      return Error_1(tsc, "not enough arguments", TR7_FROM_INT(nargs));
 
    /* get count of locals and allocate it */
    x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nLocals);
