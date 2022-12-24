@@ -7801,13 +7801,21 @@ tr7_t tr7_error_stack(tr7_engine_t tsc, tr7_t errobj)
 /*
 * create an instance of error
 */
-static tr7_t mk_error_instance(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t irritants)
+static tr7_t make_error(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t irritants)
 {
    tr7_t rest = TR7_NIL;
 #if USE_TR7_DEBUG
    rest = TR7_CONS2(tsc, call_stack(tsc), rest);
 #endif
    return mk_record_instance(tsc, errdsc, TR7_CONS3(tsc, msg, irritants, rest));
+}
+/*
+* create an instance of error with a single irritant item
+*/
+static tr7_t make_error_1(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t item)
+{
+   return make_error(tsc, errdsc, msg,
+             TR7_IS_NIL(item) || TR7_IS_VOID(item) ? TR7_NIL : TR7_LIST1(tsc, item));
 }
 
 static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
@@ -7818,7 +7826,7 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
    tr7_t t;
 
 #if USE_TR7_DEBUG
-   /* make sure error is not in REPL */
+   /* make sure error is not in REPL TODO: drop this away? */
    if (TR7_IS_PORT(tsc->loadport)) {
       port_t *pt = TR7__PORT__PORT(tsc->loadport);
 
@@ -7839,7 +7847,7 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
    }
 
    t = tr7_make_string_copy(tsc, str);
-   return mk_error_instance(tsc, errdsc, t, a);
+   return make_error_1(tsc, errdsc, t, a);
 }
 
 static int set_error_desc(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
@@ -8990,7 +8998,7 @@ static eval_status_t proc_raise_continuable(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_error(tr7_engine_t tsc, int nargs)
 {
    tr7_t irr = tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL);
-   tr7_t err = mk_error_instance(tsc, tsc->typdesc_error, tsc->stack.cur[0], irr);
+   tr7_t err = make_error(tsc, tsc->typdesc_error, tsc->stack.cur[0], irr);
    return raise_error(tsc, err);
 }
 
@@ -12971,6 +12979,7 @@ static eval_status_t _oper_repl_print(tr7_engine_t tsc)
 static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
 {
    tr7_t x, i;
+   int n;
 
    /* no guard found, print the error */
    x = tsc->stack.cur[0];
@@ -12978,21 +12987,31 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
       log_str(tsc, "Error: ");
       log_item_string(tsc, tr7_error_message(tsc, x));
       i = tr7_error_irritants(tsc, x);
-      if (!TR7_IS_VOID(i) && !TR7_IS_NIL(i)) {
-         log_str(tsc, ": ");
-         log_item(tsc, i);
+      if (TR7_IS_PAIR(i)) {
+         if (TR7_IS_NIL(TR7_CDR(i))) {
+            log_str(tsc, ": ");
+            log_item(tsc, TR7_CAR(i));
+         }
+         else {
+            for (n = 1; TR7_IS_PAIR(i) ; n++, i = TR7_CDR(i)) {
+               log_str(tsc, "\n   irritant ");
+               log_item(tsc, TR7_FROM_INT(n));
+               log_str(tsc, ": ");
+               log_item_string(tsc, TR7_CAR(i));
+            }
+         }
       }
-      i = tr7_error_stack(tsc, x);
-      while (TR7_IS_PAIR(i)) {
-         log_str(tsc, "\n   proc ");
+      for (n = 0, i = tr7_error_stack(tsc, x); TR7_IS_PAIR(i) ; n++, i = TR7_CDR(i)) {
+         log_str(tsc, "\n   #");
+         log_item(tsc, TR7_FROM_INT(n));
+         log_str(tsc, " in ");
          log_item_string(tsc, TR7_CAAR(i));
-         log_str(tsc, " ");
+         log_str(tsc, " at ");
          log_item_string(tsc, TR7_CADDAR(i));
          log_str(tsc, ":");
          log_item(tsc, TR7_CAR(TR7_CDDDAR(i)));
-         log_str(tsc, " ");
+         log_str(tsc, " args ");
          log_item(tsc, TR7_CADAR(i));
-         i = TR7_CDR(i);
       }
    }
    else {

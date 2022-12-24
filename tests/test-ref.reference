@@ -225,7 +225,7 @@ tr7> (f 12)
 "c"
 tr7> (parameterize ((radix 0)) (f 12))
 Error: invalid radix
-   proc #<VOID> test-ref.scm:312 (0)
+   #0 in #<VOID> at test-ref.scm:312 args (0)
 tr7> (radix)
 16
 tr7> (let ((param0 (make-parameter 10)) (param1 (make-parameter 10)) (param2 (make-parameter 10))) (let ((f (lambda (n) (list (number->string n (param0)) (number->string n (param1)) (number->string n (param2)))))) (display (f 151)) (newline) (display (parameterize ((param0 2) (param1 8) (param2 16)) (f 151))) (newline) (display (f 151)) (newline)))
@@ -818,7 +818,7 @@ tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
 Error: (test-ref.scm : 874) invalid argument
-   proc #<VOID> test-ref.scm:872 ()
+   #0 in #<VOID> at test-ref.scm:872 args ()
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1406,5 +1406,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 56756 items were recovered (454048), 149987594 free now (1199900752/1200000000).
+gc...done: 56772 items were recovered (454176), 149987592 free now (1199900736/1200000000).
 tr7> 
