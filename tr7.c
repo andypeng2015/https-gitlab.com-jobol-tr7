@@ -17271,15 +17271,58 @@ static int declare_body_items(cpl_t cpl, tr7_t args)
    return rc;
 }
 
+static void cbs_repl(tr7_t iter, tr7_t back, tr7_t end)
+{
+   if (TR7_IS_PAIR(iter) && tr7_unsafe_memq_pair(iter, back) == NULL) {
+      struct tr7_pair nb = { .cdr = back, .car = iter };
+      tr7_t nback = TR7_FROM_PAIR(&nb);
+      tr7_t to = TR7_CAR(iter);
+      if (!TR7EQ(to, end))
+         cbs_repl(to, nback, end);
+      else
+         TR7_CAR(iter) = TR7_CAR(end);
+      to = TR7_CDR(iter);
+      if (!TR7EQ(to, end))
+         cbs_repl(to, nback, end);
+      else
+         TR7_CDR(iter) = TR7_CAR(end);
+   }
+}
+
 static int compile_body_sequence(cpl_t cpl, tr7_t args)
 {
-   tr7_t cdr = TR7_CDR(args);
-   if (TR7_IS_PAIR(cdr)) {
-      int rc = compile_body_sequence(cpl, cdr);
-      if (rc < 0)
-         return rc;
-   }
-   return compile_expr(cpl, TR7_CAR(args), 1);
+   int rc;
+   struct tr7_pair term;
+   tr7_t savcont, head, end, cdr;
+
+   /*
+   * TODO this is a hack to restaore order of evaluation
+   * see https://gitlab.com/jobol/tr7/-/issues/11
+   * see https://gitlab.com/jobol/tr7/-/issues/13
+   * TODO need a cleaner resolution when pseudo compiling is refactored
+   */
+   cdr = TR7_CDR(args);
+   if (!TR7_IS_PAIR(cdr))
+      return compile_expr(cpl, TR7_CAR(args), 1);
+
+   savcont = cpl->cont;
+   term.car = term.cdr = TR7_NIL;
+   end = TR7_FROM_PAIR(&term);
+   cpl->cont = end;
+   rc = compile_expr(cpl, TR7_CAR(args), 1);
+   if (rc < 0)
+      return rc;
+   head = cpl->cont;
+
+   cpl->cont = savcont;
+   rc = compile_body_sequence(cpl, cdr);
+   if (rc < 0 || TR7EQ(head, end))
+      return rc;
+
+   TR7_CAR(end) = cpl->cont;
+   cpl->cont = head;
+   cbs_repl(head, TR7_NIL, end);
+   return 0;
 }
 
 static int compile_body(cpl_t cpl, tr7_t args)

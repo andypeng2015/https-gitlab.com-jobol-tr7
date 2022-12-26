@@ -818,7 +818,7 @@ tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
 Error: (test-ref.scm : 874) invalid argument
-   #0 in #<VOID> at test-ref.scm:872 args ()
+   #0 in #<VOID> at test-ref.scm:873 args ()
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1406,5 +1406,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 56772 items were recovered (454176), 149987592 free now (1199900736/1200000000).
+gc...done: 56784 items were recovered (454272), 149987592 free now (1199900736/1200000000).
 tr7> 
