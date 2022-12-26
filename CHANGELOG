@@ -1,0 +1,9 @@
+# 1.0.1 (2022/12/26)
+
+ - Fixed
+   - order of evaluation
+
+ - Added
+   - error report with stack
+
+
