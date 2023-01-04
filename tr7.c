@@ -1,5 +1,5 @@
 /*************************************************************************
-* T R 7    1 . 0 0 . w i p
+* T R 7    1 . 0 . X
 *
 * Tiny R7RS-small scheme interpreter
 *
@@ -17316,22 +17316,58 @@ static int declare_body_items(cpl_t cpl, tr7_t args)
    }
    return rc;
 }
-
-static void cbs_repl(tr7_t iter, tr7_t back, tr7_t end)
+/*
+* tracks reference of 'iter' to 'end' and links it
+* back in CAR/CDR of end. 'trail' is used to break loops.
+*/
+static void cbs_track(tr7_t iter, tr7_t trail, tr7_t end)
 {
-   if (TR7_IS_PAIR(iter) && tr7_unsafe_memq_pair(iter, back) == NULL) {
-      struct tr7_pair nb = { .cdr = back, .car = iter };
-      tr7_t nback = TR7_FROM_PAIR(&nb);
+   /* inspect pairs not in the trail */
+   if (TR7_IS_PAIR(iter) && tr7_unsafe_memq_pair(iter, trail) == NULL) {
+      /* build in stack trail */
+      struct tr7_pair pnt = { .cdr = trail, .car = iter };
+      tr7_t nxtrail = TR7_FROM_PAIR(&pnt);
+      /* inspect CAR */
       tr7_t to = TR7_CAR(iter);
       if (!TR7EQ(to, end))
-         cbs_repl(to, nback, end);
-      else
+         cbs_track(to, nxtrail, end);
+      else {
          TR7_CAR(iter) = TR7_CAR(end);
+         TR7_CAR(end) = iter;
+      }
+      /* inspect CDR */
       to = TR7_CDR(iter);
       if (!TR7EQ(to, end))
-         cbs_repl(to, nback, end);
-      else
-         TR7_CDR(iter) = TR7_CAR(end);
+         cbs_track(to, nxtrail, end);
+      else {
+         TR7_CDR(iter) = TR7_CDR(end);
+         TR7_CDR(end) = iter;
+      }
+   }
+}
+/*
+* replace in 'head' references to 'end' by references to 'nxtend'
+* CAUTION, 'end' is modified randomly
+*/
+static void cbs_set(tr7_t head, struct tr7_pair *end, tr7_t nxtend)
+{
+   tr7_t iter, next;
+   /* initiate tracking of ends */
+   end->cdr = end->car = TR7_NIL;
+   cbs_track(head, TR7_NIL, TR7_FROM_PAIR(end));
+   /* replaces CAR references */
+   iter = end->car;
+   while(!TR7_IS_NIL(iter)) {
+      next = TR7_CAR(iter);
+      TR7_CAR(iter) = nxtend;
+      iter = next;
+   }
+   /* replaces CDR references */
+   iter = end->cdr;
+   while(!TR7_IS_NIL(iter)) {
+      next = TR7_CDR(iter);
+      TR7_CDR(iter) = nxtend;
+      iter = next;
    }
 }
 
@@ -17339,35 +17375,38 @@ static int compile_body_sequence(cpl_t cpl, tr7_t args)
 {
    int rc;
    struct tr7_pair term;
-   tr7_t savcont, head, end, cdr;
+   tr7_t savcont, head, cdr;
 
    /*
-   * TODO this is a hack to restaore order of evaluation
+   * TODO this is a hack to restore order of evaluation
    * see https://gitlab.com/jobol/tr7/-/issues/11
    * see https://gitlab.com/jobol/tr7/-/issues/13
    * TODO need a cleaner resolution when pseudo compiling is refactored
    */
+
+   /* get followers, if none, shortcut to single expr */
    cdr = TR7_CDR(args);
    if (!TR7_IS_PAIR(cdr))
       return compile_expr(cpl, TR7_CAR(args), 1);
 
+   /* compile head with faked continuation */
    savcont = cpl->cont;
-   term.car = term.cdr = TR7_NIL;
-   end = TR7_FROM_PAIR(&term);
-   cpl->cont = end;
+   cpl->cont = TR7_FROM_PAIR(&term);
    rc = compile_expr(cpl, TR7_CAR(args), 1);
    if (rc < 0)
       return rc;
    head = cpl->cont;
 
+   /* recursive compile of followers */
    cpl->cont = savcont;
    rc = compile_body_sequence(cpl, cdr);
-   if (rc < 0 || TR7EQ(head, end))
+   if (rc < 0 || TR7EQ(head, TR7_FROM_PAIR(&term)))
+      /* also returns if head was syntax or void */
       return rc;
 
-   TR7_CAR(end) = cpl->cont;
+   /* replace faked continuation of head by real one */
+   cbs_set(head, &term, cpl->cont);
    cpl->cont = head;
-   cbs_repl(head, TR7_NIL, end);
    return 0;
 }
 
