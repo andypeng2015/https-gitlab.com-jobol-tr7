@@ -1571,7 +1571,7 @@ mark_cell:
    case Tr7_Head_Kind_String:
    case Tr7_Head_Kind_Symbol:
    case Tr7_Head_Kind_Byte_Vector:
-   case Tr7_Head_Kind_Foreign:
+   case Tr7_Head_Kind_CFunction:
       exmark = 0;
       extend = 2;
       goto mark_cell_next;
@@ -1702,7 +1702,7 @@ mark_cell:
    case Tr7_Head_Kind_String:
    case Tr7_Head_Kind_Symbol:
    case Tr7_Head_Kind_Byte_Vector:
-   case Tr7_Head_Kind_Foreign:
+   case Tr7_Head_Kind_CFunction:
       exmark = 0;
       extend = 2;
       goto mark_cell_next;
@@ -4652,7 +4652,7 @@ int tr7_is_procedure(tr7_t t)
       return TR7_IS_PROC(t)
           || TR7_IS_LAMBDA(t)
           || TR7_IS_CONTINUATION(t)
-          || TR7_IS_FF(t);
+          || TR7_IS_CFUNC(t);
 }
 /*
 **************************************************************************
@@ -7139,9 +7139,9 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          str = "#<PORT>";
          break;
 
-      case Tr7_Head_Kind_Foreign:
+      case Tr7_Head_Kind_CFunction:
          port_write_utf8(tsc, pt, "#<FOREIGN PROCEDURE ");
-         print_int(tsc, pt, 16, (intptr_t)((tr7_ff_t)cell)->definition->func);
+         print_int(tsc, pt, 16, (intptr_t)((tr7_cfunc_t)cell)->definition->func);
          port_write_utf8(tsc, pt, ">");
          return;
 
@@ -8149,7 +8149,7 @@ tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
 {
    tr7_t symbol = tr7_get_symbol(tsc, funcdef->name, 1);
    tr7_t cfunc = tr7_make_C_func(tsc, funcdef);
-   if (!TR7_IS_SYMBOL(symbol) || !TR7_IS_FF(cfunc))
+   if (!TR7_IS_SYMBOL(symbol) || !TR7_IS_CFUNC(cfunc))
       return TR7_FALSE;
    tr7_define(tsc, tsc->curenv, symbol, cfunc);
    return cfunc;
@@ -8157,7 +8157,7 @@ tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
 
 tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
 {
-   tr7_ff_t ff;
+   tr7_cfunc_t ff;
 
    if (funcdef->min_args < 0
     || (funcdef->max_args >= 0 && funcdef->max_args < funcdef->min_args))
@@ -8167,7 +8167,7 @@ tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
    if (!ff)
       return TR7_FALSE;
 
-   TR7_CELL_HEAD(ff) = TR7_MAKE_HEAD(0, Tr7_Head_Kind_Foreign);
+   TR7_CELL_HEAD(ff) = TR7_MAKE_HEAD(0, Tr7_Head_Kind_CFunction);
    ff->definition = funcdef;
    return push_recent_cell(tsc, ff);
 }
@@ -13494,8 +13494,8 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 #endif
 
       /* FOREIGN FUNCTION */
-      case Tr7_Head_Kind_Foreign:
-         return execute_ff(tsc, TR7_TO_FF(oper)->definition, nargs);
+      case Tr7_Head_Kind_CFunction:
+         return execute_ff(tsc, TR7_TO_CFUNC(oper)->definition, nargs);
 
       /* CONTINUATION */
       case Tr7_Head_Kind_Continuation:

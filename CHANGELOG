@@ -1,3 +1,8 @@
+# next
+
+ - Changed
+   - naming of foreign functions
+
 # 1.0.1 (2022/12/26)
 
  - Fixed
@@ -5,5 +10,4 @@
 
  - Added
    - error report with stack
-
 

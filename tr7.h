@@ -1000,7 +1000,7 @@ typedef enum tr7_head_kind
    Tr7_Head_Kind_Symbol,         /* symbols */
    Tr7_Head_Kind_Byte_Vector,    /* bytevectors */
    Tr7_Head_Kind_Port,           /* ports */
-   Tr7_Head_Kind_Foreign,        /* callable foreign functions */
+   Tr7_Head_Kind_CFunction,   /* callable foreign functions */
    Tr7_Head_Kind_Continuation,   /* continuations */
    Tr7_Head_Kind_Rational,       /* reserved for encoding rational numbers */
    Tr7_Head_Kind_Complex,        /* reserved for encoding complex numbers */
@@ -1338,16 +1338,6 @@ struct tr7_vector
 #define TR7_ITEM_VECTOR(t,i)        TR7_VECTOR_ITEM(TR7_TO_VECTOR(t),i)
 
 
-
-
-
-
-
-
-
-
-
-
 /*
 **************************************************************************
 * Defining of foreign functions
@@ -1364,19 +1354,19 @@ typedef enum tr7_C_return
 typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t, int, tr7_t*, void*);
 typedef struct tr7_C_func_def tr7_C_func_def_t;
 
-typedef struct tr7_ff
+typedef struct tr7_cfunc
 {
    tr7_head_t       head;
    const tr7_C_func_def_t *definition;
 }
-   *tr7_ff_t;
+   *tr7_cfunc_t;
 
-#define TR7_IS_FF(t)              TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Foreign)
-#define TR7_TO_FF(t)              ((tr7_ff_t)TR7_TO_CELL(t))
-#define TR7_FROM_FF(f)            TR7_TO_CELL(f)
+#define TR7_IS_CFUNC(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_CFunction)
+#define TR7_TO_CFUNC(t)       ((tr7_cfunc_t)TR7_TO_CELL(t))
+#define TR7_FROM_CFUNC(f)     TR7_TO_CELL(f)
 
-#define TR7_CELL_IS_FF(c)         TR7_CELL_IS_KIND(c, Tr7_Head_Kind_Foreign)
-#define TR7_CELL_TO_FF(c)         ((tr7_ff_t)(c))
+#define TR7_CELL_IS_CFUNC(c)  TR7_CELL_IS_KIND(c, Tr7_Head_Kind_CFunction)
+#define TR7_CELL_TO_CFUNC(c)  ((tr7_cfunc_t)(c))
 /*
 *****************************************************************************
 * Defining comparison results
