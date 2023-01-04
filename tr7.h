@@ -1000,7 +1000,8 @@ typedef enum tr7_head_kind
    Tr7_Head_Kind_Symbol,         /* symbols */
    Tr7_Head_Kind_Byte_Vector,    /* bytevectors */
    Tr7_Head_Kind_Port,           /* ports */
-   Tr7_Head_Kind_CFunction,   /* callable foreign functions */
+   Tr7_Head_Kind_CFunction,      /* callable foreign functions */
+   Tr7_Head_Kind_CPointer,       /* foreign pointer */
    Tr7_Head_Kind_Continuation,   /* continuations */
    Tr7_Head_Kind_Rational,       /* reserved for encoding rational numbers */
    Tr7_Head_Kind_Complex,        /* reserved for encoding complex numbers */
@@ -1367,6 +1368,35 @@ typedef struct tr7_cfunc
 
 #define TR7_CELL_IS_CFUNC(c)  TR7_CELL_IS_KIND(c, Tr7_Head_Kind_CFunction)
 #define TR7_CELL_TO_CFUNC(c)  ((tr7_cfunc_t)(c))
+/*
+**************************************************************************
+* Defining of foreign pointers
+* ----------------------------
+*/
+
+typedef void (*tr7_cptr_cb_t)(tr7_engine_t, void*);
+
+typedef struct tr7_cptr
+{
+   tr7_head_t        head;
+   void             *value;
+   tr7_cptr_cb_t     marker;
+   tr7_cptr_cb_t     disposer;
+}
+   *tr7_cptr_t;
+
+#define TR7_IS_CPTR(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_CPointer)
+#define TR7_TO_CPTR(t)       ((tr7_cptr_t)TR7_TO_CELL(t))
+#define TR7_AS_CPTR(t)       ((tr7_cptr_t)TR7_AS_CELL_KIND(t, Tr7_Head_Kind_CPointer))
+#define TR7_FROM_CPTR(f)     TR7_TO_CELL(f)
+
+#define TR7_CELL_IS_CPTR(c)  TR7_CELL_IS_KIND(c, Tr7_Head_Kind_CPointer)
+#define TR7_CELL_TO_CPTR(c)  ((tr7_cptr_t)(c))
+
+TR7_EXPORT tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *value, tr7_cptr_cb_t marker, tr7_cptr_cb_t disposer);
+TR7_EXPORT void *tr7_get_foreign_pointer(tr7_t value);
+TR7_EXPORT void tr7_mark(tr7_engine_t tsc, tr7_t current);
+
 /*
 *****************************************************************************
 * Defining comparison results

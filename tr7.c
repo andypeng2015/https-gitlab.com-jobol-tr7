@@ -1507,7 +1507,7 @@ static int setmarked(tr7_engine_t tsc, tr7_cell_t head, unsigned count)
 /*
 * This GC mark algorithm use the program stack
 */
-static void mark(tr7_engine_t tsc, tr7_t current)
+void tr7_mark(tr7_engine_t tsc, tr7_t current)
 {
    tr7_cell_t cell;
    tr7_pair_t pair;
@@ -1546,7 +1546,7 @@ mark_pair:
    if (setmarked(tsc, (tr7_cell_t) pair, NCELL_OF_PTR(pair)))
       return;
 
-   mark(tsc, TR7_PAIR_CAR(pair));
+   tr7_mark(tsc, TR7_PAIR_CAR(pair));
    current = TR7_PAIR_CDR(pair);
    goto next;
 
@@ -1563,9 +1563,9 @@ mark_cell:
 
    case Tr7_Head_Kind_Port:
       if (TR7_CELL_PORT__PORT_(cell)->flags & (port_string | port_bytevector))
-         mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
+         tr7_mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
       else if (TR7_CELL_PORT__PORT_(cell)->flags & port_file)
-         mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.stdio.filename);
+         tr7_mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.stdio.filename);
       /*@fallthrough@*/
 
    case Tr7_Head_Kind_String:
@@ -1574,6 +1574,13 @@ mark_cell:
    case Tr7_Head_Kind_CFunction:
       exmark = 0;
       extend = 2;
+      goto mark_cell_next;
+
+   case Tr7_Head_Kind_CPointer:
+      if (TR7_CELL_TO_CPTR(cell)->marker)
+         TR7_CELL_TO_CPTR(cell)->marker(tsc, TR7_CELL_TO_CPTR(cell)->value);
+      exmark = 0;
+      extend = NCELL_OF_TYPE(struct tr7_cptr);
       goto mark_cell_next;
 
    case Tr7_Head_Kind_Continuation:
@@ -1613,7 +1620,7 @@ mark_cell_next:
    if (exmark == 0)
       return;
    for(idx = 1 ; idx < exmark ; idx++)
-      mark(tsc, ((tr7_vector_t)cell)->items[idx]);
+      tr7_mark(tsc, ((tr7_vector_t)cell)->items[idx]);
    current = ((tr7_vector_t)cell)->items[0];
    goto next;
 }
@@ -1626,7 +1633,7 @@ mark_cell_next:
 *  to access the items of the cell and flag is used to record where
 *  backchaining is done.
 */
-static void mark(tr7_engine_t tsc, tr7_t o)
+void tr7_mark(tr7_engine_t tsc, tr7_t o)
 {
    tr7_cell_t cell;
    tr7_pair_t pair;
@@ -1659,8 +1666,8 @@ mark_a:
    case KIND_TMP_PROG_LOC:
       pair = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(current));
       if (!setmarked(tsc, (tr7_cell_t) pair, NCELL_OF_PTR(pair))) {
-         mark(tsc, TR7_PAIR_CAR(pair));
-         mark(tsc, TR7_PAIR_CDR(pair));
+         tr7_mark(tsc, TR7_PAIR_CAR(pair));
+         tr7_mark(tsc, TR7_PAIR_CDR(pair));
       }
       goto mark_next;
 
@@ -1694,9 +1701,9 @@ mark_cell:
 
    case Tr7_Head_Kind_Port:
       if (TR7_CELL_PORT__PORT_(cell)->flags & (port_string | port_bytevector))
-         mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
+         tr7_mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
       else if (TR7_CELL_PORT__PORT_(cell)->flags & port_file)
-         mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.stdio.filename);
+         tr7_mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.stdio.filename);
       /*@fallthrough@*/
 
    case Tr7_Head_Kind_String:
@@ -1705,6 +1712,13 @@ mark_cell:
    case Tr7_Head_Kind_CFunction:
       exmark = 0;
       extend = 2;
+      goto mark_cell_next;
+
+   case Tr7_Head_Kind_CPointer:
+      if (TR7_CELL_TO_CPTR(cell)->marker)
+         TR7_CELL_TO_CPTR(cell)->marker(tsc, TR7_CELL_TO_CPTR(cell)->value);
+      exmark = 0;
+      extend = NCELL_OF_TYPE(struct tr7_cptr);
       goto mark_cell_next;
 
    case Tr7_Head_Kind_Continuation:
@@ -1741,7 +1755,7 @@ mark_cell:
 mark_cell_next:
    if (!setmarked(tsc, cell, extend)) {
       while (exmark > 0)
-         mark(tsc, ((tr7_vector_t)cell)->items[--exmark]);
+         tr7_mark(tsc, ((tr7_vector_t)cell)->items[--exmark]);
    }
 
 mark_next:                    /* up.  Undo the link switching from steps E4 and E5. */
@@ -1846,6 +1860,9 @@ static void gc_collect(tr7_engine_t tsc)
                         case Tr7_Head_Kind_Port:
                            finalize_port(tsc, itcells);
                            break;
+                        case Tr7_Head_Kind_CPointer:
+                           if (TR7_CELL_TO_CPTR(itcells)->disposer)
+                              TR7_CELL_TO_CPTR(itcells)->disposer(tsc, TR7_CELL_TO_CPTR(itcells)->value);
                         default:
                            break;
                         }
@@ -1985,50 +2002,50 @@ static void collect_garbage(tr7_engine_t tsc)
    gc_prepare(tsc);
 
    /* mark system globals */
-   mark(tsc, tsc->symbols_set);
-   mark(tsc, tsc->curenv);
+   tr7_mark(tsc, tsc->symbols_set);
+   tr7_mark(tsc, tsc->curenv);
 #if COMMON_ROOT_ENV
-   mark(tsc, tsc->null_env);
-   mark(tsc, tsc->base_env);
+   tr7_mark(tsc, tsc->null_env);
+   tr7_mark(tsc, tsc->base_env);
 #endif
-   mark(tsc, tsc->libraries);
+   tr7_mark(tsc, tsc->libraries);
 
    /* mark current registers */
    for (i = 0 ; i < tsc->nvalues ; i++)
-      mark(tsc, tsc->values[i]);
-   mark(tsc, tsc->stof_locals);
-   mark(tsc, tsc->stof_guards);
-   mark(tsc, tsc->stof_params);
-   mark(tsc, tsc->stof_dynawinds);
-   mark(tsc, tsc->loadport);
-   mark(tsc, tsc->loadenv);
-   mark(tsc, tsc->datums);
+      tr7_mark(tsc, tsc->values[i]);
+   tr7_mark(tsc, tsc->stof_locals);
+   tr7_mark(tsc, tsc->stof_guards);
+   tr7_mark(tsc, tsc->stof_params);
+   tr7_mark(tsc, tsc->stof_dynawinds);
+   tr7_mark(tsc, tsc->loadport);
+   tr7_mark(tsc, tsc->loadenv);
+   tr7_mark(tsc, tsc->datums);
 #if USE_TR7_DEBUG
-   mark(tsc, tsc->line_starts);
+   tr7_mark(tsc, tsc->line_starts);
 #endif
-   mark(tsc, tsc->typdesc_error);
-   mark(tsc, tsc->typdesc_read_error);
-   mark(tsc, tsc->typdesc_file_error);
-   mark(tsc, tsc->typdesc_syntax_var);
-   mark(tsc, tsc->code);
+   tr7_mark(tsc, tsc->typdesc_error);
+   tr7_mark(tsc, tsc->typdesc_read_error);
+   tr7_mark(tsc, tsc->typdesc_file_error);
+   tr7_mark(tsc, tsc->typdesc_syntax_var);
+   tr7_mark(tsc, tsc->code);
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
-      mark(tsc, tsc->stdports[i]);
+      tr7_mark(tsc, tsc->stdports[i]);
 
    /* mark the stack */
    if (tsc->stack.head != NULL) {
       setmarked(tsc, (tr7_cell_t)tsc->stack.head,
                 (unsigned)(tsc->stack.tail - tsc->stack.head));
       for (i = 0 ; &tsc->stack.cur[i] != tsc->stack.tail ; i++)
-         mark(tsc, tsc->stack.cur[i]);
+         tr7_mark(tsc, tsc->stack.cur[i]);
    }
 
    /* Mark recent objects the interpreter doesn't know about yet. */
    for (i = tsc->recent_count ; i ;)
-      mark(tsc, tsc->recents[--i]);
+      tr7_mark(tsc, tsc->recents[--i]);
 
    /* Mark any older stuff above nested C calls */
-   mark(tsc, tsc->c_nest);
-   mark(tsc, tsc->c_holds);
+   tr7_mark(tsc, tsc->c_nest);
+   tr7_mark(tsc, tsc->c_holds);
 
    /* garbage collect */
    gc_collect(tsc);
@@ -7145,6 +7162,12 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          port_write_utf8(tsc, pt, ">");
          return;
 
+      case Tr7_Head_Kind_CPointer:
+         port_write_utf8(tsc, pt, "#<FOREIGN POINTER ");
+         print_int(tsc, pt, 16, (intptr_t)((tr7_cptr_t)cell)->value);
+         port_write_utf8(tsc, pt, ">");
+         return;
+
       case Tr7_Head_Kind_Continuation:
          str = "#<CONTINUATION>";
          break;
@@ -8196,6 +8219,29 @@ tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t ir
    return Tr7_C_Return_Error;
 }
 
+/*
+**************************************************************************
+* SECTION CPOINTER
+* ----------------
+*
+*/
+tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *value, tr7_cptr_cb_t marker, tr7_cptr_cb_t disposer)
+{
+   tr7_cptr_t fp = GET_CELLS(tsc, fp, !!disposer);
+   if (!fp)
+      return TR7_FALSE;
+
+   TR7_CELL_HEAD(fp) = TR7_MAKE_HEAD(0, Tr7_Head_Kind_CPointer);
+   fp->value = value;
+   fp->marker = marker;
+   fp->disposer = disposer;
+   return push_recent_cell(tsc, fp);
+}
+
+void *tr7_get_foreign_pointer(tr7_t value)
+{
+   return TR7_IS_CPTR(value) ? TR7_TO_CPTR(value)->value : NULL;
+}
 /*
 **************************************************************************
 * SECTION FEATURING

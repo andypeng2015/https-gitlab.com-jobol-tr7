@@ -1,5 +1,8 @@
 # next
 
+ - Added
+   - foreign pointers
+
  - Changed
    - naming of foreign functions
 
