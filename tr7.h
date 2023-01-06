@@ -10,6 +10,13 @@
 * https://gitlab.com/jobol/tr7
 *
 * C++ programmer MUST include that file in an export "C" { ... } section!
+*
+* Summary of conventions used:
+*   - names in upper case only are macro, so use it, but with caution
+*     because pre/post increments might have unexpected effect
+*   - names with capital (upper case first letters) are enumerations
+*   - names starting with 'tr7_' are public functions and types
+*   - names ending with '_t' are types from typedef
 */
 #ifndef _TR7_H
 #define _TR7_H
