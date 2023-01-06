@@ -893,7 +893,7 @@ TR7_EXPORT tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list);
 *
 * - they return a pointer to the pair found or NULL if not found
 *
-* They detect the circular lists, returning NULL in that case.
+* They detect the circular lists, returning TR7_FALSE in that case.
 * 
 * ### Function `tr7_assoc` and `tr7_member`
 */

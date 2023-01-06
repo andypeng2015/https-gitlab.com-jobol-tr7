@@ -2527,20 +2527,12 @@ tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list)
    return tr7_member_pair(x, list, tr7_equal);
 }
 /*
-* Call the function 'fun' for searching 'x' in 'list'
-* Returns the result of TR7_FALE if not found
-*/
-static tr7_t wrap_pair_search(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t), tr7_pair_t (*fun)(tr7_t, tr7_t, int (*)(tr7_t, tr7_t)))
-{
-   tr7_pair_t pair = fun(x, list, eq);
-   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
-}
-/*
 * Like scheme's assoc
 */
 tr7_t tr7_assoc(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t))
 {
-   return wrap_pair_search(x,  list, eq, tr7_assoc_pair);
+   tr7_pair_t pair = tr7_assoc_pair(x, list, eq);
+   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
 }
 /*
 * Like scheme's assq
@@ -2568,7 +2560,8 @@ tr7_t tr7_asse(tr7_t x, tr7_t list)
 */
 tr7_t tr7_member(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t))
 {
-   return wrap_pair_search(x,  list, eq, tr7_member_pair);
+   tr7_pair_t pair = tr7_member_pair(x, list, eq);
+   return pair ? TR7_FROM_PAIR(pair) : TR7_FALSE;
 }
 /*
 * Like scheme's memq
