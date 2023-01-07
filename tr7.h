@@ -1195,6 +1195,22 @@ struct tr7_buffer {
 #define TR7_LENGTH_BYTEVECTOR(t)       TR7_BYTEVECTOR_LENGTH(TR7_TO_BYTEVECTOR(t))
 #define TR7_SET_LENGTH_BYTEVECTOR(t,v) TR7_BYTEVECTOR_SET_LENGTH(TR7_TO_BYTEVECTOR(t),v)
 /*
+* ### functions `tr7_make_bytevector...` for creating bytebuffers
+*/
+TR7_EXPORT tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len);
+TR7_EXPORT tr7_t tr7_make_bytevector_fill(tr7_engine_t tsc, uint8_t byte, size_t len);
+TR7_EXPORT tr7_t tr7_make_bytevector_copy(tr7_engine_t tsc, const uint8_t *bytes, size_t len);
+/*
+* The function `tr7_make_bytevector` creates a bytevector of length 'len'
+* but does not initializes the allocated memory that get randoms value.
+*
+* The function `tr7_make_bytevector_fill` creates a bytevector of
+* length 'len' and initialize it with the value 'byte'.
+*
+* The function `tr7_make_bytevector_copy` creates a bytevector of
+* length 'len' and initialize it with the copy of 'bytes'.
+*
+* All these functions are returning TR7_NIL when allocation fails.
 **************************************************************************
 * Defining strings
 * ----------------
@@ -1548,9 +1564,6 @@ TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 
 
-TR7_EXPORT tr7_t tr7_make_bytevector_copy(tr7_engine_t tsc, const uint8_t *bytes, size_t len);
-TR7_EXPORT tr7_t tr7_make_bytevector_fill(tr7_engine_t tsc, uint8_t byte, size_t len);
-TR7_EXPORT tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len);
 
 TR7_EXPORT tr7_t tr7_make_string_fill(tr7_engine_t tsc, tr7_char_t car, size_t ncars);
 TR7_EXPORT tr7_t tr7_make_string_take_length(tr7_engine_t tsc, const char *sutf8, size_t length);
