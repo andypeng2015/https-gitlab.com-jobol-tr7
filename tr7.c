@@ -3023,8 +3023,7 @@ tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len)
 */
 static tr7_t make_string(tr7_engine_t tsc, char *mem, size_t length, int final)
 {
-   unsigned kind = final ? Tr7_Head_Kind_String : Tr7_Head_Kind_String|TR7_MASK_HEAD_IMMUTABLE;
-   return create_buffer(tsc, (uint8_t*)mem, length, final, kind);
+   return create_buffer(tsc, (uint8_t*)mem, length, final, Tr7_Head_Kind_String);
 }
 /*
 * get a string of 'ncars' times the character 'car'
@@ -3048,16 +3047,16 @@ tr7_t tr7_make_string_fill(tr7_engine_t tsc, tr7_char_t car, size_t ncars)
 /*
 * get a string being a 'sutf8' of 'length'. sutf8 is freed on dispose
 */
-tr7_t tr7_make_string_take_length(tr7_engine_t tsc, const char *sutf8, size_t length)
+tr7_t tr7_make_string_take_length(tr7_engine_t tsc, char *sutf8, size_t length)
 {
-   return sutf8 ? make_string(tsc, (char*)sutf8, length, 1) : TR7_NIL;
+   return sutf8 ? make_string(tsc, sutf8, length, 1) : TR7_NIL;
 }
 /*
 * get a string being a 'sutf8'. sutf8 is freed on dispose
 */
-tr7_t tr7_make_string_take(tr7_engine_t tsc, const char *sutf8)
+tr7_t tr7_make_string_take(tr7_engine_t tsc, char *sutf8)
 {
-   return sutf8 ? make_string(tsc, (char*)sutf8, strlen(sutf8), 1) : TR7_NIL;
+   return sutf8 ? make_string(tsc, sutf8, strlen(sutf8), 1) : TR7_NIL;
 }
 /*
 * get a string being a copy of 'sutf8' of 'length'
@@ -3072,21 +3071,21 @@ tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t le
 */
 tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8)
 {
-   return tr7_make_string_copy_length(tsc, sutf8, strlen(sutf8));
+   return sutf8 ? tr7_make_string_copy_length(tsc, sutf8, strlen(sutf8)) : TR7_NIL;
 }
 /*
 * get a string referencing 'sutf8' of 'length'
 */
-tr7_t tr7_make_string_static_length(tr7_engine_t tsc, const char *sutf8, size_t length)
+tr7_t tr7_make_string_static_length(tr7_engine_t tsc, char *sutf8, size_t length)
 {
-   return make_string(tsc, (void*)sutf8, length, 0);
+   return make_string(tsc, sutf8, length, 0);
 }
 /*
 * get a string referencing 'sutf8' terminated with a zero
 */
-tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8)
+tr7_t tr7_make_string_static(tr7_engine_t tsc, char *sutf8)
 {
-   return tr7_make_string_static_length(tsc, sutf8, strlen(sutf8));
+   return sutf8 ? make_string(tsc, sutf8, strlen(sutf8), 0) : TR7_NIL;
 }
 /*
 * get a new string holding a 'len' bytes unintialized (unsafe)
