@@ -2925,13 +2925,14 @@ static int get_control_name(char *buf, size_t size, tr7_char_t c)
 * SECTION IMMUTABLE
 * -----------------
 *
-* TODO change that
+* test if 't' is immutable
 */
 int tr7_is_immutable(tr7_t t)
 {
    return TR7_IS_CELL(t) && TR7_IS_IMMUTABLE_CELL(t);
 }
 /*
+* set 't' as immutable
 */
 void tr7_set_immutable(tr7_t t)
 {

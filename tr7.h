@@ -122,6 +122,25 @@ TR7_EXPORT int tr7_equal(tr7_t a, tr7_t b);
 * The function `tr7_equal` is equivalent to the *Scheme* predicat `equal?`.
 * It returns a non zero value when `a` and `b` are equals for `equal?`.
 *
+* ### Testing immutability, `tr7_is_immutable`
+*/
+TR7_EXPORT int tr7_is_immutable(tr7_t t);
+/*
+* The function `tr7_is_immutable` returns 1 if the value `t` is
+* immutable and return 0 if `t` is mutable.
+*
+* CAUTION, only strings, vectors, bytevectors and records can be immutable
+* in current and previous versions of TR7.
+*
+* ### Setting immutability, `tr7_set_immutable`
+*/
+TR7_EXPORT void tr7_set_immutable(tr7_t t);
+/*
+* Make the value `t` immutable.
+*
+* CAUTION, only strings, vectors, bytevectors and records can be immutable
+* in current and previous versions of TR7.
+*
 *****************************************************************************
 * Defining `TR7_VOID`
 * -------------------
@@ -1013,7 +1032,7 @@ typedef enum tr7_head_kind
    Tr7_Head_Kind_Rational,       /* reserved for encoding rational numbers */
    Tr7_Head_Kind_Complex,        /* reserved for encoding complex numbers */
    Tr7_Head_Kind_Lambda,         /* callable lambdas */
-   Tr7_Head_Kind_Case_Lambda,    /* callable case-lambds */
+   Tr7_Head_Kind_Case_Lambda,    /* callable case-lambdas */
    Tr7_Head_Kind_Promise,        /* promises */
    Tr7_Head_Kind_Parameter,      /* parameters */
    Tr7_Head_Kind_Transform,      /* defined syntaxes */
@@ -1670,9 +1689,6 @@ TR7_EXPORT tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args);
 TR7_EXPORT tr7_t tr7_eval(tr7_engine_t tsc, tr7_t obj);
 
 TR7_EXPORT void tr7_define(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
-
-TR7_EXPORT int tr7_is_immutable(tr7_t p);
-TR7_EXPORT void tr7_set_immutable(tr7_t p);
 
 TR7_EXPORT tr7_t tr7_read(tr7_engine_t tsc);
 TR7_EXPORT tr7_t tr7_from_utf8_length(tr7_engine_t tsc, const char *expr, size_t length);
