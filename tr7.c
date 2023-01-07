@@ -2975,30 +2975,44 @@ static void finalize_buffer(tr7_engine_t tsc, tr7_cell_t a)
 *
 * create a new bytevector pointing a 'mem'ory of 'len'gth bytes
 */
-static tr7_t make_bytevector(tr7_engine_t tsc, uint8_t *mem, size_t len)
+static tr7_t make_bytevector(tr7_engine_t tsc, uint8_t *mem, size_t len, int final)
 {
-   return mem ? create_buffer(tsc, mem, len, 1, Tr7_Head_Kind_Byte_Vector) : TR7_NIL;
+   return mem ? create_buffer(tsc, mem, len, final, Tr7_Head_Kind_Byte_Vector) : TR7_NIL;
+}
+/*
+* get a new bytevector holding the 'bytes' of 'len'. 'bytes' is freed on dispose
+*/
+tr7_t tr7_make_bytevector_take(tr7_engine_t tsc, uint8_t *bytes, size_t len)
+{
+   return make_bytevector(tsc, bytes, len, 1);
+}
+/*
+* get a new bytevector holding the 'bytes' of 'len'.
+*/
+tr7_t tr7_make_bytevector_static(tr7_engine_t tsc, uint8_t *bytes, size_t len)
+{
+   return make_bytevector(tsc, bytes, len, 0);
 }
 /*
 * get a new bytevector holding a copy of 'len' 'bytes'
 */
 tr7_t tr7_make_bytevector_copy(tr7_engine_t tsc, const uint8_t *bytes, size_t len)
 {
-   return make_bytevector(tsc, memalloc_copy(tsc, bytes, len), len);
+   return make_bytevector(tsc, memalloc_copy(tsc, bytes, len), len, 1);
 }
 /*
 * get a new bytevector holding a 'len' bytes set to 'byte'
 */
 tr7_t tr7_make_bytevector_fill(tr7_engine_t tsc, uint8_t byte, size_t len)
 {
-   return make_bytevector(tsc, memalloc_fill(tsc, byte, len), len);
+   return make_bytevector(tsc, memalloc_fill(tsc, byte, len), len, 1);
 }
 /*
 * get a new bytevector holding a 'len' bytes unintialized (unsafe)
 */
 tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len)
 {
-   return make_bytevector(tsc, memalloc(tsc, len), len);
+   return make_bytevector(tsc, memalloc(tsc, len), len, 1);
 }
 /*
 **************************************************************************

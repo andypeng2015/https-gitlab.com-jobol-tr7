@@ -1200,6 +1200,8 @@ struct tr7_buffer {
 TR7_EXPORT tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len);
 TR7_EXPORT tr7_t tr7_make_bytevector_fill(tr7_engine_t tsc, uint8_t byte, size_t len);
 TR7_EXPORT tr7_t tr7_make_bytevector_copy(tr7_engine_t tsc, const uint8_t *bytes, size_t len);
+TR7_EXPORT tr7_t tr7_make_bytevector_take(tr7_engine_t tsc, uint8_t *bytes, size_t len);
+TR7_EXPORT tr7_t tr7_make_bytevector_static(tr7_engine_t tsc, uint8_t *bytes, size_t len);
 /*
 * The function `tr7_make_bytevector` creates a bytevector of length 'len'
 * but does not initializes the allocated memory that get randoms value.
@@ -1209,6 +1211,15 @@ TR7_EXPORT tr7_t tr7_make_bytevector_copy(tr7_engine_t tsc, const uint8_t *bytes
 *
 * The function `tr7_make_bytevector_copy` creates a bytevector of
 * length 'len' and initialize it with the copy of 'bytes'.
+*
+* The function `tr7_make_bytevector_take` creates a bytevector of
+* lenght 'len' holding the given buffer 'bytes'. When the created value
+* is not more used, the garbage collector free the given buffer using
+* its free function.
+*
+* The function `tr7_make_bytevector_static` creates a bytevector of
+* lenght 'len' holding the given buffer 'bytes'. The given buffer is
+* never freed.
 *
 * All these functions are returning TR7_NIL when allocation fails.
 **************************************************************************
