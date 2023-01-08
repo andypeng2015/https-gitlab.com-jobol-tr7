@@ -550,7 +550,7 @@
 * - TMP_PROG_LOC_TO_PAIR(l)     converts the tr7_t location 'p' to a tr7_t pair
 */
 #define KIND_TMP_PROG_LOC       TR7_TAG_SPARE1
-#define IS_TMP_PROG_LOC(t)      TR7_IS_KIND((t),KIND_TMP_PROG_LOC)
+#define IS_TMP_PROG_LOC(t)      TR7_IS_TAG((t),KIND_TMP_PROG_LOC)
 #define PAIR_TO_TMP_PROG_LOC(p) TR7_FROM_PTR(TR7_TO_PTR((p),TR7_TAG_PAIR),KIND_TMP_PROG_LOC)
 #define TMP_PROG_LOC_TO_PAIR(l) TR7_FROM_PTR(TR7_TO_PTR((l),KIND_TMP_PROG_LOC),TR7_TAG_PAIR)
 /*
@@ -1521,7 +1521,7 @@ next:
       return;
 
    /* inspect what to mark */
-   switch (TR7_KIND(current)) {
+   switch (TR7_TAG(current)) {
    case TR7_TAG_PAIR:
       goto mark_pair;
 
@@ -1652,7 +1652,7 @@ mark_a:
       goto mark_next;
 
    /* inspect what to mark */
-   switch (TR7_KIND(current)) {
+   switch (TR7_TAG(current)) {
    case TR7_TAG_PAIR:
       goto mark_pair;
 
@@ -3669,7 +3669,7 @@ tr7_t tr7_from_double(tr7_engine_t tsc, double n)
 
 int tr7_is_number(tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
    case TR7_TAG_DOUBLE:
@@ -3682,7 +3682,7 @@ int tr7_is_number(tr7_t t)
 int tr7_is_integer(tr7_t t)
 {
    double x;
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       return 1;
@@ -3726,14 +3726,14 @@ int tr7_is_infinite(tr7_t t)
 
 tr7_int_t tr7_to_int(tr7_t t)
 {
-   if (TR7_KIND(t) == TR7_TAG_DOUBLE)
+   if (TR7_TAG(t) == TR7_TAG_DOUBLE)
       return (tr7_int_t)*TR7_TO_DOUBLE(t);
    return TR7_TO_INT(t);
 }
 
 double tr7_to_double(tr7_t t)
 {
-   if (TR7_KIND(t) == TR7_TAG_DOUBLE)
+   if (TR7_TAG(t) == TR7_TAG_DOUBLE)
       return *TR7_TO_DOUBLE(t);
    return (double)TR7_TO_INT(t);
 }
@@ -3783,11 +3783,11 @@ tr7_compare_t tr7_cmp_num(tr7_t a, tr7_t b)
 {
    tr7_int_t ia, ib;
    double da, db;
-   switch (TR7_KIND(a)) {
+   switch (TR7_TAG(a)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       ia = TR7_TO_INT(a);
-      switch (TR7_KIND(b)) {
+      switch (TR7_TAG(b)) {
       case TR7_TAG_EINT:
       case TR7_TAG_OINT:
          ib = TR7_TO_INT(b);
@@ -3802,7 +3802,7 @@ tr7_compare_t tr7_cmp_num(tr7_t a, tr7_t b)
       break;
    case TR7_TAG_DOUBLE:
       da = *TR7_TO_DOUBLE(a);
-      switch (TR7_KIND(b)) {
+      switch (TR7_TAG(b)) {
       case TR7_TAG_EINT:
       case TR7_TAG_OINT:
          db = (double)TR7_TO_INT(b);
@@ -3852,7 +3852,7 @@ void tr7_num_set_double(tr7_num_t *n, double d)
 /* n := t */
 void tr7_num_set(tr7_num_t *n, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       tr7_num_set_int(n, TR7_TO_INT(t));
@@ -3928,7 +3928,7 @@ void tr7_num_min_double(tr7_num_t *n, double d)
 /* n = min(n, t) */
 void tr7_num_min(tr7_num_t *n, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       tr7_num_min_int(n, TR7_TO_INT(t));
@@ -3974,7 +3974,7 @@ void tr7_num_max_double(tr7_num_t *n, double d)
 /* n = max(n, t) */
 void tr7_num_max(tr7_num_t *n, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       tr7_num_max_int(n, TR7_TO_INT(t));
@@ -4008,7 +4008,7 @@ void tr7_num_add_double(tr7_num_t *n, double d)
 /* n += t */
 void tr7_num_add(tr7_num_t *n, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       tr7_num_add_int(n, TR7_TO_INT(t));
@@ -4042,7 +4042,7 @@ void tr7_num_sub_double(tr7_num_t *n, double d)
 /* n -= t */
 void tr7_num_sub(tr7_num_t *n, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       tr7_num_sub_int(n, TR7_TO_INT(t));
@@ -4076,7 +4076,7 @@ void tr7_num_mul_double(tr7_num_t *n, double d)
 /* n *= t */
 void tr7_num_mul(tr7_num_t *n, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       tr7_num_mul_int(n, TR7_TO_INT(t));
@@ -4110,7 +4110,7 @@ int tr7_num_div_int(tr7_num_t *n, tr7_int_t i)
 /* n /= t */
 int tr7_num_div(tr7_num_t *n, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       return tr7_num_div_int(n, TR7_TO_INT(t));
@@ -4154,7 +4154,7 @@ int tr7_num_div_trunc_int(tr7_num_t *n, tr7_num_t *nn, tr7_int_t i)
 /* (n, nn) := n truncate/ t */
 int tr7_num_div_trunc(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       return tr7_num_div_trunc_int(n, nn, TR7_TO_INT(t));
@@ -4202,7 +4202,7 @@ int tr7_num_div_floor_int(tr7_num_t *n, tr7_num_t *nn, tr7_int_t i)
 /* (n, nn) := n floor/ t */
 int tr7_num_div_floor(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       return tr7_num_div_floor_int(n, nn, TR7_TO_INT(t));
@@ -4284,7 +4284,7 @@ void tr7_num_gcd_double(tr7_num_t *n, double d)
 /* n := gcd(n, t) */
 void tr7_num_gcd(tr7_num_t *n, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       tr7_num_gcd_int(n, TR7_TO_INT(t));
@@ -4344,7 +4344,7 @@ void tr7_num_lcm_double(tr7_num_t *n, double d)
 /* n := lcm(n, t) */
 void tr7_num_lcm(tr7_num_t *n, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       tr7_num_lcm_int(n, TR7_TO_INT(t));
@@ -4415,7 +4415,7 @@ int tr7_num_exact_sqrt_double(tr7_num_t *n, tr7_num_t *nn, double d)
 /* (n, nn) := exact sqrt(t) */
 int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 {
-   switch (TR7_KIND(t)) {
+   switch (TR7_TAG(t)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       return tr7_num_exact_sqrt_int(n, nn, TR7_TO_INT(t));
@@ -6611,7 +6611,7 @@ static int format_double(tr7_engine_t tsc, char *buffer, int length, int fbase, 
 
 static int format_number(tr7_engine_t tsc, char *buffer, int length, int fbase, tr7_t num)
 {
-   switch (TR7_KIND(num)) {
+   switch (TR7_TAG(num)) {
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
       return format_int(tsc, buffer, length, fbase, TR7_TO_INT(num));
@@ -7031,7 +7031,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
    tr7_cell_t cell;
    int lenstr;
 
-   switch (TR7_KIND(item)) {
+   switch (TR7_TAG(item)) {
 
    /* case of integers */
    case TR7_TAG_EINT:

@@ -55,7 +55,7 @@
 typedef double            *tr7_double_t;
 typedef intptr_t           tr7_int_t;
 typedef uintptr_t          tr7_uint_t;
-typedef unsigned int       tr7_char_t; /* internal substitute to wint_t */
+typedef unsigned int       tr7_char_t; /* (internal substitute to wint_t) */
 typedef struct tr7_pair   *tr7_pair_t;
 typedef union  tr7_cell   *tr7_cell_t;
 typedef struct tr7_engine *tr7_engine_t;
@@ -74,7 +74,7 @@ typedef struct tr7_engine *tr7_engine_t;
 * tr7_t is defined as a signed integer of the size of a pointer.
 *
 * But using integer instead of pointers can be an issue when debugging
-* internals of TR7. TODO: facilities for debugging.
+* internals of TR7. TODO: facilities for debugging using C debugger.
 */
 typedef intptr_t tr7_t;
 /*
@@ -186,9 +186,14 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 * ensures that underlying pointers are aligned on 8 bytes boundaries.
 * Note that the alignement on 8 byte is natural for doubles but not guaranteed.
 * But take care of it if you intend to forge your own tr7_t values.
+*
+* This is in fact described by the values below:
+*
+* - `TR7_WIDTH_TAG`: witdth of the tag in count of bits: 3
+* - `TR7_MASK_TAG`:  mask returning the tag
 */
-#define TR7_WIDTH_TAG      3   /* bit count for mask of tag */
-#define TR7_MASK_TAG       007 /* mask for the kinds */
+#define TR7_WIDTH_TAG      3
+#define TR7_MASK_TAG       007
 /*
 * !!! Tip
 *    The above definitions are respecting a rule in naming
@@ -196,20 +201,21 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 *    the name can be used as prefix for its values, as below
 *
 * For `TR7_WIDTH_TAG` = 3, a tr7 value is made of:
-*   - a kind on its 3 lower bits
+*   - a tag on its 3 lower bits
 *   - a value on its 29 or 61 upper bits
 *
 * To help manipulating TR7 values the following macro are defined.
 *
-* - `TR7_KIND(t)`: returns a `intptr_t` equals to the kind of tr7 value `t`
-* - `TR7_IS_KIND(t,k)`: return true if kind of tr7 value `t` is `k`
-* - `TR7_MAKE_EQ(v,k)`: make a tr7 of kind `k` and value `v` not shifted
+* - `TR7_TAG(t)`: returns a `intptr_t` equals to the tag of tr7 value `t`
+* - `TR7_IS_TAG(t,k)`: return true if tag of tr7 value `t` is `k`
+* - `TR7_MAKE_EQ(v,k)`: make a tr7 of tag `k` and value `v` not shifted.
+*                       it is asserted that `0 == TR7_TAG(v)`
 *
 * !!! WARNING
 *     for TR7_MAKE_EQ the 3 lower bits of v MUST be zero
 */
-#define TR7_KIND(t)       (TR72I(t) & TR7_MASK_TAG )
-#define TR7_IS_KIND(t,k)  (TR7_KIND(t) == (k))
+#define TR7_TAG(t)        (TR72I(t) & TR7_MASK_TAG)
+#define TR7_IS_TAG(t,k)   (TR7_TAG(t) == (k))
 #define TR7_MAKE_EQ(v,k)  I2TR7((intptr_t)(v) | (intptr_t)(k))
 /*
 * When interpreting the meaning of a `tr7_t` value, it is may worth
@@ -234,32 +240,40 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 *
 * If lower bit is 0 this is a pointer
 * If lower bit is 1 the value is not a pointer
+*
+* This is in fact described by the values below:
+*
+* - `TR7_WIDTH_PTR`: witdth of the pointer's tag in count of bits: 1
+* - `TR7_MASK_PTR`:  mask returning the pointer's tag
+* - `TR7_TAG_PTR`:   value of the pointer's tag identifying pointers
 */
-#define TR7_WIDTH_PTR        1   /* count of bit used to identify pointers */
-#define TR7_MASK_PTR         001 /* mask for identifying pointers */
-#define TR7_TAG_PTR          000 /* value identifying pointers */
+#define TR7_WIDTH_PTR        1
+#define TR7_MASK_PTR         001
+#define TR7_TAG_PTR          000
 /*
 * Macros for manipulating pointers are:
 *
 * - `TR7_IS_PTR(t)`: returns a boolean true if the tr7 value `t` is a pointer
-* - `TR7_IS_PTR_KIND(t,k)`: returns true if the tr7 value `t` is of kind k and not
-*                         `NULL`
-* - `TR7_TO_PTR(t,k)`: returns the void* given by the tr7 value `t` of kind `k`
-* - `TR7_AS_PTR(t,k)`: returns the void* given by the tr7 value `t` if of the given
-*                    kind `k`, or otherwise returns NULL
-* - `TR7_FROM_PTR(p,k)`: returns the tr7_t value for the pointer `p` of kind `k`
+* - `TR7_IS_PTR_TAG(t,k)`: returns true if the tr7 value `t` is of
+*                          tag `k` and not `NULL`
+* - `TR7_TO_PTR(t,k)`: returns the void* given by the tr7 value `t` of tag `k`
+* - `TR7_AS_PTR(t,k)`: returns the void* given by the tr7 value `t` if of
+*                      the given tag `k`, or otherwise returns NULL
+* - `TR7_FROM_PTR(p,k)`: returns the tr7_t value for the pointer `p` of tag `k`
 *
 * !!! WARNING
-*    for `TR7_TO_PTR` the 3 lower bits of `p` MUST of kind `k` otherwise the
-*    result is undefined
+*    for `TR7_TO_PTR` the 3 lower bits of `p` MUST of tag `k` otherwise the
+*    result is undefined. This is because removing the tag is done using
+*    substraction that does not require neither "and not" instruction nor
+*    correct size of values.
 *
 * !!! WARNING
 *    for `TR7_FROM_PTR` the 3 lower bits of `p` MUST be zero
 */
 #define TR7_IS_PTR(t)        ((TR72I(t) & TR7_MASK_PTR) == TR7_TAG_PTR)
-#define TR7_IS_PTR_KIND(t,k) (TR7_IS_KIND(t,k) && ((k) || (t)))
+#define TR7_IS_PTR_TAG(t,k)  (TR7_IS_TAG(t,k) && ((k) || (t)))
 #define TR7_TO_PTR(t,k)      ((void*)(TR72I(t)-(k)))
-#define TR7_AS_PTR(t,k)      (TR7_KIND(t) == (k) ? TR7_TO_PTR(t,k) : NULL)
+#define TR7_AS_PTR(t,k)      (TR7_TAG(t) == (k) ? TR7_TO_PTR(t,k) : NULL)
 #define TR7_FROM_PTR(p,k)    TR7_MAKE_EQ(p,k)
 /*
 * The basic dichotomy between tagged pointers and tagged integrals
@@ -314,7 +328,7 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 * must be kept.
 *
 * For performance, it is needed to define a sub class of tr7_t that merge
-* the two integer kinds.
+* the two integer tags.
 *
 * The idea is to implement the following schema:
 *
@@ -324,35 +338,49 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 * * tr7_int_t       |   |   |           |   |   |   |   | 0 | 1 |
 * *                 +---+---+ - - - - - +---+---+---+---+---+---+
 * *******************************************************************
+*
+* This is in fact described by the values below:
+*
+* - `TR7_WIDTH_INT`: witdth of the integer's tag in count of bits: 2
+* - `TR7_MASK_INT`:  mask returning the integer's tag
+* - `TR7_TAG_INT`:   value of the integer's tag identifying integers
 */
-#define TR7_WIDTH_INT      2   /* count of bit used to identify integers */
-#define TR7_MASK_INT       003 /* mask for identifying integers */
-#define TR7_TAG_INT        (TR7_TAG_EINT & TR7_MASK_INT)/* value identifying integers */
-/*
-* The limits of the integer in that system are:
-*/
-#define TR7_INT_MAX        (INTPTR_MAX >> TR7_WIDTH_INT)
-#define TR7_INT_MIN        (INTPTR_MIN >> TR7_WIDTH_INT)
-#define TR7_UINT_MAX       (UINTPTR_MAX >> TR7_WIDTH_INT)
+#define TR7_WIDTH_INT      2
+#define TR7_MASK_INT       003
+#define TR7_TAG_INT        001
 /*
 * ### Macros for manipulating integers are:
 *
-* - `TR7_IS_INT(t)`: returns a boolean true if the tr7 value `t` is `tr7_(u)int_t`
+* - `TR7_IS_INT(t)`: returns a boolean true if the tr7 value `t`
+*                    is `tr7_(u)int_t`
 * - `TR7_TO_INT(t)`: returns the `tr7_int_t` value of the tr7 value `t`
 * - `TR7_FROM_INT(i)`: returns the `tr7_t` value for the `tr7_int_t` `i`
 * - `TR7_TO_UINT(t)`: returns the `tr7_uint_t` value of the tr7 value `t`
 * - `TR7_FROM_UINT(u)`: returns the `tr7_t` value for the `tr7_uint_t` `u`
 *
-* Note that the system doesn't provide a way to distinguish between
+* NOTE: the system doesn't provide a way to distinguish between
 * signed and unsigned version of the wrapped integer. So it should
 * be given by the context. Without context, signed integer is the
 * default.
 */
 #define TR7_IS_INT(t)     ((TR72I(t) & TR7_MASK_INT) == TR7_TAG_INT)
-#define TR7_TO_INT(t)     (((tr7_int_t)TR72I(t)) >> TR7_WIDTH_INT)
-#define TR7_FROM_INT(i)   TR7_MAKE_EQ(((tr7_uint_t)(tr7_int_t)(i)) << TR7_WIDTH_INT, TR7_TAG_INT)
 #define TR7_TO_UINT(t)    (((tr7_uint_t)TR72I(t)) >> TR7_WIDTH_INT)
-#define TR7_FROM_UINT(u)  TR7_MAKE_EQ(((tr7_uint_t)(u)) << TR7_WIDTH_INT, TR7_TAG_INT)
+#define TR7_FROM_UINT(u)  TR7_MAKE_EQ(((tr7_uint_t)(u)) << TR7_WIDTH_INT, \
+                                      TR7_TAG_INT)
+#define TR7_TO_INT(t)     (((tr7_int_t)TR72I(t)) >> TR7_WIDTH_INT)
+#define TR7_FROM_INT(i)   TR7_FROM_UINT((tr7_int_t)(i))
+/*
+* ### Macros returning integer's limits
+* 
+* The limits of the integer in that system are:
+*
+* - `TR7_INT_MAX`: maximum signed integer value
+* - `TR7_INT_MIN`: minimum signed integer value
+* - `TR7_UINT_MAX`: maximum unsigned integer value
+*/
+#define TR7_INT_MAX        (INTPTR_MAX >> TR7_WIDTH_INT)
+#define TR7_INT_MIN        (INTPTR_MIN >> TR7_WIDTH_INT)
+#define TR7_UINT_MAX       (UINTPTR_MAX >> TR7_WIDTH_INT)
 /*
 *****************************************************************************
 * Defining doubles
@@ -365,13 +393,15 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 *
 * ### Macros for manipulating reals, `tr7_t` value wraps a pointer to a double
 *
-* - `TR7_IS_DOUBLE(t)`: returns a boolean true if the tr7 value `t` wraps a `tr7_double_t`
+* - `TR7_IS_DOUBLE(t)`: returns a boolean true if the tr7 value `t` wraps
+*                       a `tr7_double_t`
 * - `TR7_TO_DOUBLE(t)`: returns the `tr7_double_t` of the tr7 value `t`
-* - `TR7_AS_DOUBLE(t)`: returns the `tr7_double_t` of the tr7 value `t` if of the kind
-*                     real, or otherwise, if t isn't a real, returns `NULL`
+* - `TR7_AS_DOUBLE(t)`: returns the `tr7_double_t` of the tr7 value `t`
+*                       if of the kind real, or otherwise,
+*                       if t isn't a real, returns `NULL`
 * - `TR7_FROM_DOUBLE(p)`: returns the `tr7_t` value for the `tr7_double_t` `p`
 */
-#define TR7_IS_DOUBLE(t)    TR7_IS_PTR_KIND(t,TR7_TAG_DOUBLE)
+#define TR7_IS_DOUBLE(t)    TR7_IS_PTR_TAG(t,TR7_TAG_DOUBLE)
 #define TR7_TO_DOUBLE(t)    ((tr7_double_t)TR7_TO_PTR(t,TR7_TAG_DOUBLE))
 #define TR7_AS_DOUBLE(t)    ((tr7_double_t)TR7_AS_PTR(t,TR7_TAG_DOUBLE))
 #define TR7_FROM_DOUBLE(p)  TR7_FROM_PTR(p,TR7_TAG_DOUBLE)
@@ -425,7 +455,8 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 #define TR7_IS_VSP(k,t)     (TR7_VSP_TAG(t) == TR7_TAG_VSP(k))
 #define TR7_VSP_VALUE(t)    (TR72I(t) >> TR7_WIDTH_VSP)
 #define TR7_VSP_UVALUE(t)   (TR72U(t) >> TR7_WIDTH_VSP)
-#define TR7_MAKE_VSP(k,v)   I2TR7(((intptr_t)(v) << TR7_WIDTH_VSP) | (intptr_t)TR7_TAG_VSP(k))
+#define TR7_MAKE_VSP(k,v)   I2TR7(((intptr_t)(v) << TR7_WIDTH_VSP) \
+                                  | (intptr_t)TR7_TAG_VSP(k))
 #define TR7_VSP_VALUE_MAX   (INTPTR_MAX >> TR7_WIDTH_VSP)
 #define TR7_VSP_UVALUE_MAX  (UINTPTR_MAX >> TR7_WIDTH_VSP)
 /*
@@ -494,7 +525,8 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 #define TR7_IS_CHAR(t)    TR7_IS_CHARACTER(t)
 #define TR7_TO_CHAR(t)    ((tr7_char_t)TR7_VSP_UVALUE(t))
 #define TR7_FROM_CHAR(c)  TR7_MAKE_VSP(TR7_VSP_CHARACTER,c)
-#define TR7_CHAR_MAX      (TR7_VSP_UVALUE_MAX > UINT_MAX ? UINT_MAX : TR7_VSP_UVALUE_MAX)
+#define TR7_CHAR_MAX      (TR7_VSP_UVALUE_MAX > UINT_MAX ? UINT_MAX \
+                                                         : TR7_VSP_UVALUE_MAX)
 /*
 *****************************************************************************
 * Defining tr7_pair_t
@@ -519,12 +551,14 @@ struct tr7_pair
 * ### Macros for manipulating pairs from tr7_t values.
 *
 * - `TR7_IS_PAIR(t)`: returns a boolean true if the tr7 value `t` points a pair
-* - `TR7_TO_PAIR(t)`: returns the tr_pair_t (pointer to pair) of the tr7 value `t`
-* - `TR7_AS_PAIR(t)`: returns the tr7_pair_t of the tr7 value `t` if of the kind
-*                   pair, or otherwise, if `t` isn't a pair, returns `NULL`
+* - `TR7_TO_PAIR(t)`: returns the tr_pair_t (pointer to pair) of the tr7
+*                     value `t`
+* - `TR7_AS_PAIR(t)`: returns the tr7_pair_t of the tr7 value `t` if of the
+*                     kind pair, or otherwise, if `t` isn't a pair,
+*                     returns `NULL`
 * - `TR7_FROM_PAIR(p)`: returns the tr7_t value for the pointer `p`
 */
-#define TR7_IS_PAIR(t)    TR7_IS_PTR_KIND(t,TR7_TAG_PAIR)
+#define TR7_IS_PAIR(t)    TR7_IS_PTR_TAG(t,TR7_TAG_PAIR)
 #define TR7_TO_PAIR(t)    ((tr7_pair_t)TR7_TO_PTR(t,TR7_TAG_PAIR))
 #define TR7_AS_PAIR(t)    ((tr7_pair_t)TR7_AS_PTR(t,TR7_TAG_PAIR))
 #define TR7_FROM_PAIR(p)  TR7_FROM_PTR(p,TR7_TAG_PAIR)
@@ -595,8 +629,8 @@ struct tr7_pair
 * ### Functions `tr7_cXr_or_void`
 *
 * All these functions, as the end of their names `_or_void` indicates are
-* returning `TR7_VOID` if requested value can not be returned from the given value.
-* These functions must be called if a check as tot be done.
+* returning `TR7_VOID` if requested value can not be returned from the
+* given value. These functions must be called if a check as to be done on `t`.
 */
 TR7_EXPORT tr7_t tr7_car_or_void(tr7_t t);
 TR7_EXPORT tr7_t tr7_cdr_or_void(tr7_t t);
@@ -647,8 +681,8 @@ TR7_EXPORT tr7_t tr7_cons(tr7_engine_t tsc, tr7_t a, tr7_t b);
 TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr);
 /*
 * This function returns the `tr7_t` value representing the
-* list `( car[0] car[1] ... car[count-1] . cdr )` or returns `TR7_NIL` if it fails.
-* When count is zero, `cdr` is returned.
+* list `( car[0] car[1] ... car[count-1] . cdr )` or returns `TR7_NIL` if it
+* fails. When count is zero, `cdr` is returned.
 *
 * The function `tr7_cons_n` tries to be efficient when it reclaims pairs
 * from memory. So it is recommended to use it instead of calling repeatedly
@@ -660,7 +694,7 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 *
 * ### Macro `TR7_LIST_N`
 */
-#define TR7_LIST_N(tsc,count,cars)              tr7_cons_n((tsc),(count),(cars),TR7_NIL)
+#define TR7_LIST_N(tsc,count,cars)  tr7_cons_n((tsc),(count),(cars),TR7_NIL)
 /*
 * This macro returns the list `( car[0] car[1] ... car[count-1] )`
 * or `TR7_NIL` on failure.
@@ -677,18 +711,24 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 *
 * Example: the macro `TR7_CONS4(tsc,a,b,c,d)` returns the list `( a b c . d )`
 */
-#define TR7_CONS2(tsc,a,b)                        tr7_cons(tsc,a,b)
-#define TR7_CONS3(tsc,a,b,c)                      tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
-#define TR7_CONS4(tsc,a,b,c,d)                    tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
-#define TR7_CONS5(tsc,a,b,c,d,e)                  tr7_cons_n(tsc,4,(tr7_t[4]){a,b,c,d},e)
-#define TR7_CONS6(tsc,a,b,c,d,e,f)                tr7_cons_n(tsc,5,(tr7_t[5]){a,b,c,d,e},f)
-#define TR7_CONS7(tsc,a,b,c,d,e,f,g)              tr7_cons_n(tsc,6,(tr7_t[6]){a,b,c,d,e,f},g)
-#define TR7_CONS8(tsc,a,b,c,d,e,f,g,h)            tr7_cons_n(tsc,7,(tr7_t[7]){a,b,c,d,e,f,g},h)
-#define TR7_CONS9(tsc,a,b,c,d,e,f,g,h,i)          tr7_cons_n(tsc,8,(tr7_t[8]){a,b,c,d,e,f,g,h},i)
-#define TR7_CONS10(tsc,a,b,c,d,e,f,g,h,i,j)       tr7_cons_n(tsc,9,(tr7_t[9]){a,b,c,d,e,f,g,h,i},j)
-#define TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,k)     tr7_cons_n(tsc,10,(tr7_t[10]){a,b,c,d,e,f,g,h,i,j},k)
-#define TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,l)   tr7_cons_n(tsc,11,(tr7_t[11]){a,b,c,d,e,f,g,h,i,j,k},l)
-#define TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,m) tr7_cons_n(tsc,12,(tr7_t[12]){a,b,c,d,e,f,g,h,i,j,k,l},m)
+#define TR7_CONS2(tsc,a,b)           tr7_cons(tsc,a,b)
+#define TR7_CONS3(tsc,a,b,c)         tr7_cons_n(tsc,2,(tr7_t[2]){a,b},c)
+#define TR7_CONS4(tsc,a,b,c,d)       tr7_cons_n(tsc,3,(tr7_t[3]){a,b,c},d)
+#define TR7_CONS5(tsc,a,b,c,d,e)     tr7_cons_n(tsc,4,(tr7_t[4]){a,b,c,d},e)
+#define TR7_CONS6(tsc,a,b,c,d,e,f)   tr7_cons_n(tsc,5,(tr7_t[5]){a,b,c,d,e},f)
+#define TR7_CONS7(tsc,a,b,c,d,e,f,g) tr7_cons_n(tsc,6,(tr7_t[6]){a,b,c,d,e,f},g)
+#define TR7_CONS8(tsc,a,b,c,d,e,f,g,h) \
+                                   tr7_cons_n(tsc,7,(tr7_t[7]){a,b,c,d,e,f,g},h)
+#define TR7_CONS9(tsc,a,b,c,d,e,f,g,h,i) \
+                                 tr7_cons_n(tsc,8,(tr7_t[8]){a,b,c,d,e,f,g,h},i)
+#define TR7_CONS10(tsc,a,b,c,d,e,f,g,h,i,j) \
+                               tr7_cons_n(tsc,9,(tr7_t[9]){a,b,c,d,e,f,g,h,i},j)
+#define TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,k) \
+                           tr7_cons_n(tsc,10,(tr7_t[10]){a,b,c,d,e,f,g,h,i,j},k)
+#define TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,l)   \
+                         tr7_cons_n(tsc,11,(tr7_t[11]){a,b,c,d,e,f,g,h,i,j,k},l)
+#define TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,m) \
+                       tr7_cons_n(tsc,12,(tr7_t[12]){a,b,c,d,e,f,g,h,i,j,k,l},m)
 /*
 * ### Macros `TR7_LISTn`
 *
@@ -699,24 +739,29 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 *
 * Example: the macro `TR7_LIST4(tsc,a,b,c,d)` returns the list `( a b c d )`
 */
-#define TR7_LIST1(tsc,a)                        tr7_cons(tsc,a,TR7_NIL)
-#define TR7_LIST2(tsc,a,b)                      TR7_CONS3(tsc,a,b,TR7_NIL)
-#define TR7_LIST3(tsc,a,b,c)                    TR7_CONS4(tsc,a,b,c,TR7_NIL)
-#define TR7_LIST4(tsc,a,b,c,d)                  TR7_CONS5(tsc,a,b,c,d,TR7_NIL)
-#define TR7_LIST5(tsc,a,b,c,d,e)                TR7_CONS6(tsc,a,b,c,d,e,TR7_NIL)
-#define TR7_LIST6(tsc,a,b,c,d,e,f)              TR7_CONS7(tsc,a,b,c,d,e,f,TR7_NIL)
-#define TR7_LIST7(tsc,a,b,c,d,e,f,g)            TR7_CONS8(tsc,a,b,c,d,e,f,g,TR7_NIL)
-#define TR7_LIST8(tsc,a,b,c,d,e,f,g,h)          TR7_CONS9(tsc,a,b,c,d,e,f,g,h,TR7_NIL)
-#define TR7_LIST9(tsc,a,b,c,d,e,f,g,h,i)        TR7_CONS10(tsc,a,b,c,d,e,f,g,h,i,TR7_NIL)
-#define TR7_LIST10(tsc,a,b,c,d,e,f,g,h,i,j)     TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,TR7_NIL)
-#define TR7_LIST11(tsc,a,b,c,d,e,f,g,h,i,j,k)   TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,TR7_NIL)
-#define TR7_LIST12(tsc,a,b,c,d,e,f,g,h,i,j,k,l) TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,TR7_NIL)
+#define TR7_LIST1(tsc,a)               tr7_cons(tsc,a,TR7_NIL)
+#define TR7_LIST2(tsc,a,b)             TR7_CONS3(tsc,a,b,TR7_NIL)
+#define TR7_LIST3(tsc,a,b,c)           TR7_CONS4(tsc,a,b,c,TR7_NIL)
+#define TR7_LIST4(tsc,a,b,c,d)         TR7_CONS5(tsc,a,b,c,d,TR7_NIL)
+#define TR7_LIST5(tsc,a,b,c,d,e)       TR7_CONS6(tsc,a,b,c,d,e,TR7_NIL)
+#define TR7_LIST6(tsc,a,b,c,d,e,f)     TR7_CONS7(tsc,a,b,c,d,e,f,TR7_NIL)
+#define TR7_LIST7(tsc,a,b,c,d,e,f,g)   TR7_CONS8(tsc,a,b,c,d,e,f,g,TR7_NIL)
+#define TR7_LIST8(tsc,a,b,c,d,e,f,g,h) TR7_CONS9(tsc,a,b,c,d,e,f,g,h,TR7_NIL)
+#define TR7_LIST9(tsc,a,b,c,d,e,f,g,h,i) \
+                                       TR7_CONS10(tsc,a,b,c,d,e,f,g,h,i,TR7_NIL)
+#define TR7_LIST10(tsc,a,b,c,d,e,f,g,h,i,j) \
+                                     TR7_CONS11(tsc,a,b,c,d,e,f,g,h,i,j,TR7_NIL)
+#define TR7_LIST11(tsc,a,b,c,d,e,f,g,h,i,j,k) \
+                                   TR7_CONS12(tsc,a,b,c,d,e,f,g,h,i,j,k,TR7_NIL)
+#define TR7_LIST12(tsc,a,b,c,d,e,f,g,h,i,j,k,l) \
+                                 TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,TR7_NIL)
 /*
 * ### Function `tr7_list_length`
 */
 TR7_EXPORT int        tr7_list_length(tr7_t a);
 /*
-* The function `tr7_list_length` returns the length of the list `a` if `a` is a proper list.
+* The function `tr7_list_length` returns the length of the list `a`
+* if `a` is a proper list.
 * Returns -1 if a cycle is detected. Returns -2 minus length before the dot
 * if the list is not terminated by `'()`.
 *
@@ -808,9 +853,9 @@ TR7_EXPORT tr7_t      tr7_append(tr7_engine_t tsc, int nitem, tr7_t items[]);
 */
 TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs[]);
 /*
-* The function `tr7_get_list_pairs` extracts from the given `list` the first `count`
-* pairs at most and store it in `pairs`. It returns the count of pairs extracted that
-* can be less than count and even zero when `list` isn't a pair.
+* The function `tr7_get_list_pairs` extracts from the given `list` the first
+* `count` pairs at most and store it in `pairs`. It returns the count of pairs
+* extracted that can be less than count and even zero when `list` isn't a pair.
 *
 * Example (see demo-c, show_tr7_get_list_pairs):
 * **************************************************************************
@@ -838,13 +883,14 @@ TR7_EXPORT int        tr7_get_list_pairs(tr7_t list, int count, tr7_pair_t pairs
 */
 TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7_t *cdr);
 /*
-* The function `tr7_get_list_cars` extracts from the given `list` the first `count` CARs
-* at most and store it in `cars`. If `cdr` is not NULL, it receives the CDR value
-* corresponding to the last stored CAR.
+* The function `tr7_get_list_cars` extracts from the given `list` the first
+* `count` CARs at most and store it in `cars`. If `cdr` is not NULL,
+* it receives the CDR value corresponding to the last stored CAR.
 *
 * It returns the count of cars extracted that can be less than count.
 *
-* If `list` is not a pair, zero is returned and if not NULL `cdr` is set to `list`. 
+* If `list` is not a pair, zero is returned and if not NULL `cdr`
+* is set to `list`. 
 *
 * Example (see demo-c, show_tr7_get_list_cars):
 * **************************************************************************
@@ -1066,7 +1112,7 @@ union tr7_cell
 *                   cell, or otherwise, if `t` isn't a cell, returns `NULL`
 * - `TR7_FROM_CELL(c)`: returns the tr7_t value for the tr7_cell_t `c`
 */
-#define TR7_IS_CELL(t)         TR7_IS_PTR_KIND(t,TR7_TAG_CELL)
+#define TR7_IS_CELL(t)         TR7_IS_PTR_TAG(t,TR7_TAG_CELL)
 #define TR7_TO_CELL(t)         ((tr7_cell_t)TR7_TO_PTR(t,TR7_TAG_CELL))
 #define TR7_AS_CELL(t)         ((tr7_cell_t)TR7_AS_PTR(t,TR7_TAG_CELL))
 #define TR7_FROM_CELL(c)       TR7_FROM_PTR(c,TR7_TAG_CELL)
