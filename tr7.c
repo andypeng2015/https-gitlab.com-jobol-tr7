@@ -3117,7 +3117,7 @@ const char *tr7_string_buffer(tr7_t string)
 */
 size_t tr7_string_size(tr7_t string)
 {
-   return TR7_LENGTH_STRING(string);
+   return TR7_SIZE_STRING(string);
 }
 /*
 * get length (in chars) of 'string'
@@ -3125,7 +3125,7 @@ size_t tr7_string_size(tr7_t string)
 size_t tr7_string_length(tr7_t string)
 {
    const uint8_t *str = TR7_CONTENT_STRING(string);
-   size_t length = TR7_LENGTH_STRING(string);
+   size_t length = TR7_SIZE_STRING(string);
    return utf8str_nchars(str, length);
 }
 /*
@@ -3135,7 +3135,7 @@ tr7_char_t tr7_string_ref(tr7_t string, size_t pos)
 {
    tr7_char_t car;
    const uint8_t *str = (uint8_t*)TR7_CONTENT_STRING(string);
-   size_t length = TR7_LENGTH_STRING(string);
+   size_t length = TR7_SIZE_STRING(string);
    ssize_t offset = utf8str_offset(str, length, pos);
    if (offset >= 0 && utf8_to_char(&str[offset], &car))
       return car;
@@ -3150,7 +3150,7 @@ int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car)
 {
    unsigned nbef, naft, dif;
    uint8_t *cpy, *str = (uint8_t*)TR7_CONTENT_STRING(string);
-   size_t length = TR7_LENGTH_STRING(string);
+   size_t length = TR7_SIZE_STRING(string);
    ssize_t offset = utf8str_offset(str, length, pos);
    if (offset < 0)
       return 0; /* invalid position */
@@ -3160,7 +3160,7 @@ int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car)
       char_to_utf8(car, &str[offset]);
       if (naft < nbef) {
          dif = nbef - naft;
-         TR7_SET_LENGTH_STRING(string, length - dif);
+         TR7_SET_SIZE_STRING(string, length - dif);
          str += offset + naft;
          length -= offset + naft;
          while(length) {
@@ -3176,7 +3176,7 @@ int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car)
       cpy = memalloc(tsc, length + dif + 1);
       if (!cpy)
          return 0;
-      TR7_SET_LENGTH_STRING(string, length + dif);
+      TR7_SET_SIZE_STRING(string, length + dif);
       TR7_CONTENT_STRING(string) = cpy;
       memcpy(cpy, str, offset);
       memcpy(&cpy[offset+naft], &str[offset+nbef], length - offset - nbef + 1);
@@ -7137,7 +7137,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
       /* strings */
       case Tr7_Head_Kind_String:
          str = (char*)TR7_CELL_CONTENT_STRING(cell);
-         lenstr = TR7_CELL_LENGTH_STRING(cell);
+         lenstr = TR7_CELL_SIZE_STRING(cell);
          if (pflags)
             print_esc_string(tsc, pt, str, lenstr, '"');
          else
@@ -8316,7 +8316,7 @@ int searchlib(tr7_engine_t tsc, const char *name, unsigned length, tr7_t *libenv
    tr7_t it;
    for (it = tsc->libraries ; !TR7_IS_NIL(it) ; it = TR7_CDR(it)) {
       tr7_buffer_t iname = TR7_TO_STRING(TR7_CAAR(it));
-      if (TR7_STRING_LENGTH(iname) == length
+      if (TR7_STRING_SIZE(iname) == length
        && memcmp(name, TR7_STRING_CONTENT(iname), length) == 0) {
          if (libenv != NULL)
             *libenv = TR7_CDAR(it);
@@ -9594,7 +9594,7 @@ static eval_status_t proc_str2num(tr7_engine_t tsc, int nargs)
    long long iv;
    tr7_int_t pf = 0;
    char *ep, *s = (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]);
-   size_t length = TR7_LENGTH_STRING(tsc->stack.cur[0]);
+   size_t length = TR7_SIZE_STRING(tsc->stack.cur[0]);
    if (length == 0)
       return do_pop_continue_single(tsc, nargs, TR7_FALSE);
    if (nargs == 2) {
@@ -10324,7 +10324,7 @@ static eval_status_t proc_str2sym(tr7_engine_t tsc, int nargs)
 {
    tr7_t s = tsc->stack.cur[0];
    const char *v = (char *)TR7_CONTENT_STRING(s);
-   size_t l = TR7_LENGTH_STRING(s);
+   size_t l = TR7_SIZE_STRING(s);
    return do_pop_continue_single(tsc, 1, tr7_get_symbol_length(tsc, v, l, 1));
 }
 
@@ -10487,11 +10487,11 @@ static eval_status_t do_string_cmp(tr7_engine_t tsc, int nargs, tr7_compare_t cm
    tr7_char_t car, car2;
    tr7_t x = tsc->stack.cur[iarg];
    const uint8_t *str2, *str = TR7_CONTENT_STRING(x);
-   tr7_uint_t idx, idx2, len2, len = TR7_LENGTH_STRING(x);
+   tr7_uint_t idx, idx2, len2, len = TR7_SIZE_STRING(x);
    while (res && ++iarg < nargs) {
       x = tsc->stack.cur[iarg];
       str2 = TR7_CONTENT_STRING(x);
-      len2 = TR7_LENGTH_STRING(x);
+      len2 = TR7_SIZE_STRING(x);
       for (idx = idx2 = 0; ; ) {
          if (idx >= len)
             c = idx2 >= len2 ? Tr7_Cmp_Equal : Tr7_Cmp_Lesser;
@@ -10557,14 +10557,14 @@ static eval_status_t proc_string_append(tr7_engine_t tsc, int nargs)
    tr7_uint_t len;
    /* compute needed length for new string */
    for (len = 0, iarg = 0 ; iarg < nargs ; iarg++)
-      len += TR7_LENGTH_STRING(tsc->stack.cur[iarg]);
+      len += TR7_SIZE_STRING(tsc->stack.cur[iarg]);
    /* allocate the result */
    r = tr7_make_string(tsc, len);
    if (TR7_IS_STRING(r)) {
       str = TR7_CONTENT_STRING(r);
       for (iarg = 0 ; iarg < nargs ; iarg++) {
          x = tsc->stack.cur[iarg];
-         len = TR7_LENGTH_STRING(x);
+         len = TR7_SIZE_STRING(x);
          memcpy(str, TR7_CONTENT_STRING(x), len);
          str += len;
       }
@@ -10622,7 +10622,7 @@ static int make_substring_desc(tr7_t args[], int nargs, struct substring_desc *s
 
    /* get string */
    subd->string = TR7_CONTENT_STRING(string);
-   subd->length = len = TR7_LENGTH_STRING(string);
+   subd->length = len = TR7_SIZE_STRING(string);
 
    /* get bounds */
    n = get_start_end(args, nargs, subd->indexes);
@@ -10722,7 +10722,7 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
    /* get destination data */
    to = tsc->stack.cur[0];
    str = TR7_CONTENT_STRING(to);
-   len = TR7_LENGTH_STRING(to);
+   len = TR7_SIZE_STRING(to);
    at = tr7_to_int(tsc->stack.cur[1]);
    ssz = utf8str_offset(str, len, at);
    if (ssz < 0)
@@ -10748,7 +10748,7 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
       if (dlen > slen) {
          memmove(&str[start + slen], &str[start + dlen], len - stop);
          len += slen - dlen;
-         TR7_SET_LENGTH_STRING(to, len);
+         TR7_SET_SIZE_STRING(to, len);
          str[len] = 0;
       }
    }
@@ -10756,7 +10756,7 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
       cpy = memalloc(tsc, len + slen - dlen + 1);
       if (!cpy)
          return error_out_of_memory(tsc);
-      TR7_SET_LENGTH_STRING(to, len + slen - dlen);
+      TR7_SET_SIZE_STRING(to, len + slen - dlen);
       cpy[len + slen - dlen] = 0;
       TR7_CONTENT_STRING(to) = cpy;
       set_final_flag(tsc, TR7_TO_CELL(to));
@@ -10804,7 +10804,7 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
       if (olen > nlen) {
          memmove(&subd.string[subd.offsets[0]], &subd.string[subd.offsets[1]], subd.length - subd.offsets[1]);
          subd.length += nlen - olen;
-         TR7_SET_LENGTH_STRING(to, subd.length);
+         TR7_SET_SIZE_STRING(to, subd.length);
          subd.string[subd.length] = 0;
       }
    }
@@ -10812,7 +10812,7 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
       cpy = memalloc(tsc, subd.length + nlen - olen + 1);
       if (!cpy)
          return error_out_of_memory(tsc);
-      TR7_SET_LENGTH_STRING(to, subd.length + nlen - olen);
+      TR7_SET_SIZE_STRING(to, subd.length + nlen - olen);
       cpy[subd.length + nlen - olen] = 0;
       TR7_CONTENT_STRING(to) = cpy;
       set_final_flag(tsc, TR7_TO_CELL(to));
@@ -10965,7 +10965,7 @@ static eval_status_t do_change_case(tr7_engine_t tsc, int nargs, tr7_char_t (*cv
    tr7_char_t car;
    tr7_t r, x = tsc->stack.cur[0];
    const uint8_t *str = TR7_CONTENT_STRING(x);
-   size_t index, len2, len = TR7_LENGTH_STRING(x);
+   size_t index, len2, len = TR7_SIZE_STRING(x);
    for (len2 = 0, index = 0 ; index < len ;) {
       index += utf8_to_char(&str[index], &car);
       len2 += char_length(cvtfun(car));
@@ -12905,7 +12905,7 @@ static eval_status_t proc_sharp(tr7_engine_t tsc, int nargs)
    tr7_t expr = tsc->stack.cur[0];
    return do_pop_continue_single_alloc(tsc, 1, tr7_get_symbol_length(tsc,
             (const char*)TR7_CONTENT_STRING(expr),
-            TR7_LENGTH_STRING(expr), 1));
+            TR7_SIZE_STRING(expr), 1));
 #else
    tr7_t expr = tsc->stack.cur[0];
    return Error_1(tsc, "undefined sharp expression", expr);

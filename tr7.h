@@ -1260,7 +1260,7 @@ struct tr7_buffer {
 #define TR7_LENGTH_BYTEVECTOR(t)       TR7_BYTEVECTOR_LENGTH(TR7_TO_BYTEVECTOR(t))
 #define TR7_SET_LENGTH_BYTEVECTOR(t,v) TR7_BYTEVECTOR_SET_LENGTH(TR7_TO_BYTEVECTOR(t),v)
 /*
-* ### functions `tr7_make_bytevector...` for creating bytebuffers
+* ### functions `tr7_make_bytevector...` for creating bytevectors
 */
 TR7_EXPORT tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len);
 TR7_EXPORT tr7_t tr7_make_bytevector_fill(tr7_engine_t tsc, uint8_t byte, size_t len);
@@ -1268,22 +1268,22 @@ TR7_EXPORT tr7_t tr7_make_bytevector_copy(tr7_engine_t tsc, const uint8_t *bytes
 TR7_EXPORT tr7_t tr7_make_bytevector_take(tr7_engine_t tsc, uint8_t *bytes, size_t len);
 TR7_EXPORT tr7_t tr7_make_bytevector_static(tr7_engine_t tsc, uint8_t *bytes, size_t len);
 /*
-* The function `tr7_make_bytevector` creates a bytevector of length 'len'
+* The function `tr7_make_bytevector` creates a bytevector of length `len`
 * but does not initializes the allocated memory that get randoms value.
 *
 * The function `tr7_make_bytevector_fill` creates a bytevector of
-* length 'len' and initialize it with the value 'byte'.
+* length `len` and initialize it with the value `byte`.
 *
 * The function `tr7_make_bytevector_copy` creates a bytevector of
-* length 'len' and initialize it with the copy of 'bytes'.
+* length `len` and initialize it with the copy of `bytes`.
 *
 * The function `tr7_make_bytevector_take` creates a bytevector of
-* lenght 'len' holding the given buffer 'bytes'. When the created value
+* length `len` holding the given buffer `bytes`. When the created value
 * is not more used, the garbage collector free the given buffer using
 * its free function.
 *
 * The function `tr7_make_bytevector_static` creates a bytevector of
-* lenght 'len' holding the given buffer 'bytes'. The given buffer is
+* length `len` holding the given buffer `bytes`. The given buffer is
 * never freed.
 *
 * All these functions are returning TR7_NIL when allocation fails.
@@ -1291,29 +1291,38 @@ TR7_EXPORT tr7_t tr7_make_bytevector_static(tr7_engine_t tsc, uint8_t *bytes, si
 * Defining strings
 * ----------------
 *
-* Strings are implemented using buffers
+* Strings are implemented using buffers. Internal representation
+* is using UTF8 zero terminated strings. But the ending zero
+* is here onmy for convenience in interaction with C and not
+* used internally. So the ending zero is not mandatory.
+*
+* The recorded size is the size in bytes of the UTF8 string.
+* It means that it is not the count of characters.
+* For strings, the count of characters is the length
 *
 * Macros for manipulating strings from tr7_buffer_t values
 *
 * - TR7_STRING_CONTENT(s): Returns the content of the tr7_buffer_t s
-* - TR7_STRING_LENGTH(s): Returns the unsigned length of the tr7_buffer_t s
-* - TR7_STRING_SET_LENGTH(s,v): Sets the unsigned length of the tr7_buffer_t s to v
+* - TR7_STRING_SIZE(s): Returns the unsigned length of the tr7_buffer_t s
+* - TR7_STRING_SET_SIZE(s,v): Sets the unsigned length of the tr7_buffer_t s
+*                             to v
 */
-#define TR7_STRING_CONTENT(s)       TR7_BUFFER_CONTENT(s)
-#define TR7_STRING_LENGTH(s)        TR7_BUFFER_LENGTH(s)
-#define TR7_STRING_SET_LENGTH(s,v)  TR7_BUFFER_SET_LENGTH(s,v)
+#define TR7_STRING_CONTENT(s)     TR7_BUFFER_CONTENT(s)
+#define TR7_STRING_SIZE(s)        TR7_BUFFER_LENGTH(s)
+#define TR7_STRING_SET_SIZE(s,v)  TR7_BUFFER_SET_LENGTH(s,v)
 /*
 * Macros for manipulating strings from tr7_cell_t values
 *
 * - TR7_CELL_IS_STRING(c): Returns true if the tr7_cell_t c is a string
 * - TR7_CELL_TO_STRING(c): Returns the string value of the tr7_cell_t c
 * - TR7_CELL_CONTENT_STRING(c): Returns the string content of the tr7_cell_t c
-* - TR7_CELL_LENGTH_STRING(c): Returns the string unsigned length of the tr7_cell_t c
+* - TR7_CELL_SIZE_STRING(c): Returns the string unsigned length
+*                            of the tr7_cell_t c
 */
 #define TR7_CELL_IS_STRING(c)       TR7_CELL_IS_KIND(c, Tr7_Head_Kind_String)
 #define TR7_CELL_TO_STRING(c)       TR7_CELL_TO_BUFFER(c)
 #define TR7_CELL_CONTENT_STRING(c)  TR7_STRING_CONTENT(TR7_CELL_TO_STRING(c))
-#define TR7_CELL_LENGTH_STRING(c)   TR7_STRING_LENGTH(TR7_CELL_TO_STRING(c))
+#define TR7_CELL_SIZE_STRING(c)     TR7_STRING_SIZE(TR7_CELL_TO_STRING(c))
 /*
 * Macros for manipulating strings from tr7_t values
 *
@@ -1323,17 +1332,93 @@ TR7_EXPORT tr7_t tr7_make_bytevector_static(tr7_engine_t tsc, uint8_t *bytes, si
 *                   or return NULL when t is not a string
 * - TR7_FROM_STRING(s): Returns the tr7_t value of the tr7_buffer_t s
 * - TR7_CONTENT_STRING(t): Returns the string content of the tr7_t t
-* - TR7_LENGTH_STRING(t): Returns the string unsigned length of the tr7_t t
-* - TR7_SET_LENGTH_STRING(t,v): Sets the string unsigned length of the tr7_t t to v
+* - TR7_SIZE_STRING(t): Returns the string unsigned length of the tr7_t t
+* - TR7_SET_SIZE_STRING(t,v): Sets the string unsigned length of the tr7_t t
+*                              to v
 */
 #define TR7_IS_STRING(t)            TR7_IS_CELL_KIND((t), Tr7_Head_Kind_String)
 #define TR7_TO_STRING(t)            TR7_TO_BUFFER(t)
 #define TR7_AS_STRING(t)            (TR7_IS_STRING(t) ? TR7_TO_STRING(t) : NULL)
 #define TR7_FROM_STRING(s)          TR7_FROM_BUFFER(s)
 #define TR7_CONTENT_STRING(t)       TR7_STRING_CONTENT(TR7_TO_STRING(t))
-#define TR7_LENGTH_STRING(t)        TR7_STRING_LENGTH(TR7_TO_STRING(t))
-#define TR7_SET_LENGTH_STRING(t,v)  TR7_STRING_SET_LENGTH(TR7_TO_STRING(t),v)
+#define TR7_SIZE_STRING(t)          TR7_STRING_SIZE(TR7_TO_STRING(t))
+#define TR7_SET_SIZE_STRING(t,v)    TR7_STRING_SET_SIZE(TR7_TO_STRING(t),v)
 /*
+* ### functions `tr7_make_string...` for creating strings
+*/
+TR7_EXPORT tr7_t tr7_make_string(tr7_engine_t tsc, size_t size);
+TR7_EXPORT tr7_t tr7_make_string_fill(tr7_engine_t tsc, tr7_char_t car, size_t ncars);
+TR7_EXPORT tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t size);
+TR7_EXPORT tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8);
+TR7_EXPORT tr7_t tr7_make_string_take_length(tr7_engine_t tsc, char *sutf8, size_t size);
+TR7_EXPORT tr7_t tr7_make_string_take(tr7_engine_t tsc, char *sutf8);
+TR7_EXPORT tr7_t tr7_make_string_static_length(tr7_engine_t tsc, char *sutf8, size_t size);
+TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, char *sutf8);
+/*
+* The function `tr7_make_string` creates a string of 'size' bytes
+* but does not initializes the allocated memory that get randoms value.
+*
+* The function `tr7_make_string_fill` creates a string of `ncars` characters
+* initialized to `car`.
+*
+* The function `tr7_make_string_copy_length` creates a string of
+* `size` and initialize it with the copy of the UTF8 string `sutf8`.
+*
+* The function `tr7_make_string_copy` compute the length of `sutf8`
+* that must be zero and calls `tr7_make_string_copy_length` to create
+* the string.
+*
+* The function `tr7_make_string_take_length` creates a string of
+* `size` holding the given UTF8 string 'sutf8'. When the created value
+* is not more used, the garbage collector free the given string using
+* its free function.
+*
+* The function `tr7_make_string_take` compute the length of `sutf8`
+* that must be zero and calls `tr7_make_string_take_length` to create
+* the string.
+*
+* The function `tr7_make_string_static_length` creates a string of
+* `size` holding the given UTF8 string 'sutf8'. The given string is
+* never freed.
+*
+* The function `tr7_make_string_static` compute the length of `sutf8`
+* that must be zero and calls `tr7_make_string_static_length` to create
+* the string.
+*
+* All these functions are returning TR7_NIL when allocation fails.
+*
+* ### functions for manipulating strings
+*/
+TR7_EXPORT int    tr7_is_string(tr7_t item);
+TR7_EXPORT size_t tr7_string_size(tr7_t string);
+TR7_EXPORT const char *tr7_string_buffer(tr7_t string);
+TR7_EXPORT size_t tr7_string_length(tr7_t string);
+TR7_EXPORT tr7_char_t tr7_string_ref(tr7_t string, size_t pos);
+TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car);
+/*
+* The function `tr7_is_string` test if `item` is a string and returns
+* 1 if it is the case and 0 otherwise.
+*
+* The function `tr7_string_size` returns the count of bytes of the buffer
+* holding the UTF8 string. The argument `string` MUST be a string.
+*
+* The function `tr7_string_buffer` returns the UTF8 string buffer.
+* The argument `string` MUST be a string.
+*
+* The function `tr7_string_length` returns the count of characters
+* of the `string`. The argument `string` MUST be a string.
+*
+* The function `tr7_string_ref` returns the character of `string` at position
+* `pos`. The argument `string` MUST be a string. The argument `pos`
+* MUST be a valid position: greater or equal to 0 and less than the length.
+* If pos is invalid, the value -1 is returned.
+*
+* The function `tr7_string_set` set the character of `string` at position
+* `pos` to the character `car`. The argument `string` MUST be a string.
+* The argument `pos` MUST be a valid position: greater or equal to 0 and
+* less than the length. It returns 1 is all went good or 0 if allocation
+* failed or `pos` is erronous
+*
 **************************************************************************
 * Defining symbols
 * ----------------
@@ -1641,21 +1726,6 @@ TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 
 
-TR7_EXPORT tr7_t tr7_make_string_fill(tr7_engine_t tsc, tr7_char_t car, size_t ncars);
-TR7_EXPORT tr7_t tr7_make_string_take_length(tr7_engine_t tsc, char *sutf8, size_t length);
-TR7_EXPORT tr7_t tr7_make_string_take(tr7_engine_t tsc, char *sutf8);
-TR7_EXPORT tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
-TR7_EXPORT tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8);
-TR7_EXPORT tr7_t tr7_make_string_static_length(tr7_engine_t tsc, char *sutf8, size_t length);
-TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, char *sutf8);
-TR7_EXPORT tr7_t tr7_make_string(tr7_engine_t tsc, size_t length);
-
-TR7_EXPORT int    tr7_is_string(tr7_t item);
-TR7_EXPORT size_t tr7_string_size(tr7_t string);
-TR7_EXPORT size_t tr7_string_length(tr7_t string);
-TR7_EXPORT tr7_char_t tr7_string_ref(tr7_t string, size_t pos);
-TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car);
-TR7_EXPORT const char *tr7_string_buffer(tr7_t string);
 
 TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
 TR7_EXPORT tr7_t tr7_make_symbol_copy(tr7_engine_t tsc, const char *sutf8);

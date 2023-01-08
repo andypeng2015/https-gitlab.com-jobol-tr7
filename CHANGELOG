@@ -5,6 +5,7 @@
 
  - Changed
    - naming of foreign functions
+   - precise distinction of SIZE versus LENGTH for strings
 
 # 1.0.1 (2022/12/26)
 
