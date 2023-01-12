@@ -3242,7 +3242,7 @@ const char *tr7_symbol_string(tr7_t symbol)
 */
 size_t tr7_symbol_size(tr7_t symbol)
 {
-   return TR7_LENGTH_SYMBOL(symbol);
+   return TR7_SIZE_SYMBOL(symbol);
 }
 /*
 * get the length in characters of the symbol
@@ -3250,7 +3250,7 @@ size_t tr7_symbol_size(tr7_t symbol)
 size_t tr7_symbol_length(tr7_t symbol)
 {
    const uint8_t *str = TR7_CONTENT_SYMBOL(symbol);
-   size_t length = TR7_LENGTH_SYMBOL(symbol);
+   size_t length = TR7_SIZE_SYMBOL(symbol);
    return utf8str_nchars(str, length);
 }
 /*
@@ -3427,7 +3427,7 @@ static void symbols_set_add_predefined_symbols(tr7_engine_t tsc)
    while(idx) {
       const struct tr7_buffer *buffer = &predefined_symbols[--idx];
       const uint8_t *name = TR7_SYMBOL_CONTENT(buffer);
-      size_t length = TR7_SYMBOL_LENGTH(buffer);
+      size_t length = TR7_SYMBOL_SIZE(buffer);
       unsigned int hash = utf8str_hash((const uint8_t*)name, length);
       unsigned int index = hash % szset;
       tr7_t x = TR7_ITEM_VECTOR(tsc->symbols_set, index);
@@ -7147,7 +7147,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
       /* symbols */
       case Tr7_Head_Kind_Symbol:
          str = (char*)TR7_CELL_CONTENT_SYMBOL(cell);
-         lenstr = TR7_CELL_LENGTH_SYMBOL(cell);
+         lenstr = TR7_CELL_SIZE_SYMBOL(cell);
          if (!is_simple_symbol(str))
             print_esc_string(tsc, pt, str, lenstr, '|');
          else
@@ -8416,7 +8416,7 @@ static unsigned make_libname(tr7_t libname, char buffer[], unsigned size)
       /* get the car, should be a symbol or a non negative integer */
       x = TR7_CAR(libname);
       if (TR7_IS_SYMBOL(x)) {
-         len = (unsigned)TR7_LENGTH_SYMBOL(x);
+         len = (unsigned)TR7_SIZE_SYMBOL(x);
          ptr = (char*)TR7_CONTENT_SYMBOL(x);
       }
       else if (TR7_IS_INT(x) && TR7_TO_INT(x) >= 0) {

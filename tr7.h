@@ -1428,9 +1428,9 @@ TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7
 * Macros for manipulating symbols from tr7_buffer_t values
 *
 * - TR7_SYMBOL_CONTENT(s): Returns the content of the tr7_buffer_t s
-* - TR7_SYMBOL_LENGTH(s): Returns the unsigned length of the tr7_buffer_t s
+* - TR7_SYMBOL_SIZE(s): Returns the unsigned length of the tr7_buffer_t s
 */
-#define TR7_SYMBOL_LENGTH(s)      TR7_BUFFER_LENGTH(s)
+#define TR7_SYMBOL_SIZE(s)        TR7_BUFFER_LENGTH(s)
 #define TR7_SYMBOL_CONTENT(s)     TR7_BUFFER_CONTENT(s)
 /*
 * Macros for manipulating symbols from tr7_cell_t values
@@ -1438,12 +1438,12 @@ TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7
 * - TR7_CELL_IS_SYMBOL(c): Returns true if the tr7_cell_t c is a symbol
 * - TR7_CELL_TO_SYMBOL(c): Returns the symbol value of the tr7_cell_t c
 * - TR7_CELL_CONTENT_SYMBOL(c): Returns the symbol content of the tr7_cell_t c
-* - TR7_CELL_LENGTH_SYMBOL(c): Returns the symbol unsigned length of the tr7_cell_t c
+* - TR7_CELL_SIZE_SYMBOL(c): Returns the symbol unsigned length of the tr7_cell_t c
 */
 #define TR7_CELL_IS_SYMBOL(c)      TR7_CELL_IS_KIND(c, Tr7_Head_Kind_Symbol)
 #define TR7_CELL_TO_SYMBOL(c)      TR7_CELL_TO_BUFFER(c)
 #define TR7_CELL_CONTENT_SYMBOL(c) TR7_SYMBOL_CONTENT(TR7_CELL_TO_SYMBOL(c))
-#define TR7_CELL_LENGTH_SYMBOL(c)  TR7_SYMBOL_LENGTH(TR7_CELL_TO_SYMBOL(c))
+#define TR7_CELL_SIZE_SYMBOL(c)    TR7_SYMBOL_SIZE(TR7_CELL_TO_SYMBOL(c))
 /*
 * Macros for manipulating symbols from tr7_t values
 *
@@ -1453,14 +1453,26 @@ TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7
 *                   or return NULL when t is not a symbol
 * - TR7_FROM_SYMBOL(s): Returns the tr7_t value of the tr7_buffer_t s
 * - TR7_CONTENT_SYMBOL(t): Returns the symbol content of the tr7_t t
-* - TR7_LENGTH_SYMBOL(t): Returns the symbol unsigned length of the tr7_t t
+* - TR7_SIZE_SYMBOL(t): Returns the symbol unsigned length of the tr7_t t
 */
 #define TR7_IS_SYMBOL(t)        TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Symbol)
 #define TR7_TO_SYMBOL(t)        TR7_TO_BUFFER(t)
 #define TR7_AS_SYMBOL(t)        (TR7_IS_SYMBOL(t) ? TR7_TO_SYMBOL(t) : NULL)
 #define TR7_FROM_SYMBOL(s)      TR7_FROM_BUFFER(s)
 #define TR7_CONTENT_SYMBOL(t)   TR7_SYMBOL_CONTENT(TR7_TO_SYMBOL(t))
-#define TR7_LENGTH_SYMBOL(t)    TR7_SYMBOL_LENGTH(TR7_TO_SYMBOL(t))
+#define TR7_SIZE_SYMBOL(t)      TR7_SYMBOL_SIZE(TR7_TO_SYMBOL(t))
+/*
+*/
+TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_symbol_copy(tr7_engine_t tsc, const char *sutf8);
+TR7_EXPORT tr7_t tr7_make_symbol_static_length(tr7_engine_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8);
+TR7_EXPORT const char *tr7_symbol_string(tr7_t symbol);
+TR7_EXPORT size_t tr7_symbol_size(tr7_t symbol);
+TR7_EXPORT size_t tr7_symbol_length(tr7_t symbol);
+
+TR7_EXPORT tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy);
+TR7_EXPORT tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy);
 /*
 **************************************************************************
 * Defining vectors
@@ -1726,17 +1738,6 @@ TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 
 
-
-TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
-TR7_EXPORT tr7_t tr7_make_symbol_copy(tr7_engine_t tsc, const char *sutf8);
-TR7_EXPORT tr7_t tr7_make_symbol_static_length(tr7_engine_t tsc, const char *sutf8, size_t length);
-TR7_EXPORT tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8);
-TR7_EXPORT const char *tr7_symbol_string(tr7_t symbol);
-TR7_EXPORT size_t tr7_symbol_size(tr7_t symbol);
-TR7_EXPORT size_t tr7_symbol_length(tr7_t symbol);
-
-TR7_EXPORT tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy);
-TR7_EXPORT tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy);
 
 
 TR7_EXPORT tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list);
