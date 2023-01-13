@@ -78,6 +78,16 @@ typedef struct tr7_engine *tr7_engine_t;
 */
 typedef intptr_t tr7_t;
 /*
+* Define `TR7WIDTH` the count of bits of tr7_t values
+*/
+#if INTPTR_MAX == INT64_MAX
+#define TR7WIDTH 64
+#elif INTPTR_MAX == INT32_MAX
+#define TR7WIDTH 32
+#else
+#error "unexpected size for pointers"
+#endif
+/*
 * Managing to cast pointer and integer is obvious in assembly language
 * and easy in C. But to enlight the code, improve its resilience and
 * allow to have pointers to cells instead of integers, the below
