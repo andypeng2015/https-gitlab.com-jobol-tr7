@@ -394,6 +394,18 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 #define TR7_INT_MIN        (INTPTR_MIN >> TR7_WIDTH_INT)
 #define TR7_UINT_MAX       (UINTPTR_MAX >> TR7_WIDTH_INT)
 /*
+* Macro for checking if an integer value fits the integer encoding
+*
+* - `TR7_FIT_INT(x)`:  return true if TR7_INT_MIN <= x <= TR7_INT_MAX
+* - `TR7_FIT_UINT(x)`: return true if 0 <= x <= TR7_UINT_MAX
+*/
+#if TR7_WIDTH_INT == 2
+#define TR7_FIT_INT(x)     (((x) ^ ((x) << 1)) >= 0)
+#else
+#define TR7_FIT_INT(x)     (0 == (((x) ^ ((tr7_int_t)(x) >> 1)) >> TR7_INT_WIDTH)
+#endif
+#define TR7_FIT_UINT(x)    (0 == ((x) >> TR7_INT_WIDTH))
+/*
 *****************************************************************************
 * Defining doubles
 * ----------------
