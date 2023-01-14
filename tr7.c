@@ -3671,7 +3671,7 @@ static inline int overflow_mul(tr7_int_t a, tr7_int_t b, tr7_int_t *res)
    c = b * (a & (((tr7_int_t)1 << (TR7WIDTH / 2)) - 1));
    c >>= (TR7WIDTH / 2);
    c += b * (a >> (TR7WIDTH / 2));
-   return (c >> (TR7WIDTH / 2)) == 0;
+   return (c >> ((TR7WIDTH / 2) - 1)) == 0; /* minus 1 for the sign */
 }
 #endif
 #ifndef TR7_FROM_INT_OVERFLOW
