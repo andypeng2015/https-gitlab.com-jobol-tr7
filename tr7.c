@@ -150,6 +150,7 @@
 *  IGNORE_UNKNOWN_SHARP       : 1 : Ignore unknown sharp expression
 *  AUTO_SHARP_TO_SYMBOL       : 0 : Translate unknown sharp expression to symbol
 *  NO_WCHAR                   : 0 : Dont use wchar.h
+#  IGNORE_OVERFLOWS           : 1 : Ignore any integer overflow (default to 1 at the moment, will change)
 */
 #ifndef DUMP_LAMBDAS
 #define DUMP_LAMBDAS 0
@@ -182,6 +183,9 @@
 #endif
 #ifndef NO_WCHAR
 #define NO_WCHAR 0
+#endif
+#ifndef IGNORE_OVERFLOWS
+#define IGNORE_OVERFLOWS 1
 #endif
 /*
 * Internal constants
@@ -3610,6 +3614,68 @@ static int dl_load_ext(tr7_engine_t tsc, const char *name)
    }
    return 0;
 }
+#endif
+/*
+**************************************************************************
+* SECTION OVERFLOW
+* ----------------
+*/
+#if IGNORE_OVERFLOWS
+# define overflow_add(a,b,res)           ((*(res)=((a)+(b))),0)
+# define overflow_sub(a,b,res)           ((*(res)=((a)-(b))),0)
+# define overflow_mul(a,b,res)           ((*(res)=((a)*(b))),0)
+# define TR7_FROM_INT_OVERFLOW(tsc,val)  TR7_FROM_INT(val)
+#elif defined __has_builtin
+# if __has_builtin(__builtin_add_overflow)
+#  define overflow_add __builtin_add_overflow
+# endif
+# if __has_builtin(__builtin_sub_overflow)
+#  define overflow_sub __builtin_sub_overflow
+# endif
+# if __has_builtin(__builtin_mul_overflow)
+#  define overflow_mul __builtin_mul_overflow
+# endif
+#endif
+#ifndef overflow_add
+static inline int overflow_add(tr7_int_t a, tr7_int_t b, tr7_int_t *res)
+{
+   tr7_int_t r = *res = a + b;
+   return ((a ^ r) < 0) && ((a ^ b) >= 0);
+}
+#endif
+#ifndef overflow_sub
+static inline int overflow_sub(tr7_int_t a, tr7_int_t b, tr7_int_t *res)
+{
+   tr7_int_t r = *res = a - b;
+   return ((a ^ r) < 0) && ((a ^ b) < 0);
+}
+#endif
+#ifndef overflow_mul
+static inline int overflow_mul(tr7_int_t a, tr7_int_t b, tr7_int_t *res)
+{
+   tr7_int_t c;
+   *res = a * b;
+   if (a < 0)
+      a = -a;
+   if (b < 0)
+      b = -b;
+   if (a < b) {
+      tr7_int_t c = a;
+      a = b;
+      b = c;
+   }
+   if ((a >> (TR7WIDTH / 2)) == 0)
+      return 0;
+   if ((b >> (TR7WIDTH / 2)) != 0)
+      return 1;
+   c = b * (a & (((tr7_int_t)1 << (TR7WIDTH / 2)) - 1));
+   c >>= (TR7WIDTH / 2);
+   c += b * (a >> (TR7WIDTH / 2));
+   return (c >> (TR7WIDTH / 2)) == 0;
+}
+#endif
+#ifndef TR7_FROM_INT_OVERFLOW
+# define TR7_FROM_INT_OVERFLOW(tsc,val) (TR7_FIT_INT(val) ? TR7_FROM_INT(val) : tr7_from_double(tsc,val))
 #endif
 /*
 **************************************************************************
