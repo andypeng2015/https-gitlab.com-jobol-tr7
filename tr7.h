@@ -354,10 +354,12 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 * - `TR7_WIDTH_INT`: witdth of the integer's tag in count of bits: 2
 * - `TR7_MASK_INT`:  mask returning the integer's tag
 * - `TR7_TAG_INT`:   value of the integer's tag identifying integers
+* - `TR7_INT_WIDTH`: significant count of bits for the integer's values
 */
 #define TR7_WIDTH_INT      2
 #define TR7_MASK_INT       003
 #define TR7_TAG_INT        001
+#define TR7_INT_WIDTH      (TR7WIDTH - TR7_WIDTH_INT)
 /*
 * ### Macros for manipulating integers are:
 *
