@@ -9446,66 +9446,129 @@ static eval_status_t proc_number_ge(tr7_engine_t tsc, int nargs)
    return do_number_compare(tsc, nargs, Tr7_Cmp_Greater_Or_Equal);
 }
 
-static eval_status_t do_max_min(tr7_engine_t tsc, int nargs, void (*func)(tr7_num_t*, tr7_t))
+static eval_status_t do_math_fun_from(tr7_engine_t tsc, int nargs, void (*func)(tr7_num_t*, tr7_t), int idx, tr7_num_t *n)
+{
+   while (idx < nargs)
+      func(n,  tsc->stack.cur[idx++]);
+   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, n));
+}
+
+static eval_status_t do_math_fun_overflow(tr7_engine_t tsc, int nargs, void (*func)(tr7_num_t*, tr7_t), int idx, tr7_int_t val)
 {
    tr7_num_t n;
-   int idx = 0;
-   tr7_num_set(&n, tsc->stack.cur[idx]);
-   while (++idx < nargs)
-      func(&n,  tsc->stack.cur[idx]);
-   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
+   tr7_num_set_double(&n, (double)val); /* !!! TODO use big int instead of entering doubles */
+   return do_math_fun_from(tsc, nargs, func, idx, &n);
+}
+
+static eval_status_t do_math_fun(tr7_engine_t tsc, int nargs, void (*func)(tr7_num_t*, tr7_t))
+{
+   tr7_num_t n;
+   tr7_num_set(&n, tsc->stack.cur[0]);
+   return do_math_fun_from(tsc, nargs, func, 1, &n);
+}
+
+static eval_status_t do_math_opp(tr7_engine_t tsc, int init, void (*func)(tr7_num_t*, tr7_t))
+{
+   tr7_num_t n;
+   tr7_num_set_double(&n, init);
+   func(&n,  tsc->stack.cur[0]);
+   return do_pop_continue_single(tsc, 1, tr7_num_get(tsc, &n));
 }
 
 /* implement 'max' */
 static eval_status_t proc_max(tr7_engine_t tsc, int nargs)
 {
-   return do_max_min(tsc, nargs, tr7_num_max);
+   return do_math_fun(tsc, nargs, tr7_num_max);
 }
 
 /* implement 'min' */
 static eval_status_t proc_min(tr7_engine_t tsc, int nargs)
 {
-   return do_max_min(tsc, nargs, tr7_num_min);
+   return do_math_fun(tsc, nargs, tr7_num_min);
 }
 
 /* implement '+' */
 static eval_status_t proc_add(tr7_engine_t tsc, int nargs)
 {
-   tr7_num_t n;
-   int idx = 0;
+   int idx;
+   tr7_t t;
+   tr7_int_t r, a;
    if (nargs == 0)
-      return do_pop_continue_single(tsc, 0, TR7_FROM_INT(0));
-   tr7_num_set(&n, tsc->stack.cur[idx]);
-   while (++idx < nargs)
-      tr7_num_add(&n,  tsc->stack.cur[idx]);
-   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
+      t = TR7_FROM_INT(0);
+   else {
+      t = tsc->stack.cur[0];
+      if (!TR7_IS_INT(t))
+         return do_math_fun(tsc, nargs, tr7_num_add);
+      r = TR7_TO_INT(t);
+      for (idx = 1 ; idx < nargs ; idx++) {
+         t = tsc->stack.cur[idx];
+         if (TR7_IS_INT(t)) {
+            a = TR7_TO_INT(t);
+            if (!overflow_add(r, a, &r))
+               continue;
+         }
+         return do_math_fun_overflow(tsc, nargs, tr7_num_add, idx, r);
+      }
+      t = TR7_FROM_INT_OVERFLOW(tsc, r);
+   }
+   return do_pop_continue_single(tsc, nargs, t);
 }
 
 /* implement '-' */
 static eval_status_t proc_sub(tr7_engine_t tsc, int nargs)
 {
-   tr7_num_t n;
-   int idx = 0;
-   if (nargs == 1)
-      tr7_num_set_int(&n, 0);
-   else
-      tr7_num_set(&n, tsc->stack.cur[idx++]);
-   while (idx < nargs)
-      tr7_num_sub(&n,  tsc->stack.cur[idx++]);
-   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
+   int idx;
+   tr7_t t;
+   tr7_int_t r, a;
+   t = tsc->stack.cur[0];
+   if (nargs == 1) {
+      if (!TR7_IS_INT(t) || ((r = -(a = TR7_TO_INT(t))), (r == a)))
+         return do_math_opp(tsc, 0, tr7_num_sub);
+   }
+   else {
+      t = tsc->stack.cur[0];
+      if (!TR7_IS_INT(t))
+         return do_math_fun(tsc, nargs, tr7_num_add);
+      r = TR7_TO_INT(t);
+      for (idx = 1 ; idx < nargs ; idx++) {
+         t = tsc->stack.cur[idx];
+         if (TR7_IS_INT(t)) {
+            a = TR7_TO_INT(t);
+            if (!overflow_sub(r, a, &r))
+               continue;
+         }
+         return do_math_fun_overflow(tsc, nargs, tr7_num_sub, idx, r);
+      }
+   }
+   t = TR7_FROM_INT_OVERFLOW(tsc, r);
+   return do_pop_continue_single(tsc, nargs, t);
 }
 
 /* implement '*' */
 static eval_status_t proc_mul(tr7_engine_t tsc, int nargs)
 {
-   tr7_num_t n;
-   int idx = 0;
+   int idx;
+   tr7_t t;
+   tr7_int_t r, a;
    if (nargs == 0)
-      return do_pop_continue_single(tsc, 0, TR7_FROM_INT(1));
-   tr7_num_set(&n, tsc->stack.cur[idx]);
-   while (++idx < nargs)
-      tr7_num_mul(&n,  tsc->stack.cur[idx]);
-   return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, &n));
+      t = TR7_FROM_INT(1);
+   else {
+      t = tsc->stack.cur[0];
+      if (!TR7_IS_INT(t))
+         return do_math_fun(tsc, nargs, tr7_num_mul);
+      r = TR7_TO_INT(t);
+      for (idx = 1 ; idx < nargs ; idx++) {
+         t = tsc->stack.cur[idx];
+         if (TR7_IS_INT(t)) {
+            a = TR7_TO_INT(t);
+            if (!overflow_mul(r, a, &r))
+               continue;
+         }
+         return do_math_fun_overflow(tsc, nargs, tr7_num_mul, idx, r);
+      }
+      t = TR7_FROM_INT_OVERFLOW(tsc, r);
+   }
+   return do_pop_continue_single(tsc, nargs, t);
 }
 
 /* implement '/' */
