@@ -185,7 +185,11 @@ R7RS doesn't enforce the following features that are currently missing:
 
 - immutable pairs
 
-- big integers: to be implemented
+- big integers: to be implemented. Because it is not
+  implemented, the arithmetic on integer is limited.
+  At the moment, arithmetic is wrapping around.
+  Detection of overflows is possible on option but the
+  treatment of everflows is to use doubles, not integers
 
 - rationals: to be implemented
 
@@ -194,6 +198,8 @@ R7RS doesn't enforce the following features that are currently missing:
 - complex numbers: to be implemented
 
   Use `(cond-expand ((library (scheme complex)) ...` for checking
+
+- implementation of exactness is basic: double versus int.
 
 - jiffies precision is 1 second
 
@@ -233,7 +239,7 @@ Current builtin libraries from R7RS-small and other:
    (tr7 debug)               | yes except if USE_TR7_DEBUG=0
 
 
-TR7 also provides some utility libraries int he directory `tr7libs`.
+TR7 also provides some utility libraries in the directory `tr7libs`.
 
   library         | description
  -----------------|------------------------------------
