@@ -5,7 +5,11 @@
 
  - Changed
    - naming of foreign functions
-   - precise distinction of SIZE versus LENGTH for strings
+   - precise distinction of SIZE versus LENGTH for strings and symbols
+   - integer operation are optimized
+
+- In progress
+   - handling integer overflow
 
 # 1.0.1 (2022/12/26)
 
