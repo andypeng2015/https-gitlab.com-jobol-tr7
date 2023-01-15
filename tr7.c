@@ -3221,6 +3221,20 @@ tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t le
    return mem ? make_symbol(tsc, mem, length, 1) : TR7_NIL;
 }
 /*
+* create a new symbol named by 'sutf8' of 'length'. sutf8 is freed on dispose
+*/
+tr7_t tr7_make_symbol_take_length(tr7_engine_t tsc, char *sutf8, size_t length)
+{
+   return sutf8 ? make_symbol(tsc, sutf8, length, 1) : TR7_NIL;
+}
+/*
+* create a new symbol being a 'sutf8'. sutf8 is freed on dispose
+*/
+tr7_t tr7_make_symbol_take(tr7_engine_t tsc, char *sutf8)
+{
+   return sutf8 ? make_symbol(tsc, sutf8, strlen(sutf8), 1) : TR7_NIL;
+}
+/*
 * create a new symbol pointing the UTF8 name of sutf8
 */
 tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8)
@@ -3233,6 +3247,13 @@ tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8)
 tr7_t tr7_make_symbol_static_length(tr7_engine_t tsc, const char *sutf8, size_t length)
 {
    return make_symbol(tsc, (void*)sutf8, length, 0);
+}
+/*
+* check if 'item' is a symbol
+*/
+int tr7_is_symbol(tr7_t item)
+{
+   return TR7_IS_SYMBOL(item);
 }
 /*
 * get the UTF8 string of the symbol
@@ -3253,9 +3274,14 @@ size_t tr7_symbol_size(tr7_t symbol)
 */
 size_t tr7_symbol_length(tr7_t symbol)
 {
-   const uint8_t *str = TR7_CONTENT_SYMBOL(symbol);
-   size_t length = TR7_SIZE_SYMBOL(symbol);
-   return utf8str_nchars(str, length);
+   return tr7_string_length(symbol); /* symbols are like strings */
+}
+/*
+* get the character of the 'symbol' at the position 'pos' (in characters)
+*/
+tr7_char_t tr7_symbol_ref(tr7_t symbol, size_t pos)
+{
+   return tr7_string_ref(symbol, pos); /* symbols are like strings */
 }
 /*
 **************************************************************************
@@ -3383,7 +3409,7 @@ static tr7_t symbols_set_initial_value(tr7_engine_t tsc, unsigned size)
 * the symbol reference directly the given string without copying it
 * (for use for CDATA segments). It is copied otherwise.
 */
-static tr7_t symbols_set_get_length(tr7_engine_t tsc, const char *name, size_t length, int copy, int create)
+tr7_t tr7_symbol_lookup(tr7_engine_t tsc, const char *name, size_t length, int copy, int create)
 {
    unsigned hash = utf8str_hash((const uint8_t*)name, length);
    unsigned index = hash % (unsigned)TR7_LENGTH_VECTOR(tsc->symbols_set);
@@ -3397,7 +3423,7 @@ static tr7_t symbols_set_get_length(tr7_engine_t tsc, const char *name, size_t l
    }
    /* not found */
    if (!create)
-      return TR7_NIL;
+      return TR7_FALSE;
    /* create */
    s = (copy ? tr7_make_symbol_copy_length
              : tr7_make_symbol_static_length)(tsc, name, length);
@@ -3418,8 +3444,7 @@ tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy)
 */
 tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy)
 {
-   tr7_t result = symbols_set_get_length(tsc, name, length, copy, 1);
-   return result;
+   return tr7_symbol_lookup(tsc, name, length, copy, 1);
 }
 /*
 * Add to symbols' set all predefined symbols
@@ -10694,7 +10719,7 @@ static eval_status_t proc_int2char(tr7_engine_t tsc, int nargs)
 /* implement 'string?' */
 static eval_status_t proc_is_string(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_string(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_STRING(tsc->stack.cur[0]));
 }
 
 /* implement 'make-string' */

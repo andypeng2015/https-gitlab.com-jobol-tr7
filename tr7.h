@@ -1486,18 +1486,83 @@ TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7
 #define TR7_CONTENT_SYMBOL(t)   TR7_SYMBOL_CONTENT(TR7_TO_SYMBOL(t))
 #define TR7_SIZE_SYMBOL(t)      TR7_SYMBOL_SIZE(TR7_TO_SYMBOL(t))
 /*
+* ### functions `tr7_make_symbol...` for creating symbols
 */
-TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t size);
 TR7_EXPORT tr7_t tr7_make_symbol_copy(tr7_engine_t tsc, const char *sutf8);
-TR7_EXPORT tr7_t tr7_make_symbol_static_length(tr7_engine_t tsc, const char *sutf8, size_t length);
+TR7_EXPORT tr7_t tr7_make_symbol_static_length(tr7_engine_t tsc, const char *sutf8, size_t size);
 TR7_EXPORT tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8);
+/*
+* The function `tr7_make_symbol_copy_length` creates a symbol of
+* `size` and initialize it with the copy of the UTF8 string `sutf8`.
+*
+* The function `tr7_make_symbol_copy` compute the length of `sutf8`
+* that must be zero and calls `tr7_make_symbol_copy_length` to create
+* the symbol.
+*
+* The function `tr7_make_symbol_take_length` creates a symbol of
+* `size` holding the given UTF8 string 'sutf8'. When the created value
+* is not more used, the garbage collector free the given string using
+* its free function.
+*
+* The function `tr7_make_symbol_take` compute the length of `sutf8`
+* that must be zero and calls `tr7_make_symbol_take_length` to create
+* the symbol.
+*
+* The function `tr7_make_symbol_static_length` creates a symbol of
+* `size` holding the given UTF8 string 'sutf8'. The given string is
+* never freed.
+*
+* The function `tr7_make_symbol_static` compute the length of `sutf8`
+* that must be zero and calls `tr7_make_symbol_static_length` to create
+* the symbol.
+*
+* All these functions are returning TR7_NIL when allocation fails.
+*
+* ### functions for manipulating symbols
+*/
+TR7_EXPORT int tr7_is_symbol(tr7_t item);
 TR7_EXPORT const char *tr7_symbol_string(tr7_t symbol);
 TR7_EXPORT size_t tr7_symbol_size(tr7_t symbol);
 TR7_EXPORT size_t tr7_symbol_length(tr7_t symbol);
-
-TR7_EXPORT tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy);
-TR7_EXPORT tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, int copy);
+TR7_EXPORT tr7_char_t tr7_symbol_ref(tr7_t symbol, size_t pos);
 /*
+* The function `tr7_is_symbol` test if `item` is a symbol and returns
+* 1 if it is the case and 0 otherwise.
+*
+* The function `tr7_symbol_size` returns the count of bytes of the buffer
+* holding the UTF8 symbol. The argument `symbol` MUST be a symbol.
+*
+* The function `tr7_symbol_buffer` returns the UTF8 symbol buffer.
+* The argument `symbol` MUST be a symbol.
+*
+* The function `tr7_symbol_length` returns the count of characters
+* of the `symbol`. The argument `symbol` MUST be a symbol.
+*
+* The function `tr7_symbol_ref` returns the character of `symbol` at position
+* `pos`. The argument `symbol` MUST be a symbol. The argument `pos`
+* MUST be a valid position: greater or equal to 0 and less than the length.
+* If pos is invalid, the value -1 is returned.
+*
+* ### functions for getting symbols from the dictionary
+*/
+TR7_EXPORT tr7_t tr7_symbol_lookup(tr7_engine_t tsc, const char *name, size_t length, int copy, int create);
+TR7_EXPORT tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t size, int copy);
+TR7_EXPORT tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy);
+/*
+* The function `tr7_symbol_lookup` returns the symbol of the
+* dictionary having the UTF8 `name` of `size`. If the symbol is not
+* already in the dictionary, and `create` is not zero, creates the symbol
+* either by copying if `copy` is not zero or by referencing `name` directly.
+* Otherwise, if the symbol is not in the dictionary and `create` is zero
+* returns TR7_FALSE.
+*
+* The function `tr7_get_symbol_length` calls `tr7_symbol_lookup` with
+* `create`=1, meaning it always return a symbol.
+*
+* The function `tr7_get_symbol` computes the `size` of `name` and
+* calls `tr7_get_symbol_length`.
+*
 **************************************************************************
 * Defining vectors
 * ----------------
