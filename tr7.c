@@ -9472,7 +9472,7 @@ static eval_status_t proc_number_eq(tr7_engine_t tsc, int nargs)
       b = tsc->stack.cur[idx];
       if (!TR7_IS_INT(b))
          return do_number_compare_from(tsc, nargs, Tr7_Cmp_Equal, idx, a);
-      if (((tr7_int_t)a) != ((tr7_int_t)b))
+      if (((tr7_int_t)a) != ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
          r = TR7_FALSE;
       else if (++idx < nargs)
          continue;
@@ -9492,7 +9492,7 @@ static eval_status_t proc_number_lt(tr7_engine_t tsc, int nargs)
       b = tsc->stack.cur[idx];
       if (!TR7_IS_INT(b))
          return do_number_compare_from(tsc, nargs, Tr7_Cmp_Lesser, idx, a);
-      if (((tr7_int_t)a) >= ((tr7_int_t)b))
+      if (((tr7_int_t)a) >= ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
          r = TR7_FALSE;
       else if (++idx < nargs) {
          a = b;
@@ -9514,7 +9514,7 @@ static eval_status_t proc_number_gt(tr7_engine_t tsc, int nargs)
       b = tsc->stack.cur[idx];
       if (!TR7_IS_INT(b))
          return do_number_compare_from(tsc, nargs, Tr7_Cmp_Greater, idx, a);
-      if (((tr7_int_t)a) <= ((tr7_int_t)b))
+      if (((tr7_int_t)a) <= ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
          r = TR7_FALSE;
       else if (++idx < nargs) {
          a = b;
@@ -9536,7 +9536,7 @@ static eval_status_t proc_number_le(tr7_engine_t tsc, int nargs)
       b = tsc->stack.cur[idx];
       if (!TR7_IS_INT(b))
          return do_number_compare_from(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal, idx, a);
-      if (((tr7_int_t)a) > ((tr7_int_t)b))
+      if (((tr7_int_t)a) > ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
          r = TR7_FALSE;
       else if (++idx < nargs) {
          a = b;
@@ -9558,7 +9558,7 @@ static eval_status_t proc_number_ge(tr7_engine_t tsc, int nargs)
       b = tsc->stack.cur[idx];
       if (!TR7_IS_INT(b))
          return do_number_compare_from(tsc, nargs, Tr7_Cmp_Greater_Or_Equal, idx, a);
-      if (((tr7_int_t)a) < ((tr7_int_t)b))
+      if (((tr7_int_t)a) < ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
          r = TR7_FALSE;
       else if (++idx < nargs) {
          a = b;
@@ -9576,7 +9576,7 @@ static eval_status_t do_math_fun_from(tr7_engine_t tsc, int nargs, void (*func)(
    return do_pop_continue_single(tsc, nargs, tr7_num_get(tsc, n));
 }
 
-static eval_status_t do_math_fun_overflow(tr7_engine_t tsc, int nargs, void (*func)(tr7_num_t*, tr7_t), int idx, tr7_int_t val)
+static eval_status_t do_math_fun_noint(tr7_engine_t tsc, int nargs, void (*func)(tr7_num_t*, tr7_t), int idx, tr7_int_t val)
 {
    tr7_num_t n;
    tr7_num_set_double(&n, (double)val); /* !!! TODO use big int instead of entering doubles */
@@ -9601,13 +9601,37 @@ static eval_status_t do_math_opp(tr7_engine_t tsc, int init, void (*func)(tr7_nu
 /* implement 'max' */
 static eval_status_t proc_max(tr7_engine_t tsc, int nargs)
 {
-   return do_math_fun(tsc, nargs, tr7_num_max);
+   int idx;
+   tr7_t b, r = tsc->stack.cur[0];
+   if (!TR7_IS_INT(r))
+      return do_math_fun(tsc, nargs, tr7_num_max);
+   for (idx = 1 ;;) {
+      b = tsc->stack.cur[idx];
+      if (!TR7_IS_INT(b))
+         return do_math_fun_noint(tsc, nargs, tr7_num_max, idx, r);
+      if (((tr7_int_t)r) < ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
+         r = b;
+      if (++idx >= nargs)
+         return do_pop_continue_single(tsc, nargs, r);
+   }
 }
 
 /* implement 'min' */
 static eval_status_t proc_min(tr7_engine_t tsc, int nargs)
 {
-   return do_math_fun(tsc, nargs, tr7_num_min);
+   int idx;
+   tr7_t b, r = tsc->stack.cur[0];
+   if (!TR7_IS_INT(r))
+      return do_math_fun(tsc, nargs, tr7_num_min);
+   for (idx = 1 ;;) {
+      b = tsc->stack.cur[idx];
+      if (!TR7_IS_INT(b))
+         return do_math_fun_noint(tsc, nargs, tr7_num_min, idx, r);
+      if (((tr7_int_t)r) > ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
+         r = b;
+      if (++idx >= nargs)
+         return do_pop_continue_single(tsc, nargs, r);
+   }
 }
 
 /* implement '+' */
@@ -9630,7 +9654,7 @@ static eval_status_t proc_add(tr7_engine_t tsc, int nargs)
             if (!overflow_add(r, a, &r))
                continue;
          }
-         return do_math_fun_overflow(tsc, nargs, tr7_num_add, idx, r);
+         return do_math_fun_noint(tsc, nargs, tr7_num_add, idx, r);
       }
       t = TR7_FROM_INT_OVERFLOW(tsc, r);
    }
@@ -9660,7 +9684,7 @@ static eval_status_t proc_sub(tr7_engine_t tsc, int nargs)
             if (!overflow_sub(r, a, &r))
                continue;
          }
-         return do_math_fun_overflow(tsc, nargs, tr7_num_sub, idx, r);
+         return do_math_fun_noint(tsc, nargs, tr7_num_sub, idx, r);
       }
    }
    t = TR7_FROM_INT_OVERFLOW(tsc, r);
@@ -9687,7 +9711,7 @@ static eval_status_t proc_mul(tr7_engine_t tsc, int nargs)
             if (!overflow_mul(r, a, &r))
                continue;
          }
-         return do_math_fun_overflow(tsc, nargs, tr7_num_mul, idx, r);
+         return do_math_fun_noint(tsc, nargs, tr7_num_mul, idx, r);
       }
       t = TR7_FROM_INT_OVERFLOW(tsc, r);
    }
