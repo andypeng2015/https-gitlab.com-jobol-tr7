@@ -9234,6 +9234,7 @@ static eval_status_t proc_force(tr7_engine_t tsc, int nargs)
       return do_pop_continue_single(tsc, 1, x);
    if (promise_was_forced(x))
       return do_pop_continue_single(tsc, 1, tr7_promise_value(x));
+   /* effective force */
    POP(tsc, 1);
    save_code_next(tsc);
    return do_force(tsc, x);
@@ -9438,49 +9439,134 @@ static eval_status_t proc_is_even(tr7_engine_t tsc, int nargs)
 }
 
 /* operate number comparison */
-static eval_status_t do_number_compare(tr7_engine_t tsc, int nargs, tr7_compare_t comp)
+static eval_status_t do_number_compare_from(tr7_engine_t tsc, int nargs, tr7_compare_t comp, int idx, tr7_t a)
 {
-   int idx = 0;
-   tr7_t res = TR7_TRUE, a, b = tsc->stack.cur[idx];
-   while (++idx < nargs) {
-      a = b;
-      b = tsc->stack.cur[idx];
-      if (0 == (comp & tr7_cmp_num(a, b))) {
-         res = TR7_FALSE;
+   tr7_t r = TR7_TRUE;
+   if (idx < nargs)
+      for (;;) {
+         tr7_t b = tsc->stack.cur[idx];
+         if (0 == (comp & tr7_cmp_num(a, b)))
+            r = TR7_FALSE;
+         else if (++idx < nargs) {
+            a = b;
+            continue;
+         }
          break;
       }
-   }
-   return do_pop_continue_single(tsc, nargs, res);
+   return do_pop_continue_single(tsc, nargs, r);
+}
+
+static eval_status_t do_number_compare(tr7_engine_t tsc, int nargs, tr7_compare_t comp)
+{
+   return do_number_compare_from(tsc, nargs, comp, 1, tsc->stack.cur[0]);
 }
 
 /* implement '=' */
 static eval_status_t proc_number_eq(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, nargs, Tr7_Cmp_Equal);
+   int idx;
+   tr7_t r, b, a = tsc->stack.cur[0];
+   if (!TR7_IS_INT(a))
+      return do_number_compare(tsc, nargs, Tr7_Cmp_Equal);
+   for (r = TR7_TRUE, idx = 1 ;;) {
+      b = tsc->stack.cur[idx];
+      if (!TR7_IS_INT(b))
+         return do_number_compare_from(tsc, nargs, Tr7_Cmp_Equal, idx, a);
+      if (((tr7_int_t)a) != ((tr7_int_t)b))
+         r = TR7_FALSE;
+      else if (++idx < nargs)
+         continue;
+      break;
+   }
+   return do_pop_continue_single(tsc, nargs, r);
 }
 
 /* implement '<' */
 static eval_status_t proc_number_lt(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, nargs, Tr7_Cmp_Lesser);
+   int idx;
+   tr7_t r, b, a = tsc->stack.cur[0];
+   if (!TR7_IS_INT(a))
+      return do_number_compare(tsc, nargs, Tr7_Cmp_Lesser);
+   for (r = TR7_TRUE, idx = 1 ;;) {
+      b = tsc->stack.cur[idx];
+      if (!TR7_IS_INT(b))
+         return do_number_compare_from(tsc, nargs, Tr7_Cmp_Lesser, idx, a);
+      if (((tr7_int_t)a) >= ((tr7_int_t)b))
+         r = TR7_FALSE;
+      else if (++idx < nargs) {
+         a = b;
+         continue;
+      }
+      break;
+   }
+   return do_pop_continue_single(tsc, nargs, r);
 }
 
 /* implement '>' */
 static eval_status_t proc_number_gt(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, nargs, Tr7_Cmp_Greater);
+   int idx;
+   tr7_t r, b, a = tsc->stack.cur[0];
+   if (!TR7_IS_INT(a))
+      return do_number_compare(tsc, nargs, Tr7_Cmp_Greater);
+   for (r = TR7_TRUE, idx = 1 ;;) {
+      b = tsc->stack.cur[idx];
+      if (!TR7_IS_INT(b))
+         return do_number_compare_from(tsc, nargs, Tr7_Cmp_Greater, idx, a);
+      if (((tr7_int_t)a) <= ((tr7_int_t)b))
+         r = TR7_FALSE;
+      else if (++idx < nargs) {
+         a = b;
+         continue;
+      }
+      break;
+   }
+   return do_pop_continue_single(tsc, nargs, r);
 }
 
 /* implement '<=' */
 static eval_status_t proc_number_le(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal);
+   int idx;
+   tr7_t r, b, a = tsc->stack.cur[0];
+   if (!TR7_IS_INT(a))
+      return do_number_compare(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal);
+   for (r = TR7_TRUE, idx = 1 ;;) {
+      b = tsc->stack.cur[idx];
+      if (!TR7_IS_INT(b))
+         return do_number_compare_from(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal, idx, a);
+      if (((tr7_int_t)a) > ((tr7_int_t)b))
+         r = TR7_FALSE;
+      else if (++idx < nargs) {
+         a = b;
+         continue;
+      }
+      break;
+   }
+   return do_pop_continue_single(tsc, nargs, r);
 }
 
 /* implement '>=' */
 static eval_status_t proc_number_ge(tr7_engine_t tsc, int nargs)
 {
-   return do_number_compare(tsc, nargs, Tr7_Cmp_Greater_Or_Equal);
+   int idx;
+   tr7_t r, b, a = tsc->stack.cur[0];
+   if (!TR7_IS_INT(a))
+      return do_number_compare(tsc, nargs, Tr7_Cmp_Greater_Or_Equal);
+   for (r = TR7_TRUE, idx = 1 ;;) {
+      b = tsc->stack.cur[idx];
+      if (!TR7_IS_INT(b))
+         return do_number_compare_from(tsc, nargs, Tr7_Cmp_Greater_Or_Equal, idx, a);
+      if (((tr7_int_t)a) < ((tr7_int_t)b))
+         r = TR7_FALSE;
+      else if (++idx < nargs) {
+         a = b;
+         continue;
+      }
+      break;
+   }
+   return do_pop_continue_single(tsc, nargs, r);
 }
 
 static eval_status_t do_math_fun_from(tr7_engine_t tsc, int nargs, void (*func)(tr7_num_t*, tr7_t), int idx, tr7_num_t *n)
