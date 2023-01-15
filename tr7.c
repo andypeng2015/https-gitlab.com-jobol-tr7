@@ -4833,6 +4833,14 @@ static tr7_t mk_promise(tr7_engine_t tsc, int flags, tr7_t expr, tr7_t stlocs)
    x->stlocs = stlocs;
    return push_recent_cell(tsc, x);
 }
+#else
+tr7_t tr7_promise_value(tr7_t p)
+{
+   return TR7_FALSE;
+}
+void tr7_promise_set_value(tr7_t p, tr7_t value)
+{
+}
 #endif
 /*
 **************************************************************************
@@ -9155,22 +9163,70 @@ static eval_status_t proc_is_file_error(tr7_engine_t tsc, int nargs)
 * -------------------
 */
 #if USE_SCHEME_LAZY
-/* implement 'promise?' */
+/*
+* implement evaluation of forced promise
+*/
+static eval_status_t do_force(tr7_engine_t tsc, tr7_t promise)
+{
+   /* prepare continuation after evaluation */
+   tr7_t op = promise_is_delay_force(promise)
+                               ? OPER(FORCE_DELAYED) : OPER(SAVE_FORCED);
+   stack_push_safe_2(tsc, op, promise);
+   /* trig evaluation */
+   tsc->stof_locals = TR7_TO_PROMISE(promise)->stlocs;
+   return s_run(tsc, TR7_TO_PROMISE(promise)->code_or_value);
+}
+/*
+* operator receive the evaluation of a 'force'
+*/
+static eval_status_t _oper_save_forced(tr7_engine_t tsc)
+{
+   tr7_t promise = tsc->stack.cur[0];
+   tr7_promise_set_value(promise, tsc->values[0]);
+   POP(tsc, 1);
+   return Cycle_Return;
+}
+/*
+* operator receive the evaluation of a 'delay-force'
+*/
+static eval_status_t _oper_force_delayed(tr7_engine_t tsc)
+{
+   tr7_t promise = tsc->stack.cur[0];
+   tr7_t x = tsc->values[0];
+   POP(tsc, 1);
+   if (TR7_IS_PROMISE(x)) {
+      if (promise_was_forced(x))
+         tsc->values[0] = x = tr7_promise_value(x);
+      else {
+         /* prepare setting of promise */
+         stack_push_safe_2(tsc, OPER(SAVE_FORCED), promise);
+         /* force x */
+         return do_force(tsc, x);
+      }
+   }
+   tr7_promise_set_value(promise, x);
+   return Cycle_Return;
+}
+/*
+* implement 'promise?'
+*/
 static eval_status_t proc_is_promise(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_boolean(tsc, 1, TR7_IS_PROMISE(tsc->stack.cur[0]));
 }
-
-static eval_status_t do_force(tr7_engine_t tsc, tr7_t promise)
+/*
+* implement 'make-promise'
+*/
+static eval_status_t proc_make_promise(tr7_engine_t tsc, int nargs)
 {
-   tr7_t op = promise_is_delay_force(promise)
-                               ? OPER(FORCE_DELAYED) : OPER(SAVE_FORCED);
-   stack_push_safe_2(tsc, op, promise);
-   tsc->stof_locals = TR7_TO_PROMISE(promise)->stlocs;
-   return s_run(tsc, TR7_TO_PROMISE(promise)->code_or_value);
+   tr7_t x = tsc->stack.cur[0];
+   if (!TR7_IS_PROMISE(x))
+      x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
+   return do_pop_continue_single(tsc, 1, x);
 }
-
-/* implement 'force' */
+/*
+* implement 'force'
+*/
 static eval_status_t proc_force(tr7_engine_t tsc, int nargs)
 {
    tr7_t x = tsc->stack.cur[0];
@@ -9182,78 +9238,51 @@ static eval_status_t proc_force(tr7_engine_t tsc, int nargs)
    save_code_next(tsc);
    return do_force(tsc, x);
 }
-
-/* implement 'force' next */
-static eval_status_t _oper_save_forced(tr7_engine_t tsc)
-{
-   tr7_t promise = tsc->stack.cur[0];
-   POP(tsc, 1);
-   tr7_promise_set_value(promise, tsc->values[0]);
-   return Cycle_Return;
-}
-
-/* implement 'delay-force' next */
-static eval_status_t _oper_force_delayed(tr7_engine_t tsc)
-{
-   tr7_t promise = tsc->stack.cur[0];
-   tr7_t x = tsc->values[0];
-   POP(tsc, 1);
-   if (TR7_IS_PROMISE(x)) {
-      if (promise_was_forced(x))
-         tsc->values[0] = x = tr7_promise_value(x);
-      else {
-         stack_push_safe_2(tsc, OPER(SAVE_FORCED), promise);
-         return do_force(tsc, x);
-      }
-   }
-   tr7_promise_set_value(promise, x);
-   return Cycle_Return;
-}
-
-/* implement 'make-promise' */
-static eval_status_t proc_make_promise(tr7_engine_t tsc, int nargs)
-{
-   tr7_t x = tsc->stack.cur[0];
-   if (!TR7_IS_PROMISE(x))
-      x = mk_promise(tsc, TR7_PROMISE_FLAG_FORCED, x, TR7_NIL);
-   return do_pop_continue_single(tsc, 1, x);
-}
 #endif
-
-/*================= record type ====================*/
-
+/*************************************************************************
+* SECTION SRFI_136_PROCS
+* ----------------------
+* Definition of record and record type
+*/
 #if USE_SRFI_136
-/* implement 'record?' */
+/*
+* implement 'record?'
+*/
 static eval_status_t proc_is_record(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_boolean(tsc, 1, tr7_is_record(tsc->stack.cur[0]));
 }
-
-/* implement 'record-type-descriptor?' */
+/*
+* implement 'record-type-descriptor?'
+*/
 static eval_status_t proc_is_record_desc(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_boolean(tsc, 1, tr7_is_record_desc(tsc->stack.cur[0]));
 }
-
-/* implement 'record-type-descriptor' */
+/*
+* implement 'record-type-descriptor'
+*/
 static eval_status_t proc_record_desc(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_single(tsc, 1, tr7_record_desc(tsc->stack.cur[0]));
 }
-
-/* implement 'record-type-predicate' */
+/*
+* implement 'record-type-predicate'
+*/
 static eval_status_t proc_record_desc_pred(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_single(tsc, 1, mk_record_predicate(tsc, tsc->stack.cur[0]));
 }
-
-/* implement 'record-type-name' */
+/*
+* implement 'record-type-name'
+*/
 static eval_status_t proc_record_desc_name(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_single(tsc, 1, tr7_record_desc_name(tsc->stack.cur[0]));
 }
-
-/* implement 'record-type-parent' */
+/*
+* implement 'record-type-parent'
+*/
 static eval_status_t proc_record_desc_parent(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_single(tsc, 1, tr7_record_desc_parent(tsc->stack.cur[0]));
@@ -9264,8 +9293,9 @@ static eval_status_t proc_record_desc_fields(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_single(tsc, 1, record_desc_fields_srfi136(tsc, tsc->stack.cur[0]));
 }
-
-/* implement 'make-record-type-descriptor' */
+/*
+* implement 'make-record-type-descriptor'
+*/
 static eval_status_t proc_make_record_desc(tr7_engine_t tsc, int nargs)
 {
    tr7_t resu, name = tsc->stack.cur[0];
@@ -9278,8 +9308,9 @@ static eval_status_t proc_make_record_desc(tr7_engine_t tsc, int nargs)
       return Error_0(tsc, "error type definition");
    return do_pop_continue_single(tsc, nargs, resu);
 }
-
-/* implement 'make-record' */
+/*
+* implement 'make-record'
+*/
 static eval_status_t proc_make_record(tr7_engine_t tsc, int nargs)
 {
    tr7_t re = mk_record_instance(tsc, tsc->stack.cur[0], tsc->stack.cur[1]);
@@ -9288,33 +9319,39 @@ static eval_status_t proc_make_record(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, 2, re);
 }
 #endif
-
-/* ========== equivalence ========== */
-
-/* implement 'eq?' */
+/*************************************************************************
+* SECTION EQUIVALENC_PROCS
+* ----------------
+*
+* implement 'eq?'
+*/
 static eval_status_t proc_eq(tr7_engine_t tsc, int nargs)
 {
    int res = TR7EQ(tsc->stack.cur[0], tsc->stack.cur[1]);
    return do_pop_continue_boolean(tsc, 2, res);
 }
-
-/* implement 'eqv?' */
+/*
+* implement 'eqv?'
+*/
 static eval_status_t proc_eqv(tr7_engine_t tsc, int nargs)
 {
    int res = tr7_eqv(tsc->stack.cur[0], tsc->stack.cur[1]);
    return do_pop_continue_boolean(tsc, 2, res);
 }
-
-/* implement 'equal?' */
+/*
+* implement 'equal?'
+*/
 static eval_status_t proc_equal(tr7_engine_t tsc, int nargs)
 {
    int res = tr7_equal(tsc->stack.cur[0], tsc->stack.cur[1]);
    return do_pop_continue_boolean(tsc, 2, res);
 }
-
-/* ========== number ========== */
-
-/* implement 'number?' */
+/*************************************************************************
+* SECTION NUMBER_PROCS
+* --------------------
+*
+* implement 'number?'
+*/
 static eval_status_t proc_is_number(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_boolean(tsc, 1, tr7_is_number(tsc->stack.cur[0]));
