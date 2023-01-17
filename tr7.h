@@ -139,8 +139,9 @@ TR7_EXPORT int tr7_is_immutable(tr7_t t);
 * The function `tr7_is_immutable` returns 1 if the value `t` is
 * immutable and return 0 if `t` is mutable.
 *
-* CAUTION, only strings, vectors, bytevectors and records can be immutable
-* in current and previous versions of TR7.
+* !!! CAUTION
+*     only strings, vectors, bytevectors and records can be immutable
+*     in current and previous versions of TR7.
 *
 * ### Setting immutability, `tr7_set_immutable`
 */
@@ -148,8 +149,9 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 /*
 * Make the value `t` immutable.
 *
-* CAUTION, only strings, vectors, bytevectors and records can be immutable
-* in current and previous versions of TR7.
+* !!! CAUTION
+*     only strings, vectors, bytevectors and records can be immutable
+*     in current and previous versions of TR7.
 *
 *****************************************************************************
 * Defining `TR7_VOID`
@@ -1376,8 +1378,8 @@ TR7_EXPORT tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8
 TR7_EXPORT tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8);
 TR7_EXPORT tr7_t tr7_make_string_take_length(tr7_engine_t tsc, char *sutf8, size_t size);
 TR7_EXPORT tr7_t tr7_make_string_take(tr7_engine_t tsc, char *sutf8);
-TR7_EXPORT tr7_t tr7_make_string_static_length(tr7_engine_t tsc, char *sutf8, size_t size);
-TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, char *sutf8);
+TR7_EXPORT tr7_t tr7_make_string_static_length(tr7_engine_t tsc, const char *sutf8, size_t size);
+TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8);
 /*
 * The function `tr7_make_string` creates a string of 'size' bytes
 * but does not initializes the allocated memory that get randoms value.
@@ -1486,39 +1488,6 @@ TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7
 #define TR7_CONTENT_SYMBOL(t)   TR7_SYMBOL_CONTENT(TR7_TO_SYMBOL(t))
 #define TR7_SIZE_SYMBOL(t)      TR7_SYMBOL_SIZE(TR7_TO_SYMBOL(t))
 /*
-* ### functions `tr7_make_symbol...` for creating symbols
-*/
-TR7_EXPORT tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t size);
-TR7_EXPORT tr7_t tr7_make_symbol_copy(tr7_engine_t tsc, const char *sutf8);
-TR7_EXPORT tr7_t tr7_make_symbol_static_length(tr7_engine_t tsc, const char *sutf8, size_t size);
-TR7_EXPORT tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8);
-/*
-* The function `tr7_make_symbol_copy_length` creates a symbol of
-* `size` and initialize it with the copy of the UTF8 string `sutf8`.
-*
-* The function `tr7_make_symbol_copy` compute the length of `sutf8`
-* that must be zero and calls `tr7_make_symbol_copy_length` to create
-* the symbol.
-*
-* The function `tr7_make_symbol_take_length` creates a symbol of
-* `size` holding the given UTF8 string 'sutf8'. When the created value
-* is not more used, the garbage collector free the given string using
-* its free function.
-*
-* The function `tr7_make_symbol_take` compute the length of `sutf8`
-* that must be zero and calls `tr7_make_symbol_take_length` to create
-* the symbol.
-*
-* The function `tr7_make_symbol_static_length` creates a symbol of
-* `size` holding the given UTF8 string 'sutf8'. The given string is
-* never freed.
-*
-* The function `tr7_make_symbol_static` compute the length of `sutf8`
-* that must be zero and calls `tr7_make_symbol_static_length` to create
-* the symbol.
-*
-* All these functions are returning TR7_NIL when allocation fails.
-*
 * ### functions for manipulating symbols
 */
 TR7_EXPORT int tr7_is_symbol(tr7_t item);

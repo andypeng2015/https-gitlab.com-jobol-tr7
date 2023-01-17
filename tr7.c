@@ -3081,16 +3081,16 @@ tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8)
 /*
 * get a string referencing 'sutf8' of 'length'
 */
-tr7_t tr7_make_string_static_length(tr7_engine_t tsc, char *sutf8, size_t length)
+tr7_t tr7_make_string_static_length(tr7_engine_t tsc, const char *sutf8, size_t length)
 {
-   return make_string(tsc, sutf8, length, 0);
+   return make_string(tsc, (char*)sutf8, length, 0);
 }
 /*
 * get a string referencing 'sutf8' terminated with a zero
 */
-tr7_t tr7_make_string_static(tr7_engine_t tsc, char *sutf8)
+tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8)
 {
-   return sutf8 ? make_string(tsc, sutf8, strlen(sutf8), 0) : TR7_NIL;
+   return sutf8 ? make_string(tsc, (char*)sutf8, strlen(sutf8), 0) : TR7_NIL;
 }
 /*
 * get a new string holding a 'len' bytes unintialized (unsafe)
@@ -3197,56 +3197,13 @@ int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car)
 *
 * management of symbols.
 *
-* create a new symbol of name given by (mem, length) and the finalization
-* status of final.
+* create a new symbol for UTF8 name of length, copying it if required
 */
-static tr7_t make_symbol(tr7_engine_t tsc, char *mem, size_t length, int final)
+static tr7_t make_symbol(tr7_engine_t tsc, const char *name, size_t length, int copy)
 {
-   return create_buffer(tsc, (uint8_t*)mem, length, final,
-                     Tr7_Head_Kind_Symbol|TR7_MASK_HEAD_IMMUTABLE);
-}
-/*
-* create a new symbol by copying UTF8 name of sutf8
-*/
-tr7_t tr7_make_symbol_copy(tr7_engine_t tsc, const char *sutf8)
-{
-   return tr7_make_symbol_copy_length(tsc, sutf8, strlen(sutf8));
-}
-/*
-* create a new symbol by copying UTF8 name of sutf8 of length
-*/
-tr7_t tr7_make_symbol_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length)
-{
-   void *mem = memalloc_copy_stringz(tsc, sutf8, length);
-   return mem ? make_symbol(tsc, mem, length, 1) : TR7_NIL;
-}
-/*
-* create a new symbol named by 'sutf8' of 'length'. sutf8 is freed on dispose
-*/
-tr7_t tr7_make_symbol_take_length(tr7_engine_t tsc, char *sutf8, size_t length)
-{
-   return sutf8 ? make_symbol(tsc, sutf8, length, 1) : TR7_NIL;
-}
-/*
-* create a new symbol being a 'sutf8'. sutf8 is freed on dispose
-*/
-tr7_t tr7_make_symbol_take(tr7_engine_t tsc, char *sutf8)
-{
-   return sutf8 ? make_symbol(tsc, sutf8, strlen(sutf8), 1) : TR7_NIL;
-}
-/*
-* create a new symbol pointing the UTF8 name of sutf8
-*/
-tr7_t tr7_make_symbol_static(tr7_engine_t tsc, const char *sutf8)
-{
-   return tr7_make_symbol_static_length(tsc, sutf8, strlen(sutf8));
-}
-/*
-* Create a new symbol pointing the UTF8 name of sutf8 of length
-*/
-tr7_t tr7_make_symbol_static_length(tr7_engine_t tsc, const char *sutf8, size_t length)
-{
-   return make_symbol(tsc, (void*)sutf8, length, 0);
+   if (copy)
+      name = memalloc_copy_stringz(tsc, name, length);
+   return name ? create_buffer(tsc, (uint8_t*)name, length, copy, Tr7_Head_Kind_Symbol | TR7_MASK_HEAD_IMMUTABLE) : TR7_NIL;
 }
 /*
 * check if 'item' is a symbol
@@ -3425,8 +3382,7 @@ tr7_t tr7_symbol_lookup(tr7_engine_t tsc, const char *name, size_t length, int c
    if (!create)
       return TR7_FALSE;
    /* create */
-   s = (copy ? tr7_make_symbol_copy_length
-             : tr7_make_symbol_static_length)(tsc, name, length);
+   s = make_symbol(tsc, name, length, copy);
    TR7_ITEM_VECTOR(tsc->symbols_set, index) = TR7_CONS2(tsc, s, h);
    return s;
 }
