@@ -481,6 +481,129 @@
 #define CPL_LET_REC        2     /* letrec */
 #define CPL_LET_VALUES     4     /* let-values */
 /*
+*****************************************************************************
+* Subdefinition of the VSP kind VSP_INTERNAL
+* ------------------------------------------
+*
+* It is used to encode procedures, syntaxes, operators and (ATM) instructions.
+*
+* It uses the least significant bit of the remaining
+* value to dstinguish between procedures and syntax.
+*
+* The idea is to implement the following schema:
+*
+* *******************************************************************
+* *                  <- 25 or 57 bits ->  6   5   4   3   2   1   0
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+---+
+* *                 |   |   |           | INTER | V S P |  SPECIAL  |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+---+
+* * procedures      |   |   |           | 0   0 | 1   0 | 0   1   1 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+---+
+* * syntaxes        |   |   |           | 0   1 | 1   0 | 0   1   1 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+---+
+* * operators       |   |   |           | 1   0 | 1   0 | 0   1   1 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+---+
+* * instructions    |   |   |           | 1   1 | 1   0 | 0   1   1 |
+* *                 +---+---+ - - - - - +---+---+---+---+---+---+---+
+* *******************************************************************
+*
+* The wrapped value is unsigned.
+*
+* To improve computing, the 6 lower bits of tr7_t items are treated
+* altogether.
+*/
+#define TR7_WIDTH_INTERNAL  (2 + TR7_WIDTH_VSP)
+#define TR7_MASK_INTERNAL   (0140 | TR7_MASK_VSP)
+/*
+* Macros for manipulating very special internals are:
+*
+* - TAG_INTERNAL(k): returns the VSP tag of the for the VSP kind k
+* - INTERNAL_TAG(t): returns the VSP tag of a tr7_t t
+* - IS_INTERNAL_TAG(k,t): returns true if the tr7_t t is an internals of kind k
+* - TR7_INTERNAL(t): returns the signed value of a special internals tr7_t t
+* - TR7_INTERNAL(t): returns the unsigned value of a special internals tr7_t t
+* - MAKE_INTERNAL(k,v): returns a special tr7_t of kind k and value v
+*/
+#define TAG_INTERNAL(k)      (((k) << TR7_WIDTH_VSP) | TR7_TAG_VSP(TR7_VSP_INTERNAL))
+#define INTERNAL_TAG(t)      (TR72I(t) & TR7_MASK_INTERNAL)
+#define IS_INTERNAL_TAG(k,t) (INTERNAL_TAG(t) == TAG_INTERNAL(k))
+#define INTERNAL_VALUE(t)    (TR72I(t) >> TR7_WIDTH_INTERNAL)
+#define INTERNAL_UVALUE(t)   (TR72U(t) >> TR7_WIDTH_INTERNAL)
+#define MAKE_INTERNAL(k,v)   I2TR7(((intptr_t)(v) << TR7_WIDTH_INTERNAL) | (intptr_t)TAG_INTERNAL(k))
+/*
+* Subtypes of internals:
+*/
+#define INTERNAL_PROC      0   /* for prodedures */
+#define INTERNAL_SYNTAX    1   /* for syntaxes */
+#define INTERNAL_OPER      2   /* for operators */
+#define INTERNAL_INSTR     3   /* for instructions */
+/*
+* The procedures INTERNAL_PROC
+* ----------------------------
+*
+* It is used to encode procedures.
+*
+* Macros for manipulating VSP of this kind are:
+*
+* - IS_PROC(t): returns true is tr7_t t wraps a procedure
+* - TO_PROC(t): returns the unsigned procedure wrapped by tr7_t t
+* - FROM_PROC(o): returns a tr7_t wrapping the procedure o
+*/
+#define IS_PROC(t)    IS_INTERNAL_TAG(INTERNAL_PROC,t)
+#define TO_PROC(t)    ((procid_t)INTERNAL_UVALUE(t))
+#define FROM_PROC(o)  MAKE_INTERNAL(INTERNAL_PROC,o)
+/*
+* The syntaxes INTERNAL_SYNTAX
+* ----------------------------
+*
+* It is used to encode syntaxes.
+*
+* Macros for manipulating VSP of this kind are:
+*
+* - IS_SYNTAX(t): returns true is tr7_t t wraps a syntax
+* - TO_SYNTAX(t): returns the unsigned syntax wrapped by tr7_t t
+* - FROM_SYNTAX(s): returns a tr7_t wrapping the syntax s
+*/
+#define IS_SYNTAX(t)    IS_INTERNAL_TAG(INTERNAL_SYNTAX,t)
+#define TO_SYNTAX(t)    ((syntaxid_t)INTERNAL_UVALUE(t))
+#define FROM_SYNTAX(s)  MAKE_INTERNAL(INTERNAL_SYNTAX,s)
+/*
+* The operators INTERNAL_OPER
+* ---------------------------
+*
+* It is used to encode operators.
+*
+* Macros for manipulating VSP of this kind are:
+*
+* - IS_OPER(t)           test if the tr7_t 't' is an operator
+* - TO_OPER(t)           convert the tr7_t 't' to operid_t
+* - FROM_OPER(o)         convert the operid_t 'o' to tr7_t
+*/
+#define IS_OPER(t)    IS_INTERNAL_TAG(INTERNAL_OPER,t)
+#define TO_OPER(t)    ((operid_t)INTERNAL_UVALUE(t))
+#define FROM_OPER(s)  MAKE_INTERNAL(INTERNAL_OPER,s)
+/*
+* The instructions INTERNAL_INSTR
+* -------------------------------
+*
+* the macro below are TEMPORARILY defining representation
+* of instructions. instructions aren't procedure, they are evaluated
+* int code_loop as instructions of the virtual processor. ATM, it is important
+* that they have a tr7_t value. This may change in the future. Because
+* there is only little chance of being confused with data, it use, ATM,
+*
+* It is used to encode instructions.
+*
+* Macros for manipulating VSP of this kind are:
+*
+* - IS_INSTR(t)          test if the tr7_t 't' is an instruction
+* - TO_INSTR(t)          convert the tr7_t 't' to instrid_t
+* - FROM_INSTR(o)        convert the instrid_t 'o' to tr7_t
+*/
+#define IS_INSTR(t)    IS_INTERNAL_TAG(INTERNAL_INSTR,t)
+#define TO_INSTR(t)    ((instrid_t)INTERNAL_UVALUE(t))
+#define FROM_INSTR(s)  MAKE_INTERNAL(INTERNAL_INSTR,s)
+/*
 *************************************************************************
 * SECTION MACROS
 * --------------
@@ -499,39 +622,6 @@
 * return an HASH code for a pointer 'p'
 */
 #define HASHPTR(p)  ((unsigned)((((uintptr_t)(p))>>4) & 0x7ffffff))
-/*
-* HACK FOR OPERATORS *HACK* *HACK *HACK*
-*
-* the macro below are TEMPORARILY defining representation
-* of operators. operators aren't procedure, they are evaluated
-* int main_loop and are not numerous. But it is important
-* that they have a tr7_t value. This value is temporarily defined
-* as a subset of the constants. TODO: fix their definition.
-*
-* - FROM_OPER(o)         convert the operid_t 'o' to tr7_t
-* - TO_OPER(t)           convert the tr7_t 't' to operid_t
-* - IS_OPER(t)           test if the tr7_t 't' is an operator
-*/
-#define FROM_OPER(o)     TR7_MAKE_VSP(TR7_VSP_CONSTANT, ((o) + 1 + TR7_VSP_UVALUE(TR7_EOF)))
-#define TO_OPER(t)       ((operid_t)(TR7_VSP_UVALUE(t) - TR7_VSP_UVALUE(FROM_OPER(0))))
-#define IS_OPER(t)       (TR7_IS_CONSTANT(t) && TR72I(t) >= TR72I(FROM_OPER(0)))
-/*
-* HACK FOR INSTRUCTIONS *HACK* *HACK *HACK*
-*
-* the macro below are TEMPORARILY defining representation
-* of instructions. instructions aren't procedure, they are evaluated
-* int code_loop as instructions of the virtual processor. ATM, it is important
-* that they have a tr7_t value. This may change in the future. Because
-* there is only little chance of being confused with data, it use, ATM,
-* the spare space of VSP. TODO: fix their definition.
-*
-* - FROM_INSTR(o)        convert the instrid_t 'o' to tr7_t
-* - TO_INSTR(t)          convert the tr7_t 't' to instrid_t
-* - IS_INSTR(t)          test if the tr7_t 't' is an instruction
-*/
-#define FROM_INSTR(id)   TR7_MAKE_VSP(TR7_VSP_SPARE,id)
-#define TO_INSTR(t)      ((instrid_t)TR7_VSP_UVALUE(t))
-#define IS_INSTR(t)      TR7_IS_VSP(TR7_VSP_SPARE,t)
 /*
 * HACK FOR LOCATIONS *HACK* *HACK *HACK*
 *
@@ -583,8 +673,8 @@
 */
 #define SYMBOL_AT(IDX)    TR7_FROM_SYMBOL(&predefined_symbols[IDX])
 #define SYMBOL(CODE)      SYMBOL_AT(SYMBOLID(CODE))
-#define SYNTAX(CODE)      TR7_FROM_SYNTAX(SYNTAXID(CODE))
-#define PROC(CODE)        TR7_FROM_PROC(PROCID(CODE))
+#define SYNTAX(CODE)      FROM_SYNTAX(SYNTAXID(CODE))
+#define PROC(CODE)        FROM_PROC(PROCID(CODE))
 #define OPER(CODE)        FROM_OPER(OPERID(CODE))
 #define INSTR(CODE)       FROM_INSTR(INSTRID(CODE))
 /*
@@ -4630,7 +4720,7 @@ static void builtin_lib_enum_proc(tr7_engine_t tsc, int ilib, env_enum_cb_t fun,
    unsigned idx = ilib > 0 ? builtin_libs[ilib - 1].proc_last : 0;
    unsigned end = builtin_libs[ilib].proc_last;
    for ( ; idx != end ; idx++)
-      fun(tsc, SYMBOL_AT(procedures[idx].symbolid), TR7_FROM_PROC(idx), closure);
+      fun(tsc, SYMBOL_AT(procedures[idx].symbolid), FROM_PROC(idx), closure);
 
    /* aliases for (scheme base) */
    if (ilib == 0) {
@@ -4648,7 +4738,7 @@ static void builtin_lib_enum_syntax(tr7_engine_t tsc, int ilib, env_enum_cb_t fu
    unsigned idx = ilib > 0 ? builtin_libs[ilib - 1].syn_last : 0;
    unsigned end = builtin_libs[ilib].syn_last;
    for ( ; idx != end ; idx++)
-      fun(tsc, SYMBOL_AT(synsymbs[idx]), TR7_FROM_SYNTAX(idx), closure);
+      fun(tsc, SYMBOL_AT(synsymbs[idx]), FROM_SYNTAX(idx), closure);
 
    /* aliases for (scheme base) */
 #if !NO_WCHAR
@@ -4720,7 +4810,7 @@ int tr7_is_procedure(tr7_t t)
       * (call-with-current-continuation procedure?) ==> #t
       * in R^3 report sec. 6.9
       */
-      return TR7_IS_PROC(t)
+      return IS_PROC(t)
           || TR7_IS_LAMBDA(t)
           || TR7_IS_CONTINUATION(t)
           || TR7_IS_CFUNC(t);
@@ -7111,40 +7201,51 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          case TR7_TRUE:  str = "#t"; break;
          case TR7_EOF:   str = "#<EOF>";  break;
          case TR7_VOID:  str = pflags ? "#<VOID>" : ""; break;
-         default:
-#if SHOW_OPCODES
-            if (TO_OPER(item) < OPERID(MAXDEFINED))
-               str = operator_names[TO_OPER(item)];
-#endif
-            /* TODO */
-            break;
          }
          break;
 
       /* operator */
-      case TR7_TAG_VSP(TR7_VSP_PREDEF):
-         port_write_utf8(tsc, pt, "#<");
-         if (TR7_IS_PROC(item)) {
+      case TR7_TAG_VSP(TR7_VSP_INTERNAL):
+         switch (INTERNAL_TAG(item)) {
+         case TAG_INTERNAL(INTERNAL_PROC):
+            {
             /* operator */
-            const char *opname = get_proc_name(TR7_TO_PROC(item));
+            const char *opname = get_proc_name(TO_PROC(item));
+            port_write_utf8(tsc, pt, "#<");
             if (opname != NULL)
                port_write_utf8(tsc, pt, opname);
             else {
                port_write_utf8(tsc, pt, "PROC ");
-               print_int(tsc, pt, 10, TR7_TO_PROC(item));
+               print_int(tsc, pt, 10, TO_PROC(item));
             }
-         }
-         else {
+            port_write_utf8(tsc, pt, ">");
+            }
+            break;
+         case TAG_INTERNAL(INTERNAL_SYNTAX):
+            {
             /* syntax */
-            const char *syname = get_syn_name(TR7_TO_SYNTAX(item));
+            const char *syname = get_syn_name(TO_SYNTAX(item));
+            port_write_utf8(tsc, pt, "#<");
             if (syname != NULL)
                port_write_utf8(tsc, pt, syname);
             else {
                port_write_utf8(tsc, pt, "SYNTAX ");
-               print_int(tsc, pt, 10, TR7_TO_SYNTAX(item));
+               print_int(tsc, pt, 10, TO_SYNTAX(item));
             }
+            port_write_utf8(tsc, pt, ">");
+            }
+            break;
+#if SHOW_OPCODES
+         case TAG_INTERNAL(INTERNAL_OPER):
+            if (TO_OPER(item) < OPERID(MAXDEFINED))
+               str = operator_names[TO_OPER(item)];
+            break;
+         case TAG_INTERNAL(INTERNAL_INSTR):
+            if (TO_INSTR(item) < INSTRID(MAXDEFINED))
+               port_write_utf8(tsc, pt, instr_names[TO_INSTR(item)]);
+            break;
+#endif
          }
-         port_write_utf8(tsc, pt, ">");
          return;
 
       /* character */
@@ -7154,15 +7255,6 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          else
             port_write_char(tsc, pt, TR7_TO_CHAR(item));
          return;
-
-#if SHOW_OPCODES
-      case TR7_TAG_VSP(TR7_VSP_SPARE):
-         if (TO_INSTR(item) < INSTRID(MAXDEFINED)) {
-            port_write_utf8(tsc, pt, instr_names[TO_INSTR(item)]);
-            return;
-         }
-         break;
-#endif
 
       default:
          break;
@@ -13668,7 +13760,7 @@ static void trace_return_proc(tr7_engine_t tsc)
 */
 static eval_status_t execute_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
 {
-   procid_t op = TR7_TO_PROC(proc);
+   procid_t op = TO_PROC(proc);
    const proc_desc_t *pcd = &procedures[op];
    int cksts = check_args(tsc, nargs, pcd->min_arity, pcd->max_arity, pcd->argtypes);
    if (cksts != CHECK_ARG_OK)
@@ -13778,7 +13870,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 #endif
 
    /* PROCEDURE ? */
-   if (TR7_IS_PROC(oper))
+   if (IS_PROC(oper))
       return execute_proc(tsc, oper, nargs);
 
    if (TR7_IS_CELL(oper)) {
@@ -14743,7 +14835,7 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
       rc = cpl_error_not_a_symbol(cpl, name);
    else {
       rc = compile_search_pseudoloc(cpl, name, &loc);
-      if (TR7_IS_SYNTAX(TR7_PAIR_CDR(loc)) || TR7_IS_TRANSFORM(TR7_PAIR_CDR(loc)))
+      if (IS_SYNTAX(TR7_PAIR_CDR(loc)) || TR7_IS_TRANSFORM(TR7_PAIR_CDR(loc)))
          rc = cpl_error_validity(cpl, "symbol is a syntax", name);
       else if (rc <= 0)
          rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
@@ -17484,9 +17576,9 @@ static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
    std = cpl->std;
 
    /* compile the proc */
-   if (TR7_IS_PROC(found)) {
+   if (IS_PROC(found)) {
 #if INSTR_FOR_PROC
-      tr7_t instr = FROM_INSTR(TR7_TO_PROC(found) + INSTRID(CAR) - PROCID(CAR));
+      tr7_t instr = FROM_INSTR(TO_PROC(found) + INSTRID(CAR) - PROCID(CAR));
       rc = cpl_emit2(cpl, instr, TR7_FROM_INT(nargs));
 #else
       rc = cpl_emit3(cpl, INSTR(PROC), TR7_FROM_INT(nargs), found);
@@ -17518,7 +17610,7 @@ static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn, int predeclared)
 {
    cplcb_t cb;
    if (predeclared) {
-      switch(TR7_TO_SYNTAX(syn)) {
+      switch(TO_SYNTAX(syn)) {
       case SYNTAXID(DEFINE):
          return compile_define(cpl, args);
       case SYNTAXID(DEFVAL):
@@ -17533,7 +17625,7 @@ static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn, int predeclared)
          break;
       }
    }
-   cb = syncbs[TR7_TO_SYNTAX(syn)];
+   cb = syncbs[TO_SYNTAX(syn)];
    return cb(cpl, args);
 }
 
@@ -17549,10 +17641,10 @@ static int declare_body_items(cpl_t cpl, tr7_t args)
       if (!cpl_is_symbol(cpl, symb))
          break;
       compile_search_value(cpl, symb, &vvalue);
-      if (!TR7_IS_SYNTAX(vvalue))
+      if (!IS_SYNTAX(vvalue))
          break;
       expr = TR7_CDR(expr);
-      switch(TR7_TO_SYNTAX(vvalue)) {
+      switch(TO_SYNTAX(vvalue)) {
       case SYNTAXID(DEFINE):
          rc = declare_define(cpl, expr);
          break;
@@ -17703,7 +17795,7 @@ static int compile_expr_checked(cpl_t cpl, tr7_t expr, int predeclared)
          /* when symbol, look at it */
          rc = compile_search_value(cpl, head, &vvalue);
          /* is it a predefined syntax? */
-         if (TR7_IS_SYNTAX(vvalue))
+         if (IS_SYNTAX(vvalue))
             return compile_syntax(cpl, TR7_PAIR_CDR(pair), vvalue, predeclared);
          /* is it a program syntax? */
          if (TR7_IS_TRANSFORM(vvalue)) {
