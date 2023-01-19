@@ -1313,6 +1313,10 @@ TR7_EXPORT tr7_t tr7_make_bytevector_static(tr7_engine_t tsc, uint8_t *bytes, si
 * never freed.
 *
 * All these functions are returning TR7_NIL when allocation fails.
+*
+* !!! CAUTION
+*    All these functions can trigger garbage collection
+*
 **************************************************************************
 * Defining strings
 * ----------------
@@ -1412,6 +1416,9 @@ TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8);
 * the string.
 *
 * All these functions are returning TR7_NIL when allocation fails.
+*
+* !!! CAUTION
+*    All these functions can trigger garbage collection
 *
 * ### functions for manipulating strings
 */
@@ -1532,6 +1539,9 @@ TR7_EXPORT tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy);
 * The function `tr7_get_symbol` computes the `size` of `name` and
 * calls `tr7_get_symbol_length`.
 *
+* !!! CAUTION
+*    All these functions can trigger garbage collection (except if `create` == 0)
+*
 **************************************************************************
 * Defining vectors
 * ----------------
@@ -1591,9 +1601,49 @@ struct tr7_vector
 #define TR7_LENGTH_VECTOR(t)         TR7_VECTOR_LENGTH(TR7_TO_VECTOR(t))
 #define TR7_ITEMS_VECTOR(t)         TR7_VECTOR_ITEMS(TR7_TO_VECTOR(t))
 #define TR7_ITEM_VECTOR(t,i)        TR7_VECTOR_ITEM(TR7_TO_VECTOR(t),i)
-
-
 /*
+* ### functions `tr7_make_vector...` for creating vectors
+*/
+TR7_EXPORT tr7_t tr7_make_vector_stride(tr7_engine_t tsc, size_t len, tr7_t *items, size_t stride);
+TR7_EXPORT tr7_t tr7_make_vector_copy(tr7_engine_t tsc, size_t len, tr7_t *items);
+TR7_EXPORT tr7_t tr7_make_vector_fill(tr7_engine_t tsc, size_t len, tr7_t value);
+/*
+* The function `tr7_make_vector_stride` creates a vector of `len` elements,
+* the vector is initialized by copying values pointed by `items` separated
+* by `stride`: i.e.: result[i] = items[i*stride]
+* `items` must be an array of at least `1 + (len - 1) * stride` values.
+*
+* The function `tr7_make_vector_copy` creates a vector of `len` elements,
+* the vector is initialized by copying the values pointed by `items` that
+* must be an array of at least `len` values.
+*
+* The function `tr7_make_vector_fill` creates a vector of `len` elements,
+* each element being `value`.
+*
+* All these functions are returning TR7_NIL when allocation fails.
+*
+* !!! CAUTION
+*    All these functions can trigger garbage collection
+*
+* ### functions for manipulating vectors
+*/
+TR7_EXPORT size_t tr7_vector_length(tr7_t vec);
+TR7_EXPORT tr7_t tr7_vector_ref(tr7_t vec, size_t ielem);
+TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, size_t ielem, tr7_t value);
+/*
+* The function `tr7_vector_length` returns the count of elements of
+* `vec`.
+*
+* The function `tr7_vector_ref` returns the element of index `ielem`
+* of `vec`.
+*
+* The function `tr7_vector_set` set the element of index `ielem`
+* of `vec` to the value `value`.
+*
+* !!! CAUTION
+*    For aa these functions `vec` MUST be a vector and `ielem` MUST be
+*    a valid index: `0 <= ielem < tr7_vector_length(vec)`
+* 
 **************************************************************************
 * Defining of foreign functions
 * ------------------------------
@@ -1802,12 +1852,6 @@ TR7_EXPORT tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list);
 TR7_EXPORT tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector);
 
 
-TR7_EXPORT tr7_t tr7_make_vector_copy(tr7_engine_t tsc, size_t len, tr7_t *items);
-TR7_EXPORT tr7_t tr7_make_vector_fill(tr7_engine_t tsc, size_t len, tr7_t value);
-TR7_EXPORT tr7_t tr7_make_vector(tr7_engine_t tsc, size_t len);
-TR7_EXPORT size_t tr7_vector_length(tr7_t vec);
-TR7_EXPORT tr7_t tr7_vector_ref(tr7_t vec, size_t ielem);
-TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, size_t ielem, tr7_t a);
 
 
 

@@ -3351,15 +3351,30 @@ static tr7_t alloc_vector(tr7_engine_t tsc, size_t len)
 /*
 * allocates a vector of 'len' elements
 * initialize elements by copying elements pointed by 'items'
+* taking elements from `stride` to `stride`
+* i.e.: result[i] = items[i*stride]
 */
-tr7_t tr7_make_vector_copy(tr7_engine_t tsc, size_t len, tr7_t *items)
+tr7_t tr7_make_vector_stride(tr7_engine_t tsc, size_t len, tr7_t *items, size_t stride)
 {
    tr7_t res = alloc_vector(tsc, len);
    if (!TR7_IS_NIL(res)) {
       tr7_t *to = TR7_ITEMS_VECTOR(res);
-      memcpy(to, items, len * sizeof *to);
+      while(len) {
+         *to = *items;
+         to++;
+         items += stride;
+         len--;
+      }
    }
    return res;
+}
+/*
+* allocates a vector of 'len' elements
+* initialize elements by copying elements pointed by 'items'
+*/
+tr7_t tr7_make_vector_copy(tr7_engine_t tsc, size_t len, tr7_t *items)
+{
+   return tr7_make_vector_stride(tsc, len, items, 1);
 }
 /*
 * allocates a vector of 'len' elements
@@ -3367,28 +3382,14 @@ tr7_t tr7_make_vector_copy(tr7_engine_t tsc, size_t len, tr7_t *items)
 */
 tr7_t tr7_make_vector_fill(tr7_engine_t tsc, size_t len, tr7_t value)
 {
-   tr7_t res = alloc_vector(tsc, len);
-   if (!TR7_IS_NIL(res)) {
-      tr7_t *to = TR7_ITEMS_VECTOR(res);
-      while(len--)
-         *to++ = value;
-   }
-   return res;
-}
-/*
-* allocates a vector of 'len' elements
-* initialize elements with TR7_FALSE
-*/
-tr7_t tr7_make_vector(tr7_engine_t tsc, size_t len)
-{
-   return tr7_make_vector_fill(tsc, len, TR7_FALSE);
+   return tr7_make_vector_stride(tsc, len, &value, 0);
 }
 /*
 * get the length of the vector 'vec' (or 0 if it is not a vector)
 */
 size_t tr7_vector_length(tr7_t vec)
 {
-   return TR7_IS_VECTOR(vec) ? (size_t)TR7_LENGTH_VECTOR(vec) : 0;
+   return (size_t)TR7_LENGTH_VECTOR(vec);
 }
 /*
 * get the item of the vector 'vec' at 'index'
