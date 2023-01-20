@@ -1422,12 +1422,12 @@ TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8);
 *
 * ### functions for manipulating strings
 */
-TR7_EXPORT int    tr7_is_string(tr7_t item);
-TR7_EXPORT size_t tr7_string_size(tr7_t string);
+TR7_EXPORT int         tr7_is_string(tr7_t item);
+TR7_EXPORT size_t      tr7_string_size(tr7_t string);
 TR7_EXPORT const char *tr7_string_buffer(tr7_t string);
-TR7_EXPORT size_t tr7_string_length(tr7_t string);
-TR7_EXPORT tr7_char_t tr7_string_ref(tr7_t string, size_t pos);
-TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car);
+TR7_EXPORT size_t      tr7_string_length(tr7_t string);
+TR7_EXPORT tr7_char_t  tr7_string_ref(tr7_t string, size_t pos);
+TR7_EXPORT int         tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car);
 /*
 * The function `tr7_is_string` test if `item` is a string and returns
 * 1 if it is the case and 0 otherwise.
@@ -1497,11 +1497,11 @@ TR7_EXPORT int    tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7
 /*
 * ### functions for manipulating symbols
 */
-TR7_EXPORT int tr7_is_symbol(tr7_t item);
+TR7_EXPORT int         tr7_is_symbol(tr7_t item);
 TR7_EXPORT const char *tr7_symbol_string(tr7_t symbol);
-TR7_EXPORT size_t tr7_symbol_size(tr7_t symbol);
-TR7_EXPORT size_t tr7_symbol_length(tr7_t symbol);
-TR7_EXPORT tr7_char_t tr7_symbol_ref(tr7_t symbol, size_t pos);
+TR7_EXPORT size_t      tr7_symbol_size(tr7_t symbol);
+TR7_EXPORT size_t      tr7_symbol_length(tr7_t symbol);
+TR7_EXPORT tr7_char_t  tr7_symbol_ref(tr7_t symbol, size_t pos);
 /*
 * The function `tr7_is_symbol` test if `item` is a symbol and returns
 * 1 if it is the case and 0 otherwise.
@@ -1628,8 +1628,8 @@ TR7_EXPORT tr7_t tr7_make_vector_fill(tr7_engine_t tsc, size_t len, tr7_t value)
 * ### functions for manipulating vectors
 */
 TR7_EXPORT size_t tr7_vector_length(tr7_t vec);
-TR7_EXPORT tr7_t tr7_vector_ref(tr7_t vec, size_t ielem);
-TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, size_t ielem, tr7_t value);
+TR7_EXPORT tr7_t  tr7_vector_ref(tr7_t vec, size_t ielem);
+TR7_EXPORT tr7_t  tr7_vector_set(tr7_t vec, size_t ielem, tr7_t value);
 /*
 * The function `tr7_vector_length` returns the count of elements of
 * `vec`.
@@ -1645,6 +1645,51 @@ TR7_EXPORT tr7_t tr7_vector_set(tr7_t vec, size_t ielem, tr7_t value);
 *    a valid index: `0 <= ielem < tr7_vector_length(vec)`
 * 
 **************************************************************************
+* Defining of foreign pointers
+* ----------------------------
+*
+* It is safe to pass any pointer as tr7_t value. Nevertheless, it can
+* have hard to predict side effects. For this reason, it is safer to
+* use the facility offered by TR7 to manage the pointer issued by C.
+* Moreover, it allows to track life cycle of the pointer.
+*
+* Management of foreign pointers introduces 2 hooks in the life cycle
+* of pointers: one when the pointer is marked alive and one when the
+* pointer is dead.
+*
+* The hook called for marking the pointer as alive, `marker` can be used
+* to mark TR7 values hold by the pointer context using the function
+* `tr7_mark`. This is a bit lighter than using `tr7_hold`/`tr7_unhold`
+* when the related TR7's values are linked to the pointer.
+*
+* The hook called when the pointer is dead for TR7, `disposer` can be
+* used to release resources linked to the pointer.
+*
+* ### foreign pointer hooks
+*
+* Both hooks are defined as below:
+*/
+typedef void (*tr7_cptr_cb_t)(tr7_engine_t, void*);
+/*
+* The first received argument is the engine where the pointer
+* is/was recorded.
+*
+* The second received argument is the recorded pointer (NOTE WELL,
+* not the TR7 value holding the pointer, the recorded pointer).
+*
+* ### Functions for holding foreign pointers
+*/
+TR7_EXPORT tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *pointer, tr7_cptr_cb_t marker, tr7_cptr_cb_t disposer);
+TR7_EXPORT void *tr7_get_foreign_pointer(tr7_t value);
+/*
+* The function `tr7_make_foreign_pointer` creates a value for holdong the `pointer`.
+* The behaviour of the two given hooks, `marker` and `disposer`, are explained above.
+* Any of the hook can be NULL.
+*
+* The function `tr7_get_foreign_pointer` returns the pointer stored in `value`
+* or NULL if `value` is not a foreign pointer value.
+*
+**************************************************************************
 * Defining of foreign functions
 * ------------------------------
 */
@@ -1659,77 +1704,15 @@ typedef enum tr7_C_return
 typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t, int, tr7_t*, void*);
 typedef struct tr7_C_func_def tr7_C_func_def_t;
 
-typedef struct tr7_cfunc
+struct tr7_C_func_def
 {
-   tr7_head_t       head;
-   const tr7_C_func_def_t *definition;
-}
-   *tr7_cfunc_t;
-
-#define TR7_IS_CFUNC(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_CFunction)
-#define TR7_TO_CFUNC(t)       ((tr7_cfunc_t)TR7_TO_CELL(t))
-#define TR7_FROM_CFUNC(f)     TR7_TO_CELL(f)
-
-#define TR7_CELL_IS_CFUNC(c)  TR7_CELL_IS_KIND(c, Tr7_Head_Kind_CFunction)
-#define TR7_CELL_TO_CFUNC(c)  ((tr7_cfunc_t)(c))
-/*
-**************************************************************************
-* Defining of foreign pointers
-* ----------------------------
-*/
-
-typedef void (*tr7_cptr_cb_t)(tr7_engine_t, void*);
-
-typedef struct tr7_cptr
-{
-   tr7_head_t        head;
-   void             *value;
-   tr7_cptr_cb_t     marker;
-   tr7_cptr_cb_t     disposer;
-}
-   *tr7_cptr_t;
-
-#define TR7_IS_CPTR(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_CPointer)
-#define TR7_TO_CPTR(t)       ((tr7_cptr_t)TR7_TO_CELL(t))
-#define TR7_AS_CPTR(t)       ((tr7_cptr_t)TR7_AS_CELL_KIND(t, Tr7_Head_Kind_CPointer))
-#define TR7_FROM_CPTR(f)     TR7_TO_CELL(f)
-
-#define TR7_CELL_IS_CPTR(c)  TR7_CELL_IS_KIND(c, Tr7_Head_Kind_CPointer)
-#define TR7_CELL_TO_CPTR(c)  ((tr7_cptr_t)(c))
-
-TR7_EXPORT tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *value, tr7_cptr_cb_t marker, tr7_cptr_cb_t disposer);
-TR7_EXPORT void *tr7_get_foreign_pointer(tr7_t value);
-TR7_EXPORT void tr7_mark(tr7_engine_t tsc, tr7_t current);
-
-/*
-*****************************************************************************
-* Defining comparison results
-* ---------------------------
-*/
-typedef enum tr7_compare
-{
-   Tr7_Cmp_Unrelated        = 0,
-   Tr7_Cmp_Lesser           = 1,
-   Tr7_Cmp_Equal            = 2,
-   Tr7_Cmp_Lesser_Or_Equal  = 3,
-   Tr7_Cmp_Greater          = 4,
-   Tr7_Cmp_Different        = 5,
-   Tr7_Cmp_Greater_Or_Equal = 6,
-   Tr7_Cmp_Any              = 7
-}
-   tr7_compare_t;
-
-typedef struct tr7_config tr7_config_t;
-typedef void *(*tr7_malloc_t)(size_t);
-typedef void (*tr7_free_t)(void *);
-
-struct tr7_config
-{
-   unsigned       main_dictionary_size;
-   tr7_malloc_t   malloc;
-   tr7_free_t     free;
+   const char *name;
+   tr7_C_func_t func;
+   void *closure;
+   const char *typargs;
+   char min_args;
+   char max_args;
 };
-
 
 #define _TR7ARGNUM_RESERVED_    001
 #define _TR7ARGNUM_ANY_         002
@@ -1781,17 +1764,35 @@ struct tr7_config
 
 
 
+TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *funclist);
+TR7_EXPORT void tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *functions, unsigned count);
+TR7_EXPORT tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
+TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
+TR7_EXPORT tr7_C_return_t tr7_C_return(tr7_engine_t tsc);
+TR7_EXPORT tr7_C_return_t tr7_C_return_single(tr7_engine_t tsc, tr7_t value);
+TR7_EXPORT tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t values[]);
+TR7_EXPORT tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants);
+
+
+
+
+
+
+
+
+
 /*
-* defining functions
+*****************************************************************************
 */
-struct tr7_C_func_def
+typedef struct tr7_config tr7_config_t;
+typedef void *(*tr7_malloc_t)(size_t);
+typedef void (*tr7_free_t)(void *);
+
+struct tr7_config
 {
-   const char *name;
-   tr7_C_func_t func;
-   void *closure;
-   const char *typargs;
-   char min_args;
-   char max_args;
+   unsigned       main_dictionary_size;
+   tr7_malloc_t   malloc;
+   tr7_free_t     free;
 };
 
 
@@ -1860,15 +1861,6 @@ TR7_EXPORT tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector);
 TR7_EXPORT int tr7_is_procedure(tr7_t t);
 
 
-TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *funclist);
-TR7_EXPORT void tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *functions, unsigned count);
-TR7_EXPORT tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
-TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
-TR7_EXPORT tr7_C_return_t tr7_C_return(tr7_engine_t tsc);
-TR7_EXPORT tr7_C_return_t tr7_C_return_single(tr7_engine_t tsc, tr7_t value);
-TR7_EXPORT tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t values[]);
-TR7_EXPORT tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants);
-
 
 /*
 * numbers
@@ -1899,6 +1891,7 @@ TR7_EXPORT int tr7_is_character(tr7_t t);
 /*
 * holding values keep them out of GC
 */
+TR7_EXPORT void tr7_mark(tr7_engine_t tsc, tr7_t value);
 TR7_EXPORT void tr7_hold(tr7_engine_t tsc, tr7_t value);
 TR7_EXPORT void tr7_unhold(tr7_engine_t tsc, tr7_t value);
 
@@ -1954,6 +1947,38 @@ TR7_EXPORT int tr7_import_lib(tr7_engine_t tsc, const char *name);
 TR7_EXPORT int tr7_has_lib_length(tr7_engine_t tsc, const char *name, unsigned length);
 TR7_EXPORT int tr7_load_lib_length(tr7_engine_t tsc, const char *name, unsigned length);
 TR7_EXPORT int tr7_import_lib_length(tr7_engine_t tsc, const char *name, unsigned length);
+
+
+/*
+*****************************************************************************
+*****************************************************************************
+*****************************************************************************
+   candidtes to removal of tr7.h below
+*****************************************************************************
+*****************************************************************************
+*****************************************************************************
+*/
+
+
+
+/*
+*****************************************************************************
+* Defining comparison results
+* ---------------------------
+*/
+typedef enum tr7_compare
+{
+   Tr7_Cmp_Unrelated        = 0,
+   Tr7_Cmp_Lesser           = 1,
+   Tr7_Cmp_Equal            = 2,
+   Tr7_Cmp_Lesser_Or_Equal  = 3,
+   Tr7_Cmp_Greater          = 4,
+   Tr7_Cmp_Different        = 5,
+   Tr7_Cmp_Greater_Or_Equal = 6,
+   Tr7_Cmp_Any              = 7
+}
+   tr7_compare_t;
+
 /*
 **************************************************************************
 * Definition of tr7_port_t
@@ -2137,6 +2162,47 @@ typedef struct tr7_vector *tr7_record_t;
 #define TR7_LENGTH_RECORD(t)        TR7_RECORD_LENGTH(TR7_TO_RECORD(t))
 #define TR7_ITEMS_RECORD(t)         TR7_RECORD_ITEMS(TR7_TO_RECORD(t))
 #define TR7_ITEM_RECORD(t,i)        TR7_RECORD_ITEM(TR7_TO_RECORD(t),i)
+/* 
+**************************************************************************
+* Defining of foreign pointers
+*/
+typedef struct tr7_cptr
+{
+   tr7_head_t        head;     /* kind */
+   void             *value;    /* the pointer */
+   tr7_cptr_cb_t     marker;   /* marker callback */
+   tr7_cptr_cb_t     disposer; /* disposer callback */
+}
+   *tr7_cptr_t;
+
+#define TR7_CELL_IS_CPTR(c)  TR7_CELL_IS_KIND(c, Tr7_Head_Kind_CPointer)
+#define TR7_CELL_TO_CPTR(c)  ((tr7_cptr_t)(c))
+
+#define TR7_IS_CPTR(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_CPointer)
+#define TR7_TO_CPTR(t)       ((tr7_cptr_t)TR7_TO_CELL(t))
+#define TR7_AS_CPTR(t)       ((tr7_cptr_t)TR7_AS_CELL_KIND(t, Tr7_Head_Kind_CPointer))
+#define TR7_FROM_CPTR(f)     TR7_TO_CELL(f)
+
+/*
+*****************************************************************************
+* Defining of foreign functions
+*/
+
+
+typedef struct tr7_cfunc
+{
+   tr7_head_t       head;
+   const tr7_C_func_def_t *definition;
+}
+   *tr7_cfunc_t;
+
+#define TR7_IS_CFUNC(t)       TR7_IS_CELL_KIND((t), Tr7_Head_Kind_CFunction)
+#define TR7_TO_CFUNC(t)       ((tr7_cfunc_t)TR7_TO_CELL(t))
+#define TR7_FROM_CFUNC(f)     TR7_TO_CELL(f)
+
+#define TR7_CELL_IS_CFUNC(c)  TR7_CELL_IS_KIND(c, Tr7_Head_Kind_CFunction)
+#define TR7_CELL_TO_CFUNC(c)  ((tr7_cfunc_t)(c))
+
 /*
 **************************************************************************
 *
