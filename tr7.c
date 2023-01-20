@@ -8012,7 +8012,7 @@ static tr7_t make_error_1(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t item)
              TR7_IS_NIL(item) || TR7_IS_VOID(item) ? TR7_NIL : TR7_LIST1(tsc, item));
 }
 
-static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
+static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc, int copy)
 {
    char sbuf[STRBUFFSIZE];
    const char *str = s;
@@ -8036,24 +8036,31 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
 
    if (offset) {
       sts = snprintf(&sbuf[offset], (sizeof sbuf) - offset, "%s", str);
-      if (sts > 0 && offset + sts < (int)sizeof sbuf)
+      if (sts > 0 && offset + sts < (int)sizeof sbuf) {
             str = sbuf;
+            copy = 1;
+      }
    }
 
-   t = tr7_make_string_copy(tsc, str);
+   t = tr7_make_string(tsc, str, copy);
    return make_error_1(tsc, errdsc, t, a);
 }
 
-static int set_error_desc(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
+static int set_error_desc(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc, int copy)
 {
-   tr7_t e = mk_error_1(tsc, s, a, errdsc);
+   tr7_t e = mk_error_1(tsc, s, a, errdsc, copy);
    set_value(tsc, e);
    return -1;
 }
 
+static int set_error_mode(tr7_engine_t tsc, const char *s, tr7_t a, int copy)
+{
+   return set_error_desc(tsc, s, a, tsc->typdesc_error, 0);
+}
+
 static int set_error(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   return set_error_desc(tsc, s, a, tsc->typdesc_error);
+   return set_error_mode(tsc, s, a, 0);
 }
 
 static int set_error_oom(tr7_engine_t tsc)
@@ -8067,14 +8074,14 @@ static eval_status_t raise_error(tr7_engine_t tsc, tr7_t error)
    return Cycle_Raise;
 }
 
-static eval_status_t raise_make_error(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc)
+static eval_status_t raise_make_error(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc, int copy)
 {
-   return raise_error(tsc, mk_error_1(tsc, s, a, errdsc));
+   return raise_error(tsc, mk_error_1(tsc, s, a, errdsc, copy));
 }
 
 static eval_status_t Error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   return raise_make_error(tsc, s, a, tsc->typdesc_error);
+   return raise_make_error(tsc, s, a, tsc->typdesc_error, 0);
 }
 
 static eval_status_t Error_0(tr7_engine_t tsc, const char *s)
@@ -8109,12 +8116,12 @@ static eval_status_t error_division_by_zero(tr7_engine_t tsc)
 
 static eval_status_t read_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   return raise_make_error(tsc, s, a, tsc->typdesc_read_error);
+   return raise_make_error(tsc, s, a, tsc->typdesc_read_error, 0);
 }
 
 static eval_status_t file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   return raise_make_error(tsc, s, a, tsc->typdesc_file_error);
+   return raise_make_error(tsc, s, a, tsc->typdesc_file_error, 0);
 }
 /***********************************************************/
 
@@ -8366,12 +8373,6 @@ tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
    return push_recent_cell(tsc, ff);
 }
 
-tr7_C_return_t tr7_C_return(tr7_engine_t tsc)
-{
-   set_value(tsc, TR7_VOID);
-   return Tr7_C_Return_Ok;
-}
-
 tr7_C_return_t tr7_C_return_single(tr7_engine_t tsc, tr7_t value)
 {
    set_value(tsc, value);
@@ -8384,10 +8385,16 @@ tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t value
    return Tr7_C_Return_Ok;
 }
 
-tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants)
+tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants, int copy)
 {
-   set_error(tsc, utf8msg, irritants);
-   return Tr7_C_Return_Error;
+   set_error_mode(tsc, utf8msg, irritants, copy);
+   return Tr7_C_Return_Raise;
+}
+
+tr7_C_return_t tr7_C_raise_single(tr7_engine_t tsc, tr7_t value)
+{
+   set_value(tsc, value);
+   return Tr7_C_Return_Raise;
 }
 
 /*
@@ -13679,7 +13686,7 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
       offset += snprintf(&msg[offset], sizeof msg - offset, "unexpected situation");
       break;
    }
-   return raise_make_error(tsc, msg, TR7_LIST_N(tsc, nargs, tsc->stack.cur), tsc->typdesc_error);
+   return raise_make_error(tsc, msg, TR7_LIST_N(tsc, nargs, tsc->stack.cur), tsc->typdesc_error, 1);
 }
 static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr)
 {
@@ -13870,6 +13877,7 @@ static eval_status_t execute_ff(tr7_engine_t tsc, const tr7_C_func_def_t *ff, in
             cntargs = ilarg + 1;
          }
    }
+   set_value(tsc, TR7_VOID); /* not returning something by default */
    r = ff->func(tsc, cntargs, tsc->stack.cur, ff->closure);
    return do_pop_status(tsc, nargs, r ? Cycle_Continue : Cycle_Raise);
 }
@@ -17915,7 +17923,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
       if (error.kind == Cpl_No_Error)
          cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
       if (TR7_IS_VOID(error.error))
-         error.error = mk_error_1(tsc, error.text, error.args, tsc->typdesc_error);
+         error.error = mk_error_1(tsc, error.text, error.args, tsc->typdesc_error, 0);
       set_value(tsc, error.error);
    }
    return rc;

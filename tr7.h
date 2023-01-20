@@ -1655,8 +1655,8 @@ TR7_EXPORT tr7_t  tr7_vector_set(tr7_t vec, size_t ielem, tr7_t value);
 *    a valid index: `0 <= ielem < tr7_vector_length(vec)`
 * 
 **************************************************************************
-* Defining of foreign pointers
-* ----------------------------
+* Defining foreign pointers
+* -------------------------
 *
 * It is safe to pass any pointer as tr7_t value. Nevertheless, it can
 * have hard to predict side effects. For this reason, it is safer to
@@ -1700,29 +1700,198 @@ TR7_EXPORT void *tr7_get_foreign_pointer(tr7_t value);
 * or NULL if `value` is not a foreign pointer value.
 *
 **************************************************************************
-* Defining of foreign functions
-* ------------------------------
+* Defining foreign functions
+* --------------------------
+*
+* Foreign functions are allowing SCHEME to call (transfer execution control)
+* to C function (or other languages though C).
+*
+* The invoked foreign functions receives argument and returns value(s)
+* on normal flow or raise a non-continuable error on exceptional conditions.
+*
+* Before returning (if it returns) a foreign function is allowed to create
+* TR7 values and to call SCHEME procedures.
+*
+* ### return status of foreign functions
+*
+* The type `tr7_C_return_t` defined below defines values that can return
+* a foreign function.
 */
-
-typedef enum tr7_C_return
+typedef enum
 {
-   Tr7_C_Return_Error = 0,
-   Tr7_C_Return_Ok = 1
+   Tr7_C_Return_Raise = 0, /* raise a not continuable error */
+   Tr7_C_Return_Ok    = 1  /* normal termination */
 }
    tr7_C_return_t;
-
-typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t, int, tr7_t*, void*);
-typedef struct tr7_C_func_def tr7_C_func_def_t;
-
-struct tr7_C_func_def
+/*
+* It has only two defined values that are `Tr7_C_Return_Raise` and
+* `Tr7_C_Return_Ok`. Internally, it is treated as zero or not zero.
+*
+* The functions of the family `tr7_C_return...` or `tr7_C_raise...`
+* return the correct corresponding value and are generally used
+* for returning the status.
+*
+* ### returning values from a foreign function
+*
+* When foreign functions are invoked, the engine context is configured
+* for them to return nothing. So in order to return value(s), to SCHEME
+* the foreign function must call one of the function below:
+*/
+TR7_EXPORT tr7_C_return_t tr7_C_return_single(tr7_engine_t tsc, tr7_t value);
+TR7_EXPORT tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t array[]);
+/*
+* The function `tr7_C_return_single` returns the given `value`.
+*
+* The function `tr7_C_return_values` returns the `count` values pointed
+* by `array`. Values are copied so `array` can be in stack.
+*
+* All these functions are returning `Tr7_C_Return_Ok` so it can be used for
+* returning from foreign function at its end as below:
+*
+* ```C
+* tr7_C_return_t five(tr7_engine_t tsc, int nval, tr7_t *values, void *closure)
+* {
+*    return tr7_C_return_single(tsc, TR7_FROM_INT(5));
+* }
+* ```
+*
+* However, returning directly after setting the value is not mandatory.
+* So it is possible to set the returned value in sub calls, for example.
+*
+* Also, calling these functions, and the functions of family
+* `tr7_C_raise...` (see below), more than one time is possible.
+* The last call take precedence over the previous ones.
+*
+* And it is always possible to return nothing by calling
+* `tr7_C_return_single(tsc, TR7_VOID)`.
+*
+* ### returning exceptions from a foreign function
+*/
+TR7_EXPORT tr7_C_return_t tr7_C_raise_single(tr7_engine_t tsc, tr7_t value);
+TR7_EXPORT tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants, int copy);
+/*
+* The function `tr7_C_raise_single` can be used to raise an exception
+* with the given `value`. It is equivalent to SCHEME `(raise value)`.
+*
+* The function `tr7_C_raise_error` can be used to raise an error
+* object whose texte is the UTF8 null terminated C string `utf8msg`
+* and whose irritants are members of the list `irritants`. It is
+* equivalent to the SCHEME `(apply error (cons "utf8msg" irritants))`.
+*
+* When `copy` is not null, the string is copied and can then be in stack.
+* Otherwise, the string is taken as is and never freed.
+*
+* The code below:
+*
+* ```C
+* tr7_C_return_t raise_x(tr7_engine_t tsc, int nval, tr7_t *values, void *closure)
+* {
+*    return tr7_C_raise_single(tsc, x);
+* }
+* ```
+*
+* is equivalent to:
+*
+* ```C
+* tr7_C_return_t raise_x(tr7_engine_t tsc, int nval, tr7_t *values, void *closure)
+* {
+*    tr7_C_return_single(tsc, x);
+*    return Tr7_C_Return_Raise;
+* }
+* ```
+*
+* ### the foreign function callback
+*
+* C callbacks implementing foreign functions have the the type `tr7_C_func_t`
+* defined as:
+*/
+typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t tsc, int nvalues, tr7_t *values, void *closure);
+/*
+* These callbacks are receiving four arguments:
+*
+* - `tsc`: the TR7 engine
+* - `nvalues`: the count of values passed as argument of the invocation
+* - `values`: array of the passed values, valid items are `values[0..nalues-1]`
+* - `closure`: a pointer given when the function has been declared
+*
+* The callback must return either `Tr7_C_Return_Ok` or `Tr7_C_Return_Raise`
+* as explained above.
+*
+* ### declaring foreign functions
+*
+* During it design, it was decided that the mainstream use was to pass a
+* static array describing the functions to register, one per entry.
+*
+* Each entry of the array is an instance of the type `tr7_C_func_def_t`
+* defined by:
+*/
+typedef struct
 {
-   const char *name;
-   tr7_C_func_t func;
-   void *closure;
-   const char *typargs;
-   char min_args;
-   char max_args;
-};
+   const char   *name;     /* name for registering the foreign function */
+   tr7_C_func_t  func;     /* callback implementing the foreign function */
+   void         *closure;  /* a user data pointer related to the function */
+   const char   *typargs;  /* description of expected types */
+   int8_t        min_args; /* minimal count of arguments */
+   int8_t        max_args; /* maximal count of arguments */
+}
+   tr7_C_func_def_t;
+/*
+* The functions for creating and/or registering the foreign functions are:
+*/
+TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
+TR7_EXPORT tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
+TR7_EXPORT void  tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *fundefs);
+TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *fundefs, unsigned count);
+/*
+* The function `tr7_make_C_func` creates an anonymous TR7 procedure for the foreign
+* function described by `funcdef`. It return TR7_FALSE if allocation failed.
+* For this function, the field `funcdef->name` is not used and can be null.
+* The descriptor `funcdef` must remain accessible during all the life of the
+* returned value.
+*
+* The function `tr7_register_C_func` creates a TR7 procedure for the foreign
+* function described by `funcdef` and register it in the current environment
+* the given TR7 engine. It return TR7_FALSE if allocation failed.
+* For this function, the field `funcdef->name` is used and must not be null.
+* The descriptor `funcdef` must remain accessible during all the life of the
+* returned value.
+*
+* The functions `tr7_register_C_func_list` and `tr7_register_C_functions` are
+* creating TR7 procedure for the items of the array `fundefs` and registering
+* them in the current environment with their given names. The difference is that
+* `tr7_register_C_functions` declares `count` functions from the array when
+* `tr7_register_C_func_list` declares the functions until it finds a description
+* whose field `name` is NULL. Here again, the array must remain valid while
+* any of the created value is alive.
+*
+* The description of foreign functions by instances of `tr7_C_func_def_t` has rules.
+* Here they are:
+*
+* 1. the `name` must be set except for `tr7_make_C_func`.
+* 2. the callback `func` must not be NULL.
+* 3. `typargs` can be NULL and in that case, any type of argument is accepted.
+*    But if `typargs` is not NULL, it must be a string describing the expected
+*    types as explained below.
+* 4. `min_args` must be greter or equal to zero.
+* 5. `max_args` can be positive, null or negative. Its absolute value must
+*    be greater or equal to `min_args`.
+*
+* When `0 <= min_args <= max_args`, the foreign function is called with a count
+* of values `nvalues` such that  `min_args <= nvalues <= max_args`.
+*
+* When `0 <= min_args` and `max_args < -min_args`, the foreign function is called
+* with a count of values `nvalues` such that  `min_args <= nvalues <= -max_args`
+* and if `nvalues == -max_args`, the last value is the list of the arguments
+* of the call starting at order '-max_args'.
+*
+* Example: declaring a foreign function of `name` "foo" with `min_args = 2` and
+* `max_args = -3` is equivalent to declaring in SCHEME `(define (foo a b . c) ...`.
+* Then calling `(foo 1 2 3 4)` makes the foreign function receiving 3 values:
+* `1`, `2` and `(3 4)`.
+*
+* ### describing type of expected values
+*/
+
 
 #define _TR7ARGNUM_RESERVED_    001
 #define _TR7ARGNUM_ANY_         002
@@ -1771,19 +1940,6 @@ struct tr7_C_func_def
 #define TR7ARG_RECORD          _TR7ARG_(_TR7ARGNUM_RECORD_)
 #define TR7ARG_RECORD_DESC     _TR7ARG_(_TR7ARGNUM_RECORD_DESC_)
 #define TR7ARG_PROPER_LIST     _TR7ARG_(_TR7ARGNUM_PROPER_LIST_)
-
-
-
-TR7_EXPORT void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *funclist);
-TR7_EXPORT void tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *functions, unsigned count);
-TR7_EXPORT tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
-TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
-TR7_EXPORT tr7_C_return_t tr7_C_return(tr7_engine_t tsc);
-TR7_EXPORT tr7_C_return_t tr7_C_return_single(tr7_engine_t tsc, tr7_t value);
-TR7_EXPORT tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t values[]);
-TR7_EXPORT tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants);
-
-
 
 
 
