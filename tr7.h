@@ -1376,7 +1376,7 @@ TR7_EXPORT tr7_t tr7_make_bytevector_static(tr7_engine_t tsc, uint8_t *bytes, si
 /*
 * ### functions `tr7_make_string...` for creating strings
 */
-TR7_EXPORT tr7_t tr7_make_string(tr7_engine_t tsc, size_t size);
+TR7_EXPORT tr7_t tr7_make_string_noinit(tr7_engine_t tsc, size_t size);
 TR7_EXPORT tr7_t tr7_make_string_fill(tr7_engine_t tsc, tr7_char_t car, size_t ncars);
 TR7_EXPORT tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t size);
 TR7_EXPORT tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8);
@@ -1384,8 +1384,10 @@ TR7_EXPORT tr7_t tr7_make_string_take_length(tr7_engine_t tsc, char *sutf8, size
 TR7_EXPORT tr7_t tr7_make_string_take(tr7_engine_t tsc, char *sutf8);
 TR7_EXPORT tr7_t tr7_make_string_static_length(tr7_engine_t tsc, const char *sutf8, size_t size);
 TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8);
+TR7_EXPORT tr7_t tr7_make_string_length(tr7_engine_t tsc, const char *sutf8, size_t size, int copy);
+TR7_EXPORT tr7_t tr7_make_string(tr7_engine_t tsc, const char *sutf8, int copy);
 /*
-* The function `tr7_make_string` creates a string of 'size' bytes
+* The function `tr7_make_string_noinit` creates a string of 'size' bytes
 * but does not initializes the allocated memory that get randoms value.
 *
 * The function `tr7_make_string_fill` creates a string of `ncars` characters
@@ -1414,6 +1416,14 @@ TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8);
 * The function `tr7_make_string_static` compute the length of `sutf8`
 * that must be zero and calls `tr7_make_string_static_length` to create
 * the string.
+*
+* The function `tr7_make_string_length` creates a string of
+* `size` using `tr7_make_string_static_length` when `copy` is zero
+* or usign `tr7_make_string_copy_length` otherwise.
+*
+* The function `tr7_make_string` creates a string of
+* `size` using `tr7_make_string_static` when `copy` is zero
+* or usign `tr7_make_string_copy` otherwise.
 *
 * All these functions are returning TR7_NIL when allocation fails.
 *

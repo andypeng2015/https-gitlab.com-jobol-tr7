@@ -3183,9 +3183,25 @@ tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8)
    return sutf8 ? make_string(tsc, (char*)sutf8, strlen(sutf8), 0) : TR7_NIL;
 }
 /*
+* get a string for 'sutf8' of 'length', either by copying it
+* or just by referencing it
+*/
+tr7_t tr7_make_string_length(tr7_engine_t tsc, const char *sutf8, size_t length, int copy)
+{
+   return (copy ? tr7_make_string_copy_length : tr7_make_string_static_length)(tsc, sutf8, length);
+}
+/*
+* get a string for 'sutf8' terminated by zero, either by copying it
+* or just by referencing it
+*/
+tr7_t tr7_make_string(tr7_engine_t tsc, const char *sutf8, int copy)
+{
+   return (copy ? tr7_make_string_copy : tr7_make_string_static)(tsc, sutf8);
+}
+/*
 * get a new string holding a 'len' bytes unintialized (unsafe)
 */
-tr7_t tr7_make_string(tr7_engine_t tsc, size_t length)
+tr7_t tr7_make_string_noinit(tr7_engine_t tsc, size_t length)
 {
    char *mem = memalloc(tsc, length + 1);
    if (!mem)
@@ -10792,7 +10808,7 @@ static eval_status_t proc_string(tr7_engine_t tsc, int nargs)
          return Error_1(tsc, "expected char but got ", c);
       len += char_length(TR7_TO_CHAR(c));
    }
-   res = tr7_make_string(tsc, len);
+   res = tr7_make_string_noinit(tsc, len);
    if (!TR7_IS_NIL(res)) {
       str = TR7_CONTENT_STRING(res);
       for (idx = 0 ; idx < nargs ; idx++)
@@ -10909,7 +10925,7 @@ static eval_status_t proc_string_append(tr7_engine_t tsc, int nargs)
    for (len = 0, iarg = 0 ; iarg < nargs ; iarg++)
       len += TR7_SIZE_STRING(tsc->stack.cur[iarg]);
    /* allocate the result */
-   r = tr7_make_string(tsc, len);
+   r = tr7_make_string_noinit(tsc, len);
    if (TR7_IS_STRING(r)) {
       str = TR7_CONTENT_STRING(r);
       for (iarg = 0 ; iarg < nargs ; iarg++) {
@@ -11018,7 +11034,7 @@ static eval_status_t proc_list_to_string(tr7_engine_t tsc, int nargs)
          return Error_1(tsc, "expected char but got ", TR7_CAR(lst));
       len += char_length(TR7_TO_CHAR(TR7_CAR(it)));
    }
-   res = tr7_make_string(tsc, len);
+   res = tr7_make_string_noinit(tsc, len);
    if (!TR7_IS_NIL(res)) {
       str = TR7_CONTENT_STRING(res);
       for (it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it))
@@ -11320,7 +11336,7 @@ static eval_status_t do_change_case(tr7_engine_t tsc, int nargs, tr7_char_t (*cv
       index += utf8_to_char(&str[index], &car);
       len2 += char_length(cvtfun(car));
    }
-   r = tr7_make_string(tsc, len2);
+   r = tr7_make_string_noinit(tsc, len2);
    if (TR7_IS_STRING(r)) {
       rstr = TR7_CONTENT_STRING(r);
       for (index = 0 ; index < len ; ) {
@@ -11477,7 +11493,7 @@ static eval_status_t proc_vector_to_string(tr7_engine_t tsc, int nargs)
       len += char_length(TR7_TO_CHAR(car));
    }
 
-   res = tr7_make_string(tsc, len);
+   res = tr7_make_string_noinit(tsc, len);
    if (TR7_IS_NIL(res))
       return error_out_of_memory(tsc);
 
