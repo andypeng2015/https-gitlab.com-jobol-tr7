@@ -1692,9 +1692,9 @@ typedef void (*tr7_cptr_cb_t)(tr7_engine_t, void*);
 TR7_EXPORT tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *pointer, tr7_cptr_cb_t marker, tr7_cptr_cb_t disposer);
 TR7_EXPORT void *tr7_get_foreign_pointer(tr7_t value);
 /*
-* The function `tr7_make_foreign_pointer` creates a value for holdong the `pointer`.
-* The behaviour of the two given hooks, `marker` and `disposer`, are explained above.
-* Any of the hook can be NULL.
+* The function `tr7_make_foreign_pointer` creates a value for holding the
+* `pointer`. The behaviour of the two given hooks, `marker` and `disposer`,
+* are explained above. Any of the hook can be NULL.
 *
 * The function `tr7_get_foreign_pointer` returns the pointer stored in `value`
 * or NULL if `value` is not a foreign pointer value.
@@ -1843,11 +1843,11 @@ TR7_EXPORT tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *f
 TR7_EXPORT void  tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *fundefs);
 TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *fundefs, unsigned count);
 /*
-* The function `tr7_make_C_func` creates an anonymous TR7 procedure for the foreign
-* function described by `funcdef`. It return TR7_FALSE if allocation failed.
-* For this function, the field `funcdef->name` is not used and can be null.
-* The descriptor `funcdef` must remain accessible during all the life of the
-* returned value.
+* The function `tr7_make_C_func` creates an anonymous TR7 procedure for the
+* foreign function described by `funcdef`. It return TR7_FALSE if allocation
+* failed. For this function, the field `funcdef->name` is not used and, so,
+* can be NULL. The descriptor `funcdef` must remain accessible during all
+* the life of the returned value.
 *
 * The function `tr7_register_C_func` creates a TR7 procedure for the foreign
 * function described by `funcdef` and register it in the current environment
@@ -1858,14 +1858,14 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 *
 * The functions `tr7_register_C_func_list` and `tr7_register_C_functions` are
 * creating TR7 procedure for the items of the array `fundefs` and registering
-* them in the current environment with their given names. The difference is that
-* `tr7_register_C_functions` declares `count` functions from the array when
-* `tr7_register_C_func_list` declares the functions until it finds a description
-* whose field `name` is NULL. Here again, the array must remain valid while
-* any of the created value is alive.
+* them in the current environment with their given names. The difference is
+* that `tr7_register_C_functions` declares `count` functions from the array
+* when `tr7_register_C_func_list` declares the functions until it finds
+* a description whose field `name` is NULL. Here again, the array must
+* remain valid while any of the created value is alive.
 *
-* The description of foreign functions by instances of `tr7_C_func_def_t` has rules.
-* Here they are:
+* The description of foreign functions by instances of `tr7_C_func_def_t`
+* has rules. Here they are:
 *
 * 1. the `name` must be set except for `tr7_make_C_func`.
 * 2. the callback `func` must not be NULL.
@@ -1879,46 +1879,131 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 * When `0 <= min_args <= max_args`, the foreign function is called with a count
 * of values `nvalues` such that  `min_args <= nvalues <= max_args`.
 *
-* When `0 <= min_args` and `max_args < -min_args`, the foreign function is called
-* with a count of values `nvalues` such that  `min_args <= nvalues <= -max_args`
-* and if `nvalues == -max_args`, the last value is the list of the arguments
-* of the call starting at order '-max_args'.
+* When `0 <= min_args` and `max_args < -min_args`, the foreign function is
+* called with a count of values `nvalues` such that
+* `min_args <= nvalues <= -max_args` and if `nvalues == -max_args`,
+* the last value is the list of the arguments of the call starting
+* at index '-max_args'.
 *
 * Example: declaring a foreign function of `name` "foo" with `min_args = 2` and
-* `max_args = -3` is equivalent to declaring in SCHEME `(define (foo a b . c) ...`.
+* `max_args = -3` is equivalent to declaring in SCHEME
+* `(define (foo a b . c) ...`.
 * Then calling `(foo 1 2 3 4)` makes the foreign function receiving 3 values:
 * `1`, `2` and `(3 4)`.
 *
 * ### describing type of expected values
+*
+* The field `typargs` of the descriptor is used for requesting TR7 to check
+* the type of the arguments before transfering control to the foreign function.
+* If the check fails, an error is reported and the foreign function is not
+* called. Conversely, when the foreign function receives the call, it is
+* ensured that the received arguments are of the required type. The intended
+* effect is to avoid writing type check in foreign functions.
+*
+* For example, the foreign function `foo` declared below, expects a string
+* and an integer:
+*
+* ```C
+* static tr7_C_func_def_t mydef = {
+*    .name = "foo",
+*    .func = foo,
+*    .closure = NULL,
+*    .typargs = TR7ARG_STRING TR7ARG_NATURAL,
+*    .min_args = 2,
+*    .max_args = 2
+* };
+* 
+* tr7_register_C_func(tsc, &mydef);
+* ```
+*
+* The types that can be checked are:
+*
+* - `TR7ARG_ANY`: Any type
+* - `TR7ARG_STRING`: must be a string
+* - `TR7ARG_SYMBOL`: must be a symbol
+* - `TR7ARG_PORT`: must be a port
+* - `TR7ARG_INPORT`: must be an input port
+* - `TR7ARG_OUTPORT`: must be an output port
+* - `TR7ARG_ENVIRONMENT`: must be an environment
+* - `TR7ARG_PAIR`: must be a pair
+* - `TR7ARG_ANY_LIST`: must be either a pair or the empty list
+* - `TR7ARG_CHAR`: must be a character
+* - `TR7ARG_VECTOR`: must be a vector
+* - `TR7ARG_NUMBER`: must be a number
+* - `TR7ARG_INTEGER`: must be an integer
+* - `TR7ARG_NATURAL`: must be a natural integer, i.e. positive or null
+* - `TR7ARG_BYTEVEC`: must be a bytevector
+* - `TR7ARG_PROC`: must be a procedure
+* - `TR7ARG_ERROBJ`: must be an error object
+* - `TR7ARG_BYTE`: must be an integer from 0 to 255
+* - `TR7ARG_RECORD`: must be a record
+* - `TR7ARG_RECORD_DESC`: must be a record descriptor
+* - `TR7ARG_PROPER_LIST`: must be a proper list (no cycle and terminated
+*                         by the empty list)
+*
+* When the count of type required  is less than the actual count of
+* argument given, the last type is required for the extra arguments.
+* By example, for the procedure `+`, giving only `TR7ARG_NUMBER` is enougth.
+*
+* The C mechanism used to implement that behaviour is a bit tricky and then
+* requires few words of explaination.
+*
+* First, it use the C feature that string constants are merged. For example,
+* the string `"here I am"` can also be writen `"here" " I " "am"`.
+*
+* So, if `TR7ARG_STRING` was `"s"` and `TR7ARG_NATURAL` was `"n"`, then
+* writting `TR7ARG_STRING TR7ARG_NATURAL`, as above, would be understood by the
+* C compiler as the string constant `"sn"`.
+*
+* Having that mecanism is advantageous because:
+*
+* - it leads to an easy way of specifying the type of arguments
+* - the string representation is compact
+* - the compiler can optimize memory usage by removing duplications
+*
+* Second, the single character of the strings for types are given in
+* numerical and compact order. To achieves the numeric to string conversion,
+* the C preprocessor is used but it enforces to define numeric constants
+* using octal notation because 0xxx -> "\0xxx" works as expected.
+*
+* So here is the definition of types:
+* - _TR7ARGNUM_XXX_ is the numerical constants for type XXX (used internaly)
+* - TR7ARG_XXX is the string constant for type XXX to be used when defining
+*   types of foreign function arguments.
+*
+* Definition of numerical constants for types
 */
-
-
-#define _TR7ARGNUM_RESERVED_    001
-#define _TR7ARGNUM_ANY_         002
-#define _TR7ARGNUM_STRING_      003
-#define _TR7ARGNUM_SYMBOL_      004
-#define _TR7ARGNUM_PORT_        005
-#define _TR7ARGNUM_INPORT_      006
-#define _TR7ARGNUM_OUTPORT_     007
-#define _TR7ARGNUM_ENVIRONMENT_ 010
-#define _TR7ARGNUM_PAIR_        011
-#define _TR7ARGNUM_ANY_LIST_    012
-#define _TR7ARGNUM_CHAR_        013
-#define _TR7ARGNUM_VECTOR_      014
-#define _TR7ARGNUM_NUMBER_      015
-#define _TR7ARGNUM_INTEGER_     016
-#define _TR7ARGNUM_NATURAL_     017
-#define _TR7ARGNUM_BYTEVEC_     020
-#define _TR7ARGNUM_PROC_        021
-#define _TR7ARGNUM_ERROBJ_      022
-#define _TR7ARGNUM_BYTE_        023
-#define _TR7ARGNUM_RECORD_      024
-#define _TR7ARGNUM_RECORD_DESC_ 025
-#define _TR7ARGNUM_PROPER_LIST_ 026
-
+#define _TR7ARGNUM_RESERVED_1_  001
+#define _TR7ARGNUM_RESERVED_2_  002
+#define _TR7ARGNUM_ANY_         003
+#define _TR7ARGNUM_STRING_      004
+#define _TR7ARGNUM_SYMBOL_      005
+#define _TR7ARGNUM_PORT_        006
+#define _TR7ARGNUM_INPORT_      007
+#define _TR7ARGNUM_OUTPORT_     010
+#define _TR7ARGNUM_ENVIRONMENT_ 011
+#define _TR7ARGNUM_PAIR_        012
+#define _TR7ARGNUM_ANY_LIST_    013
+#define _TR7ARGNUM_CHAR_        014
+#define _TR7ARGNUM_VECTOR_      015
+#define _TR7ARGNUM_NUMBER_      016
+#define _TR7ARGNUM_INTEGER_     017
+#define _TR7ARGNUM_NATURAL_     020
+#define _TR7ARGNUM_BYTEVEC_     021
+#define _TR7ARGNUM_PROC_        022
+#define _TR7ARGNUM_ERROBJ_      023
+#define _TR7ARGNUM_BYTE_        024
+#define _TR7ARGNUM_RECORD_      025
+#define _TR7ARGNUM_RECORD_DESC_ 026
+#define _TR7ARGNUM_PROPER_LIST_ 027
+/*
+* convertion of _TR7ARGNUM_XXX_ to string
+*/
 #define _TR7ARG_AUX_(x) #x
 #define _TR7ARG_(x) _TR7ARG_AUX_(\x)
-
+/*
+* Definition of string constants for types
+*/
 #define TR7ARG_ANY             _TR7ARG_(_TR7ARGNUM_ANY_)
 #define TR7ARG_STRING          _TR7ARG_(_TR7ARGNUM_STRING_)
 #define TR7ARG_SYMBOL          _TR7ARG_(_TR7ARGNUM_SYMBOL_)
@@ -1940,13 +2025,6 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 #define TR7ARG_RECORD          _TR7ARG_(_TR7ARGNUM_RECORD_)
 #define TR7ARG_RECORD_DESC     _TR7ARG_(_TR7ARGNUM_RECORD_DESC_)
 #define TR7ARG_PROPER_LIST     _TR7ARG_(_TR7ARGNUM_PROPER_LIST_)
-
-
-
-
-
-
-
 /*
 *****************************************************************************
 */
