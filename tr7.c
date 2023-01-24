@@ -13632,6 +13632,7 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
       NULL,
       NULL,
       NULL,
+      NULL,
       "string",
       "symbol",
       "port",
