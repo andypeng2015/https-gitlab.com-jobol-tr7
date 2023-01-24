@@ -1270,6 +1270,7 @@ typedef struct
 static int compile_expression_arg(cpl_t cpl, tr7_t args);
 static int compile_expression(cpl_t cpl, tr7_t args);
 static int compile_body(cpl_t cpl, tr7_t args);
+static int compile_ensure_root_lambda(cpl_t cpl);
 static void log_str(tr7_engine_t tsc, const char *string);
 static void log_item(tr7_engine_t tsc, tr7_t item);
 
@@ -17401,7 +17402,8 @@ static int cpl_deflib_splice_expand(cpl_t cpl, tr7_t indecls, tr7_t **pptail)
 static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
 {
    int rc = 0;
-   tr7_t iter, first, head, args, code;
+   tr7_t iter, first, head, args;
+   struct cpl_s lcpl;
 
    /* iterate over the list */
    for (iter = decls; rc >= 0 && TR7_IS_PAIR(iter); iter = TR7_CDR(iter)) {
@@ -17412,19 +17414,25 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
       first = TR7_CAR(head);
       args = TR7_CDR(head);
 
+#if USE_TR7_DEBUG
+      cpl_init(&lcpl, cpl->tsc, cpl->error, cpl->filename, cpl->tsc->line_starts);
+#else
+      cpl_init(&lcpl, cpl->tsc, cpl->error);
+#endif
+
       /* importing */
       if (TR7EQ(first, SYMBOL(IMPORT)))
-         rc = syn_import(cpl, args);
+         rc = syn_import(&lcpl, args);
 
       /* definitions */
       else if (TR7EQ(first, SYMBOL(BEGIN)))
-         rc = compile_body(cpl, args);
+         rc = compile_body(&lcpl, args);
 
       /* includes */
       else if (TR7EQ(first, SYMBOL(INCLUDE)))
-         rc = cpl_do_include(cpl, args, 0);
+         rc = cpl_do_include(&lcpl, args, 0);
       else if (TR7EQ(first, SYMBOL(INCLUDE_CI)))
-         rc = cpl_do_include(cpl, args, LOADF_FOLDCASE);
+         rc = cpl_do_include(&lcpl, args, LOADF_FOLDCASE);
 
       /* deferred export */
       else if (TR7EQ(first, SYMBOL(EXPORT)))
@@ -17432,13 +17440,13 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
 
       /* unexpected */
       else
-         rc = cpl_error_syntax(cpl, "unexpected define library item", head);
+         rc = cpl_error_syntax(&lcpl, "unexpected define library item", head);
 
       /* execution ? */
-      code = cpl->cont;
-      if (rc >= 0 && !TR7_IS_NIL(code)) {
-         cpl->cont = TR7_NIL;
-         rc = execute(cpl->tsc, code);
+      if (rc >= 0 && !TR7_IS_NIL(lcpl.cont)) {
+         rc = compile_ensure_root_lambda(&lcpl);
+         if (rc >= 0 && !TR7_IS_NIL(lcpl.cont))
+            rc = execute(cpl->tsc, lcpl.cont);
       }
    }
    return rc;
@@ -17494,7 +17502,6 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
    char basename[LIBNAME_MAXSZ + 1];
    unsigned len;
    tr7_t libname, libdcls, libexp, libenv, expenv, *pexp;
-   struct cpl_s lcpl;
    int rc;
 
    /* get the library name */
@@ -17527,26 +17534,21 @@ static int syn_define_library(cpl_t cpl, tr7_t args)
    if (rc < 0)
       return rc;
 
-   /* enter the new environment */
-#if USE_TR7_DEBUG
-   cpl_init(&lcpl, cpl->tsc, cpl->error, cpl->filename, cpl->tsc->line_starts);
-#else
-   cpl_init(&lcpl, cpl->tsc, cpl->error);
-#endif
+   /* creates the evaluation environment */
    libenv = make_null_environment(cpl->tsc, DEFAULT_ENV_SIZE);
 
    /* process definitions of expanded content and restore environment */
    save_from_C_call(cpl->tsc);
-   lcpl.tsc->curenv = libenv;
-   rc = cpl_deflib_defines(&lcpl, libexp);
+   cpl->tsc->curenv = libenv;
+   rc = cpl_deflib_defines(cpl, libexp);
    restore_from_C_call(cpl->tsc);
 
    /* export the environment */
    if (rc >= 0) {
-      expenv = mk_environment(lcpl.tsc, TR7_NIL, DEFAULT_ENV_SIZE);
+      expenv = mk_environment(cpl->tsc, TR7_NIL, DEFAULT_ENV_SIZE);
       rc = cpl_deflib_export(cpl, libexp, libenv, expenv);
       if (rc >= 0)
-         addlib(lcpl.tsc,  basename, len, expenv);
+         addlib(cpl->tsc,  basename, len, expenv);
    }
    return rc;
 }
@@ -17887,6 +17889,22 @@ static int compile_expression_arg(cpl_t cpl, tr7_t expr)
    return rc;
 }
 
+static int compile_ensure_root_lambda(cpl_t cpl)
+{
+   int rc;
+   if (cpl->count <= 0)
+      rc = 0;
+   else {
+      rc = cpl_make_lambda(cpl, TR7_VOID, 0, &cpl->cont);
+#if USE_TR7_DEBUG
+      cpl->force_line = 1;
+#endif
+      if (rc >= 0)
+         rc = cpl_emit4(cpl, INSTR(LAMBDA), cpl_swap_cont(cpl, TR7_NIL), INSTR(CALL), TR7_FROM_INT(0));
+   }
+   return rc;
+}
+
 /* procedure 'compile' */
 #if USE_TR7_DEBUG
 static int compile(tr7_engine_t tsc, tr7_t expr, tr7_t filename, tr7_t linetrack)
@@ -17910,14 +17928,8 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
 
    rc = compile_expression(&cpl, expr);
    /* create a context for locals if any */
-   if (rc >= 0 && cpl.count > 0) {
-      rc = cpl_make_lambda(&cpl, TR7_VOID, 0, &cpl.cont);
-#if USE_TR7_DEBUG
-      cpl.force_line = 1;
-#endif
-      if (rc >= 0)
-         rc = cpl_emit4(&cpl, INSTR(LAMBDA), cpl_swap_cont(&cpl, TR7_NIL), INSTR(CALL), TR7_FROM_INT(0));
-   }
+   if (rc >= 0)
+      rc = compile_ensure_root_lambda(&cpl);
    if (rc >= 0)
       set_value(tsc, TR7_IS_NIL(cpl.cont) ? TR7_VOID : cpl.cont);
    else {
