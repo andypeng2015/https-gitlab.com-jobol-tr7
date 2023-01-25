@@ -13630,10 +13630,6 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
 {
    static const char *precisions[3] = { "", " at least", " at most" };
    static const char *descriptions[] = {
-      NULL,
-      NULL,
-      NULL,
-      NULL,
       "string",
       "symbol",
       "port",
@@ -13676,7 +13672,9 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
          nxttst = *++tststr;
          for(i = 0 ; nxttst && i < val ; i++, nxttst = *++tststr)
             curtst = nxttst;
-         if (curtst > _TR7ARGNUM_ANY_  && curtst < (int)(sizeof descriptions / sizeof *descriptions)) {
+         curtst -= _TR7ARGNUM_ANY_ + 1;
+         if (curtst >= 0
+          && curtst < (int)(sizeof descriptions / sizeof *descriptions)) {
             offset += snprintf(&msg[offset], sizeof msg - offset,
                            "argument %d must be %s",
                            val + 1, descriptions[curtst]);

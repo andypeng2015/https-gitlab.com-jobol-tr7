@@ -1975,7 +1975,7 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 */
 #define _TR7ARGNUM_RESERVED_1_  001
 #define _TR7ARGNUM_RESERVED_2_  002
-#define _TR7ARGNUM_ANY_         003
+#define _TR7ARGNUM_ANY_         003 /* must be first after specials */
 #define _TR7ARGNUM_STRING_      004
 #define _TR7ARGNUM_SYMBOL_      005
 #define _TR7ARGNUM_PORT_        006
