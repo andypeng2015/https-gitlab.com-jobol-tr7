@@ -230,6 +230,7 @@ Current builtin libraries from R7RS-small and other:
    (scheme repl)             | yes except if USE_SCHEME_REPL=0
    (scheme time)             | yes except if USE_SCHEME_TIME=0
    (scheme write)            | yes except if USE_SCHEME_WRITE=0
+   (scheme box)              | yes except if USE_SCHEME_BOX=0
    (srfi 136)                | yes except if USE_SRFI_136=0
    (tr7 extra)               | yes except if USE_TR7_EXTRA=0
    (tr7 environment)         | yes except if USE_TR7_EXTENSION=0
@@ -247,7 +248,7 @@ TR7 also provides some utility libraries in the directory `tr7libs`.
   (srfi 69)       | basic hash tables, [SRFI-69](https://srfi.schemers.org/srfi-69/srfi-69.html)
   (srfi 111)      | boxes, [SRFI-111](https://srfi.schemers.org/srfi-111/srfi-111.html)
   (scheme list)   | lists library, equals (srfi 1), R7RS-large
-  (scheme box)    | boxes library, equals (srfi 111), R7RS-large
+  (scheme box)    | boxes library, equals (srfi 111), R7RS-large (but also builtin see above)
   (scheme r5rs)   | compatibility to R5RS, from R7RS-small (not built-in)
 
 

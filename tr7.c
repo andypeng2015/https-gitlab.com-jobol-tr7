@@ -67,6 +67,12 @@
 *  USE_SCHEME_TIME            : 1 : Implement (scheme time)
 *  USE_SCHEME_WRITE           : 1 : Implement (scheme write)
 *
+* Features of R7RS-large
+* ----------------------------+---+----------------------------------
+*  Macro                       Def  Description
+* ----------------------------+---+----------------------------------
+*  USE_SCHEME_BOX             : 1 : Implement (scheme box)
+*
 * Features of SRFIs
 * ----------------------------+---+----------------------------------
 *  Macro                       Def  Description
@@ -125,6 +131,9 @@
 #endif
 #ifndef USE_SCHEME_WRITE
 #define USE_SCHEME_WRITE 1
+#endif
+#ifndef USE_SCHEME_BOX
+#define USE_SCHEME_BOX 1
 #endif
 #ifndef USE_SRFI_136
 #define USE_SRFI_136 1
@@ -617,6 +626,68 @@
 #define IS_INSTR(t)    IS_INTERNAL_TAG(INTERNAL_INSTR,t)
 #define TO_INSTR(t)    ((instrid_t)INTERNAL_UVALUE(t))
 #define FROM_INSTR(s)  MAKE_INTERNAL(INTERNAL_INSTR,s)
+/*
+**************************************************************************
+* Definition of boxes
+*
+* Boxes are like vectors of one element.
+*/
+typedef struct tr7_vector *tr7_box_t;
+/*
+* Macros for manipulating boxes from tr7_vector_t values
+*
+* - BOX_LENGTH(b): Returns the unsigned length of the tr7_box_t b
+* - BOX_ITEMS(b):  Returns the array of items of the tr7_box_t b
+* - BOX_ITEM(b,i): Returns the item of index i of the tr7_box_t b
+* - BOX_GET(b):    Returns the value stored in the tr7_box_t b
+* - BOX_SET(b,v):  Store v in the tr7_box_t b and returns it
+*/
+#define BOX_LENGTH(b)        TR7_HEAD_UVALUE((b)->head)
+#define BOX_ITEMS(b)         ((b)->items)
+#define BOX_ITEM(b,i)        (BOX_ITEMS(b)[i])
+#define BOX_GET(b)           BOX_ITEM((b),0)
+#define BOX_SET(b,v)         (BOX_GET(b) = (v))
+/*
+* Macros for manipulating boxes from tr7_cell_t values
+*
+* - CELL_IS_VECTOR(c):     Returns true if the tr7_cell_t c is a box
+* - CELL_TO_VECTOR(c):     Returns the vector value of the tr7_cell_t c
+* - CELL_VECTOR_LENGTH(c): Returns the vector unsigned length of the tr7_cell_t c
+* - CELL_VECTOR_ITEMS(c):  Returns the vector's array of items of the tr7_cell_t c
+* - CELL_VECTOR_ITEM(c,i): Returns the vector's item of index i of the tr7_cell_t c
+* - CELL_BOX_GET(c):       Returns the value stored in the tr7_cell_t c
+* - CELL_BOX_SET(c,v):     Store v in the tr7_cell_t c and returns it
+*/
+#define CELL_IS_BOX(c)       TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Box)
+#define CELL_TO_BOX(c)       ((tr7_box_t)(c))
+#define CELL_BOX_LENGTH(c)   BOX_LENGTH(CELL_TO_BOX(c))
+#define CELL_BOX_ITEMS(c)    BOX_ITEMS(CELL_TO_BOX(c))
+#define CELL_BOX_ITEM(c,i)   BOX_ITEM(CELL_TO_BOX(c),i)
+#define CELL_BOX_GET(c)      BOX_GET(CELL_TO_BOX(c))
+#define CELL_BOX_SET(c,v)    BOX_SET(CELL_TO_BOX(c),(v))
+/*
+* Macros for manipulating boxes from tr7_t values
+*
+* - IS_BOX(t): Returns true if the tr7_t t is a box
+* - TO_BOX(t): Returns the box value of the tr7_t t
+* - AS_BOX(t): Returns the box value of the tr7_t t
+*              or return NULL when t is not a box
+* - FROM_BOX(b):   Returns the tr7_t value of the tr7_box_t b
+* - LENGTH_BOX(t): Returns the box unsigned length of the tr7_t t
+* - ITEMS_BOX(t):  Returns the box's array of items of the tr7_t t
+* - ITEM_BOX(t,i): Returns the box's item of index i of the tr7_t t
+* - GET_BOX(t):    Returns the value stored in the tr7_t t box
+* - SET_BOX(t,v):  Store v in the tr7_t t box and returns it
+*/
+#define IS_BOX(t)            TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Box)
+#define TO_BOX(t)            CELL_TO_BOX(TR7_TO_CELL(t))
+#define AS_BOX(t)            (IS_BOX(t) ? TO_BOX(t) : NULL)
+#define FROM_BOX(b)          TR7_FROM_CELL(b)
+#define LENGTH_BOX(t)        BOX_LENGTH(TO_BOX(t))
+#define ITEMS_BOX(t)         BOX_ITEMS(TO_BOX(t))
+#define ITEM_BOX(t,i)        BOX_ITEM(TO_BOX(t),i)
+#define GET_BOX(t)           BOX_GET(TO_BOX(t))
+#define SET_BOX(t,v)         BOX_SET(TO_BOX(t),(v))
 /*
 *************************************************************************
 * SECTION MACROS
@@ -1711,6 +1782,7 @@ mark_cell:
       exmark = 1 + TR7_HEAD_VALUE(TR7_CELL_HEAD(cell));
       break;
 
+   case Tr7_Head_Kind_Box:
    case Tr7_Head_Kind_Record:
    case Tr7_Head_Kind_Vector:
       exmark = TR7_CELL_VECTOR_LENGTH(cell);
@@ -1846,6 +1918,7 @@ mark_cell:
       exmark = 1 + TR7_HEAD_VALUE(TR7_CELL_HEAD(cell));
       break;
 
+   case Tr7_Head_Kind_Box:
    case Tr7_Head_Kind_Record:
    case Tr7_Head_Kind_Vector:
       exmark = TR7_CELL_VECTOR_LENGTH(cell);
@@ -6886,6 +6959,7 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
     || TR7_IS_CASE_LAMBDA(item)
 #endif
 #endif
+    || IS_BOX(item)
     || TR7_IS_RECORD(item)
     || TR7_IS_VECTOR(item)) {
       /* yes, to be checked.
@@ -7395,6 +7469,12 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          str = "#<ENVIRONMENT>";
          break;
 
+      case Tr7_Head_Kind_Box:
+         port_write_utf8(tsc, pt, "#<BOX ");
+         print_item(tsc, pt, pflags, CELL_BOX_GET(cell), anchors);
+         port_write_utf8(tsc, pt, ">");
+         return;
+
       case Tr7_Head_Kind_Record:
          if (tr7_is_record_desc(item)) {
             port_write_utf8(tsc, pt, "#<RECORD-DESC ");
@@ -7586,6 +7666,7 @@ static int cellequal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
          length = TR7_HEAD_UVALUE(heada);
          return length == TR7_HEAD_UVALUE(headb)
             && !memcmp(((tr7_buffer_t)cella)->content, ((tr7_buffer_t)cellb)->content, length);
+      case Tr7_Head_Kind_Box:
       case Tr7_Head_Kind_Record:
       case Tr7_Head_Kind_Vector:
          length = TR7_HEAD_UVALUE(heada);
@@ -11850,6 +11931,46 @@ static eval_status_t proc_string_to_utf8(tr7_engine_t tsc, int nargs)
 }
 
 /*************************************************************************
+* SECTION PROC_BOXES
+* ------------------
+*/
+#if USE_SCHEME_BOX
+static tr7_t make_box(tr7_engine_t tsc, tr7_t value)
+{
+   tr7_box_t box = get_cells(tsc, 2, 0);
+   if (box == NULL)
+      return TR7_NIL;
+   TR7_CELL_HEAD(box) = TR7_MAKE_HEAD(1, Tr7_Head_Kind_Box);
+   BOX_SET(box, value);
+   return push_recent_cell(tsc, box);
+}
+/* implement 'box' */
+static eval_status_t proc_box(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, 1, make_box(tsc, tsc->stack.cur[0]));
+}
+
+/* implement 'box?' */
+static eval_status_t proc_is_box(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_boolean(tsc, 1, IS_BOX(tsc->stack.cur[0]));
+}
+
+/* implement 'unbox' */
+static eval_status_t proc_unbox(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, 1, GET_BOX(tsc->stack.cur[0]));
+}
+
+/* implement 'set-box!' */
+static eval_status_t proc_set_box(tr7_engine_t tsc, int nargs)
+{
+   SET_BOX(tsc->stack.cur[0], tsc->stack.cur[1]);
+   return do_pop_continue_void(tsc, 2);
+}
+#endif
+
+/*************************************************************************
 * SECTION PROC_CONTROL
 * --------------------
 */
@@ -13652,7 +13773,8 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
       "byte",
       "record",
       "record type descriptor",
-      "proper list"
+      "proper list",
+      "box"
    };
    char msg[STRBUFFSIZE];
    int nxttst, curtst, offset = 0;
@@ -13733,6 +13855,7 @@ static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, c
       case _TR7ARGNUM_RECORD_: if (!tr7_is_record(arg)) goto badarg; break;
       case _TR7ARGNUM_RECORD_DESC_: if (!tr7_is_record_desc(arg)) goto badarg; break;
       case _TR7ARGNUM_PROPER_LIST_: if (tr7_list_length(arg) < 0) goto badarg; break;
+      case _TR7ARGNUM_BOX_: if (!(IS_BOX(arg))) goto badarg; break;
       default: break;
       }
       if (nxttst) {
@@ -18982,6 +19105,16 @@ _BEGIN_LIBRARY_(write, "scheme/write")
    _PROC___(proc_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SIMPLE)
    _PROC___(proc_display, "display", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, DISPLAY)
 _END_LIBRARY_(write)
+#endif
+
+/*================= (scheme box) ====================*/
+#if USE_SCHEME_BOX
+_BEGIN_LIBRARY_(box, "scheme/box")
+   _PROC___(proc_box, "box", 1, 1, TR7ARG_ANY, BOX)
+   _PROC___(proc_is_box, "box?", 1, 1, TR7ARG_ANY, BOXP)
+   _PROC___(proc_unbox, "unbox", 1, 1, TR7ARG_BOX, UNBOX)
+   _PROC___(proc_set_box, "set-box!", 1, 2, TR7ARG_BOX TR7ARG_ANY, SETBOX)
+_END_LIBRARY_(box)
 #endif
 
 /*================= (srfi 136) ====================*/

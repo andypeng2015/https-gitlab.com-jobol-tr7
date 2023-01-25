@@ -1109,6 +1109,7 @@ typedef enum tr7_head_kind
    Tr7_Head_Kind_Parameter,      /* parameters */
    Tr7_Head_Kind_Transform,      /* defined syntaxes */
    Tr7_Head_Kind_Environment,    /* environments */
+   Tr7_Head_Kind_Box,            /* boxes */
    Tr7_Head_Kind_Record,         /* records */
    Tr7_Head_Kind_Vector,         /* vectors */
    Tr7_Head_Kind_Big_Int,        /* reserved for encoding big integers */
@@ -1996,6 +1997,7 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 #define _TR7ARGNUM_RECORD_      025
 #define _TR7ARGNUM_RECORD_DESC_ 026
 #define _TR7ARGNUM_PROPER_LIST_ 027
+#define _TR7ARGNUM_BOX_         030
 /*
 * convertion of _TR7ARGNUM_XXX_ to string
 */
@@ -2025,6 +2027,7 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 #define TR7ARG_RECORD          _TR7ARG_(_TR7ARGNUM_RECORD_)
 #define TR7ARG_RECORD_DESC     _TR7ARG_(_TR7ARGNUM_RECORD_DESC_)
 #define TR7ARG_PROPER_LIST     _TR7ARG_(_TR7ARGNUM_PROPER_LIST_)
+#define TR7ARG_BOX             _TR7ARG_(_TR7ARGNUM_BOX_)
 /*
 *****************************************************************************
 */
