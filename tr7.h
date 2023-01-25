@@ -1599,7 +1599,7 @@ struct tr7_vector
 * - TR7_TO_VECTOR(t): Returns the vector value of the tr7_t t
 * - TR7_AS_VECTOR(t): Returns the vector value of the tr7_t t
 *                   or return NULL when t is not a vector
-* - TR7_FROM_VECTOR(s): Returns the tr7_t value of the tr7_buffer_t s
+* - TR7_FROM_VECTOR(v): Returns the tr7_t value of the tr7_vector_t v
 * - TR7_LENGTH_VECTOR(t): Returns the vector unsigned length of the tr7_t t
 * - TR7_ITEMS_VECTOR(t): Returns the vector's array of items of the tr7_t t
 * - TR7_ITEM_VECTOR(t,i): Returns the vector's item of index i of the tr7_t t
@@ -1608,7 +1608,7 @@ struct tr7_vector
 #define TR7_TO_VECTOR(t)            ((tr7_vector_t)TR7_TO_CELL(t))
 #define TR7_AS_VECTOR(t)            (TR7_IS_VECTOR(t) ? TR7_TO_VECTOR(t) : NULL)
 #define TR7_FROM_VECTOR(v)          TR7_FROM_CELL(v)
-#define TR7_LENGTH_VECTOR(t)         TR7_VECTOR_LENGTH(TR7_TO_VECTOR(t))
+#define TR7_LENGTH_VECTOR(t)        TR7_VECTOR_LENGTH(TR7_TO_VECTOR(t))
 #define TR7_ITEMS_VECTOR(t)         TR7_VECTOR_ITEMS(TR7_TO_VECTOR(t))
 #define TR7_ITEM_VECTOR(t,i)        TR7_VECTOR_ITEM(TR7_TO_VECTOR(t),i)
 /*
