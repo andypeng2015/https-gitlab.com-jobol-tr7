@@ -643,12 +643,10 @@
 * TODO: fix existence of locations
 *
 * - KIND_TMP_PROG_LOC           TR7 kind for locations
-* - IS_TMP_PROG_LOC(t)          test if tr7_t 't' is a location
 * - PAIR_TO_TMP_PROG_LOC(p)     converts the tr7_t pair 'p' to a tr7_t location
 * - TMP_PROG_LOC_TO_PAIR(l)     converts the tr7_t location 'p' to a tr7_t pair
 */
 #define KIND_TMP_PROG_LOC       TR7_TAG_SPARE1
-#define IS_TMP_PROG_LOC(t)      TR7_IS_TAG((t),KIND_TMP_PROG_LOC)
 #define PAIR_TO_TMP_PROG_LOC(p) TR7_FROM_PTR(TR7_TO_PTR((p),TR7_TAG_PAIR),KIND_TMP_PROG_LOC)
 #define TMP_PROG_LOC_TO_PAIR(l) TR7_FROM_PTR(TR7_TO_PTR((l),KIND_TMP_PROG_LOC),TR7_TAG_PAIR)
 /*
