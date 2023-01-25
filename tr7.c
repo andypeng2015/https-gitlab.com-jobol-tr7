@@ -66,7 +66,17 @@
 *  USE_SCHEME_REPL            : 1 : Implement (scheme repl)
 *  USE_SCHEME_TIME            : 1 : Implement (scheme time)
 *  USE_SCHEME_WRITE           : 1 : Implement (scheme write)
+*
+* Features of SRFIs
+* ----------------------------+---+----------------------------------
+*  Macro                       Def  Description
+* ----------------------------+---+----------------------------------
 *  USE_SRFI_136               : 1 : Implement (srfi 136)
+*
+* Features of TR7
+* ----------------------------+---+----------------------------------
+*  Macro                       Def  Description
+* ----------------------------+---+----------------------------------
 *  USE_TR7_EXTRA              : 1 : Implement (tr7 extra)
 *  USE_TR7_ENVIRONMENT        : 1 : Implement (tr7 environment)
 *  USE_TR7_EXTENSION          : 0 : Implement (tr7 extension)
