@@ -1701,12 +1701,9 @@ mark_cell:
       exmark = 1 + TR7_HEAD_VALUE(TR7_CELL_HEAD(cell));
       break;
 
+   case Tr7_Head_Kind_Record:
    case Tr7_Head_Kind_Vector:
       exmark = TR7_CELL_VECTOR_LENGTH(cell);
-      break;
-
-   case Tr7_Head_Kind_Record:
-      exmark = TR7_CELL_RECORD_LENGTH(cell);
       break;
    }
    extend = 1 + exmark;
@@ -1839,12 +1836,9 @@ mark_cell:
       exmark = 1 + TR7_HEAD_VALUE(TR7_CELL_HEAD(cell));
       break;
 
+   case Tr7_Head_Kind_Record:
    case Tr7_Head_Kind_Vector:
       exmark = TR7_CELL_VECTOR_LENGTH(cell);
-      break;
-
-   case Tr7_Head_Kind_Record:
-      exmark = TR7_CELL_RECORD_LENGTH(cell);
       break;
    }
    extend = 1 + exmark;
@@ -6882,7 +6876,7 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
     || TR7_IS_CASE_LAMBDA(item)
 #endif
 #endif
-    /* TODO RECORDS */
+    || TR7_IS_RECORD(item)
     || TR7_IS_VECTOR(item)) {
       /* yes, to be checked.
        * search it in the set */
@@ -6907,10 +6901,11 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
             set = do_scan_shareds(tsc, TR7_TO_CLOSURE(item)->description, set);
          }
 #endif
-         else if (TR7_IS_VECTOR(item)) {
+         else {
             vec = TR7_TO_VECTOR(item);
             cnt = TR7_HEAD_UVALUE(TR7_CELL_HEAD(vec));
-            for(idx = 0 ; idx < cnt ; idx++)
+            idx = TR7_IS_RECORD(item) ? 1 : 0;
+            for( ; idx < cnt ; idx++)
                set = do_scan_shareds(tsc, vec->items[idx], set);
          }
       }
@@ -7582,23 +7577,19 @@ static int cellequal_checked(tr7_t a, tr7_t b, struct eqguard *prv)
          return length == TR7_HEAD_UVALUE(headb)
             && !memcmp(((tr7_buffer_t)cella)->content, ((tr7_buffer_t)cellb)->content, length);
       case Tr7_Head_Kind_Record:
-         if (heada != headb)
-            return 0;
-         length = TR7_CELL_RECORD_LENGTH(cella);
-         goto itemseq;
       case Tr7_Head_Kind_Vector:
          length = TR7_HEAD_UVALUE(heada);
-         if (length != TR7_HEAD_UVALUE(headb))
-            return 0;
-itemseq:
-         itemsa = (tr7_t*)cella;
-         itemsb = (tr7_t*)cellb;
-         while (length) {
-            if (!equal_unchecked(*++itemsa, *++itemsb, prv))
-               return 0;
-            length--;
+         if (length == TR7_HEAD_UVALUE(headb)) {
+            itemsa = (tr7_t*)cella;
+            itemsb = (tr7_t*)cellb;
+            while (length) {
+               if (!equal_unchecked(*++itemsa, *++itemsb, prv))
+                  return 0;
+               length--;
+            }
+            return 1;
          }
-         return 1;
+         break;
       }
 
    return 0;
