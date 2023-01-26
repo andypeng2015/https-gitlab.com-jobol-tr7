@@ -4763,6 +4763,7 @@ static int environment_enumerate_depth(tr7_engine_t tsc, tr7_t env, env_enum_cb_
          y = e->items[idx];
          while (sts == 0 && !TR7_IS_NIL(y)) {
             loc = TR7_TO_PAIR(TR7_CAR(y));
+            /* check that not overriden */
             if (loc == environment_location(tsc, env, TR7_PAIR_CAR(loc)))
                sts = fun(tsc, TR7_PAIR_CAR(loc), TR7_PAIR_CDR(loc), closure);
             y = TR7_CDR(y);
@@ -17187,10 +17188,8 @@ static int declare_define_syntax(cpl_t cpl, tr7_t args)
       cpl->vars = TR7_CONS2(cpl->tsc, vardef, cpl->vars);
    }
    else {
-      tr7_pair_t loc = environment_location(cpl->tsc, cpl->tsc->curenv, keyword);
-      if (loc == NULL)
+      if (!environment_set(cpl->tsc, keyword, TR7_VOID, cpl->tsc->curenv))
          return cpl_oom(cpl);
-      TR7_PAIR_CDR(loc) = TR7_VOID;
    }
    return 0;
 }
@@ -17215,12 +17214,14 @@ static int compile_define_syntax_wvars(cpl_t cpl, tr7_t args, tr7_t wvars)
       tr7_t vsyn = TR7_CONS2(cpl->tsc, trf, cpl->vars);
       cpl->vsyn = TR7_CONS2(cpl->tsc, vsyn, cpl->vsyn);
       loc = tr7_assq_pair(keyword, wvars);
+      if (loc == NULL)
+         return cpl_oom(cpl);
+      TR7_PAIR_CDR(loc) = trf;
    }
-   else
-      loc = environment_location(cpl->tsc, cpl->tsc->curenv, keyword);
-   if (loc == NULL)
-      return cpl_oom(cpl);
-   TR7_PAIR_CDR(loc) = trf;
+   else {
+      if (!environment_set(cpl->tsc, keyword, trf, cpl->tsc->curenv))
+         return cpl_oom(cpl);
+   }
    return 0;
 }
 
