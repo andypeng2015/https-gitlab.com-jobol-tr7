@@ -16739,7 +16739,7 @@ static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
       /* if found, is a literal */
       tr7_pair_t locx = syntax_search_in_definition(trf, pattern);
       tr7_pair_t locy = syntax_search_for_expression(trf, scan);
-      return locx == locy && (TR7EQ(pattern, scan) || locx == NULL);
+      return locx == locy && (locx != NULL || TR7EQ(pattern, scan));
    }
 
    /* matches a non literal */
