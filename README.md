@@ -26,10 +26,10 @@ of the code in order to improve performance and conformity to
 standard (Scheme is normally compiled). It is also the first
 version that enforce use of import.
 
-This version, 1.0.1, is complete and efficient. Though released with a
+This version, 1.0.2, is complete and efficient. Though released with a
 ***WORK IN PROGRESS*** documentation.
 
-Effort is now put on documentation, so the next version, 1.0.2,
+Effort is now put on documentation, so the next version, 1.0.3,
 will have a good documentation. Stay tuned.
 
 Links
@@ -98,7 +98,7 @@ The program implementing REPL is `tr7i`.
 It's source code is in `examples/tr7i.c`.
 ~~~~~~~~~~~~~~~~~~~~ sh
 > ./tr7i
-Tiny R7RS interpreter TR7 1.0.1
+Tiny R7RS interpreter TR7 1.0.2
 tr7> (features)
 (r7rs tr7-use-math tr7-srfi-136 tr7-trace tr7-debug tr7)
 tr7> (exit)
