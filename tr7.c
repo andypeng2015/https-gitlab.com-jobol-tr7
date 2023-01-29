@@ -1326,11 +1326,11 @@ struct tr7_engine
 */
 typedef struct
 {
+   tr7_proc_t proc;      /* callback implementation function */
    int8_t min_arity;     /* minimum count of arguments */
    int8_t max_arity;     /* maximum count of arguments */
    uint16_t symbolid;    /* id of the symbol of the procedure */
    const char *argtypes; /* description of arguments' types */
-   tr7_proc_t proc;      /* callback implementation function */
 }
    proc_desc_t;
 /*
@@ -1408,7 +1408,7 @@ static alignas(8) const struct tr7_buffer predefined_symbols[] = {
 * array for procedures
 */
 static const proc_desc_t procedures[] = {
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {MIN,MAX,SYMBOLID(CODE),TYP,FUNC},
+#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)      {FUNC,MIN,MAX,SYMBOLID(CODE),TYP},
 #include __FILE__
 };
 /*
