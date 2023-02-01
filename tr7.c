@@ -1084,10 +1084,9 @@ typedef enum
 */
 typedef struct cpl_s *cpl_t;
 /*
-* callback for enumerating items of environments: the couples 'symbol', 'value'
+* callback for enumerating items of environments: the couple 'symbol', 'value'
 */
 typedef int (*env_enum_cb_t)(tr7_engine_t tsc, tr7_t symbol, tr7_t value, void *closure);
-
 /*
 * definition of a operator functions
 */
@@ -13671,13 +13670,16 @@ static eval_status_t proc_new_segment(tr7_engine_t tsc, int nargs)
 * -----------------------
 */
 #if USE_TR7_ENVIRONMENT
-/* apply tr7-environment->list */
+/*
+* import symbol value to environment
+*/
 static int env2list_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
 {
    tr7_t *pl = (tr7_t*)closure;
    *pl = tr7_cons(tsc, sym, *pl);
    return 0;
 }
+/* implement 'tr7-environment->list' */
 static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
 {
    tr7_t env = nargs > 0 ? tsc->stack.cur[0] : tsc->curenv;
