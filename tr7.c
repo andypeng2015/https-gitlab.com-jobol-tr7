@@ -8769,6 +8769,23 @@ static int import_except_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closur
    return 0;
 }
 /*
+* import prefixed symbol
+*/
+static int import_prefix_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
+{
+   tr7_t nsym;
+   import_prefix_t *s = (import_prefix_t*)closure;
+   const char *post = tr7_symbol_string(sym);
+   size_t length = tr7_symbol_length(sym);
+   if (length + s->offset >= sizeof s->buffer)
+      return -1; //tsc_error_validity(tsc, "prefixed too long", sym);
+   memcpy(&s->buffer[s->offset], post, length);
+   nsym = tr7_get_symbol_length(tsc, s->buffer, length + s->offset, 1);
+   if (TR7_IS_NIL(nsym))
+      return -1; //tsc_oom(tsc);
+   return s->callback(tsc, nsym, val, s->closure);
+}
+/*
 * common processing for import only, except, rename
 */
 static int import_list(tr7_engine_t tsc, tr7_t set, env_enum_cb_t importer, void *closure, env_enum_cb_t process, int isrename)
@@ -8815,23 +8832,6 @@ static int import_list(tr7_engine_t tsc, tr7_t set, env_enum_cb_t importer, void
          nfound = TR7_CONS2(tsc, sym, nfound);
    }
    return -1; //tsc_error_validity(tsc, "imported symbol(s) not found", nfound);
-}
-/*
-* import prefixed symbol
-*/
-static int import_prefix_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
-{
-   tr7_t nsym;
-   import_prefix_t *s = (import_prefix_t*)closure;
-   const char *post = tr7_symbol_string(sym);
-   size_t length = tr7_symbol_length(sym);
-   if (length + s->offset >= sizeof s->buffer)
-      return -1; //tsc_error_validity(tsc, "prefixed too long", sym);
-   memcpy(&s->buffer[s->offset], post, length);
-   nsym = tr7_get_symbol_length(tsc, s->buffer, length + s->offset, 1);
-   if (TR7_IS_NIL(nsym))
-      return -1; //tsc_oom(tsc);
-   return s->callback(tsc, nsym, val, s->closure);
 }
 /*
 * prepare importing prefixed symbols
