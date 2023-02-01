@@ -8986,7 +8986,7 @@ static tr7_t defenv_base(tr7_engine_t tsc)
 static tr7_t make_null_environment(tr7_engine_t tsc, unsigned size)
 {
 #if COMMON_ROOT_ENV
-   tr7_t env = mk_environment(tsc, defenv_null(tsc));
+   tr7_t env = mk_environment(tsc, defenv_null(tsc), size);
 #else
    tr7_t env = mk_environment(tsc, TR7_NIL, size);
    add_null_env(tsc, env);
@@ -8996,7 +8996,7 @@ static tr7_t make_null_environment(tr7_engine_t tsc, unsigned size)
 static tr7_t make_base_environment(tr7_engine_t tsc, unsigned size)
 {
 #if COMMON_ROOT_ENV
-   tr7_t env = mk_environment(tsc, defenv_base(tsc));
+   tr7_t env = mk_environment(tsc, defenv_base(tsc), size);
 #else
    tr7_t env = mk_environment(tsc, TR7_NIL, size);
    add_base_env(tsc, env);
