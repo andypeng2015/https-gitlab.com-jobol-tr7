@@ -4761,18 +4761,6 @@ static int environment_import(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t v
 {
    return NULL != environment_make_item(tsc, env, symbol, value, !IS_BOX(value));
 }
-static tr7_pair_t environment_get_item(tr7_engine_t tsc, tr7_t env, tr7_t symbol, int create)
-{
-   tr7_pair_t envit = environment_search_item(env, symbol, INT_MAX);
-   if (envit == NULL && create) {
-      /* not existing already, force its creation at top level */
-      tr7_t value = environment_make_location(tsc, TR7_VOID, symbol);
-      if (TR7_IS_VOID(value))
-         return NULL;
-      envit = environment_create_item(tsc, env, symbol, value);
-   }
-   return envit;
-}
 /*
 * set the 'value' to the 'symbol' in 'env'
 */
@@ -14932,7 +14920,13 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
    /* is it a real symbol? */
    if (TR7_IS_SYMBOL(symbol)) {
       /* yes, get its envit */
-      *cplenvit = environment_get_item(cpl->tsc, env, symbol, create);
+      *cplenvit = environment_search_item(env, symbol, INT_MAX);
+      if (*cplenvit == NULL && create) {
+         /* not existing already, force its creation at top level */
+         tr7_t value = environment_make_location(cpl->tsc, TR7_VOID, symbol);
+         if (!TR7_IS_VOID(value))
+            *cplenvit = environment_create_item(cpl->tsc, env, symbol, value);
+      }
       return 0;
    }
 
