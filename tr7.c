@@ -708,29 +708,6 @@ typedef struct tr7_vector *tr7_box_t;
 */
 #define HASHPTR(p)  ((unsigned)((((uintptr_t)(p))>>4) & 0x7ffffff))
 /*
-* HACK FOR LOCATIONS *HACK* *HACK *HACK*
-*
-* the macro below are TEMPORARILY defining representation
-* of locations. ATM, locations are defined as a pair whose
-* CAR is the NAME as a symbol and whose CDR is the value
-* stored in the location. ATM, location are purely "virtual" and
-* only exists in virtual machine programs where it acts as
-* a pointer to the real pair. The real pair is (or was) part of the
-* environment used when compilation occured. The interest of location,
-* today is when printing programs for not printing the value.
-* Because there is no possible confusion, it uses the SPARE1 pointer
-* type. But because it has implication on GC, the current implementation
-* will be removed in next versions.
-* TODO: fix existence of locations
-*
-* - KIND_TMP_PROG_LOC           TR7 kind for locations
-* - PAIR_TO_TMP_PROG_LOC(p)     converts the tr7_t pair 'p' to a tr7_t location
-* - TMP_PROG_LOC_TO_PAIR(l)     converts the tr7_t location 'p' to a tr7_t pair
-*/
-#define KIND_TMP_PROG_LOC       TR7_TAG_SPARE1
-#define PAIR_TO_TMP_PROG_LOC(p) TR7_FROM_PTR(TR7_TO_PTR((p),TR7_TAG_PAIR),KIND_TMP_PROG_LOC)
-#define TMP_PROG_LOC_TO_PAIR(l) TR7_FROM_PTR(TR7_TO_PTR((l),KIND_TMP_PROG_LOC),TR7_TAG_PAIR)
-/*
 * Acces to symbols by name
 *
 * - SYMBOLID(code)      expand to the index of the symbol of code
@@ -1709,10 +1686,6 @@ next:
       setmarked(tsc, (tr7_cell_t)TR7_TO_DOUBLE(current), NCELL_OF_TYPE(double));
       return;
 
-   case KIND_TMP_PROG_LOC:
-      current = TMP_PROG_LOC_TO_PAIR(current);
-      goto mark_pair;
-
    default:
       return;
    }
@@ -1836,14 +1809,6 @@ mark_a:
 
    case TR7_TAG_DOUBLE:
       setmarked(tsc, (tr7_cell_t)TR7_TO_DOUBLE(current), NCELL_OF_TYPE(double));
-      goto mark_next;
-
-   case KIND_TMP_PROG_LOC:
-      pair = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(current));
-      if (!setmarked(tsc, (tr7_cell_t) pair, NCELL_OF_PTR(pair))) {
-         tr7_mark(tsc, TR7_PAIR_CAR(pair));
-         tr7_mark(tsc, TR7_PAIR_CDR(pair));
-      }
       goto mark_next;
 
    default:
@@ -4663,10 +4628,13 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 **************************************************************************
 * SECTION ENVIRONMENT
 * -------------------
-*
+*/
+#define NEEDSLOC(val)  (!TR7_IS_INTERNAL(val) && !TR7_IS_TRANSFORM(val))
+#undef  NEEDSLOC
+#define NEEDSLOC(val)  (1)
+/*
 * In this implementation, each frame of the environment may be
 * a hash table: a vector of alists hashed by symbol pointer
-* In practice, we use a vector only for the initial frame;
 */
 tr7_t mk_environment(tr7_engine_t tsc, tr7_t lower, int len)
 {
@@ -4678,68 +4646,151 @@ tr7_t mk_environment(tr7_engine_t tsc, tr7_t lower, int len)
    return push_recent_cell(tsc, env);
 }
 /*
-* search the location for the 'symbol' in 'env'
-* if found return it
-* otherwise, if tsc is not NULL, create it and return it
-* if tsc is NULL, search an existing location in lower environments
+* search in environment 'env' the item of 'symbol'
+* limit exploration to 'depth'
 */
-static tr7_pair_t environment_location(tr7_engine_t tsc, tr7_t env, tr7_t symbol)
+static tr7_pair_t environment_search_item(tr7_t env, tr7_t symbol, int depth)
 {
-   tr7_t h, y;
+   tr7_t h;
    tr7_environment_t e;
-   tr7_pair_t pair = NULL;
    unsigned index, hash = HASHPTR(symbol);
-   while (TR7_IS_ENVIRONMENT(env)) {
-      /* search the symbol in current 'env' */
+   tr7_pair_t pair = NULL;
+   while (!TR7_IS_NIL(env) && depth > 0) {
       e = TR7_TO_ENVIRONMENT(env);
       index = hash % (unsigned)TR7_HEAD_UVALUE(TR7_CELL_HEAD(e));
-      y = h = e->items[index];
-      pair = tr7_unsafe_assq_pair(symbol, y);
-      if (pair == NULL) {
-         /* not found */
-         if (tsc == NULL) {
-            /* go lower */
-            env = e->lower;
-            continue;
-         }
-         /* creation ((symbol . VOID) . h) */
-         pair = (tr7_pair_t)get_cells(tsc, NCELL_OF_SIZE(2*sizeof*pair), 0);
-         if (pair != NULL) {
-            pair[0].car = symbol;
-            pair[0].cdr = TR7_VOID;
-            pair[1].car = TR7_FROM_PAIR(pair);
-            pair[1].cdr = h;
-            y = e->items[index] = TR7_FROM_PAIR(&pair[1]);
-            push_recent_alloc(tsc, y);
-         }
-      }
-      break;
+      h = e->items[index];
+      pair = tr7_unsafe_assq_pair(symbol, h);
+      if (pair != NULL)
+         break;
+      env = e->lower;
+      depth--;
    }
    return pair;
 }
 /*
-* get the value of 'symbol' in 'env'
-* return 1 if found or else 0
+* Search in environment 'env' the item of 'symbol'
+* Doesn't limit exploration depth.
 */
-static int environment_get(tr7_t env, tr7_t symbol, tr7_t *value)
+static tr7_pair_t environment_find_item(tr7_t env, tr7_t symbol)
 {
-   tr7_pair_t loc = environment_location(NULL, env, symbol);
-   if (loc == NULL)
-      return 0;
-   *value = TR7_PAIR_CDR(loc);
-   return 1;
+   return environment_search_item(env, symbol, INT_MAX);
+}
+/*
+* Creates a location and initialize it with 'value'
+* 'symbol' can be used by debug for giving the original name
+* locations are special boxes
+*/
+static tr7_t environment_make_location(tr7_engine_t tsc, tr7_t value, tr7_t symbol)
+{
+   tr7_box_t box;
+#if USE_TR7_DEBUG
+   const unsigned nitems = 2;
+#else
+   const unsigned nitems = 1;
+#endif
+   const unsigned ncells = NCELL_OF_SIZE((sizeof*box) + nitems * sizeof(tr7_t));
+   box = (tr7_box_t)get_cells(tsc, ncells, 0);
+   if (box == NULL)
+      return TR7_VOID;
+   /* boxes are mutable by nature, ATM, use immutable for flaging locations */
+   TR7_CELL_HEAD(box) = TR7_HEAD_SET_IMMUTABLE(TR7_MAKE_HEAD(nitems, Tr7_Head_Kind_Box));
+   BOX_SET(box, value);
+#if USE_TR7_DEBUG
+   BOX_ITEM(box, 1) = symbol;
+#endif
+   return FROM_BOX(box);
+}
+/*
+* Creates a new item in the environment 'env' for the 'symbol' and the 'value'
+*/
+static tr7_pair_t environment_create_item(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value)
+{
+   /* allocate the item */
+   const unsigned ncells = NCELL_OF_SIZE(2*(sizeof(struct tr7_pair)));
+   tr7_pair_t pair = (tr7_pair_t)get_cells(tsc, ncells, 0);
+   if (pair != NULL) {
+      /* link it at head */
+      tr7_environment_t e = TR7_TO_ENVIRONMENT(env);
+      unsigned hash = HASHPTR(symbol);
+      unsigned index = hash % (unsigned)TR7_HEAD_UVALUE(TR7_CELL_HEAD(e));
+      tr7_t h = e->items[index];
+      pair[1].car = TR7_FROM_PAIR(pair);
+      pair[1].cdr = h;
+      pair[0].car = symbol;
+      pair[0].cdr = value;
+      e->items[index] = TR7_FROM_PAIR(&pair[1]);
+   }
+   return pair;
+}
+/*
+* Creates or updates an item of the environment 'env' for the 'symbol' of
+* initial 'value'. When 'newloc', the value is put in a new location.
+*/
+static tr7_pair_t environment_make_item(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value, int newloc)
+{
+   tr7_pair_t envit;
+   if (newloc) {
+      value = environment_make_location(tsc, value, symbol);
+      if (TR7_IS_VOID(value))
+         return NULL;
+   }
+   envit = environment_search_item(env, symbol, 1);
+   if (envit == NULL)
+      return environment_create_item(tsc, env, symbol, value);
+   TR7_PAIR_CDR(envit) = value;
+   return envit;
+}
+/*
+* Creates an undefined item in 'env' for 'symbol'
+*/
+static int environment_define_void(tr7_engine_t tsc, tr7_t env, tr7_t symbol)
+{
+   return NULL != environment_make_item(tsc, env, symbol, TR7_VOID, 0);
+}
+/*
+* Define 'symbol' of 'value' in 'env'
+*/
+static int environment_define(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value)
+{
+   return NULL != environment_make_item(tsc, env, symbol, value, NEEDSLOC(value));
+}
+/*
+* Imports 'symbol' of 'value' in 'env'
+*/
+static int environment_import(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value)
+{
+   return NULL != environment_make_item(tsc, env, symbol, value, !IS_BOX(value));
+}
+static tr7_pair_t environment_get_item(tr7_engine_t tsc, tr7_t env, tr7_t symbol, int create)
+{
+   tr7_pair_t envit = environment_search_item(env, symbol, INT_MAX);
+   if (envit == NULL && create) {
+      /* not existing already, force its creation at top level */
+      tr7_t value = environment_make_location(tsc, TR7_VOID, symbol);
+      if (TR7_IS_VOID(value))
+         return NULL;
+      envit = environment_create_item(tsc, env, symbol, value);
+   }
+   return envit;
 }
 /*
 * set the 'value' to the 'symbol' in 'env'
-* create the value if doesn't already exist
-* return 0 on memory exhaustion or 1 otherwise
 */
-static int environment_set(tr7_engine_t tsc, tr7_t symbol, tr7_t value, tr7_t env)
+static int environment_set(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value)
 {
-   tr7_pair_t loc = environment_location(tsc, env, symbol);
-   if (loc == NULL)
+   tr7_pair_t envit = environment_search_item(env, symbol, INT_MAX);
+   if (envit == NULL)
       return 0;
-   TR7_PAIR_CDR(loc) = value;
+   if (!NEEDSLOC(value))
+      TR7_PAIR_CDR(envit) = value;
+   else if (IS_BOX(TR7_PAIR_CDR(envit)))
+      SET_BOX(TR7_PAIR_CDR(envit), value);
+   else {
+      tr7_t box = environment_make_location(tsc, value, symbol);
+      if (TR7_IS_VOID(box))
+         return 0;
+      TR7_PAIR_CDR(envit) = box;
+   }
    return 1;
 }
 /*
@@ -4750,7 +4801,7 @@ static int environment_set(tr7_engine_t tsc, tr7_t symbol, tr7_t value, tr7_t en
 static int environment_enumerate_depth(tr7_engine_t tsc, tr7_t env, env_enum_cb_t fun, void *closure, int depth)
 {
    tr7_t cur, y;
-   tr7_pair_t loc;
+   tr7_pair_t envit;
    unsigned count, idx;
    int sts;
    tr7_environment_t e;
@@ -4761,10 +4812,10 @@ static int environment_enumerate_depth(tr7_engine_t tsc, tr7_t env, env_enum_cb_
       for (idx = 0 ; !sts && idx < count ; idx++) {
          y = e->items[idx];
          while (sts == 0 && !TR7_IS_NIL(y)) {
-            loc = TR7_TO_PAIR(TR7_CAR(y));
+            envit = TR7_TO_PAIR(TR7_CAR(y));
             /* check that not overriden */
-            if (loc == environment_location(tsc, env, TR7_PAIR_CAR(loc)))
-               sts = fun(tsc, TR7_PAIR_CAR(loc), TR7_PAIR_CDR(loc), closure);
+            if (envit == environment_find_item(env, TR7_PAIR_CAR(envit)))
+               sts = fun(tsc, TR7_PAIR_CAR(envit), TR7_PAIR_CDR(envit), closure);
             y = TR7_CDR(y);
          }
       }
@@ -7470,10 +7521,21 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
 
       case Tr7_Head_Kind_Box:
-         port_write_utf8(tsc, pt, "#<BOX ");
-         print_item(tsc, pt, pflags, CELL_BOX_GET(cell), anchors);
+         if (!TR7_CELL_IS_IMMUTABLE(cell)) {
+            port_write_utf8(tsc, pt, "#<BOX ");
+            print_item(tsc, pt, pflags, CELL_BOX_GET(cell), anchors);
+            port_write_utf8(tsc, pt, ">");
+            return;
+         }
+#if USE_TR7_DEBUG
+         port_write_utf8(tsc, pt, "#<LOC ");
+         print_item(tsc, pt, pflags, CELL_BOX_ITEM(cell, 1), anchors);
          port_write_utf8(tsc, pt, ">");
          return;
+#else
+         str = "#<LOC>";
+         break;
+#endif
 
       case Tr7_Head_Kind_Record:
          if (tr7_is_record_desc(item)) {
@@ -7502,12 +7564,6 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
          break;
       }
       break;
-
-   case KIND_TMP_PROG_LOC:
-      port_write_utf8(tsc, pt, "#<LOC ");
-      print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_CAR(TMP_PROG_LOC_TO_PAIR(item)), anchors);
-      port_write_char(tsc, pt, '>');
-      return;
 
    default:
       break;
@@ -8729,7 +8785,7 @@ static int get_library(tr7_engine_t tsc, tr7_t libname, tr7_t *lib)
 static int import_env_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
 {
    tr7_t envir = (tr7_t)closure;
-   int rc = environment_set(tsc, sym, val, envir);
+   int rc = environment_import(tsc, envir, sym, val);
    return rc ? 0 : set_error_oom(tsc);
 }
 /*
@@ -13696,8 +13752,9 @@ static eval_status_t proc_is_environment(tr7_engine_t tsc, int nargs)
 /* procedure 'defined?' */
 static eval_status_t proc_is_defined(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x, env = nargs > 1 ? tsc->stack.cur[1] : tsc->curenv;
-   return do_pop_continue_boolean(tsc, nargs, environment_get(env, tsc->stack.cur[0], &x));
+   tr7_t env = nargs > 1 ? tsc->stack.cur[1] : tsc->curenv;
+   tr7_pair_t envit = environment_find_item(env, tsc->stack.cur[0]);
+   return do_pop_continue_boolean(tsc, nargs, NULL != envit);
 }
 
 /* procedure 'symbols-set' */
@@ -14089,7 +14146,6 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 */
 static tr7_t exec_store(tr7_engine_t tsc, tr7_t code, tr7_t val)
 {
-   tr7_pair_t loc;
    tr7_t item, symb;
    tr7_vector_t locals;
    int inest, iloc;
@@ -14097,8 +14153,7 @@ static tr7_t exec_store(tr7_engine_t tsc, tr7_t code, tr7_t val)
    code = TR7_CDR(code);
    if (TR7EQ(item, INSTR(SETG))) {
       symb = TR7_CAR(code);
-      loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(symb));
-      TR7_PAIR_CDR(loc) = val;
+      SET_BOX(symb, val);
    }
    else {
       locals = TR7_TO_VECTOR(tsc->stof_locals);
@@ -14158,8 +14213,7 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 {
    /*eval_status_t status;*/
    int inest, iloc, nargs;
-   tr7_t item, proc, val, var1, var2, recdsc, recidx;
-   tr7_pair_t loc;
+   tr7_t item, proc, envit, val, var1, var2, recdsc, recidx;
    tr7_record_t rec;
    eval_status_t sts;
    tr7_vector_t sublocs, locals = TR7_AS_VECTOR(tsc->stof_locals);
@@ -14238,11 +14292,15 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(GETG))
 
-         val = TR7_CAR(code);
-         loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
-         if (TR7_IS_VOID(TR7_PAIR_CDR(loc)))
-            return Error_1(tsc, "unbound variable", TR7_PAIR_CAR(loc));
-         tsc->values[0] = TR7_PAIR_CDR(loc);
+         envit = TR7_CAR(code);
+         val = GET_BOX(envit);
+         if (TR7_IS_VOID(val))
+#if USE_TR7_DEBUG
+            return Error_1(tsc, "unbound variable", ITEM_BOX(envit, 1));
+#else
+            return Error_0(tsc, "unbound variable");
+#endif
+         tsc->values[0] = val;
          tsc->nvalues = 1;
          code = TR7_CDR(code);
 
@@ -14270,21 +14328,23 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(SETG))
 
-         val = TR7_CAR(code);
-         loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
-         val = tsc->values[0];
-         TR7_PAIR_CDR(loc) = val;
+         envit = TR7_CAR(code);
+         SET_BOX(envit, tsc->values[0]);
          code = TR7_CDR(code);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
 
       CASE(item, INSTR(GETGA))
 
-         val = TR7_CAR(code);
-         loc = TR7_TO_PAIR(TMP_PROG_LOC_TO_PAIR(val));
-         if (TR7_IS_VOID(TR7_PAIR_CDR(loc)))
-            return Error_1(tsc, "unbound variable", TR7_PAIR_CAR(loc));
-         PUSH(tsc, TR7_PAIR_CDR(loc));
+         envit = TR7_CAR(code);
+         val = GET_BOX(envit);
+         if (TR7_IS_VOID(val))
+#if USE_TR7_DEBUG
+            return Error_1(tsc, "unbound variable", ITEM_BOX(envit, 1));
+#else
+            return Error_0(tsc, "unbound variable");
+#endif
+         PUSH(tsc, val);
          code = TR7_CDR(code);
 
       CASE(item, INSTR(GETLA))
@@ -14804,12 +14864,15 @@ static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
    cpl->cont = cont;
    return prv;
 }
-#define MAKE_SYNVAR(tsc,name,loc) \
+/*
+* handling compilation environment
+*/
+#define MAKE_SYNVAR(tsc,name,envit) \
                   mk_record_instance((tsc), (tsc)->typdesc_syntax_var, \
-                        TR7_LIST2((tsc), name, loc))
+                        TR7_LIST2((tsc), name, envit))
 #define IS_SYNVAR(tsc,item)   tr7_is_record_type((item), (tsc)->typdesc_syntax_var)
 #define SYNVAR_NAME(item)     TR7_ITEM_RECORD((item),Record_Idx_First)
-#define SYNVAR_LOC(item)      TR7_ITEM_RECORD((item),(Record_Idx_First + 1))
+#define SYNVAR_ENVIT(item)    TR7_ITEM_RECORD((item),(Record_Idx_First + 1))
 /*
 * get the name of the possibly pseudo symbol
 */
@@ -14839,7 +14902,7 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
    return TR7EQ(cpl_get_pseudo_symbol_name(cpl, item), keyword);
 }
 /*
-* find the pseudo location of symbol in a given environment
+* find the compiling environment item of symbol in a given environment
 * if not found, either return return NULL or create it if create isn't null
 * return its value if found and its level as below:
 *   0 means global level
@@ -14849,47 +14912,43 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
 *  ...
 * requires: cpl_is_symbol(symbol) != 0
 */
-static int compile_get_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc, tr7_t env, int create)
+static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, tr7_t env, int create)
 {
    int depth;
    cpl_t it;
-   tr7_pair_t loc;
+   tr7_pair_t envit;
    tr7_t plo;
 
    /* search locally bound symbol */
    for (it = cpl, depth = 1 ; it != NULL ; it = it->upper, depth++) {
-      loc = tr7_assq_pair(symbol, it->vars);
-      if (loc != NULL) {
-         /* found local, return its pseudo-location and depth */
-         *pseudoloc = loc;
+      envit = tr7_assq_pair(symbol, it->vars);
+      if (envit != NULL) {
+         /* found local, return its compiling environment item and depth */
+         *cplenvit = envit;
          return depth;
       }
    }
 
    /* is it a real symbol? */
    if (TR7_IS_SYMBOL(symbol)) {
-      /* yes, search environment */
-      loc = environment_location(NULL, env, symbol);
-      if (loc == NULL && create)
-         /* not existing already, force its creation */
-         loc = environment_location(cpl->tsc, env, symbol);
-      *pseudoloc = loc;
+      /* yes, get its envit */
+      *cplenvit = environment_get_item(cpl->tsc, env, symbol, create);
       return 0;
    }
 
-   /* comes from syntax expansion, get its pseudo location */
-   plo = SYNVAR_LOC(symbol);
-   *pseudoloc = TR7_TO_PAIR(plo);
+   /* comes from syntax expansion, get its compiling environment item */
+   plo = SYNVAR_ENVIT(symbol);
+   *cplenvit = TR7_TO_PAIR(plo);
    /* search if locally bound */
    for (it = cpl, depth = 1 ; it != NULL ; it = it->upper, depth++) {
-      loc = tr7_memq_pair(plo, it->vars);
-      if (loc != NULL)
+      envit = tr7_memq_pair(plo, it->vars);
+      if (envit != NULL)
          return depth;
    }
    return 0;
 }
 /*
-* find the pseudo location of symbol in a given environment
+* find the compiling environment item of symbol in a given environment
 * return its value in found and its level as below:
 *   0 means global level
 *   1 means current compilation level
@@ -14898,12 +14957,12 @@ static int compile_get_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc,
 *  ...
 * requires: cpl_is_symbol(symbol) != 0
 */
-static int compile_search_pseudoloc_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc, tr7_t env)
+static int compile_search_cplenvit_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, tr7_t env)
 {
-   return compile_get_pseudoloc(cpl, symbol, pseudoloc, env, 1);
+   return compile_get_cplenvit(cpl, symbol, cplenvit, env, 1);
 }
 /*
-* find the pseudo location of symbol in the compiling environment
+* find the compiling environment item of symbol in the compiling environment
 * return its value in found and its level as below:
 *   0 means global level
 *   1 means current compilation level
@@ -14912,9 +14971,9 @@ static int compile_search_pseudoloc_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *pse
 *  ...
 * requires: cpl_is_symbol(symbol) != 0
 */
-static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudoloc)
+static int compile_search_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit)
 {
-   return compile_search_pseudoloc_env(cpl, symbol, pseudoloc, cpl->tsc->curenv);
+   return compile_search_cplenvit_env(cpl, symbol, cplenvit, cpl->tsc->curenv);
 }
 /*
 * find the symbol item in the compiling environment
@@ -14928,9 +14987,9 @@ static int compile_search_pseudoloc(cpl_t cpl, tr7_t symbol, tr7_pair_t *pseudol
 */
 static int compile_search_value(cpl_t cpl, tr7_t symbol, tr7_t *value)
 {
-   tr7_pair_t loc;
-   int r = compile_search_pseudoloc(cpl, symbol, &loc);
-   *value = TR7_PAIR_CDR(loc);
+   tr7_pair_t envit;
+   int r = compile_search_cplenvit(cpl, symbol, &envit);
+   *value = r ? TR7_PAIR_CDR(envit) : GET_BOX(TR7_PAIR_CDR(envit));
    return r;
 }
 /*
@@ -14962,16 +15021,16 @@ static int compile_declare_var(cpl_t cpl, tr7_t name)
 
 static int compile_set_var(cpl_t cpl, tr7_t name)
 {
-   tr7_pair_t loc;
+   tr7_pair_t envit;
    int rc;
    if (!cpl_is_symbol(cpl, name))
       rc = cpl_error_not_a_symbol(cpl, name);
    else {
-      rc = compile_search_pseudoloc(cpl, name, &loc);
+      rc = compile_search_cplenvit(cpl, name, &envit);
       if (rc <= 0)
-         rc = cpl_emit2(cpl, INSTR(SETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
+         rc = cpl_emit2(cpl, INSTR(SETG), TR7_PAIR_CDR(envit));
       else {
-         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(TR7_PAIR_CDR(loc)));
+         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(TR7_PAIR_CDR(envit)));
          if (--rc)
             rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc), index);
          else
@@ -14983,18 +15042,18 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
 
 static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
 {
-   tr7_pair_t loc;
+   tr7_pair_t envit;
    int rc;
    if (!cpl_is_symbol(cpl, name))
       rc = cpl_error_not_a_symbol(cpl, name);
    else {
-      rc = compile_search_pseudoloc(cpl, name, &loc);
-      if (IS_SYNTAX(TR7_PAIR_CDR(loc)) || TR7_IS_TRANSFORM(TR7_PAIR_CDR(loc)))
+      rc = compile_search_cplenvit(cpl, name, &envit);
+      if (IS_SYNTAX(TR7_PAIR_CDR(envit)) || TR7_IS_TRANSFORM(TR7_PAIR_CDR(envit)))
          rc = cpl_error_validity(cpl, "symbol is a syntax", name);
       else if (rc <= 0)
-         rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), PAIR_TO_TMP_PROG_LOC(TR7_FROM_PAIR(loc)));
+         rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), TR7_PAIR_CDR(envit));
       else {
-         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(TR7_PAIR_CDR(loc)));
+         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(TR7_PAIR_CDR(envit)));
          if (--rc)
             rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc), index);
          else
@@ -16588,24 +16647,24 @@ struct trfmr {
 */
 static tr7_pair_t syntax_search_in_definition(struct trfmr *trf, tr7_t symbol)
 {
-   tr7_pair_t loc;
+   tr7_pair_t envit;
    tr7_t vars;
    if (trf->cpltrf == NULL)
-      loc = environment_location(NULL, trf->trf->env, symbol);
+      envit = environment_find_item(trf->trf->env, symbol);
    else {
       vars = trf->cpltrf->vars;
       trf->cpltrf->vars = trf->dvars;
-      compile_get_pseudoloc(trf->cpltrf, symbol, &loc, trf->cpltrf->tsc->curenv, 0);
+      compile_get_cplenvit(trf->cpltrf, symbol, &envit, trf->cpltrf->tsc->curenv, 0);
       trf->cpltrf->vars = vars;
    }
-   return loc;
+   return envit;
 }
 
 static tr7_pair_t syntax_search_for_expression(struct trfmr *trf, tr7_t symbol)
 {
-   tr7_pair_t loc;
-   compile_get_pseudoloc(trf->cpl, symbol, &loc, trf->cpl->tsc->curenv, 0);
-   return loc;
+   tr7_pair_t envit;
+   compile_get_cplenvit(trf->cpl, symbol, &envit, trf->cpl->tsc->curenv, 0);
+   return envit;
 }
 /*
 * delivers for the given pseudo-symbol 'symbol' the pseudo-symbol
@@ -16625,11 +16684,11 @@ static tr7_t syntax_get_symbol(struct trfmr *trf, tr7_t symbol)
    }
    /* not found, create the symbol, link it and return it */
    if (trf->cpltrf == NULL)
-      compile_search_pseudoloc_env(trf->cpl, symbol, &pair, trf->trf->env);
+      compile_search_cplenvit_env(trf->cpl, symbol, &pair, trf->trf->env);
    else {
       vars = trf->cpltrf->vars;
       trf->cpltrf->vars = trf->dvars;
-      compile_search_pseudoloc(trf->cpltrf, symbol, &pair);
+      compile_search_cplenvit(trf->cpltrf, symbol, &pair);
       trf->cpltrf->vars = vars;
    }
    /* create the pseudo-symbol and link it */
@@ -16736,12 +16795,21 @@ static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
    /* literal ? */
    pair = tr7_memq_pair(pattern, trf->literals); /* search in literals */
    if (pair != NULL) {
-      if (!TR7_IS_SYMBOL(scan))
-         return 0;
       /* if found, is a literal */
       tr7_pair_t locx = syntax_search_in_definition(trf, pattern);
-      tr7_pair_t locy = syntax_search_for_expression(trf, scan);
-      return locx == locy && (locx != NULL || TR7EQ(pattern, scan));
+      if (locx == NULL) {
+         /* literal unbounded matche only unbounded same symbol */
+         return TR7EQ(pattern, scan) /* if true, scan is a symbol */
+             && NULL == syntax_search_for_expression(trf, scan);
+      }
+      if (TR7_IS_SYMBOL(scan)) {
+         tr7_pair_t locy = syntax_search_for_expression(trf, scan);
+         return locx == locy
+             || (locy != NULL
+              && TR7_PAIR_CDR(locx) == TR7_PAIR_CDR(locy)
+              && IS_BOX(TR7_PAIR_CDR(locx)));
+      }
+      return 0;
    }
 
    /* matches a non literal */
@@ -17190,7 +17258,7 @@ static int declare_define_syntax(cpl_t cpl, tr7_t args)
       cpl->vars = TR7_CONS2(cpl->tsc, vardef, cpl->vars);
    }
    else {
-      if (!environment_set(cpl->tsc, keyword, TR7_VOID, cpl->tsc->curenv))
+      if (!environment_define_void(cpl->tsc, cpl->tsc->curenv, keyword))
          return cpl_oom(cpl);
    }
    return 0;
@@ -17202,7 +17270,7 @@ static int compile_define_syntax_wvars(cpl_t cpl, tr7_t args, tr7_t wvars)
    tr7_t trfspec;
    tr7_t trf;
    tr7_t keyword;
-   tr7_pair_t loc;
+   tr7_pair_t envit;
 
    /* build the syntax transformer */
    keyword = TR7_CAR(args);
@@ -17215,13 +17283,14 @@ static int compile_define_syntax_wvars(cpl_t cpl, tr7_t args, tr7_t wvars)
    if (cpl->inlet) {
       tr7_t vsyn = TR7_CONS2(cpl->tsc, trf, cpl->vars);
       cpl->vsyn = TR7_CONS2(cpl->tsc, vsyn, cpl->vsyn);
-      loc = tr7_assq_pair(keyword, wvars);
-      if (loc == NULL)
+      envit = tr7_assq_pair(keyword, wvars);
+      if (envit == NULL)
          return cpl_oom(cpl);
-      TR7_PAIR_CDR(loc) = trf;
+      TR7_PAIR_CDR(envit) = trf;
    }
    else {
-      if (!environment_set(cpl->tsc, keyword, trf, cpl->tsc->curenv))
+      rc = environment_set(cpl->tsc, cpl->tsc->curenv, keyword, trf);
+      if (!rc)
          return cpl_oom(cpl);
    }
    return 0;
@@ -17582,10 +17651,13 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
 /* helper for define library exports */
 static int cpl_export(cpl_t cpl, tr7_t args, tr7_t fromenv, tr7_t toenv)
 {
-   tr7_t exports[3], value, it;
+   tr7_t exports[3]; /* for ('rename from to) */
+   tr7_t value, it;
+   tr7_pair_t envit;
    int rc;
 
    for(it = args ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
+      /* get from/to in exports[1]/exports[2] */
       exports[1] = TR7_CAR(it);
       if (cpl_is_symbol(cpl, exports[1]))
          exports[2] = exports[1];
@@ -17595,12 +17667,16 @@ static int cpl_export(cpl_t cpl, tr7_t args, tr7_t fromenv, tr7_t toenv)
             || !cpl_is_symbol(cpl, exports[1]) ||   !cpl_is_symbol(cpl, exports[2]))
             return cpl_error_syntax(cpl, "invalid export", TR7_CAR(it));
       }
-      rc = environment_get(fromenv, exports[1], &value);
-      if (!rc)
-         return cpl_error_validity(cpl, "export symbol not found", exports[1]);
-      if (TR7_IS_VOID(value))
-         return cpl_error_validity(cpl, "export symbol not defined", exports[1]);
-      rc = environment_set(cpl->tsc, exports[2], value, toenv);
+      /* find the exported symbol */
+      envit = environment_find_item(fromenv, exports[1]);
+      if (envit == NULL)
+         return cpl_error_validity(cpl, "exported symbol not found", exports[1]);
+      /* check the exported value */
+      value = TR7_PAIR_CDR(envit);
+      if (TR7_IS_VOID(value) || (IS_BOX(value) && TR7_IS_VOID(GET_BOX(value))))
+         return cpl_error_validity(cpl, "exported symbol not defined", exports[1]);
+      /* fill the exporting environment */
+      rc = environment_import(cpl->tsc, toenv, exports[2], value);
       if (!rc)
          return cpl_oom(cpl);
    }
@@ -18172,6 +18248,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
 
    /* init port parameters */
    init_stdports(tsc);
+   tr7_set_standard_ports(tsc);
 
    /* init symbols */
    tsc->symbols_set = symbols_set_initial_value(tsc, config->main_dictionary_size);
@@ -18344,9 +18421,16 @@ void tr7_load_string(tr7_engine_t tsc, const char *cmd)
 
 void tr7_define(tr7_engine_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
 {
-   if (TR7_IS_VOID(envir))
+   if (!TR7_IS_ENVIRONMENT(envir))
       envir = tsc->curenv;
-   environment_set(tsc, symbol, value, envir);
+   environment_define(tsc, envir, symbol, value);
+}
+
+int tr7_set(tr7_engine_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
+{
+   if (!TR7_IS_ENVIRONMENT(envir))
+      envir = tsc->curenv;
+   return environment_set(tsc, envir, symbol, value);
 }
 
 void tr7_hold(tr7_engine_t tsc, tr7_t value)
