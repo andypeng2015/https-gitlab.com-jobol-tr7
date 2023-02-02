@@ -14951,9 +14951,9 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
 *  ...
 * requires: cpl_is_symbol(symbol) != 0
 */
-static int compile_search_cplenvit_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, tr7_t env)
+static int compile_search_cplenvit_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, tr7_t env, int create)
 {
-   return compile_get_cplenvit(cpl, symbol, cplenvit, env, 1);
+   return compile_get_cplenvit(cpl, symbol, cplenvit, env, create);
 }
 /*
 * find the compiling environment item of symbol in the compiling environment
@@ -14965,9 +14965,9 @@ static int compile_search_cplenvit_env(cpl_t cpl, tr7_t symbol, tr7_pair_t *cple
 *  ...
 * requires: cpl_is_symbol(symbol) != 0
 */
-static int compile_search_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit)
+static int compile_search_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, int create)
 {
-   return compile_search_cplenvit_env(cpl, symbol, cplenvit, cpl->tsc->curenv);
+   return compile_search_cplenvit_env(cpl, symbol, cplenvit, cpl->tsc->curenv, create);
 }
 /*
 * find the symbol item in the compiling environment
@@ -14982,7 +14982,7 @@ static int compile_search_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit
 static int compile_search_value(cpl_t cpl, tr7_t symbol, tr7_t *value)
 {
    tr7_pair_t envit;
-   int r = compile_search_cplenvit(cpl, symbol, &envit);
+   int r = compile_search_cplenvit(cpl, symbol, &envit, 1);
    *value = r ? TR7_PAIR_CDR(envit) : GET_BOX(TR7_PAIR_CDR(envit));
    return r;
 }
@@ -15020,7 +15020,7 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
    if (!cpl_is_symbol(cpl, name))
       rc = cpl_error_not_a_symbol(cpl, name);
    else {
-      rc = compile_search_cplenvit(cpl, name, &envit);
+      rc = compile_search_cplenvit(cpl, name, &envit, 1);
       if (rc <= 0)
          rc = cpl_emit2(cpl, INSTR(SETG), TR7_PAIR_CDR(envit));
       else {
@@ -15041,7 +15041,7 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
    if (!cpl_is_symbol(cpl, name))
       rc = cpl_error_not_a_symbol(cpl, name);
    else {
-      rc = compile_search_cplenvit(cpl, name, &envit);
+      rc = compile_search_cplenvit(cpl, name, &envit, 1);
       if (IS_SYNTAX(TR7_PAIR_CDR(envit)) || TR7_IS_TRANSFORM(TR7_PAIR_CDR(envit)))
          rc = cpl_error_validity(cpl, "symbol is a syntax", name);
       else if (rc <= 0)
@@ -16678,11 +16678,11 @@ static tr7_t syntax_get_symbol(struct trfmr *trf, tr7_t symbol)
    }
    /* not found, create the symbol, link it and return it */
    if (trf->cpltrf == NULL)
-      compile_search_cplenvit_env(trf->cpl, symbol, &pair, trf->trf->env);
+      compile_search_cplenvit_env(trf->cpl, symbol, &pair, trf->trf->env, 1);
    else {
       vars = trf->cpltrf->vars;
       trf->cpltrf->vars = trf->dvars;
-      compile_search_cplenvit(trf->cpltrf, symbol, &pair);
+      compile_search_cplenvit(trf->cpltrf, symbol, &pair, 1);
       trf->cpltrf->vars = vars;
    }
    /* create the pseudo-symbol and link it */
