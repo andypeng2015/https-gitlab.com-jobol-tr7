@@ -4630,8 +4630,6 @@ int tr7_num_exact_sqrt(tr7_num_t *n, tr7_num_t *nn, tr7_t t)
 * -------------------
 */
 #define NEEDSLOC(val)  (!TR7_IS_INTERNAL(val) && !TR7_IS_TRANSFORM(val))
-#undef  NEEDSLOC
-#define NEEDSLOC(val)  (1)
 /*
 * In this implementation, each frame of the environment may be
 * a hash table: a vector of alists hashed by symbol pointer
@@ -4759,7 +4757,7 @@ static int environment_define(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t v
 */
 static int environment_import(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value)
 {
-   return NULL != environment_make_item(tsc, env, symbol, value, !IS_BOX(value));
+   return NULL != environment_make_item(tsc, env, symbol, value, 0);
 }
 /*
 * set the 'value' to the 'symbol' in 'env'
@@ -14201,7 +14199,7 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 {
    /*eval_status_t status;*/
    int inest, iloc, nargs;
-   tr7_t item, proc, envit, val, var1, var2, recdsc, recidx;
+   tr7_t item, proc, val, var1, var2, recdsc, recidx;
    tr7_record_t rec;
    eval_status_t sts;
    tr7_vector_t sublocs, locals = TR7_AS_VECTOR(tsc->stof_locals);
@@ -14280,11 +14278,12 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(GETG))
 
-         envit = TR7_CAR(code);
-         val = GET_BOX(envit);
+         val = TR7_CAR(code);
+         if (IS_BOX(val))
+            val = GET_BOX(val);
          if (TR7_IS_VOID(val))
 #if USE_TR7_DEBUG
-            return Error_1(tsc, "unbound variable", ITEM_BOX(envit, 1));
+            return Error_1(tsc, "unbound variable", ITEM_BOX(TR7_CAR(code), 1));
 #else
             return Error_0(tsc, "unbound variable");
 #endif
@@ -14316,19 +14315,20 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(SETG))
 
-         envit = TR7_CAR(code);
-         SET_BOX(envit, tsc->values[0]);
+         val = TR7_CAR(code);
+         SET_BOX(val, tsc->values[0]);
          code = TR7_CDR(code);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
 
       CASE(item, INSTR(GETGA))
 
-         envit = TR7_CAR(code);
-         val = GET_BOX(envit);
+         val = TR7_CAR(code);
+         if (IS_BOX(val))
+            val = GET_BOX(val);
          if (TR7_IS_VOID(val))
 #if USE_TR7_DEBUG
-            return Error_1(tsc, "unbound variable", ITEM_BOX(envit, 1));
+            return Error_1(tsc, "unbound variable", ITEM_BOX(TR7_CAR(code), 1));
 #else
             return Error_0(tsc, "unbound variable");
 #endif
@@ -14921,12 +14921,8 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
    if (TR7_IS_SYMBOL(symbol)) {
       /* yes, get its envit */
       envit = environment_search_item(env, symbol, INT_MAX);
-      if (envit == NULL && create) {
-         /* not existing already, force its creation at top level */
-         tr7_t value = environment_make_location(cpl->tsc, TR7_VOID, symbol);
-         if (!TR7_IS_VOID(value))
-            envit = environment_create_item(cpl->tsc, env, symbol, value);
-      }
+      if (envit == NULL && create)
+         envit = environment_make_item(cpl->tsc, env, symbol, TR7_VOID, 1);
       *cplenvit = envit;
       return envit != NULL ? 0 : create ? cpl_oom(cpl) : cpl_error_validity(cpl, "undefined variable", symbol);
    }
@@ -14983,9 +14979,10 @@ static int compile_search_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit
 static int compile_search_value(cpl_t cpl, tr7_t symbol, tr7_t *value)
 {
    tr7_pair_t envit;
-   int r = compile_search_cplenvit(cpl, symbol, &envit, 1);
-   *value = r ? TR7_PAIR_CDR(envit) : GET_BOX(TR7_PAIR_CDR(envit));
-   return r;
+   int rc = compile_search_cplenvit(cpl, symbol, &envit, 1);
+   if (rc >= 0)
+      *value = TR7_PAIR_CDR(envit);
+   return rc;
 }
 /*
 * find the symbol item in the compiling environment
@@ -16839,9 +16836,7 @@ static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
       if (TR7_IS_SYMBOL(scan)) {
          tr7_pair_t locy = syntax_search_for_expression(trf, scan);
          return locx == locy
-             || (locy != NULL
-              && TR7_PAIR_CDR(locx) == TR7_PAIR_CDR(locy)
-              && IS_BOX(TR7_PAIR_CDR(locx)));
+             || (locy != NULL && TR7_PAIR_CDR(locx) == TR7_PAIR_CDR(locy));
       }
       return 0;
    }

@@ -216,35 +216,35 @@ a
   ... #<LAMBDA>
 
 (pass a)
-  ==> (__GETGA__ #<LOC a> __PROC__ 1 #<list>)
+  ==> (__GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 1)
   ... (15)
 
 (pass a b)
-  ==> (__GETGA__ #<LOC b> __GETGA__ #<LOC a> __PROC__ 2 #<list>)
+  ==> (__GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 2)
   ... (15 6)
 
 (pass a b c)
-  ==> (__GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETGA__ #<LOC a> __PROC__ 3 #<list>)
+  ==> (__GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 3)
   ... (15 6 <c>)
 
 (pass a b c d)
-  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETGA__ #<LOC a> __PROC__ 4 #<list>)
+  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 4)
   ... (15 6 <c> <d>)
 
 (pass a (pass b c) d)
-  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __PROC__ 2 #<list> __ARG__ __GETGA__ #<LOC a> __PROC__ 3 #<list>)
+  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETG__ #1=#<LOC pass> __CALL__ 2 __ARG__ __GETGA__ #<LOC a> __GETG__ #1# __CALL__ 3)
   ... (15 (6 <c>) <d>)
 
 (pass a b (pass c d))
-  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __PROC__ 2 #<list> __ARG__ __GETGA__ #<LOC b> __GETGA__ #<LOC a> __PROC__ 3 #<list>)
+  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETG__ #1=#<LOC pass> __CALL__ 2 __ARG__ __GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #1# __CALL__ 3)
   ... (15 6 (<c> <d>))
 
 (pass a (pass b c d))
-  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __PROC__ 3 #<list> __ARG__ __GETGA__ #<LOC a> __PROC__ 2 #<list>)
+  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETG__ #1=#<LOC pass> __CALL__ 3 __ARG__ __GETGA__ #<LOC a> __GETG__ #1# __CALL__ 2)
   ... (15 (6 <c> <d>))
 
 ((car (pass pass)) c d)
-  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC pass> __PROC__ 1 #<list> __ARG__ __PROC__ 1 #<car> __CALL__ 2)
+  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #1=#<LOC pass> __GETG__ #1# __CALL__ 1 __ARG__ __PROC__ 1 #<car> __CALL__ 2)
   ... (<c> <d>)
 
 (do () (#t))
@@ -354,5 +354,5 @@ a
   ... outer
 
 (letrec-syntax ((my-or (syntax-rules () ((my-or) #f) ((my-or e) e) ((my-or e1 e2 ...) (let ((temp e1)) (if temp temp (my-or e2 ...))))))) (let ((x #f) (y 7) (temp 8) (let odd?) (if even?)) (my-or x (let temp) (if y) y)))
-  ==> (__LAMBDA__ #(0 8 (__QUOTE__ #f __SETL0__ 4 __QUOTE__ 7 __SETL0__ 5 __QUOTE__ 8 __SETL0__ 6 __GETG__ #<LOC odd?> __SETL0__ 7 __GETG__ #<LOC even?> __SETL0__ 8 __GETL0__ 4 __SETL0__ 9 __GETL0__ 9 __IF__ (__GETL0__ 9) __GETLA0__ 6 __GETL0__ 7 __CALL__ 1 __SETL0__ 10 __GETL0__ 10 __IF__ (__GETL0__ 10) __GETLA0__ 5 __GETL0__ 8 __CALL__ 1 __SETL0__ 11 __GETL0__ 11 __IF__ (__GETL0__ 11) __GETL0__ 5) #<VOID> #<VOID> ()) __CALL__ 0)
+  ==> (__LAMBDA__ #(0 8 (__QUOTE__ #f __SETL0__ 4 __QUOTE__ 7 __SETL0__ 5 __QUOTE__ 8 __SETL0__ 6 __QUOTE__ #<odd?> __SETL0__ 7 __QUOTE__ #<even?> __SETL0__ 8 __GETL0__ 4 __SETL0__ 9 __GETL0__ 9 __IF__ (__GETL0__ 9) __GETLA0__ 6 __GETL0__ 7 __CALL__ 1 __SETL0__ 10 __GETL0__ 10 __IF__ (__GETL0__ 10) __GETLA0__ 5 __GETL0__ 8 __CALL__ 1 __SETL0__ 11 __GETL0__ 11 __IF__ (__GETL0__ 11) __GETL0__ 5) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 7
