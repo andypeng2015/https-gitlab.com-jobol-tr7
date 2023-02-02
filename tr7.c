@@ -15013,6 +15013,35 @@ static int compile_declare_var(cpl_t cpl, tr7_t name)
    return cpl->inlet ? compile_declare_var_local(cpl, name) : 0;
 }
 
+/*
+* compile 'quote'
+*/
+static int compile_unarg(cpl_t cpl)
+{
+   if (!TR7_IS_PAIR(cpl->cont) || !TR7EQ(TR7_CAR(cpl->cont), INSTR(ARG)))
+      return 0;
+   cpl->cont = TR7_CDR(cpl->cont);
+   return 1;
+}
+
+static int compile_quote_any(cpl_t cpl, tr7_t args, int forarg)
+{
+   return cpl_emit2(cpl, forarg ? INSTR(QUOTA) : INSTR(QUOTE), args);
+}
+
+static int compile_quote_arg(cpl_t cpl, tr7_t args)
+{
+   return compile_quote_any(cpl, args, 1);
+}
+
+static int compile_quote(cpl_t cpl, tr7_t args)
+{
+   return compile_quote_any(cpl, args, compile_unarg(cpl));
+}
+
+/*
+* geting and setting variable
+*/
 static int compile_set_var(cpl_t cpl, tr7_t name)
 {
    tr7_pair_t envit;
@@ -15069,14 +15098,6 @@ static int compile_push_arg(cpl_t cpl)
    return cpl_emit1(cpl, INSTR(ARG));
 }
 
-static int compile_unarg(cpl_t cpl)
-{
-   if (!TR7_IS_PAIR(cpl->cont) || !TR7EQ(TR7_CAR(cpl->cont), INSTR(ARG)))
-      return 0;
-   cpl->cont = TR7_CDR(cpl->cont);
-   return 1;
-}
-
 static int compile_get_var(cpl_t cpl, tr7_t name)
 {
    return compile_get_var_any(cpl, name, compile_unarg(cpl));
@@ -15086,24 +15107,6 @@ static int compile_get_var_arg(cpl_t cpl, tr7_t name)
 {
    compile_declare_push_arg(cpl);
    return compile_get_var_any(cpl, name, 1);
-}
-
-/*
-* compile 'quote'
-*/
-static int compile_quote_any(cpl_t cpl, tr7_t args, int forarg)
-{
-   return cpl_emit2(cpl, forarg ? INSTR(QUOTA) : INSTR(QUOTE), args);
-}
-
-static int compile_quote_arg(cpl_t cpl, tr7_t args)
-{
-   return compile_quote_any(cpl, args, 1);
-}
-
-static int compile_quote(cpl_t cpl, tr7_t args)
-{
-   return compile_quote_any(cpl, args, compile_unarg(cpl));
 }
 
 static int compile_optional_sequence(cpl_t cpl, tr7_t args)
