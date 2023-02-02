@@ -14920,14 +14920,15 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
    /* is it a real symbol? */
    if (TR7_IS_SYMBOL(symbol)) {
       /* yes, get its envit */
-      *cplenvit = environment_search_item(env, symbol, INT_MAX);
-      if (*cplenvit == NULL && create) {
+      envit = environment_search_item(env, symbol, INT_MAX);
+      if (envit == NULL && create) {
          /* not existing already, force its creation at top level */
          tr7_t value = environment_make_location(cpl->tsc, TR7_VOID, symbol);
          if (!TR7_IS_VOID(value))
-            *cplenvit = environment_create_item(cpl->tsc, env, symbol, value);
+            envit = environment_create_item(cpl->tsc, env, symbol, value);
       }
-      return 0;
+      *cplenvit = envit;
+      return envit != NULL ? 0 : create ? cpl_oom(cpl) : cpl_error_validity(cpl, "undefined variable", symbol);
    }
 
    /* comes from syntax expansion, get its compiling environment item */
@@ -15007,10 +15008,32 @@ static int compile_declare_var_local(cpl_t cpl, tr7_t symbol)
    cpl->vars = TR7_CONS2(cpl->tsc, vardef, cpl->vars);
    return 0;
 }
-
+/*
+* declare a global variable of the given name
+*/
+static int compile_declare_var_global(cpl_t cpl, tr7_t symbol)
+{
+   tr7_t value, env = cpl->tsc->curenv;
+   tr7_pair_t envit = environment_search_item(env, symbol, 1);
+   if (envit == NULL)
+      envit = environment_create_item(cpl->tsc, env, symbol, TR7_VOID);
+   if (envit != NULL) {
+      value = TR7_PAIR_CDR(envit);
+      if (!IS_BOX(value))
+         value = environment_make_location(cpl->tsc, TR7_VOID, symbol);
+      if (IS_BOX(value)) {
+         TR7_PAIR_CDR(envit) = value;
+         return 0;
+      }
+   }
+   return cpl_oom(cpl);
+}
+/*
+* declare a varaiable of the given name
+*/
 static int compile_declare_var(cpl_t cpl, tr7_t name)
 {
-   return cpl->inlet ? compile_declare_var_local(cpl, name) : 0;
+   return (cpl->inlet ? compile_declare_var_local : compile_declare_var_global)(cpl, name);
 }
 
 /*
