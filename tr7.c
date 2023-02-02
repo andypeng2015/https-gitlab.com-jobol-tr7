@@ -15065,22 +15065,29 @@ static int compile_quote(cpl_t cpl, tr7_t args)
 /*
 * geting and setting variable
 */
-static int compile_set_var(cpl_t cpl, tr7_t name)
+static int compile_set_var(cpl_t cpl, tr7_t name, int create)
 {
-   tr7_pair_t envit;
    int rc;
+   tr7_t value;
+   tr7_pair_t envit;
+
    if (!cpl_is_symbol(cpl, name))
       rc = cpl_error_not_a_symbol(cpl, name);
    else {
-      rc = compile_search_cplenvit(cpl, name, &envit, 1);
-      if (rc <= 0)
-         rc = cpl_emit2(cpl, INSTR(SETG), TR7_PAIR_CDR(envit));
-      else {
-         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(TR7_PAIR_CDR(envit)));
-         if (--rc)
-            rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc), index);
+      rc = compile_search_cplenvit(cpl, name, &envit, create);
+      if (rc >= 0) {
+         value = TR7_PAIR_CDR(envit);
+         if (rc > 0) {
+            tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(value));
+            if (--rc)
+               rc = cpl_emit3(cpl, INSTR(SETL), TR7_FROM_INT(rc), index);
+            else
+               rc = cpl_emit2(cpl, INSTR(SETL0), index);
+         }
+         else if (IS_BOX(value))
+            rc = cpl_emit2(cpl, INSTR(SETG), value);
          else
-            rc = cpl_emit2(cpl, INSTR(SETL0), index);
+            rc = cpl_error_validity(cpl, "can't set!", name);
       }
    }
    return rc;
@@ -15088,22 +15095,29 @@ static int compile_set_var(cpl_t cpl, tr7_t name)
 
 static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
 {
-   tr7_pair_t envit;
    int rc;
+   tr7_t value;
+   tr7_pair_t envit;
+
    if (!cpl_is_symbol(cpl, name))
       rc = cpl_error_not_a_symbol(cpl, name);
    else {
-      rc = compile_search_cplenvit(cpl, name, &envit, 1);
-      if (IS_SYNTAX(TR7_PAIR_CDR(envit)) || TR7_IS_TRANSFORM(TR7_PAIR_CDR(envit)))
-         rc = cpl_error_validity(cpl, "symbol is a syntax", name);
-      else if (rc <= 0)
-         rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), TR7_PAIR_CDR(envit));
-      else {
-         tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(TR7_PAIR_CDR(envit)));
-         if (--rc)
-            rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc), index);
+      rc = compile_search_cplenvit(cpl, name, &envit, 0);
+      if (rc >= 0) {
+         value = TR7_PAIR_CDR(envit);
+         if (IS_SYNTAX(value) || TR7_IS_TRANSFORM(value))
+            rc = cpl_error_validity(cpl, "symbol is a syntax", name);
+         else if (rc > 0) {
+            tr7_t index = TR7_FROM_INT(Frame_Idx_Arg0 + TR7_TO_INT(value));
+            if (--rc)
+               rc = cpl_emit3(cpl, forarg ? INSTR(GETLA) : INSTR(GETL), TR7_FROM_INT(rc), index);
+            else
+               rc = cpl_emit2(cpl, forarg ? INSTR(GETLA0) : INSTR(GETL0), index);
+         }
+         else if (IS_BOX(value))
+            rc = cpl_emit2(cpl, forarg ? INSTR(GETGA) : INSTR(GETG), value);
          else
-            rc = cpl_emit2(cpl, forarg ? INSTR(GETLA0) : INSTR(GETL0), index);
+            rc = compile_quote_any(cpl, value, forarg);
       }
    }
    return rc;
@@ -15277,7 +15291,7 @@ static int compile_let_lambda(cpl_t upper, tr7_t args)
 
    /* set the variable */
    if (rc >= 0)
-      rc = compile_set_var(lcpl, procname);
+      rc = compile_set_var(lcpl, procname, 0);
 
    /* compile the lambda */
    if (rc >= 0)
@@ -15759,7 +15773,7 @@ static int syn_set(cpl_t cpl, tr7_t args)
       return cpl_error_syntax(cpl, "bad set expression", args);
 
    expr = TR7_CAR(expr);
-   rc = compile_set_var(cpl, name);
+   rc = compile_set_var(cpl, name, 0);
 
    if (rc >= 0)
       rc = compile_expression(cpl, expr);
@@ -15983,14 +15997,14 @@ static int compile_define(cpl_t cpl, tr7_t args)
    expr = TR7_CDR(args);
    if (cpl_is_symbol(cpl, head)) {
       /* declare a variable */
-      rc = compile_set_var(cpl, head);
+      rc = compile_set_var(cpl, head, 0);
       if (rc >= 0)
          rc = compile_expression(cpl, TR7_CAR(expr));
       return rc;
    }
-
+   /* declare a lambda */
    name = TR7_CAR(head);
-   rc = compile_set_var(cpl, name);
+   rc = compile_set_var(cpl, name, 0);
    if (rc >= 0)
       rc = compile_lambda(cpl, name, TR7_CDR(head), expr);
    return rc;
@@ -16014,7 +16028,7 @@ static int cpl_set_values(cpl_t cpl, tr7_t names)
    rc = cpl_set_values(cpl, TR7_CDR(names));
    if (rc >= 0) {
       count = rc;
-      rc = compile_set_var(cpl, TR7_CAR(names));
+      rc = compile_set_var(cpl, TR7_CAR(names), 0);
       if (rc >= 0)
          rc = 1 + count;
    }
@@ -16182,7 +16196,7 @@ static int syn_do(cpl_t upper, tr7_t args)
 
       /* emit setting of variables */
       for (it = vars ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
-         rc = compile_set_var(lcpl, TR7_CAR(it));
+         rc = compile_set_var(lcpl, TR7_CAR(it), 0);
          if (rc < 0)
             return rc;
       }
@@ -16220,7 +16234,7 @@ static int syn_do(cpl_t upper, tr7_t args)
       def = TR7_CDR(def);
       init = TR7_CAR(def);
       cpl_vars_restore(lcpl, &savardo);
-      rc = compile_set_var(lcpl, name);
+      rc = compile_set_var(lcpl, name, 1);
       if (rc >= 0) {
          cpl_vars_restore(upper, &savarup);
          rc = compile_expression(upper, init);
@@ -16325,7 +16339,7 @@ static int syn_guard(cpl_t upper, tr7_t args)
    rc = compile_cond_or_guard(lcpl, clauses, gvar);
    if (rc < 0)
       return rc;
-   rc = compile_set_var(lcpl, gvar);
+   rc = compile_set_var(lcpl, gvar, 0);
    if (rc < 0)
       return rc;
 
@@ -16588,13 +16602,13 @@ static int compile_define_record_type(cpl_t cpl, tr7_t args)
          mut = TR7_FALSE;
       else {
          fmutname = TR7_CAR(flddef);
-         rc = compile_set_var(cpl, fmutname);
+         rc = compile_set_var(cpl, fmutname, 1);
          if (rc < 0)
             return rc;
          valcount++;
          mut = TR7_TRUE;
       }
-      rc = compile_set_var(cpl, faccname);
+      rc = compile_set_var(cpl, faccname, 1);
       if (rc < 0)
          return rc;
       valcount++;
@@ -16608,7 +16622,7 @@ static int compile_define_record_type(cpl_t cpl, tr7_t args)
    if (TR7_IS_FALSE(predname))
       fspec = TR7_CONS2(cpl->tsc, TR7_FALSE, fspec);
    else {
-      rc = compile_set_var(cpl, predname);
+      rc = compile_set_var(cpl, predname, 1);
       if (rc < 0)
          return rc;
       valcount++;
@@ -16619,7 +16633,7 @@ static int compile_define_record_type(cpl_t cpl, tr7_t args)
    if (TR7_IS_FALSE(const_name))
       fspec = TR7_CONS2(cpl->tsc, TR7_FALSE, fspec);
    else {
-      rc = compile_set_var(cpl, const_name);
+      rc = compile_set_var(cpl, const_name, 1);
       if (rc < 0)
          return rc;
       valcount++;
@@ -16627,7 +16641,7 @@ static int compile_define_record_type(cpl_t cpl, tr7_t args)
    }
 
    /* assign for type */
-   rc = compile_set_var(cpl, typname);
+   rc = compile_set_var(cpl, typname, 1);
    if (rc < 0)
       return rc;
    valcount++;
