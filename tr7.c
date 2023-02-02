@@ -14993,8 +14993,8 @@ static int compile_search_value(cpl_t cpl, tr7_t symbol, tr7_t *value)
 static int compile_is_value(cpl_t cpl, tr7_t symbol, tr7_t expected)
 {
    tr7_t value;
-   compile_search_value(cpl, symbol, &value);
-   return TR7EQ(value, expected);
+   int rc = compile_search_value(cpl, symbol, &value);
+   return rc >= 0 && TR7EQ(value, expected);
 }
 /*
 * declare a local variable of the given name
@@ -17900,8 +17900,7 @@ static int declare_body_items(cpl_t cpl, tr7_t args)
       symb = TR7_CAR(expr);
       if (!cpl_is_symbol(cpl, symb))
          break;
-      compile_search_value(cpl, symb, &vvalue);
-      if (!IS_SYNTAX(vvalue))
+      if (compile_search_value(cpl, symb, &vvalue) < 0 || !IS_SYNTAX(vvalue))
          break;
       expr = TR7_CDR(expr);
       switch(TO_SYNTAX(vvalue)) {
@@ -18053,7 +18052,8 @@ static int compile_expr_checked(cpl_t cpl, tr7_t expr, int predeclared)
 
       if (cpl_is_symbol(cpl, head)) {
          /* when symbol, look at it */
-         rc = compile_search_value(cpl, head, &vvalue);
+         vvalue = TR7_VOID;
+         compile_search_value(cpl, head, &vvalue);
          /* is it a predefined syntax? */
          if (IS_SYNTAX(vvalue))
             return compile_syntax(cpl, TR7_PAIR_CDR(pair), vvalue, predeclared);
@@ -18064,8 +18064,6 @@ static int compile_expr_checked(cpl_t cpl, tr7_t expr, int predeclared)
                return rc;
             return compile_expr(cpl, trf, predeclared);
          }
-         if (rc != 0)
-            vvalue = TR7_VOID;
       }
       else if (TR7_IS_PAIR(head))
          vvalue = TR7_VOID;
