@@ -17041,7 +17041,7 @@ static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr,
    t = TR7_TO_TRANSFORM(transformer);
    trf.trf = t;
    trf.ellipsis = t->ellipsis;
-   trf.literals = t->literals;
+   trf.literals = TR7_CDR(t->literals);
    rules = t->rules;
    scanned = TR7_CDR(expr);
    while (!TR7_IS_NIL(rules)) {
