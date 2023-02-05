@@ -10575,11 +10575,11 @@ static int member_test(tr7_engine_t tsc)
    list = tsc->stack.cur[3];
    cmp = tsc->stack.cur[4];
    if (!TR7_IS_PAIR(list))
-      return do_pop_continue_false(tsc, 5);
+      return do_pop_status_single(tsc, 5, TR7_FALSE, Cycle_Return);
    if (idx++ & 1) {
       slow = TR7_CDR(slow);
       if (idx > 2 && TR7EQ(slow, list))
-         return do_pop_continue_false(tsc, 5);
+         return do_pop_status_single(tsc, 5, TR7_FALSE, Cycle_Return);
    }
    tsc->stack.cur[0] = TR7_FROM_INT(idx);
    tsc->stack.cur[1] = slow;
@@ -10597,6 +10597,7 @@ static eval_status_t proc_member(tr7_engine_t tsc, int nargs)
       return do_memass(tsc, nargs, tr7_memv);
    if (TR7EQ(cmp, PROC(EQ)))
       return do_memass(tsc, nargs, tr7_memq);
+   save_code_next_after_args(tsc, nargs);
    stack_push_safe_2(tsc, TR7_FROM_INT(0), tsc->stack.cur[1]);
    return member_test(tsc);
 }
@@ -10606,7 +10607,7 @@ static eval_status_t _oper_member_then(tr7_engine_t tsc)
 {
    tr7_t list = tsc->stack.cur[3];
    if (!TR7_IS_FALSE(tsc->values[0]))
-      return do_pop_continue_single(tsc, 5, list);
+      return do_pop_status_single(tsc, 5, list, Cycle_Return);
    tsc->stack.cur[3] = TR7_CDR(list);
    return member_test(tsc);
 }
@@ -10637,7 +10638,7 @@ static int assoc_test(tr7_engine_t tsc)
       if (idx++ & 1) {
          slow = TR7_CDR(slow);
          if (idx > 2 && TR7EQ(slow, list))
-            return do_pop_continue_false(tsc, 5);
+            break;
       }
       head = TR7_CAR(list);
       if (TR7_IS_PAIR(head)) {
@@ -10647,7 +10648,7 @@ static int assoc_test(tr7_engine_t tsc)
          return s_exec_2(tsc, cmp, obj, TR7_CAR(head));
       }
    }
-   return do_pop_continue_false(tsc, 5);
+   return do_pop_status_single(tsc, 5, TR7_FALSE, Cycle_Return);
 }
 
 /* implement 'assoc' */
@@ -10660,6 +10661,7 @@ static eval_status_t proc_assoc(tr7_engine_t tsc, int nargs)
       return do_memass(tsc, nargs, tr7_assv);
    if (TR7EQ(cmp, PROC(EQ)))
       return do_memass(tsc, nargs, tr7_assq);
+   save_code_next_after_args(tsc, nargs);
    stack_push_safe_2(tsc, TR7_FROM_INT(0), tsc->stack.cur[1]);
    return assoc_test(tsc);
 }
@@ -10669,7 +10671,7 @@ static eval_status_t _oper_assoc_then(tr7_engine_t tsc)
 {
    tr7_t list = tsc->stack.cur[3];
    if (!TR7_IS_FALSE(tsc->values[0]))
-      return do_pop_continue_single(tsc, 5, TR7_CAR(list));
+      return do_pop_status_single(tsc, 5, TR7_CAR(list), Cycle_Return);
    tsc->stack.cur[3] = TR7_CDR(list);   
    return assoc_test(tsc);
 }
