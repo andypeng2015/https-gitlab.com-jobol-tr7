@@ -7356,7 +7356,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
             }
             port_write_utf8(tsc, pt, ">");
             }
-            break;
+            return;
          case TAG_INTERNAL(INTERNAL_SYNTAX):
             {
             /* syntax */
@@ -7370,7 +7370,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
             }
             port_write_utf8(tsc, pt, ">");
             }
-            break;
+            return;
 #if SHOW_OPCODES
          case TAG_INTERNAL(INTERNAL_OPER):
             if (TO_OPER(item) < OPERID(MAXDEFINED))
@@ -7378,11 +7378,11 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
             break;
          case TAG_INTERNAL(INTERNAL_INSTR):
             if (TO_INSTR(item) < INSTRID(MAXDEFINED))
-               port_write_utf8(tsc, pt, instr_names[TO_INSTR(item)]);
+               str = instr_names[TO_INSTR(item)];
             break;
 #endif
          }
-         return;
+         break;
 
       /* character */
       case TR7_TAG_VSP(TR7_VSP_CHARACTER):
