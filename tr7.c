@@ -13771,6 +13771,14 @@ static eval_status_t proc_call_stack(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, 0, cs);
 }
 /*
+* procedure 'tr7-exec-stack'
+*/
+static eval_status_t proc_exec_stack(tr7_engine_t tsc, int nargs)
+{
+   tr7_t es = tr7_cons_n(tsc, (int)(tsc->stack.tail - tsc->stack.cur), tsc->stack.cur, TR7_NIL);
+   return do_pop_continue_single(tsc, 0, es);
+}
+/*
 * procedure 'error-object-stack'
 */
 static eval_status_t proc_error_stack(tr7_engine_t tsc, int nargs)
@@ -19299,6 +19307,7 @@ _END_LIBRARY_(tr7_trace)
 #if USE_TR7_DEBUG
 _BEGIN_LIBRARY_(tr7_debug, "tr7/debug")
    _PROC___(proc_call_stack, "tr7-call-stack", 0, 0, NULL, CALL_STACK)
+   _PROC___(proc_exec_stack, "tr7-exec-stack", 0, 0, NULL, EXEC_STACK)
    _PROC___(proc_error_stack, "error-object-stack", 1, 1, TR7ARG_ERROBJ, ERRORSTACK)
 _END_LIBRARY_(tr7_debug)
 #endif

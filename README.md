@@ -534,7 +534,13 @@ in later versions.
 (tr7-call-stack)
 ~~~~~~~~~~~~~~~~
 
-   returns a representation of the current stack
+   returns a representation of the current calling stack
+
+~~~~~~~~~~~~~~~~ Scheme
+(tr7-exec-stack)
+~~~~~~~~~~~~~~~~
+
+   returns a representation of the current execution stack
 
 ~~~~~~~~~~~~~~~~ Scheme
 (error-object-stack ERROR)
