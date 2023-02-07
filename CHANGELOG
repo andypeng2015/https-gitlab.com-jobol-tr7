@@ -1,3 +1,14 @@
+# futur version
+
+* Fixes
+   - fix buggy implementation of 'member' and 'assoc' when the
+     predicate is not a standard procedure (not 'eq?', 'eqv?' or 'equal?')
+   - fix print of operators
+
+* Added
+   - procedure 'tr7-exec-stack' when USE_TR7_DEBUG for getting a copy
+     of the current execution stack
+
 # 1.0.2 (2023/02/02)
 
 * Fixes
@@ -24,9 +35,9 @@
 
 # 1.0.1 (2022/12/26)
 
- - Fixed
+* Fixed
    - order of evaluation
 
- - Added
+* Added
    - error report with stack
 
