@@ -72,8 +72,8 @@ libtr7.so: $(LIBSO)
 $(LIBSO): tr7.dyn.o
 	$(CC) -shared -o $(LIBSO) tr7.dyn.o $(SYSLIBS) -Wl,-soname,$(LIBSO)
 
-$(TR7I): examples/tr7i.c $(LIBSTA)
-	$(CC) $(CFLAGS) -I. -o $(TR7I) examples/tr7i.c $(LIBSTA) $(LDFLAGS) $(SYSLIBS) -DDEFLIBPATH='"$(PWD)/tr7libs"'
+$(TR7I): examples/tr7i.c tr7.c tr7.h
+	$(CC) $(CFLAGS) -I. -o $(TR7I) examples/tr7i.c tr7.c $(LDFLAGS) $(SYSLIBS) -DDEFLIBPATH='"$(PWD)/tr7libs"'
 
 tr7.sta.o: tr7.c tr7.h
 	$(CC) $(CFLAGS) -c -o tr7.sta.o  tr7.c -ffunction-sections
