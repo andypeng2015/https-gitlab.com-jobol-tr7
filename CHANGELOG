@@ -3,6 +3,7 @@
 * Fixes
    - fix buggy implementation of 'member' and 'assoc' when the
      predicate is not a standard procedure (not 'eq?', 'eqv?' or 'equal?')
+   - fix substraction of reals
    - fix print of operators
 
 * Added

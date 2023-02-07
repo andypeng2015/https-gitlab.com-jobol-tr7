@@ -161,6 +161,7 @@
 * ----------------------------+---+----------------------------------
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
+*  HAS_GREEDY_SYNTAX          : 1 : Implement experimental #![no-]greedy-syntax
 *  DUMP_LAMBDAS               : 0 : Allows to dump code of lambdas
 *  SHOW_OPCODES               : 1 : Allows to show names of opcodes
 *  USE_ASCII_NAMES            : 1 : Allows naming ASCII control codes
@@ -171,6 +172,9 @@
 *  NO_WCHAR                   : 0 : Dont use wchar.h
 #  IGNORE_OVERFLOWS           : 1 : Ignore any integer overflow (default to 1 at the moment, will change)
 */
+#ifndef HAS_GREEDY_SYNTAX
+#define HAS_GREEDY_SYNTAX 1
+#endif
 #ifndef DUMP_LAMBDAS
 #define DUMP_LAMBDAS 0
 #endif
@@ -1251,6 +1255,9 @@ struct tr7_engine
    unsigned no_memory: 1;    /* Whether mem. alloc. has failed */
    unsigned no_recent: 1;    /* set to avoid recent recording */
    unsigned tracing: 1;
+#if HAS_GREEDY_SYNTAX
+   unsigned no_greedy_syntax: 1;
+#endif
 #if STRESS_GC_RESILIENCE
    unsigned gc_resilience: 1;
 #endif
@@ -6637,6 +6644,9 @@ static token_type_t read_other_sharp(tr7_engine_t tsc, port_t *pt, tr7_char_t ca
 static token_type_t skip_directive_port(tr7_engine_t tsc, port_t *pt)
 {
    static const char nfc[] = "no-fold-case";
+#if HAS_GREEDY_SYNTAX
+   static const char nsg[] = "no-greedy-syntax";
+#endif
    int sts = read_directive(tsc, pt);
    if (sts < 0)
       return Token_Error;
@@ -6644,6 +6654,12 @@ static token_type_t skip_directive_port(tr7_engine_t tsc, port_t *pt)
       tsc->loadflags &= ~LOADF_FOLDCASE;
    else if (!strcmp(&strbuff_head(tsc)[2], &nfc[3]))
       tsc->loadflags |= LOADF_FOLDCASE;
+#if HAS_GREEDY_SYNTAX
+   else if (!strcmp(&strbuff_head(tsc)[2], nsg))
+      tsc->no_greedy_syntax = 1;
+   else if (!strcmp(&strbuff_head(tsc)[2], &nsg[3]))
+      tsc->no_greedy_syntax = 0;
+#endif
    else {
       tsc->values[0] = strbuff_string(tsc);
       return Token_Sharp;
@@ -9899,7 +9915,7 @@ static eval_status_t proc_sub(tr7_engine_t tsc, int nargs)
    else {
       t = tsc->stack.cur[0];
       if (!TR7_IS_INT(t))
-         return do_math_fun(tsc, nargs, tr7_num_add);
+         return do_math_fun(tsc, nargs, tr7_num_sub);
       r = TR7_TO_INT(t);
       for (idx = 1 ; idx < nargs ; idx++) {
          t = tsc->stack.cur[idx];
@@ -16921,6 +16937,10 @@ static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int c
             if (syntax_match_pattern(trf, pattern, iscan, -1) > 0) {
                found = 1;
                scan = iscan;
+#if HAS_GREEDY_SYNTAX
+               if (trf->tsc->no_greedy_syntax)
+                  break;
+#endif
             }
          }
          if (!found)
@@ -18226,6 +18246,9 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->no_memory = 0;
 #if STRESS_GC_RESILIENCE
    tsc->gc_resilience = 0;
+#endif
+#if HAS_GREEDY_SYNTAX
+   tsc->no_greedy_syntax = 0;
 #endif
    tsc->stdports[IDX_STDIN] = TR7_NIL;
    tsc->stdports[IDX_STDOUT] = TR7_NIL;
