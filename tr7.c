@@ -15125,7 +15125,7 @@ static int compile_get_var_any(cpl_t cpl, tr7_t name, int forarg)
    if (!cpl_is_symbol(cpl, name))
       rc = cpl_error_not_a_symbol(cpl, name);
    else {
-      rc = compile_search_cplenvit(cpl, name, &envit, 0);
+      rc = compile_search_cplenvit(cpl, name, &envit, 1);
       if (rc >= 0) {
          value = TR7_PAIR_CDR(envit);
          if (IS_SYNTAX(value) || TR7_IS_TRANSFORM(value))
@@ -15796,7 +15796,7 @@ static int syn_set(cpl_t cpl, tr7_t args)
       return cpl_error_syntax(cpl, "bad set expression", args);
 
    expr = TR7_CAR(expr);
-   rc = compile_set_var(cpl, name, 0);
+   rc = compile_set_var(cpl, name, 1);
 
    if (rc >= 0)
       rc = compile_expression(cpl, expr);
