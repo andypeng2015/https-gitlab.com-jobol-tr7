@@ -13919,14 +13919,14 @@ static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, c
       case _TR7ARGNUM_VECTOR_: if (!(TR7_IS_VECTOR(arg))) goto badarg; break;
       case _TR7ARGNUM_NUMBER_: if (!(tr7_is_number(arg))) goto badarg; break;
       case _TR7ARGNUM_INTEGER_: if (!(tr7_is_integer(arg))) goto badarg; break;
-      case _TR7ARGNUM_NATURAL_: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0)) goto badarg; break;
+      case _TR7ARGNUM_NATURAL_: if (!(TR7_IS_INT(arg) && tr7_to_int(arg) >= 0)) goto badarg; break;
       case _TR7ARGNUM_BYTEVEC_: if (!(TR7_IS_BYTEVECTOR(arg))) goto badarg; break;
       case _TR7ARGNUM_PROC_: if (!(tr7_is_procedure(arg))) goto badarg; break;
       case _TR7ARGNUM_ERROBJ_: if (!tr7_is_error(tsc, arg)) goto badarg; break;
-      case _TR7ARGNUM_BYTE_: if (!(tr7_is_integer(arg) && tr7_to_int(arg) >= 0 && tr7_to_int(arg) <= 255)) goto badarg; break;
+      case _TR7ARGNUM_BYTE_: if (!(TR7_IS_INT(arg) && TR7_TO_INT(arg) >= 0 && TR7_TO_INT(arg) <= 255)) goto badarg; break;
       case _TR7ARGNUM_RECORD_: if (!tr7_is_record(arg)) goto badarg; break;
       case _TR7ARGNUM_RECORD_DESC_: if (!tr7_is_record_desc(arg)) goto badarg; break;
-      case _TR7ARGNUM_PROPER_LIST_: if (tr7_list_length(arg) < 0) goto badarg; break;
+      case _TR7ARGNUM_PROPER_LIST_: if (!(tr7_list_length(arg) >= 0)) goto badarg; break;
       case _TR7ARGNUM_BOX_: if (!(IS_BOX(arg))) goto badarg; break;
       default: break;
       }
