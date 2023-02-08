@@ -1,9 +1,10 @@
-# futur version
+# 1.0.3 (2023/02/08)
 
 * Fixes
    - fix buggy implementation of 'member' and 'assoc' when the
      predicate is not a standard procedure (not 'eq?', 'eqv?' or 'equal?')
    - fix substraction of reals
+   - reintroduce ability to set or refer to undefined global objects
    - fix print of operators
 
 * Added
