@@ -7273,7 +7273,7 @@ static token_type_t skip_directive_port(tr7_engine_t tsc, port_t *pt)
 {
    static const char nfc[] = "no-fold-case";
 #if HAS_GREEDY_SYNTAX
-   static const char nsg[] = "no-greedy-syntax";
+   static const char ngs[] = "no-greedy-syntax";
 #endif
    int sts = read_directive(tsc, pt);
    if (sts < 0)
@@ -7283,9 +7283,9 @@ static token_type_t skip_directive_port(tr7_engine_t tsc, port_t *pt)
    else if (!strcmp(&strbuff_head(tsc)[2], &nfc[3]))
       tsc->playflags |= Tr7_Play_Fold_Case;
 #if HAS_GREEDY_SYNTAX
-   else if (!strcmp(&strbuff_head(tsc)[2], nsg))
+   else if (!strcmp(&strbuff_head(tsc)[2], ngs))
       tsc->no_greedy_syntax = 1;
-   else if (!strcmp(&strbuff_head(tsc)[2], &nsg[3]))
+   else if (!strcmp(&strbuff_head(tsc)[2], &ngs[3]))
       tsc->no_greedy_syntax = 0;
 #endif
    else {
@@ -19169,6 +19169,9 @@ static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int c
          /* match longest prefix, without capturing */
          iscan = oriscan = scan;
          found = syntax_match_pattern(trf, pattern, iscan, -1);
+#if HAS_GREEDY_SYNTAX
+         if (!found || !trf->tsc->no_greedy_syntax)
+#endif
          while (TR7_IS_PAIR(iscan) && syntax_match_pattern(trf, pat, TR7_CAR(iscan), -1)) {
             iscan = TR7_CDR(iscan);
             if (syntax_match_pattern(trf, pattern, iscan, -1) > 0) {
@@ -19182,6 +19185,7 @@ static int syntax_match_pair(struct trfmr *trf, tr7_t pattern, tr7_t scan, int c
          }
          if (!found)
             return 0;
+
          if (capture_depth >= 0) {
             /* check depth */
             if (capture_depth >= (int)(sizeof trf->indexes / sizeof *trf->indexes))

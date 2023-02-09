@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta http-equiv="content-type" content="text/html; charset=UTF-8">
+    <meta charset="utf-8">
+    <title>SRFI ###: The expr syntax</title>
+    <link href="https://srfi.schemers.org/favicon.png" rel="icon" sizes="192x192" type="image/png">
+    <link rel="stylesheet" href="SRFI-expr_fichiers/srfi.css" type="text/css">
+    <meta name="viewport" content="width=device-width, initial-scale=1"></head>
+  <body>
+    <h1><a href="https://srfi.schemers.org/"><img class="srfi-logo" src="SRFI-expr_fichiers/srfi-logo.svg" alt="SRFI surfboard logo"></a>###: The expr syntax</h1>
+
+<p>by José Bollo</p>
+
+<h2 id="status">Status</h2>
+
+<p style="color: red;">For editor's use only.  Please do not edit this section.</p>
+
+<p>??? the draft/final/withdrawn status of the SRFI, information on how
+to subscribe to its mailing list, and important dates in its history.
+The editor will add this section.</p>
+
+<h2 id="abstract">Abstract</h2>
+
+<p>The syntax <b>expr</b> allows to write arithmetic expressions using a syntax
+near to the mathematical notation.</p>
+
+<h2 id="issues">Issues</h2>
+
+<p>At the moment no full implementation exists, still working on!</p>
+
+<h2 id="rationale">Rationale</h2>
+
+<p>Scheme programmers expressing arithmetic expression see all low
+their code the gap between what they learnt at school for expessing
+arithmetic formulae and what is written in scheme.</p>
+
+<p>Here is an example of scheme for computing the root of a quadratic.</p>
+
+<code>
+<pre>
+	(let ((rdelta (sqrt (- (* b b) (* 4 a c)))))
+           (values (/ (- rdelta b) 2 a)
+                   (/ (+ rdelta b) -2 a)))
+</pre>
+</code>
+
+<p>Even experimented scheme programmers may have trouble to validate
+even a such simple expression. What to say for complex expressions written
+by someone else. As an example, here is a chalenging quizz, can you guess
+what <code>k</code> is representing (answer later in the text) ?</p>
+
+<code>
+<pre>
+   (define k (- (quotient (+ (abs (- (* dark 20) (* total 10))) total -1) total) 1))
+</pre>
+</code>
+
+<p>This SRFI describes the syntax <code>expr</code> that fills the gap between
+scheme and mathematic, at least for arithmetic. Using this syntax, the above
+exemples can be written as below:</p>
+
+<code>
+<pre>
+   (let ((rdelta (sqrt (expr b * b - 4 * a * c))))
+           (values (expr (- b + rdelta) / (2 * a))
+                   (expr (- b - rdelta) / (2 * a))))
+</pre>
+</code>
+
+<p>The syntax <code>expr</code> is inspired by the eponym UNIX tool <i>expr</i>.
+The expression at its right is expressed using almost standard formulae.
+Using it, the definition of <code>k</code> becomes:</p>
+
+<code>
+<pre>
+   ; Compute the smallest integer k >= 0 such that (45-5k)% <= dark/total <= (55+5k)%
+   (define k (expr (((abs dark) * 20 - total * 10) + total - 1) // total - 1))
+</pre>
+</code>
+
+<p>Writing arithmetic expressions is common when programming. Writting
+logic expressions, comparison expression or bitwise expressions is also
+quiet common. For this reason, the syntax <code>expr</code> comes with
+flavours allowing also these expressions. Thus it is possible to write:</p>
+
+<code>
+<pre>
+   (if (expr a < 0 and (k or b + c <> 0)))
+      ...
+</pre>
+</code>
+
+<p>Moreover, mathematic formulae can deal with objects that are
+not numbers but vectors, matrices, monoïd elements, ... For this
+reason, this SRFI includes definition of operators for on purpose
+computing.</p>
+
+<p>The SRFI-105, <i>Curly-infix-expressions</i>, already introduced
+the ability to write expressions in a more usual way. The current SRFI
+differs for the the following reasons:</p>
+<ul>
+<li>it is standard scheme and does not require special parser;</li>
+<li>it is more flexible because it has no enforcement on operator usage;</li>
+<li>and ???</li>
+</ul>
+
+<h2 id="specification">Specification</h2>
+
+<p>??? detailed specification.  This should be detailed enough that a
+conforming implementation could be completely created from this
+description.</p>
+
+<p>Please include examples.  They make it much easier for readers to
+understand your proposal.</p>
+
+<p>Please follow the linguistic conventions described in the <a href="https://srfi.schemers.org/srfi-faq.html#conventions">FAQ</a>.  In particular, please
+follow the conventions about the use of the terms <dfn>must,</dfn> <dfn>must not,</dfn>
+<dfn>required,</dfn> <dfn>shall,</dfn> <dfn>shall not,</dfn> <dfn>should,</dfn> <dfn>should not,</dfn>
+<dfn>recommended,</dfn> <dfn>may,</dfn> and <dfn>optional</dfn> defined by <a href="https://www.ietf.org/rfc/rfc2119.html">RFC 2119</a>.  This
+convention has been adopted by R7RS Small, too, in section 1.3.2
+(<a href="https://small.r7rs.org/attachment/r7rs.pdf">PDF</a>).</p>
+
+<p>Also by convention, the phrase <dfn>it is an error to <em>X</em></dfn> is used in
+Scheme documents to mean that <em>X</em> is not allowed, but to leave
+it up to the implementer to decide what to do in response.
+Implementations may signal an error, assign some new meaning to
+<em>X</em>, or fail catastrophically.</p>
+
+<h2 id="implementation">Implementation</h2>
+
+<p>??? explanation of how it meets the sample implementation
+requirement (see <a href="https://srfi.schemers.org/srfi-process.html">process</a>), and the
+code, if possible, or a link to it</p>
+
+<p>We use the phrase <dfn>sample implementation</dfn> instead of
+<dfn>reference implementation</dfn> because the latter implies that
+the implementation itself is the source of truth, whereas for SRFIs,
+the document is normative.</p>
+
+<a href="https://srfi.schemers.org/srfi-minus-???-sample.scm">Source for the sample implementation.</a>
+
+<h2 id="acknowledgements">Acknowledgements</h2>
+
+<p>??? credit where it is due</p>
+
+<h2 id="copyright">Copyright</h2>
+<p>© 2023 José Bollo.</p>
+
+<p>
+  Permission is hereby granted, free of charge, to any person
+  obtaining a copy of this software and associated documentation files
+  (the "Software"), to deal in the Software without restriction,
+  including without limitation the rights to use, copy, modify, merge,
+  publish, distribute, sublicense, and/or sell copies of the Software,
+  and to permit persons to whom the Software is furnished to do so,
+  subject to the following conditions:</p>
+
+<p>
+  The above copyright notice and this permission notice (including the
+  next paragraph) shall be included in all copies or substantial
+  portions of the Software.</p>
+<p>
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+  EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+  MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+  NONINFRINGEMENT.  IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS
+  BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN
+  ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+  CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.</p>
+
+  <hr>
+  <address>Editor: <a href="mailto:srfi-editors+at+srfi+dot+schemers+dot+org">Arthur A. Gleckler</a></address></body></html>
