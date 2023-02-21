@@ -3661,8 +3661,10 @@ static int search_access_file(
    int len, found;
    const char *envpath;
 
+   /* direct search */
    found = search_access_file_in(NULL, 0, basename, baselength, path, pathsize, suffixes, nrsuffixes);
 
+   /* if not found try first relatively to current loaded file */
    if (!found && TR7_IS_PORT(tsc->loadport)) {
       port_t *pt = TR7__PORT__PORT(tsc->loadport);
       if (pt && (pt->flags & port_file) && TR7_IS_STRING(pt->rep.stdio.filename)) {
@@ -5614,180 +5616,6 @@ static tr7_t port_rep_get_bytevector(tr7_engine_t tsc, port_t * pt)
 /*
 **************************************************************************
 *
-*/
-
-
-int tr7_is_input_port(tr7_t p)
-{
-   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_input);
-}
-
-int tr7_is_output_port(tr7_t p)
-{
-   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_output);
-}
-
-int tr7_is_textual_port(tr7_t p)
-{
-   return TR7_IS_PORT(p) && !(TR7__PORT__PORT(p)->flags & port_binary);
-}
-
-int tr7_is_binary_port(tr7_t p)
-{
-   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_binary);
-}
-
-static tr7_t mk_port(tr7_engine_t tsc, port_t * p)
-{
-   tr7_port_t x = GET_CELLS(tsc, x, 1);
-
-   TR7_CELL_HEAD(x) = Tr7_Head_Kind_Port;
-   x->_port_ = p;
-   return push_recent_cell(tsc, x);
-}
-
-static void port_close(tr7_engine_t tsc, tr7_t p, int flag)
-{
-   port_rep_close(tsc, TR7__PORT__PORT(p), flag);
-}
-
-static void finalize_port(tr7_engine_t tsc, tr7_cell_t a)
-{
-   port_rep_free(tsc, TR7_CELL_PORT__PORT_(a));
-}
-
-static tr7_t mk_port_cond(tr7_engine_t tsc, port_t * pt)
-{
-   return pt ? mk_port(tsc, pt) : TR7_FALSE;
-}
-
-#if USE_SCHEME_FILE
-static tr7_t port_from_filename(tr7_engine_t tsc, const char *fn, int prop)
-{
-   return mk_port_cond(tsc, port_rep_from_filename(tsc, fn, prop));
-}
-#endif
-
-static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, int prop)
-{
-   return mk_port_cond(tsc, port_rep_from_file(tsc, f, prop));
-}
-
-static tr7_t port_for_file(tr7_engine_t tsc, FILE * f, const char *fn, int prop)
-{
-   return mk_port_cond(tsc, port_rep_for_file(tsc, f, prop, fn));
-}
-
-static tr7_t port_from_string(tr7_engine_t tsc, tr7_t string, uint8_t *start, uint8_t *end)
-{
-   return mk_port_cond(tsc, port_rep_from_string(tsc, string, start, end));
-}
-
-static tr7_t port_from_bytevector(tr7_engine_t tsc, tr7_t bytevec)
-{
-   return mk_port_cond(tsc, port_rep_from_bytevector(tsc, bytevec));
-}
-
-static tr7_t port_from_scratch(tr7_engine_t tsc, int prop)
-{
-   return mk_port_cond(tsc, port_rep_from_scratch(tsc, prop));
-}
-
-static tr7_t port_get_string(tr7_engine_t tsc, tr7_t p)
-{
-   port_t *pt = TR7__PORT__PORT(p);
-   return port_rep_get_string(tsc, pt);
-}
-
-static tr7_t port_get_bytevector(tr7_engine_t tsc, tr7_t p)
-{
-   port_t *pt = TR7__PORT__PORT(p);
-   return port_rep_get_bytevector(tsc, pt);
-}
-
-/*
-**************************************************************************
-*
-* Routines for loading
-*/
-
-static void load_set(tr7_engine_t tsc, tr7_t port, unsigned loadflags, tr7_t loadenv)
-{
-   tsc->loadenv = loadenv;
-   tsc->loadport = port;
-   tsc->loadflags = loadflags;
-}
-
-static int load_enter(tr7_engine_t tsc, tr7_t port, unsigned loadflags)
-{
-   tr7_t e = TR7_CONS3(tsc, tsc->loadport, TR7_FROM_UINT(tsc->loadflags), tsc->loadenv);
-   load_set(tsc, port, loadflags % LOADF_NESTING, e);
-   return 1;
-}
-
-static int load_leave(tr7_engine_t tsc)
-{
-   unsigned loadflags;
-   tr7_t p1, p2;
-
-   p1 = tsc->loadenv;
-   if (!TR7_IS_PAIR(p1))
-      return 0;
-   p2 = TR7_CDR(p1);
-   if (!TR7_IS_PAIR(p2))
-      return 0;
-
-   loadflags = (unsigned)TR7_TO_UINT(TR7_CAR(p2));
-   load_set(tsc, TR7_CAR(p1), loadflags, TR7_CDR(p2));
-   return 1;
-}
-
-static int load_enter_for_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned loadflags)
-{
-   tr7_t p = port_for_file(tsc, f, fn, port_input);
-   return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
-}
-
-static int load_enter_string(tr7_engine_t tsc, uint8_t *start, uint8_t *end, unsigned loadflags)
-{
-   tr7_t p = port_from_string(tsc, TR7_NIL, start, end);
-   return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
-}
-
-static int load_enter_search(
-   tr7_engine_t tsc,
-   const char *basename, int baselength,
-   tr7_strid_t idpath, unsigned loadflags)
-{
-   char path[PATH_MAX + 1];
-   int found = search_access_file(tsc,
-            basename, baselength ? baselength : (int)strlen(basename),
-            path, sizeof path,
-            suffixes_scheme, (int)(sizeof suffixes_scheme / sizeof *suffixes_scheme),
-            tsc->strings[idpath]);
-   return found ? load_enter_for_file(tsc, NULL, path, loadflags) : 0;
-}
-
-static int load_enter_search_import(tr7_engine_t tsc, const char *basename, int baselength)
-{
-   return load_enter_search(tsc, basename, baselength, Tr7_StrID_Library_Path, 0);
-}
-
-static int load_enter_search_load(tr7_engine_t tsc, FILE * f, const char *fn, unsigned loadflags)
-{
-   return f == NULL
-             ? load_enter_search(tsc, fn, 0, Tr7_StrID_Path, loadflags)
-             : load_enter_for_file(tsc, f, fn, loadflags);
-}
-
-static int load_enter_search_include(tr7_engine_t tsc, const char *basename, unsigned loadflags)
-{
-   return load_enter_search(tsc, basename, 0, Tr7_StrID_Include_Path, loadflags);
-}
-
-/*
-**************************************************************************
-*
 * Routines for reading
 */
 
@@ -5965,6 +5793,180 @@ static int port_write_bytes(tr7_engine_t tsc, port_t *pt, const uint8_t *bytes, 
       pt->rep.inmem.curr += len;
    }
    return 1;
+}
+
+/*
+**************************************************************************
+*
+*/
+
+
+int tr7_is_input_port(tr7_t p)
+{
+   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_input);
+}
+
+int tr7_is_output_port(tr7_t p)
+{
+   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_output);
+}
+
+int tr7_is_textual_port(tr7_t p)
+{
+   return TR7_IS_PORT(p) && !(TR7__PORT__PORT(p)->flags & port_binary);
+}
+
+int tr7_is_binary_port(tr7_t p)
+{
+   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_binary);
+}
+
+static tr7_t mk_port(tr7_engine_t tsc, port_t * p)
+{
+   tr7_port_t x = GET_CELLS(tsc, x, 1);
+
+   TR7_CELL_HEAD(x) = Tr7_Head_Kind_Port;
+   x->_port_ = p;
+   return push_recent_cell(tsc, x);
+}
+
+static void port_close(tr7_engine_t tsc, tr7_t p, int flag)
+{
+   port_rep_close(tsc, TR7__PORT__PORT(p), flag);
+}
+
+static void finalize_port(tr7_engine_t tsc, tr7_cell_t a)
+{
+   port_rep_free(tsc, TR7_CELL_PORT__PORT_(a));
+}
+
+static tr7_t mk_port_cond(tr7_engine_t tsc, port_t * pt)
+{
+   return pt ? mk_port(tsc, pt) : TR7_FALSE;
+}
+
+#if USE_SCHEME_FILE
+static tr7_t port_from_filename(tr7_engine_t tsc, const char *fn, int prop)
+{
+   return mk_port_cond(tsc, port_rep_from_filename(tsc, fn, prop));
+}
+#endif
+
+static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, int prop)
+{
+   return mk_port_cond(tsc, port_rep_from_file(tsc, f, prop));
+}
+
+static tr7_t port_for_file(tr7_engine_t tsc, FILE * f, const char *fn, int prop)
+{
+   return mk_port_cond(tsc, port_rep_for_file(tsc, f, prop, fn));
+}
+
+static tr7_t port_from_string(tr7_engine_t tsc, tr7_t string, uint8_t *start, uint8_t *end)
+{
+   return mk_port_cond(tsc, port_rep_from_string(tsc, string, start, end));
+}
+
+static tr7_t port_from_bytevector(tr7_engine_t tsc, tr7_t bytevec)
+{
+   return mk_port_cond(tsc, port_rep_from_bytevector(tsc, bytevec));
+}
+
+static tr7_t port_from_scratch(tr7_engine_t tsc, int prop)
+{
+   return mk_port_cond(tsc, port_rep_from_scratch(tsc, prop));
+}
+
+static tr7_t port_get_string(tr7_engine_t tsc, tr7_t p)
+{
+   port_t *pt = TR7__PORT__PORT(p);
+   return port_rep_get_string(tsc, pt);
+}
+
+static tr7_t port_get_bytevector(tr7_engine_t tsc, tr7_t p)
+{
+   port_t *pt = TR7__PORT__PORT(p);
+   return port_rep_get_bytevector(tsc, pt);
+}
+
+/*
+**************************************************************************
+*
+* Routines for loading
+*/
+
+static void load_set(tr7_engine_t tsc, tr7_t port, unsigned loadflags, tr7_t loadenv)
+{
+   tsc->loadenv = loadenv;
+   tsc->loadport = port;
+   tsc->loadflags = loadflags;
+}
+
+static int load_enter(tr7_engine_t tsc, tr7_t port, unsigned loadflags)
+{
+   tr7_t e = TR7_CONS3(tsc, tsc->loadport, TR7_FROM_UINT(tsc->loadflags), tsc->loadenv);
+   load_set(tsc, port, loadflags % LOADF_NESTING, e);
+   return 1;
+}
+
+static int load_leave(tr7_engine_t tsc)
+{
+   unsigned loadflags;
+   tr7_t p1, p2;
+
+   p1 = tsc->loadenv;
+   if (!TR7_IS_PAIR(p1))
+      return 0;
+   p2 = TR7_CDR(p1);
+   if (!TR7_IS_PAIR(p2))
+      return 0;
+
+   loadflags = (unsigned)TR7_TO_UINT(TR7_CAR(p2));
+   load_set(tsc, TR7_CAR(p1), loadflags, TR7_CDR(p2));
+   return 1;
+}
+
+static int load_enter_for_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned loadflags)
+{
+   tr7_t p = port_for_file(tsc, f, fn, port_input);
+   return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
+}
+
+static int load_enter_string(tr7_engine_t tsc, uint8_t *start, uint8_t *end, unsigned loadflags)
+{
+   tr7_t p = port_from_string(tsc, TR7_NIL, start, end);
+   return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
+}
+
+static int load_enter_search(
+   tr7_engine_t tsc,
+   const char *basename, int baselength,
+   tr7_strid_t idpath, unsigned loadflags)
+{
+   char path[PATH_MAX + 1];
+   int found = search_access_file(tsc,
+            basename, baselength ? baselength : (int)strlen(basename),
+            path, sizeof path,
+            suffixes_scheme, (int)(sizeof suffixes_scheme / sizeof *suffixes_scheme),
+            tsc->strings[idpath]);
+   return found ? load_enter_for_file(tsc, NULL, path, loadflags) : 0;
+}
+
+static int load_enter_search_import(tr7_engine_t tsc, const char *basename, int baselength)
+{
+   return load_enter_search(tsc, basename, baselength, Tr7_StrID_Library_Path, 0);
+}
+
+static int load_enter_search_load(tr7_engine_t tsc, FILE * f, const char *fn, unsigned loadflags)
+{
+   return f == NULL
+             ? load_enter_search(tsc, fn, 0, Tr7_StrID_Path, loadflags)
+             : load_enter_for_file(tsc, f, fn, loadflags);
+}
+
+static int load_enter_search_include(tr7_engine_t tsc, const char *basename, unsigned loadflags)
+{
+   return load_enter_search(tsc, basename, 0, Tr7_StrID_Include_Path, loadflags);
 }
 
 /*
