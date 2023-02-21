@@ -982,7 +982,7 @@ typedef enum
    cpl_error_kind_t;
 /*
 * Constants for frames: frames are
-* arrays structured as: #(parent args... locals...)
+* arrays structured as: #(parent [lambda caller code] args... locals...)
 */
 typedef enum
 {
@@ -997,7 +997,7 @@ typedef enum
    frame_index_t;
 /*
 * Constants for lambdas descriptors: lambdas descriptors are
-* arrays structured
+* arrays structured as: #(nargs nvars [szStack] code [name file lines])
 */
 typedef enum
 {
