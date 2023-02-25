@@ -741,6 +741,11 @@ typedef struct tr7_vector *tr7_box_t;
 #define PROCID(CODE)     PROCID_##CODE
 #define INSTRID(CODE)    INSTRID_##CODE
 /*
+* helpers for accessing statically defined cells
+* CAUTION: alignment must be consistent
+*/
+#define STATIC_CELL(x)  ((tr7_t)(&(((char*)x)[TR7_TAG_CELL])))
+/*
 * helpers for accessing predefined symbols:
 *
 * - SYMBOL_AT(index)  return the tr7_t value for the symbol at index
@@ -750,7 +755,7 @@ typedef struct tr7_vector *tr7_box_t;
 * - OPER(code)        return the tr7_t value for the operator of code
 * - INSTR(code)       return the tr7_t value for the instruction of code
 */
-#define SYMBOL_AT(IDX)    TR7_FROM_SYMBOL(&predefined_symbols[IDX])
+#define SYMBOL_AT(IDX)    STATIC_CELL(&predefined_symbols[IDX])
 #define SYMBOL(CODE)      SYMBOL_AT(SYMBOLID(CODE))
 #define SYNTAX(CODE)      FROM_SYNTAX(SYNTAXID(CODE))
 #define PROC(CODE)        FROM_PROC(PROCID(CODE))
@@ -1254,10 +1259,6 @@ struct tr7_engine
    tr7_t stof_params;        /* head of parameters a-list */
    tr7_t stof_dynawinds;     /* head of dynamic-wind list */
    tr7_t code;               /* next executed code */
-   tr7_t typdesc_error;      /* record descriptor of error */
-   tr7_t typdesc_read_error; /* record descriptor of read error */
-   tr7_t typdesc_file_error; /* record descriptor of file error */
-   tr7_t typdesc_syntax_var; /* record descriptor of instances of syntax variables */
    tr7_t symbols_set;        /* symbol table */
 
    /* memory manager */
@@ -1511,6 +1512,55 @@ static const char *extensions_suffixes[] = {
 */
 static const char extensions_functions[] = "_tr7_C_functions_";
 #endif
+/*
+* Predefined error record descriptor
+*/
+static alignas(8) tr7_t error_desc[1 + Record_Desc_Idx_First_Field + 2 * Error_Count_Fields] = {
+   TR7_MAKE_HEAD(Record_Desc_Idx_First_Field + 2 * Error_Count_Fields, Tr7_Head_Kind_Record),
+   TR7_VOID,
+   SYMBOL(ERROR),
+   TR7_FALSE,
+   TR7_FROM_INT(Error_Count_Fields),
+   TR7_FALSE, TR7_FALSE,
+   TR7_FALSE, TR7_FALSE
+#if USE_TR7_DEBUG
+   , TR7_FALSE, TR7_FALSE
+#endif
+};
+/*
+* Predefined read-error record descriptor
+*/
+static alignas(8) tr7_t read_error_desc[1 + Record_Desc_Idx_First_Field] = {
+   TR7_MAKE_HEAD(Record_Desc_Idx_First_Field, Tr7_Head_Kind_Record),
+   TR7_VOID,
+   SYMBOL(ERROR),
+   STATIC_CELL(error_desc),
+   TR7_FROM_INT(Error_Count_Fields)
+};
+/*
+* Predefined file-error record descriptor
+*/
+static alignas(8) tr7_t file_error_desc[1 + Record_Desc_Idx_First_Field] = {
+   TR7_MAKE_HEAD(Record_Desc_Idx_First_Field, Tr7_Head_Kind_Record),
+   TR7_VOID,
+   SYMBOL(ERROR),
+   STATIC_CELL(error_desc),
+   TR7_FROM_INT(Error_Count_Fields)
+};
+/*
+* Predefined syntaxic-variable record descriptor
+*/
+static alignas(8) tr7_t synvar_desc[1 + Record_Desc_Idx_First_Field + 2 * 2] = {
+   TR7_MAKE_HEAD(Record_Desc_Idx_First_Field + 2 * 2, Tr7_Head_Kind_Record),
+   TR7_VOID,
+   SYMBOL(SYNVAR),
+   TR7_FALSE,
+   TR7_FROM_INT(2),
+   TR7_FALSE,
+   TR7_FALSE,
+   TR7_FALSE,
+   TR7_FALSE
+};
 /*
 **************************************************************************
 * SECTION MEMORY - Memory management
@@ -2187,10 +2237,6 @@ static void collect_garbage(tr7_engine_t tsc)
 #if USE_TR7_DEBUG && DEBUG_LINES
    tr7_mark(tsc, tsc->line_starts);
 #endif
-   tr7_mark(tsc, tsc->typdesc_error);
-   tr7_mark(tsc, tsc->typdesc_read_error);
-   tr7_mark(tsc, tsc->typdesc_file_error);
-   tr7_mark(tsc, tsc->typdesc_syntax_var);
    tr7_mark(tsc, tsc->code);
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
       tr7_mark(tsc, tsc->stdports[i]);
@@ -8175,39 +8221,33 @@ static tr7_t call_stack(tr7_engine_t tsc)
 * Errors are instances of a record type. SRFI 136 is used for inheritance
 * of record types: read-error and file-error both inherit error.
 */
-static void init_errors(tr7_engine_t tsc)
-{
-   tsc->typdesc_error = mk_record_desc(tsc, SYMBOL(ERROR), TR7_FALSE, Error_Count_Fields);
-   tsc->typdesc_read_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
-   tsc->typdesc_file_error = mk_record_desc(tsc, SYMBOL(ERROR), tsc->typdesc_error, 0);
-}
 /*
 * test if item is an error
 */
 int tr7_is_error(tr7_engine_t tsc, tr7_t item)
 {
-   return tr7_is_record_type(item, tsc->typdesc_error);
+   return tr7_is_record_type(item, STATIC_CELL(error_desc));
 }
 /*
 * test if item is a read error
 */
 int tr7_is_read_error(tr7_engine_t tsc, tr7_t item)
 {
-   return tr7_is_record_type(item, tsc->typdesc_read_error);
+   return tr7_is_record_type(item, STATIC_CELL(read_error_desc));
 }
 /*
 * test if item is a file error
 */
 int tr7_is_file_error(tr7_engine_t tsc, tr7_t item)
 {
-   return tr7_is_record_type(item, tsc->typdesc_file_error);
+   return tr7_is_record_type(item, STATIC_CELL(file_error_desc));
 }
 /*
 * helper for accessing error-object items
 */
 static tr7_t error_item(tr7_engine_t tsc, tr7_t errobj, int index)
 {
-   tr7_record_t rec = tr7_as_record_cond(errobj, tsc->typdesc_error);
+   tr7_record_t rec = tr7_as_record_cond(errobj, STATIC_CELL(error_desc));
    return rec == NULL ? TR7_VOID : rec->items[index];
 }
 /*
@@ -8302,7 +8342,7 @@ static int set_error_desc(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc
 
 static int set_error_mode(tr7_engine_t tsc, const char *s, tr7_t a, int copy)
 {
-   return set_error_desc(tsc, s, a, tsc->typdesc_error, 0);
+   return set_error_desc(tsc, s, a, STATIC_CELL(error_desc), 0);
 }
 
 static int set_error(tr7_engine_t tsc, const char *s, tr7_t a)
@@ -8328,7 +8368,7 @@ static eval_status_t raise_make_error(tr7_engine_t tsc, const char *s, tr7_t a, 
 
 static eval_status_t Error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   return raise_make_error(tsc, s, a, tsc->typdesc_error, 0);
+   return raise_make_error(tsc, s, a, STATIC_CELL(error_desc), 0);
 }
 
 static eval_status_t Error_0(tr7_engine_t tsc, const char *s)
@@ -8363,12 +8403,12 @@ static eval_status_t error_division_by_zero(tr7_engine_t tsc)
 
 static eval_status_t read_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   return raise_make_error(tsc, s, a, tsc->typdesc_read_error, 0);
+   return raise_make_error(tsc, s, a, STATIC_CELL(read_error_desc), 0);
 }
 
 static eval_status_t file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   return raise_make_error(tsc, s, a, tsc->typdesc_file_error, 0);
+   return raise_make_error(tsc, s, a, STATIC_CELL(file_error_desc), 0);
 }
 /***********************************************************/
 
@@ -9469,7 +9509,7 @@ static eval_status_t proc_raise_continuable(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_error(tr7_engine_t tsc, int nargs)
 {
    tr7_t irr = tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL);
-   tr7_t err = make_error(tsc, tsc->typdesc_error, tsc->stack.cur[0], irr);
+   tr7_t err = make_error(tsc, STATIC_CELL(error_desc), tsc->stack.cur[0], irr);
    return raise_error(tsc, err);
 }
 
@@ -14000,7 +14040,7 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
       offset += snprintf(&msg[offset], sizeof msg - offset, "unexpected situation");
       break;
    }
-   return raise_make_error(tsc, msg, TR7_LIST_N(tsc, nargs, tsc->stack.cur), tsc->typdesc_error, 1);
+   return raise_make_error(tsc, msg, TR7_LIST_N(tsc, nargs, tsc->stack.cur), STATIC_CELL(error_desc), 1);
 }
 static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr)
 {
@@ -15003,9 +15043,9 @@ static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
 * handling compilation environment
 */
 #define MAKE_SYNVAR(tsc,name,envit) \
-                  mk_record_instance((tsc), (tsc)->typdesc_syntax_var, \
+                  mk_record_instance((tsc), STATIC_CELL(synvar_desc), \
                         TR7_LIST2((tsc), name, envit))
-#define IS_SYNVAR(tsc,item)   tr7_is_record_type((item), (tsc)->typdesc_syntax_var)
+#define IS_SYNVAR(tsc,item)   tr7_is_record_type((item), STATIC_CELL(synvar_desc))
 #define SYNVAR_NAME(item)     TR7_ITEM_RECORD((item),Record_Idx_First)
 #define SYNVAR_ENVIT(item)    TR7_ITEM_RECORD((item),(Record_Idx_First + 1))
 /*
@@ -18322,7 +18362,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
       if (error.kind == Cpl_No_Error)
          cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
       if (TR7_IS_VOID(error.error))
-         error.error = mk_error_1(tsc, error.text, error.args, tsc->typdesc_error, 0);
+         error.error = mk_error_1(tsc, error.text, error.args, STATIC_CELL(error_desc), 0);
       set_value(tsc, error.error);
    }
    return rc;
@@ -18439,9 +18479,6 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    /* init symbols */
    tsc->symbols_set = symbols_set_initial_value(tsc, config->main_dictionary_size);
    symbols_set_add_predefined_symbols(tsc);
-
-   init_errors(tsc);
-   tsc->typdesc_syntax_var = mk_record_desc(tsc, SYMBOL(SYNVAR), TR7_FALSE, 2);
 
    /* init default environments */
    tsc->curenv = make_null_environment(tsc, config->main_dictionary_size);
