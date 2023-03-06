@@ -9906,12 +9906,18 @@ static eval_status_t proc_add(tr7_engine_t tsc, int nargs)
 /* implement '-' */
 static eval_status_t proc_sub(tr7_engine_t tsc, int nargs)
 {
-   int idx;
+   int idx, done;
    tr7_t t;
    tr7_int_t r, a;
    t = tsc->stack.cur[0];
    if (nargs == 1) {
-      if (!TR7_IS_INT(t) || ((r = -(a = TR7_TO_INT(t))), (r == a)))
+      if (!TR7_IS_INT(t))
+         done = 0;
+      else {
+         r = -TR7_TO_INT(t);
+         done = r == 0 || t != TR7_FROM_INT(r);
+      }
+      if (!done)
          return do_math_opp(tsc, 0, tr7_num_sub);
    }
    else {
