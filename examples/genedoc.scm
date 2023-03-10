@@ -59,12 +59,17 @@
          (write-char char))))
 
 (define (prelude)
-   (write-string "<meta charset='utf-8' emacsmode='-*- markdown -*-'>\n")
-   (write-string "<link rel='stylesheet' href='https://casual-effects.com/markdeep/latest/apidoc.css?'>\n"))
+   (write-string "<meta charset='utf-8'>
+<link rel='stylesheet' href='https://casual-effects.com/markdeep/latest/slate.css?'>
+<style>
+.md .longToc { font-size: 70%; width: 230px; }
+body { left: 260px; }
+</style>\n"))
 
 (define (postlude)
-   (write-string "<script>markdeepOptions={tocStyle:'medium'};</script>\n")
-   (write-string "<!-- Markdeep: --><script src='https://casual-effects.com/markdeep/latest/markdeep.min.js?'></script>\n"))
+   (write-string "<!-- Markdeep: -->
+<script>markdeepOptions={tocStyle:'long' definitionStyle:'long', linkAPIDefinitions: true, inlineCodeLang: 'PyxlScript'};</script>
+<script src='https://casual-effects.com/markdeep/latest/markdeep.min.js?'></script>\n"))
 
 (define (process-std)
    (process-auto automate-std))

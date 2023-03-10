@@ -408,6 +408,21 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 #endif
 #define TR7_FIT_UINT(x)    (0 == ((x) >> TR7_INT_WIDTH))
 /*
+* ### functions for manipulating integers
+*/
+TR7_EXPORT int tr7_is_integer(tr7_t item);
+TR7_EXPORT tr7_t tr7_from_int(tr7_engine_t tsc, tr7_int_t value);
+TR7_EXPORT tr7_int_t tr7_to_int(tr7_t item);
+/*
+* The function `tr7_is_integer` test if `item` is a TR7 integer and returns
+* 1 if it is the case and 0 otherwise.
+*
+* The function `tr7_from_int` returns the tr7_t instance for the integer
+* of 'value'.
+*
+* The function `tr7_to_int` returns the tr7_int_t value of the 'item'.
+* It assumes that 'item' is a TR7 integer.
+*
 *****************************************************************************
 * Defining doubles
 * ----------------
@@ -432,6 +447,17 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 #define TR7_AS_DOUBLE(t)    ((tr7_double_t)TR7_AS_PTR(t,TR7_TAG_DOUBLE))
 #define TR7_FROM_DOUBLE(p)  TR7_FROM_PTR(p,TR7_TAG_DOUBLE)
 /*
+* ### functions for manipulating doubles
+*/
+TR7_EXPORT tr7_t tr7_from_double(tr7_engine_t tsc, double value);
+TR7_EXPORT double tr7_to_double(tr7_t item);
+/*
+* The function `tr7_from_double` returns the tr7_t instance for the double
+* of 'value'.
+*
+* The function `tr7_to_double` returns the double value of the 'item'.
+* It assumes that 'item' is a TR7 number.
+*
 *****************************************************************************
 * Defining specials
 * -----------------
@@ -554,6 +580,21 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 #define TR7_CHAR_MAX      (TR7_VSP_UVALUE_MAX > UINT_MAX ? UINT_MAX \
                                                          : TR7_VSP_UVALUE_MAX)
 /*
+* ### functions for manipulating characters
+*/
+TR7_EXPORT int tr7_is_character(tr7_t item);
+TR7_EXPORT tr7_t tr7_from_character(tr7_engine_t tsc, tr7_char_t value);
+TR7_EXPORT tr7_char_t tr7_to_character(tr7_t item);
+/*
+* The function `tr7_is_character` test if `item` is a TR7 character and returns
+* 1 if it is the case and 0 otherwise.
+*
+* The function `tr7_from_character` returns the tr7_t instance for the character
+* of 'value'.
+*
+* The function `tr7_to_character` returns the character value of the 'item'.
+* It assumes that 'item' is a TR7 character.
+*
 *****************************************************************************
 * Defining tr7_pair_t
 * -------------------
@@ -2029,6 +2070,37 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 #define TR7ARG_PROPER_LIST     _TR7ARG_(_TR7ARGNUM_PROPER_LIST_)
 #define TR7ARG_BOX             _TR7ARG_(_TR7ARGNUM_BOX_)
 /*
+**************************************************************************
+* Utility functions
+* -----------------
+*
+* ### predicates on numbers
+*/
+TR7_EXPORT int tr7_is_number(tr7_t t);
+TR7_EXPORT int tr7_is_real(tr7_t t);
+TR7_EXPORT int tr7_is_exact(tr7_t t);
+TR7_EXPORT int tr7_is_exact_integer(tr7_t t);
+TR7_EXPORT int tr7_is_NaN(tr7_t t);
+TR7_EXPORT int tr7_is_finite(tr7_t t);
+TR7_EXPORT int tr7_is_infinite(tr7_t t);
+/*
+* The functions above
+* ### convert list to/from vector
+*/
+TR7_EXPORT tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list);
+TR7_EXPORT tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector);
+
+
+
+TR7_EXPORT int tr7_is_procedure(tr7_t t);
+
+
+
+
+
+
+
+/*
 *****************************************************************************
 */
 typedef struct tr7_config tr7_config_t;
@@ -2095,46 +2167,6 @@ TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 
 
-
-TR7_EXPORT tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list);
-TR7_EXPORT tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector);
-
-
-
-
-
-
-
-TR7_EXPORT int tr7_is_procedure(tr7_t t);
-
-
-
-/*
-* numbers
-*/
-
-TR7_EXPORT tr7_t tr7_from_int(tr7_engine_t tsc, tr7_int_t value);
-TR7_EXPORT tr7_t tr7_from_double(tr7_engine_t tsc, double value);
-
-TR7_EXPORT int tr7_is_number(tr7_t t);
-TR7_EXPORT int tr7_is_integer(tr7_t t);
-TR7_EXPORT int tr7_is_real(tr7_t t);
-TR7_EXPORT int tr7_is_exact(tr7_t t);
-TR7_EXPORT int tr7_is_exact_integer(tr7_t t);
-TR7_EXPORT int tr7_is_NaN(tr7_t t);
-TR7_EXPORT int tr7_is_finite(tr7_t t);
-TR7_EXPORT int tr7_is_infinite(tr7_t t);
-
-TR7_EXPORT tr7_int_t tr7_to_int(tr7_t p);
-TR7_EXPORT double tr7_to_double(tr7_t p);
-
-/*
-* characters
-*/
-TR7_EXPORT tr7_t tr7_from_character(tr7_engine_t tsc, tr7_char_t value);
-TR7_EXPORT tr7_char_t tr7_to_character(tr7_t t);
-TR7_EXPORT int tr7_is_character(tr7_t t);
-
 /*
 * holding values keep them out of GC
 */
@@ -2167,6 +2199,8 @@ TR7_EXPORT void tr7_display(tr7_engine_t tsc, tr7_t item);
 TR7_EXPORT int tr7_display_string(tr7_engine_t tsc, const char *s);
 TR7_EXPORT void tr7_flush(tr7_engine_t tsc);
 
+/*
+*/
 TR7_EXPORT int tr7_is_error(tr7_engine_t tsc, tr7_t item);
 TR7_EXPORT int tr7_is_read_error(tr7_engine_t tsc, tr7_t item);
 TR7_EXPORT int tr7_is_file_error(tr7_engine_t tsc, tr7_t item);
