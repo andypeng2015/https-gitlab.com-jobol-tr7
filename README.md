@@ -37,6 +37,7 @@ Links
 
 For TR7:
 
+- **Home** at https://jobol.gitlab.io/tr7/
 - **Download TR7** at https://gitlab.com/jobol/tr7
 - **Report of issue** at https://gitlab.com/jobol/tr7
 - **Mailing list**: https://listes.lautre.net/cgi-bin/mailman/listinfo/tr7
