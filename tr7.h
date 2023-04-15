@@ -1508,7 +1508,7 @@ TR7_EXPORT int         tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos
 * Defining symbols
 * ----------------
 *
-* Strings are implemented using buffers
+* Symbols are implemented using buffers
 *
 * Macros for manipulating symbols from tr7_buffer_t values
 *
@@ -2084,7 +2084,10 @@ TR7_EXPORT int tr7_is_NaN(tr7_t t);
 TR7_EXPORT int tr7_is_finite(tr7_t t);
 TR7_EXPORT int tr7_is_infinite(tr7_t t);
 /*
-* The functions above
+* The functions above are the C equivalent functions of the Scheme
+* predicates `number?`, `real?`, `exact?`, `exact-integer?`, `nan?`,
+* `finite?` and `infinite?`
+*
 * ### convert list to/from vector
 */
 TR7_EXPORT tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list);
