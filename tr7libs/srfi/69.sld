@@ -30,6 +30,6 @@
     string-ci-hash
     hash-by-identity
   )
-  (include "69.scm")
+  (begin (include "69.scm"))
 )
 
