@@ -1,3 +1,5 @@
+(import (scheme base) (scheme char))
+
 (define *default-bound* (- (expt 2 29) 3))
 
 (define (%string-hash s ch-conv bound)

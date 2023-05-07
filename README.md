@@ -32,6 +32,8 @@ This version, 1.0.3, is complete and efficient. Though released with a
 Effort is now put on documentation, so the next version, 1.0.3,
 will have a good documentation. Stay tuned.
 
+For the known issues, see https://gitlab.com/jobol/tr7/-/issues.
+
 Links
 -----
 

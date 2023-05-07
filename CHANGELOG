@@ -1,3 +1,12 @@
+# next
+
+* Fixes
+   - minus 0 is now 0 not 0.0
+   - import of (srfi 69)
+
+* Added
+   - tr7-environment->list get a depth
+
 # 1.0.3 (2023/02/08)
 
 * Fixes
