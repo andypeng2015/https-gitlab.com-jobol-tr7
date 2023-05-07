@@ -450,10 +450,11 @@ in later versions.
    the current environment
 
 ~~~~~~~~~~~~~~~~ Scheme
-(tr7-environment->list [ENV])
+(tr7-environment->list [ENV [DEPTH]])
 ~~~~~~~~~~~~~~~~
 
-   list the symbols of the environment
+   list the symbols of the environment ENV (current environment by default)
+   until the DEPTH (zero or default means as much as possible)
 
 
 ### library (tr7 extension)

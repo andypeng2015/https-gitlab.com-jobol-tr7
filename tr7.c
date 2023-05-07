@@ -13751,8 +13751,10 @@ static int env2list_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
 static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
 {
    tr7_t env = nargs > 0 ? tsc->stack.cur[0] : tsc->curenv;
+   tr7_int_t d = nargs > 1 ? TR7_TO_INT(tsc->stack.cur[1]) : 0;
+   int depth = 0 < d && d <= INT_MAX ? (int)d : INT_MAX;
    tr7_t list = TR7_NIL;
-   environment_enumerate(tsc, env, env2list_cb, &list);
+   environment_enumerate_depth(tsc, env, env2list_cb, &list, depth);
    return do_pop_continue_single(tsc, nargs, list);
 }
 /* procedure 'environment?' */
@@ -19305,7 +19307,7 @@ _BEGIN_LIBRARY_(tr7_environment, "tr7/environment")
    _PROC___(proc_is_defined, "defined?", 1, 2, TR7ARG_SYMBOL TR7ARG_ENVIRONMENT, DEFP)
    _PROC___(proc_symbols_set, "symbols-set", 0, 0, NULL, SYMSET)
    _PROC___(proc_current_environment, "current-environment", 0, 0, NULL, CURR_ENV)
-   _PROC___(proc_environment_list, "tr7-environment->list", 0, 1, TR7ARG_ENVIRONMENT, ENVIRONMENT_LIST)
+   _PROC___(proc_environment_list, "tr7-environment->list", 0, 2, TR7ARG_ENVIRONMENT TR7ARG_NATURAL, ENVIRONMENT_LIST)
 _END_LIBRARY_(tr7_environment)
 #endif
 
