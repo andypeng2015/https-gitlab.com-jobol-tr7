@@ -17496,19 +17496,18 @@ static int cpl_eval_cond_expand(cpl_t cpl, tr7_t req)
 
 static int cpl_get_cond_expand(cpl_t cpl, tr7_t args, tr7_t *found)
 {
+   tr7_t clause;
    for(;; args = TR7_CDR(args) ) {
       if (TR7_IS_NIL(args))
          return 0;
-      else if (!TR7_IS_PAIR(args))
+      if (!TR7_IS_PAIR(args))
          return cpl_error_improper_list(cpl, args);
-      else {
-         tr7_t clause = TR7_CAR(args);
-         if (!TR7_IS_PAIR(clause))
-            return cpl_error_syntax(cpl, "invalid cond-expand clause", clause);
-         else if (cpl_eval_cond_expand(cpl, TR7_CAR(clause)) > 0) {
-            *found = TR7_CDR(clause);
-            return 1;
-         }
+      clause = TR7_CAR(args);
+      if (!TR7_IS_PAIR(clause))
+         return cpl_error_syntax(cpl, "invalid cond-expand clause", clause);
+      if (cpl_eval_cond_expand(cpl, TR7_CAR(clause)) > 0) {
+         *found = TR7_CDR(clause);
+         return 1;
       }
    }
 }
