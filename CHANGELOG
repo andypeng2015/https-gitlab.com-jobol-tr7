@@ -1,8 +1,9 @@
-# next
+# 1.0.4 (2023/05/10)
 
 * Fixes
    - minus 0 is now 0 not 0.0
-   - import of (srfi 69)
+   - import of (srfi 69) now possible
+   - fixe evaluation order in cond-expand
 
 * Added
    - tr7-environment->list get a depth
