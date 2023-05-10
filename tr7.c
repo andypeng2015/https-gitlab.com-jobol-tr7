@@ -17516,7 +17516,7 @@ static int syn_cond_expand(cpl_t cpl, tr7_t args)
 {
    tr7_t exprs;
    int rc = cpl_get_cond_expand(cpl, args, &exprs);
-   return rc <= 0 ? rc : compile_optional_sequence(cpl, exprs);
+   return rc <= 0 ? rc : TR7_IS_PAIR(exprs) ? compile_body(cpl, exprs) : 0;
 }
 
 
