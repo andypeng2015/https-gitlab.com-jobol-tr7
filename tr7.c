@@ -172,6 +172,20 @@
 #define USE_TR7_TRACE 1
 #endif
 /*
+* Features for numbers
+* ----------------------------+---+----------------------------------
+*  Macro                       Def  Description
+* ----------------------------+---+----------------------------------
+*  USE_MATH                   : 1 : Allows use of functions of math.h
+*  USE_BIGINT                 : 0 : Implement big integers
+*/
+#ifndef USE_MATH
+#define USE_MATH 1
+#endif
+#ifndef USE_BIGINT
+#define USE_BIGINT 0
+#endif
+/*
 * TR7 specific features
 * ----------------------------+---+----------------------------------
 *  Macro                       Def  Description
@@ -180,7 +194,6 @@
 *  DUMP_LAMBDAS               : 0 : Allows to dump code of lambdas
 *  SHOW_OPCODES               : 1 : Allows to show names of opcodes
 *  USE_ASCII_NAMES            : 1 : Allows naming ASCII control codes
-*  USE_MATH                   : 1 : Allows use of functions of math.h
 *  EXTRA_TRACING              : 1 : Add extra data to trace execution (if USE_TR7_TRACE)
 *  IGNORE_UNKNOWN_SHARP       : 1 : Ignore unknown sharp expression
 *  AUTO_SHARP_TO_SYMBOL       : 0 : Translate unknown sharp expression to symbol
@@ -200,9 +213,6 @@
 #endif
 #ifndef USE_ASCII_NAMES
 #define USE_ASCII_NAMES 1
-#endif
-#ifndef USE_MATH
-#define USE_MATH 1
 #endif
 #ifndef EXTRA_TRACING
 #define EXTRA_TRACING 1

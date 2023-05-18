@@ -1759,6 +1759,43 @@ TR7_EXPORT tr7_t  tr7_vector_set(tr7_t vec, size_t ielem, tr7_t value);
 *    a valid index: `0 <= ielem < tr7_vector_length(vec)`
 * 
 **************************************************************************
+* Definition of tr7_bigint_t
+* --------------------------
+*
+* Bigint's coefficients are in little endian order: the lower are placed first.
+*/
+typedef struct tr7_bigint *tr7_bigint_t;
+/*
+* They are a structure made of:
+*/
+struct tr7_bigint
+{
+   tr7_head_t head;     /* content length, immutability and kind */
+   tr7_uint_t coefs[];  /* the coefs */
+};
+/*
+* Macros for manipulating bigints are:
+*/
+#define TR7_CELL_IS_BIGINT(c)       TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Big_Int)
+#define TR7_CELL_TO_BIGINT(c)       ((tr7_bigint_t)(c))
+#define TR7_IS_BIGINT(t)            TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Big_Int)
+#define TR7_TO_BIGINT(t)            ((tr7_bigint_t)TR7_TO_CELL(t))
+#define TR7_AS_BIGINT(t)            (TR7_IS_BIGINT(t) ? TR7_TO_BIGINT(t) : NULL)
+#define TR7_FROM_BIGINT(r)          TR7_FROM_CELL(r)
+
+#define TR7_BIGINT_LENGTH(r)        TR7_HEAD_UVALUE((r)->head)
+#define TR7_BIGINT_COEFS(r)         ((r)->coefs)
+#define TR7_BIGINT_COEF(r,i)        (TR7_BIGINT_COEFS(r)[i])
+
+#define TR7_CELL_BIGINT_LENGTH(c)   TR7_BIGINT_LENGTH(TR7_CELL_TO_BIGINT(c))
+#define TR7_CELL_BIGINT_COEFS(c)    TR7_BIGINT_COEFS(TR7_CELL_TO_BIGINT(c))
+#define TR7_CELL_BIGINT_COEF(c,i)   TR7_BIGINT_COEF(TR7_CELL_TO_BIGINT(c),i)
+
+#define TR7_LENGTH_BIGINT(t)        TR7_BIGINT_LENGTH(TR7_TO_BIGINT(t))
+#define TR7_COEFS_BIGINT(t)         TR7_BIGINT_COEFS(TR7_TO_BIGINT(t))
+#define TR7_COEF_BIGINT(t,i)        TR7_BIGINT_COEF(TR7_TO_BIGINT(t),i)
+/*
+**************************************************************************
 * Defining foreign pointers
 * -------------------------
 *
