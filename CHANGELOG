@@ -1,3 +1,13 @@
+# 1.0.5 (next...)
+
+* Added
+
+* Fixes
+   - detection of overflow in multiplications when builtins not available
+
+* Changed
+   - internal handling of numbers
+
 # 1.0.4 (2023/05/10)
 
 * Fixes
