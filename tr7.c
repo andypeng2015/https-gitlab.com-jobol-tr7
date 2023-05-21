@@ -6269,6 +6269,23 @@ static int mk_sharp_const(tr7_engine_t tsc, tr7_t *resu, const char *name, size_
          return 0;
       }
       goto bad;
+   case 'e': /* #e (exact) */
+      if (name[1] == '#')
+         return mk_sharp_const(tsc, resu, &name[2], length - 2);
+      /* TODO: process decimals as real exacts */
+      /* TODO: processe exponents 5e10 is exact no? */
+      x = decode_decimal(name + 1, length - 1);
+      break;
+   case 'i': /* #i (inexact) */
+      /* TODO: process integers as inexacts */
+      if (name[1] == '#') {
+         int s = mk_sharp_const(tsc, resu, &name[2], length - 2);
+         if (s == 0)
+            *resu = tr7_from_double(tsc, (double)TR7_TO_INT(*resu));
+         return s;
+      }
+      *resu = tr7_from_double(tsc, atof(&name[1])); /* TODO: length ? */
+      return 0;
    case 'o': /* #o (octal) */
       x = decode_octal(name + 1, length - 1);
       break;
@@ -6837,6 +6854,8 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
             }
             port_unread_char(tsc, pt, car);
             return read_other_sharp(tsc, pt, 'u');
+         case 'e':
+         case 'i':
          case 't':
          case 'f':
          case 'o':
