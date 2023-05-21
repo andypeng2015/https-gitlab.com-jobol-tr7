@@ -6247,32 +6247,28 @@ symbol:
 }
 
 /* make constant */
-static tr7_t mk_sharp_const(tr7_engine_t tsc, const char *name, size_t length)
+static int mk_sharp_const(tr7_engine_t tsc, tr7_t *resu, const char *name, size_t length)
 {
    tr7_char_t c;
    long x;
    char low[STRBUFFSIZE];
-
-   if (length == 1) {
-      if (name[0] == 't')
-         return TR7_TRUE;
-      if (name[0] == 'f')
-         return TR7_FALSE;
-      goto bad;
-   }
 
    if (tsc->loadflags & LOADF_FOLDCASE)
       name = fold(low, name, length);
 
    switch (name[0]) {
    case 't':
-      if (length != 4 || memcmp(name, "true", 4))
-         goto bad;
-      return TR7_TRUE;
+      if (length == 1 || (length == 4 && memcmp(&name[1], "rue", 3) == 0)) {
+         *resu = TR7_TRUE;
+         return 0;
+      }
+      goto bad;
    case 'f':
-      if (length != 5 || memcmp(name, "false", 5))
-         goto bad;
-      return TR7_FALSE;
+      if (length == 1 || (length == 5 && memcmp(&name[1], "alse", 4) == 0)) {
+         *resu = TR7_FALSE;
+         return 0;
+      }
+      goto bad;
    case 'o': /* #o (octal) */
       x = decode_octal(name + 1, length - 1);
       break;
@@ -6287,13 +6283,17 @@ static tr7_t mk_sharp_const(tr7_engine_t tsc, const char *name, size_t length)
       break;
    case '\\': /* #\ (character) */
       c = decode_character(name + 1, length - 1);
-      if (c != WEOF)
-         return TR7_FROM_CHAR(c);
+      if (c != WEOF) {
+         *resu = TR7_FROM_CHAR(c);
+         return 0;
+      }
       /*@fallthrough@*/
    default:
-bad:  return TR7_NIL;
+bad:  *resu = TR7_NIL;
+      return -1;
    }
-   return tr7_from_int(tsc, x);
+   *resu = tr7_from_int(tsc, x);
+   return 0;
 }
 /*
 **************************************************************************
@@ -6856,11 +6856,11 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
                return Token_Error;
             if (!strbuff_stop(tsc))
                return Token_Error;
-            tsc->values[0] = mk_sharp_const(tsc, strbuff_head(tsc), strbuff_length(tsc));
+            res = mk_sharp_const(tsc, &tsc->values[0], strbuff_head(tsc), strbuff_length(tsc));
 #if USE_TR7_DEBUG
             line_starts_update(tsc, pt, tsc->values[0]);
 #endif
-            return TR7_IS_NIL(tsc->values[0]) ? Token_Error : Token_Value;
+            return res < 0 ? Token_Error : Token_Value;
          default:
             if (car < '0' || car > '9')
                return read_other_sharp(tsc, pt, car);
@@ -10217,7 +10217,7 @@ static eval_status_t proc_str2num(tr7_engine_t tsc, int nargs)
          return Error_1(tsc, "bad radix", tsc->stack.cur[1]); /* TODO NEW-STYLE-ERROR */
    }
    if (*s == '#' && length > 1)   /* no use of base! assume zero terminated string */
-      r = mk_sharp_const(tsc, s + 1, length - 1);
+      mk_sharp_const(tsc, &r, s + 1, length - 1);
    else if (pf == 0 || pf == 10)
       r = mk_atom(tsc, s, length);
    else {
