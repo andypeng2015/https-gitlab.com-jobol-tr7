@@ -32,7 +32,6 @@
    lset-union  lset-intersection  lset-difference  lset-xor  lset-diff+intersection
    lset-union! lset-intersection! lset-difference! lset-xor! lset-diff+intersection!
   )
-  (begin (include "list.scm"))
-)
+  (include "list.scm"))
 
 
