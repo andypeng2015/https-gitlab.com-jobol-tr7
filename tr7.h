@@ -1771,7 +1771,7 @@ typedef struct tr7_bigint *tr7_bigint_t;
 struct tr7_bigint
 {
    tr7_head_t head;     /* content length, immutability and kind */
-   tr7_uint_t coefs[];  /* the coefs */
+   tr7_uint_t coefs[];  /* the coefs MUST be unsigned */
 };
 /*
 * Macros for manipulating bigints are:

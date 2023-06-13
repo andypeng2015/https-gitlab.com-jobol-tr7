@@ -183,7 +183,7 @@
 #define USE_MATH 1
 #endif
 #ifndef USE_BIGINT
-#define USE_BIGINT 0
+#define USE_BIGINT 1
 #endif
 /*
 * TR7 specific features
@@ -2146,6 +2146,13 @@ mark_cell:
       extend = NCELL_OF_TYPE(struct tr7_cptr);
       goto mark_cell_next;
 
+#if USE_BIGINT
+   case Tr7_Head_Kind_Big_Int:
+      exmark = 0;
+      extend = 1 + TR7_CELL_BIGINT_LENGTH(cell);
+      goto mark_cell_next;
+#endif
+
    case Tr7_Head_Kind_Continuation:
       exmark = 1 + TR7_HEAD_VALUE(TR7_CELL_HEAD(cell));
       break;
@@ -2279,6 +2286,13 @@ mark_cell:
       exmark = 0;
       extend = NCELL_OF_TYPE(struct tr7_cptr);
       goto mark_cell_next;
+
+#if USE_BIGINT
+   case Tr7_Head_Kind_Big_Int:
+      exmark = 0;
+      extend = 1 + TR7_CELL_BIGINT_LENGTH(cell);
+      goto mark_cell_next;
+#endif
 
    case Tr7_Head_Kind_Continuation:
       exmark = 1 + TR7_HEAD_VALUE(TR7_CELL_HEAD(cell));
@@ -4351,7 +4365,36 @@ static int dl_load_ext(tr7_engine_t tsc, const char *name, const char *libname)
 #endif
 /*
 **************************************************************************
-* SECTION OVERFLOW
+* SECTION BIGINTS - Handle big integers
+* ---------------
+* memo: frexp, ldexp
+*/
+#if USE_BIGINT
+/*
+* define the types for our need
+*/
+#define BIGINT_COEF_T      tr7_uint_t
+#define BIGINT_COEF_MAX    TR7_UINT_MAX
+#define BIGINT_SIZE_T      tr7_uint_t
+/*
+* include the operations
+*/
+#include "bigint.c"
+/*
+* allocation of bigint
+*/
+static tr7_t alloc_bigint(tr7_engine_t tsc, size_t len)
+{
+   tr7_bigint_t bi = get_cells(tsc, 1 + len, 0);
+   if (bi == NULL)
+      return TR7_NIL;
+   TR7_CELL_HEAD(bi) = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Big_Int);
+   return push_recent_cell(tsc, bi);
+}
+#endif
+/*
+**************************************************************************
+* SECTION OVERFLOW - Arithmetic with overflow detection
 * ----------------
 */
 #if IGNORE_OVERFLOWS
@@ -4452,19 +4495,22 @@ static double sqrt(double x) {
 }
 #endif
 
-
-/* get number atom (integer) */
-tr7_t tr7_from_int(tr7_engine_t tsc, tr7_int_t num)
-{
-   /* TODO shift to long integer if overflow */
-   return TR7_FROM_INT(num);
-}
-
+/* get number atom (double) */
 tr7_t tr7_from_double(tr7_engine_t tsc, double n)
 {
    tr7_double_t x = GET_CELLS(tsc, x, 0);
    *x = n;
    return push_recent_alloc(tsc, TR7_FROM_DOUBLE(x));
+}
+
+/* get number atom (integer) */
+tr7_t tr7_from_int(tr7_engine_t tsc, tr7_int_t num)
+{
+   if (TR7_INT_MIN_VAL <= num && num <= TR7_INT_MAX_VAL)
+      return TR7_FROM_INT(num);
+#if USE_BIGINT
+#endif
+   return tr7_from_double(tsc, (double)num);
 }
 
 int tr7_is_number(tr7_t t)
@@ -4474,11 +4520,20 @@ int tr7_is_number(tr7_t t)
    case TR7_TAG_OINT:
    case TR7_TAG_DOUBLE:
       return 1;
+#if USE_BIGINT
+   case TR7_TAG_CELL:
+      switch (TR7_KIND_CELL(t)) {
+      case Tr7_Head_Kind_Big_Int:
+         return 1;
+      default:
+         break;
+      }
+      return 0;
+#endif
    default:
       return 0;
    }
 }
-
 int tr7_is_integer(tr7_t t)
 {
    double x;
@@ -4489,6 +4544,16 @@ int tr7_is_integer(tr7_t t)
    case TR7_TAG_DOUBLE:
       x = *TR7_TO_DOUBLE(t);
       return isfinite(x) && round(x) == x;
+#if USE_BIGINT
+   case TR7_TAG_CELL:
+      switch (TR7_KIND_CELL(t)) {
+      case Tr7_Head_Kind_Big_Int:
+         return 1;
+      default:
+         break;
+      }
+      return 0;
+#endif
    default:
       return 0;
    }
@@ -4622,12 +4687,17 @@ tr7_compare_t tr7_cmp_num(tr7_t a, tr7_t b)
 
 /*
 **************************************************************************
-*
+* SECTION NUMBER
+* memo: frexp, ldexp
+#ifndef USE_BIGINT
 */
 
 enum any_num_kind {
    num_kind_int,
    num_kind_double,
+#if USE_BIGINT
+   num_kind_bigint,
+#endif
    num_kind_unset
 };
 

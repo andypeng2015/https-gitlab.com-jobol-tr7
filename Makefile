@@ -36,6 +36,10 @@ MFLAGS = '-DVERSION="${VERSION}"'
 LDFLAGS = -Wl,--gc-sections,-z,relro,-z,now
 SYSLIBS += -lm
 
+# Dependencies
+TR7DEPS += tr7.h
+TR7DEPS += bigint.c
+
 # name of binary targets
 LIBSTA = libtr7.a
 LIBSO = libtr7.so.$(MAJOR)
@@ -81,10 +85,10 @@ $(LIBSO): tr7.dyn.o
 $(TR7I): examples/tr7i.c tr7.c tr7.h
 	$(CC) $(CFLAGS) -I. -o $(TR7I) examples/tr7i.c tr7.c $(LDFLAGS) $(SYSLIBS) -DDEFLIBPATH='"$(TR7LIBPATH)"'
 
-tr7.sta.o: tr7.c tr7.h
+tr7.sta.o: tr7.c $(TR7DEPS)
 	$(CC) $(CFLAGS) -c -o tr7.sta.o  tr7.c -ffunction-sections
 
-tr7.dyn.o: tr7.c tr7.h
+tr7.dyn.o: tr7.c $(TR7DEPS)
 	$(CC) $(CFLAGS) -c -o tr7.dyn.o tr7.c -fPIC
 
 clean:
@@ -141,6 +145,10 @@ install-dyn: libtr7.so $(LIBSO) tr7.h
 	install -D -t $(DESTDIR)$(LIBDIR) libtr7.so $(LIBSO)
 	install -D -t $(DESTDIR)$(INCDIR) tr7.h
 
+# bigint test
+
+bi: bigint.c
+	gcc -o bi bigint.c -DTEST=1 -Wall -Wextra -pedantic -Wno-unused-parameter -g
 
 #---------------------
 # GNUMake compatible only
