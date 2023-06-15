@@ -6064,66 +6064,42 @@ static int load_enter_search_include(tr7_engine_t tsc, const char *basename, uns
 */
 /* ========== atoms implementation  ========== */
 
-static tr7_int_t decode_binary(const char *s, size_t length)
+static int string_to_int(const char *s, size_t length, tr7_int_t *resu, unsigned base)
 {
    const char *end = &s[length];
-   signed char c;
+   char c;
    tr7_int_t x = 0;
-   while(s != end)
-      if ((c = *s++) == '_')
-         ;
-      else if ((c -= '0'), (0 <= c && c <= 1))
-         x = (x << 1) + c;
-      else
-         break;
-   return x;
+   while(s != end) {
+      c = *s++;
+      if (c != '_') {
+         c -= '0';
+         if (c < 0)
+            return 0;
+         if (c > 9) {
+            c -= 'a' - '0';
+            if (c < 0 || c > 25) {
+               c += 'a' - 'A';
+               if (c < 0 || c > 25)
+                  return -1;
+            }
+            c += 10;
+         }
+         if ((unsigned)c >= base
+          || overflow_mul(x, (tr7_int_t)base, &x)
+          || overflow_add(x, (tr7_int_t)c, &x))
+            return -1;
+      }
+   }
+   *resu = x;
+   return 0;
 }
 
-static tr7_int_t decode_octal(const char *s, size_t length)
+static int decode_integer_string(tr7_engine_t tsc, const char *s, size_t length, tr7_t *result, unsigned base)
 {
-   const char *end = &s[length];
-   signed char c;
-   tr7_int_t x = 0;
-   while(s != end)
-      if ((c = *s++) == '_')
-         ;
-      else if ((c -= '0'), (0 <= c && c <= 7))
-         x = (x << 3) + c;
-      else
-         break;
-   return x;
-}
-
-static tr7_int_t decode_decimal(const char *s, size_t length)
-{
-   const char *end = &s[length];
-   signed char c;
-   tr7_int_t x = 0;
-   while(s != end)
-      if ((c = *s++) == '_')
-         ;
-      else if ((c -= '0'), (0 <= c && c <= 9))
-         x = (x * 10) + c;
-      else
-         break;
-   return x;
-}
-
-static tr7_uint_t decode_hexa(const char *s, size_t length)
-{
-   const char *end = &s[length];
-   signed char c;
-   tr7_uint_t x = 0;
-   while(s != end)
-      if ((c = *s++) == '_')
-         ;
-      else if (((c -= '0'),             (0 <= c && c <= 9))
-            || ((c += '0' - 'a' + 10),  (10 <= c && c <= 15))
-            || ((c += 'a' - 'A'),       (10 <= c && c <= 15)))
-         x = (x << 4) + c;
-      else
-         break;
-   return x;
+   tr7_int_t x;
+   int rc = string_to_int(s, length, &x, base);
+   *result = rc ? TR7_NIL : tr7_from_int(tsc, x); /* TODO TR7_NIL? */
+   return rc;
 }
 
 static tr7_char_t decode_character(const char *s, size_t length)
@@ -6136,11 +6112,9 @@ static tr7_char_t decode_character(const char *s, size_t length)
    else if (lf == length)
       utf8_to_char((uint8_t*)s, &c);
    else if (f == 'x') {
-      c = (tr7_char_t)decode_hexa(s + 1, length - 1);
-#if TR7_CHAR_MAX != UINT_MAX
-      if (c > TR7_CHAR_MAX)
-         c = WEOF;
-#endif
+      tr7_int_t x;
+      int rc = string_to_int(s + 1, length - 1, &x, 16);
+      c = rc < 0 || (tr7_uint_t)x > (tr7_uint_t)TR7_CHAR_MAX ? WEOF : (tr7_char_t)x;
    }
    else {
       switch(length) {
@@ -6274,8 +6248,7 @@ static int mk_sharp_const(tr7_engine_t tsc, tr7_t *resu, const char *name, size_
          return mk_sharp_const(tsc, resu, &name[2], length - 2);
       /* TODO: process decimals as real exacts */
       /* TODO: processe exponents 5e10 is exact no? */
-      x = decode_decimal(name + 1, length - 1);
-      break;
+      return decode_integer_string(tsc, name + 1, length - 1, resu, 10);
    case 'i': /* #i (inexact) */
       /* TODO: process integers as inexacts */
       if (name[1] == '#') {
@@ -6287,17 +6260,14 @@ static int mk_sharp_const(tr7_engine_t tsc, tr7_t *resu, const char *name, size_
       *resu = tr7_from_double(tsc, atof(&name[1])); /* TODO: length ? */
       return 0;
    case 'o': /* #o (octal) */
-      x = decode_octal(name + 1, length - 1);
-      break;
+      return decode_integer_string(tsc, name + 1, length - 1, resu, 8);
    case 'd': /* #d (decimal) */
-      x = decode_decimal(name + 1, length - 1);
+      return decode_integer_string(tsc, name + 1, length - 1, resu, 10);
       break;
    case 'x': /* #x (hexadecimal) */
-      x = decode_hexa(name + 1, length - 1);
-      break;
+      return decode_integer_string(tsc, name + 1, length - 1, resu, 16);
    case 'b': /* #b (binary) */
-      x = decode_binary(name + 1, length - 1);
-      break;
+      return decode_integer_string(tsc, name + 1, length - 1, resu, 2);
    case '\\': /* #\ (character) */
       c = decode_character(name + 1, length - 1);
       if (c != WEOF) {
