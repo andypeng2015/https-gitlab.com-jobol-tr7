@@ -2,6 +2,7 @@
 
 * Added
    - processing of #e and #i
+   - library (scheme division) = (srfi 141)
 
 * Fixes
    - detection of overflow in multiplications when builtins not available
