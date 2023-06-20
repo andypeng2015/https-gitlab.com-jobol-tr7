@@ -10312,7 +10312,7 @@ static eval_status_t proc_exact(tr7_engine_t tsc, int nargs)
       dd = *TR7_TO_DOUBLE(x);
       if (modf(dd, &dd) != 0.0)
          return Error_1(tsc, "not integral:", x); /* TODO NEW-STYLE-ERROR */
-      if (dd > (double)TR7_INT_MAX || dd < (double)TR7_INT_MIN)
+      if (dd > (double)TR7_INT_MAX_VAL || dd < (double)TR7_INT_MIN_VAL)
          return Error_1(tsc, "out of range:", x); /* TODO NEW-STYLE-ERROR */
       x = TR7_FROM_INT((tr7_int_t)dd);
    }

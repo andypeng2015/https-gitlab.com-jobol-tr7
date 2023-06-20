@@ -388,13 +388,19 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 * 
 * The limits of the integer in that system are:
 *
-* - `TR7_INT_MAX`: maximum signed integer value
-* - `TR7_INT_MIN`: minimum signed integer value
-* - `TR7_UINT_MAX`: maximum unsigned integer value
+* - `TR7_INT_MAX`: maximum signed integer value for full type tr7_int_t
+* - `TR7_INT_MIN`: minimum signed integer value for full type tr7_int_t
+* - `TR7_UINT_MAX`: maximum unsigned integer value for full type tr7_uint_t
+* - `TR7_INT_MAX_VAL`: maximum signed integer value
+* - `TR7_INT_MIN_VAL`: minimum signed integer value
+* - `TR7_UINT_MAX_VAL`: maximum unsigned integer value
 */
-#define TR7_INT_MAX        (INTPTR_MAX >> TR7_WIDTH_INT)
-#define TR7_INT_MIN        (INTPTR_MIN >> TR7_WIDTH_INT)
-#define TR7_UINT_MAX       (UINTPTR_MAX >> TR7_WIDTH_INT)
+#define TR7_INT_MAX        INTPTR_MAX
+#define TR7_INT_MIN        INTPTR_MIN
+#define TR7_UINT_MAX       UINTPTR_MAX
+#define TR7_INT_MAX_VAL    (TR7_INT_MAX >> TR7_WIDTH_INT)
+#define TR7_INT_MIN_VAL    (TR7_INT_MIN >> TR7_WIDTH_INT)
+#define TR7_UINT_MAX_VAL   (TR7_UINT_MAX >> TR7_WIDTH_INT)
 /*
 * Macro for checking if an integer value fits the integer encoding
 *
@@ -2492,7 +2498,7 @@ typedef struct tr7_cfunc
 *
 */
 
-#endif
+#endif /* _TR7_H */
 /*
 Local variables:
 c-file-style: "k&r"
