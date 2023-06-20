@@ -19,19 +19,30 @@
 *   - FEATURING    Handles feature adapation, options of compiling
 *   - INCLUDING    Includes
 *   - CONSTANTS    Declaration of constants
-*   - TYPING       Global main types
+*   - INTERNAL_TR7 Internal tr7_t typing
+*   - MACROS       Declaration of macros
+*   - ENUMERATIONS Definition of enumerations
+*   - CALLBACKS    Definition of callbacks
+*   - STRUCTURES   Definition of structures
+*   - DECLARATION  Predeclaration of functions
 *   - DATA         Global variables
-*   - DECLARATION  Predeclaration of functions and macros
 *   - MEMORY       Memory management
 *   - RECENTS      Holding of recent allocations
 *   - PAIRS        Management of pairs
 *   - LISTS        Management of lists
 *   - CHARACTER    Management of characters
+*   - CONTROL_CHARACTER Control character naming
 *   - IMMUTABLE    Immutable flag for cells
 *   - BUFFERS      Management of buffers
-*   - BYTEVECTOR   Management of bytevectors
-*   - STRING       Management of strings
-*   - SYMBOL       Management of symbols
+*   - BYTEVECTORS  Management of bytevectors
+*   - STRINGS      Management of strings
+*   - SYMBOLS      Management of symbols
+*   - VECTORS      Management of vectors
+*   - SYMBOLS_SET  Management of symbol set
+*   - FILE_SEARCH  Searching of files
+*   - EXTENSIONS   Handle extensions
+*   - BIGINTS      Handle big integers
+*   - OVERFLOW     Arithmetic with overflow detection
 *
 **************************************************************************
 *
@@ -41,7 +52,7 @@
 #define _WANT_DECLARATIONS_
 /*
 **************************************************************************
-* SECTION FEATURING
+* SECTION FEATURING Handles feature adapation, options of compiling
 * -----------------
 *
 * The macros below define what R7RS libraries to implement.
@@ -376,7 +387,7 @@
 #endif
 /*
 **************************************************************************
-* SECTION INCLUDING
+* SECTION INCLUDING - Includes
 * -----------------
 *
 * get tr7.h
@@ -462,7 +473,7 @@
 #endif
 /*
 **************************************************************************
-* SECTION CONSTANTS
+* SECTION CONSTANTS - Declaration of constants
 * -----------------
 *
 * length of a buffer receiving utf8 encoding of a char
@@ -505,8 +516,8 @@
 #define CPL_LET_VALUES     4     /* let-values */
 /*
 **************************************************************************
-* SECTION INTERNAL_TYPES
-* ----------------------
+* SECTION INTERNAL_TR7 - Internal tr7_t typing
+* --------------------
 *
 *****************************************************************************
 * Subdefinition of the VSP kind VSP_INTERNAL
@@ -694,7 +705,7 @@ typedef struct tr7_vector *tr7_box_t;
 #define SET_BOX(t,v)         BOX_SET(TO_BOX(t),(v))
 /*
 *************************************************************************
-* SECTION MACROS
+* SECTION MACROS - Declaration of macros
 * --------------
 *
 * Some macro of general duty
@@ -788,8 +799,8 @@ typedef struct tr7_vector *tr7_box_t;
             ((tsc)->stack.cur += (n))
 /*
 **************************************************************************
-* SECTION TYPING-ENUMERATION
-* --------------------------
+* SECTION ENUMERATIONS - Definition of enumerations
+* --------------------
 *
 * Definition of syntaxid_t, the syntax codes enumeration
 */
@@ -1058,8 +1069,8 @@ typedef enum
    port_flag_t;
 /*
 **************************************************************************
-* SECTION TYPING-CALLBACKS
-* ------------------------
+* SECTION CALLBACKS - Definition of callbacks
+* -----------------
 *
 * Few predefinitions for callbacks
 */
@@ -1084,8 +1095,8 @@ typedef eval_status_t (*tr7_proc_t)(tr7_engine_t tsc, int nargs);
 typedef int (*cplcb_t)(cpl_t, tr7_t);
 /*
 **************************************************************************
-* SECTION TYPING-STRUCTURES
-* -------------------------
+* SECTION STRUCTURES - Definition of structures
+* ------------------
 *
 * structure for reporting compiling errors
 */
@@ -1328,7 +1339,7 @@ typedef struct
    libdef_t;
 /*
 **************************************************************************
-* SECTION DECLARATION
+* SECTION DECLARATION - Predeclaration of functions
 * -------------------
 *
 * forward declarations of some functions
@@ -1369,8 +1380,8 @@ static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t import, 
 #include __FILE__
 /*
 **************************************************************************
-* SECTION DATA
-* -------------
+* SECTION DATA - Global variables
+* ------------
 *
 * table of predefined symbols
 */
@@ -1494,7 +1505,7 @@ static const char extensions_functions[] = "_tr7_C_functions_";
 #endif
 /*
 **************************************************************************
-* SECTION MEMORY
+* SECTION MEMORY - Memory management
 * --------------
 *
 * allocate 'len' bytes
@@ -2241,7 +2252,7 @@ static void *get_cells(tr7_engine_t tsc, unsigned n, int final)
 }
 /*
 **************************************************************************
-* SECTION RECENTS
+* SECTION RECENTS - Holding of recent allocations
 * ---------------
 *
 * To retain recent allocs before interpreter knows about them - Tehom
@@ -2302,7 +2313,7 @@ static tr7_t push_recent_cell(tr7_engine_t tsc, void *last)
 }
 /*
 **************************************************************************
-* SECTION PAIRS
+* SECTION PAIRS - Management of pairs
 * -------------
 *
 * creation of count pairs linked together with the given cars and the given cdr
@@ -2402,7 +2413,7 @@ tr7_t tr7_cdddar_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cddar_or_void(t))
 tr7_t tr7_cddddr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdddr_or_void(t)); }
 /*
 **************************************************************************
-* SECTION LISTS
+* SECTION LISTS - Management of lists
 * -------------
 *
 * Compute the length of the list 'a'
@@ -2731,7 +2742,7 @@ tr7_t tr7_meme(tr7_t x, tr7_t list)
 }
 /*
 **************************************************************************
-* SECTION CHARACTER
+* SECTION CHARACTER - Management of characters
 * -----------------
 *
 * create a character
@@ -3009,7 +3020,7 @@ static const char *fold(char *dst, const char *src, size_t length)
 }
 /*
 **************************************************************************
-* SECTION CONTROL_CHARACTER
+* SECTION CONTROL_CHARACTER - Control character naming
 * -------------------------
 *
 * special management for control characters
@@ -3067,7 +3078,7 @@ static int get_control_name(char *buf, size_t size, tr7_char_t c)
 }
 /*
 **************************************************************************
-* SECTION IMMUTABLE
+* SECTION IMMUTABLE - Immutable flag for cells
 * -----------------
 *
 * test if 't' is immutable
@@ -3086,7 +3097,7 @@ void tr7_set_immutable(tr7_t t)
 }
 /*
 **************************************************************************
-* SECTION BUFFERS
+* SECTION BUFFERS - Management of buffers
 * ---------------
 *
 * Create a tr7_t holding a buffer of 'kind' pointing the buffer 'buf'
@@ -3116,8 +3127,8 @@ static void finalize_buffer(tr7_engine_t tsc, tr7_cell_t a)
 }
 /*
 **************************************************************************
-* SECTION BYTEVECTOR
-* ------------------
+* SECTION BYTEVECTORS - Management of bytevectors
+* -------------------
 *
 * create a new bytevector pointing a 'mem'ory of 'len'gth bytes
 */
@@ -3162,8 +3173,8 @@ tr7_t tr7_make_bytevector(tr7_engine_t tsc, size_t len)
 }
 /*
 **************************************************************************
-* SECTION STRING
-* --------------
+* SECTION STRINGS - Management of strings
+* ---------------
 *
 * Management of strings
 */
@@ -3349,8 +3360,8 @@ int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car)
 }
 /*
 **************************************************************************
-* SECTION SYMBOL
-* --------------
+* SECTION SYMBOLS - Management of symbols
+* ---------------
 *
 * management of symbols.
 *
@@ -3399,8 +3410,8 @@ tr7_char_t tr7_symbol_ref(tr7_t symbol, size_t pos)
 }
 /*
 **************************************************************************
-* SECTION VECTOR
-* --------------
+* SECTION VECTORS - Management of vectors
+* ---------------
 *
 * management of vectors
 *
@@ -3503,7 +3514,7 @@ tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector)
 }
 /*
 **************************************************************************
-* SECTION SYMBOLS_SET
+* SECTION SYMBOLS_SET - Management of symbol set
 * -------------------
 *
 * There is one symbols' set global. It is a vector of
@@ -3594,7 +3605,7 @@ static tr7_t symbols_set_all_symbols(tr7_engine_t tsc)
 #endif
 /*
 **************************************************************************
-* SECTION FILE_SEARCH
+* SECTION FILE_SEARCH - Searching of files
 * -------------------
 *
 * locate a file based on a dirname of dirlength,
@@ -3696,8 +3707,8 @@ static int search_access_file(
 }
 /*
 **************************************************************************
-* SECTION DYNAMIC_LIBRARIES
-* -------------------------
+* SECTION EXTENSIONS - Handle extensions
+* ------------------
 * Handle shared library for load-extension
 */
 #if USE_TR7_EXTENSION
