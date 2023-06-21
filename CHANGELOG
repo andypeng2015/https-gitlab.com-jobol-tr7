@@ -1,9 +1,11 @@
 # 1.0.5 (next...)
 
 * Added
+   - processing of #e and #i
 
 * Fixes
    - detection of overflow in multiplications when builtins not available
+   - fix result of floor/ when reminder is nul and denominator is negative
 
 * Changed
    - internal handling of numbers

@@ -4486,7 +4486,7 @@ static int any_num_div_floor_int(any_num_t *n, any_num_t *nn, tr7_int_t i)
    }
    q = n->value._int / i;
    r = n->value._int % i;
-   if ((r ^ i) < 0) {
+   if (r != 0 && (r ^ i) < 0) {
       r += i;
       q--;
    }
