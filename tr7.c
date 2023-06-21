@@ -15484,6 +15484,11 @@ static cpl_qq_type_t cpl_qq_get_type(cpl_t cpl, tr7_t item)
    return cpl_qq_Other;
 }
 
+/*
+* checks if item has unquoting for depth
+* returns 1 if no unquoting is needed and item cvan be safely quoted
+* returns 0 otherwise
+*/
 static int cpl_qq_can_quote(cpl_t cpl, tr7_t item, int depth)
 {
    tr7_int_t idx;
@@ -15493,11 +15498,12 @@ static int cpl_qq_can_quote(cpl_t cpl, tr7_t item, int depth)
       return 1;
 
    case cpl_qq_List:
-      while (TR7_IS_PAIR(item)) {
+      do {
          if (!cpl_qq_can_quote(cpl, TR7_CAR(item), depth))
             return 0;
          item = TR7_CDR(item);
       }
+      while (cpl_qq_get_type(cpl, item) == cpl_qq_List);
       return cpl_qq_can_quote(cpl, item, depth);
 
    case cpl_qq_Vector:
