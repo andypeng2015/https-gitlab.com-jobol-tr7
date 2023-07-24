@@ -6078,10 +6078,10 @@ static int load_enter_search_include(tr7_engine_t tsc, const char *basename, uns
 static int string_to_int(const char *s, size_t length, tr7_int_t *resu, unsigned base)
 {
    const char *end = &s[length];
-   char c;
+   signed char c;
    tr7_int_t x = 0;
    while(s != end) {
-      c = *s++;
+      c = *(const signed char*)s++;
       if (c != '_') {
          c -= '0';
          if (c < 0)
