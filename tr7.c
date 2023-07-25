@@ -228,7 +228,7 @@
 * ----------------------------+-------+----------------------------------
 *  ITEM_NSEGMENT              :    10 : Maximum count of segments
 *  ITEM_SEGSIZE           : 150000000 : Count of cell per segment
-*  NSEGMENT_INITIAL           :     3 : Initial count of segment
+*  NSEGMENT_INITIAL           :     1 : Initial count of segment
 *  NRECENTS                   :    30 : Count of temporary protected cells
 *  STRBUFFSIZE                :   256 : Size internal buffer
 *  SCRATCH_SIZE               :   256 : Default block size for scratch
