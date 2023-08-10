@@ -182,6 +182,7 @@
 *  AUTO_SHARP_TO_SYMBOL       : 0 : Translate unknown sharp expression to symbol
 *  NO_WCHAR                   : 0 : Dont use wchar.h
 #  IGNORE_OVERFLOWS           : 1 : Ignore any integer overflow (default to 1 at the moment, will change)
+*  DEBUG_LINES                : 1 : When USE_TR7_DEBUG is on, also track lines
 */
 #ifndef HAS_GREEDY_SYNTAX
 #define HAS_GREEDY_SYNTAX 1
@@ -220,6 +221,9 @@
 #endif
 #ifndef IGNORE_OVERFLOWS
 #define IGNORE_OVERFLOWS 1
+#endif
+#ifndef DEBUG_LINES
+#define DEBUG_LINES 1
 #endif
 /*
 * Internal constants
@@ -1001,7 +1005,9 @@ typedef enum
 #if USE_TR7_DEBUG
    Frame_Idx_Lambda,    /* index refering the lambda */
    Frame_Idx_Caller,    /* index refering the caller frame */
+#if DEBUG_LINES
    Frame_Idx_Code,      /* index refering the current code */
+#endif
 #endif
    Frame_Idx_Arg0       /* index of the first argument */
 }
@@ -1020,8 +1026,10 @@ typedef enum
    Lambda_Idx_Code,      /* the code to be executed */
 #if USE_TR7_DEBUG
    Lambda_Idx_Name,      /* name of the lambda */
+#if DEBUG_LINES
    Lambda_Idx_Filename,  /* filename */
    Lambda_Idx_LineTrack, /* linetrack data */
+#endif
 #endif
    Lambda_Count_Idx      /* size of the vector for lambda description */
 }
@@ -1103,7 +1111,7 @@ typedef int (*cplcb_t)(cpl_t, tr7_t);
 typedef struct
 {
    cpl_error_kind_t kind;   /* kind of error if any */
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    int         line;   /* line of the error */
 #endif
    const char *text;   /* text explaining the error */
@@ -1133,7 +1141,7 @@ struct cpl_s
    int           std;     /* current stack depth */
    int           maxstd;  /* max stack depth */
    cpl_error_t  *error;   /* error reporting */
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    tr7_t         cur_line;    /* current line */
    tr7_t         line_starts; /* alist of line starts */
    tr7_t         filename;    /* filename */
@@ -1179,7 +1187,7 @@ typedef struct
 typedef struct _port_
 {
    unsigned flags;        /* flags of the port */
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    int line;              /* current line number */
 #endif
    union {
@@ -1304,7 +1312,7 @@ struct tr7_engine
 
    const char *strings[__Tr7_StrID_Count__];
    tr7_t datums;        /* handling references when reading s-expr */
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    int last_line;       /* last readen line or start of line_starts */
    tr7_t line_starts;   /* a-list of starts of lines */
 #endif
@@ -1359,7 +1367,7 @@ static tr7_t get_stdport(tr7_engine_t tsc, int num);
 static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7_t anchors);
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t tok);
 static int do_load(tr7_engine_t tsc);
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
 static int compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
 #else
@@ -2176,7 +2184,7 @@ static void collect_garbage(tr7_engine_t tsc)
    tr7_mark(tsc, tsc->loadport);
    tr7_mark(tsc, tsc->loadenv);
    tr7_mark(tsc, tsc->datums);
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    tr7_mark(tsc, tsc->line_starts);
 #endif
    tr7_mark(tsc, tsc->typdesc_error);
@@ -5014,13 +5022,14 @@ static tr7_t mk_closure(tr7_engine_t tsc, tr7_t description, tr7_t activation_fr
    return push_recent_cell(tsc, x);
 }
 
+static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdepth, tr7_t expr
 #if USE_TR7_DEBUG
-static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdepth, tr7_t expr,
-   tr7_t name, tr7_t filename, tr7_t linestarts)
-#else
-static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdepth, tr7_t expr)
+   , tr7_t name
+#if DEBUG_LINES
+   , tr7_t filename, tr7_t linestarts
 #endif
-{
+#endif
+) {
    tr7_t lambda_desc = alloc_vector(tsc, Lambda_Count_Idx);
    if (!TR7_IS_NIL(lambda_desc)) {
       tr7_vector_t desc = TR7_TO_VECTOR(lambda_desc);
@@ -5032,8 +5041,10 @@ static tr7_t mk_lambda_desc(tr7_engine_t tsc, int nargs, int nlocals, int stdept
 #endif
 #if USE_TR7_DEBUG
       TR7_VECTOR_ITEM(desc, Lambda_Idx_Name) = name;
+#if DEBUG_LINES
       TR7_VECTOR_ITEM(desc, Lambda_Idx_Filename) = filename;
       TR7_VECTOR_ITEM(desc, Lambda_Idx_LineTrack) = linestarts;
+#endif
 #endif
    }
    return lambda_desc;
@@ -5257,11 +5268,14 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
 static tr7_t mk_record_fun(tr7_engine_t tsc, int nargs, int nlocals, tr7_t fun)
 {
    return mk_closure(tsc,
+      mk_lambda_desc(tsc, nargs, nlocals, 0, fun
 #if USE_TR7_DEBUG
-      mk_lambda_desc(tsc, nargs, nlocals, 0, fun, TR7_VOID, TR7_VOID, TR7_NIL),
-#else
-      mk_lambda_desc(tsc, nargs, nlocals, 0, fun),
+                     , TR7_VOID
+#if DEBUG_LINES
+                     , TR7_VOID, TR7_NIL
 #endif
+#endif
+      ),
       TR7_NIL,
       Tr7_Head_Kind_Lambda);
 }
@@ -5591,7 +5605,7 @@ static port_t *port_rep_for_file(tr7_engine_t tsc, FILE * f, unsigned prop, cons
       pt->flags = port_file | prop;
       pt->rep.stdio.file = f;
       pt->rep.stdio.filename = fn == NULL ? TR7_VOID : tr7_make_string_copy(tsc, fn);
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
       pt->line = 1;
 #endif
       pt->unread.count = 0;
@@ -5616,7 +5630,7 @@ static port_t *port_rep_from_filename(tr7_engine_t tsc, const char *fn, int prop
 static void port_rep_init(port_t *pt, tr7_t item, uint8_t *start, uint8_t *end, int flags)
 {
    pt->flags = flags;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    pt->line = 1;
 #endif
    pt->rep.inmem.item = item;
@@ -6415,7 +6429,7 @@ static tr7_t strbuff_string(tr7_engine_t tsc)
 * This coding is chosen for its short use of memory
 * in soite of its low performance on queries.
 */
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
 /*
 * Helper for function search_line below.
 */
@@ -6641,7 +6655,7 @@ static int read_directive(tr7_engine_t tsc, port_t *pt)
          if (car == '\n' || car == WEOF) {
             if (!strbuff_stop_trim(tsc))
                break;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
             if (car == '\n')
                pt->line++;
 #endif
@@ -6680,7 +6694,7 @@ static int skip_block_comment_port(tr7_engine_t tsc, port_t *pt)
          }
          break;
       default:
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
          if (car == '\n')
             pt->line++;
 #endif
@@ -6767,7 +6781,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
       case WEOF:
          return Token_EOF;
       case '\n':
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
          pt->line++;
          /*@fallthrough@*/
 #endif
@@ -6779,7 +6793,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
          while ((car = port_read_char(tsc, pt)) != '\n')
             if (car == WEOF)
                return Token_EOF;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
          pt->line++;
 #endif
          break;
@@ -6804,7 +6818,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
             tsc->values[0] = strbuff_string(tsc);
          else
             tsc->values[0] = tr7_get_symbol_length(tsc, strbuff_head(tsc), strbuff_length(tsc), 1);
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
             line_starts_update(tsc, pt, tsc->values[0]);
 #endif
          return Token_Value;
@@ -6857,7 +6871,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
             if (!strbuff_stop(tsc))
                return Token_Error;
             res = mk_sharp_const(tsc, &tsc->values[0], strbuff_head(tsc), strbuff_length(tsc));
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
             line_starts_update(tsc, pt, tsc->values[0]);
 #endif
             return res < 0 ? Token_Error : Token_Value;
@@ -6891,7 +6905,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
          if (strbuff_length(tsc) == 1 && *strbuff_head(tsc) == '.')
             return Token_Dot;
          tsc->values[0] = mk_atom(tsc, strbuff_head(tsc), strbuff_length(tsc));
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
          line_starts_update(tsc, pt, tsc->values[0]);
 #endif
          return Token_Value;
@@ -8145,14 +8159,18 @@ static tr7_t call_stack(tr7_engine_t tsc)
       tr7_vector_t frame = TR7_TO_VECTOR(iter);
       tr7_t lambda = TR7_VECTOR_ITEM(frame, Frame_Idx_Lambda);
       tr7_vector_t desc = TR7_TO_VECTOR(lambda);
-      tr7_t code = TR7_VECTOR_ITEM(frame, Frame_Idx_Code);
       tr7_t name = TR7_VECTOR_ITEM(desc, Lambda_Idx_Name);
-      tr7_t file = TR7_VECTOR_ITEM(desc, Lambda_Idx_Filename);
-      int line = search_line(TR7_VECTOR_ITEM(desc, Lambda_Idx_LineTrack), code, TR7_VOID);
       int nargs = TR7_TO_INT(TR7_VECTOR_ITEM(desc, Lambda_Idx_nArgs));
       tr7_t *arg0 = &TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0);
       tr7_t args = tr7_cons_n(tsc, nargs < 0 ? -nargs : nargs, arg0, TR7_NIL);
+#if DEBUG_LINES
+      tr7_t code = TR7_VECTOR_ITEM(frame, Frame_Idx_Code);
+      tr7_t file = TR7_VECTOR_ITEM(desc, Lambda_Idx_Filename);
+      int line = search_line(TR7_VECTOR_ITEM(desc, Lambda_Idx_LineTrack), code, TR7_VOID);
       tr7_t cur = TR7_LIST4(tsc, name, args, file, TR7_FROM_INT(line));
+#else
+      tr7_t cur = TR7_LIST2(tsc, name, args);
+#endif
       result = TR7_CONS2(tsc, cur, result);
       iter = TR7_VECTOR_ITEM(frame, Frame_Idx_Caller);
    }
@@ -8259,9 +8277,13 @@ static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc, 
       port_t *pt = TR7__PORT__PORT(tsc->loadport);
 
       if ((pt->flags & port_file) && TR7_IS_STRING(pt->rep.stdio.filename)) {
-         int ln = pt->line;
          const char *fname = (const char*)TR7_CONTENT_STRING(pt->rep.stdio.filename);
+#if DEBUG_LINES
+         int ln = pt->line;
          sts = snprintf(sbuf, sizeof sbuf, "(%s : %i) ", fname, ln);
+#else
+         sts = snprintf(sbuf, sizeof sbuf, "(%s) ", fname);
+#endif
          if (sts > 0 && sts < (int)sizeof sbuf)
             offset = sts;
       }
@@ -9273,7 +9295,7 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
 static eval_status_t _oper_ieval(tr7_engine_t tsc)
 {
    int rc;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    rc = compile(tsc, tsc->stack.cur[0], TR7_VOID, TR7_NIL);
 #else
    rc = compile(tsc, tsc->stack.cur[0]);
@@ -13264,7 +13286,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
    int sts = 0;
    int insts;
    token_type_t tok;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    tr7_t holder = line_starts_holder_get(tsc, pt);
 #endif
    tok = read_token(tsc, pt);
@@ -13281,7 +13303,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
          insts = do_read_with_token(tsc, pt, funq, tok);
          if (insts >= 0 && sts >= 0) {
             pair = tr7_cons(tsc, tsc->values[0], TR7_NIL);
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
             line_starts_holder_set(tsc, holder, pair);
 #endif
             if (!TR7_IS_PAIR(pair))
@@ -13291,7 +13313,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
                prev = &TR7_CDR(pair);
             }
          }
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
          else
             line_starts_holder_drop(tsc, holder);
          holder = line_starts_holder_get(tsc, pt);
@@ -13320,7 +13342,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
       if (tok != Token_Right_Par)
          sts = do_read_mix_status(sts, -read_error_unclosed_parenthesis);
    }
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    line_starts_holder_drop(tsc, holder);
 #endif
    tsc->values[0] = sts < 0 ? TR7_NIL : head;
@@ -13495,7 +13517,7 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
    int sts;
    int tok;
    tr7_t result = TR7_NIL;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    tr7_t filename = pt->flags & port_file ? pt->rep.stdio.filename : TR7_VOID;
    int line = pt->line;
    tsc->last_line = line;
@@ -13537,7 +13559,7 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
    }
    while (all);
    tsc->values[0] = result;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    tsc->line_starts = tr7_reverse_in_place(tsc->line_starts, TR7_NIL);
    tsc->values[1] = filename;
    tsc->values[2] = tsc->line_starts;
@@ -13591,7 +13613,7 @@ static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
    POP(tsc, nargs);
    save_code_next(tsc);
    rc = read_port(tsc, pt);
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    tsc->nvalues = 1; /* drop extra values */
 #endif
    return rc;
@@ -13621,7 +13643,7 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
 static eval_status_t _oper_repl_compile(tr7_engine_t tsc)
 {
    tr7_t expr = tsc->values[0];
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    tr7_t filename = tsc->values[1];
    tr7_t linetrack = tsc->values[2];
 #endif
@@ -13637,7 +13659,7 @@ static eval_status_t _oper_repl_compile(tr7_engine_t tsc)
       tr7_flush(tsc);
    }
    stack_push_safe_1(tsc, OPER(REPL_EVAL));
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    return do_compile(tsc, expr, filename, linetrack);
 #else
    return do_compile(tsc, expr);
@@ -13710,18 +13732,22 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
             }
          }
       }
+#if USE_TR7_DEBUG
       for (n = 0, i = tr7_error_stack(tsc, x); TR7_IS_PAIR(i) ; n++, i = TR7_CDR(i)) {
          log_str(tsc, "\n   #");
          log_item(tsc, TR7_FROM_INT(n));
          log_str(tsc, " in ");
          log_item_string(tsc, TR7_CAAR(i));
+#if DEBUG_LINES
          log_str(tsc, " at ");
          log_item_string(tsc, TR7_CADDAR(i));
          log_str(tsc, ":");
          log_item(tsc, TR7_CAR(TR7_CDDDAR(i)));
+#endif
          log_str(tsc, " args ");
          log_item(tsc, TR7_CADAR(i));
       }
+#endif
    }
    else {
       log_str(tsc, "Exception: ");
@@ -14130,7 +14156,9 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
    if (TR7_IS_NIL(tsc->code) && TR7_IS_VECTOR(x))
       x = TR7_ITEM_VECTOR(x, Frame_Idx_Caller);
    TR7_VECTOR_ITEM(frame, Frame_Idx_Caller) = x;
+#if DEBUG_LINES
    TR7_VECTOR_ITEM(frame, Frame_Idx_Code) = TR7_VECTOR_ITEM(desc, Lambda_Idx_Code);
+#endif
 #endif
 
    /* set locals with arguments */
@@ -14329,7 +14357,7 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
    tr7_record_t rec;
    eval_status_t sts;
    tr7_vector_t sublocs, locals = TR7_AS_VECTOR(tsc->stof_locals);
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG  && DEBUG_LINES
    tr7_t fake, *savcode = locals == NULL ? &fake : &TR7_VECTOR_ITEM(locals, Frame_Idx_Code);
 #endif
    while(!TR7_IS_NIL(code)) {
@@ -14371,7 +14399,7 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(PROC))
 
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
          *savcode = code;
 #endif
          nargs = TR7_TO_INT(TR7_CAR(code));
@@ -14388,7 +14416,7 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(CALL))
 
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
          *savcode = code;
 #endif
          nargs = TR7_TO_INT(TR7_CAR(code));
@@ -14758,7 +14786,7 @@ static eval_status_t execute(tr7_engine_t tsc, tr7_t code)
 /*
 * Initialisation of a compiling context for a given engine and upper.
 */
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
 static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error, tr7_t filename, tr7_t linetrack)
 #else
 static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
@@ -14779,7 +14807,7 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    error->expr = TR7_VOID;
    error->error = TR7_VOID;
    error->kind = Cpl_No_Error;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    cpl->cur_line = TR7_IS_PAIR(linetrack) ? TR7_CDAR(linetrack) : TR7_FROM_INT(0);
    cpl->line_starts = TR7_NIL;
    cpl->force_line = 1;
@@ -14803,7 +14831,7 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
    cpl->std = 0;
    cpl->maxstd = 0;
    cpl->error = upper->error;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    cpl->cur_line = upper->cur_line;
    cpl->line_starts = TR7_NIL;
    cpl->filename = upper->filename;
@@ -14836,7 +14864,7 @@ static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 static int cpl_error(cpl_t cpl, const char *text, tr7_t args, cpl_error_kind_t kind)
 {
    cpl->error->kind = kind;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    cpl->error->line = TR7_TO_INT(cpl->cur_line);
 #endif
    cpl->error->text = text;
@@ -14849,7 +14877,7 @@ static int cpl_error(cpl_t cpl, const char *text, tr7_t args, cpl_error_kind_t k
 static int cpl_error_eval(cpl_t cpl, tr7_t error)
 {
    cpl->error->kind = Cpl_Error_Eval;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    cpl->error->line = TR7_TO_INT(cpl->cur_line);
 #endif
    cpl->error->error = error;
@@ -14910,7 +14938,7 @@ static int cpl_error_not_a_symbol(cpl_t cpl, tr7_t args)
 */
 static int cpl_emit(cpl_t cpl, tr7_t cont)
 {
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    if (!TR7EQ(cpl->cur_line, TR7_FROM_INT(0))) {
       int setline = cpl->force_line;
       if (setline)
@@ -14961,12 +14989,14 @@ static int cpl_emit4(cpl_t cpl, tr7_t v1, tr7_t v2, tr7_t v3, tr7_t v4)
 */
 static int cpl_make_lambda(cpl_t cpl, tr7_t name, int nargs, tr7_t *result)
 {
+   *result = mk_lambda_desc(cpl->tsc, nargs, cpl->count, cpl->maxstd, cpl->cont
 #if USE_TR7_DEBUG
-   *result = mk_lambda_desc(cpl->tsc, nargs, cpl->count, cpl->maxstd, cpl->cont,
-                                          name, cpl->filename, cpl->line_starts);
-#else
-   *result = mk_lambda_desc(cpl->tsc, nargs, cpl->count, cpl->maxstd, cpl->cont);
+                           , name
+#if DEBUG_LINES
+                           , cpl->filename, cpl->line_starts
 #endif
+#endif
+                           );
    return TR7_IS_NIL(*result) ? cpl_oom(cpl) : 0;
 }
 /*
@@ -15657,7 +15687,7 @@ static int syn_if(cpl_t cpl, tr7_t args)
    if (TR7_IS_NIL(iffalse))
       iffalse = cont;
    else {
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
       cpl->force_line = 1;
 #endif
       compile_expression(cpl, iffalse);
@@ -15667,13 +15697,13 @@ static int syn_if(cpl_t cpl, tr7_t args)
    if (TR7_IS_NIL(iftrue))
       iftrue = cont;
    else {
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
       cpl->force_line = 1;
 #endif
       compile_expression(cpl, iftrue);
       iftrue = cpl->cont;
    }
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    cpl->force_line = 1;
 #endif
    cpl->cont = iffalse;
@@ -17655,7 +17685,7 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
 
       /* process the content */
       if (rc > 0) {
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
          tr7_t cur_line = cpl->cur_line;
          tr7_t filename = cpl->filename;
          tr7_t line_starts = cpl->line_starts;
@@ -17665,7 +17695,7 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
          cpl->line_starts = cpl->tsc->values[2];
 #endif
          rc = fun(cpl, cpl->tsc->values[0], closure);
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
          cpl->force_line = 1;
          cpl->cur_line = cur_line;
          cpl->filename = filename;
@@ -17774,7 +17804,7 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
       first = TR7_CAR(head);
       args = TR7_CDR(head);
 
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
       cpl_init(&lcpl, cpl->tsc, cpl->error, cpl->filename, cpl->tsc->line_starts);
 #else
       cpl_init(&lcpl, cpl->tsc, cpl->error);
@@ -18222,7 +18252,7 @@ static int compile_expr_checked(cpl_t cpl, tr7_t expr, int predeclared)
 static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared)
 {
    int rc;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    tr7_t line = cpl->cur_line;
    tr7_pair_t pos = tr7_assq_pair(expr, cpl->tsc->line_starts);
    if (pos != NULL)
@@ -18231,7 +18261,7 @@ static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared)
    rc = compile_expr_checked(cpl, expr, predeclared);
    if (rc < 0 && TR7_IS_VOID(cpl->error->expr))
       cpl->error->expr = expr;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    cpl->cur_line = line;
 #endif
    return rc;
@@ -18261,7 +18291,7 @@ static int compile_ensure_root_lambda(cpl_t cpl)
       rc = 0;
    else {
       rc = cpl_make_lambda(cpl, TR7_VOID, 0, &cpl->cont);
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
       cpl->force_line = 1;
 #endif
       if (rc >= 0)
@@ -18271,7 +18301,7 @@ static int compile_ensure_root_lambda(cpl_t cpl)
 }
 
 /* procedure 'compile' */
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
 static int compile(tr7_engine_t tsc, tr7_t expr, tr7_t filename, tr7_t linetrack)
 #else
 static int compile(tr7_engine_t tsc, tr7_t expr)
@@ -18283,7 +18313,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
 
    push_recent_alloc(tsc, expr); /*TODO remove that line when possible */
 
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    push_recent_alloc(tsc, filename); /*TODO remove that line when possible */
    tsc->line_starts = linetrack; /*TODO move to cpl? */
    cpl_init(&cpl, tsc, &error, filename, linetrack);
@@ -18308,13 +18338,13 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
 }
 
 /* procedure 'compile' */
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr, tr7_t filename, tr7_t linetrack)
 #else
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 #endif
 {
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    int rc = compile(tsc, expr, filename, linetrack);
 #else
    int rc = compile(tsc, expr);
@@ -18325,7 +18355,7 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 /* procedure 'compile' */
 static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 {
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    int rc = compile(tsc, tsc->stack.cur[0], TR7_VOID, TR7_NIL);
 #else
    int rc = compile(tsc, tsc->stack.cur[0]);
@@ -18380,7 +18410,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->c_nest = TR7_NIL;
    tsc->c_holds = TR7_NIL;
    tsc->datums = TR7_NIL;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
 #endif
@@ -18461,7 +18491,7 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->datums = TR7_NIL;
    tsc->c_nest = TR7_NIL;
    tsc->c_holds = TR7_NIL;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
 #endif
@@ -18682,7 +18712,7 @@ tr7_t tr7_eval(tr7_engine_t tsc, tr7_t expr)
    tsc->loadflags = 0;
    save_from_C_call(tsc);
    tsc->retcode = 0;
-#if USE_TR7_DEBUG
+#if USE_TR7_DEBUG && DEBUG_LINES
    rc = compile(tsc, expr, TR7_VOID, TR7_NIL);
 #else
    rc = compile(tsc, expr);
