@@ -1052,7 +1052,7 @@ typedef enum
 typedef enum
 {
    Cycle_Continue,    /* continue execution of current code in code-loop */
-   Cycle_Goto,        /* leave code-loop */ 
+   Cycle_Goto,        /* leave code-loop */
    Cycle_Return,      /* leave code-loop and pop procedure frame */
    Cycle_Raise,       /* leave code-loop raising non-continuable exception */
    Cycle_Raise_Cont,  /* leave code-loop raising continuable exception */
@@ -1561,6 +1561,55 @@ static alignas(8) tr7_t synvar_desc[1 + Record_Desc_Idx_First_Field + 2 * 2] = {
    TR7_FALSE,
    TR7_FALSE
 };
+/*
+**************************************************************************
+* SECTION UTILITIES
+* -----------------
+*
+* scan a string made of records separated by 'seprec'
+* each record has items separated by 'sepitm'.
+* return the index of of the record where the value is found or -1
+*/
+static int search_cstr_index(
+      const char *value,
+      const char *records,
+      char seprec,
+      char sepitm
+) {
+   int res = 0;
+   const char *scan = value, *iter = records;
+   char cs, ci;
+   for(;;) {
+      do { ci = *iter++; cs = *scan++; } while (cs == ci && cs != 0);
+      if (ci != 0 && ci != seprec && ci != sepitm)
+         do { ci = *iter++; } while (ci != 0 && ci != seprec && ci != sepitm);
+      else if (cs == 0)
+         return res;
+      if (ci == 0)
+         return -1;
+      res += (ci == seprec);
+      scan = value;
+   }
+}
+/*
+* searchs the first char of the record of index 'idx'.
+* records are separated using character 'seprec'.
+* returns NULL when not found
+*/
+static const char *search_cstr(
+      int idx,
+      const char *records,
+      char seprec
+) {
+   const char *iter = records;
+   for(iter = records ; idx > 0 ; idx--, iter++) {
+      while(*iter != 0 && *iter != seprec)
+         iter++;
+      if (*iter == 0)
+         return NULL;
+   }
+   return iter;
+}
 /*
 **************************************************************************
 * SECTION MEMORY - Memory management
@@ -3080,13 +3129,12 @@ static const char *fold(char *dst, const char *src, size_t length)
 * special management for control characters
 */
 #if USE_ASCII_NAMES
-static const char charnames[33][4] = {
-/* 0.. 7*/   "nul", "soh", "stx", "etx", "eot", "enq", "ack", "bel",
-/* 8..15*/   "bs",  "ht",  "lf",  "vt",  "ff",  "cr",  "so",  "si",
-/*16..23*/   "dle", "dc1", "dc2", "dc3", "dc4", "nak", "syn", "etb",
-/*24..31*/   "can", "em",  "sub", "esc", "fs",  "gs",  "rs",  "us",
-/*!127!!*/   "del"
-};
+static const char ctrlnames[] =
+/* 0.. 7*/   "nul soh stx etx eot enq ack bel "
+/* 8..15*/   "bs ht lf vt ff cr so si "
+/*16..23*/   "dle dc1 dc2 dc3 dc4 nak syn etb "
+/*24..31*/   "can em sub esc fs gs rs us "
+/*!127!!*/   "del";
 #endif
 /*
  * Put in *'pc' the code for the character of given 'name'
@@ -3096,12 +3144,10 @@ static const char charnames[33][4] = {
 static int get_control_code(const char *name, tr7_char_t *pc, size_t length)
 {
 #if USE_ASCII_NAMES
-   int i;
-   for (i = 0; i <= 32; i++) {
-      if (strcmp(name, charnames[i]) == 0) {
-         *pc = (tr7_char_t)(i == 32 ? 127 : i);
-         return 1;
-      }
+   int i = search_cstr_index(name, ctrlnames, ' ', ' ');
+   if (i >= 0) {
+      *pc = (tr7_char_t)(i == 32 ? 127 : i);
+      return 1;
    }
 #endif
    return 0;
@@ -3112,15 +3158,17 @@ static int get_control_code(const char *name, tr7_char_t *pc, size_t length)
 static int get_control_name(char *buf, size_t size, tr7_char_t c)
 {
 #if USE_ASCII_NAMES
-   const char *name = charnames[c < 32 ? (int)(c & 31) : 32];
-   buf[0] = '#';
-   buf[1] = '\\';
-   buf[2] = name[0];
-   buf[3] = name[1];
-   buf[4] = name[2];
-   buf[5] = 0;
-   return 5 - !name[2];
-#else
+   const char *str = search_cstr(c < 32 ? (int)(c & 31) : 32, ctrlnames, ' ');
+   if (str != NULL) {
+      buf[0] = '#';
+      buf[1] = '\\';
+      buf[2] = str[0];
+      buf[3] = str[1];
+      buf[4] = str[2] && str[2] != ' ' ? str[2] : 0;
+      buf[5] = 0;
+      return 5 - !buf[4];
+   }
+#endif
    buf[0] = '#';
    buf[1] = '\\';
    buf[2] = 'x';
@@ -3128,7 +3176,6 @@ static int get_control_name(char *buf, size_t size, tr7_char_t c)
    buf[4] = DIGIT2CHAR(c&15);
    buf[5] = 0;
    return 5;
-#endif
 }
 /*
 **************************************************************************
@@ -10839,7 +10886,7 @@ static eval_status_t _oper_assoc_then(tr7_engine_t tsc)
    tr7_t list = tsc->stack.cur[3];
    if (!TR7_IS_FALSE(tsc->values[0]))
       return do_pop_status_single(tsc, 5, TR7_CAR(list), Cycle_Return);
-   tsc->stack.cur[3] = TR7_CDR(list);   
+   tsc->stack.cur[3] = TR7_CDR(list);
    return assoc_test(tsc);
 }
 
