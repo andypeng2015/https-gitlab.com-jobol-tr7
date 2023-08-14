@@ -913,11 +913,11 @@ typedef enum
 }
    record_index_t;
 /*
-* The records descriptors are records whose record identifier is itself.
+* The record descriptors are records whose record identifier is TR7_VOID.
 */
 typedef enum
 {
-   Record_Desc_Idx_Self,         /* itself */
+   Record_Desc_Idx_RecId = Record_Idx_RecId,         /* itself */
    Record_Desc_Idx_Name,         /* name of the record type */
    Record_Desc_Idx_Parent,       /* parent record descriptor */
    Record_Desc_Idx_Field_Count,  /* count of fields */
@@ -5176,7 +5176,7 @@ void tr7_promise_set_value(tr7_t p, tr7_t value)
 tr7_record_t tr7_as_record_desc(tr7_t item)
 {
    tr7_record_t desc = TR7_AS_RECORD(item);
-   return (desc != NULL && TR7_RECORD_ITEM(desc, Record_Desc_Idx_Self) == item) ? desc : NULL;
+   return (desc != NULL && TR7_IS_VOID(TR7_RECORD_ITEM(desc, Record_Desc_Idx_RecId))) ? desc : NULL;
 }
 /*
 * Is 'item' a record descriptor?
@@ -5202,15 +5202,13 @@ static tr7_t mk_record_desc(tr7_engine_t tsc, tr7_t name, tr7_t parent, unsigned
    tr7_record_t par, desc = get_cells(tsc, 1 + len, 0);
    if (!desc)
       return TR7_VOID;
-   if (!TR7_IS_FALSE(parent)) {
-      par = tr7_as_record_desc(parent);
-      if (par != NULL)
-         nrfields += record_desc_field_count(parent);
-      else
-         parent = TR7_FALSE;
-   }
+   par = tr7_as_record_desc(parent);
+   if (par != NULL)
+      nrfields += record_desc_field_count(parent);
+   else
+      parent = TR7_FALSE;
    TR7_CELL_HEAD(desc) = TR7_MAKE_HEAD(len, Tr7_Head_Kind_Record);
-   TR7_RECORD_ITEM(desc, Record_Desc_Idx_Self) = TR7_FROM_RECORD(desc);
+   TR7_RECORD_ITEM(desc, Record_Desc_Idx_RecId) = TR7_VOID;
    TR7_RECORD_ITEM(desc, Record_Desc_Idx_Name) = name;
    TR7_RECORD_ITEM(desc, Record_Desc_Idx_Parent) = parent;
    TR7_RECORD_ITEM(desc, Record_Desc_Idx_Field_Count) = TR7_FROM_INT(nrfields);
@@ -5315,7 +5313,7 @@ static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, int idx)
 int tr7_is_record(tr7_t item)
 {
    tr7_record_t rec = TR7_AS_RECORD(item);
-   return rec && TR7_RECORD_ITEM(rec, Record_Idx_RecId) != item;
+   return rec && !TR7_IS_VOID(TR7_RECORD_ITEM(rec, Record_Idx_RecId));
 }
 /*
 * Get the record descriptor of the record 'item' or TR7_VOID when not a record
@@ -5323,27 +5321,23 @@ int tr7_is_record(tr7_t item)
 tr7_t tr7_record_desc(tr7_t item)
 {
    tr7_record_t rec = TR7_AS_RECORD(item);
-   return (rec && TR7_RECORD_ITEM(rec, Record_Idx_RecId) != item) ? TR7_RECORD_ITEM(rec, Record_Idx_RecId) : TR7_VOID;
+   return rec ? TR7_RECORD_ITEM(rec, Record_Idx_RecId) : TR7_VOID;
 }
 /*
 * Returns the record structure of item or 0 if its type doesn't match recdesc
 */
 tr7_record_t tr7_as_record_cond(tr7_t item, tr7_t recdesc)
 {
-   tr7_t desc;
-   tr7_record_t recdsc, rec = TR7_AS_RECORD(item);
-   if (item == recdesc || rec == NULL)
-      return NULL;
-   desc = TR7_RECORD_ITEM(rec, Record_Idx_RecId);
-   if (desc == item)
-      return NULL; /* a record descriptor */
-   while (desc != recdesc) {
-      recdsc = TR7_AS_RECORD(desc);
-      if (!recdsc)
-         return NULL;
-      desc = TR7_RECORD_ITEM(recdsc, Record_Desc_Idx_Parent);
+   tr7_record_t rec = TR7_AS_RECORD(item);
+   if (rec != NULL) {
+      tr7_t desc = TR7_RECORD_ITEM(rec, Record_Idx_RecId);
+      while (TR7_IS_RECORD(desc)) {
+         if (desc == recdesc)
+            return rec;
+         desc = TR7_ITEM_RECORD(desc, Record_Desc_Idx_Parent);
+      }
    }
-   return rec;
+   return NULL;
 }
 /*
 * Returns 1 if record structure of item match the type recdesc or 0 otherwise
@@ -5355,14 +5349,14 @@ int tr7_is_record_type(tr7_t item, tr7_t recdesc)
 
 tr7_t tr7_record_desc_name(tr7_t item)
 {
-   tr7_record_t rec = TR7_AS_RECORD(item);
-   return (rec && TR7_RECORD_ITEM(rec, Record_Idx_RecId) == item) ? TR7_RECORD_ITEM(rec, Record_Desc_Idx_Name) : TR7_VOID;
+   tr7_record_t desc = tr7_as_record_desc(item);
+   return desc != NULL ? TR7_RECORD_ITEM(desc, Record_Desc_Idx_Name) : TR7_VOID;
 }
 
 tr7_t tr7_record_desc_parent(tr7_t item)
 {
-   tr7_record_t rec = TR7_AS_RECORD(item);
-   return (rec && TR7_RECORD_ITEM(rec, Record_Idx_RecId) == item) ? TR7_RECORD_ITEM(rec, Record_Desc_Idx_Parent) : TR7_VOID;
+   tr7_record_t desc = tr7_as_record_desc(item);
+   return desc != NULL ? TR7_RECORD_ITEM(desc, Record_Desc_Idx_Parent) : TR7_VOID;
 }
 
 const char *tr7_record_desc_name_string(tr7_t item)
@@ -5373,10 +5367,7 @@ const char *tr7_record_desc_name_string(tr7_t item)
 
 const char *tr7_record_typename_string(tr7_t item)
 {
-   tr7_record_t rec = TR7_AS_RECORD(item);
-   if (rec && TR7_RECORD_ITEM(rec, Record_Idx_RecId) != item)
-      return tr7_record_desc_name_string(TR7_RECORD_ITEM(rec, Record_Idx_RecId));
-   return "?";
+   return tr7_record_desc_name_string(tr7_record_desc(item));
 }
 
 /* implementation of make record-type */
