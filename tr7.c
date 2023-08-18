@@ -807,6 +807,50 @@ typedef struct tr7_vector *tr7_box_t;
 #define POP(tsc,n) \
             ((tsc)->stack.cur += (n))
 /*
+* Set of macro for defining record descriptors
+*
+* Reference to a descriptor of name
+*/
+#define RECORD_DESC(name) STATIC_CELL(recdesc_##name)
+/*
+* Start desciption of a record with no parent:
+*   - name   the name for referening later using RECORD_DESC
+*   - symbol the symbol as resolved by SYMBOL(symbol)
+*   - fldcnt the count of fields of the record
+*/
+#define DECLARE_RECORD(name,symbol,fldcnt) \
+   static alignas(8) tr7_t recdesc_##name[(1 + Record_Desc_Idx_First_Field) + 2 * (fldcnt)] = {    \
+      TR7_MAKE_HEAD(Record_Desc_Idx_First_Field + 2 * (fldcnt), Tr7_Head_Kind_Record), \
+      TR7_VOID,       \
+      SYMBOL(symbol), \
+      TR7_FALSE,      \
+      TR7_FROM_INT(fldcnt),
+/*
+* Start desciption of a record with a parent
+*   - name      the name for referening later using RECORD_DESC
+*   - symbol    the symbol as resolved by SYMBOL(symbol)
+*   - fldcnt    the count of new fields of the record itself
+*   - parent    the parent record as resolved by RECORD_DESC(parent)
+*   - parfldcnt count of fields of the parent including fields of grand-parents
+*/
+#define DECLARE_SUBRECORD(name,symbol,fldcnt,parent,parfldcnt) \
+   static alignas(8) tr7_t recdesc_##name[1 + Record_Desc_Idx_First_Field + 2 * (fldcnt)] = {    \
+      TR7_MAKE_HEAD(Record_Desc_Idx_First_Field + 2 * (fldcnt), Tr7_Head_Kind_Record), \
+      TR7_VOID,            \
+      SYMBOL(symbol),      \
+      RECORD_DESC(parent), \
+      TR7_FROM_INT((fldcnt) + (parfldcnt)),
+/*
+* Describe fields of a record
+*/
+#define FIELD_RECORD_RW(name)  SYMBOL(name), TR7_TRUE,
+#define FIELD_RECORD_RO(name)  SYMBOL(name), TR7_FALSE,
+#define FIELD_RECORD_VOID      TR7_FALSE, TR7_FALSE,
+/*
+* End of record descrition
+*/
+#define END_RECORD };
+/*
 **************************************************************************
 * SECTION ENUMERATIONS - Definition of enumerations
 * --------------------
@@ -1515,52 +1559,30 @@ static const char extensions_functions[] = "_tr7_C_functions_";
 /*
 * Predefined error record descriptor
 */
-static alignas(8) tr7_t error_desc[1 + Record_Desc_Idx_First_Field + 2 * Error_Count_Fields] = {
-   TR7_MAKE_HEAD(Record_Desc_Idx_First_Field + 2 * Error_Count_Fields, Tr7_Head_Kind_Record),
-   TR7_VOID,
-   SYMBOL(ERROR),
-   TR7_FALSE,
-   TR7_FROM_INT(Error_Count_Fields),
-   TR7_FALSE, TR7_FALSE,
-   TR7_FALSE, TR7_FALSE
+DECLARE_RECORD(error, ERROR, Error_Count_Fields)
+   FIELD_RECORD_VOID
+   FIELD_RECORD_VOID
 #if USE_TR7_DEBUG
-   , TR7_FALSE, TR7_FALSE
+   FIELD_RECORD_VOID
 #endif
-};
+END_RECORD
 /*
 * Predefined read-error record descriptor
 */
-static alignas(8) tr7_t read_error_desc[1 + Record_Desc_Idx_First_Field] = {
-   TR7_MAKE_HEAD(Record_Desc_Idx_First_Field, Tr7_Head_Kind_Record),
-   TR7_VOID,
-   SYMBOL(ERROR),
-   STATIC_CELL(error_desc),
-   TR7_FROM_INT(Error_Count_Fields)
-};
+DECLARE_SUBRECORD(read_error, ERROR, 0, error, Error_Count_Fields)
+END_RECORD
 /*
 * Predefined file-error record descriptor
 */
-static alignas(8) tr7_t file_error_desc[1 + Record_Desc_Idx_First_Field] = {
-   TR7_MAKE_HEAD(Record_Desc_Idx_First_Field, Tr7_Head_Kind_Record),
-   TR7_VOID,
-   SYMBOL(ERROR),
-   STATIC_CELL(error_desc),
-   TR7_FROM_INT(Error_Count_Fields)
-};
+DECLARE_SUBRECORD(file_error, ERROR, 0, error, Error_Count_Fields)
+END_RECORD
 /*
 * Predefined syntaxic-variable record descriptor
 */
-static alignas(8) tr7_t synvar_desc[1 + Record_Desc_Idx_First_Field + 2 * 2] = {
-   TR7_MAKE_HEAD(Record_Desc_Idx_First_Field + 2 * 2, Tr7_Head_Kind_Record),
-   TR7_VOID,
-   SYMBOL(SYNVAR),
-   TR7_FALSE,
-   TR7_FROM_INT(2),
-   TR7_FALSE,
-   TR7_FALSE,
-   TR7_FALSE,
-   TR7_FALSE
-};
+DECLARE_RECORD(synvar, SYNVAR, 2)
+   FIELD_RECORD_VOID
+   FIELD_RECORD_VOID
+END_RECORD
 /*
 **************************************************************************
 * SECTION UTILITIES
@@ -8273,28 +8295,28 @@ static tr7_t call_stack(tr7_engine_t tsc)
 */
 int tr7_is_error(tr7_engine_t tsc, tr7_t item)
 {
-   return tr7_is_record_type(item, STATIC_CELL(error_desc));
+   return tr7_is_record_type(item, RECORD_DESC(error));
 }
 /*
 * test if item is a read error
 */
 int tr7_is_read_error(tr7_engine_t tsc, tr7_t item)
 {
-   return tr7_is_record_type(item, STATIC_CELL(read_error_desc));
+   return tr7_is_record_type(item, RECORD_DESC(read_error));
 }
 /*
 * test if item is a file error
 */
 int tr7_is_file_error(tr7_engine_t tsc, tr7_t item)
 {
-   return tr7_is_record_type(item, STATIC_CELL(file_error_desc));
+   return tr7_is_record_type(item, RECORD_DESC(file_error));
 }
 /*
 * helper for accessing error-object items
 */
 static tr7_t error_item(tr7_engine_t tsc, tr7_t errobj, int index)
 {
-   tr7_record_t rec = tr7_as_record_cond(errobj, STATIC_CELL(error_desc));
+   tr7_record_t rec = tr7_as_record_cond(errobj, RECORD_DESC(error));
    return rec == NULL ? TR7_VOID : rec->items[index];
 }
 /*
@@ -8389,7 +8411,7 @@ static int set_error_desc(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc
 
 static int set_error_mode(tr7_engine_t tsc, const char *s, tr7_t a, int copy)
 {
-   return set_error_desc(tsc, s, a, STATIC_CELL(error_desc), 0);
+   return set_error_desc(tsc, s, a, RECORD_DESC(error), 0);
 }
 
 static int set_error(tr7_engine_t tsc, const char *s, tr7_t a)
@@ -8415,7 +8437,7 @@ static eval_status_t raise_make_error(tr7_engine_t tsc, const char *s, tr7_t a, 
 
 static eval_status_t Error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   return raise_make_error(tsc, s, a, STATIC_CELL(error_desc), 0);
+   return raise_make_error(tsc, s, a, RECORD_DESC(error), 0);
 }
 
 static eval_status_t Error_0(tr7_engine_t tsc, const char *s)
@@ -8450,12 +8472,12 @@ static eval_status_t error_division_by_zero(tr7_engine_t tsc)
 
 static eval_status_t read_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   return raise_make_error(tsc, s, a, STATIC_CELL(read_error_desc), 0);
+   return raise_make_error(tsc, s, a, RECORD_DESC(read_error), 0);
 }
 
 static eval_status_t file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
 {
-   return raise_make_error(tsc, s, a, STATIC_CELL(file_error_desc), 0);
+   return raise_make_error(tsc, s, a, RECORD_DESC(file_error), 0);
 }
 /***********************************************************/
 
@@ -9556,7 +9578,7 @@ static eval_status_t proc_raise_continuable(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_error(tr7_engine_t tsc, int nargs)
 {
    tr7_t irr = tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL);
-   tr7_t err = make_error(tsc, STATIC_CELL(error_desc), tsc->stack.cur[0], irr);
+   tr7_t err = make_error(tsc, RECORD_DESC(error), tsc->stack.cur[0], irr);
    return raise_error(tsc, err);
 }
 
@@ -14087,7 +14109,7 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
       offset += snprintf(&msg[offset], sizeof msg - offset, "unexpected situation");
       break;
    }
-   return raise_make_error(tsc, msg, TR7_LIST_N(tsc, nargs, tsc->stack.cur), STATIC_CELL(error_desc), 1);
+   return raise_make_error(tsc, msg, TR7_LIST_N(tsc, nargs, tsc->stack.cur), RECORD_DESC(error), 1);
 }
 static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr)
 {
@@ -15090,9 +15112,9 @@ static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
 * handling compilation environment
 */
 #define MAKE_SYNVAR(tsc,name,envit) \
-                  mk_record_instance((tsc), STATIC_CELL(synvar_desc), \
+                  mk_record_instance((tsc), RECORD_DESC(synvar), \
                         TR7_LIST2((tsc), name, envit))
-#define IS_SYNVAR(tsc,item)   tr7_is_record_type((item), STATIC_CELL(synvar_desc))
+#define IS_SYNVAR(tsc,item)   tr7_is_record_type((item), RECORD_DESC(synvar))
 #define SYNVAR_NAME(item)     TR7_ITEM_RECORD((item),Record_Idx_First)
 #define SYNVAR_ENVIT(item)    TR7_ITEM_RECORD((item),(Record_Idx_First + 1))
 /*
@@ -18409,7 +18431,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
       if (error.kind == Cpl_No_Error)
          cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
       if (TR7_IS_VOID(error.error))
-         error.error = mk_error_1(tsc, error.text, error.args, STATIC_CELL(error_desc), 0);
+         error.error = mk_error_1(tsc, error.text, error.args, RECORD_DESC(error), 0);
       set_value(tsc, error.error);
    }
    return rc;
