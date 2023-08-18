@@ -224,6 +224,12 @@ x
 (let-values (((root rem) (exact-integer-sqrt 32)))
         (* root rem))
 
+(let-values ((a (values 1 2 3 4))) a)
+(let-values (((a . b) (values 1 2 3 4))) (values a b))
+
+(let () (define-values a (values 1 2 3 4)) a)
+(let () (define-values (a . b) (values 1 2 3 4)) (values a b))
+
 (let ((a 'a) (b 'b) (x 'x) (y 'y))
     (let*-values (((a b) (values x y))
                   ((x y) (values a b)))

@@ -167,6 +167,16 @@ tr7> (values->list (exact-integer-sqrt 50000))
 (223 271)
 tr7> (let-values (((root rem) (exact-integer-sqrt 32))) (* root rem))
 35
+tr7> (let-values ((a (values 1 2 3 4))) a)
+(1 2 3 4)
+tr7> (let-values (((a . b) (values 1 2 3 4))) (values a b))
+1
+(2 3 4)
+tr7> (let () (define-values a (values 1 2 3 4)) a)
+(1 2 3 4)
+tr7> (let () (define-values (a . b) (values 1 2 3 4)) (values a b))
+1
+(2 3 4)
 tr7> (let ((a 'a) (b 'b) (x 'x) (y 'y)) (let*-values (((a b) (values x y)) ((x y) (values a b))) (list a b x y)))
 (x y x y)
 tr7> (define x 0)
@@ -225,7 +235,7 @@ tr7> (f 12)
 "c"
 tr7> (parameterize ((radix 0)) (f 12))
 Error: invalid radix
-   #0 in #<VOID> at test-ref.scm:312 args (0)
+   #0 in #<VOID> at test-ref.scm:318 args (0)
 tr7> (radix)
 16
 tr7> (let ((param0 (make-parameter 10)) (param1 (make-parameter 10)) (param2 (make-parameter 10))) (let ((f (lambda (n) (list (number->string n (param0)) (number->string n (param1)) (number->string n (param2)))))) (display (f 151)) (newline) (display (parameterize ((param0 2) (param1 8) (param2 16)) (f 151))) (newline) (display (f 151)) (newline)))
@@ -291,7 +301,7 @@ tr7> (be-like-begin sequence)
 tr7> (sequence 1 2 3 4)
 4
 tr7> (let-syntax ((simple-let (syntax-rules () ((_ (head ... ((x . y) val) . tail) body1 body2 ...) (syntax-error "expected an identifier but got" (x . y))) ((_ ((name val) ...) body1 body2 ...) ((lambda (name ...) body1 body2 ...) val ...))))) (simple-let (z ((2 3) 4) 9) body))
-Error: (test-ref.scm : 470) syntax-error reporting: ("expected an identifier but got" (2 3))
+Error: (test-ref.scm : 476) syntax-error reporting: ("expected an identifier but got" (2 3))
 tr7> (define add3 (lambda (x) (+ x 3)))
 tr7> (add3 3)
 6
@@ -659,13 +669,13 @@ tr7> (car '((a) b c d))
 tr7> (car '(1 . 2))
 1
 tr7> (car '())
-Error: (test-ref.scm : 761) when calling car, argument 1 must be pair: (())
+Error: (test-ref.scm : 767) when calling car, argument 1 must be pair: (())
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
-Error: (test-ref.scm : 765) when calling cdr, argument 1 must be pair: (())
+Error: (test-ref.scm : 771) when calling cdr, argument 1 must be pair: (())
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -817,8 +827,8 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (test-ref.scm : 874) invalid argument
-   #0 in #<VOID> at test-ref.scm:873 args ()
+Error: (test-ref.scm : 880) invalid argument
+   #0 in #<VOID> at test-ref.scm:879 args ()
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1406,5 +1416,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 56574 items were recovered (452592), 149987402 free now (1199899216/1200000000).
+gc...done: 57140 items were recovered (457120), 149987400 free now (1199899200/1200000000).
 tr7> 

@@ -14436,12 +14436,21 @@ static tr7_t exec_multistore_list(tr7_engine_t tsc, tr7_t code, tr7_t list)
 static tr7_t exec_multistore_values(tr7_engine_t tsc, tr7_t code, tr7_t values[], unsigned nvalues)
 {
    tr7_t val;
-   int ival, nvals = (int)TR7_TO_INT(TR7_CAR(code));
+   int nrv = (int)TR7_TO_INT(TR7_CAR(code));
+   unsigned ival, nvals = (unsigned)(nrv >= 0 ? nrv : -(nrv + 1));
    code = TR7_CDR(code);
    for(ival = 0 ; ival < nvals ; ival++) {
       /* get the value */
-      val = ival < (int)nvalues ? values[ival] : TR7_VOID;
+      val = ival < nvalues ? values[ival] : TR7_VOID;
 
+      /* store */
+      code = exec_store(tsc, code, val);
+   }
+   if (nrv < 0) {
+      /* dotted */
+      val = TR7_NIL;
+      if (nvalues > ival)
+         val = tr7_cons_n(tsc, nvalues - ival, &values[ival], val);
       /* store */
       code = exec_store(tsc, code, val);
    }
@@ -16042,26 +16051,36 @@ static int syn_set(cpl_t cpl, tr7_t args)
 * declare binding of variables for let family and
 * let-values if forval!=0.
 */
-static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
+static int cpl_declare_one_binding(cpl_t cpl, tr7_t bind, int forval)
 {
-   tr7_t bind, vpart, epart, name;
+   tr7_t vpart, epart, name;
 
-   /* create the vars */
-   while(TR7_IS_PAIR(decls)) {
-      /* get one binding */
-      bind = TR7_CAR(decls);
-      if (!TR7_IS_PAIR(bind))
-         return cpl_error_syntax(cpl, "bad binding spec", decls);
-      /* get the names */
-      vpart = TR7_CAR(bind);
-      /* get the expression */
-      epart = TR7_CDR(bind);
-      if (!TR7_IS_PAIR(epart))
-         return cpl_error_syntax(cpl, "bad binding value", decls);
-      /* initiate loop on values */
-      if (forval) {
-         if (!TR7_IS_PAIR(vpart))
-            return cpl_error_syntax(cpl, "bad values spec", decls);
+   /* check */
+   if (!TR7_IS_PAIR(bind))
+      return cpl_error_syntax(cpl, "bad binding", bind);
+   /* get the names */
+   vpart = TR7_CAR(bind);
+   /* get the expression */
+   epart = TR7_CDR(bind);
+   if (!TR7_IS_PAIR(epart))
+      return cpl_error_syntax(cpl, "bad binding expression", epart);
+   /* initiate loop on values */
+   if (forval && TR7_IS_PAIR(vpart)) {
+      name = TR7_CAR(vpart);
+      vpart = TR7_CDR(vpart);
+   }
+   else {
+      name = vpart;
+      vpart = TR7_NIL;
+   }
+   /* declare the variables */
+   for(;;) {
+      if (!cpl_is_symbol(cpl, name))
+         return cpl_error_syntax(cpl, "name isn't a symbol", name);
+      compile_declare_var(cpl, name);
+      if (TR7_IS_NIL(vpart))
+         return 0;
+      if (TR7_IS_PAIR(vpart)) {
          name = TR7_CAR(vpart);
          vpart = TR7_CDR(vpart);
       }
@@ -16069,21 +16088,22 @@ static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
          name = vpart;
          vpart = TR7_NIL;
       }
-      /* declare the variables */
-      for(;;) {
-         if (!cpl_is_symbol(cpl, name))
-            return cpl_error_syntax(cpl, "name isn't a symbol", decls);
-         compile_declare_var_local(cpl, name);
-         if (TR7_IS_NIL(vpart))
-            break;
-         if (!TR7_IS_PAIR(vpart))
-            return cpl_error_syntax(cpl, "values spec isn't regular", decls);
-         name = TR7_CAR(vpart);
-         vpart = TR7_CDR(vpart);
-      }
+   }
+}
+
+/*
+* declare binding of variables for let family and
+* let-values if forval!=0.
+*/
+static int cpl_declare_bindings(cpl_t cpl, tr7_t decls, int forval)
+{
+   /* create the vars */
+   while(TR7_IS_PAIR(decls)) {
+      int rc = cpl_declare_one_binding(cpl, TR7_CAR(decls), forval);
+      if (rc < 0)
+         return rc;
       decls = TR7_CDR(decls);
    }
-
    return TR7_IS_NIL(decls) ? 0
             : cpl_error_syntax(cpl, "binding isn't a list", decls);
 }
@@ -16093,45 +16113,37 @@ static int cpl_bind_var(cpl_t cpl, int index)
    return cpl_emit2(cpl, INSTR(SETL0), TR7_FROM_INT(Frame_Idx_Arg0 + index));
 }
 
-static int cpl_bind_values(cpl_t cpl, int base, int count)
+static int cpl_set_one_binding(cpl_t cpl, tr7_t bind, int options, int base, int count)
 {
-   int c = count;
-   while (c)
-      cpl_bind_var(cpl, base + --c);
-   return cpl_emit2(cpl, INSTR(MVAL), TR7_FROM_INT(count));
-}
+   tr7_t vpart, epart;
+   int rc, dotted;
 
-static int cpl_set_bindings(cpl_t cpl, tr7_t decls, int options, int base)
-{
-   tr7_t bind, vpart, epart;
-   int rc, count, star = options & CPL_LET_STAR;
+   /* get parts */
+   vpart = TR7_CAR(bind);
+   epart = TR7_CADR(bind);
 
-   if(TR7_IS_NIL(decls))
-      rc = 0;
+   /* set the values */
+   if (!(options & CPL_LET_VALUES)) {
+      rc = cpl_bind_var(cpl, base);
+   }
    else {
-
-      /* get parts */
-      bind = TR7_CAR(decls);
-      vpart = TR7_CAR(bind);
-      epart = TR7_CADR(bind);
-
-      /* set the values */
-      if (options & CPL_LET_VALUES) {
-         count = tr7_list_length(vpart);
-         rc = cpl_set_bindings(cpl, TR7_CDR(decls), star | CPL_LET_VALUES, base + count);
-         if (rc >= 0)
-            rc = cpl_bind_values(cpl, base, count);
-      }
-      else {
-         count = 1;
-         rc = cpl_set_bindings(cpl, TR7_CDR(decls), star, base + 1);
-         if (rc >= 0)
-            rc = cpl_bind_var(cpl, base);
-      }
-      if (rc < 0)
-         return rc;
+      dotted = 0;
+      base += count;
+      do {
+         if (TR7_IS_PAIR(vpart))
+            vpart = TR7_CDR(vpart);
+         else {
+            vpart = TR7_NIL;
+            dotted = 1;
+         }
+         rc = cpl_bind_var(cpl, --base);
+      } while(rc >= 0 && !TR7_IS_NIL(vpart));
+      if (rc >= 0)
+         rc = cpl_emit2(cpl, INSTR(MVAL), TR7_FROM_INT(dotted ? -count : count));
+   }
+   if (rc >= 0) {
       /* unwind if star */
-      if (star)
+      if (options & CPL_LET_STAR)
          while(count) {
             cpl->vars = TR7_CDR(cpl->vars);
             count--;
@@ -16141,7 +16153,27 @@ static int cpl_set_bindings(cpl_t cpl, tr7_t decls, int options, int base)
    }
    return rc;
 }
+static int cpl_set_bindings(cpl_t cpl, tr7_t decls, int options, int base)
+{
+   int count, rc;
+   tr7_t vpart, bind;
 
+   if(TR7_IS_NIL(decls))
+      rc = 0;
+   else {
+      bind = TR7_CAR(decls);
+      vpart = TR7_CAR(bind);
+      count = 1;
+      if ((options & CPL_LET_VALUES) && TR7_IS_PAIR(vpart)) {
+         for (vpart = TR7_CDR(vpart); TR7_IS_PAIR(vpart) ; count++, vpart = TR7_CDR(vpart));
+         count += !TR7_IS_NIL(vpart);
+      }
+      rc = cpl_set_bindings(cpl, TR7_CDR(decls), options, base + count);
+      if (rc >= 0)
+         rc = cpl_set_one_binding(cpl, bind, options, base, count);
+   }
+   return rc;
+}
 static int cpl_let(cpl_t upper, tr7_t args, int options)
 {
    int rc, base;
@@ -16275,48 +16307,26 @@ static int syn_define(cpl_t cpl, tr7_t args)
    return rc < 0 ? rc : compile_define(cpl, args);
 }
 
-static int cpl_set_values(cpl_t cpl, tr7_t names)
+static int declare_define_values(cpl_t cpl, tr7_t args)
 {
-   int rc, count;
+   return cpl_declare_one_binding(cpl, args, 1);
+}
+
+static int cpl_set_values(cpl_t cpl, tr7_t names, int *count)
+{
+   int rc;
    if (TR7_IS_NIL(names))
       return 0;
    if (!TR7_IS_PAIR(names))
-      return -1;
-   if (!cpl_is_symbol(cpl, TR7_CAR(names)))
-      return -1;
-   rc = cpl_set_values(cpl, TR7_CDR(names));
-   if (rc >= 0) {
-      count = rc;
-      rc = compile_set_var(cpl, TR7_CAR(names), 0);
-      if (rc >= 0)
-         rc = 1 + count;
+      *count = -(1 + *count);
+   else {
+      (*count)++;
+      rc = cpl_set_values(cpl, TR7_CDR(names), count);
+      if (rc < 0)
+         return rc;
+      names = TR7_CAR(names);
    }
-   return rc;
-}
-
-static int declare_define_values(cpl_t cpl, tr7_t args)
-{
-   tr7_t vars, expr, it, name;
-
-   if (!TR7_IS_PAIR(args))
-      return -1;
-
-   vars = TR7_CAR(args);
-   expr = TR7_CDR(args);
-   if (!TR7_IS_PAIR(expr) || !TR7_IS_PAIR(vars))
-      return -1;
-
-   /* declare variables */
-   for (it = vars ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
-      name = TR7_CAR(it);
-      if (!cpl_is_symbol(cpl, name))
-         return -1;
-      compile_declare_var(cpl, name);
-   }
-   if (!TR7_IS_NIL(it))
-      return -1;
-
-   return 0;
+   return compile_set_var(cpl, names, 0);
 }
 
 static int compile_define_values(cpl_t cpl, tr7_t args)
@@ -16328,10 +16338,10 @@ static int compile_define_values(cpl_t cpl, tr7_t args)
    expr = TR7_CADR(args);
 
    /* set values */
-   rc = cpl_set_values(cpl, vars);
+   count = 0;
+   rc = cpl_set_values(cpl, vars, &count);
    if (rc < 0)
       return rc;
-   count = rc;
    rc = cpl_emit2(cpl, INSTR(MVAL), TR7_FROM_INT(count));
    if (rc < 0)
       return rc;
