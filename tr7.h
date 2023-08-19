@@ -202,10 +202,12 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 * This is in fact described by the values below:
 *
 * - `TR7_WIDTH_TAG`: witdth of the tag in count of bits: 3
+* - `TR7_ALIGNMENT`: the required alignament
 * - `TR7_MASK_TAG`:  mask returning the tag
 */
 #define TR7_WIDTH_TAG      3
-#define TR7_MASK_TAG       007
+#define TR7_ALIGNMENT      (1 << (TR7_WIDTH_TAG))
+#define TR7_MASK_TAG       (TR7_ALIGNMENT - 1)
 /*
 * !!! Tip
 *    The above definitions are respecting a rule in naming

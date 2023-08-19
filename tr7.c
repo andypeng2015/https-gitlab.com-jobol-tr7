@@ -819,7 +819,7 @@ typedef struct tr7_vector *tr7_box_t;
 *   - fldcnt the count of fields of the record
 */
 #define DECLARE_RECORD(name,symbol,fldcnt) \
-   static alignas(8) tr7_t recdesc_##name[(1 + Record_Desc_Idx_First_Field) + 2 * (fldcnt)] = {    \
+   static alignas(TR7_ALIGNMENT) tr7_t recdesc_##name[(1 + Record_Desc_Idx_First_Field) + 2 * (fldcnt)] = {    \
       TR7_MAKE_HEAD(Record_Desc_Idx_First_Field + 2 * (fldcnt), Tr7_Head_Kind_Record), \
       TR7_VOID,       \
       SYMBOL(symbol), \
@@ -834,7 +834,7 @@ typedef struct tr7_vector *tr7_box_t;
 *   - parfldcnt count of fields of the parent including fields of grand-parents
 */
 #define DECLARE_SUBRECORD(name,symbol,fldcnt,parent,parfldcnt) \
-   static alignas(8) tr7_t recdesc_##name[1 + Record_Desc_Idx_First_Field + 2 * (fldcnt)] = {    \
+   static alignas(TR7_ALIGNMENT) tr7_t recdesc_##name[1 + Record_Desc_Idx_First_Field + 2 * (fldcnt)] = {    \
       TR7_MAKE_HEAD(Record_Desc_Idx_First_Field + 2 * (fldcnt), Tr7_Head_Kind_Record), \
       TR7_VOID,            \
       SYMBOL(symbol),      \
@@ -1255,7 +1255,7 @@ typedef struct _port_
 */
 typedef struct
 {
-   unsigned       count;      /* count of cells in the segment */
+   uint32_t       count;      /* count of cells in the segment */
    uint32_t      *flags;      /* bit array for flags (mark & final) */
    union tr7_cell cells[];    /* cells of the memory segment
                                * on 32 bits, alignment to 8 bytes boundaries
@@ -1424,7 +1424,7 @@ static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t import, 
 *
 * table of predefined symbols
 */
-static alignas(8) const struct tr7_buffer predefined_symbols[] = {
+static alignas(TR7_ALIGNMENT) const struct tr7_buffer predefined_symbols[] = {
 
 #define PRDFSYM(symbol) {\
             .head = TR7_MAKE_HEAD(sizeof(symbol)-1,Tr7_Head_Kind_Symbol), \
@@ -6560,7 +6560,7 @@ static int track_line(tr7_t linetrack, tr7_t item, tr7_t root, int line, tr7_t t
    tr7_uint_t idx, cnt;
    tr7_pair_t pair;
    int found;
-   alignas(8) struct tr7_pair here;
+   alignas(TR7_ALIGNMENT) struct tr7_pair here;
 
    /* search root in the track */
    pair = tr7_unsafe_assq_pair(root, linetrack);
