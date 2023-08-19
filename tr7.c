@@ -974,20 +974,6 @@ typedef enum
 }
    record_desc_index_t;
 /*
-* errors are records
-*/
-typedef enum
-{
-   Error_Idx_Message = Record_Idx_First, /* message of the error */
-   Error_Idx_Irritants,                  /* irritants */
-#if USE_TR7_DEBUG
-   Error_Idx_Stack,                      /* call stack for debugging */
-#endif
-   _Error_Idx_Last_,                     /* hack for computing count of fields */
-   Error_Count_Fields = _Error_Idx_Last_ - Error_Idx_Message
-}
-   error_index_t;
-/*
 * constants for tokens
 */
 typedef enum
@@ -1557,13 +1543,31 @@ static const char *extensions_suffixes[] = {
 static const char extensions_functions[] = "_tr7_C_functions_";
 #endif
 /*
+**************************************************************************
+* SECTION RECORD_DEFINITONS - Global static records
+* -------------------------
+*
+* errors are records
+*/
+typedef enum
+{
+   Error_Idx_Message = Record_Idx_First, /* message of the error */
+   Error_Idx_Irritants,                  /* irritants */
+#if USE_TR7_DEBUG
+   Error_Idx_Stack,                      /* call stack for debugging */
+#endif
+   _Error_Idx_Last_,                     /* hack for computing count of fields */
+   Error_Count_Fields = _Error_Idx_Last_ - Error_Idx_Message
+}
+   error_index_t;
+/*
 * Predefined error record descriptor
 */
 DECLARE_RECORD(error, ERROR, Error_Count_Fields)
-   FIELD_RECORD_VOID
-   FIELD_RECORD_VOID
+   FIELD_RECORD_RO(ERRORMSG)    /* Error_Idx_Message */
+   FIELD_RECORD_RO(ERRORIRRIT)  /* Error_Idx_Irritants */
 #if USE_TR7_DEBUG
-   FIELD_RECORD_VOID
+   FIELD_RECORD_VOID            /* Error_Idx_Stack */
 #endif
 END_RECORD
 /*
@@ -1577,11 +1581,22 @@ END_RECORD
 DECLARE_SUBRECORD(file_error, ERROR, 0, error, Error_Count_Fields)
 END_RECORD
 /*
+* Predefined syntaxic-variable are records
+*/
+typedef enum
+{
+   Synvar_Idx_Name = Record_Idx_First, /* name of the variable */
+   Synvar_Idx_Envit,                   /* its environment */
+   _Synvar_Idx_Last_,                  /* hack for computing count of fields */
+   Synvar_Count_Fields = _Synvar_Idx_Last_ - Synvar_Idx_Name
+}
+   synvar_index_t;
+/*
 * Predefined syntaxic-variable record descriptor
 */
-DECLARE_RECORD(synvar, SYNVAR, 2)
-   FIELD_RECORD_VOID
-   FIELD_RECORD_VOID
+DECLARE_RECORD(synvar, SYNVAR, Synvar_Count_Fields)
+   FIELD_RECORD_VOID /* name */
+   FIELD_RECORD_VOID /* envit*/
 END_RECORD
 /*
 **************************************************************************
@@ -15124,8 +15139,8 @@ static tr7_t cpl_swap_cont(cpl_t cpl, tr7_t cont)
                   mk_record_instance((tsc), RECORD_DESC(synvar), \
                         TR7_LIST2((tsc), name, envit))
 #define IS_SYNVAR(tsc,item)   tr7_is_record_type((item), RECORD_DESC(synvar))
-#define SYNVAR_NAME(item)     TR7_ITEM_RECORD((item),Record_Idx_First)
-#define SYNVAR_ENVIT(item)    TR7_ITEM_RECORD((item),(Record_Idx_First + 1))
+#define SYNVAR_NAME(item)     TR7_ITEM_RECORD((item),Synvar_Idx_Name)
+#define SYNVAR_ENVIT(item)    TR7_ITEM_RECORD((item),Synvar_Idx_Envit)
 /*
 * get the name of the possibly pseudo symbol
 */
