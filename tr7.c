@@ -15316,6 +15316,28 @@ static int compile_declare_var(cpl_t cpl, tr7_t name)
 /*
 * compile 'quote'
 */
+/*
+* get the quoted value of item by resolving syntax variables
+*/
+static tr7_t cpl_get_quoted(cpl_t cpl, tr7_t item)
+{
+   if (IS_SYNVAR(cpl->tsc, item))
+      return cpl_get_quoted(cpl, SYNVAR_NAME(item));
+
+   if (TR7_IS_PAIR(item)) {
+      tr7_t ocar = cpl_get_quoted(cpl, TR7_CAR(item));
+      tr7_t ocdr = cpl_get_quoted(cpl, TR7_CDR(item));
+      if (TR7EQ(ocar, TR7_CAR(item)) && TR7EQ(ocdr, TR7_CDR(item)))
+         return item;
+      return tr7_cons(cpl->tsc, ocar, ocdr);
+   }
+
+   if (TR7_IS_VECTOR(item)) {
+      /* TODO */
+   }
+   return item;
+}
+
 static int compile_unarg(cpl_t cpl)
 {
    if (!TR7_IS_PAIR(cpl->cont) || !TR7EQ(TR7_CAR(cpl->cont), INSTR(ARG)))
@@ -15326,6 +15348,7 @@ static int compile_unarg(cpl_t cpl)
 
 static int compile_quote_any(cpl_t cpl, tr7_t args, int forarg)
 {
+   args = cpl_get_quoted(cpl, args);
    return cpl_emit2(cpl, forarg ? INSTR(QUOTA) : INSTR(QUOTE), args);
 }
 
