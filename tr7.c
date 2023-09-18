@@ -15333,7 +15333,27 @@ static tr7_t cpl_get_quoted(cpl_t cpl, tr7_t item)
    }
 
    if (TR7_IS_VECTOR(item)) {
-      /* TODO */
+      tr7_vector_t vre, vec = TR7_TO_VECTOR(item);
+      tr7_uint_t i, j, n = TR7_VECTOR_LENGTH(vec);
+      for (i = 0 ; i < n ; i++) {
+         tr7_t a = TR7_VECTOR_ITEM(vec, i);
+         tr7_t b = cpl_get_quoted(cpl, a);
+         if (!TR7EQ(a, b)) {
+            tr7_t resu = alloc_vector(cpl->tsc, n);
+            if (TR7_IS_NIL(resu))
+               break;
+            vre = TR7_TO_VECTOR(resu);
+            for (j = 0 ; j < i ; j++)
+               TR7_VECTOR_ITEM(vre, j) = TR7_VECTOR_ITEM(vec, j);
+            TR7_VECTOR_ITEM(vre, j++) = b;
+            for ( ; j < n ; j++) {
+               a = TR7_VECTOR_ITEM(vec, j);
+               b = cpl_get_quoted(cpl, a);
+               TR7_VECTOR_ITEM(vre, j) = b;
+            }
+            return resu;
+         }
+      }
    }
    return item;
 }
