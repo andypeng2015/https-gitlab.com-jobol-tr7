@@ -1,4 +1,4 @@
-# 1.0.6 (next)
+# 1.0.6 (2023/09/22)
 
 * Added
    - DEBUG_LINES option to remove line tracking
@@ -6,6 +6,7 @@
 * Fixes
    - fix compiling with option -funsigned-char
    - fix binding values as formals of lambdas
+   - fix quoting of syntax parameters
 
 * Changed
    - handling of static record descriptor with macros
