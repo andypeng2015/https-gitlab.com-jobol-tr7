@@ -132,6 +132,7 @@ int main(int argc, char **argv)
    addenvstr(tsc, Tr7_StrID_Extension_Path, EXTPATHVAR, DEFEXTPATH);
    addenvstr(tsc, Tr7_StrID_Prompt, PROMPTVAR, PROMPT);
    init(tsc);
+   tr7_import_lib(tsc, "tr7/foreigns");
    if (argc == 1) tr7_display_string(tsc, BANNER);
    tr7_load_file(tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
    if (argc == 1)

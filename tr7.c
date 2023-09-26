@@ -8703,152 +8703,6 @@ static void init_stdports(tr7_engine_t tsc)
 
 /*
 **************************************************************************
-* SECTION CFUNCTION
-* -----------------
-*
-*/
-
-void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *functions)
-{
-   while (functions->name != NULL)
-      tr7_register_C_func(tsc, functions++);
-}
-
-void tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *functions, unsigned count)
-{
-   while (count)
-      tr7_register_C_func(tsc, &functions[--count]);
-}
-
-tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
-{
-   tr7_t symbol = tr7_get_symbol(tsc, funcdef->name, 1);
-   tr7_t cfunc = tr7_make_C_func(tsc, funcdef);
-   if (!TR7_IS_SYMBOL(symbol) || !TR7_IS_CFUNC(cfunc))
-      return TR7_FALSE;
-   tr7_define(tsc, tsc->curenv, symbol, cfunc);
-   return cfunc;
-}
-
-tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
-{
-   tr7_cfunc_t ff;
-
-   if (funcdef->min_args < 0
-    || (funcdef->max_args >= 0 && funcdef->max_args < funcdef->min_args))
-      return TR7_FALSE;
-
-   ff = GET_CELLS(tsc, ff, 0);
-   if (!ff)
-      return TR7_FALSE;
-
-   TR7_CELL_HEAD(ff) = TR7_MAKE_HEAD(0, Tr7_Head_Kind_CFunction);
-   ff->definition = funcdef;
-   return push_recent_cell(tsc, ff);
-}
-
-tr7_C_return_t tr7_C_return_single(tr7_engine_t tsc, tr7_t value)
-{
-   set_value(tsc, value);
-   return Tr7_C_Return_Ok;
-}
-
-tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t values[])
-{
-   set_values(tsc, count, values);
-   return Tr7_C_Return_Ok;
-}
-
-tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants, int copy)
-{
-   set_error_mode(tsc, utf8msg, irritants, copy);
-   return Tr7_C_Return_Raise;
-}
-
-tr7_C_return_t tr7_C_raise_single(tr7_engine_t tsc, tr7_t value)
-{
-   set_value(tsc, value);
-   return Tr7_C_Return_Raise;
-}
-
-/*
-**************************************************************************
-* SECTION CPOINTER
-* ----------------
-*
-*/
-tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *value, tr7_cptr_cb_t marker, tr7_cptr_cb_t disposer)
-{
-   tr7_cptr_t fp = GET_CELLS(tsc, fp, !!disposer);
-   if (!fp)
-      return TR7_FALSE;
-
-   TR7_CELL_HEAD(fp) = TR7_MAKE_HEAD(0, Tr7_Head_Kind_CPointer);
-   fp->value = value;
-   fp->marker = marker;
-   fp->disposer = disposer;
-   return push_recent_cell(tsc, fp);
-}
-
-void *tr7_get_foreign_pointer(tr7_t value)
-{
-   return TR7_IS_CPTR(value) ? TR7_TO_CPTR(value)->value : NULL;
-}
-/*
-**************************************************************************
-* SECTION FEATURING
-* -----------------
-*
-* The feature list
-*/
-static const char *feature_list[] = {
-   "r7rs",
-#if USE_RATIOS
-   "ratios",
-#endif
-#if USE_MATH
-   "tr7-use-math",
-#endif
-#if USE_SRFI_136
-   "tr7-srfi-136",
-#endif
-#if USE_TR7_TRACE
-   "tr7-trace",
-#endif
-#if USE_TR7_DEBUG
-   "tr7-debug",
-#endif
-   "tr7"
-};
-/*
-* get feature's list
-*/
-static tr7_t get_features_list(tr7_engine_t tsc)
-{
-   tr7_t sym, res = TR7_NIL;
-   unsigned n = sizeof feature_list / sizeof *feature_list;
-   while (n) {
-      sym = tr7_get_symbol(tsc, feature_list[--n], 0);
-      res = tr7_cons(tsc, sym, res);
-   }
-   return res;
-}
-/*
-* check a feature
-*/
-static int has_feature(tr7_t sym)
-{
-   int res = 0;
-   if (TR7_IS_SYMBOL(sym)) {
-      const char *str = tr7_symbol_string(sym);
-      unsigned n = sizeof feature_list / sizeof *feature_list;
-      while (n > 0 && !res)
-         res = !strcmp(str, feature_list[--n]);
-   }
-   return res;
-}
-/*
-**************************************************************************
 * SECTION LIBRARY
 * ---------------
 *
@@ -8856,7 +8710,7 @@ static int has_feature(tr7_t sym)
 * and return its environment in 'libenv' if not NULL
 * returns 1 if found or 0 if not found.
 */
-int searchlib(tr7_engine_t tsc, const char *name, unsigned length, tr7_t *libenv)
+static int searchlib(tr7_engine_t tsc, const char *name, unsigned length, tr7_t *libenv)
 {
    tr7_t it;
    for (it = tsc->libraries ; !TR7_IS_NIL(it) ; it = TR7_CDR(it)) {
@@ -9007,6 +8861,185 @@ static int get_library(tr7_engine_t tsc, tr7_t libname, tr7_t *lib)
    basename[len] = 0;
 
    return getlib(tsc, basename, len, lib);
+}
+/*
+**************************************************************************
+* SECTION CFUNCTION
+* -----------------
+*
+*/
+static tr7_t get_libenv(tr7_engine_t tsc, const char *libname)
+{
+   tr7_t libenv;
+   const char *name = libname != NULL ? libname : "tr7/foreigns";
+   unsigned length = strlen(name);
+   if (!searchlib(tsc, name, length, &libenv)) {
+      libenv = mk_environment(tsc, TR7_NIL, DEFAULT_ENV_SIZE);
+      addlib(tsc, name, length, libenv);
+   }
+   return libenv;
+}
+
+static tr7_t add_C_func(tr7_engine_t tsc, tr7_t libenv, const tr7_C_func_def_t *funcdef)
+{
+   tr7_t symbol = tr7_get_symbol(tsc, funcdef->name, 1);
+   tr7_t cfunc = tr7_make_C_func(tsc, funcdef);
+   if (!TR7_IS_SYMBOL(symbol) || !TR7_IS_CFUNC(cfunc))
+      return TR7_FALSE;
+   tr7_define(tsc, libenv, symbol, cfunc);
+   return cfunc;
+}
+
+void tr7_lib_register_C_func_list(tr7_engine_t tsc, const char *libname, const tr7_C_func_def_t *functions)
+{
+   tr7_t libenv = get_libenv(tsc, libname);
+   while (functions->name != NULL)
+      add_C_func(tsc, libenv, functions++);
+}
+
+void tr7_lib_register_C_functions(tr7_engine_t tsc, const char *libname, const tr7_C_func_def_t *functions, unsigned count)
+{
+   tr7_t libenv = get_libenv(tsc, libname);
+   while (count)
+      add_C_func(tsc, libenv, &functions[--count]);
+}
+
+tr7_t tr7_lib_register_C_func(tr7_engine_t tsc, const char *libname, const tr7_C_func_def_t *funcdef)
+{
+   return add_C_func(tsc, get_libenv(tsc, libname), funcdef);
+}
+
+void tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *functions)
+{
+   tr7_lib_register_C_func_list(tsc, NULL, functions);
+}
+
+void tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *functions, unsigned count)
+{
+   tr7_lib_register_C_functions(tsc, NULL, functions, count);
+}
+
+tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
+{
+   return tr7_lib_register_C_func(tsc, NULL, funcdef);
+}
+
+tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
+{
+   tr7_cfunc_t ff;
+
+   if (funcdef->min_args < 0
+    || (funcdef->max_args >= 0 && funcdef->max_args < funcdef->min_args))
+      return TR7_FALSE;
+
+   ff = GET_CELLS(tsc, ff, 0);
+   if (!ff)
+      return TR7_FALSE;
+
+   TR7_CELL_HEAD(ff) = TR7_MAKE_HEAD(0, Tr7_Head_Kind_CFunction);
+   ff->definition = funcdef;
+   return push_recent_cell(tsc, ff);
+}
+
+tr7_C_return_t tr7_C_return_single(tr7_engine_t tsc, tr7_t value)
+{
+   set_value(tsc, value);
+   return Tr7_C_Return_Ok;
+}
+
+tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t values[])
+{
+   set_values(tsc, count, values);
+   return Tr7_C_Return_Ok;
+}
+
+tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants, int copy)
+{
+   set_error_mode(tsc, utf8msg, irritants, copy);
+   return Tr7_C_Return_Raise;
+}
+
+tr7_C_return_t tr7_C_raise_single(tr7_engine_t tsc, tr7_t value)
+{
+   set_value(tsc, value);
+   return Tr7_C_Return_Raise;
+}
+
+/*
+**************************************************************************
+* SECTION CPOINTER
+* ----------------
+*
+*/
+tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *value, tr7_cptr_cb_t marker, tr7_cptr_cb_t disposer)
+{
+   tr7_cptr_t fp = GET_CELLS(tsc, fp, !!disposer);
+   if (!fp)
+      return TR7_FALSE;
+
+   TR7_CELL_HEAD(fp) = TR7_MAKE_HEAD(0, Tr7_Head_Kind_CPointer);
+   fp->value = value;
+   fp->marker = marker;
+   fp->disposer = disposer;
+   return push_recent_cell(tsc, fp);
+}
+
+void *tr7_get_foreign_pointer(tr7_t value)
+{
+   return TR7_IS_CPTR(value) ? TR7_TO_CPTR(value)->value : NULL;
+}
+/*
+**************************************************************************
+* SECTION FEATURING
+* -----------------
+*
+* The feature list
+*/
+static const char *feature_list[] = {
+   "r7rs",
+#if USE_RATIOS
+   "ratios",
+#endif
+#if USE_MATH
+   "tr7-use-math",
+#endif
+#if USE_SRFI_136
+   "tr7-srfi-136",
+#endif
+#if USE_TR7_TRACE
+   "tr7-trace",
+#endif
+#if USE_TR7_DEBUG
+   "tr7-debug",
+#endif
+   "tr7"
+};
+/*
+* get feature's list
+*/
+static tr7_t get_features_list(tr7_engine_t tsc)
+{
+   tr7_t sym, res = TR7_NIL;
+   unsigned n = sizeof feature_list / sizeof *feature_list;
+   while (n) {
+      sym = tr7_get_symbol(tsc, feature_list[--n], 0);
+      res = tr7_cons(tsc, sym, res);
+   }
+   return res;
+}
+/*
+* check a feature
+*/
+static int has_feature(tr7_t sym)
+{
+   int res = 0;
+   if (TR7_IS_SYMBOL(sym)) {
+      const char *str = tr7_symbol_string(sym);
+      unsigned n = sizeof feature_list / sizeof *feature_list;
+      while (n > 0 && !res)
+         res = !strcmp(str, feature_list[--n]);
+   }
+   return res;
 }
 /*
 **************************************************************************

@@ -4,6 +4,9 @@
    - don't crash on quoted recursive data (TO BE IMPROVED), restores testing
    - really handle flag COMMON_ROOT_ENV
 
+* Changed
+   - foreign C functions collected in library (tr7 foreigns)
+
 # 1.0.6 (2023/09/22)
 
 * Added
