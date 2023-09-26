@@ -2,6 +2,7 @@
 
 * Fixes
    - don't crash on quoted recursive data (TO BE IMPROVED), restores testing
+   - really handle flag COMMON_ROOT_ENV
 
 # 1.0.6 (2023/09/22)
 

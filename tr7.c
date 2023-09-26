@@ -246,7 +246,7 @@
 *  SYMBOL_SET_SIZE            :   461 : Vector size for set of symbols
 *  DEFAULT_ENV_SIZE           :    19 : Vector size for other environments
 *  INTERACTION_ENV_SIZE       :    29 : Vector size for interaction environments
-*  COMMON_ROOT_ENV            :     1 : Provide hierachical root environments
+*  COMMON_ROOT_ENV            :     0 : Provide hierachical root environments
 *  STACK_INITIAL_SIZE         :  1000 : Initial stack size
 *  STACK_GROW_MUL             :     3 : Stack grow multiplier
 *  STACK_GROW_DIV             :     3 : Stack grow divisor
@@ -311,6 +311,9 @@
 #endif
 #ifndef INTERACTION_ENV_SIZE
 #define INTERACTION_ENV_SIZE 29
+#endif
+#ifndef COMMON_ROOT_ENV
+#define COMMON_ROOT_ENV 0
 #endif
 #ifndef STACK_INITIAL_SIZE
 #define STACK_INITIAL_SIZE    1000
