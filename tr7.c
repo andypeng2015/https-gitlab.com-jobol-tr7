@@ -15319,14 +15319,21 @@ static int compile_declare_var(cpl_t cpl, tr7_t name)
 /*
 * get the quoted value of item by resolving syntax variables
 */
-static tr7_t cpl_get_quoted(cpl_t cpl, tr7_t item)
+static tr7_t cpl_get_quoted(cpl_t cpl, tr7_t item, tr7_pair_t guard)
 {
+   struct tr7_pair *iter, current = { .car = item, .cdr = (tr7_t)guard };
+
+   /* naive loop guard TODO improve it */
+   for (iter = guard ; iter != NULL ; iter = (tr7_pair_t)iter->cdr)
+      if (TR7EQ(iter->car, item))
+         return item;
+
    if (IS_SYNVAR(cpl->tsc, item))
-      return cpl_get_quoted(cpl, SYNVAR_NAME(item));
+      return cpl_get_quoted(cpl, SYNVAR_NAME(item), &current);
 
    if (TR7_IS_PAIR(item)) {
-      tr7_t ocar = cpl_get_quoted(cpl, TR7_CAR(item));
-      tr7_t ocdr = cpl_get_quoted(cpl, TR7_CDR(item));
+      tr7_t ocar = cpl_get_quoted(cpl, TR7_CAR(item), &current);
+      tr7_t ocdr = cpl_get_quoted(cpl, TR7_CDR(item), &current);
       if (TR7EQ(ocar, TR7_CAR(item)) && TR7EQ(ocdr, TR7_CDR(item)))
          return item;
       return tr7_cons(cpl->tsc, ocar, ocdr);
@@ -15337,7 +15344,7 @@ static tr7_t cpl_get_quoted(cpl_t cpl, tr7_t item)
       tr7_uint_t i, j, n = TR7_VECTOR_LENGTH(vec);
       for (i = 0 ; i < n ; i++) {
          tr7_t a = TR7_VECTOR_ITEM(vec, i);
-         tr7_t b = cpl_get_quoted(cpl, a);
+         tr7_t b = cpl_get_quoted(cpl, a, &current);
          if (!TR7EQ(a, b)) {
             tr7_t resu = alloc_vector(cpl->tsc, n);
             if (TR7_IS_NIL(resu))
@@ -15348,7 +15355,7 @@ static tr7_t cpl_get_quoted(cpl_t cpl, tr7_t item)
             TR7_VECTOR_ITEM(vre, j++) = b;
             for ( ; j < n ; j++) {
                a = TR7_VECTOR_ITEM(vec, j);
-               b = cpl_get_quoted(cpl, a);
+               b = cpl_get_quoted(cpl, a, &current);
                TR7_VECTOR_ITEM(vre, j) = b;
             }
             return resu;
@@ -15368,7 +15375,7 @@ static int compile_unarg(cpl_t cpl)
 
 static int compile_quote_any(cpl_t cpl, tr7_t args, int forarg)
 {
-   args = cpl_get_quoted(cpl, args);
+   args = cpl_get_quoted(cpl, args, NULL);
    return cpl_emit2(cpl, forarg ? INSTR(QUOTA) : INSTR(QUOTE), args);
 }
 
