@@ -1964,10 +1964,15 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 * The functions `tr7_lib_register_C_func_list` and `tr7_lib_register_C_functions`
 * are creating TR7 procedure for the items of the array `fundefs` and registering
 * them in the current environment with their given names. The difference is
-* that `tr7_register_C_functions` declares `count` functions from the array
-* when `tr7_register_C_func_list` declares the functions until it finds
+* that `tr7_lib_register_C_functions` declares `count` functions from the array
+* when `tr7_lib_register_C_func_list` declares the functions until it finds
 * a description whose field `name` is NULL. Here again, the array must
 * remain valid while any of the created value is alive.
+*
+* The functions `tr7_register_C_func`, `tr7_register_C_func_list` and
+* `tr7_register_C_functions` are legacy wrappers for calling the corresponding
+* functions `tr7_lib_register_C_func`, `tr7_lib_register_C_func_list` and
+* `tr7_lib_register_C_functions` with NULL for `libname`.
 *
 * ### describing type of expected values
 *
