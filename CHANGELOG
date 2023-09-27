@@ -1,4 +1,4 @@
-# 1.0.7 ?
+# 1.0.7 (2023/09/27)
 
 * Fixes
    - don't crash on quoted recursive data (TO BE IMPROVED), restores testing
