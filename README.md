@@ -26,10 +26,10 @@ of the code in order to improve performance and conformity to
 standard (Scheme is normally compiled). It is also the first
 version that enforce use of import.
 
-This version, 1.0.3, is complete and efficient. Though released with a
+This version, 1.0.7, is complete and efficient. Though released with a
 ***WORK IN PROGRESS*** documentation.
 
-Effort is now put on documentation, so the next version, 1.0.3,
+Effort is now put on documentation, so the next version,
 will have a good documentation. Stay tuned.
 
 For the known issues, see https://gitlab.com/jobol/tr7/-/issues.
@@ -462,10 +462,12 @@ in later versions.
 ### library (tr7 extension)
 
 ~~~~~~~~~~~~~~~~ Scheme
-(load-extension STRING)
+(load-extension STRING [LIBNAME])
 ~~~~~~~~~~~~~~~~
 
-   loads the shared library of path STRING
+   loads the shared library of path STRING in the library designed by LIBNAME.
+   here the default libname is "tr7/foreigns" that can be imported using
+   `(import (tr7 foreign))`
 
 
 ### library (tr7 gc)

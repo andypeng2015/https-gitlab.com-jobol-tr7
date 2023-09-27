@@ -1867,13 +1867,10 @@ typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t tsc, int nvalues, tr7_t *val
 * The callback must return either `Tr7_C_Return_Ok` or `Tr7_C_Return_Raise`
 * as explained above.
 *
-* ### declaring foreign functions
+* ### creating a callable foreign functions
 *
-* During it design, it was decided that the mainstream use was to pass a
-* static array describing the functions to register, one per entry.
-*
-* Each entry of the array is an instance of the type `tr7_C_func_def_t`
-* defined by:
+* For creation of foreign function a structure of type `tr7_C_func_def_t`,
+* defined here, is required:
 */
 typedef struct
 {
@@ -1886,33 +1883,17 @@ typedef struct
 }
    tr7_C_func_def_t;
 /*
-* The functions for creating and/or registering the foreign functions are:
+* The functions for creating one foreign function is:
 */
 TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
-TR7_EXPORT tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
-TR7_EXPORT void  tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *fundefs);
-TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *fundefs, unsigned count);
 /*
 * The function `tr7_make_C_func` creates an anonymous TR7 procedure for the
 * foreign function described by `funcdef`. It return TR7_FALSE if allocation
-* failed. For this function, the field `funcdef->name` is not used and, so,
-* can be NULL. The descriptor `funcdef` must remain accessible during all
-* the life of the returned value.
-*
-* The function `tr7_register_C_func` creates a TR7 procedure for the foreign
-* function described by `funcdef` and register it in the current environment
-* the given TR7 engine. It return TR7_FALSE if allocation failed.
-* For this function, the field `funcdef->name` is used and must not be null.
-* The descriptor `funcdef` must remain accessible during all the life of the
-* returned value.
-*
-* The functions `tr7_register_C_func_list` and `tr7_register_C_functions` are
-* creating TR7 procedure for the items of the array `fundefs` and registering
-* them in the current environment with their given names. The difference is
-* that `tr7_register_C_functions` declares `count` functions from the array
-* when `tr7_register_C_func_list` declares the functions until it finds
-* a description whose field `name` is NULL. Here again, the array must
-* remain valid while any of the created value is alive.
+* failed. The descriptor `funcdef` must remain accessible during all the
+* life of the returned value.
+* The field `funcdef->name` is here for functions registering created foreign
+* function in an environment but it is not used by `tr7_make_C_func` and, so,
+* can be NULL.
 *
 * The description of foreign functions by instances of `tr7_C_func_def_t`
 * has rules. Here they are:
@@ -1921,7 +1902,7 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 * 2. the callback `func` must not be NULL.
 * 3. `typargs` can be NULL and in that case, any type of argument is accepted.
 *    But if `typargs` is not NULL, it must be a string describing the expected
-*    types as explained below.
+*    types as explained below in chapter "describing type of expected values".
 * 4. `min_args` must be greter or equal to zero.
 * 5. `max_args` can be positive, null or negative. Its absolute value must
 *    be greater or equal to `min_args`.
@@ -1940,6 +1921,53 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 * `(define (foo a b . c) ...`.
 * Then calling `(foo 1 2 3 4)` makes the foreign function receiving 3 values:
 * `1`, `2` and `(3 4)`.
+*
+* ### registering foreign functions
+*
+* The mainstream use is to register a bloc of C function in an indexable environment.
+* To achieve the family of functions that register foreign C functions includes
+* the ability to pass array of instances of the type `tr7_C_func_def_t` seen above.
+* For all of these functions, the field `name` is required.
+*/
+TR7_EXPORT tr7_t tr7_lib_register_C_func(tr7_engine_t tsc, const char *libname,
+                                         const tr7_C_func_def_t *funcdef);
+TR7_EXPORT void  tr7_lib_register_C_func_list(tr7_engine_t tsc, const char *libname,
+                                         const tr7_C_func_def_t *fundefs);
+TR7_EXPORT void  tr7_lib_register_C_functions(tr7_engine_t tsc, const char *libname,
+                                         const tr7_C_func_def_t *fundefs, unsigned count);
+TR7_EXPORT tr7_t tr7_register_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef);
+TR7_EXPORT void  tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def_t *fundefs);
+TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *fundefs, unsigned count);
+/*
+* The function `tr7_lib_register_C_func` creates a TR7 procedure for the foreign
+* function described by `funcdef` and register it in the environment of the
+* library whose name is given by `libname` in the given TR7 engine.
+* It returns TR7_FALSE if allocation failed.
+* For this function, the field `funcdef->name` is used and must not be null.
+* The descriptor `funcdef` must remain accessible during all the life of the
+* returned value.
+*
+* The libaname must follow the internal naming of libraries: the names are
+* concatenated using slash separator. For example, for the scheme library
+* `(mylib more details)`, the internal name is the string `mylib/more/details`.
+*
+* CAUTION: the builtins libraries CAN NOT be extended using this behaviour.
+* It is an error to try to register a C function in any builtin library:
+* TR7_VOID is returned in that case.
+*
+* The libname can be NULL. In that case, the library that records the C function
+* is the library `(tr7 foreigns)` named `tr7/foreigns` as defined by the macro
+* `TR7_FOREIGNS_LIBNAME`:
+*/
+#define TR7_FOREIGNS_LIBNAME "tr7/foreigns"
+/*
+* The functions `tr7_lib_register_C_func_list` and `tr7_lib_register_C_functions`
+* are creating TR7 procedure for the items of the array `fundefs` and registering
+* them in the current environment with their given names. The difference is
+* that `tr7_register_C_functions` declares `count` functions from the array
+* when `tr7_register_C_func_list` declares the functions until it finds
+* a description whose field `name` is NULL. Here again, the array must
+* remain valid while any of the created value is alive.
 *
 * ### describing type of expected values
 *

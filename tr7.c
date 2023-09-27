@@ -3886,7 +3886,7 @@ static const void *extension_get(const char *extension, const char *entry)
    return result;
 }
 #endif
-static int dl_load_ext(tr7_engine_t tsc, const char *name)
+static int dl_load_ext(tr7_engine_t tsc, const char *name, const char *libname)
 {
    char filename[PATH_MAX + 1];
    const tr7_C_func_def_t *funlist;
@@ -3901,7 +3901,7 @@ static int dl_load_ext(tr7_engine_t tsc, const char *name)
    else {
       funlist = (const tr7_C_func_def_t*)extension_get(filename, extensions_functions);
       if (funlist != NULL) {
-         tr7_register_C_func_list(tsc, funlist);
+         tr7_lib_register_C_func_list(tsc, libname, funlist);
          return 1;
       }
    }
@@ -8871,8 +8871,14 @@ static int get_library(tr7_engine_t tsc, tr7_t libname, tr7_t *lib)
 static tr7_t get_libenv(tr7_engine_t tsc, const char *libname)
 {
    tr7_t libenv;
-   const char *name = libname != NULL ? libname : "tr7/foreigns";
+   const char *name = libname != NULL ? libname : TR7_FOREIGNS_LIBNAME;
    unsigned length = strlen(name);
+
+   /* not for builtins */
+   if (search_builtin_lib(name, length) >= 0)
+      return TR7_VOID;
+
+   /* get or create the lib */
    if (!searchlib(tsc, name, length, &libenv)) {
       libenv = mk_environment(tsc, TR7_NIL, DEFAULT_ENV_SIZE);
       addlib(tsc, name, length, libenv);
@@ -8882,11 +8888,15 @@ static tr7_t get_libenv(tr7_engine_t tsc, const char *libname)
 
 static tr7_t add_C_func(tr7_engine_t tsc, tr7_t libenv, const tr7_C_func_def_t *funcdef)
 {
-   tr7_t symbol = tr7_get_symbol(tsc, funcdef->name, 1);
-   tr7_t cfunc = tr7_make_C_func(tsc, funcdef);
-   if (!TR7_IS_SYMBOL(symbol) || !TR7_IS_CFUNC(cfunc))
-      return TR7_FALSE;
-   tr7_define(tsc, libenv, symbol, cfunc);
+   tr7_t symbol, cfunc = TR7_VOID;
+   if (!TR7_IS_VOID(libenv)) {
+      symbol = tr7_get_symbol(tsc, funcdef->name, 1);
+      cfunc = tr7_make_C_func(tsc, funcdef);
+      if (!TR7_IS_SYMBOL(symbol) || !TR7_IS_CFUNC(cfunc))
+         cfunc = TR7_FALSE;
+      else
+         tr7_define(tsc, libenv, symbol, cfunc);
+   }
    return cfunc;
 }
 
@@ -13392,7 +13402,10 @@ static eval_status_t proc_interaction_environment(tr7_engine_t tsc, int nargs)
 /* procedure 'load-extension' */
 static eval_status_t proc_load_extension(tr7_engine_t tsc, int nargs)
 {
-   if (!dl_load_ext(tsc, (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0])))
+   const char *libname = NULL;
+   if (nargs == 2)
+      libname = (const char*)TR7_CONTENT_STRING(tsc->stack.cur[1]);
+   if (!dl_load_ext(tsc, (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), libname))
       return Error_1(tsc, "unable to load extension", tsc->stack.cur[0]);
    return do_pop_continue_void(tsc, 1);
 }
@@ -19647,7 +19660,7 @@ _END_LIBRARY_(tr7_environment)
 /*================= (tr7 extension) ====================*/
 #if USE_TR7_EXTENSION
 _BEGIN_LIBRARY_(tr7_extension, "tr7/extension")
-   _PROC___(proc_load_extension, "load-extension", 1, 1, TR7ARG_STRING, LOADEXT)
+   _PROC___(proc_load_extension, "load-extension", 1, 2, TR7ARG_STRING, LOADEXT)
 _END_LIBRARY_(tr7_extension)
 #endif
 
