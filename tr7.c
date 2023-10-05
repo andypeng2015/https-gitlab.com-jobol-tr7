@@ -13182,7 +13182,41 @@ tr7_t tr7_command_line(tr7_engine_t tsc) { return TR7_NIL; }
 *
 */
 #if USE_SCHEME_TIME
+#if _POSIX_C_SOURCE >= 199309L
+#ifndef CLOCK_TAI
+#define CLOCK_TAI CLOCK_REALTIME
+#endif
+/* implement 'current-second' */
+static eval_status_t proc_current_second(tr7_engine_t tsc, int nargs)
+{
+   struct timespec ts;
+   double s, ns;
+   clock_gettime(CLOCK_TAI, &ts);
+   s = (double)ts.tv_sec;
+   ns = (double)ts.tv_nsec * 1.0e-9;
+   return do_pop_continue_double(tsc, 0, s + ns);
+}
 
+/* implement 'current-jiffy' */
+static eval_status_t proc_current_jiffy(tr7_engine_t tsc, int nargs)
+{
+   static struct timespec base = { 0, 0};
+   struct timespec ts;
+   tr7_int_t r;
+   clock_gettime(CLOCK_TAI, &ts);
+   if (base.tv_sec == 0)
+      base = ts;
+   r = (tr7_int_t)(ts.tv_sec - base.tv_sec) * 1000;
+   r += ((tr7_int_t)ts.tv_nsec - (tr7_int_t)base.tv_nsec) / 1000000;
+   return do_pop_continue_integer(tsc, 0, r);
+}
+
+/* implement 'jiffies-per-second' */
+static eval_status_t proc_jiffies_per_second(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_integer(tsc, 0, 1000);
+}
+#else
 /* implement 'current-second' */
 static eval_status_t proc_current_second(tr7_engine_t tsc, int nargs)
 {
@@ -13204,6 +13238,7 @@ static eval_status_t proc_jiffies_per_second(tr7_engine_t tsc, int nargs)
 {
    return do_pop_continue_integer(tsc, 0, 1);
 }
+#endif
 #endif
 
 /*************************************************************************
