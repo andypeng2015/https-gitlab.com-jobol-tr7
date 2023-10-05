@@ -18017,11 +18017,16 @@ static int cpl_deflib_splice_expand(cpl_t cpl, tr7_t indecls, tr7_t **pptail)
       return cpl_error_syntax(cpl, "improper library definition", indecls);
    return 0;
 }
+/*
+* process the library definition expungned of its
+* includes and cond-expands
+*/
 static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
 {
    int rc = 0;
    tr7_t iter, first, head, args;
    struct cpl_s lcpl;
+   eval_status_t es;
 
    /* iterate over the list */
    for (iter = decls; rc >= 0 && TR7_IS_PAIR(iter); iter = TR7_CDR(iter)) {
@@ -18063,8 +18068,21 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
       /* execution ? */
       if (rc >= 0 && !TR7_IS_NIL(lcpl.cont)) {
          rc = compile_ensure_root_lambda(&lcpl);
-         if (rc >= 0 && !TR7_IS_NIL(lcpl.cont))
-            rc = execute(cpl->tsc, lcpl.cont);
+         if (rc >= 0 && !TR7_IS_NIL(lcpl.cont)) {
+            es = execute(cpl->tsc, lcpl.cont);
+            switch (es) {
+            case Cycle_OOM:
+               rc = cpl_oom(cpl);
+               break;
+            case Cycle_Leave_Error:
+               rc = cpl_error_eval(cpl, cpl->tsc->values[0]);
+               break;
+            case Cycle_Leave:
+            default:
+               rc = 0;
+               break;
+            }
+         }
       }
    }
    return rc;
