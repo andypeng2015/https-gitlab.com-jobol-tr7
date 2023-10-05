@@ -1089,7 +1089,6 @@ typedef enum
    Cycle_Return,      /* leave code-loop and pop procedure frame */
    Cycle_Raise,       /* leave code-loop raising non-continuable exception */
    Cycle_Raise_Cont,  /* leave code-loop raising continuable exception */
-   Cycle_Exit,        /* exit all loops and the program */
    Cycle_OOM,         /* exit with OUT OF MEMORY report */
    Cycle_Leave,       /* leave code-loop and main-loop */
    Cycle_Leave_Error  /* leave code-loop and main-loop with an error status */
@@ -9397,10 +9396,10 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
       /* get current guard */
       guard = tsc->stof_guards;
       if (TR7_IS_NIL(guard)) {
-         tsc->values[0] = errobj;
-         return Cycle_Exit;
+         set_value(tsc, errobj);
+         return Cycle_Leave_Error;
       }
-      /* pop curent guard and ensure it is not discarded before used */
+      /* pop current guard and ensure it is not discarded before used */
       push_recent_alloc(tsc, guard);
       tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Idx_Previous);
       /* restore the found guard environment */
@@ -9426,6 +9425,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
          stack_push_safe_2(tsc, handler, errobj);
          return Cycle_Goto;
       case Guard_Type_Leave:
+         set_value(tsc, errobj);
          return Cycle_Leave_Error;
       case Guard_Type_Repeat:
          tsc->stof_guards = handler;
@@ -14858,7 +14858,13 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
    }
    return Cycle_Return;
 }
-
+/*
+* execute the stacked program until end
+* the possibly returned evaluation status are
+* - Cycle_OOM: out of memory reached
+* - Cycle_Leave: normal leave
+* - Cycle_Leave_Error: leave with error
+*/
 static eval_status_t main_loop(tr7_engine_t tsc)
 {
    eval_status_t es;
@@ -14900,7 +14906,6 @@ static eval_status_t main_loop(tr7_engine_t tsc)
          case Cycle_Return:  log_str(tsc, "RETURN"); break;
          case Cycle_Raise:   log_str(tsc, "RAISE"); break;
          case Cycle_Raise_Cont: log_str(tsc, "RAISECONT"); break;
-         case Cycle_Exit:    log_str(tsc, "EXIT"); break;
          case Cycle_OOM:     log_str(tsc, "OOM"); break;
          case Cycle_Leave:   log_str(tsc, "LEAVE"); break;
          case Cycle_Leave_Error: log_str(tsc, "LEAVEERROR"); break;
@@ -14926,7 +14931,6 @@ static eval_status_t main_loop(tr7_engine_t tsc)
       default:
       case Cycle_Goto:
          break;
-      case Cycle_Exit:
       case Cycle_OOM:
       case Cycle_Leave:
       case Cycle_Leave_Error:
