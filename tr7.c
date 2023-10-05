@@ -7119,7 +7119,7 @@ static int format_double(tr7_engine_t tsc, char *buffer, int length, int fbase, 
    }
    else {
       str = buf;
-      lenstr = snprintf(buf, sizeof buf, "%.10g", num);
+      lenstr = snprintf(buf, sizeof buf, "%.16g", num);
       /* r5rs says there must be a '.' (unless 'e'?) */
       if (lenstr == (int)strcspn(buf, ".e")) {
          buf[lenstr++] = '.';      /* not found, so add '.0' at the end */
