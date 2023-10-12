@@ -8393,7 +8393,7 @@ static tr7_t make_error(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t irritan
 /*
 * create an instance of error for a string
 */
-static tr7_t make_error_msg(tr7_engine_t tsc, tr7_t errdsc, const char *msg, tr7_t irr, int copy)
+static tr7_t make_error_msg_irr(tr7_engine_t tsc, tr7_t errdsc, const char *msg, tr7_t irr, int copy)
 {
    tr7_t t = tr7_make_string(tsc, msg, copy);
    return make_error(tsc, errdsc, t, irr);
@@ -8416,19 +8416,19 @@ static int set_error(tr7_engine_t tsc, tr7_t error)
 
 static int set_error_msg_irr(tr7_engine_t tsc, const char *msg, tr7_t irr, int copy)
 {
-   tr7_t error = make_error_msg(tsc, RECORD_DESC(error), msg, irr, copy);
+   tr7_t error = make_error_msg_irr(tsc, RECORD_DESC(error), msg, irr, copy);
    return set_error(tsc, error);
 }
 
-static int set_error_msg_obj(tr7_engine_t tsc, const char *msg, tr7_t obj)
+static int set_error_msg_obj(tr7_engine_t tsc, const char *msg, tr7_t obj, int copy)
 {
    tr7_t irr = obj2irr(tsc, obj);
-   return set_error_msg_irr(tsc, msg, irr, 0);
+   return set_error_msg_irr(tsc, msg, irr, copy);
 }
 
 static int set_error_oom(tr7_engine_t tsc)
 {
-   return set_error_msg_obj(tsc, "out of memory", TR7_VOID);
+   return set_error_msg_obj(tsc, "out of memory", TR7_VOID, 0);
 }
 
 /*
@@ -8442,7 +8442,7 @@ static eval_status_t raise_error(tr7_engine_t tsc, tr7_t error)
 
 static eval_status_t raise_error_msg_irr_desc(tr7_engine_t tsc, const char *msg, tr7_t irr, tr7_t errdsc, int copy)
 {
-   tr7_t error = make_error_msg(tsc, errdsc, msg, irr, copy);
+   tr7_t error = make_error_msg_irr(tsc, errdsc, msg, irr, copy);
    return raise_error(tsc, error);
 }
 
@@ -8485,11 +8485,6 @@ static eval_status_t raise_immutable_error(tr7_engine_t tsc)
 static eval_status_t raise_division_by_zero_error(tr7_engine_t tsc)
 {
    return raise_error_msg(tsc, "division by zero");
-}
-
-static eval_status_t raise_read_error(tr7_engine_t tsc, const char *msg, tr7_t obj)
-{
-   return raise_error_msg_obj_desc(tsc, msg, obj, RECORD_DESC(read_error), 0);
 }
 
 static eval_status_t raise_file_error(tr7_engine_t tsc, const char *msg, tr7_t obj)
@@ -9127,7 +9122,7 @@ static int import_list(tr7_engine_t tsc, tr7_t set, env_enum_cb_t importer, void
    /* from set==(key subset args) extracts subset and args */
    args = TR7_CDR(set);
    if (!TR7_IS_PAIR(args))
-      return set_error_msg_obj(tsc, "bad import set", set);
+      return set_error_msg_obj(tsc, "bad import set", set, 0);
    subset = TR7_CAR(args);
    args = TR7_CDR(args);
 
@@ -9137,14 +9132,14 @@ static int import_list(tr7_engine_t tsc, tr7_t set, env_enum_cb_t importer, void
       if (isrename) {
          if (!TR7_IS_PAIR(sym) || !TR7_IS_PAIR(TR7_CDR(sym))
           || !TR7_IS_NIL(TR7_CDDR(sym)) || !TR7_IS_SYMBOL(TR7_CADR(sym)))
-            return set_error_msg_obj(tsc, "bad rename spec", sym);
+            return set_error_msg_obj(tsc, "bad rename spec", sym, 0);
          sym = TR7_CAR(sym);
       }
       if (!TR7_IS_SYMBOL(sym))
-         return set_error_msg_obj(tsc, "not a symbol", sym);
+         return set_error_msg_obj(tsc, "not a symbol", sym, 0);
    }
    if (!TR7_IS_NIL(iter))
-         return set_error_msg_obj(tsc, "improper import", args);
+         return set_error_msg_obj(tsc, "improper import", args, 0);
 
    /* process */
    s.callback = importer;
@@ -9176,20 +9171,20 @@ static int import_prefix(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t importer, v
    /* from set==(prefix subset pre) extracts subset and pre */
    pre = TR7_CDR(set);
    if (!TR7_IS_PAIR(pre))
-      return set_error_msg_obj(tsc, "bad import set", set);
+      return set_error_msg_obj(tsc, "bad import set", set, 0);
    subset = TR7_CAR(pre);
    pre = TR7_CDR(pre);
    if (!TR7_IS_PAIR(pre) || !TR7_IS_NIL(TR7_CDR(pre)))
-      return set_error_msg_obj(tsc, "bad import set", set);
+      return set_error_msg_obj(tsc, "bad import set", set, 0);
    pre = TR7_CAR(pre);
    if (!TR7_IS_SYMBOL(pre))
-      return set_error_msg_obj(tsc, "bad import set", set);
+      return set_error_msg_obj(tsc, "bad import set", set, 0);
 
    /* extract and copy prefix string */
    prestr = tr7_symbol_string(pre);
    prelen = tr7_symbol_length(pre);
    if (prelen >= sizeof s.buffer)
-      return set_error_msg_obj(tsc, "prefix too long", pre);
+      return set_error_msg_obj(tsc, "prefix too long", pre, 0);
 
    s.offset = (unsigned)prelen;
    memcpy(s.buffer, prestr, prelen);
@@ -9207,7 +9202,7 @@ static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t importer
 
    /* check if pair */
    if (!TR7_IS_PAIR(set))
-      return set_error_msg_obj(tsc, "bad import set", set);
+      return set_error_msg_obj(tsc, "bad import set", set, 0);
    head = TR7_CAR(set);
 
    /* check for only, except, rename and prefix */
@@ -9225,16 +9220,16 @@ static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t importer
    if (rc < 0) {
       switch (-rc) {
       case Tr7_GetLib_Error_Invalid_Name:
-         return set_error_msg_obj(tsc, "invalid library name", set);
+         return set_error_msg_obj(tsc, "invalid library name", set, 0);
       case Tr7_GetLib_Error_Name_Too_Long:
-         return set_error_msg_obj(tsc, "library name too long", set);
+         return set_error_msg_obj(tsc, "library name too long", set, 0);
       case Tr7_GetLib_Error_Not_Found:
-         return set_error_msg_obj(tsc, "unable to locate library", set);
+         return set_error_msg_obj(tsc, "unable to locate library", set, 0);
       case Tr7_GetLib_Error_Name_Mismatch:
-         return set_error_msg_obj(tsc, "found file doesn't export library", set);
+         return set_error_msg_obj(tsc, "found file doesn't export library", set, 0);
       case Tr7_GetLib_Error_Eval:
       default:
-         return -1;
+         return set_error_msg_obj(tsc, "failed to eval library", set, 0);
       }
    }
 
@@ -9258,9 +9253,9 @@ static int import(tr7_engine_t tsc, tr7_t args, tr7_t envir)
          return rc;
    }
    if (!TR7_IS_NIL(iter))
-      return set_error_msg_obj(tsc, "bad import set", iter);
+      return set_error_msg_obj(tsc, "bad import set", iter, 0);
    if (iter == args)
-      return set_error_msg_obj(tsc, "empty import set", args);
+      return set_error_msg_obj(tsc, "empty import set", args, 0);
    return 0;
 }
 /*
@@ -13739,7 +13734,35 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
       else {
          sts = do_read_with_token(tsc, pt, 0, tok);
          if (sts < 0) {
-            result = TR7_NIL;
+            char sbuf[STRBUFFSIZE];
+            const char *msg;
+            switch (-sts) {
+            case read_error_oom:                  msg = "out of memory"; break;
+            case read_error_unexpected_end:       msg = "unexpected end"; break;
+            case read_error_dot_at_begin:         msg = "dot not following any value"; break;
+            case read_error_dot_at_middle:        msg = "dot followed by more than one value"; break;
+            case read_error_dot_at_end:           msg = "dot not followed by a value"; break;
+            case read_error_unclosed_parenthesis: msg = "closing parenthesis is missing"; break;
+            case read_error_unopened_parenthesis: msg = "opening parenthesis is missing"; break;
+            case read_error_unbound_unquote:      msg = "unquoting but no quasi quoting"; break;
+            case read_error_unbound_datum:        msg = "invalid datum reference"; break;
+            case read_error_duplicated_datum:     msg = "already set datum"; break;
+            case read_error_illegal_token:        msg = "invalid token"; break;
+            default:                              msg = "unexpected error"; break;
+            }
+#if USE_TR7_DEBUG && DEBUG_LINES
+            int lino = tsc->last_line;
+            if (TR7_IS_VOID(filename))
+               snprintf(sbuf, sizeof sbuf, "line %d: read error: %s", lino, msg);
+            else {
+               const char *fname = (const char*)TR7_CONTENT_STRING(filename);
+               snprintf(sbuf, sizeof sbuf, "%s:%d: read error: %s", fname, lino, msg);
+            }
+#else
+            snprintf(sbuf, sizeof sbuf, "read error: %s", msg);
+#endif
+            memcpy(&sbuf[sizeof sbuf - 4], "...", 4);
+            result = make_error_msg_irr(tsc, RECORD_DESC(read_error), sbuf, TR7_NIL, 1);
             all = 0;
          }
          else {
@@ -13796,7 +13819,7 @@ static eval_status_t read_port(tr7_engine_t tsc, port_t *pt)
 {
    int sts = do_read_with_datum(tsc, pt, 0);
    if (sts < 0)
-      return raise_read_error(tsc, "read error", TR7_FROM_INT(-sts));
+      return raise_error(tsc, tsc->values[0]);
    return Cycle_Return;
 }
 
@@ -15197,8 +15220,7 @@ static void cpl_error_set(cpl_t cpl)
          snprintf(sbuf, sizeof sbuf, "%s error: %s", kind, error->text);
 #endif
          memcpy(&sbuf[sizeof sbuf - 4], "...", 4);
-         sbuf[sizeof sbuf - 1] = 0;
-         set_error_msg_irr(tsc, sbuf, obj2irr(tsc, error->args), 1);
+         set_error_msg_obj(tsc, sbuf, error->args, 1);
       }
    }
 }
@@ -17972,15 +17994,12 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
    int rc;
    tr7_t iter, head;
    port_t *pt;
+#if USE_TR7_DEBUG && DEBUG_LINES
+   tr7_t cur_line, filename, line_starts;
+#endif
 
    /* iterate over file list */
    for(iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
-
-#if USE_TR7_DEBUG && DEBUG_LINES
-      tr7_t cur_line = cpl->cur_line;
-      tr7_t filename = cpl->filename;
-      tr7_t line_starts = cpl->line_starts;
-#endif
 
       /* get filename */
       head = TR7_CAR(iter);
@@ -18002,31 +18021,18 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
       rc = do_read_with_datum(cpl->tsc, pt, 1);
       load_leave(cpl->tsc);
 
+      if (rc < 0)
+         return cpl_error_eval(cpl, cpl->tsc->values[0]);
+
 #if USE_TR7_DEBUG && DEBUG_LINES
+      cur_line = cpl->cur_line;
+      filename = cpl->filename;
+      line_starts = cpl->line_starts;
       cpl->force_line = 1;
       cpl->cur_line = cpl->tsc->last_line;
       cpl->filename = cpl->tsc->values[1];
       cpl->line_starts = cpl->tsc->values[2];
 #endif
-
-      if (rc < 0) {
-         const char *msg;
-         switch (-rc) {
-         case read_error_oom:                  msg = "out of memory"; break;
-         case read_error_unexpected_end:       msg = "unexpected end"; break;
-         case read_error_dot_at_begin:         msg = "dot not following any value"; break;
-         case read_error_dot_at_middle:        msg = "dot followed by more than one value"; break;
-         case read_error_dot_at_end:           msg = "dot not followed by a value"; break;
-         case read_error_unclosed_parenthesis: msg = "closing parenthesis is missing"; break;
-         case read_error_unopened_parenthesis: msg = "opening parenthesis is missing"; break;
-         case read_error_unbound_unquote:      msg = "unquoting but no quasi quoting"; break;
-         case read_error_unbound_datum:        msg = "invalid datum reference"; break;
-         case read_error_duplicated_datum:     msg = "already set datum"; break;
-         case read_error_illegal_token:        msg = "invalid token"; break;
-         default:                              msg = "read error"; break;
-         }
-         return cpl_error_syntax(cpl, msg, TR7_FROM_INT(-rc));
-      }
 
       /* process the content */
       if (rc > 0) {
