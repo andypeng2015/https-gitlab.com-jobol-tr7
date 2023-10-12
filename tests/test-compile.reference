@@ -1,150 +1,150 @@
 
 a
-  ==> (__GETG__ #<LOC a>)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <a>
 
 'a
-  ==> (__QUOTE__ a)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ a) #<VOID> #<VOID> ()) __CALL__ 0)
   ... a
 
 '(a b)
-  ==> (__QUOTE__ (a b))
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ (a b)) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (a b)
 
 'a
-  ==> (__QUOTE__ a)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ a) #<VOID> #<VOID> ()) __CALL__ 0)
   ... a
 
 `,a
-  ==> (__GETG__ #<LOC a>)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <a>
 
 `(,a)
-  ==> (__GETGA__ #<LOC a> __PROC__ 1 #<list>)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC a> __PROC__ 1 #<list>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (<a>)
 
 `(,a b)
-  ==> (__QUOTA__ (b) __GETGA__ #<LOC a> __PROC__ 2 #<cons>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTA__ (b) __GETGA__ #<LOC a> __PROC__ 2 #<cons>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (<a> b)
 
 `(a ,b)
-  ==> (__GETGA__ #<LOC b> __PROC__ 1 #<list> __ARG__ __QUOTA__ a __PROC__ 2 #<cons>)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC b> __PROC__ 1 #<list> __ARG__ __QUOTA__ a __PROC__ 2 #<cons>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (a <b>)
 
 `(a ,b c)
-  ==> (__QUOTA__ (c) __GETGA__ #<LOC b> __PROC__ 2 #<cons> __ARG__ __QUOTA__ a __PROC__ 2 #<cons>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTA__ (c) __GETGA__ #<LOC b> __PROC__ 2 #<cons> __ARG__ __QUOTA__ a __PROC__ 2 #<cons>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (a <b> c)
 
 `(a ,b c d)
-  ==> (__QUOTA__ (c d) __GETGA__ #<LOC b> __PROC__ 2 #<cons> __ARG__ __QUOTA__ a __PROC__ 2 #<cons>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTA__ (c d) __GETGA__ #<LOC b> __PROC__ 2 #<cons> __ARG__ __QUOTA__ a __PROC__ 2 #<cons>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (a <b> c d)
 
 `(a ,@(action 1 2) c)
-  ==> (__QUOTA__ (c) __QUOTA__ 2 __QUOTA__ 1 __GETG__ #<LOC action> __CALL__ 2 __ARG__ __PROC__ 2 #<append> __ARG__ __QUOTA__ a __PROC__ 2 #<cons>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTA__ (c) __QUOTA__ 2 __QUOTA__ 1 __GETG__ #<LOC action> __CALL__ 2 __ARG__ __PROC__ 2 #<append> __ARG__ __QUOTA__ a __PROC__ 2 #<cons>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (a 1 2 c)
 
 `(a ,b `(,c ,,d))
-  ==> (__GETGA__ #<LOC d> __PROC__ 1 #<list> __ARG__ __QUOTA__ unquote __PROC__ 2 #<cons> __ARG__ __PROC__ 1 #<list> __ARG__ __QUOTA__ ,c __PROC__ 2 #<cons> __ARG__ __PROC__ 1 #<list> __ARG__ __QUOTA__ quasiquote __PROC__ 2 #<cons> __ARG__ __PROC__ 1 #<list> __ARG__ __GETGA__ #<LOC b> __PROC__ 2 #<cons> __ARG__ __QUOTA__ a __PROC__ 2 #<cons>)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC d> __PROC__ 1 #<list> __ARG__ __QUOTA__ unquote __PROC__ 2 #<cons> __ARG__ __PROC__ 1 #<list> __ARG__ __QUOTA__ ,c __PROC__ 2 #<cons> __ARG__ __PROC__ 1 #<list> __ARG__ __QUOTA__ quasiquote __PROC__ 2 #<cons> __ARG__ __PROC__ 1 #<list> __ARG__ __GETGA__ #<LOC b> __PROC__ 2 #<cons> __ARG__ __QUOTA__ a __PROC__ 2 #<cons>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (a <b> `(,c ,<d>))
 
 (begin 1)
-  ==> (__QUOTE__ 1)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ 1) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 1
 
 (begin 1 2)
-  ==> (__QUOTE__ 1 __QUOTE__ 2)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ 1 __QUOTE__ 2) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 2
 
 (begin 1 2 3)
-  ==> (__QUOTE__ 1 __QUOTE__ 2 __QUOTE__ 3)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ 1 __QUOTE__ 2 __QUOTE__ 3) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 3
 
 (if a b)
-  ==> (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b>))
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b>)) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <b>
 
 (if a b c)
-  ==> (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b>) __GETG__ #<LOC c>)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b>) __GETG__ #<LOC c>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <b>
 
 (if (not a) b c)
-  ==> (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC c>) __GETG__ #<LOC b>)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC c>) __GETG__ #<LOC b>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <c>
 
 (begin 0 (if a b c) d)
-  ==> (__QUOTE__ 0 __GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b> . #1=(__GETG__ #<LOC d>)) __GETG__ #<LOC c> . #1#)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ 0 __GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b> . #1=(__GETG__ #<LOC d>)) __GETG__ #<LOC c> . #1#) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <d>
 
 (unless a b c)
-  ==> (__GETG__ #<LOC a> __IF__ () __GETG__ #<LOC b> __GETG__ #<LOC c>)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __IF__ () __GETG__ #<LOC b> __GETG__ #<LOC c>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <a>
 
 (when a b c)
-  ==> (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b> __GETG__ #<LOC c>))
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b> __GETG__ #<LOC c>)) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <c>
 
 (or)
-  ==> (__QUOTE__ #f)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #f) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #f
 
 (or a)
-  ==> (__GETG__ #<LOC a>)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <a>
 
 (or a b)
-  ==> (__GETG__ #<LOC a> __IF__ () __GETG__ #<LOC b>)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __IF__ () __GETG__ #<LOC b>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <a>
 
 (or a b c)
-  ==> (__GETG__ #<LOC a> __IF__ () __GETG__ #<LOC b> __IF__ () __GETG__ #<LOC c>)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __IF__ () __GETG__ #<LOC b> __IF__ () __GETG__ #<LOC c>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <a>
 
 (and)
-  ==> (__QUOTE__ #t)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #t) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #t
 
 (and a)
-  ==> (__GETG__ #<LOC a>)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <a>
 
 (and a b)
-  ==> (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b>))
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b>)) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <b>
 
 (and a b c)
-  ==> (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b> __IF__ (__GETG__ #<LOC c>)))
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __IF__ (__GETG__ #<LOC b> __IF__ (__GETG__ #<LOC c>))) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <c>
 
 (cond (#t 1))
-  ==> (__QUOTE__ #t __IF__ (__QUOTE__ 1))
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #t __IF__ (__QUOTE__ 1)) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 1
 
 (cond (#t 1) (#f 6))
-  ==> (__QUOTE__ #t __IF__ (__QUOTE__ 1) __QUOTE__ #f __IF__ (__QUOTE__ 6))
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #t __IF__ (__QUOTE__ 1) __QUOTE__ #f __IF__ (__QUOTE__ 6)) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 1
 
 (cond (#t 1) (else 6))
-  ==> (__QUOTE__ #t __IF__ (__QUOTE__ 1) __QUOTE__ 6)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #t __IF__ (__QUOTE__ 1) __QUOTE__ 6) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 1
 
 (cond (#t 1) ((or #f #t) => x) (else 8))
-  ==> (__QUOTE__ #t __IF__ (__QUOTE__ 1) __QUOTE__ #f __IF__ #1=(__IF__ (__ARG__ __GETG__ #<LOC x> __CALL__ 1) __QUOTE__ 8) __QUOTE__ #t . #1#)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #t __IF__ (__QUOTE__ 1) __QUOTE__ #f __IF__ #1=(__IF__ (__ARG__ __GETG__ #<LOC x> __CALL__ 1) __QUOTE__ 8) __QUOTE__ #t . #1#) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 1
 
 (case a ((1 2 3) 1) ((4 5 6) 2) (else 3))
-  ==> (__GETG__ #<LOC a> __CASE__ (1 2 3) (__QUOTE__ 1) __CASE__ (4 5 6) (__QUOTE__ 2) __QUOTE__ 3)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __CASE__ (1 2 3) (__QUOTE__ 1) __CASE__ (4 5 6) (__QUOTE__ 2) __QUOTE__ 3) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 3
 
 (case a ((1 2 3) 1) ((4 <a> 6) 2) (else 3))
-  ==> (__GETG__ #<LOC a> __CASE__ (1 2 3) (__QUOTE__ 1) __CASE__ (4 <a> 6) (__QUOTE__ 2) __QUOTE__ 3)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __CASE__ (1 2 3) (__QUOTE__ 1) __CASE__ (4 <a> 6) (__QUOTE__ 2) __QUOTE__ 3) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 2
 
 (case a ((1 2 3) => x) ((4 5 6) => y) (else => pass))
-  ==> (__GETG__ #<LOC a> __CASE__ (1 2 3) (__ARG__ __GETG__ #<LOC x> __CALL__ 1) __CASE__ (4 5 6) (__ARG__ __GETG__ #<LOC y> __CALL__ 1) __ARG__ __GETG__ #<LOC pass> __CALL__ 1)
+  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC a> __CASE__ (1 2 3) (__ARG__ __GETG__ #<LOC x> __CALL__ 1) __CASE__ (4 5 6) (__ARG__ __GETG__ #<LOC y> __CALL__ 1) __ARG__ __GETG__ #<LOC pass> __CALL__ 1) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (<a>)
 
 (let () 5)
-  ==> (__QUOTE__ 5)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ 5) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 5
 
 (let ((a u) (b a)) a b)
@@ -172,7 +172,7 @@ a
   ... 120
 
 (define a 3)
-  ==> (__QUOTE__ 3 __SETG__ #<LOC a>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ 3 __SETG__ #<LOC a>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<VOID>
 
 (let () (define a 4))
@@ -180,11 +180,11 @@ a
   ... 4
 
 (define (1+ x) (+ x 1))
-  ==> (__LAMBDA__ #(1 1 (__QUOTA__ 1 __GETLA0__ 4 __PROC__ 2 #<+>) 1+ #<VOID> ()) __SETG__ #<LOC 1+>)
+  ==> (__LAMBDA__ #(0 0 (__LAMBDA__ #(1 1 (__QUOTA__ 1 __GETLA0__ 4 __PROC__ 2 #<+>) 1+ #<VOID> ()) __SETG__ #<LOC 1+>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<VOID>
 
 (define-values (a b) (values 5 6))
-  ==> (__QUOTA__ 6 __QUOTA__ 5 __PROC__ 2 #<values> __MVAL__ 2 __SETG__ #<LOC a> __SETG__ #<LOC b>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTA__ 6 __QUOTA__ 5 __PROC__ 2 #<values> __MVAL__ 2 __SETG__ #<LOC a> __SETG__ #<LOC b>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<VOID>
 
 (let () (define-values (a b) (values 7 8)))
@@ -192,11 +192,11 @@ a
   ... #<VOID>
 
 (set! a 9)
-  ==> (__QUOTE__ 9 __SETG__ #<LOC a>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ 9 __SETG__ #<LOC a>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<VOID>
 
 (let () (set! a 15))
-  ==> (__QUOTE__ 15 __SETG__ #<LOC a>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ 15 __SETG__ #<LOC a>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<VOID>
 
 (let ((a 1) (b 2)) (set! a 20))
@@ -204,55 +204,55 @@ a
   ... 20
 
 (lambda () e)
-  ==> (__LAMBDA__ #(0 0 (__GETG__ #<LOC e>) #<VOID> #<VOID> ()))
+  ==> (__LAMBDA__ #(0 0 (__LAMBDA__ #(0 0 (__GETG__ #<LOC e>) #<VOID> #<VOID> ())) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<LAMBDA>
 
 (lambda (a b) e a)
-  ==> (__LAMBDA__ #(2 2 (__GETG__ #<LOC e> __GETL0__ 4) #<VOID> #<VOID> ()))
+  ==> (__LAMBDA__ #(0 0 (__LAMBDA__ #(2 2 (__GETG__ #<LOC e> __GETL0__ 4) #<VOID> #<VOID> ())) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<LAMBDA>
 
 (lambda (a . b) (lambda u (+ e a c)))
-  ==> (__LAMBDA__ #(-2 2 (__LAMBDA__ #(-1 1 (__GETGA__ #<LOC c> __GETLA__ 1 4 __GETGA__ #<LOC e> __PROC__ 3 #<+>) #<VOID> #<VOID> ())) #<VOID> #<VOID> ()))
+  ==> (__LAMBDA__ #(0 0 (__LAMBDA__ #(-2 2 (__LAMBDA__ #(-1 1 (__GETGA__ #<LOC c> __GETLA__ 1 4 __GETGA__ #<LOC e> __PROC__ 3 #<+>) #<VOID> #<VOID> ())) #<VOID> #<VOID> ())) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<LAMBDA>
 
 (pass a)
-  ==> (__GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 1)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 1) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (15)
 
 (pass a b)
-  ==> (__GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 2)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 2) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (15 6)
 
 (pass a b c)
-  ==> (__GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 3)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 3) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (15 6 <c>)
 
 (pass a b c d)
-  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 4)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #<LOC pass> __CALL__ 4) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (15 6 <c> <d>)
 
 (pass a (pass b c) d)
-  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETG__ #1=#<LOC pass> __CALL__ 2 __ARG__ __GETGA__ #<LOC a> __GETG__ #1# __CALL__ 3)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETG__ #1=#<LOC pass> __CALL__ 2 __ARG__ __GETGA__ #<LOC a> __GETG__ #1# __CALL__ 3) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (15 (6 <c>) <d>)
 
 (pass a b (pass c d))
-  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETG__ #1=#<LOC pass> __CALL__ 2 __ARG__ __GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #1# __CALL__ 3)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETG__ #1=#<LOC pass> __CALL__ 2 __ARG__ __GETGA__ #<LOC b> __GETGA__ #<LOC a> __GETG__ #1# __CALL__ 3) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (15 6 (<c> <d>))
 
 (pass a (pass b c d))
-  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETG__ #1=#<LOC pass> __CALL__ 3 __ARG__ __GETGA__ #<LOC a> __GETG__ #1# __CALL__ 2)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #<LOC b> __GETG__ #1=#<LOC pass> __CALL__ 3 __ARG__ __GETGA__ #<LOC a> __GETG__ #1# __CALL__ 2) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (15 (6 <c> <d>))
 
 ((car (pass pass)) c d)
-  ==> (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #1=#<LOC pass> __GETG__ #1# __CALL__ 1 __ARG__ __PROC__ 1 #<car> __CALL__ 2)
+  ==> (__LAMBDA__ #(0 0 (__GETGA__ #<LOC d> __GETGA__ #<LOC c> __GETGA__ #1=#<LOC pass> __GETG__ #1# __CALL__ 1 __ARG__ __PROC__ 1 #<car> __CALL__ 2) #<VOID> #<VOID> ()) __CALL__ 0)
   ... (<c> <d>)
 
 (do () (#t))
-  ==> #1=(__QUOTE__ #t __IF__ () . #1#)
+  ==> (__LAMBDA__ #(0 0 #1=(__QUOTE__ #t __IF__ () . #1#) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #t
 
 (do () (#t 4))
-  ==> #1=(__QUOTE__ #t __IF__ (__QUOTE__ 4) . #1#)
+  ==> (__LAMBDA__ #(0 0 #1=(__QUOTE__ #t __IF__ (__QUOTE__ 4) . #1#) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 4
 
 (do ((i 1 (+ i 1))) ((> i 10)) (display i) (newline))
@@ -274,39 +274,39 @@ a
   ... 6
 
 (+ 1 2)
-  ==> (__QUOTA__ 2 __QUOTA__ 1 __PROC__ 2 #<+>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTA__ 2 __QUOTA__ 1 __PROC__ 2 #<+>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 3
 
 (delay (+ 1 2))
-  ==> (__DELAY__ (__QUOTA__ 2 __QUOTA__ 1 __PROC__ 2 #<+>))
+  ==> (__LAMBDA__ #(0 0 (__DELAY__ (__QUOTA__ 2 __QUOTA__ 1 __PROC__ 2 #<+>)) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<PROMISE>
 
 (delay-force (+ 5 9))
-  ==> (__DELAYFORCE__ (__QUOTA__ 9 __QUOTA__ 5 __PROC__ 2 #<+>))
+  ==> (__LAMBDA__ #(0 0 (__DELAYFORCE__ (__QUOTA__ 9 __QUOTA__ 5 __PROC__ 2 #<+>)) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<PROMISE>
 
 (cond-expand (tr7 #f) (else #t))
-  ==> (__QUOTE__ #f)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #f) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #f
 
 (cond-expand (tr8 #f) (else #t))
-  ==> (__QUOTE__ #t)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #t) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #t
 
 (cond-expand ((not tr8) #f) (else #t))
-  ==> (__QUOTE__ #f)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #f) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #f
 
 (cond-expand ((and tr7 tr8) #f) (else #t))
-  ==> (__QUOTE__ #t)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #t) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #t
 
 (cond-expand ((or tr8 tr7) #f) (else #t))
-  ==> (__QUOTE__ #f)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #f) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #f
 
 (cond-expand (tr8 #f) (tr9 #f) (tr7 8) (else #t))
-  ==> (__QUOTE__ 8)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ 8) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 8
 
 (let () (guard (x (a => b) (x c) (else y)) u v w) z)
@@ -318,7 +318,7 @@ a
   ... <w>
 
 (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
-  ==> (__CASE_LAMBDA__ (#(1 1 (__GETL0__ 4) #<VOID> #<VOID> ()) #(2 2 (__GETL0__ 5) #<VOID> #<VOID> ()) #(3 3 (__GETL0__ 6) #<VOID> #<VOID> ()) #(-1 1 (__GETL0__ 4) #<VOID> #<VOID> ())))
+  ==> (__LAMBDA__ #(0 0 (__CASE_LAMBDA__ (#(1 1 (__GETL0__ 4) #<VOID> #<VOID> ()) #(2 2 (__GETL0__ 5) #<VOID> #<VOID> ()) #(3 3 (__GETL0__ 6) #<VOID> #<VOID> ()) #(-1 1 (__GETL0__ 4) #<VOID> #<VOID> ()))) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<CASE-LAMBDA>
 
 (let ((a (make-parameter 8)) (b (make-parameter 9))) (cons (parameterize ((a 1) (b 2)) (cons (a) (b))) (cons (a) (b))))
@@ -326,19 +326,19 @@ a
   ... ((1 . 2) 8 . 9)
 
 (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))
-  ==> (__QUOTE__ #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETG__ #<LOC <pare>> __SETG__ #<LOC kons> __SETG__ #<LOC pare?> __SETG__ #<LOC kar> __SETG__ #<LOC set-kar!> __SETG__ #<LOC kdr>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETG__ #<LOC <pare>> __SETG__ #<LOC kons> __SETG__ #<LOC pare?> __SETG__ #<LOC kar> __SETG__ #<LOC set-kar!> __SETG__ #<LOC kdr>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<VOID>
 
 (define-record-type <pare> (kons x y) pare? (y kdr) (x kar set-kar!))
-  ==> (__QUOTE__ #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETG__ #<LOC <pare>> __SETG__ #<LOC kons> __SETG__ #<LOC pare?> __SETG__ #<LOC kar> __SETG__ #<LOC set-kar!> __SETG__ #<LOC kdr>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETG__ #<LOC <pare>> __SETG__ #<LOC kons> __SETG__ #<LOC pare?> __SETG__ #<LOC kar> __SETG__ #<LOC set-kar!> __SETG__ #<LOC kdr>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<VOID>
 
 (define-record-type <pare> kons pare? (x kar set-kar!) (y kdr))
-  ==> (__QUOTE__ #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETG__ #<LOC <pare>> __SETG__ #<LOC kons> __SETG__ #<LOC pare?> __SETG__ #<LOC kar> __SETG__ #<LOC set-kar!> __SETG__ #<LOC kdr>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETG__ #<LOC <pare>> __SETG__ #<LOC kons> __SETG__ #<LOC pare?> __SETG__ #<LOC kar> __SETG__ #<LOC set-kar!> __SETG__ #<LOC kdr>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<VOID>
 
 (define-record-type <pare> #f #f (x kar set-kar!) (y kdr))
-  ==> (__QUOTE__ #f __DEFRECORD__ (<pare> #f #f (#t . x) (#f . y)) 4 __SETG__ #<LOC <pare>> __SETG__ #<LOC kar> __SETG__ #<LOC set-kar!> __SETG__ #<LOC kdr>)
+  ==> (__LAMBDA__ #(0 0 (__QUOTE__ #f __DEFRECORD__ (<pare> #f #f (#t . x) (#f . y)) 4 __SETG__ #<LOC <pare>> __SETG__ #<LOC kar> __SETG__ #<LOC set-kar!> __SETG__ #<LOC kdr>) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<VOID>
 
 (let () (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr)) (define-record-type (<sub-pare> <pare>) sub-kons sub-pare? (sub sub set-sub!)) <sub-pare>)

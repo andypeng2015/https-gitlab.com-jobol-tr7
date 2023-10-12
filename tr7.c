@@ -6606,6 +6606,10 @@ static int track_line(tr7_t linetrack, tr7_t item, tr7_t root, int line, tr7_t t
 */
 static int search_line(tr7_t linetrack, tr7_t item, tr7_t root)
 {
+   /* single line */
+   if (TR7_IS_INT(linetrack))
+      return TR7_TO_INT(linetrack);
+
    /* search item in the track */
    tr7_pair_t pair = tr7_unsafe_assq_pair(item, linetrack);
    if (pair != NULL)
@@ -8361,140 +8365,136 @@ tr7_t tr7_error_stack(tr7_engine_t tsc, tr7_t errobj)
    return TR7_VOID;
 #endif
 }
+
+
+
+
+
+
+
+
+
+
+
+
+
 /*
 * create an instance of error
 */
 static tr7_t make_error(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t irritants)
 {
-   tr7_t rest = TR7_NIL;
 #if USE_TR7_DEBUG
-   rest = TR7_CONS2(tsc, call_stack(tsc), rest);
+   tr7_t data = TR7_LIST3(tsc, msg, irritants, call_stack(tsc));
+#else
+   tr7_t data = TR7_LIST2(tsc, msg, irritants);
 #endif
-   return mk_record_instance(tsc, errdsc, TR7_CONS3(tsc, msg, irritants, rest));
+   return mk_record_instance(tsc, errdsc, data);
 }
 /*
-* create an instance of error with a single irritant item
+* create an instance of error for a string
 */
-static tr7_t make_error_1(tr7_engine_t tsc, tr7_t errdsc, tr7_t msg, tr7_t item)
+static tr7_t make_error_msg(tr7_engine_t tsc, tr7_t errdsc, const char *msg, tr7_t irr, int copy)
 {
-   return make_error(tsc, errdsc, msg,
-             TR7_IS_NIL(item) || TR7_IS_VOID(item) ? TR7_NIL : TR7_LIST1(tsc, item));
+   tr7_t t = tr7_make_string(tsc, msg, copy);
+   return make_error(tsc, errdsc, t, irr);
 }
-
-static tr7_t mk_error_1(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc, int copy)
+/*
+* converts an obj to an irritant
+*/
+static tr7_t obj2irr(tr7_engine_t tsc, tr7_t obj)
 {
-   char sbuf[STRBUFFSIZE];
-   const char *str = s;
-   int sts, offset = 0;
-   tr7_t t;
-
-#if USE_TR7_DEBUG
-   /* make sure error is not in REPL TODO: drop this away? */
-   if (TR7_IS_PORT(tsc->loadport)) {
-      port_t *pt = TR7__PORT__PORT(tsc->loadport);
-
-      if ((pt->flags & port_file) && TR7_IS_STRING(pt->rep.stdio.filename)) {
-         const char *fname = (const char*)TR7_CONTENT_STRING(pt->rep.stdio.filename);
-#if DEBUG_LINES
-         int ln = pt->line;
-         sts = snprintf(sbuf, sizeof sbuf, "(%s : %i) ", fname, ln);
-#else
-         sts = snprintf(sbuf, sizeof sbuf, "(%s) ", fname);
-#endif
-         if (sts > 0 && sts < (int)sizeof sbuf)
-            offset = sts;
-      }
-   }
-#endif
-
-   if (offset) {
-      sts = snprintf(&sbuf[offset], (sizeof sbuf) - offset, "%s", str);
-      if (sts > 0 && offset + sts < (int)sizeof sbuf) {
-            str = sbuf;
-            copy = 1;
-      }
-   }
-
-   t = tr7_make_string(tsc, str, copy);
-   return make_error_1(tsc, errdsc, t, a);
+   return TR7_IS_VOID(obj) ? TR7_NIL : TR7_LIST1(tsc, obj);
 }
-
-static int set_error_desc(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc, int copy)
+/*
+* setting error on result stack
+*/
+static int set_error(tr7_engine_t tsc, tr7_t error)
 {
-   tr7_t e = mk_error_1(tsc, s, a, errdsc, copy);
-   set_value(tsc, e);
+   set_value(tsc, error);
    return -1;
 }
 
-static int set_error_mode(tr7_engine_t tsc, const char *s, tr7_t a, int copy)
+static int set_error_msg_irr(tr7_engine_t tsc, const char *msg, tr7_t irr, int copy)
 {
-   return set_error_desc(tsc, s, a, RECORD_DESC(error), 0);
+   tr7_t error = make_error_msg(tsc, RECORD_DESC(error), msg, irr, copy);
+   return set_error(tsc, error);
 }
 
-static int set_error(tr7_engine_t tsc, const char *s, tr7_t a)
+static int set_error_msg_obj(tr7_engine_t tsc, const char *msg, tr7_t obj)
 {
-   return set_error_mode(tsc, s, a, 0);
+   tr7_t irr = obj2irr(tsc, obj);
+   return set_error_msg_irr(tsc, msg, irr, 0);
 }
 
 static int set_error_oom(tr7_engine_t tsc)
 {
-   return set_error(tsc, "out of memory", TR7_FALSE);
+   return set_error_msg_obj(tsc, "out of memory", TR7_VOID);
 }
 
+/*
+* setting and raising error
+*/
 static eval_status_t raise_error(tr7_engine_t tsc, tr7_t error)
 {
    set_value(tsc, error);
    return Cycle_Raise;
 }
 
-static eval_status_t raise_make_error(tr7_engine_t tsc, const char *s, tr7_t a, tr7_t errdsc, int copy)
+static eval_status_t raise_error_msg_irr_desc(tr7_engine_t tsc, const char *msg, tr7_t irr, tr7_t errdsc, int copy)
 {
-   return raise_error(tsc, mk_error_1(tsc, s, a, errdsc, copy));
+   tr7_t error = make_error_msg(tsc, errdsc, msg, irr, copy);
+   return raise_error(tsc, error);
 }
 
-static eval_status_t Error_1(tr7_engine_t tsc, const char *s, tr7_t a)
+static eval_status_t raise_error_msg_obj_desc(tr7_engine_t tsc, const char *msg, tr7_t obj, tr7_t errdsc, int copy)
 {
-   return raise_make_error(tsc, s, a, RECORD_DESC(error), 0);
+   tr7_t irr = obj2irr(tsc, obj);
+   return raise_error_msg_irr_desc(tsc, msg, irr, errdsc, copy);
 }
 
-static eval_status_t Error_0(tr7_engine_t tsc, const char *s)
+static eval_status_t raise_error_msg_obj(tr7_engine_t tsc, const char *msg, tr7_t obj)
 {
-   return Error_1(tsc, s, TR7_NIL);
+   return raise_error_msg_obj_desc(tsc, msg, obj, RECORD_DESC(error), 0);
 }
 
-static eval_status_t error_out_of_memory(tr7_engine_t tsc)
+static eval_status_t raise_error_msg(tr7_engine_t tsc, const char *msg)
 {
-   return Error_0(tsc, "out of memory");
+   return raise_error_msg_obj(tsc, msg, TR7_VOID);
 }
 
-static eval_status_t error_out_of_bound(tr7_engine_t tsc)
+static eval_status_t raise_out_of_memory_error(tr7_engine_t tsc)
 {
-   return Error_0(tsc, "out of bound");
+   return raise_error_msg(tsc, "out of memory");
 }
 
-static eval_status_t error_invalid_argument(tr7_engine_t tsc)
+static eval_status_t raise_out_of_bound_error(tr7_engine_t tsc)
 {
-   return Error_0(tsc, "invalid argument");
+   return raise_error_msg(tsc, "out of bound");
 }
 
-static eval_status_t error_immutable(tr7_engine_t tsc)
+static eval_status_t raise_invalid_argument_error(tr7_engine_t tsc)
 {
-   return Error_0(tsc, "can not set immutable");
+   return raise_error_msg(tsc, "invalid argument");
 }
 
-static eval_status_t error_division_by_zero(tr7_engine_t tsc)
+static eval_status_t raise_immutable_error(tr7_engine_t tsc)
 {
-   return Error_0(tsc, "division by zero");
+   return raise_error_msg(tsc, "can not set immutable");
 }
 
-static eval_status_t read_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
+static eval_status_t raise_division_by_zero_error(tr7_engine_t tsc)
 {
-   return raise_make_error(tsc, s, a, RECORD_DESC(read_error), 0);
+   return raise_error_msg(tsc, "division by zero");
 }
 
-static eval_status_t file_error_1(tr7_engine_t tsc, const char *s, tr7_t a)
+static eval_status_t raise_read_error(tr7_engine_t tsc, const char *msg, tr7_t obj)
 {
-   return raise_make_error(tsc, s, a, RECORD_DESC(file_error), 0);
+   return raise_error_msg_obj_desc(tsc, msg, obj, RECORD_DESC(read_error), 0);
+}
+
+static eval_status_t raise_file_error(tr7_engine_t tsc, const char *msg, tr7_t obj)
+{
+   return raise_error_msg_obj_desc(tsc, msg, obj, RECORD_DESC(file_error), 0);
 }
 /***********************************************************/
 
@@ -8660,7 +8660,7 @@ static eval_status_t call_continuation(tr7_engine_t tsc, tr7_continuation_t cont
    tr7_int_t szstack = TR7_HEAD_VALUE(TR7_CELL_HEAD(cont));
    tr7_t *ncur = tsc->stack.tail - (szstack + nargs);
    if (stack_ensure(tsc, (unsigned)(szstack + nargs)) < 0)
-      return error_out_of_memory(tsc);
+      return raise_out_of_memory_error(tsc);
    memmove(ncur, tsc->stack.cur, nargs * sizeof(tr7_t));
    memcpy(&ncur[nargs], &cont->stack, szstack * sizeof(tr7_t));
    tsc->stack.cur = ncur;
@@ -8964,7 +8964,7 @@ tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t value
 
 tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t irritants, int copy)
 {
-   set_error_mode(tsc, utf8msg, irritants, copy);
+   set_error_msg_irr(tsc,  utf8msg, irritants, copy);
    return Tr7_C_Return_Raise;
 }
 
@@ -9127,7 +9127,7 @@ static int import_list(tr7_engine_t tsc, tr7_t set, env_enum_cb_t importer, void
    /* from set==(key subset args) extracts subset and args */
    args = TR7_CDR(set);
    if (!TR7_IS_PAIR(args))
-      return set_error(tsc, "bad import set", set);
+      return set_error_msg_obj(tsc, "bad import set", set);
    subset = TR7_CAR(args);
    args = TR7_CDR(args);
 
@@ -9137,14 +9137,14 @@ static int import_list(tr7_engine_t tsc, tr7_t set, env_enum_cb_t importer, void
       if (isrename) {
          if (!TR7_IS_PAIR(sym) || !TR7_IS_PAIR(TR7_CDR(sym))
           || !TR7_IS_NIL(TR7_CDDR(sym)) || !TR7_IS_SYMBOL(TR7_CADR(sym)))
-            return set_error(tsc, "bad rename spec", sym);
+            return set_error_msg_obj(tsc, "bad rename spec", sym);
          sym = TR7_CAR(sym);
       }
       if (!TR7_IS_SYMBOL(sym))
-         return set_error(tsc, "not a symbol", sym);
+         return set_error_msg_obj(tsc, "not a symbol", sym);
    }
    if (!TR7_IS_NIL(iter))
-         return set_error(tsc, "improper import", args);
+         return set_error_msg_obj(tsc, "improper import", args);
 
    /* process */
    s.callback = importer;
@@ -9176,20 +9176,20 @@ static int import_prefix(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t importer, v
    /* from set==(prefix subset pre) extracts subset and pre */
    pre = TR7_CDR(set);
    if (!TR7_IS_PAIR(pre))
-      return set_error(tsc, "bad import set", set);
+      return set_error_msg_obj(tsc, "bad import set", set);
    subset = TR7_CAR(pre);
    pre = TR7_CDR(pre);
    if (!TR7_IS_PAIR(pre) || !TR7_IS_NIL(TR7_CDR(pre)))
-      return set_error(tsc, "bad import set", set);
+      return set_error_msg_obj(tsc, "bad import set", set);
    pre = TR7_CAR(pre);
    if (!TR7_IS_SYMBOL(pre))
-      return set_error(tsc, "bad import set", set);
+      return set_error_msg_obj(tsc, "bad import set", set);
 
    /* extract and copy prefix string */
    prestr = tr7_symbol_string(pre);
    prelen = tr7_symbol_length(pre);
    if (prelen >= sizeof s.buffer)
-      return set_error(tsc, "prefix too long", pre);
+      return set_error_msg_obj(tsc, "prefix too long", pre);
 
    s.offset = (unsigned)prelen;
    memcpy(s.buffer, prestr, prelen);
@@ -9207,7 +9207,7 @@ static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t importer
 
    /* check if pair */
    if (!TR7_IS_PAIR(set))
-      return set_error(tsc, "bad import set", set);
+      return set_error_msg_obj(tsc, "bad import set", set);
    head = TR7_CAR(set);
 
    /* check for only, except, rename and prefix */
@@ -9225,13 +9225,13 @@ static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t importer
    if (rc < 0) {
       switch (-rc) {
       case Tr7_GetLib_Error_Invalid_Name:
-         return set_error(tsc, "invalid library name", set);
+         return set_error_msg_obj(tsc, "invalid library name", set);
       case Tr7_GetLib_Error_Name_Too_Long:
-         return set_error(tsc, "library name too long", set);
+         return set_error_msg_obj(tsc, "library name too long", set);
       case Tr7_GetLib_Error_Not_Found:
-         return set_error(tsc, "unable to locate library", set);
+         return set_error_msg_obj(tsc, "unable to locate library", set);
       case Tr7_GetLib_Error_Name_Mismatch:
-         return set_error(tsc, "found file doesn't export library", set);
+         return set_error_msg_obj(tsc, "found file doesn't export library", set);
       case Tr7_GetLib_Error_Eval:
       default:
          return -1;
@@ -9258,9 +9258,9 @@ static int import(tr7_engine_t tsc, tr7_t args, tr7_t envir)
          return rc;
    }
    if (!TR7_IS_NIL(iter))
-      return set_error(tsc, "bad import set", iter);
+      return set_error_msg_obj(tsc, "bad import set", iter);
    if (iter == args)
-      return set_error(tsc, "empty import set", args);
+      return set_error_msg_obj(tsc, "empty import set", args);
    return 0;
 }
 /*
@@ -9817,10 +9817,10 @@ static eval_status_t proc_make_record_desc(tr7_engine_t tsc, int nargs)
    tr7_t fields = tsc->stack.cur[1];
    tr7_t parent = nargs > 2 ? tsc->stack.cur[2] : TR7_FALSE;
    if (!TR7_IS_FALSE(parent) && !tr7_is_record_desc(parent))
-      return Error_1(tsc, "bad parent", parent);
+      return raise_error_msg_obj(tsc, "bad parent", parent);
    resu = make_record_type_srfi136(tsc, name, parent, fields);
    if (TR7_IS_VOID(resu))
-      return Error_0(tsc, "error type definition");
+      return raise_error_msg(tsc, "error type definition");
    return do_pop_continue_single(tsc, nargs, resu);
 }
 /*
@@ -9830,7 +9830,7 @@ static eval_status_t proc_make_record(tr7_engine_t tsc, int nargs)
 {
    tr7_t re = mk_record_instance(tsc, tsc->stack.cur[0], tsc->stack.cur[1]);
    if (TR7_IS_VOID(re))
-      return Error_0(tsc, "creation of record failed");
+      return raise_error_msg(tsc, "creation of record failed");
    return do_pop_continue_single(tsc, 2, re);
 }
 #endif
@@ -10249,7 +10249,7 @@ static eval_status_t proc_div(tr7_engine_t tsc, int nargs)
       any_num_make(tsc, &n, tsc->stack.cur[idx++]);
    while (idx < nargs)
       if (!any_num_div(&n,  tsc->stack.cur[idx++]))
-         return error_division_by_zero(tsc); /* TODO NEW-STYLE-ERROR */
+         return raise_division_by_zero_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_single(tsc, nargs, any_num_get(&n));
 }
 
@@ -10268,7 +10268,7 @@ static eval_status_t proc_floor_div(tr7_engine_t tsc, int nargs)
    any_num_t n, nn;
    any_num_make(tsc, &n, tsc->stack.cur[0]);
    if (!any_num_div_floor(&n, &nn, tsc->stack.cur[1]))
-      return error_division_by_zero(tsc); /* TODO NEW-STYLE-ERROR */
+      return raise_division_by_zero_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_2_values(tsc, nargs, any_num_get(&n), any_num_get(&nn));
 }
 
@@ -10278,7 +10278,7 @@ static eval_status_t proc_floor_quotient(tr7_engine_t tsc, int nargs)
    any_num_t n, nn;
    any_num_make(tsc, &n, tsc->stack.cur[0]);
    if (!any_num_div_floor(&n, &nn, tsc->stack.cur[1]))
-      return error_division_by_zero(tsc);
+      return raise_division_by_zero_error(tsc);
    return do_pop_continue_single(tsc, nargs, any_num_get(&n));
 }
 
@@ -10288,7 +10288,7 @@ static eval_status_t proc_floor_rem(tr7_engine_t tsc, int nargs)
    any_num_t n, nn;
    any_num_make(tsc, &n, tsc->stack.cur[0]);
    if (!any_num_div_floor(&n, &nn, tsc->stack.cur[1]))
-      return error_division_by_zero(tsc);
+      return raise_division_by_zero_error(tsc);
    return do_pop_continue_single(tsc, nargs, any_num_get(&nn));
 }
 
@@ -10298,7 +10298,7 @@ static eval_status_t proc_truncate_div(tr7_engine_t tsc, int nargs)
    any_num_t n, nn;
    any_num_make(tsc, &n, tsc->stack.cur[0]);
    if (!any_num_div_trunc(&n, &nn, tsc->stack.cur[1]))
-      return error_division_by_zero(tsc); /* TODO NEW-STYLE-ERROR */
+      return raise_division_by_zero_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_2_values(tsc, nargs, any_num_get(&n), any_num_get(&nn));
 }
 
@@ -10308,7 +10308,7 @@ static eval_status_t proc_truncate_quotient(tr7_engine_t tsc, int nargs)
    any_num_t n, nn;
    any_num_make(tsc, &n, tsc->stack.cur[0]);
    if (!any_num_div_trunc(&n, &nn, tsc->stack.cur[1]))
-      return error_division_by_zero(tsc); /* TODO NEW-STYLE-ERROR */
+      return raise_division_by_zero_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_single(tsc, nargs, any_num_get(&n));
 }
 
@@ -10318,7 +10318,7 @@ static eval_status_t proc_truncate_rem(tr7_engine_t tsc, int nargs)
    any_num_t n, nn;
    any_num_make(tsc, &n, tsc->stack.cur[0]);
    if (!any_num_div_trunc(&n, &nn, tsc->stack.cur[1]))
-      return error_division_by_zero(tsc); /* TODO NEW-STYLE-ERROR */
+      return raise_division_by_zero_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_single(tsc, nargs, any_num_get(&nn));
 }
 
@@ -10364,7 +10364,7 @@ static eval_status_t proc_int_sqrt(tr7_engine_t tsc, int nargs)
    any_num_t n, nn;
    any_num_make(tsc, &n, tsc->stack.cur[0]);
    if (!any_num_exact_sqrt(&n, &nn))
-      return Error_0(tsc, "imaginary"); /* TODO NEW-STYLE-ERROR */
+      return raise_error_msg(tsc, "imaginary"); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_2_values(tsc, nargs, any_num_get(&n), any_num_get(&nn));
 }
 
@@ -10378,7 +10378,7 @@ static eval_status_t proc_num2str(tr7_engine_t tsc, int nargs)
    if (nargs == 2) {
       pf = tr7_to_int(tsc->stack.cur[1]);
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
-         return Error_1(tsc, "bad radix", tsc->stack.cur[1]); /* TODO NEW-STYLE-ERROR */
+         return raise_error_msg_obj(tsc, "bad radix", tsc->stack.cur[1]); /* TODO NEW-STYLE-ERROR */
    }
    len = format_number(tsc, buf, sizeof buf, (int)pf, x);
    return do_pop_continue_single(tsc, nargs, tr7_make_string_copy_length(tsc, buf, len));
@@ -10397,7 +10397,7 @@ static eval_status_t proc_str2num(tr7_engine_t tsc, int nargs)
    if (nargs == 2) {
       pf = tr7_to_int(tsc->stack.cur[1]);
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
-         return Error_1(tsc, "bad radix", tsc->stack.cur[1]); /* TODO NEW-STYLE-ERROR */
+         return raise_error_msg_obj(tsc, "bad radix", tsc->stack.cur[1]); /* TODO NEW-STYLE-ERROR */
    }
    if (*s == '#' && length > 1)   /* no use of base! assume zero terminated string */
       mk_sharp_const(tsc, &r, s + 1, length - 1);
@@ -10475,9 +10475,9 @@ static eval_status_t proc_exact(tr7_engine_t tsc, int nargs)
    if (TR7_IS_DOUBLE(x)) {
       dd = *TR7_TO_DOUBLE(x);
       if (modf(dd, &dd) != 0.0)
-         return Error_1(tsc, "not integral:", x); /* TODO NEW-STYLE-ERROR */
+         return raise_error_msg_obj(tsc, "not integral:", x); /* TODO NEW-STYLE-ERROR */
       if (dd > (double)TR7_INT_MAX_VAL || dd < (double)TR7_INT_MIN_VAL)
-         return Error_1(tsc, "out of range:", x); /* TODO NEW-STYLE-ERROR */
+         return raise_error_msg_obj(tsc, "out of range:", x); /* TODO NEW-STYLE-ERROR */
       x = TR7_FROM_INT((tr7_int_t)dd);
    }
    return do_pop_continue_single(tsc, 1, x);
@@ -10651,7 +10651,7 @@ static eval_status_t proc_set_car(tr7_engine_t tsc, int nargs)
 {
    tr7_t x = tsc->stack.cur[0];
    if (tr7_is_immutable(x))
-      return error_immutable(tsc); /* TODO NEW-STYLE-ERROR */
+      return raise_immutable_error(tsc); /* TODO NEW-STYLE-ERROR */
    TR7_CAR(x) = tsc->stack.cur[1];
    return do_pop_continue_single(tsc, 2, x);
 }
@@ -10661,7 +10661,7 @@ static eval_status_t proc_set_cdr(tr7_engine_t tsc, int nargs)
 {
    tr7_t x = tsc->stack.cur[0];
    if (tr7_is_immutable(x))
-      return error_immutable(tsc); /* TODO NEW-STYLE-ERROR */
+      return raise_immutable_error(tsc); /* TODO NEW-STYLE-ERROR */
    TR7_CDR(x) = tsc->stack.cur[1];
    return do_pop_continue_single(tsc, 2, x);
 }
@@ -10670,7 +10670,7 @@ static eval_status_t do_cxr(tr7_engine_t tsc, tr7_t (*cxr)(tr7_t))
 {
    tr7_t x = cxr(tsc->stack.cur[0]);
    if (TR7_IS_VOID(x))
-      return error_invalid_argument(tsc); /* TODO NEW-STYLE-ERROR */
+      return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_single(tsc, 1, x);
 }
 
@@ -10735,7 +10735,7 @@ static eval_status_t proc_length(tr7_engine_t tsc, int nargs)
 {
    tr7_int_t n = (tr7_int_t)tr7_list_length(tsc->stack.cur[0]);
    if (n < 0)
-      return error_invalid_argument(tsc); /* TODO NEW-STYLE-ERROR */
+      return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_integer(tsc, 1, n);
 }
 
@@ -10744,7 +10744,7 @@ static eval_status_t proc_append(tr7_engine_t tsc, int nargs)
 {
    tr7_t r = tr7_append(tsc, nargs, tsc->stack.cur);
    if (TR7_IS_FALSE(r))
-      return error_invalid_argument(tsc);
+      return raise_invalid_argument_error(tsc);
    return do_pop_continue_single(tsc, nargs, r);
 }
 
@@ -10762,7 +10762,7 @@ static eval_status_t proc_list_tail(tr7_engine_t tsc, int nargs)
    tr7_int_t n = TR7_TO_INT(tsc->stack.cur[1]);
    for ( ; n > 0 ; n--, v = TR7_CDR(v))
       if (!TR7_IS_PAIR(v))
-         return error_invalid_argument(tsc); /* TODO NEW-STYLE-ERROR */
+         return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_single(tsc, 2, v);
 }
 
@@ -10774,7 +10774,7 @@ static eval_status_t proc_list_ref(tr7_engine_t tsc, int nargs)
    for ( ; n > 0 && TR7_IS_PAIR(v) ; n--)
       v = TR7_CDR(v);
    if (!TR7_IS_PAIR(v))
-      return error_invalid_argument(tsc); /* TODO NEW-STYLE-ERROR */
+      return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_single(tsc, 2, TR7_CAR(v));
 }
 
@@ -10786,7 +10786,7 @@ static eval_status_t proc_list_set(tr7_engine_t tsc, int nargs)
    for ( ; n > 0 && TR7_IS_PAIR(v) ; n--)
       v = TR7_CDR(v);
    if (!TR7_IS_PAIR(v))
-      return error_invalid_argument(tsc); /* TODO NEW-STYLE-ERROR */
+      return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
    TR7_CAR(v) = tsc->stack.cur[2];
    return do_pop_continue_void(tsc, 3);
 }
@@ -10799,7 +10799,7 @@ static eval_status_t proc_list_copy(tr7_engine_t tsc, int nargs)
       v = x;
    else {
       if (!list_copy(tsc, x, &v, &x))
-         return error_invalid_argument(tsc); /* TODO NEW-STYLE-ERROR */
+         return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
    }
    return do_pop_continue_single(tsc, 1, v);
 }
@@ -11238,7 +11238,7 @@ static eval_status_t proc_string(tr7_engine_t tsc, int nargs)
    for (idx = 0 ; idx < nargs ; idx ++) {
       c = tsc->stack.cur[idx];
       if (!TR7_IS_CHAR(c))
-         return Error_1(tsc, "expected char but got ", c);
+         return raise_error_msg_obj(tsc, "expected char but got ", c);
       len += char_length(TR7_TO_CHAR(c));
    }
    res = tr7_make_string_noinit(tsc, len);
@@ -11263,7 +11263,7 @@ static eval_status_t proc_string_ref(tr7_engine_t tsc, int nargs)
    size_t index = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    tr7_char_t car = tr7_string_ref(string, index);
    if (car == (tr7_char_t)WEOF)
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
    return do_pop_continue_single(tsc, 2, TR7_FROM_CHAR(car));
 }
 
@@ -11274,9 +11274,9 @@ static eval_status_t proc_string_set(tr7_engine_t tsc, int nargs)
    size_t index = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    tr7_char_t car = TR7_TO_CHAR(tsc->stack.cur[2]);
    if (tr7_is_immutable(string))
-      return error_immutable(tsc);
+      return raise_immutable_error(tsc);
    if (!tr7_string_set(tsc, string, index, car))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
    return do_pop_continue_void(tsc, 3);
 }
 
@@ -11464,7 +11464,7 @@ static eval_status_t proc_list_to_string(tr7_engine_t tsc, int nargs)
    tr7_t lst = tsc->stack.cur[0];
    for (len = 0, it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       if (!TR7_IS_CHAR(TR7_CAR(it)))
-         return Error_1(tsc, "expected char but got ", TR7_CAR(lst));
+         return raise_error_msg_obj(tsc, "expected char but got ", TR7_CAR(lst));
       len += char_length(TR7_TO_CHAR(TR7_CAR(it)));
    }
    res = tr7_make_string_noinit(tsc, len);
@@ -11485,7 +11485,7 @@ static eval_status_t proc_string_to_list(tr7_engine_t tsc, int nargs)
    struct substring_desc subd;
 
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    /* make list */
    res = TR7_NIL;
@@ -11504,7 +11504,7 @@ static eval_status_t proc_string_copy(tr7_engine_t tsc, int nargs)
    tr7_t res;
    struct substring_desc subd;
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
    res = tr7_make_string_copy_length(tsc, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
 }
@@ -11554,7 +11554,7 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
    else {
       cpy = memalloc(tsc, len + slen - dlen + 1);
       if (!cpy)
-         return error_out_of_memory(tsc);
+         return raise_out_of_memory_error(tsc);
       TR7_SET_SIZE_STRING(to, len + slen - dlen);
       cpy[len + slen - dlen] = 0;
       TR7_CONTENT_STRING(to) = cpy;
@@ -11567,7 +11567,7 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, nargs, to);
 
 bound_error:
-   return error_out_of_bound(tsc);
+   return raise_out_of_bound_error(tsc);
 }
 
 /* implement 'string-fill!' */
@@ -11584,7 +11584,7 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
    to = tsc->stack.cur[0];
    car = TR7_TO_CHAR(tsc->stack.cur[1]);
    if (!make_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd, to))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    /* lengths */
    szc = char_to_utf8(car, buf);
@@ -11610,7 +11610,7 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
    else {
       cpy = memalloc(tsc, subd.length + nlen - olen + 1);
       if (!cpy)
-         return error_out_of_memory(tsc);
+         return raise_out_of_memory_error(tsc);
       TR7_SET_SIZE_STRING(to, subd.length + nlen - olen);
       cpy[subd.length + nlen - olen] = 0;
       TR7_CONTENT_STRING(to) = cpy;
@@ -11835,7 +11835,7 @@ static eval_status_t proc_vector_ref(tr7_engine_t tsc, int nargs)
    tr7_t vec = tsc->stack.cur[0];
    tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    if (idx >= TR7_LENGTH_VECTOR(vec))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
    return do_pop_continue_single(tsc, 2, TR7_ITEM_VECTOR(vec, idx));
 }
 
@@ -11846,9 +11846,9 @@ static eval_status_t proc_vector_set(tr7_engine_t tsc, int nargs)
    tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    tr7_t val = tsc->stack.cur[2];
    if (tr7_is_immutable(vec))
-      return error_immutable(tsc);
+      return raise_immutable_error(tsc);
    if (idx >= TR7_LENGTH_VECTOR(vec))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
    TR7_ITEM_VECTOR(vec, idx) = val;
    return do_pop_continue_single(tsc, 3, vec);
 }
@@ -11894,7 +11894,7 @@ static eval_status_t proc_vector_to_list(tr7_engine_t tsc, int nargs)
    struct subvector_desc subd;
 
    if (!get_subvector_desc(tsc->stack.cur, nargs, &subd))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    res = tr7_cons_n(tsc, subd.indexes[1] - subd.indexes[0], &subd.items[subd.indexes[0]], TR7_NIL);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -11917,18 +11917,18 @@ static eval_status_t proc_vector_to_string(tr7_engine_t tsc, int nargs)
    uint8_t *str;
 
    if (!get_subvector_desc(tsc->stack.cur, nargs, &subd))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    for (len = 0, idx = subd.indexes[0] ; idx < subd.indexes[1] ; idx++) {
       car = subd.items[idx];
       if (!TR7_IS_CHAR(car))
-         return Error_1(tsc, "expected char but got ", car);
+         return raise_error_msg_obj(tsc, "expected char but got ", car);
       len += char_length(TR7_TO_CHAR(car));
    }
 
    res = tr7_make_string_noinit(tsc, len);
    if (TR7_IS_NIL(res))
-      return error_out_of_memory(tsc);
+      return raise_out_of_memory_error(tsc);
 
    str = TR7_CONTENT_STRING(res);
    for (len = 0, idx = subd.indexes[0] ; idx < subd.indexes[1] ; idx++) {
@@ -11946,12 +11946,12 @@ static eval_status_t proc_string_to_vector(tr7_engine_t tsc, int nargs)
    tr7_t res, *items;
 
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    /* allocate */
    res = alloc_vector(tsc, subd.indexes[1] - subd.indexes[0]);
    if (TR7_IS_NIL(res))
-      return error_out_of_memory(tsc);
+      return raise_out_of_memory_error(tsc);
 
    items = TR7_ITEMS_VECTOR(res);
    while(subd.offsets[0] < subd.offsets[1]) {
@@ -11968,7 +11968,7 @@ static eval_status_t proc_vector_copy(tr7_engine_t tsc, int nargs)
    tr7_t res;
 
    if (!get_subvector_desc(tsc->stack.cur, nargs, &subd))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    res = tr7_make_vector_copy(tsc, (subd.indexes[1] - subd.indexes[0]), &subd.items[subd.indexes[0]]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -11988,7 +11988,7 @@ static eval_status_t proc_vector_copy_to(tr7_engine_t tsc, int nargs)
    if (!get_subvector_desc(&tsc->stack.cur[2], nargs - 2, &subd)
      || at < 0
      || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_VECTOR_LENGTH(vecto))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    memmove(&vecto->items[at], &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof *vecto->items);
 
@@ -12009,7 +12009,7 @@ static eval_status_t proc_vector_append(tr7_engine_t tsc, int nargs)
    /* allocate */
    res = alloc_vector(tsc, len);
    if (TR7_IS_NIL(res))
-      return error_out_of_memory(tsc);
+      return raise_out_of_memory_error(tsc);
 
    /* store the contents of the argument vectors into the new vector */
    to = TR7_ITEMS_VECTOR(res);
@@ -12030,7 +12030,7 @@ static eval_status_t proc_vector_fill(tr7_engine_t tsc, int nargs)
    tr7_t vec = tsc->stack.cur[0];
    tr7_t fill = tsc->stack.cur[1];
    if (!make_subvector_desc(&tsc->stack.cur[2], nargs - 2, &subd, vec))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    while (subd.indexes[0] < subd.indexes[1])
       subd.items[subd.indexes[0]++] = fill;
@@ -12092,7 +12092,7 @@ static eval_status_t proc_bytevector(tr7_engine_t tsc, int nargs)
    tr7_buffer_t bv;
    tr7_t res = tr7_make_bytevector(tsc, nargs);
    if (TR7_IS_NIL(res))
-      return error_out_of_memory(tsc);
+      return raise_out_of_memory_error(tsc);
    bv = TR7_TO_BYTEVECTOR(res);
    for (i = 0; i < nargs ; i++)
       bv->content[i] = (char)tr7_to_int(tsc->stack.cur[i]);
@@ -12112,7 +12112,7 @@ static eval_status_t proc_bytevector_u8_ref(tr7_engine_t tsc, int nargs)
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(tsc->stack.cur[0]);
    tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    if (idx >= TR7_BYTEVECTOR_LENGTH(bv))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
    return do_pop_continue_single(tsc, 2, TR7_FROM_INT(bv->content[idx]));
 }
 
@@ -12123,9 +12123,9 @@ static eval_status_t proc_bytevector_u8_set(tr7_engine_t tsc, int nargs)
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(vec);
    tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    if (tr7_is_immutable(vec))
-      return error_immutable(tsc);
+      return raise_immutable_error(tsc);
    if (idx >= TR7_BYTEVECTOR_LENGTH(bv))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
    bv->content[idx] = (char)tr7_to_int(tsc->stack.cur[2]);
    return do_pop_continue_single(tsc, 3, vec);
 }
@@ -12171,7 +12171,7 @@ static eval_status_t proc_bytevector_copy(tr7_engine_t tsc, int nargs)
    tr7_t res;
 
    if (!get_subbytevector_desc(tsc->stack.cur, nargs, &subd))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -12191,7 +12191,7 @@ static eval_status_t proc_bytevector_copy_to(tr7_engine_t tsc, int nargs)
    if (!get_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd)
      || at < 0
      || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_BYTEVECTOR_LENGTH(vecto))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    memmove(&vecto->content[at], &subd.content[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof(char));
 
@@ -12213,7 +12213,7 @@ static eval_status_t proc_bytevector_append(tr7_engine_t tsc, int nargs)
    /* allocate */
    res = tr7_make_bytevector(tsc, len);
    if (TR7_IS_NIL(res))
-      return error_out_of_memory(tsc);
+      return raise_out_of_memory_error(tsc);
    vec = TR7_TO_BYTEVECTOR(res);
 
    /* store the contents of the argument bytevectors into the new bytevector */
@@ -12234,7 +12234,7 @@ static eval_status_t proc_bytevector_fill(tr7_engine_t tsc, int nargs)
    char fill = (char)tr7_to_int(tsc->stack.cur[1]);
 
    if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, vec))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    memset(&subd.content[subd.indexes[0]], fill, subd.indexes[1] - subd.indexes[0]);
 
@@ -12249,10 +12249,10 @@ static eval_status_t proc_utf8_to_string(tr7_engine_t tsc, int nargs)
    struct subbytevector_desc subd;
 
    if (!get_subbytevector_desc(tsc->stack.cur, nargs, &subd))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    if (!utf8str_is_valid((uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]))
-      return error_invalid_argument(tsc);
+      return raise_invalid_argument_error(tsc);
 
    res = tr7_make_string_copy_length(tsc, (char*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -12265,7 +12265,7 @@ static eval_status_t proc_string_to_utf8(tr7_engine_t tsc, int nargs)
    struct substring_desc subd;
 
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -12334,7 +12334,7 @@ static eval_status_t proc_apply(tr7_engine_t tsc, int nargs)
       list = tsc->stack.cur[nargs - 1];
       llen = tr7_list_length(list);
       if (llen < 0)
-         return Error_1(tsc, "improper list", list);
+         return raise_error_msg_obj(tsc, "improper list", list);
 
       s = stack_enter_safe(tsc, llen + 1); /* TODO check */
       *s++ = OPER(CALL);
@@ -12407,7 +12407,7 @@ static int map_aux(tr7_engine_t tsc)
    /* avoiding infinite loop */
    if (cpt & 1) {
       if (TR7EQ(slow, tsc->stack.cur[5]))
-         return Error_0(tsc, "improper list");
+         return raise_error_msg(tsc, "improper list");
       tsc->stack.cur[2] = TR7_CDR(slow);
    }
    tsc->stack.cur[1] = TR7_FROM_INT(cpt + 1);
@@ -12499,7 +12499,7 @@ static eval_status_t _oper_strmap_then(tr7_engine_t tsc)
    /* STACK: IDX PORT NARGS PROC ARGS... */
    tr7_t port = tsc->stack.cur[1];
    if (!TR7_IS_CHAR(tsc->values[0]))
-      return Error_0(tsc, "character expected as result of string-map proc");
+      return raise_error_msg(tsc, "character expected as result of string-map proc");
    port_write_char(tsc, TR7__PORT__PORT(port), TR7_TO_CHAR(tsc->values[0]));
    return strmap_aux(tsc);
 }
@@ -12572,7 +12572,7 @@ static eval_status_t _oper_foreach_then(tr7_engine_t tsc)
    /* avoiding infinite loop */
    if (cpt & 1) {
       if (TR7EQ(slow, tsc->stack.cur[4]))
-         return Error_0(tsc, "improper list");
+         return raise_error_msg(tsc, "improper list");
       tsc->stack.cur[2] = TR7_CDR(slow);
    }
    tsc->stack.cur[1] = TR7_FROM_INT(cpt + 1);
@@ -12872,7 +12872,7 @@ static eval_status_t proc_read_line(tr7_engine_t tsc, int nargs)
       else if (!strbuff_add(tsc, car))
          break;
    }
-   return file_error_1(tsc, "line too long", TR7_NIL);
+   return raise_file_error(tsc, "line too long", TR7_NIL);
 }
 
 /* implementation of 'eof-object?' */
@@ -12908,7 +12908,7 @@ static eval_status_t proc_read_string(tr7_engine_t tsc, int nargs)
       if (car == WEOF)
          break;
       if (!strbuff_add(tsc, car))
-         return error_out_of_memory(tsc);
+         return raise_out_of_memory_error(tsc);
    }
    res = strbuff_string(tsc);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -12948,7 +12948,7 @@ static eval_status_t proc_read_bytevector(tr7_engine_t tsc, int nargs)
    tr7_int_t nread, len = tr7_to_int(tsc->stack.cur[0]);
    res = tr7_make_bytevector(tsc, len);
    if (TR7_IS_NIL(res))
-      return error_out_of_memory(tsc);
+      return raise_out_of_memory_error(tsc);
    content = TR7_CONTENT_BYTEVECTOR(res);
    nread = port_read_bytes(tsc, pt, content, len);
    if (nread == EOF)
@@ -12967,7 +12967,7 @@ static eval_status_t proc_read_bytevector_to(tr7_engine_t tsc, int nargs)
    port_t *pt = get_optional_inport(tsc, nargs, 1);
 
    if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, bv))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
 
    nread = port_read_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_single(tsc, nargs, nread == EOF ? TR7_EOF : TR7_FROM_INT(nread));
@@ -13035,7 +13035,7 @@ static eval_status_t proc_write_string(tr7_engine_t tsc, int nargs)
    tr7_t str = tsc->stack.cur[0];
    port_t *pt = get_optional_outport(tsc, nargs, 1);
    if (!make_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd, str))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
    port_write_utf8_length(tsc, pt, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return do_pop_continue_void(tsc, nargs);
 }
@@ -13056,7 +13056,7 @@ static eval_status_t proc_write_bytevector(tr7_engine_t tsc, int nargs)
    tr7_t bv = tsc->stack.cur[0];
    port_t *pt = get_optional_outport(tsc, nargs, 1);
    if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, bv))
-      return error_out_of_bound(tsc);
+      return raise_out_of_bound_error(tsc);
    port_write_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_void(tsc, nargs);
 }
@@ -13127,7 +13127,7 @@ static eval_status_t do_exit(tr7_engine_t tsc, int nargs, int urge)
       /* TODO unwind afters */
       exit(rc);
    }
-   return Error_0(tsc, "exit failed?");
+   return raise_error_msg(tsc, "exit failed?");
 }
 
 /* implementation of 'exit' */
@@ -13254,7 +13254,7 @@ static eval_status_t proc_load(tr7_engine_t tsc, int nargs)
    tr7_t env = nargs == 2 ? tsc->stack.cur[1]
                 : make_interaction_environment(tsc, SYMBOL_SET_SIZE);
    if (!load_enter_search_load(tsc, NULL, base, 0))
-      return Error_1(tsc, "unable to open", file);
+      return raise_error_msg_obj(tsc, "unable to open", file);
    POP(tsc, nargs);
    save_code_next(tsc);
    stack_push_safe_3(tsc, OPER(REPL_READ), OPER(SENV), tsc->curenv);
@@ -13274,7 +13274,7 @@ static eval_status_t do_call_with_file(tr7_engine_t tsc, int prop)
    tr7_t proc = tsc->stack.cur[1];
    tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(file), prop);
    if (!TR7_IS_PORT(port))
-      return file_error_1(tsc, "can't open", file);
+      return raise_file_error(tsc, "can't open", file);
    POP(tsc, 2);/* TODO GC */
    save_code_next(tsc);
    stack_push_safe_2(tsc, OPER(CLOPORT), port);
@@ -13289,7 +13289,7 @@ static eval_status_t do_with_file(tr7_engine_t tsc, int prop, int idx)
    tr7_t thunk = tsc->stack.cur[1];
    tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(file), prop);
    if (!TR7_IS_PORT(port))
-      return file_error_1(tsc, "can't open", file);
+      return raise_file_error(tsc, "can't open", file);
    POP(tsc, 2);/* TODO GC */
    save_code_next(tsc);
    push_stdport(tsc, port, idx);
@@ -13302,7 +13302,7 @@ static eval_status_t do_open_file(tr7_engine_t tsc, int prop)
 {
    tr7_t p = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), prop);
    if (TR7_IS_FALSE(p))
-      return file_error_1(tsc, "can't open", tsc->stack.cur[0]);
+      return raise_file_error(tsc, "can't open", tsc->stack.cur[0]);
    return do_pop_continue_single(tsc, 1, p);
 }
 
@@ -13318,7 +13318,7 @@ static eval_status_t proc_delete_file(tr7_engine_t tsc, int nargs)
 {
    const char *filename = (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]);
    if (unlink(filename) < 0) /* TODO: file-error */
-      return Error_1(tsc, "can't delete", tsc->stack.cur[0]);
+      return raise_error_msg_obj(tsc, "can't delete", tsc->stack.cur[0]);
    return do_pop_continue_void(tsc, 1);
 }
 
@@ -13441,7 +13441,7 @@ static eval_status_t proc_load_extension(tr7_engine_t tsc, int nargs)
    if (nargs == 2)
       libname = (const char*)TR7_CONTENT_STRING(tsc->stack.cur[1]);
    if (!dl_load_ext(tsc, (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), libname))
-      return Error_1(tsc, "unable to load extension", tsc->stack.cur[0]);
+      return raise_error_msg_obj(tsc, "unable to load extension", tsc->stack.cur[0]);
    return do_pop_continue_void(tsc, 1);
 }
 #endif
@@ -13759,7 +13759,10 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
    while (all);
    tsc->values[0] = result;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   tsc->line_starts = tr7_reverse_in_place(tsc->line_starts, TR7_NIL);
+   if (TR7_IS_NIL(tsc->line_starts))
+      tsc->line_starts = TR7_FROM_INT(pt->line);
+   else
+      tsc->line_starts = tr7_reverse_in_place(tsc->line_starts, TR7_NIL);
    tsc->values[1] = filename;
    tsc->values[2] = tsc->line_starts;
    tsc->last_line = line;
@@ -13785,7 +13788,7 @@ static eval_status_t proc_sharp(tr7_engine_t tsc, int nargs)
             TR7_SIZE_STRING(expr), 1));
 #else
    tr7_t expr = tsc->stack.cur[0];
-   return Error_1(tsc, "undefined sharp expression", expr);
+   return raise_error_msg_obj(tsc, "undefined sharp expression", expr);
 #endif
 }
 
@@ -13793,7 +13796,7 @@ static eval_status_t read_port(tr7_engine_t tsc, port_t *pt)
 {
    int sts = do_read_with_datum(tsc, pt, 0);
    if (sts < 0)
-      return read_error_1(tsc, "read error", TR7_FROM_INT(-sts));
+      return raise_read_error(tsc, "read error", TR7_FROM_INT(-sts));
    return Cycle_Return;
 }
 
@@ -13805,7 +13808,7 @@ static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
       int n = tsc->loadflags / LOADF_NESTING;
       tsc->loadflags &= LOADF_NESTING - 1;
       tsc->retcode = -1;
-      return Error_1(tsc, "unmatched parentheses:", tr7_from_int(tsc, n));
+      return raise_error_msg_obj(tsc, "unmatched parentheses:", tr7_from_int(tsc, n));
    }
 
    port_t *pt = get_optional_inport(tsc, nargs, 0);
@@ -13908,7 +13911,7 @@ static eval_status_t _oper_repl_print(tr7_engine_t tsc)
 /* implement repl, part guard */
 static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
 {
-   tr7_t x, i;
+   tr7_t x, i, s;
    int n;
 
    /* no guard found, print the error */
@@ -13932,19 +13935,23 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
          }
       }
 #if USE_TR7_DEBUG
-      for (n = 0, i = tr7_error_stack(tsc, x); TR7_IS_PAIR(i) ; n++, i = TR7_CDR(i)) {
+      i = tr7_error_stack(tsc, x);
+      for (n = 0; TR7_IS_PAIR(i) ; n++, i = TR7_CDR(i)) {
+         s = TR7_CAR(i);
          log_str(tsc, "\n   #");
          log_item(tsc, TR7_FROM_INT(n));
-         log_str(tsc, " in ");
-         log_item_string(tsc, TR7_CAAR(i));
+         if (!TR7_IS_VOID(TR7_CAR(s))) {
+            log_str(tsc, " in ");
+            log_item_string(tsc, TR7_CAR(s));
+         }
 #if DEBUG_LINES
          log_str(tsc, " at ");
-         log_item_string(tsc, TR7_CADDAR(i));
+         log_item_string(tsc, TR7_CADDR(s));
          log_str(tsc, ":");
-         log_item(tsc, TR7_CAR(TR7_CDDDAR(i)));
+         log_item(tsc, TR7_CAR(TR7_CDDDR(s)));
 #endif
          log_str(tsc, " args ");
-         log_item(tsc, TR7_CADAR(i));
+         log_item(tsc, TR7_CADR(s));
       }
 #endif
    }
@@ -14208,7 +14215,7 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
       offset += snprintf(&msg[offset], sizeof msg - offset, "unexpected situation");
       break;
    }
-   return raise_make_error(tsc, msg, TR7_LIST_N(tsc, nargs, tsc->stack.cur), RECORD_DESC(error), 1);
+   return raise_error_msg_obj_desc(tsc, msg, TR7_LIST_N(tsc, nargs, tsc->stack.cur), RECORD_DESC(error), 1);
 }
 static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, const char *tststr)
 {
@@ -14332,11 +14339,11 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_closure_t closure, int
    }
    else {
       if (nargs > nparam)
-         return Error_1(tsc, "too much arguments", TR7_FROM_INT(nargs));
+         return raise_error_msg_obj(tsc, "too much arguments", TR7_FROM_INT(nargs));
       dotted = 0;
    }
    if (nargs < nparam)
-      return Error_1(tsc, "not enough arguments", TR7_FROM_INT(nargs));
+      return raise_error_msg_obj(tsc, "not enough arguments", TR7_FROM_INT(nargs));
 
    /* get count of locals and allocate it */
    x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nLocals);
@@ -14442,7 +14449,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
                return execute_lambda(tsc, closure, nargs, desc);
             list = TR7_CDR(list);
          }
-         return Error_0(tsc, "unbound case-lambda");
+         return raise_error_msg(tsc, "unbound case-lambda");
 #endif
 
       /* FOREIGN FUNCTION */
@@ -14460,7 +14467,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
             return Cycle_Continue;
          }
          if (nargs != 1)
-            return Error_0(tsc, "too much parameter argument");
+            return raise_error_msg(tsc, "too much parameter argument");
          value = tsc->stack.cur[0];
          converter = TR7_TO_PARAMETER(oper)->converter;
          POP(tsc, 1);
@@ -14479,7 +14486,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
       }
    }
 
-   return Error_1(tsc, "invalid callable", oper);
+   return raise_error_msg_obj(tsc, "invalid callable", oper);
 }
 /*
 */
@@ -14645,9 +14652,9 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
             val = GET_BOX(val);
          if (TR7_IS_VOID(val))
 #if USE_TR7_DEBUG
-            return Error_1(tsc, "unbound variable", ITEM_BOX(TR7_CAR(code), 1));
+            return raise_error_msg_obj(tsc, "unbound variable", ITEM_BOX(TR7_CAR(code), 1));
 #else
-            return Error_0(tsc, "unbound variable");
+            return raise_error_msg(tsc, "unbound variable");
 #endif
          tsc->values[0] = val;
          tsc->nvalues = 1;
@@ -14690,9 +14697,9 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
             val = GET_BOX(val);
          if (TR7_IS_VOID(val))
 #if USE_TR7_DEBUG
-            return Error_1(tsc, "unbound variable", ITEM_BOX(TR7_CAR(code), 1));
+            return raise_error_msg_obj(tsc, "unbound variable", ITEM_BOX(TR7_CAR(code), 1));
 #else
-            return Error_0(tsc, "unbound variable");
+            return raise_error_msg(tsc, "unbound variable");
 #endif
          PUSH(tsc, val);
          code = TR7_CDR(code);
@@ -14789,7 +14796,7 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
       CASE(item, INSTR(PARAMETER))
 
          if (!TR7_IS_PARAMETER(tsc->values[0]))
-            return Error_1(tsc, "not a parameter", tsc->values[0]);
+            return raise_error_msg_obj(tsc, "not a parameter", tsc->values[0]);
          parameter_push(tsc, tsc->values[0], TR7_TO_PARAMETER(tsc->values[0])->value);
          tsc->code = code;
          sts = execute_call(tsc, tsc->values[0], 1);
@@ -14810,7 +14817,7 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
          var1 = TR7_VECTOR_ITEM(locals, Frame_Idx_Arg0); /* the list of parameters */
          var2 = mk_record_instance(tsc, recdsc, var1);
          if (TR7_IS_NIL(var2))
-            return Error_1(tsc, "error type constructor", recdsc);
+            return raise_error_msg_obj(tsc, "error type constructor", recdsc);
          tsc->values[0] = var2;
          tsc->nvalues = 1;
          return Cycle_Return;
@@ -14831,7 +14838,7 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
          var1 = TR7_VECTOR_ITEM(locals, Frame_Idx_Arg0);
          rec = tr7_as_record_cond(var1, recdsc);
          if (rec == NULL)
-            return Error_1(tsc, "bad type", var1);
+            return raise_error_msg_obj(tsc, "bad type", var1);
          tsc->values[0] = rec->items[TR7_TO_INT(recidx)];
          tsc->nvalues = 1;
          return Cycle_Return;
@@ -14844,7 +14851,7 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
          var1 = TR7_VECTOR_ITEM(locals, Frame_Idx_Arg0);
          rec = tr7_as_record_cond(var1, recdsc);
          if (rec == NULL)
-            return Error_1(tsc, "bad type", var1);
+            return raise_error_msg_obj(tsc, "bad type", var1);
          var2 = TR7_VECTOR_ITEM(locals, Frame_Idx_Arg0 + 1);
          rec->items[TR7_TO_INT(recidx)] = var2;
          tsc->values[0] = var2;
@@ -15020,7 +15027,12 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    error->error = TR7_VOID;
    error->kind = Cpl_No_Error;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   cpl->cur_line = TR7_IS_PAIR(linetrack) ? TR7_CDAR(linetrack) : TR7_FROM_INT(0);
+   if (TR7_IS_PAIR(linetrack))
+      cpl->cur_line = TR7_CDAR(linetrack);
+   else if (TR7_IS_INT(linetrack))
+      cpl->cur_line = linetrack;
+   else
+      cpl->cur_line = TR7_FROM_INT(0);
    cpl->line_starts = TR7_NIL;
    cpl->force_line = 1;
    cpl->filename = filename;
@@ -15075,24 +15087,26 @@ static void cpl_vars_restore(cpl_t cpl, cpl_vars_t *savars)
 */
 static int cpl_error(cpl_t cpl, const char *text, tr7_t args, cpl_error_kind_t kind)
 {
-   cpl->error->kind = kind;
+   cpl_error_t *error = cpl->error;
+   error->kind = kind;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   cpl->error->line = TR7_TO_INT(cpl->cur_line);
+   error->line = TR7_TO_INT(cpl->cur_line);
 #endif
-   cpl->error->text = text;
-   cpl->error->args = args;
+   error->text = text;
+   error->args = args;
    return -1;
 }
 /*
 * report a compilation error during evaluation
 */
-static int cpl_error_eval(cpl_t cpl, tr7_t error)
+static int cpl_error_eval(cpl_t cpl, tr7_t errobj)
 {
-   cpl->error->kind = Cpl_Error_Eval;
+   cpl_error_t *error = cpl->error;
+   error->kind = Cpl_Error_Eval;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   cpl->error->line = TR7_TO_INT(cpl->cur_line);
+   error->line = TR7_TO_INT(cpl->cur_line);
 #endif
-   cpl->error->error = error;
+   error->error = errobj;
    return -1;
 }
 /*
@@ -15143,6 +15157,50 @@ static int cpl_error_not_a_pair(cpl_t cpl, tr7_t args)
 static int cpl_error_not_a_symbol(cpl_t cpl, tr7_t args)
 {
    return cpl_error_syntax(cpl, "not a symbol", args);
+}
+/*
+*/
+static void cpl_error_set(cpl_t cpl)
+{
+   tr7_engine_t tsc = cpl->tsc;
+   cpl_error_t *error = cpl->error;
+   tr7_t obj = error->error;
+   if (!TR7_IS_VOID(obj))
+      set_error(tsc, obj);
+   else {
+      const char *kind;
+      switch (error->kind) {
+      case Cpl_Error_Syntax:
+         kind = "syntax";
+         break;
+      case Cpl_Error_Validity:
+         kind = "validity";
+         break;
+      case Cpl_Error_Internal:
+         kind = "internal";
+         break;
+      case Cpl_No_Error:
+      case Cpl_Error_Eval:
+      default:
+         kind = NULL;
+         break;
+      }
+      if (kind == NULL)
+         set_error_msg_irr(tsc, "undocumented error", TR7_NIL, 0);
+      else {
+         char sbuf[STRBUFFSIZE];
+#if USE_TR7_DEBUG && DEBUG_LINES
+         const char *fname = (const char*)TR7_CONTENT_STRING(cpl->filename);
+         int lino = error->line;
+         snprintf(sbuf, sizeof sbuf, "%s:%d: %s error: %s", fname, lino, kind, error->text);
+#else
+         snprintf(sbuf, sizeof sbuf, "%s error: %s", kind, error->text);
+#endif
+         memcpy(&sbuf[sizeof sbuf - 4], "...", 4);
+         sbuf[sizeof sbuf - 1] = 0;
+         set_error_msg_irr(tsc, sbuf, obj2irr(tsc, error->args), 1);
+      }
+   }
 }
 /*
 * set the given CONT
@@ -17908,12 +17966,6 @@ static int syn_cond_expand(cpl_t cpl, tr7_t args)
    return rc <= 0 ? rc : TR7_IS_PAIR(exprs) ? compile_body(cpl, exprs) : 0;
 }
 
-
-
-
-
-
-
 static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*fun)(cpl_t,tr7_t,void*), void *closure)
 {
    const char *base;
@@ -17923,6 +17975,12 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
 
    /* iterate over file list */
    for(iter = args ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+
+#if USE_TR7_DEBUG && DEBUG_LINES
+      tr7_t cur_line = cpl->cur_line;
+      tr7_t filename = cpl->filename;
+      tr7_t line_starts = cpl->line_starts;
+#endif
 
       /* get filename */
       head = TR7_CAR(iter);
@@ -17943,31 +18001,46 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
       pt = TR7__PORT__PORT(cpl->tsc->loadport);
       rc = do_read_with_datum(cpl->tsc, pt, 1);
       load_leave(cpl->tsc);
-      if (rc < 0)
-         return cpl_error_syntax(cpl, "read error", TR7_FROM_INT(-rc));
+
+#if USE_TR7_DEBUG && DEBUG_LINES
+      cpl->force_line = 1;
+      cpl->cur_line = cpl->tsc->last_line;
+      cpl->filename = cpl->tsc->values[1];
+      cpl->line_starts = cpl->tsc->values[2];
+#endif
+
+      if (rc < 0) {
+         const char *msg;
+         switch (-rc) {
+         case read_error_oom:                  msg = "out of memory"; break;
+         case read_error_unexpected_end:       msg = "unexpected end"; break;
+         case read_error_dot_at_begin:         msg = "dot not following any value"; break;
+         case read_error_dot_at_middle:        msg = "dot followed by more than one value"; break;
+         case read_error_dot_at_end:           msg = "dot not followed by a value"; break;
+         case read_error_unclosed_parenthesis: msg = "closing parenthesis is missing"; break;
+         case read_error_unopened_parenthesis: msg = "opening parenthesis is missing"; break;
+         case read_error_unbound_unquote:      msg = "unquoting but no quasi quoting"; break;
+         case read_error_unbound_datum:        msg = "invalid datum reference"; break;
+         case read_error_duplicated_datum:     msg = "already set datum"; break;
+         case read_error_illegal_token:        msg = "invalid token"; break;
+         default:                              msg = "read error"; break;
+         }
+         return cpl_error_syntax(cpl, msg, TR7_FROM_INT(-rc));
+      }
 
       /* process the content */
       if (rc > 0) {
-#if USE_TR7_DEBUG && DEBUG_LINES
-         tr7_t cur_line = cpl->cur_line;
-         tr7_t filename = cpl->filename;
-         tr7_t line_starts = cpl->line_starts;
-         cpl->force_line = 1;
-         cpl->cur_line = cur_line;
-         cpl->filename = cpl->tsc->values[1];
-         cpl->line_starts = cpl->tsc->values[2];
-#endif
          rc = fun(cpl, cpl->tsc->values[0], closure);
-#if USE_TR7_DEBUG && DEBUG_LINES
-         cpl->force_line = 1;
-         cpl->cur_line = cur_line;
-         cpl->filename = filename;
-         cpl->line_starts = line_starts;
-#endif
          if (rc < 0)
             return rc;
       }
 
+#if USE_TR7_DEBUG && DEBUG_LINES
+      cpl->force_line = 1;
+      cpl->cur_line = cur_line;
+      cpl->filename = filename;
+      cpl->line_starts = line_starts;
+#endif
    }
    if (!TR7_IS_NIL(iter))
       return cpl_error_validity(cpl, "imporper list", iter);
@@ -18535,9 +18608,11 @@ static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared)
    int rc;
 #if USE_TR7_DEBUG && DEBUG_LINES
    tr7_t line = cpl->cur_line;
-   tr7_pair_t pos = tr7_assq_pair(expr, cpl->tsc->line_starts);
-   if (pos != NULL)
-      line = TR7_PAIR_CDR(pos);
+   if (TR7_IS_PAIR(cpl->tsc->line_starts)) {
+      tr7_pair_t pos = tr7_assq_pair(expr, cpl->tsc->line_starts);
+      if (pos != NULL)
+         cpl->cur_line = TR7_PAIR_CDR(pos);
+   }
 #endif
    rc = compile_expr_checked(cpl, expr, predeclared);
    if (rc < 0 && TR7_IS_VOID(cpl->error->expr))
@@ -18568,7 +18643,7 @@ static int compile_expression_arg(cpl_t cpl, tr7_t expr)
 static int compile_ensure_root_lambda(cpl_t cpl)
 {
    int rc;
-   if (cpl->count <= 0)
+   if (cpl->count <= 0 && TR7_IS_NIL(cpl->cont))
       rc = 0;
    else {
       rc = cpl_make_lambda(cpl, TR7_VOID, 0, &cpl->cont);
@@ -18608,13 +18683,8 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
       rc = compile_ensure_root_lambda(&cpl);
    if (rc >= 0)
       set_value(tsc, TR7_IS_NIL(cpl.cont) ? TR7_VOID : cpl.cont);
-   else {
-      if (error.kind == Cpl_No_Error)
-         cpl_error_internal(&cpl, "undocumented error", TR7_NIL);
-      if (TR7_IS_VOID(error.error))
-         error.error = mk_error_1(tsc, error.text, error.args, RECORD_DESC(error), 0);
-      set_value(tsc, error.error);
-   }
+   else
+      cpl_error_set(&cpl);
    return rc;
 }
 

@@ -2,10 +2,12 @@
 
 * Fixes
    - emit an error message on failure in define-library (issue#25)
+   - compute of lines when compiling
 
 * Changed
    - more accurate jiffies when possible (posix 1993)
    - more digits for double output
+   - improved error report
 
 # 1.0.7 (2023/09/27)
 

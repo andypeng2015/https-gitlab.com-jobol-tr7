@@ -3,7 +3,8 @@
 (tr7-show-prompt #t)
 #f
 tr7> TOTO
-Error: (test-ref.scm : 18) unbound variable: TOTO
+Error: unbound variable: TOTO
+   #0 at test-ref.scm:18 args ()
 tr7> (define |two words| "due parole")
 tr7> |two words|
 "due parole"
@@ -13,13 +14,15 @@ tr7> (define fact (lambda (n) (if (= n 0) 1 (* n (fact (- n 1))))))
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (test-ref.scm : 35) unbound variable: FACT
+Error: unbound variable: FACT
+   #0 at test-ref.scm:35 args ()
 tr7> (fact 5)
 120
 tr7> (fact 5)
 120
 tr7> (FACT 5)
-Error: (test-ref.scm : 40) unbound variable: FACT
+Error: unbound variable: FACT
+   #0 at test-ref.scm:40 args ()
 tr7> (fact 5)
 120
 tr7> (let ((x (list 'a 'b 'c))) (set-cdr! (cddr x) x) x)
@@ -82,7 +85,7 @@ tr7> ((lambda x x) 3 4 5 6)
 tr7> ((lambda (x y . z) z) 3 4 5 6)
 (5 6)
 tr7> ((lambda x (list 'hello . x)) 3 4 5 6)
-Error: (test-ref.scm : 103) improper list: ('hello . x)
+Error: test-ref.scm:103: syntax error: improper list: ('hello . x)
 tr7> (if (> 3 2) 'yes 'no)
 yes
 tr7> (if (> 2 3) 'yes 'no)
@@ -235,7 +238,7 @@ tr7> (f 12)
 "c"
 tr7> (parameterize ((radix 0)) (f 12))
 Error: invalid radix
-   #0 in #<VOID> at test-ref.scm:318 args (0)
+   #0 at test-ref.scm:324 args (0)
 tr7> (radix)
 16
 tr7> (let ((param0 (make-parameter 10)) (param1 (make-parameter 10)) (param2 (make-parameter 10))) (let ((f (lambda (n) (list (number->string n (param0)) (number->string n (param1)) (number->string n (param2)))))) (display (f 151)) (newline) (display (parameterize ((param0 2) (param1 8) (param2 16)) (f 151))) (newline) (display (f 151)) (newline)))
@@ -301,7 +304,7 @@ tr7> (be-like-begin sequence)
 tr7> (sequence 1 2 3 4)
 4
 tr7> (let-syntax ((simple-let (syntax-rules () ((_ (head ... ((x . y) val) . tail) body1 body2 ...) (syntax-error "expected an identifier but got" (x . y))) ((_ ((name val) ...) body1 body2 ...) ((lambda (name ...) body1 body2 ...) val ...))))) (simple-let (z ((2 3) 4) 9) body))
-Error: (test-ref.scm : 476) syntax-error reporting: ("expected an identifier but got" (2 3))
+Error: test-ref.scm:476: syntax error: syntax-error reporting: ("expected an identifier but got" (2 3))
 tr7> (define add3 (lambda (x) (+ x 3)))
 tr7> (add3 3)
 6
@@ -669,13 +672,15 @@ tr7> (car '((a) b c d))
 tr7> (car '(1 . 2))
 1
 tr7> (car '())
-Error: (test-ref.scm : 767) when calling car, argument 1 must be pair: (())
+Error: when calling car, argument 1 must be pair: (())
+   #0 at test-ref.scm:767 args ()
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
-Error: (test-ref.scm : 771) when calling cdr, argument 1 must be pair: (())
+Error: when calling cdr, argument 1 must be pair: (())
+   #0 at test-ref.scm:771 args ()
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -827,8 +832,8 @@ tr7> (let* ((a '(1 8 2 8))) (equal? a (list-copy a)))
 tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
-Error: (test-ref.scm : 880) invalid argument
-   #0 in #<VOID> at test-ref.scm:879 args ()
+Error: invalid argument
+   #0 at test-ref.scm:880 args ()
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1416,5 +1421,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 57140 items were recovered (457120), 149987369 free now (1199898952/1200000000).
+gc...done: 74024 items were recovered (592192), 149986729 free now (1199893832/1200000000).
 tr7> 
