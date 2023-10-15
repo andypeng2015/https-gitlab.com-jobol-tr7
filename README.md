@@ -26,7 +26,7 @@ of the code in order to improve performance and conformity to
 standard (Scheme is normally compiled). It is also the first
 version that enforce use of import.
 
-This version, 1.0.7, is complete and efficient. Though released with a
+This version, 1.0.8, is complete and efficient. Though released with a
 ***WORK IN PROGRESS*** documentation.
 
 Effort is now put on documentation, so the next version,

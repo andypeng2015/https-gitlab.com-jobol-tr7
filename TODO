@@ -11,10 +11,8 @@ fixes
  - fix USE_MATH
  - improve symbol print
  - check if text or binary
- - error reporting when load/import/include
  - detecting errors in define-record-type
  - modify mk_atom to not use fold with fixed length
- - correctly process records in writes (loop/shared)
 
 features
 --------
@@ -28,7 +26,6 @@ features
      - 4 (vectors)
      - 181 (ports)
       ... ?
- - improve lines report in debug
  - collect unused symbols (was dangerous but now can be implemented -box for slots?-)
  - save internal program/image
  - rework compilation to use natural order

@@ -1,8 +1,9 @@
-# 1.0.8 (?)
+# 1.0.8 (2023/10/15)
 
 * Fixes
    - emit an error message on failure in define-library (issue#25)
    - compute of lines when compiling
+   - error message when reading includes (issue#24)
 
 * Changed
    - more accurate jiffies when possible (posix 1993)
