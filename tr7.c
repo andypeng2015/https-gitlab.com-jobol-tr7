@@ -478,6 +478,10 @@
 #ifndef PATH_MAX
 #define PATH_MAX 255
 #endif
+#ifdef _MSC_VER
+#include <basetsd.h>
+typedef SSIZE_T ssize_t;
+#endif
 /*
 **************************************************************************
 * SECTION CONSTANTS - Declaration of constants
