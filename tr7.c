@@ -1612,27 +1612,27 @@ END_RECORD
 *
 * scan a string made of records separated by 'seprec'
 * each record has items separated by 'sepitm'.
-* return the index of of the record where the value is found or -1
+* return the index of the record where the value is found or -1
 */
 static int search_cstr_index(
       const char *value,
       const char *records,
-      char seprec,
-      char sepitm
+      char sepitm,
+      char seprec
 ) {
    int res = 0;
-   const char *scan = value, *iter = records;
-   char cs, ci;
+   const char *itval, *itrec = records;
+   char cval, crec;
    for(;;) {
-      do { ci = *iter++; cs = *scan++; } while (cs == ci && cs != 0);
-      if (ci != 0 && ci != seprec && ci != sepitm)
-         do { ci = *iter++; } while (ci != 0 && ci != seprec && ci != sepitm);
-      else if (cs == 0)
+      itval = value;
+      do { crec = *itrec++; cval = *itval++; } while (cval == crec && cval != 0);
+      if (crec != 0 && crec != seprec && crec != sepitm)
+         do { crec = *itrec++; } while (crec != 0 && crec != seprec && crec != sepitm);
+      else if (cval == 0)
          return res;
-      if (ci == 0)
+      if (crec == 0)
          return -1;
-      res += (ci == seprec);
-      scan = value;
+      res += (crec == seprec);
    }
 }
 /*
@@ -3188,7 +3188,7 @@ static const char ctrlnames[] =
 static int get_control_code(const char *name, tr7_char_t *pc, size_t length)
 {
 #if USE_ASCII_NAMES
-   int i = search_cstr_index(name, ctrlnames, ' ', ' ');
+   int i = search_cstr_index(name, ctrlnames, ',', ' ');
    if (i >= 0) {
       *pc = (tr7_char_t)(i == 32 ? 127 : i);
       return 1;
