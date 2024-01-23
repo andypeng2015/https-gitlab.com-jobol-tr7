@@ -1183,8 +1183,9 @@ struct cpl_s
    int           maxstd;  /* max stack depth */
    cpl_error_t  *error;   /* error reporting */
 #if USE_TR7_DEBUG && DEBUG_LINES
+   tr7_t         linetrack;   /* alist of compiled line starts */
    tr7_t         cur_line;    /* current line */
-   tr7_t         line_starts; /* alist of line starts */
+   tr7_t         line_starts; /* alist of produced line starts */
    tr7_t         filename;    /* filename */
    int           force_line;  /* force line start */
 #endif
@@ -15054,6 +15055,7 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    error->error = TR7_VOID;
    error->kind = Cpl_No_Error;
 #if USE_TR7_DEBUG && DEBUG_LINES
+   cpl->linetrack = linetrack;
    if (TR7_IS_PAIR(linetrack))
       cpl->cur_line = TR7_CDAR(linetrack);
    else if (TR7_IS_INT(linetrack))
@@ -15083,6 +15085,7 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
    cpl->maxstd = 0;
    cpl->error = upper->error;
 #if USE_TR7_DEBUG && DEBUG_LINES
+   cpl->linetrack = upper->linetrack;
    cpl->cur_line = upper->cur_line;
    cpl->line_starts = TR7_NIL;
    cpl->filename = upper->filename;
@@ -17999,7 +18002,7 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
    tr7_t iter, head;
    port_t *pt;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   tr7_t cur_line, filename, line_starts;
+   tr7_t cur_line, filename, line_starts, linetrack;
 #endif
 
    /* iterate over file list */
@@ -18029,13 +18032,15 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
          return cpl_error_eval(cpl, cpl->tsc->values[0]);
 
 #if USE_TR7_DEBUG && DEBUG_LINES
+      linetrack = cpl->linetrack;
       cur_line = cpl->cur_line;
       filename = cpl->filename;
       line_starts = cpl->line_starts;
       cpl->force_line = 1;
       cpl->cur_line = cpl->tsc->last_line;
       cpl->filename = cpl->tsc->values[1];
-      cpl->line_starts = cpl->tsc->values[2];
+      cpl->linetrack = cpl->tsc->values[2];
+      cpl->line_starts = TR7_NIL;
 #endif
 
       /* process the content */
@@ -18050,6 +18055,7 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
       cpl->cur_line = cur_line;
       cpl->filename = filename;
       cpl->line_starts = line_starts;
+      cpl->linetrack = linetrack;
 #endif
    }
    if (!TR7_IS_NIL(iter))
@@ -18156,7 +18162,7 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
       args = TR7_CDR(head);
 
 #if USE_TR7_DEBUG && DEBUG_LINES
-      cpl_init(&lcpl, cpl->tsc, cpl->error, cpl->filename, cpl->tsc->line_starts);
+      cpl_init(&lcpl, cpl->tsc, cpl->error, cpl->filename, cpl->linetrack);
 #else
       cpl_init(&lcpl, cpl->tsc, cpl->error);
 #endif
@@ -18618,8 +18624,8 @@ static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared)
    int rc;
 #if USE_TR7_DEBUG && DEBUG_LINES
    tr7_t line = cpl->cur_line;
-   if (TR7_IS_PAIR(cpl->tsc->line_starts)) {
-      tr7_pair_t pos = tr7_assq_pair(expr, cpl->tsc->line_starts);
+   if (TR7_IS_PAIR(cpl->linetrack)) {
+      tr7_pair_t pos = tr7_assq_pair(expr, cpl->linetrack);
       if (pos != NULL)
          cpl->cur_line = TR7_PAIR_CDR(pos);
    }
@@ -18681,7 +18687,6 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
 
 #if USE_TR7_DEBUG && DEBUG_LINES
    push_recent_alloc(tsc, filename); /*TODO remove that line when possible */
-   tsc->line_starts = linetrack; /*TODO move to cpl? */
    cpl_init(&cpl, tsc, &error, filename, linetrack);
 #else
    cpl_init(&cpl, tsc, &error);
