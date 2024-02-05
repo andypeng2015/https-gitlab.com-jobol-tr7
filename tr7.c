@@ -7243,6 +7243,9 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
 
    /* is item to be checked? */
    if (TR7_IS_PAIR(item)
+    || TR7_IS_STRING(item)
+    || TR7_IS_PORT(item)
+    || TR7_IS_BYTEVECTOR(item)
 #if DUMP_LAMBDAS
     || TR7_IS_LAMBDA(item)
 #if USE_SCHEME_CASE_LAMBDA
@@ -7275,7 +7278,9 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
             set = do_scan_shareds(tsc, TR7_TO_CLOSURE(item)->description, set);
          }
 #endif
-         else {
+         else if (IS_BOX(item)
+              || TR7_IS_RECORD(item)
+              || TR7_IS_VECTOR(item)) {
             vec = TR7_TO_VECTOR(item);
             cnt = TR7_HEAD_UVALUE(TR7_CELL_HEAD(vec));
             idx = TR7_IS_RECORD(item) ? 1 : 0;
