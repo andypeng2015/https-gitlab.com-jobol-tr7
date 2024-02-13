@@ -2203,12 +2203,10 @@ TR7_EXPORT void         tr7_engine_destroy(tr7_engine_t tsc);
 
 TR7_EXPORT void tr7_set_argv(char **argv);
 TR7_EXPORT void tr7_set_standard_ports(tr7_engine_t tsc);
-TR7_EXPORT void tr7_set_input_port_file(tr7_engine_t tsc, FILE * fin);
+TR7_EXPORT void tr7_set_input_port_file(tr7_engine_t tsc, FILE * fin, const char *fname);
 TR7_EXPORT void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *end);
-TR7_EXPORT void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout);
-TR7_EXPORT void tr7_set_output_port_string(tr7_engine_t tsc, char *start, char *end);
-TR7_EXPORT void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr);
-TR7_EXPORT void tr7_set_error_port_string(tr7_engine_t tsc, char *start, char *end);
+TR7_EXPORT void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout, const char *fname);
+TR7_EXPORT void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const char *fname);
 
 TR7_EXPORT int  tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);

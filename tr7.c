@@ -19138,14 +19138,14 @@ void tr7_engine_destroy(tr7_engine_t tsc)
 
 void tr7_set_standard_ports(tr7_engine_t tsc)
 {
-   tr7_set_input_port_file(tsc, stdin);
-   tr7_set_output_port_file(tsc, stdout);
-   tr7_set_error_port_file(tsc, stderr);
+   tr7_set_input_port_file(tsc, stdin, "stdin");
+   tr7_set_output_port_file(tsc, stdout, "stdout");
+   tr7_set_error_port_file(tsc, stderr, "stderr");
 }
 
-void tr7_set_input_port_file(tr7_engine_t tsc, FILE * fin)
+void tr7_set_input_port_file(tr7_engine_t tsc, FILE * fin, const char *fname)
 {
-   set_stdport(tsc, port_from_file(tsc, fin, NULL, port_input | port_textual), IDX_STDIN);
+   set_stdport(tsc, port_from_file(tsc, fin, fname, port_input | port_textual), IDX_STDIN);
 }
 
 void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *end)
@@ -19153,14 +19153,14 @@ void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *end)
    set_stdport(tsc, port_from_string(tsc, TR7_NIL, (uint8_t*)start, (uint8_t*)end), IDX_STDIN);
 }
 
-void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout)
+void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout, const char *fname)
 {
-   set_stdport(tsc, port_from_file(tsc, fout, NULL, port_output | port_textual), IDX_STDOUT);
+   set_stdport(tsc, port_from_file(tsc, fout, fname, port_output | port_textual), IDX_STDOUT);
 }
 
-void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr)
+void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const char *fname)
 {
-   set_stdport(tsc, port_from_file(tsc, ferr, NULL, port_output | port_textual), IDX_STDERR);
+   set_stdport(tsc, port_from_file(tsc, ferr, fname, port_output | port_textual), IDX_STDERR);
 }
 
 static int do_load(tr7_engine_t tsc)

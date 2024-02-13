@@ -15,6 +15,9 @@
    - functions tr7_is_error, tr7_is_read_error, tr7_is_file_error,
      tr7_error_message, tr7_error_irritants, tr7_error_stack
      now take only the error as argument
+   - functions tr7_set_input_port_file, tr7_set_output_port_file
+     and tr7_set_error_port_file take an extra arg: the filename
+
 
 # 1.0.8 (2023/10/15)
 
