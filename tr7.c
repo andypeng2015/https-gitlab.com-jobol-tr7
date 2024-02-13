@@ -5920,7 +5920,7 @@ static void port_rep_free(tr7_engine_t tsc, port_t *pt)
    tsc->free(pt);
 }
 
-static port_t *port_rep_for_file(tr7_engine_t tsc, FILE * f, unsigned prop, const char *fn)
+static port_t *port_rep_from_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned prop)
 {
    port_t *pt;
    char mode[4];
@@ -5964,18 +5964,6 @@ static port_t *port_rep_for_file(tr7_engine_t tsc, FILE * f, unsigned prop, cons
       fclose(f);
    return pt;
 }
-
-static port_t *port_rep_from_file(tr7_engine_t tsc, FILE * f, int prop)
-{
-   return port_rep_for_file(tsc, f, prop, NULL);
-}
-
-#if USE_SCHEME_FILE
-static port_t *port_rep_from_filename(tr7_engine_t tsc, const char *fn, int prop)
-{
-   return port_rep_for_file(tsc, NULL, prop, fn);
-}
-#endif
 
 static void port_rep_init(port_t *pt, tr7_t item, uint8_t *start, uint8_t *end, int flags)
 {
@@ -6311,21 +6299,9 @@ static tr7_t mk_port_cond(tr7_engine_t tsc, port_t * pt)
    return pt ? mk_port(tsc, pt) : TR7_FALSE;
 }
 
-#if USE_SCHEME_FILE
-static tr7_t port_from_filename(tr7_engine_t tsc, const char *fn, int prop)
+static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, const char *fn, int prop)
 {
-   return mk_port_cond(tsc, port_rep_from_filename(tsc, fn, prop));
-}
-#endif
-
-static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, int prop)
-{
-   return mk_port_cond(tsc, port_rep_from_file(tsc, f, prop));
-}
-
-static tr7_t port_for_file(tr7_engine_t tsc, FILE * f, const char *fn, int prop)
-{
-   return mk_port_cond(tsc, port_rep_for_file(tsc, f, prop, fn));
+   return mk_port_cond(tsc, port_rep_from_file(tsc, f, fn, prop));
 }
 
 static tr7_t port_from_string(tr7_engine_t tsc, tr7_t string, uint8_t *start, uint8_t *end)
@@ -6394,7 +6370,7 @@ static int load_leave(tr7_engine_t tsc)
 
 static int load_enter_for_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned loadflags)
 {
-   tr7_t p = port_for_file(tsc, f, fn, port_input);
+   tr7_t p = port_from_file(tsc, f, fn, port_input);
    return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
 }
 
@@ -13501,7 +13477,7 @@ static eval_status_t do_call_with_file(tr7_engine_t tsc, int prop)
 {
    tr7_t file = tsc->stack.cur[0];
    tr7_t proc = tsc->stack.cur[1];
-   tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(file), prop);
+   tr7_t port = port_from_file(tsc, NULL, (char*)TR7_CONTENT_STRING(file), prop);
    if (!TR7_IS_PORT(port))
       return raise_file_error(tsc, "can't open", file);
    POP(tsc, 2);/* TODO GC */
@@ -13516,7 +13492,7 @@ static eval_status_t do_with_file(tr7_engine_t tsc, int prop, int idx)
 {
    tr7_t file = tsc->stack.cur[0];
    tr7_t thunk = tsc->stack.cur[1];
-   tr7_t port = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(file), prop);
+   tr7_t port = port_from_file(tsc, NULL, (char*)TR7_CONTENT_STRING(file), prop);
    if (!TR7_IS_PORT(port))
       return raise_file_error(tsc, "can't open", file);
    POP(tsc, 2);/* TODO GC */
@@ -13529,7 +13505,7 @@ static eval_status_t do_with_file(tr7_engine_t tsc, int prop, int idx)
 /* helper for opening file */
 static eval_status_t do_open_file(tr7_engine_t tsc, int prop)
 {
-   tr7_t p = port_from_filename(tsc, (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), prop);
+   tr7_t p = port_from_file(tsc, NULL, (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), prop);
    if (TR7_IS_FALSE(p))
       return raise_file_error(tsc, "can't open", tsc->stack.cur[0]);
    return do_pop_continue_single(tsc, 1, p);
@@ -19133,7 +19109,7 @@ void tr7_set_ports(tr7_engine_t tsc, FILE * fin, FILE * fout, FILE * ferr)
 
 void tr7_set_input_port_file(tr7_engine_t tsc, FILE * fin)
 {
-   set_stdport(tsc, port_from_file(tsc, fin, port_input), IDX_STDIN);
+   set_stdport(tsc, port_from_file(tsc, fin, NULL, port_input), IDX_STDIN);
 }
 
 void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *end)
@@ -19143,12 +19119,12 @@ void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *end)
 
 void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout)
 {
-   set_stdport(tsc, port_from_file(tsc, fout, port_output), IDX_STDOUT);
+   set_stdport(tsc, port_from_file(tsc, fout, NULL, port_output), IDX_STDOUT);
 }
 
 void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr)
 {
-   set_stdport(tsc, port_from_file(tsc, ferr, port_output), IDX_STDERR);
+   set_stdport(tsc, port_from_file(tsc, ferr, NULL, port_output), IDX_STDERR);
 }
 
 static int do_load(tr7_engine_t tsc)
