@@ -506,6 +506,7 @@ typedef SSIZE_T ssize_t;
 typedef struct tr7_port
 {
    tr7_head_t head;       /* the kind */
+   tr7_t      pdata;      /* the port data */
    struct _port_ *_port_; /* opaque pointer */
 }
    *tr7_port_t;
@@ -513,10 +514,12 @@ typedef struct tr7_port
 * Macros for manipulating ports from tr7_port_t values
 *
 * - TR7_PORT__PORT_(p): Returns the opaque port of the tr7_port_t p
+* - TR7_PORT_PDATA(p): Returns the port name
 */
 #define TR7_PORT_FLAGS(p)        TR7_HEAD_UVALUE((p)->head)
 #define TR7_PORT_SET_FLAGS(p,f)  ((p)->head = TR7_HEAD_SET_UVALUE((p)->head,f))
 #define TR7_PORT__PORT_(p)       (p)->_port_
+#define TR7_PORT_PDATA(p)        (p)->pdata
 /*
 * Macros for manipulating ports from tr7_cell_t values
 *
@@ -525,6 +528,7 @@ typedef struct tr7_port
 * - TR7_CELL_AS_PORT(c): Returns the symbol value of the tr7_cell_t c
 *                      or return NULL when c is not a symbol
 * - TR7_CELL_PORT__PORT_(c): Returns the opaque port of the tr7_cell_t c
+* - TR7_CELL_PORT_PDATA(c): Returns the port name of the tr7_cell_t c
 */
 #define TR7_CELL_IS_PORT(c)      TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Port)
 #define TR7_CELL_TO_PORT(c)      ((tr7_port_t)(c))
@@ -532,6 +536,7 @@ typedef struct tr7_port
 #define TR7_CELL_PORT_FLAGS(c)   TR7_CELL_UVALUE(c)
 #define TR7_CELL_PORT_SET_FLAGS(c,f)   TR7_PORT_SET_FLAGS(TR7_CELL_TO_PORT(c),f)
 #define TR7_CELL_PORT__PORT_(c)  TR7_PORT__PORT_(TR7_CELL_TO_PORT(c))
+#define TR7_CELL_PORT_PDATA(c)   TR7_PORT_PDATA(TR7_CELL_TO_PORT(c))
 /*
 * Macros for manipulating ports from tr7_t values
 *
@@ -541,6 +546,7 @@ typedef struct tr7_port
 *                   or return NULL when t is not a port
 * - TR7_FROM_PORT(p): Returns the tr7_t value of the tr7_port_t p
 * - TR7__PORT__PORT(t): Returns the opaque port of the tr7_t t
+* - TR7_PDATA_PORT(t): Returns the port name of the tr7_t t
 */
 #define TR7_IS_PORT(t)           TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Port)
 #define TR7_TO_PORT(t)           ((tr7_port_t)TR7_TO_CELL(t))
@@ -549,6 +555,7 @@ typedef struct tr7_port
 #define TR7__PORT__PORT(t)       TR7_PORT__PORT_(TR7_TO_PORT(t))
 #define TR7_FLAGS_PORT(t)        TR7_PORT_FLAGS(TR7_TO_PORT(t))
 #define TR7_SET_FLAGS_PORT(t,f)  TR7_PORT_SET_FLAGS(TR7_TO_PORT(t),f)
+#define TR7_PDATA_PORT(c)        TR7_PORT_PDATA(TR7_TO_PORT(c))
 /*
 **************************************************************************
 * Definition of continuations
@@ -1455,7 +1462,7 @@ typedef struct _port_
 
       /* string/bytearray/scratch */
       struct {
-         uint8_t *curr;   /* current position if the stream */
+         uint8_t *curr;   /* current position in the stream */
          uint8_t *end;    /* end of byte stream */
          tr7_t    item;   /* handle to string/bytearray for gc */
          uint8_t *start;  /* start of byte stream */
@@ -2120,6 +2127,7 @@ mark_cell:
       return;
 
    case Tr7_Head_Kind_Port:
+      tr7_mark(tsc, TR7_CELL_PORT_PDATA(cell));
       if (TR7_CELL_PORT_FLAGS(cell) & (port_string | port_bytevector))
          tr7_mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
       else if (TR7_CELL_PORT_FLAGS(cell) & port_file)
@@ -2254,6 +2262,7 @@ mark_cell:
       goto mark_next;
 
    case Tr7_Head_Kind_Port:
+      tr7_mark(tsc, TR7_CELL_PORT_PDATA(cell));
       if (TR7_CELL_PORT__PORT_(cell)->flags & (port_string | port_bytevector))
          tr7_mark(tsc, TR7_CELL_PORT__PORT_(cell)->rep.inmem.item);
       else if (TR7_CELL_PORT__PORT_(cell)->flags & port_file)
@@ -6491,20 +6500,21 @@ int tr7_is_binary_output_port(tr7_t p)
    return check_port(p, port_output | port_binary);
 }
 
-static tr7_t mk_port(tr7_engine_t tsc, port_t * p, tr7_t pname, unsigned flags)
+static tr7_t mk_port(tr7_engine_t tsc, port_t * p, tr7_t pdata, unsigned flags)
 {
    tr7_port_t x = GET_CELLS(tsc, x, 1);
    if (!x)
       return TR7_FALSE;
 
    TR7_CELL_HEAD(x) = TR7_MAKE_HEAD(flags, Tr7_Head_Kind_Port);
-   x->_port_ = p;
+   TR7_PORT__PORT_(x) = p;
+   TR7_PORT_PDATA(x) = pdata;
    return push_recent_cell(tsc, x);
 }
 
-static tr7_t mk_port_cond(tr7_engine_t tsc, port_t * pt, tr7_t pname, unsigned flags)
+static tr7_t mk_port_cond(tr7_engine_t tsc, port_t * pt, tr7_t pdata, unsigned flags)
 {
-   return pt != NULL ? mk_port(tsc, pt, pname, flags) : TR7_FALSE;
+   return pt != NULL ? mk_port(tsc, pt, pdata, flags) : TR7_FALSE;
 }
 
 static void port_close(tr7_engine_t tsc, tr7_t p, unsigned flag)
@@ -6519,9 +6529,10 @@ static void finalize_port(tr7_engine_t tsc, tr7_cell_t a)
 
 static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned flags)
 {
+   port_t *pt;
    char mode[4];
    int idx;
-   tr7_t res, pname;
+   tr7_t res, pdata;
    if (f == NULL) {
       if (flags & port_output) {
          if (flags & port_input) {
@@ -6546,8 +6557,9 @@ static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned
          return TR7_FALSE;
       flags |= port_closeit;
    }
-   pname = fn ? tr7_make_string_copy(tsc, fn) : TR7_VOID;
-   res = mk_port_cond(tsc, port_rep_from_file(tsc, f, fn), pname, port_file | flags);
+   pdata = fn ? tr7_make_string_copy(tsc, fn) : TR7_VOID;
+   pt = port_rep_from_file(tsc, f, fn);
+   res = mk_port_cond(tsc, pt, pdata, port_file | flags);
    if (TR7_IS_FALSE(res) && (flags & port_closeit))
       fclose(f);
    return res;
@@ -6555,17 +6567,20 @@ static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned
 
 static tr7_t port_from_string(tr7_engine_t tsc, tr7_t string, uint8_t *start, uint8_t *end)
 {
-   return mk_port_cond(tsc, port_rep_from_string(tsc, string, start, end), TR7_VOID, port_string | port_input | port_textual);
+   port_t *pt = port_rep_from_string(tsc, string, start, end);
+   return mk_port_cond(tsc, pt, TR7_VOID, port_string | port_input | port_textual);
 }
 
 static tr7_t port_from_bytevector(tr7_engine_t tsc, tr7_t bytevec)
 {
-   return mk_port_cond(tsc, port_rep_from_bytevector(tsc, bytevec), TR7_VOID, port_bytevector | port_input | port_binary);
+   port_t *pt = port_rep_from_bytevector(tsc, bytevec);
+   return mk_port_cond(tsc, pt, TR7_VOID, port_bytevector | port_input | port_binary);
 }
 
 static tr7_t port_from_scratch(tr7_engine_t tsc, unsigned flags)
 {
-   return mk_port_cond(tsc, port_rep_from_scratch(tsc), TR7_VOID, flags | port_output | port_scratch);
+   port_t *pt = port_rep_from_scratch(tsc);
+   return mk_port_cond(tsc, pt, TR7_VOID, flags | port_output | port_scratch);
 }
 
 static tr7_t port_get_string(tr7_engine_t tsc, tr7_t port)
