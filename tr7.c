@@ -19097,14 +19097,9 @@ void tr7_engine_destroy(tr7_engine_t tsc)
 
 void tr7_set_standard_ports(tr7_engine_t tsc)
 {
-   tr7_set_ports(tsc, stdin, stdout, stderr);
-}
-
-void tr7_set_ports(tr7_engine_t tsc, FILE * fin, FILE * fout, FILE * ferr)
-{
-   tr7_set_input_port_file(tsc, fin);
-   tr7_set_output_port_file(tsc, fout);
-   tr7_set_error_port_file(tsc, ferr);
+   tr7_set_input_port_file(tsc, stdin);
+   tr7_set_output_port_file(tsc, stdout);
+   tr7_set_error_port_file(tsc, stderr);
 }
 
 void tr7_set_input_port_file(tr7_engine_t tsc, FILE * fin)
