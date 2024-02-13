@@ -1,3 +1,13 @@
+# 1.0.9 (?)
+
+* Fixes
+   - build on MSCV
+   - error report location in libraries
+
+* Changed
+   - string are also tracked in write-shared
+   - internal declaration removed from tr7.h
+
 # 1.0.8 (2023/10/15)
 
 * Fixes
