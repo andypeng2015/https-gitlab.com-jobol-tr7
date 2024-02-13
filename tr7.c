@@ -6288,6 +6288,8 @@ int tr7_is_binary_port(tr7_t p)
 static tr7_t mk_port(tr7_engine_t tsc, port_t * p)
 {
    tr7_port_t x = GET_CELLS(tsc, x, 1);
+   if (!x)
+      return TR7_FALSE;
 
    TR7_CELL_HEAD(x) = Tr7_Head_Kind_Port;
    x->_port_ = p;
