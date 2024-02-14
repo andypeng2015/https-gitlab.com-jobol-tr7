@@ -1624,10 +1624,10 @@ static void log_item(tr7_engine_t tsc, tr7_t item);
 static void finalize_buffer(tr7_engine_t tsc, tr7_cell_t a);
 static void finalize_port(tr7_engine_t tsc, tr7_cell_t a);
 
-static int port_write_utf8_length(tr7_engine_t tsc, port_t *pt, const char *s, unsigned len);
+static int port_write_utf8_length(tr7_engine_t tsc, tr7_t port, const char *s, unsigned len);
 static tr7_t get_stdport(tr7_engine_t tsc, int num);
-static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item, tr7_t anchors);
-static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t tok);
+static void print_item(tr7_engine_t tsc, tr7_t port, unsigned pflags, tr7_t item, tr7_t anchors);
+static int do_read_with_token(tr7_engine_t tsc, tr7_t port, int funq, token_type_t tok);
 static int play(tr7_engine_t tsc);
 #if USE_TR7_DEBUG && DEBUG_LINES
 static int compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
@@ -6288,9 +6288,10 @@ static tr7_char_t saw_eof(port_t *pt)
    return TR7_CHAR_EOF;
 }
 
-static tr7_char_t port_read_char(tr7_engine_t tsc, port_t *pt)
+static tr7_char_t port_read_char(tr7_engine_t tsc, tr7_t port)
 {
    tr7_char_t car;
+   port_t *pt = TR7__PORT__PORT(port);
    if (pt->unread.count)
       car = pt->unread.stack[--pt->unread.count];
    else if (pt->flags & port_file) {
@@ -6319,26 +6320,29 @@ static tr7_char_t port_read_char(tr7_engine_t tsc, port_t *pt)
 }
 
 /* back character to input buffer */
-static void port_unread_char(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
+static void port_unread_char(tr7_engine_t tsc, tr7_t port, tr7_char_t car)
 {
    if (car != TR7_CHAR_EOF) {
+      port_t *pt = TR7__PORT__PORT(port);
       pt->flags &= ~(unsigned)port_saw_EOF;
       pt->unread.stack[pt->unread.count++] = car;
    }
 }
 
 /* check if a char is ready */
-static int port_has_char(tr7_engine_t tsc, port_t *pt)
+static int port_has_char(tr7_engine_t tsc, tr7_t port)
 {
    /* TODO improve */
+   port_t *pt = TR7__PORT__PORT(port);
    return pt->unread.count || (pt->flags & (port_saw_EOF | port_string));
 }
 
-static int port_read_bytes(tr7_engine_t tsc, port_t *pt, uint8_t *buffer, unsigned length)
+static int port_read_bytes(tr7_engine_t tsc, tr7_t port, uint8_t *buffer, unsigned length)
 {
    unsigned nread = 0;
    size_t sz;
 
+   port_t *pt = TR7__PORT__PORT(port);
    while (pt->unread.count && nread < length)
       buffer[nread++] = (uint8_t)pt->unread.stack[--pt->unread.count];
 
@@ -6369,25 +6373,27 @@ static int port_read_bytes(tr7_engine_t tsc, port_t *pt, uint8_t *buffer, unsign
    return nread || !(pt->flags & port_saw_EOF) ? (int)nread : EOF;
 }
 
-static int port_read_byte(tr7_engine_t tsc, port_t *pt)
+static int port_read_byte(tr7_engine_t tsc, tr7_t port)
 {
    uint8_t byte;
-   int res = port_read_bytes(tsc, pt, &byte, 1);
+   int res = port_read_bytes(tsc, port, &byte, 1);
    return res == 1 ? (int)byte : EOF;
 }
 
 /* back character to input buffer */
-static void port_unread_byte(tr7_engine_t tsc, port_t *pt, int byte)
+static void port_unread_byte(tr7_engine_t tsc, tr7_t port, int byte)
 {
    if (byte != EOF) {
+      port_t *pt = TR7__PORT__PORT(port);
       pt->flags &= ~(unsigned)port_saw_EOF;
       pt->unread.stack[pt->unread.count++] = (tr7_char_t)byte;
    }
 }
 
 /*  */
-static int port_has_byte(tr7_engine_t tsc, port_t *pt)
+static int port_has_byte(tr7_engine_t tsc, tr7_t port)
 {
+   port_t *pt = TR7__PORT__PORT(port);
    /* TODO improve */
    return pt->unread.count || (pt->flags & (port_saw_EOF | port_bytevector));
 }
@@ -6399,16 +6405,18 @@ static int port_has_byte(tr7_engine_t tsc, port_t *pt)
 */
 
 
-static void port_flush(tr7_engine_t tsc, port_t *pt)
+static void port_flush(tr7_engine_t tsc, tr7_t port)
 {
+   port_t *pt = TR7__PORT__PORT(port);
    if (pt->flags & port_file)
       fflush(pt->rep.stdio.file);
 }
 
-static int port_write_chars_length(tr7_engine_t tsc, port_t *pt, const tr7_char_t *s, unsigned len)
+static int port_write_chars_length(tr7_engine_t tsc, tr7_t port, const tr7_char_t *s, unsigned len)
 {
    unsigned idx;
    uint8_t buffer[UTF8BUFFSIZE];
+   port_t *pt = TR7__PORT__PORT(port);
    if (pt->flags & port_file) {
       for (idx = 0 ; idx < len ; idx++) {
          unsigned n = char_to_utf8(s[idx], buffer);
@@ -6418,19 +6426,20 @@ static int port_write_chars_length(tr7_engine_t tsc, port_t *pt, const tr7_char_
    }
    else {
       for (idx = 0 ; idx < len ; idx++)
-         if (!port_write_utf8_length(tsc, pt, (char*)buffer, char_to_utf8(s[idx], buffer)))
+         if (!port_write_utf8_length(tsc, port, (char*)buffer, char_to_utf8(s[idx], buffer)))
             return 0;
    }
    return 1;
 }
 
-static int port_write_char(tr7_engine_t tsc, port_t *pt, tr7_char_t c)
+static int port_write_char(tr7_engine_t tsc, tr7_t port, tr7_char_t c)
 {
-   return port_write_chars_length(tsc, pt, &c, 1);
+   return port_write_chars_length(tsc, port, &c, 1);
 }
 
-static int port_write_utf8_length(tr7_engine_t tsc, port_t *pt, const char *s, unsigned len)
+static int port_write_utf8_length(tr7_engine_t tsc, tr7_t port, const char *s, unsigned len)
 {
+   port_t *pt = TR7__PORT__PORT(port);
    if (pt->flags & port_file) {
       if (fwrite(s, 1, len, pt->rep.stdio.file) != len)
          return 0;
@@ -6450,13 +6459,14 @@ static int port_write_utf8_length(tr7_engine_t tsc, port_t *pt, const char *s, u
    return 1;
 }
 
-static int port_write_utf8(tr7_engine_t tsc, port_t *pt, const char *s)
+static int port_write_utf8(tr7_engine_t tsc, tr7_t port, const char *s)
 {
-   return port_write_utf8_length(tsc, pt, s, (unsigned)strlen(s));
+   return port_write_utf8_length(tsc, port, s, (unsigned)strlen(s));
 }
 
-static int port_write_bytes(tr7_engine_t tsc, port_t *pt, const uint8_t *bytes, unsigned len)
+static int port_write_bytes(tr7_engine_t tsc, tr7_t port, const uint8_t *bytes, unsigned len)
 {
+   port_t *pt = TR7__PORT__PORT(port);
    if (pt->flags & port_file) {
       if (fwrite(bytes, 1, len, pt->rep.stdio.file) != len)
             return 0;
@@ -6525,7 +6535,7 @@ int tr7_is_binary_output_port(tr7_t p)
    return check_port(p, port_output | port_binary);
 }
 
-static tr7_t mk_port(tr7_engine_t tsc, port_t * p)
+static tr7_t mk_port(tr7_engine_t tsc, port_t * p, tr7_t pname)
 {
    tr7_port_t x = GET_CELLS(tsc, x, 1);
    if (!x)
@@ -6546,29 +6556,30 @@ static void finalize_port(tr7_engine_t tsc, tr7_cell_t a)
    port_rep_free(tsc, TR7_CELL_PORT__PORT_(a));
 }
 
-static tr7_t mk_port_cond(tr7_engine_t tsc, port_t * pt)
+static tr7_t mk_port_cond(tr7_engine_t tsc, port_t * pt, tr7_t pname)
 {
-   return pt ? mk_port(tsc, pt) : TR7_FALSE;
+   return pt != NULL ? mk_port(tsc, pt, pname) : TR7_FALSE;
 }
 
 static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned prop)
 {
-   return mk_port_cond(tsc, port_rep_from_file(tsc, f, fn, prop));
+   tr7_t pname = fn ? tr7_make_string_copy(tsc, fn) : TR7_VOID;
+   return mk_port_cond(tsc, port_rep_from_file(tsc, f, fn, prop), pname);
 }
 
 static tr7_t port_from_string(tr7_engine_t tsc, tr7_t string, uint8_t *start, uint8_t *end)
 {
-   return mk_port_cond(tsc, port_rep_from_string(tsc, string, start, end));
+   return mk_port_cond(tsc, port_rep_from_string(tsc, string, start, end), TR7_VOID);
 }
 
 static tr7_t port_from_bytevector(tr7_engine_t tsc, tr7_t bytevec)
 {
-   return mk_port_cond(tsc, port_rep_from_bytevector(tsc, bytevec));
+   return mk_port_cond(tsc, port_rep_from_bytevector(tsc, bytevec), TR7_VOID);
 }
 
 static tr7_t port_from_scratch(tr7_engine_t tsc, unsigned prop)
 {
-   return mk_port_cond(tsc, port_rep_from_scratch(tsc, prop));
+   return mk_port_cond(tsc, port_rep_from_scratch(tsc, prop), TR7_VOID);
 }
 
 static tr7_t port_get_string(tr7_engine_t tsc, tr7_t p)
@@ -7019,8 +7030,9 @@ static tr7_t strbuff_string(tr7_engine_t tsc)
 * This is the forward process, mark an item as soon as it is on
 * a new line: mark it as beginning the line.
 */
-static void line_starts_update(tr7_engine_t tsc, port_t *pt, tr7_t item)
+static void line_starts_update(tr7_engine_t tsc, tr7_t port, tr7_t item)
 {
+   port_t *pt = TR7__PORT__PORT(port);
    if (LINE_START_ACCEPT(item) && pt->line != tsc->last_line) {
       tr7_t pair = tr7_cons(tsc, item, TR7_FROM_INT(tsc->last_line = pt->line));
       tsc->line_starts = tr7_cons(tsc, pair, tsc->line_starts);
@@ -7032,9 +7044,10 @@ static void line_starts_update(tr7_engine_t tsc, port_t *pt, tr7_t item)
 * The holder furtherly set using line_starts_holder_set or dropped
 * using line_starts_holder_drop.
 */
-static tr7_t line_starts_holder_get(tr7_engine_t tsc, port_t *pt)
+static tr7_t line_starts_holder_get(tr7_engine_t tsc, tr7_t port)
 {
    tr7_t pair = TR7_VOID;
+   port_t *pt = TR7__PORT__PORT(port);
    if (pt->line != tsc->last_line) {
       pair = tr7_cons(tsc, TR7_VOID, TR7_FROM_INT(tsc->last_line = pt->line));
       tsc->line_starts = tr7_cons(tsc, pair, tsc->line_starts);
@@ -7080,21 +7093,21 @@ static void line_starts_holder_set(tr7_engine_t tsc, tr7_t holder, tr7_t item)
 *
 */
 /* read string like expression (")xxx...xxx" or (|)xxx...xxx| */
-static int read_str_like_exp_port(tr7_engine_t tsc, port_t *pt, tr7_char_t term)
+static int read_str_like_exp_port(tr7_engine_t tsc, tr7_t port, tr7_char_t term)
 {
    tr7_char_t car;
    int num;
 
    strbuff_start(tsc);
    for (;;) {
-      car = port_read_char(tsc, pt);
+      car = port_read_char(tsc, port);
       if (car == TR7_CHAR_EOF)
          return 0;
       if (car == term)
          return strbuff_stop(tsc);
       if (car == '\\') {
 escaping:
-         car = port_read_char(tsc, pt);
+         car = port_read_char(tsc, port);
          if (car == TR7_CHAR_EOF)
             return 0;
          switch (car) {
@@ -7102,7 +7115,7 @@ escaping:
          case '\t':
          case '\r':
             do {
-               car = port_read_char(tsc, pt);
+               car = port_read_char(tsc, port);
             } while(car == ' ' || car == '\t' || car == '\r');
             if (car != '\n')
                return 0;
@@ -7110,10 +7123,10 @@ escaping:
          case '\n':
 #if USE_TR7_DEBUG && DEBUG_LINES
             if (car == '\n')
-               pt->line++;
+               TR7__PORT__PORT(port)->line++;
 #endif
             do {
-               car = port_read_char(tsc, pt);
+               car = port_read_char(tsc, port);
             } while(car == ' ' || car == '\t' || car == '\r');
             if (car == TR7_CHAR_EOF)
                return 0;
@@ -7135,7 +7148,7 @@ escaping:
          case 'X':
             num = 0;
             do {
-               car = port_read_char(tsc, pt);
+               car = port_read_char(tsc, port);
                if (car <= '9' && car >= '0')
                   num = (num << 4) + car - '0';
                else if (car <= 'F' && car >= 'A')
@@ -7160,20 +7173,20 @@ escaping:
  * read started (#!) directives
  * return -1 if error or if OK, 1 if terminated with '\n' or 0 if terminated with EOF
  */
-static int read_directive(tr7_engine_t tsc, port_t *pt)
+static int read_directive(tr7_engine_t tsc, tr7_t port)
 {
    tr7_char_t car;
 
    strbuff_start(tsc);
    if (strbuff_add(tsc, '#') && strbuff_add(tsc, '!'))
       do {
-         car = port_read_char(tsc, pt);
+         car = port_read_char(tsc, port);
          if (car == '\n' || car == TR7_CHAR_EOF) {
             if (!strbuff_stop_trim(tsc))
                break;
 #if USE_TR7_DEBUG && DEBUG_LINES
             if (car == '\n')
-               pt->line++;
+               TR7__PORT__PORT(port)->line++;
 #endif
             return car == '\n';
          }
@@ -7183,12 +7196,12 @@ static int read_directive(tr7_engine_t tsc, port_t *pt)
 
 /* read string expression "xxx...xxx" */
 
-static int skip_block_comment_port(tr7_engine_t tsc, port_t *pt)
+static int skip_block_comment_port(tr7_engine_t tsc, tr7_t port)
 {
    tr7_char_t car;
    int state = 0, nest = 1;
    for(;;) {
-      car = port_read_char(tsc, pt);
+      car = port_read_char(tsc, port);
       switch (car) {
       case TR7_CHAR_EOF:
          return 1;
@@ -7212,7 +7225,7 @@ static int skip_block_comment_port(tr7_engine_t tsc, port_t *pt)
       default:
 #if USE_TR7_DEBUG && DEBUG_LINES
          if (car == '\n')
-            pt->line++;
+            TR7__PORT__PORT(port)->line++;
 #endif
          state = 0;
          break;
@@ -7241,20 +7254,20 @@ static int is_a_delimiter(tr7_char_t car)
 /*
 * read non standard sharp expressions
 */
-static token_type_t read_other_sharp_cont(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
+static token_type_t read_other_sharp_cont(tr7_engine_t tsc, tr7_t port, tr7_char_t car)
 {
    for(;;) {
       if (car == TR7_CHAR_EOF || is_a_delimiter(car)) {
          if (!strbuff_stop(tsc))
             break;
          if (car != TR7_CHAR_EOF)
-            port_unread_char(tsc, pt, car);
+            port_unread_char(tsc, port, car);
          tsc->values[0] = strbuff_string(tsc);
          return Token_Sharp;
       }
       if (!strbuff_add(tsc, car))
          break;
-      car = port_read_char(tsc, pt);
+      car = port_read_char(tsc, port);
    }
    return Token_Error; /* oom */
 }
@@ -7263,19 +7276,19 @@ static int read_other_sharp_begin(tr7_engine_t tsc)
    strbuff_start(tsc);
    return strbuff_add(tsc, '#');
 }
-static token_type_t read_other_sharp(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
+static token_type_t read_other_sharp(tr7_engine_t tsc, tr7_t port, tr7_char_t car)
 {
    return read_other_sharp_begin(tsc)
-               ? read_other_sharp_cont(tsc, pt, car) : Token_Error;
+               ? read_other_sharp_cont(tsc, port, car) : Token_Error;
 }
 
-static token_type_t skip_directive_port(tr7_engine_t tsc, port_t *pt)
+static token_type_t skip_directive_port(tr7_engine_t tsc, tr7_t port)
 {
    static const char nfc[] = "no-fold-case";
 #if HAS_GREEDY_SYNTAX
    static const char nsg[] = "no-greedy-syntax";
 #endif
-   int sts = read_directive(tsc, pt);
+   int sts = read_directive(tsc, port);
    if (sts < 0)
       return Token_Error;
    if (!strcmp(&strbuff_head(tsc)[2], nfc))
@@ -7296,18 +7309,18 @@ static token_type_t skip_directive_port(tr7_engine_t tsc, port_t *pt)
 }
 
 /* get token */
-static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
+static token_type_t read_token(tr7_engine_t tsc, tr7_t port)
 {
    tr7_char_t car;
    int idx, res;
    for(;;) {
-      car = port_read_char(tsc, pt);
+      car = port_read_char(tsc, port);
       switch (car) {
       case TR7_CHAR_EOF:
          return Token_EOF;
       case '\n':
 #if USE_TR7_DEBUG && DEBUG_LINES
-         pt->line++;
+         TR7__PORT__PORT(port)->line++;
          /*@fallthrough@*/
 #endif
       case '\r':
@@ -7315,11 +7328,11 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
       case ' ':
          break;
       case ';':
-         while ((car = port_read_char(tsc, pt)) != '\n')
+         while ((car = port_read_char(tsc, port)) != '\n')
             if (car == TR7_CHAR_EOF)
                return Token_EOF;
 #if USE_TR7_DEBUG && DEBUG_LINES
-         pt->line++;
+         TR7__PORT__PORT(port)->line++;
 #endif
          break;
       case '(':
@@ -7331,49 +7344,49 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
       case '`':
          return Token_Back_Quote;
       case ',':
-         if ((car = port_read_char(tsc, pt)) == '@')
+         if ((car = port_read_char(tsc, port)) == '@')
             return Token_At;
-         port_unread_char(tsc, pt, car);
+         port_unread_char(tsc, port, car);
          return Token_Comma;
       case '|':
       case '"':
-         if (!read_str_like_exp_port(tsc, pt, car))
+         if (!read_str_like_exp_port(tsc, port, car))
             return Token_Error;
          if (car == '"')
             tsc->values[0] = strbuff_string(tsc);
          else
             tsc->values[0] = tr7_get_symbol_length(tsc, strbuff_head(tsc), strbuff_length(tsc), 1);
 #if USE_TR7_DEBUG && DEBUG_LINES
-            line_starts_update(tsc, pt, tsc->values[0]);
+            line_starts_update(tsc, port, tsc->values[0]);
 #endif
          return Token_Value;
       case '#':
-         car = port_read_char(tsc, pt);
+         car = port_read_char(tsc, port);
          switch (car) {
          case ';':
             return Token_Comment_Datum;
          case '(':
             return Token_Vector;
          case '|':
-            if (skip_block_comment_port(tsc, pt))
+            if (skip_block_comment_port(tsc, port))
                return Token_EOF;
             break;
          case '!':
-            res = skip_directive_port(tsc, pt);
+            res = skip_directive_port(tsc, port);
             if (res != Token_Comment)
                return res;
             break;
          case 'u':
             idx = 0;
-            car = port_read_char(tsc, pt);
+            car = port_read_char(tsc, port);
             if (car == '8') {
-               car = port_read_char(tsc, pt);
+               car = port_read_char(tsc, port);
                if (car == '(')
                   return Token_Byte_Vector;
                idx = 1;
             }
             return read_other_sharp_begin(tsc) && (!idx || strbuff_add(tsc, '8'))
-                     ? read_other_sharp_cont(tsc, pt, car) : Token_Error;
+                     ? read_other_sharp_cont(tsc, port, car) : Token_Error;
          case 'e':
          case 'i':
          case 't':
@@ -7387,25 +7400,25 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
             while (car != TR7_CHAR_EOF && !is_a_delimiter(car)) {
                if (!strbuff_add(tsc, car))
                   return Token_Error;
-               car = port_read_char(tsc, pt);
+               car = port_read_char(tsc, port);
             }
             if (strbuff_head(tsc)[0] != '\\' || strbuff_length(tsc) != 1)
-               port_unread_char(tsc, pt, car);
+               port_unread_char(tsc, port, car);
             else if (car == TR7_CHAR_EOF || !strbuff_add(tsc, car))
                return Token_Error;
             if (!strbuff_stop(tsc))
                return Token_Error;
             res = mk_sharp_const(tsc, &tsc->values[0], strbuff_head(tsc), strbuff_length(tsc));
 #if USE_TR7_DEBUG && DEBUG_LINES
-            line_starts_update(tsc, pt, tsc->values[0]);
+            line_starts_update(tsc, port, tsc->values[0]);
 #endif
             return res < 0 ? Token_Error : Token_Value;
          default:
             if (car < '0' || car > '9')
-               return read_other_sharp(tsc, pt, car);
+               return read_other_sharp(tsc, port, car);
             idx = (int)(car - '0');
             for(;;) {
-               car = port_read_char(tsc, pt);
+               car = port_read_char(tsc, port);
                if (car >= '0' && car <= '9')
                   idx = 10 * idx + (int)(car - '0');
                else if (car != '=' && car != '#')
@@ -7422,16 +7435,16 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
          do {
             if (!strbuff_add(tsc, car))
                return Token_Error;
-            car = port_read_char(tsc, pt);
+            car = port_read_char(tsc, port);
          } while (car != TR7_CHAR_EOF && !is_a_delimiter(car));
-         port_unread_char(tsc, pt, car);
+         port_unread_char(tsc, port, car);
          if (!strbuff_stop(tsc))
             return Token_Error;
          if (strbuff_length(tsc) == 1 && *strbuff_head(tsc) == '.')
             return Token_Dot;
          tsc->values[0] = mk_atom(tsc, strbuff_head(tsc), strbuff_length(tsc));
 #if USE_TR7_DEBUG && DEBUG_LINES
-         line_starts_update(tsc, pt, tsc->values[0]);
+         line_starts_update(tsc, port, tsc->values[0]);
 #endif
          return Token_Value;
       }
@@ -7734,13 +7747,13 @@ static int is_simple_symbol(const char *str, unsigned len)
    return sta > 1;
 }
 
-static void print_esc_string(tr7_engine_t tsc, port_t *pt, const char *p, unsigned len, char delim)
+static void print_esc_string(tr7_engine_t tsc, tr7_t port, const char *p, unsigned len, int delim)
 {
    unsigned i, n;
    char d, c, buf[5];
 
    buf[0] = '\\';
-   port_write_char(tsc, pt, delim);
+   port_write_char(tsc, port, delim);
    while (len) {
       n = i = 0;
       while(i < len && n == 0) {
@@ -7781,18 +7794,18 @@ static void print_esc_string(tr7_engine_t tsc, port_t *pt, const char *p, unsign
          }
       }
       if (i)
-         port_write_utf8_length(tsc, pt, p, i);
+         port_write_utf8_length(tsc, port, p, i);
       if (n) {
-         port_write_utf8_length(tsc, pt, buf, n);
+         port_write_utf8_length(tsc, port, buf, n);
          i++;
       }
       p += i;
       len -= i;
    }
-   port_write_char(tsc, pt, delim);
+   port_write_char(tsc, port, delim);
 }
 
-static void write_character(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
+static void write_character(tr7_engine_t tsc, tr7_t port, tr7_char_t car)
 {
    char buf[UTF8BUFFSIZE + 2];
    const char *str;
@@ -7845,48 +7858,48 @@ static void write_character(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
       }
       break;
    }
-   port_write_utf8_length(tsc, pt, str, lenstr);
+   port_write_utf8_length(tsc, port, str, lenstr);
 }
 
-static void print_int(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_int_t num)
+static void print_int(tr7_engine_t tsc, tr7_t port, unsigned pflags, tr7_int_t num)
 {
    char buf[140]; /* enough for 128 bits */
    unsigned lenstr;
 
    lenstr = format_int(tsc, buf, sizeof buf, pflags, num);
-   port_write_utf8_length(tsc, pt, buf, lenstr);
+   port_write_utf8_length(tsc, port, buf, lenstr);
 }
 
-static void print_double(tr7_engine_t tsc, port_t *pt, unsigned pflags, double num)
+static void print_double(tr7_engine_t tsc, tr7_t port, unsigned pflags, double num)
 {
    char buf[140]; /* enough for 128 bits */
    unsigned lenstr;
 
    lenstr = format_double(tsc, buf, sizeof buf, pflags, num);
-   port_write_utf8_length(tsc, pt, buf, lenstr);
+   port_write_utf8_length(tsc, port, buf, lenstr);
 }
 
 
-static void print_vector(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_vector_t vector, tr7_t anchors)
+static void print_vector(tr7_engine_t tsc, tr7_t port, unsigned pflags, tr7_vector_t vector, tr7_t anchors)
 {
    tr7_uint_t idx, cnt = TR7_HEAD_UVALUE(TR7_CELL_HEAD(vector)); /* TODO: MACRO */
-   port_write_utf8_length(tsc, pt, "#(", 2);
+   port_write_utf8_length(tsc, port, "#(", 2);
    for(idx = 0 ; idx < cnt ; idx++) {
       if (idx)
-         port_write_utf8_length(tsc, pt, " ", 1);
-      print_item(tsc, pt, pflags, vector->items[idx], anchors);
+         port_write_utf8_length(tsc, port, " ", 1);
+      print_item(tsc, port, pflags, vector->items[idx], anchors);
    }
-   port_write_utf8_length(tsc, pt, ")", 1);
+   port_write_utf8_length(tsc, port, ")", 1);
 }
 
-static void print_bytevector(tr7_engine_t tsc, port_t *pt, tr7_buffer_t bytevector)
+static void print_bytevector(tr7_engine_t tsc, tr7_t port, tr7_buffer_t bytevector)
 {
    unsigned off = 1, cnt;
    char buf[4];
    uint8_t val;
    uint8_t *ptr = bytevector->content;
    uint8_t *end = ptr + TR7_BUFFER_LENGTH(bytevector);
-   port_write_utf8_length(tsc, pt, "#u8(", 4);
+   port_write_utf8_length(tsc, port, "#u8(", 4);
    buf[0] = ' ';
    for(; ptr != end; off = 0) {
       val = *ptr++;
@@ -7905,12 +7918,12 @@ static void print_bytevector(tr7_engine_t tsc, port_t *pt, tr7_buffer_t bytevect
          buf[1] = (char)('0' + val);
          cnt = 2;
       }
-      port_write_utf8_length(tsc, pt, &buf[off], cnt - off);
+      port_write_utf8_length(tsc, port, &buf[off], cnt - off);
    }
-   port_write_utf8_length(tsc, pt, ")", 1);
+   port_write_utf8_length(tsc, port, ")", 1);
 }
 
-static int print_anchor(tr7_engine_t tsc, port_t *pt, tr7_t item, tr7_t anchors)
+static int print_anchor(tr7_engine_t tsc, tr7_t port, tr7_t item, tr7_t anchors)
 {
    char buf[60]; /* enougth */
    unsigned len, idx = 1;
@@ -7926,7 +7939,7 @@ static int print_anchor(tr7_engine_t tsc, port_t *pt, tr7_t item, tr7_t anchors)
             TR7_CDAR(anchors) = TR7_FROM_INT(idx);
             buf[len + 1] = '=';
          }
-         port_write_utf8_length(tsc, pt, buf, len + 2);
+         port_write_utf8_length(tsc, port, buf, len + 2);
          return set;
       }
       anchors = TR7_CDR(anchors);
@@ -7935,15 +7948,15 @@ static int print_anchor(tr7_engine_t tsc, port_t *pt, tr7_t item, tr7_t anchors)
    return 0;
 }
 
-static void print_pair(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_pair_t head, tr7_t anchors)
+static void print_pair(tr7_engine_t tsc, tr7_t port, unsigned pflags, tr7_pair_t head, tr7_t anchors)
 {
    tr7_t car = TR7_PAIR_CAR(head);
    tr7_t cdr = TR7_PAIR_CDR(head);
 
 #define PRINT_ABBREV(sym, bref, len) \
    if (TR7EQ(car, SYMBOL(sym)) && TR7_IS_PAIR(cdr) && TR7_IS_NIL(TR7_CDR(cdr))) { \
-      port_write_utf8_length(tsc, pt, bref, len); \
-      print_item(tsc, pt, pflags, TR7_CAR(cdr), anchors); \
+      port_write_utf8_length(tsc, port, bref, len); \
+      print_item(tsc, port, pflags, TR7_CAR(cdr), anchors); \
       return; \
    }
    PRINT_ABBREV(QUOTE, "'", 1)
@@ -7952,22 +7965,22 @@ static void print_pair(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_pair_t
    PRINT_ABBREV(UNQUOTE_SPLICING, ",@", 2)
 #undef PRINT_ABBREV
 
-   port_write_utf8_length(tsc, pt, "(", 1);
-   print_item(tsc, pt, pflags, car, anchors);
+   port_write_utf8_length(tsc, port, "(", 1);
+   print_item(tsc, port, pflags, car, anchors);
    while (TR7_IS_PAIR(cdr) && !tr7_assq_pair(cdr, anchors)) {
       car = TR7_CAR(cdr);
       cdr = TR7_CDR(cdr);
-      port_write_utf8_length(tsc, pt, " ", 1);
-      print_item(tsc, pt, pflags, car, anchors);
+      port_write_utf8_length(tsc, port, " ", 1);
+      print_item(tsc, port, pflags, car, anchors);
    }
    if (!TR7_IS_NIL(cdr)) {
-      port_write_utf8_length(tsc, pt, " . ", 3);
-      print_item(tsc, pt, pflags, cdr, anchors);
+      port_write_utf8_length(tsc, port, " . ", 3);
+      print_item(tsc, port, pflags, cdr, anchors);
    }
-   port_write_utf8_length(tsc, pt, ")", 1);
+   port_write_utf8_length(tsc, port, ")", 1);
 }
 
-static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item, tr7_t anchors)
+static void print_item(tr7_engine_t tsc, tr7_t port, unsigned pflags, tr7_t item, tr7_t anchors)
 {
    const char *str = "#<?>";
    tr7_cell_t cell;
@@ -7978,12 +7991,12 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
    /* case of integers */
    case TR7_TAG_EINT:
    case TR7_TAG_OINT:
-      print_int(tsc, pt, 10, TR7_TO_INT(item));
+      print_int(tsc, port, 10, TR7_TO_INT(item));
       return;
 
    /* operation */
    case TR7_TAG_DOUBLE:
-      print_double(tsc, pt, 10, *TR7_TO_DOUBLE(item));
+      print_double(tsc, port, 10, *TR7_TO_DOUBLE(item));
       return;
 
    /* case of specials */
@@ -8008,28 +8021,28 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
             {
             /* operator */
             const char *opname = get_proc_name(TO_PROC(item));
-            port_write_utf8(tsc, pt, "#<");
+            port_write_utf8(tsc, port, "#<");
             if (opname != NULL)
-               port_write_utf8(tsc, pt, opname);
+               port_write_utf8(tsc, port, opname);
             else {
-               port_write_utf8(tsc, pt, "PROC ");
-               print_int(tsc, pt, 10, TO_PROC(item));
+               port_write_utf8(tsc, port, "PROC ");
+               print_int(tsc, port, 10, TO_PROC(item));
             }
-            port_write_utf8(tsc, pt, ">");
+            port_write_utf8(tsc, port, ">");
             }
             return;
          case TAG_INTERNAL(INTERNAL_SYNTAX):
             {
             /* syntax */
             const char *syname = get_syn_name(TO_SYNTAX(item));
-            port_write_utf8(tsc, pt, "#<");
+            port_write_utf8(tsc, port, "#<");
             if (syname != NULL)
-               port_write_utf8(tsc, pt, syname);
+               port_write_utf8(tsc, port, syname);
             else {
-               port_write_utf8(tsc, pt, "SYNTAX ");
-               print_int(tsc, pt, 10, TO_SYNTAX(item));
+               port_write_utf8(tsc, port, "SYNTAX ");
+               print_int(tsc, port, 10, TO_SYNTAX(item));
             }
-            port_write_utf8(tsc, pt, ">");
+            port_write_utf8(tsc, port, ">");
             }
             return;
 #if SHOW_OPCODES
@@ -8048,9 +8061,9 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
       /* character */
       case TR7_TAG_VSP(TR7_VSP_CHARACTER):
          if (pflags)
-            write_character(tsc, pt, TR7_TO_CHAR(item));
+            write_character(tsc, port, TR7_TO_CHAR(item));
          else
-            port_write_char(tsc, pt, TR7_TO_CHAR(item));
+            port_write_char(tsc, port, TR7_TO_CHAR(item));
          return;
 
       default:
@@ -8066,14 +8079,14 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
          str = "#<VOID>";
          break;
       }
-      if (print_anchor(tsc, pt, item, anchors))
+      if (print_anchor(tsc, port, item, anchors))
          return;
-      print_pair(tsc, pt, pflags, TR7_TO_PAIR(item), anchors);
+      print_pair(tsc, port, pflags, TR7_TO_PAIR(item), anchors);
       return;
 
    /* case of cells */
    case TR7_TAG_CELL:
-      if (print_anchor(tsc, pt, item, anchors))
+      if (print_anchor(tsc, port, item, anchors))
          return;
       cell = TR7_TO_CELL(item);
       switch (TR7_CELL_KIND(cell)) {
@@ -8083,9 +8096,9 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
          str = (char*)TR7_CELL_CONTENT_STRING(cell);
          lenstr = TR7_CELL_SIZE_STRING(cell);
          if (pflags)
-            print_esc_string(tsc, pt, str, lenstr, '"');
+            print_esc_string(tsc, port, str, lenstr, '"');
          else
-            port_write_utf8_length(tsc, pt, str, lenstr);
+            port_write_utf8_length(tsc, port, str, lenstr);
          return;
 
       /* symbols */
@@ -8093,14 +8106,14 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
          str = (char*)TR7_CELL_CONTENT_SYMBOL(cell);
          lenstr = TR7_CELL_SIZE_SYMBOL(cell);
          if (!is_simple_symbol(str, lenstr))
-            print_esc_string(tsc, pt, str, lenstr, '|');
+            print_esc_string(tsc, port, str, lenstr, '|');
          else
-            port_write_utf8_length(tsc, pt, str, lenstr);
+            port_write_utf8_length(tsc, port, str, lenstr);
          return;
 
       /* bytevector */
       case Tr7_Head_Kind_Byte_Vector:
-         print_bytevector(tsc, pt, (tr7_buffer_t)cell);
+         print_bytevector(tsc, port, (tr7_buffer_t)cell);
          return;
 
       case Tr7_Head_Kind_Port:
@@ -8108,15 +8121,15 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
          break;
 
       case Tr7_Head_Kind_CFunction:
-         port_write_utf8(tsc, pt, "#<FOREIGN PROCEDURE ");
-         print_int(tsc, pt, 16, (intptr_t)((tr7_cfunc_t)cell)->definition->func);
-         port_write_utf8(tsc, pt, ">");
+         port_write_utf8(tsc, port, "#<FOREIGN PROCEDURE ");
+         print_int(tsc, port, 16, (intptr_t)((tr7_cfunc_t)cell)->definition->func);
+         port_write_utf8(tsc, port, ">");
          return;
 
       case Tr7_Head_Kind_CPointer:
-         port_write_utf8(tsc, pt, "#<FOREIGN POINTER ");
-         print_int(tsc, pt, 16, (intptr_t)((tr7_cptr_t)cell)->value);
-         port_write_utf8(tsc, pt, ">");
+         port_write_utf8(tsc, port, "#<FOREIGN POINTER ");
+         print_int(tsc, port, 16, (intptr_t)((tr7_cptr_t)cell)->value);
+         port_write_utf8(tsc, port, ">");
          return;
 
       case Tr7_Head_Kind_Continuation:
@@ -8130,22 +8143,22 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
          break;
 
       case Tr7_Head_Kind_Lambda:
-         port_write_utf8(tsc, pt, "#<LAMBDA");
+         port_write_utf8(tsc, port, "#<LAMBDA");
 #if DUMP_LAMBDAS
-         port_write_char(tsc, pt, ' ');
-         print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->description, anchors);
+         port_write_char(tsc, port, ' ');
+         print_item(tsc, port, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->description, anchors);
 #endif
-         port_write_char(tsc, pt, '>');
+         port_write_char(tsc, port, '>');
          return;
 
 #if USE_SCHEME_CASE_LAMBDA
       case Tr7_Head_Kind_Case_Lambda:
-         port_write_utf8(tsc, pt, "#<CASE-LAMBDA");
+         port_write_utf8(tsc, port, "#<CASE-LAMBDA");
 #if DUMP_LAMBDAS
-         port_write_char(tsc, pt, ' ');
-         print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->description, anchors);
+         port_write_char(tsc, port, ' ');
+         print_item(tsc, port, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->description, anchors);
 #endif
-         port_write_char(tsc, pt, '>');
+         port_write_char(tsc, port, '>');
          return;
 #endif
 
@@ -8158,9 +8171,9 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
          break;
 
       case Tr7_Head_Kind_Transform:
-         port_write_utf8(tsc, pt, "#<TRANSFORM ");
-         port_write_utf8(tsc, pt, transform_name(item));
-         port_write_utf8(tsc, pt, ">");
+         port_write_utf8(tsc, port, "#<TRANSFORM ");
+         port_write_utf8(tsc, port, transform_name(item));
+         port_write_utf8(tsc, port, ">");
          return;
 
       case Tr7_Head_Kind_Environment:
@@ -8169,15 +8182,15 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
 
       case Tr7_Head_Kind_Box:
          if (!TR7_CELL_IS_IMMUTABLE(cell)) {
-            port_write_utf8(tsc, pt, "#<BOX ");
-            print_item(tsc, pt, pflags, CELL_BOX_GET(cell), anchors);
-            port_write_utf8(tsc, pt, ">");
+            port_write_utf8(tsc, port, "#<BOX ");
+            print_item(tsc, port, pflags, CELL_BOX_GET(cell), anchors);
+            port_write_utf8(tsc, port, ">");
             return;
          }
 #if USE_TR7_DEBUG
-         port_write_utf8(tsc, pt, "#<LOC ");
-         print_item(tsc, pt, pflags, CELL_BOX_ITEM(cell, 1), anchors);
-         port_write_utf8(tsc, pt, ">");
+         port_write_utf8(tsc, port, "#<LOC ");
+         print_item(tsc, port, pflags, CELL_BOX_ITEM(cell, 1), anchors);
+         port_write_utf8(tsc, port, ">");
          return;
 #else
          str = "#<LOC>";
@@ -8186,22 +8199,22 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
 
       case Tr7_Head_Kind_Record:
          if (tr7_is_record_desc(item)) {
-            port_write_utf8(tsc, pt, "#<RECORD-DESC ");
-            port_write_utf8(tsc, pt, tr7_record_desc_name_string(item));
+            port_write_utf8(tsc, port, "#<RECORD-DESC ");
+            port_write_utf8(tsc, port, tr7_record_desc_name_string(item));
          }
          else {
-            port_write_utf8(tsc, pt, "#<RECORD ");
-            port_write_utf8(tsc, pt, tr7_record_typename_string(item));
+            port_write_utf8(tsc, port, "#<RECORD ");
+            port_write_utf8(tsc, port, tr7_record_typename_string(item));
             for (tr7_uint_t i = 1 ; i < TR7_LENGTH_RECORD(item) ; i++) {
-               port_write_utf8(tsc, pt, " ");
-               print_item(tsc, pt, pflags, TR7_ITEM_RECORD(item, i), anchors);
+               port_write_utf8(tsc, port, " ");
+               print_item(tsc, port, pflags, TR7_ITEM_RECORD(item, i), anchors);
             }
          }
-         port_write_utf8(tsc, pt, ">");
+         port_write_utf8(tsc, port, ">");
          return;
 
       case Tr7_Head_Kind_Vector:
-         print_vector(tsc, pt, pflags, (tr7_vector_t)cell, anchors);
+         print_vector(tsc, port, pflags, (tr7_vector_t)cell, anchors);
          return;
 
       case Tr7_Head_Kind_Big_Int:
@@ -8219,10 +8232,10 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
    default:
       break;
    }
-   port_write_utf8(tsc, pt, str);
+   port_write_utf8(tsc, port, str);
 }
 
-static void do_print(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t obj)
+static void do_print(tr7_engine_t tsc, tr7_t port, int pflags, tr7_t obj)
 {
    tr7_t  anchors;
    if (pflags & PRTFLG_SHAREDS)
@@ -8231,26 +8244,26 @@ static void do_print(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t obj)
       anchors = scan_loops(tsc, obj);
    else
       anchors = TR7_NIL;
-   print_item(tsc, pt, pflags & PRTFLG_ESCAPE, obj, anchors);
+   print_item(tsc, port, pflags & PRTFLG_ESCAPE, obj, anchors);
 }
 
 /* print items */
 int tr7_display_string(tr7_engine_t tsc, const char *s)
 {
-   port_t *pt = TR7__PORT__PORT(get_stdport(tsc,IDX_STDOUT));
-   return port_write_utf8(tsc, pt, s);
+   tr7_t port = get_stdport(tsc, IDX_STDOUT);
+   return port_write_utf8(tsc, port, s);
 }
 
 void tr7_flush(tr7_engine_t tsc)
 {
-   port_t *pt = TR7__PORT__PORT(get_stdport(tsc,IDX_STDOUT));
-   port_flush(tsc, pt);
+   tr7_t port = get_stdport(tsc, IDX_STDOUT);
+   port_flush(tsc, port);
 }
 
 static void print_to(tr7_engine_t tsc, tr7_t item, int pflags, int idxport)
 {
-   port_t *pt = TR7__PORT__PORT(get_stdport(tsc, idxport));
-   do_print(tsc, pt, pflags, item);
+   tr7_t port = get_stdport(tsc, idxport);
+   do_print(tsc, port, pflags, item);
 }
 
 void tr7_write(tr7_engine_t tsc, tr7_t item)
@@ -8275,8 +8288,8 @@ void tr7_display(tr7_engine_t tsc, tr7_t item)
 
 static void log_str(tr7_engine_t tsc, const char *string)
 {
-   port_t *pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDERR));
-   port_write_utf8(tsc, pt, string);
+   tr7_t port = get_stdport(tsc, IDX_STDERR);
+   port_write_utf8(tsc, port, string);
 }
 
 static void log_item(tr7_engine_t tsc, tr7_t item)
@@ -8431,7 +8444,7 @@ static unsigned line_of_pos(const uint8_t *lines, unsigned szlines, unsigned pos
 #endif
 static unsigned disassemble_instruction(
                tr7_engine_t tsc,
-               port_t *pt,
+               tr7_t port,
                const uint16_t *code,
                unsigned poscode,
                tr7_t *holders
@@ -8448,12 +8461,12 @@ static unsigned disassemble_instruction(
    /* line in source */
 #if USE_TR7_DEBUG && DEBUG_LINES
    sprintf(buffer, "L%-4u ", line_of_pos(lines, szlines, pos));
-   port_write_utf8(tsc, pt, buffer);
+   port_write_utf8(tsc, port, buffer);
 #endif
 
    /* code address */
    sprintf(buffer, "%4u. ", pos);
-   port_write_utf8(tsc, pt, buffer);
+   port_write_utf8(tsc, port, buffer);
 
    /* get opcode and its mode */
    op = code[pos++];
@@ -8466,16 +8479,16 @@ static unsigned disassemble_instruction(
          sprintf(&buffer[idx * 3], " %02X", code[pos + idx - 1]);
       else
          sprintf(&buffer[idx * 3], "   ");
-   port_write_utf8(tsc, pt, buffer);
+   port_write_utf8(tsc, port, buffer);
 
    /* dump assembly operation */
    if (op >= INSTRID(MAXDEFINED)) {
       sprintf(buffer, " ???");
-      port_write_utf8(tsc, pt, buffer);
+      port_write_utf8(tsc, port, buffer);
    }
    else {
       sprintf(buffer, " %-15s", decode_instr_names[op]);
-      port_write_utf8(tsc, pt, buffer);
+      port_write_utf8(tsc, port, buffer);
 
       /* dump arguments */
       for(; mod ; mod >>= DECODE_TAG_SHIFT) {
@@ -8483,30 +8496,30 @@ static unsigned disassemble_instruction(
          switch(mod & DECODE_TAG_MASK) {
          case DECODE_TAG_UINT:
             sprintf(buffer, " %u", val);
-            port_write_utf8(tsc, pt, buffer);
+            port_write_utf8(tsc, port, buffer);
             break;
          case DECODE_TAG_VALUE:
             sprintf(buffer, " %u=", val);
-            port_write_utf8(tsc, pt, buffer);
-            do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_SHAREDS, holders[val]);
+            port_write_utf8(tsc, port, buffer);
+            do_print(tsc, port, PRTFLG_ESCAPE | PRTFLG_SHAREDS, holders[val]);
             break;
          case DECODE_TAG_LABEL:
             sprintf(buffer, " @%u", val);
-            port_write_utf8(tsc, pt, buffer);
+            port_write_utf8(tsc, port, buffer);
             break;
          case DECODE_TAG_PROC:
-            port_write_utf8(tsc, pt, " ");
-            do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_SHAREDS, FROM_PROC(val));
+            port_write_utf8(tsc, port, " ");
+            do_print(tsc, port, PRTFLG_ESCAPE | PRTFLG_SHAREDS, FROM_PROC(val));
             sprintf(buffer, ":%u", val);
-            port_write_utf8(tsc, pt, buffer);
+            port_write_utf8(tsc, port, buffer);
             break;
          case DECODE_TAG_SINT:
             sprintf(buffer, " %d", (int)(int16_t)val);
-            port_write_utf8(tsc, pt, buffer);
+            port_write_utf8(tsc, port, buffer);
             break;
          case DECODE_TAG_DATA:
-            port_write_utf8(tsc, pt, " ");
-            do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_SHAREDS, I2TR7((int16_t)val));
+            port_write_utf8(tsc, port, " ");
+            do_print(tsc, port, PRTFLG_ESCAPE | PRTFLG_SHAREDS, I2TR7((int16_t)val));
             break;
          }
       }
@@ -8516,7 +8529,7 @@ static unsigned disassemble_instruction(
 
 static void disassemble(
                tr7_engine_t tsc,
-               port_t *pt,
+               tr7_t port,
                const uint16_t *code,
                unsigned szcode,
                tr7_t *holders
@@ -8527,20 +8540,20 @@ static void disassemble(
 ) {
    unsigned pos = 0;
 
-   if (pt == NULL)
-      pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDOUT));
+   if (TR7_IS_VOID(port))
+      port = get_stdport(tsc, IDX_STDOUT);
 
    while (pos < szcode) {
-      pos = disassemble_instruction(tsc, pt, code, pos, holders
+      pos = disassemble_instruction(tsc, port, code, pos, holders
 #if USE_TR7_DEBUG && DEBUG_LINES
                , lines, szlines
 #endif
          );
-      port_write_utf8(tsc, pt, "\n");
+      port_write_utf8(tsc, port, "\n");
    }
 }
 
-static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt)
+static void disassemble_program(tr7_engine_t tsc, tr7_t prog, tr7_t port)
 {
    tr7_vector_t vector = TR7_TO_VECTOR(prog);
    tr7_t codebytarr = TR7_VECTOR_ITEM(vector, Lambda_Idx_Code);
@@ -8557,14 +8570,14 @@ static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt)
 #endif
    tr7_t *holders = &TR7_VECTOR_ITEM(vector, Lambda_Idx_Quote0);
 
-   disassemble(tsc, pt, code, szcode, holders
+   disassemble(tsc, port, code, szcode, holders
 #if USE_TR7_DEBUG && DEBUG_LINES
                , lines, szlines
 #endif
          );
 }
 
-static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
+static void disassemble_any(tr7_engine_t tsc, tr7_t item, tr7_t port)
 {
    tr7_cell_t cell;
 
@@ -8576,7 +8589,7 @@ static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
       case Tr7_Head_Kind_Lambda: {
             tr7_closure_t closure = (tr7_closure_t)cell;
             tr7_t prog = closure->description;
-            disassemble_program(tsc, prog, pt);
+            disassemble_program(tsc, prog, port);
             return;
          }
 #if 0
@@ -8623,7 +8636,7 @@ static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
          return s_exec_1(tsc, converter, value);
 #endif
       case Tr7_Head_Kind_Program:
-            disassemble_program(tsc, item, pt);
+            disassemble_program(tsc, item, port);
             return;
 
       default:
@@ -8631,8 +8644,8 @@ static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
       }
 
    }
-   do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_SHAREDS, item);
-   port_write_utf8(tsc, pt, "\n");
+   do_print(tsc, port, PRTFLG_ESCAPE | PRTFLG_SHAREDS, item);
+   port_write_utf8(tsc, port, "\n");
 }
 #endif
 /*
@@ -13485,7 +13498,7 @@ static eval_status_t _oper_strmap_then(tr7_engine_t tsc)
    tr7_t port = tsc->stack.cur[1];
    if (!TR7_IS_CHAR(tsc->values[0]))
       return raise_error_msg(tsc, "character expected as result of string-map proc");
-   port_write_char(tsc, TR7__PORT__PORT(port), to_char_unicode(TR7_TO_CHAR(tsc->values[0])));
+   port_write_char(tsc, port, to_char_unicode(TR7_TO_CHAR(tsc->values[0])));
    return strmap_aux(tsc);
 }
 
@@ -13804,18 +13817,17 @@ static eval_status_t proc_get_output_bytevector(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, 1, port_get_bytevector(tsc, tsc->stack.cur[0]));
 }
 
-static port_t *get_optional_port(tr7_engine_t tsc, int nargs, int iarg, int stdidx)
+static tr7_t get_optional_port(tr7_engine_t tsc, int nargs, int iarg, int stdidx)
 {
-   tr7_t port = iarg < nargs ? tsc->stack.cur[iarg] : get_stdport(tsc, stdidx);
-   return TR7__PORT__PORT(port);
+   return iarg < nargs ? tsc->stack.cur[iarg] : get_stdport(tsc, stdidx);
 }
 
-static port_t *get_optional_inport(tr7_engine_t tsc, int nargs, int iarg)
+static tr7_t get_optional_inport(tr7_engine_t tsc, int nargs, int iarg)
 {
    return get_optional_port(tsc, nargs, iarg, IDX_STDIN);
 }
 
-static port_t *get_optional_outport(tr7_engine_t tsc, int nargs, int iarg)
+static tr7_t get_optional_outport(tr7_engine_t tsc, int nargs, int iarg)
 {
    return get_optional_port(tsc, nargs, iarg, IDX_STDOUT);
 }
@@ -13823,17 +13835,17 @@ static port_t *get_optional_outport(tr7_engine_t tsc, int nargs, int iarg)
 /* implementation of 'read-char' */
 static eval_status_t proc_read_char(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, nargs, 0);
-   tr7_char_t car = port_read_char(tsc, pt);
+   tr7_t port = get_optional_inport(tsc, nargs, 0);
+   tr7_char_t car = port_read_char(tsc, port);
    return do_pop_continue_char_or_EOF(tsc, nargs, car);
 }
 
 /* implementation of 'peek-char' */
 static eval_status_t proc_peek_char(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, nargs, 0);
-   tr7_char_t car = port_read_char(tsc, pt);
-   port_unread_char(tsc, pt, car);
+   tr7_t port = get_optional_inport(tsc, nargs, 0);
+   tr7_char_t car = port_read_char(tsc, port);
+   port_unread_char(tsc, port, car);
    return do_pop_continue_char_or_EOF(tsc, nargs, car);
 }
 
@@ -13843,11 +13855,11 @@ static eval_status_t proc_read_line(tr7_engine_t tsc, int nargs)
    tr7_t res;
    tr7_char_t car;
    int cr = 0;
-   port_t *pt = get_optional_inport(tsc, nargs, 0);
+   tr7_t port = get_optional_inport(tsc, nargs, 0);
 
    strbuff_start(tsc);
    for(;;) {
-      car = port_read_char(tsc, pt);
+      car = port_read_char(tsc, port);
       if (car == TR7_CHAR_EOF && strbuff_length(tsc) == 0)
          return do_pop_continue_EOF(tsc, nargs);
       if (car == TR7_CHAR_EOF || car == '\n') {
@@ -13881,8 +13893,8 @@ static eval_status_t proc_eof_object(tr7_engine_t tsc, int nargs)
 /* implementation of 'char-ready?' */
 static eval_status_t proc_is_char_ready(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, nargs, 0);
-   int ready = port_has_char(tsc, pt);
+   tr7_t port = get_optional_inport(tsc, nargs, 0);
+   int ready = port_has_char(tsc, port);
    return do_pop_continue_boolean(tsc, 1, ready);
 }
 
@@ -13891,11 +13903,11 @@ static eval_status_t proc_read_string(tr7_engine_t tsc, int nargs)
 {
    tr7_t res;
    tr7_char_t car;
-   port_t *pt = get_optional_inport(tsc, nargs, 1);
+   tr7_t port = get_optional_inport(tsc, nargs, 1);
    tr7_int_t idx, len = tr7_to_int(tsc->stack.cur[0]);
    strbuff_start(tsc);
    for (idx = 0 ; idx < len ; idx++) {
-      car = port_read_char(tsc, pt);
+      car = port_read_char(tsc, port);
       if (car == TR7_CHAR_EOF)
          break;
       if (!strbuff_add(tsc, car))
@@ -13908,25 +13920,25 @@ static eval_status_t proc_read_string(tr7_engine_t tsc, int nargs)
 /* implementation of 'read-u8' */
 static eval_status_t proc_read_u8(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, nargs, 0);
-   int byte = port_read_byte(tsc, pt);
+   tr7_t port = get_optional_inport(tsc, nargs, 0);
+   int byte = port_read_byte(tsc, port);
    return do_pop_continue_u8_or_EOF(tsc, nargs, byte);
 }
 
 /* implementation of 'peek-u8' */
 static eval_status_t proc_peek_u8(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, nargs, 0);
-   int byte = port_read_byte(tsc, pt);
-   port_unread_byte(tsc, pt, byte);
+   tr7_t port = get_optional_inport(tsc, nargs, 0);
+   int byte = port_read_byte(tsc, port);
+   port_unread_byte(tsc, port, byte);
    return do_pop_continue_u8_or_EOF(tsc, nargs, byte);
 }
 
 /* implementation of 'u8-ready?' */
 static eval_status_t proc_is_u8_ready(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_inport(tsc, nargs, 0);
-   int ready = port_has_byte(tsc, pt);
+   tr7_t port = get_optional_inport(tsc, nargs, 0);
+   int ready = port_has_byte(tsc, port);
    return do_pop_continue_boolean(tsc, 1, ready);
 }
 
@@ -13934,14 +13946,14 @@ static eval_status_t proc_is_u8_ready(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_read_bytevector(tr7_engine_t tsc, int nargs)
 {
    uint8_t *content;
-   port_t *pt = get_optional_inport(tsc, nargs, 1);
+   tr7_t port = get_optional_inport(tsc, nargs, 1);
    tr7_int_t nread;
    tr7_uint_t len = TR7_TO_UINT(tsc->stack.cur[0]);
    tr7_t res = tr7_make_bytevector(tsc, len);
    if (TR7_IS_NIL(res))
       return raise_out_of_memory_error(tsc);
    content = TR7_CONTENT_BYTEVECTOR(res);
-   nread = port_read_bytes(tsc, pt, content, len);
+   nread = port_read_bytes(tsc, port, content, len);
    if (nread == EOF)
       return do_pop_continue_EOF(tsc, nargs);
    if ((tr7_uint_t)nread < len)
@@ -13955,12 +13967,12 @@ static eval_status_t proc_read_bytevector_in(tr7_engine_t tsc, int nargs)
    struct subbytevector_desc subd;
    tr7_int_t nread;
    tr7_t bv = tsc->stack.cur[0];
-   port_t *pt = get_optional_inport(tsc, nargs, 1);
+   tr7_t port = get_optional_inport(tsc, nargs, 1);
 
    if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, bv))
       return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
 
-   nread = port_read_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
+   nread = port_read_bytes(tsc, port, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_single(tsc, nargs, nread == EOF ? TR7_EOF : TR7_FROM_INT(nread));
 }
 
@@ -13971,9 +13983,9 @@ static eval_status_t proc_read_bytevector_in(tr7_engine_t tsc, int nargs)
 #if USE_SCHEME_WRITE
 static eval_status_t do_write(tr7_engine_t tsc, int nargs, int pflags)
 {
-   port_t *pt = get_optional_outport(tsc, nargs, 1);
+   tr7_t port = get_optional_outport(tsc, nargs, 1);
    tr7_t obj = tsc->stack.cur[0];
-   do_print(tsc, pt, pflags, obj);
+   do_print(tsc, port, pflags, obj);
    return do_pop_continue_void(tsc, nargs);
 }
 
@@ -14006,16 +14018,16 @@ static eval_status_t proc_display(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_write_char(tr7_engine_t tsc, int nargs)
 {
    tr7_char_t car = TR7_TO_CHAR(tsc->stack.cur[0]);
-   port_t *pt = get_optional_outport(tsc, nargs, 1);
-   port_write_char(tsc, pt, to_char_unicode(car));
+   tr7_t port = get_optional_outport(tsc, nargs, 1);
+   port_write_char(tsc, port, to_char_unicode(car));
    return do_pop_continue_void(tsc, nargs);
 }
 
 /* implementation of 'newline' */
 static eval_status_t proc_write_newline(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_outport(tsc, nargs, 0);
-   port_write_char(tsc, pt, '\n');
+   tr7_t port = get_optional_outport(tsc, nargs, 0);
+   port_write_char(tsc, port, '\n');
    return do_pop_continue_void(tsc, nargs);
 }
 
@@ -14024,10 +14036,10 @@ static eval_status_t proc_write_string(tr7_engine_t tsc, int nargs)
 {
    struct substring_desc subd;
    tr7_t str = tsc->stack.cur[0];
-   port_t *pt = get_optional_outport(tsc, nargs, 1);
+   tr7_t port = get_optional_outport(tsc, nargs, 1);
    if (!make_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd, str))
       return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
-   port_write_utf8_length(tsc, pt, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
+   port_write_utf8_length(tsc, port, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return do_pop_continue_void(tsc, nargs);
 }
 
@@ -14035,8 +14047,8 @@ static eval_status_t proc_write_string(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_write_u8(tr7_engine_t tsc, int nargs)
 {
    uint8_t byte = (uint8_t)TR7_TO_INT(tsc->stack.cur[0]);
-   port_t *pt = get_optional_outport(tsc, nargs, 1);
-   port_write_bytes(tsc, pt, &byte, 1);
+   tr7_t port = get_optional_outport(tsc, nargs, 1);
+   port_write_bytes(tsc, port, &byte, 1);
    return do_pop_continue_void(tsc, nargs);
 }
 
@@ -14045,18 +14057,18 @@ static eval_status_t proc_write_bytevector(tr7_engine_t tsc, int nargs)
 {
    struct subbytevector_desc subd;
    tr7_t bv = tsc->stack.cur[0];
-   port_t *pt = get_optional_outport(tsc, nargs, 1);
+   tr7_t port = get_optional_outport(tsc, nargs, 1);
    if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, bv))
       return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
-   port_write_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
+   port_write_bytes(tsc, port, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_void(tsc, nargs);
 }
 
 /* implementation of 'flush-output-port' */
 static eval_status_t proc_flush_output_port(tr7_engine_t tsc, int nargs)
 {
-   port_t *pt = get_optional_outport(tsc, nargs, 0);
-   port_flush(tsc, pt);
+   tr7_t port = get_optional_outport(tsc, nargs, 0);
+   port_flush(tsc, port);
    return do_pop_continue_void(tsc, nargs);
 }
 /*
@@ -14465,13 +14477,13 @@ static int do_read_mix_status(int prvsts, int newsts)
    return prvsts < 0 ? prvsts : newsts < 0 ? newsts : prvsts > newsts ? prvsts : newsts;
 }
 
-static int do_read(tr7_engine_t tsc, port_t *pt, int funq);
-static int do_read_true_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t *token)
+static int do_read(tr7_engine_t tsc, tr7_t port, int funq);
+static int do_read_true_token(tr7_engine_t tsc, tr7_t port, int funq, token_type_t *token)
 {
    for (;;) {
-      token_type_t tok = *token = read_token(tsc, pt);
+      token_type_t tok = *token = read_token(tsc, port);
       if (tok == Token_Comment_Datum) {
-         int sts = do_read(tsc, pt, funq);
+         int sts = do_read(tsc, port, funq);
          if (sts < 0)
             return sts;
       }
@@ -14480,14 +14492,14 @@ static int do_read_true_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
    }
 }
 
-static int do_read(tr7_engine_t tsc, port_t *pt, int funq)
+static int do_read(tr7_engine_t tsc, tr7_t port, int funq)
 {
    token_type_t token;
-   int sts = do_read_true_token(tsc, pt, funq, &token);
-   return sts < 0 ? sts : do_read_with_token(tsc, pt, funq, token);
+   int sts = do_read_true_token(tsc, port, funq, &token);
+   return sts < 0 ? sts : do_read_with_token(tsc, port, funq, token);
 }
 
-static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
+static int do_read_list(tr7_engine_t tsc, tr7_t port, int funq)
 {
    tr7_t pair, head = TR7_NIL;
    tr7_t *prev = &head;
@@ -14495,9 +14507,9 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
    int insts;
    token_type_t tok;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   tr7_t holder = line_starts_holder_get(tsc, pt);
+   tr7_t holder = line_starts_holder_get(tsc, port);
 #endif
-   sts = do_read_true_token(tsc, pt, funq, &tok);
+   sts = do_read_true_token(tsc, port, funq, &tok);
    if (sts >= 0 && tok != Token_Right_Par) {
       /* treat special cases of of quoting */
       if (tok == Token_Value) {
@@ -14508,7 +14520,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
             sts = 1;
       }
       while(tok != Token_Right_Par && tok != Token_EOF && tok != Token_Dot) {
-         insts = do_read_with_token(tsc, pt, funq, tok);
+         insts = do_read_with_token(tsc, port, funq, tok);
          if (insts >= 0 && sts >= 0) {
             pair = tr7_cons(tsc, tsc->values[0], TR7_NIL);
 #if USE_TR7_DEBUG && DEBUG_LINES
@@ -14524,29 +14536,29 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
 #if USE_TR7_DEBUG && DEBUG_LINES
          else
             line_starts_holder_drop(tsc, holder);
-         holder = line_starts_holder_get(tsc, pt);
+         holder = line_starts_holder_get(tsc, port);
 #endif
          sts = do_read_mix_status(sts, insts);
-         insts = do_read_true_token(tsc, pt, funq, &tok);
+         insts = do_read_true_token(tsc, port, funq, &tok);
          sts = do_read_mix_status(sts, insts);
       }
       if (tok == Token_Dot) {
          if (TR7_IS_NIL(head))
             sts = -read_error_dot_at_begin;
-         insts = do_read_true_token(tsc, pt, funq, &tok);
+         insts = do_read_true_token(tsc, port, funq, &tok);
          sts = do_read_mix_status(sts, insts);
          if (tok == Token_Right_Par)
             sts = do_read_mix_status(sts, -read_error_dot_at_end);
          else if (tok != Token_EOF) {
-            insts = do_read_with_token(tsc, pt, funq, tok);
+            insts = do_read_with_token(tsc, port, funq, tok);
             *prev = tsc->values[0];
             sts = do_read_mix_status(sts, insts);
-            insts = do_read_true_token(tsc, pt, funq, &tok);
+            insts = do_read_true_token(tsc, port, funq, &tok);
             sts = do_read_mix_status(sts, insts);
             while (tok != Token_Right_Par && tok != Token_EOF) {
                sts = do_read_mix_status(sts, -read_error_dot_at_middle);
-               do_read_with_token(tsc, pt, funq, tok);
-               insts = do_read_true_token(tsc, pt, funq, &tok);
+               do_read_with_token(tsc, port, funq, tok);
+               insts = do_read_true_token(tsc, port, funq, &tok);
                sts = do_read_mix_status(sts, insts);
             }
          }
@@ -14561,13 +14573,13 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
    return sts;
 }
 
-static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t tok)
+static int do_read_with_token(tr7_engine_t tsc, tr7_t port, int funq, token_type_t tok)
 {
    int sts;
 
    switch (tok) {
    case Token_Byte_Vector: /* #u8( */
-      sts = do_read_list(tsc, pt, funq);
+      sts = do_read_list(tsc, port, funq);
       if (sts == 0)
          sts = do_read_set(tsc, list_to_bytevector(tsc, tsc->values[0]), 0);
       else if (sts > 0) {
@@ -14578,7 +14590,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
       break;
 
    case Token_Vector: /* #( */
-      sts = do_read_list(tsc, pt, funq);
+      sts = do_read_list(tsc, port, funq);
       if (sts == 0)
          sts = do_read_set(tsc, tr7_list_to_vector(tsc, tsc->values[0]), 0);
       else if (sts > 0) {
@@ -14593,21 +14605,21 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
       break;
 
    case Token_Left_Par: /* ( */
-      sts = do_read_list(tsc, pt, funq);
+      sts = do_read_list(tsc, port, funq);
       break;
 
    case Token_Quote: /* ' */
-      sts = do_read(tsc, pt, funq);
+      sts = do_read(tsc, port, funq);
       if (sts >= 0)
          sts = do_read_set_list2(tsc, SYMBOL(QUOTE), sts);
       break;
 
    case Token_Back_Quote: /* ` */
-      sts = do_read_true_token(tsc, pt, funq, &tok);
+      sts = do_read_true_token(tsc, port, funq, &tok);
       if (sts >= 0)
          switch(tok) {
          case Token_Byte_Vector: /* `#u8( */
-            sts = do_read_list(tsc, pt, funq + 1);
+            sts = do_read_list(tsc, port, funq + 1);
             if (sts == 0)
                sts = do_read_set(tsc, list_to_bytevector(tsc, tsc->values[0]), 0);
             else if (sts > 0) {
@@ -14616,7 +14628,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
             }
             break;
          case Token_Vector: /* `#( */
-            sts = do_read_list(tsc, pt, funq + 1);
+            sts = do_read_list(tsc, port, funq + 1);
             if (sts == 0)
                sts = do_read_set(tsc, tr7_list_to_vector(tsc, tsc->values[0]), 0);
             else if (sts > 0) {
@@ -14625,7 +14637,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
             }
             break;
          default: /* ` ? */
-            sts = do_read_with_token(tsc, pt, funq + 1, tok);
+            sts = do_read_with_token(tsc, port, funq + 1, tok);
             if (sts == 0)
                sts = do_read_set_list2(tsc, SYMBOL(QUOTE), 0);
             else if (sts > 0)
@@ -14635,7 +14647,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
       break;
 
    case Token_Comma: /* , */
-      sts = do_read(tsc, pt, funq - !!funq);
+      sts = do_read(tsc, port, funq - !!funq);
 #if 1
       if (!funq)
          sts = -read_error_unbound_unquote;
@@ -14645,7 +14657,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
       break;
 
    case Token_At: /* @, */
-      sts = do_read(tsc, pt, funq - !!funq);
+      sts = do_read(tsc, port, funq - !!funq);
 #if 1
       if (!funq)
          sts = -read_error_unbound_unquote;
@@ -14659,8 +14671,8 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
       break;
 
    case Token_Comment_Datum: /* #; */
-      sts = do_read(tsc, pt, funq);
-      sts = do_read_mix_status(sts, do_read(tsc, pt, funq));
+      sts = do_read(tsc, port, funq);
+      sts = do_read_mix_status(sts, do_read(tsc, port, funq));
       break;
 
    case Token_Sharp: /* #... */
@@ -14669,11 +14681,11 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
 
    case Token_Datum_Set: /* #N= */
       if (tr7_assq_pair(tsc->values[0], tsc->datums))
-         sts = do_read_mix_status(do_read(tsc, pt, funq), -read_error_duplicated_datum);
+         sts = do_read_mix_status(do_read(tsc, port, funq), -read_error_duplicated_datum);
       else {
          tr7_t pair = tr7_cons(tsc, tsc->values[0], TR7_VOID);
          tsc->datums = tr7_cons(tsc, pair, tsc->datums);
-         sts = do_read(tsc, pt, funq);
+         sts = do_read(tsc, port, funq);
          if (sts >= 0)
             TR7_CDR(pair) = tsc->values[0];
       }
@@ -14718,7 +14730,7 @@ static tr7_t solve_datums(tr7_t item, tr7_t datums)
    return item;
 }
 /*
-* Read from the port 'pt', either just one s-expr when 'all'==0
+* Read from the port 'port', either just one s-expr when 'all'==0
 * or a list of all s-expr until end of file when 'all'!=0.
 * Solves the internal datum references.
 * When no debug is required, set the single value with the read
@@ -14729,12 +14741,13 @@ static tr7_t solve_datums(tr7_t item, tr7_t datums)
 * Returns 0 (zero) if no value is returned (end-of-input) without error.
 * Returns a negative value from enum read_status.
 */
-static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
+static int do_read_with_datum(tr7_engine_t tsc, tr7_t port, int all)
 {
    int sts;
    token_type_t tok;
    tr7_t result = TR7_NIL;
 #if USE_TR7_DEBUG && DEBUG_LINES
+   port_t *pt = TR7__PORT__PORT(port);
    tr7_t filename = pt->flags & port_file ? pt->rep.stdio.filename : TR7_VOID;
    int line = pt->line;
    tsc->last_line = line;
@@ -14742,7 +14755,7 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
 #endif
    tsc->datums = TR7_NIL;
    do {
-      sts = do_read_true_token(tsc, pt, 0, &tok);
+      sts = do_read_true_token(tsc, port, 0, &tok);
       if (sts >= 0 && tok == Token_EOF) {
          if (all) {
             result = tr7_reverse_in_place(result, TR7_NIL);
@@ -14756,7 +14769,7 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
       }
       else {
          if (sts >= 0)
-            sts = do_read_with_token(tsc, pt, 0, tok);
+            sts = do_read_with_token(tsc, port, 0, tok);
          if (sts >= 0) {
             if (!TR7_IS_NIL(tsc->datums)) {
                tsc->values[0] = solve_datums(tsc->values[0], tsc->datums);
@@ -14839,9 +14852,9 @@ static eval_status_t proc_sharp(tr7_engine_t tsc, int nargs)
 #endif
 }
 
-static eval_status_t read_port(tr7_engine_t tsc, port_t *pt)
+static eval_status_t read_port(tr7_engine_t tsc, tr7_t port)
 {
-   int sts = do_read_with_datum(tsc, pt, 0);
+   int sts = do_read_with_datum(tsc, port, 0);
    if (sts < 0)
       return raise_error(tsc, tsc->values[0]);
    return Cycle_Return;
@@ -14851,10 +14864,10 @@ static eval_status_t read_port(tr7_engine_t tsc, port_t *pt)
 static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
 {
    int rc;
-   port_t *pt = get_optional_inport(tsc, nargs, 0);
+   tr7_t port = get_optional_inport(tsc, nargs, 0);
    POP(tsc, nargs);
    save_code_next(tsc);
-   rc = read_port(tsc, pt);
+   rc = read_port(tsc, port);
 #if USE_TR7_DEBUG && DEBUG_LINES
    tsc->nvalues = 1; /* drop extra values */
 #endif
@@ -14878,7 +14891,7 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
 
    /* Set up another iteration of REPL */
    stack_push_safe_1(tsc, OPER(REPL_COMPILE));
-   return read_port(tsc, TR7__PORT__PORT(tsc->loadport));
+   return read_port(tsc, tsc->loadport);
 }
 
 /* implement repl, part compile */
@@ -15228,8 +15241,8 @@ static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_disass(tr7_engine_t tsc, int nargs)
 {
    tr7_t item = tsc->stack.cur[0];
-   port_t *pt = get_optional_outport(tsc, nargs, 1);
-   disassemble_any(tsc, item, pt);
+   tr7_t port = get_optional_outport(tsc, nargs, 1);
+   disassemble_any(tsc, item, port);
    return do_pop_continue_void(tsc, nargs);
 }
 #endif
@@ -15736,20 +15749,20 @@ static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
 
 #if USE_TR7_TRACE
       if (tsc->tracing) {
-         port_t *pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDERR));
+         tr7_t port = get_stdport(tsc, IDX_STDERR);
 #if USE_TR7_DEBUG && DEBUG_LINES
          tr7_uint_t offlin = TR7_TO_UINT(TR7_VECTOR_ITEM(veclamb, Lambda_Idx_Lines));
          tr7_uint_t lenarr = TR7_CELL_LENGTH_BYTEVECTOR(codebytarr);
          unsigned szlines = (unsigned)(lenarr - offlin);
          const uint8_t *lines = &((const uint8_t*)eprog.prog)[offlin];
 #endif
-         port_write_utf8(tsc, pt, "execute: ");
-         disassemble_instruction(tsc, pt, eprog.prog, pc, eprog.holders
+         port_write_utf8(tsc, port, "execute: ");
+         disassemble_instruction(tsc, port, eprog.prog, pc, eprog.holders
 #if USE_TR7_DEBUG && DEBUG_LINES
                                  , lines, szlines
 #endif
                      );
-         port_write_utf8(tsc, pt, "\n");
+         port_write_utf8(tsc, port, "\n");
 #if EXTRA_TRACING
          for (int idx = 0 ; idx < (int)tsc->nvalues ; idx++) {
             log_str(tsc, "   *= ");
@@ -19788,7 +19801,6 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
    const char *base;
    int rc;
    tr7_t iter, head;
-   port_t *pt;
 #if USE_TR7_DEBUG && DEBUG_LINES
    tr7_t cur_line, filename, linetrack;
 #endif
@@ -19812,8 +19824,7 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
          return cpl_error_validity(cpl, "unable to open", head);
 
       /* read all the content */
-      pt = TR7__PORT__PORT(cpl->tsc->loadport);
-      rc = do_read_with_datum(cpl->tsc, pt, 1);
+      rc = do_read_with_datum(cpl->tsc, cpl->tsc->loadport, 1);
       load_leave(cpl->tsc);
 
       if (rc < 0)
@@ -20620,27 +20631,22 @@ int  tr7_run_string(tr7_engine_t tsc, const char *cmd)
    return tr7_play_string(tsc, cmd, Tr7_Play_No_Options);
 }
 
-static tr7_t do_read_pt(tr7_engine_t tsc, port_t *pt)
+static tr7_t do_read_port(tr7_engine_t tsc, tr7_t port)
 {
-   int sts = do_read_with_datum(tsc, pt, 0);
+   int sts = do_read_with_datum(tsc, port, 0);
    return sts < 0 ? TR7_VOID : tsc->values[0];
 }
 
 tr7_t tr7_read(tr7_engine_t tsc)
 {
    tr7_t port = get_stdport(tsc, IDX_STDIN);
-   return do_read_pt(tsc, TR7__PORT__PORT(port));
+   return do_read_port(tsc, port);
 }
 
 tr7_t tr7_from_utf8_length(tr7_engine_t tsc, const char *expr, size_t length)
 {
-   tr7_t result = TR7_VOID;
-   port_t *pt = port_rep_from_string(tsc, TR7_NIL, (uint8_t*)expr, (uint8_t*)&expr[length]);
-   if (pt != NULL) {
-      result = do_read_pt(tsc, pt);
-      port_rep_free(tsc, pt);
-   }
-   return result;
+   tr7_t port = port_from_string(tsc, TR7_NIL, (uint8_t*)expr, (uint8_t*)&expr[length]);
+   return TR7_IS_PORT(port) ? do_read_port(tsc, port) : TR7_VOID;
 }
 
 tr7_t tr7_from_utf8(tr7_engine_t tsc, const char *expr)
