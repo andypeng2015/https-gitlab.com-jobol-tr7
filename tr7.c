@@ -1334,8 +1334,9 @@ typedef enum
    port_output = 32,      /* the port is for output */
    port_saw_EOF = 64,     /* indicates that EOF was reached */
    port_closeit = 128,    /* indicates that the FILE can be closed */
-   port_binary = 256,     /* indicates that the port is binary (not textual) */
-   port_ownbuf = 512      /* indicates that the port holds its buffer */
+   port_binary = 256,     /* indicates that the port is binary */
+   port_textual = 512,    /* indicates that the port is textual */
+   port_ownbuf = 1024     /* indicates that the port holds its buffer */
 }
    port_flag_t;
 /*
@@ -5982,7 +5983,7 @@ static port_t *port_rep_from_string(tr7_engine_t tsc, tr7_t string, uint8_t *sta
 {
    port_t *pt = (port_t*)memalloc(tsc, sizeof(port_t));
    if (pt)
-      port_rep_init(pt, string, start, end ? end : start + strlen((char*)start), port_string | port_input);
+      port_rep_init(pt, string, start, end ? end : start + strlen((char*)start), port_string | port_input | port_textual);
    return pt;
 }
 
@@ -6265,7 +6266,7 @@ int tr7_is_output_port(tr7_t p)
 
 int tr7_is_textual_port(tr7_t p)
 {
-   return TR7_IS_PORT(p) && !(TR7__PORT__PORT(p)->flags & port_binary);
+   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_textual);
 }
 
 int tr7_is_binary_port(tr7_t p)
@@ -6370,7 +6371,7 @@ static int load_leave(tr7_engine_t tsc)
 
 static int load_enter_for_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned loadflags)
 {
-   tr7_t p = port_from_file(tsc, f, fn, port_input);
+   tr7_t p = port_from_file(tsc, f, fn, port_input | port_textual);
    return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
 }
 
@@ -12693,7 +12694,7 @@ static int strmap_aux(tr7_engine_t tsc)
 
 static eval_status_t proc_strmap(tr7_engine_t tsc, int nargs)
 {
-   tr7_t port = port_from_scratch(tsc, port_string);
+   tr7_t port = port_from_scratch(tsc, port_string | port_textual);
    save_code_next_after_args(tsc, nargs);
    stack_push_safe_3(tsc, TR7_FROM_INT(0), port, TR7_FROM_INT(nargs - 1));
    return strmap_aux(tsc);
@@ -12989,7 +12990,7 @@ static eval_status_t proc_open_input_string(tr7_engine_t tsc, int args)
 /* implementation of 'open-output-string' */
 static eval_status_t proc_open_output_string(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 0, port_from_scratch(tsc, port_string));
+   return do_pop_continue_single(tsc, 0, port_from_scratch(tsc, port_string | port_textual));
 }
 
 /* implementation of 'get-output-string' */
@@ -13530,7 +13531,7 @@ static eval_status_t proc_delete_file(tr7_engine_t tsc, int nargs)
 /* implementation of 'open-input-file' */
 static eval_status_t proc_open_input_file(tr7_engine_t tsc, int nargs)
 {
-   return do_open_file(tsc, port_input);
+   return do_open_file(tsc, port_input | port_textual);
 }
 
 /* implementation of 'open-binary-input-file' */
@@ -13542,7 +13543,7 @@ static eval_status_t proc_open_binary_input_file(tr7_engine_t tsc, int nargs)
 /* implementation of 'open-output-file' */
 static eval_status_t proc_open_output_file(tr7_engine_t tsc, int nargs)
 {
-   return do_open_file(tsc, port_output);
+   return do_open_file(tsc, port_output | port_textual);
 }
 
 /* implementation of 'open-binary-output-file' */
@@ -13554,25 +13555,25 @@ static eval_status_t proc_open_binary_output_file(tr7_engine_t tsc, int nargs)
 /* implementation of 'call-with-input-file' */
 static eval_status_t proc_call_with_input_file(tr7_engine_t tsc, int nargs)
 {
-   return do_call_with_file(tsc, port_input);
+   return do_call_with_file(tsc, port_input | port_textual);
 }
 
 /* implementation of 'call-with-output-file' */
 static eval_status_t proc_call_with_output_file(tr7_engine_t tsc, int nargs)
 {
-   return do_call_with_file(tsc, port_output);
+   return do_call_with_file(tsc, port_output | port_textual);
 }
 
 /* implementation of 'with-input-from-file' */
 static eval_status_t proc_with_input_file(tr7_engine_t tsc, int nargs)
 {
-   return do_with_file(tsc, port_input, IDX_STDIN);
+   return do_with_file(tsc, port_input | port_textual, IDX_STDIN);
 }
 
 /* implementation of 'with-output-to-file' */
 static eval_status_t proc_with_output_file(tr7_engine_t tsc, int nargs)
 {
-   return do_with_file(tsc, port_output, IDX_STDOUT);
+   return do_with_file(tsc, port_output | port_textual, IDX_STDOUT);
 }
 #endif
 
@@ -19104,7 +19105,7 @@ void tr7_set_standard_ports(tr7_engine_t tsc)
 
 void tr7_set_input_port_file(tr7_engine_t tsc, FILE * fin)
 {
-   set_stdport(tsc, port_from_file(tsc, fin, NULL, port_input), IDX_STDIN);
+   set_stdport(tsc, port_from_file(tsc, fin, NULL, port_input | port_textual), IDX_STDIN);
 }
 
 void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *end)
@@ -19114,12 +19115,12 @@ void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *end)
 
 void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout)
 {
-   set_stdport(tsc, port_from_file(tsc, fout, NULL, port_output), IDX_STDOUT);
+   set_stdport(tsc, port_from_file(tsc, fout, NULL, port_output | port_textual), IDX_STDOUT);
 }
 
 void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr)
 {
-   set_stdport(tsc, port_from_file(tsc, ferr, NULL, port_output), IDX_STDERR);
+   set_stdport(tsc, port_from_file(tsc, ferr, NULL, port_output | port_textual), IDX_STDERR);
 }
 
 static int do_load(tr7_engine_t tsc)
