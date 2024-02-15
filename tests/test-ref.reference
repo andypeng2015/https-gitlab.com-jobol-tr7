@@ -1303,7 +1303,7 @@ tr7> (let* ((twp (lambda (port) (guard (err ((read-error? err) "read-error") ((f
 #<EOF>
 5
 read-error
-|\x00;\x00;|
+other-error
 tr7> (file-exists? "invalidfile")
 #f
 tr7> (with-output-to-file "invalidfile" (lambda () (write "hello world") (display #\newline)))
@@ -1421,5 +1421,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 74024 items were recovered (592192), 149986729 free now (1199893832/1200000000).
+gc...done: 74335 items were recovered (594680), 149986727 free now (1199893816/1200000000).
 tr7> 

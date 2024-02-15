@@ -6252,26 +6252,49 @@ static int port_write_bytes(tr7_engine_t tsc, port_t *pt, const uint8_t *bytes, 
 **************************************************************************
 *
 */
-
+static int check_port(tr7_t p, unsigned int flags)
+{
+   return TR7_IS_PORT(p) && ((TR7__PORT__PORT(p)->flags & flags) == flags);
+}
 
 int tr7_is_input_port(tr7_t p)
 {
-   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_input);
+   return check_port(p, port_input);
 }
 
 int tr7_is_output_port(tr7_t p)
 {
-   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_output);
+   return check_port(p, port_output);
 }
 
 int tr7_is_textual_port(tr7_t p)
 {
-   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_textual);
+   return check_port(p, port_textual);
 }
 
 int tr7_is_binary_port(tr7_t p)
 {
-   return TR7_IS_PORT(p) && (TR7__PORT__PORT(p)->flags & port_binary);
+   return check_port(p, port_binary);
+}
+
+int tr7_is_textual_input_port(tr7_t p)
+{
+   return check_port(p, port_input | port_textual);
+}
+
+int tr7_is_textual_output_port(tr7_t p)
+{
+   return check_port(p, port_output | port_textual);
+}
+
+int tr7_is_binary_input_port(tr7_t p)
+{
+   return check_port(p, port_input | port_binary);
+}
+
+int tr7_is_binary_output_port(tr7_t p)
+{
+   return check_port(p, port_output | port_binary);
 }
 
 static tr7_t mk_port(tr7_engine_t tsc, port_t * p)
@@ -14412,7 +14435,11 @@ static eval_status_t raise_check_args_error(tr7_engine_t tsc, int cksts, int nar
       "record",
       "record type descriptor",
       "proper list",
-      "box"
+      "box",
+      "textual input port",
+      "textual output port",
+      "binary input port",
+      "binary output port"
    };
    char msg[STRBUFFSIZE];
    int nxttst, curtst, offset = 0;
@@ -14494,6 +14521,10 @@ static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, c
       case _TR7ARGNUM_RECORD_DESC_: if (!tr7_is_record_desc(arg)) goto badarg; break;
       case _TR7ARGNUM_PROPER_LIST_: if (!(tr7_list_length(arg) >= 0)) goto badarg; break;
       case _TR7ARGNUM_BOX_: if (!(IS_BOX(arg))) goto badarg; break;
+      case _TR7ARGNUM_TXT_INPORT_: if (!(tr7_is_textual_input_port(arg))) goto badarg; break;
+      case _TR7ARGNUM_TXT_OUTPORT_: if (!(tr7_is_textual_output_port(arg))) goto badarg; break;
+      case _TR7ARGNUM_BIN_INPORT_: if (!(tr7_is_binary_input_port(arg))) goto badarg; break;
+      case _TR7ARGNUM_BIN_OUTPORT_: if (!(tr7_is_binary_output_port(arg))) goto badarg; break;
       default: break;
       }
       if (nxttst) {
@@ -19727,32 +19758,32 @@ _BEGIN_LIBRARY_(base, "scheme/base")
 
    _PROC___(proc_open_input_string, "open-input-string", 1, 1, TR7ARG_STRING, OPEN_INSTRING)
    _PROC___(proc_open_output_string, "open-output-string", 0, 0, NULL, OPEN_OUTSTRING)
-   _PROC___(proc_get_output_string, "get-output-string", 1, 1, TR7ARG_OUTPORT, GET_OUTSTRING)
+   _PROC___(proc_get_output_string, "get-output-string", 1, 1, TR7ARG_TXT_OUTPORT, GET_OUTSTRING)
 
    _PROC___(proc_open_input_bytevector, "open-input-bytevector", 1, 1, TR7ARG_BYTEVEC, OPEN_INBYTEVEC)
    _PROC___(proc_open_output_bytevector, "open-output-bytevector", 0, 0, NULL, OPEN_OUTBYTEVEC)
-   _PROC___(proc_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_OUTPORT, GET_OUTBYTEVEC)
+   _PROC___(proc_get_output_bytevector, "get-output-bytevector", 1, 1, TR7ARG_BIN_OUTPORT, GET_OUTBYTEVEC)
 
    /*------- input ----------*/
-   _PROC___(proc_read_char, "read-char", 0, 1, TR7ARG_INPORT, READ_CHAR)
-   _PROC___(proc_peek_char, "peek-char", 0, 1, TR7ARG_INPORT, PEEK_CHAR)
-   _PROC___(proc_read_line, "read-line", 0, 1, TR7ARG_INPORT, READ_LINE)
+   _PROC___(proc_read_char, "read-char", 0, 1, TR7ARG_TXT_INPORT, READ_CHAR)
+   _PROC___(proc_peek_char, "peek-char", 0, 1, TR7ARG_TXT_INPORT, PEEK_CHAR)
+   _PROC___(proc_read_line, "read-line", 0, 1, TR7ARG_TXT_INPORT, READ_LINE)
    _PROC___(proc_is_eof_object, "eof-object?", 1, 1, NULL, EOFOBJP)
    _PROC___(proc_eof_object, "eof-object", 0, 0, NULL, EOFOBJ)
-   _PROC___(proc_is_char_ready, "char-ready?", 0, 1, TR7ARG_INPORT, CHAR_READY)
-   _PROC___(proc_read_string, "read-string", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_STRING)
-   _PROC___(proc_read_u8, "read-u8", 0, 1, TR7ARG_INPORT, READ_BYTE)
-   _PROC___(proc_peek_u8, "peek-u8", 0, 1, TR7ARG_INPORT, PEEK_BYTE)
-   _PROC___(proc_is_u8_ready, "u8-ready?", 0, 1, TR7ARG_INPORT, BYTE_READY)
-   _PROC___(proc_read_bytevector, "read-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_INPORT, READ_BYTEVEC)
-   _PROC___(proc_read_bytevector_to, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_INPORT TR7ARG_NATURAL, READ_BYTEVEC_SET)
+   _PROC___(proc_is_char_ready, "char-ready?", 0, 1, TR7ARG_TXT_INPORT, CHAR_READY)
+   _PROC___(proc_read_string, "read-string", 1, 2, TR7ARG_NATURAL TR7ARG_TXT_INPORT, READ_STRING)
+   _PROC___(proc_read_u8, "read-u8", 0, 1, TR7ARG_BIN_INPORT, READ_BYTE)
+   _PROC___(proc_peek_u8, "peek-u8", 0, 1, TR7ARG_BIN_INPORT, PEEK_BYTE)
+   _PROC___(proc_is_u8_ready, "u8-ready?", 0, 1, TR7ARG_BIN_INPORT, BYTE_READY)
+   _PROC___(proc_read_bytevector, "read-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_BIN_INPORT, READ_BYTEVEC)
+   _PROC___(proc_read_bytevector_to, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_BIN_INPORT TR7ARG_NATURAL, READ_BYTEVEC_SET)
 
    /*------- output ----------*/
-   _PROC___(proc_write_char, "write-char", 1, 2, TR7ARG_CHAR TR7ARG_OUTPORT, WRITE_CHAR)
-   _PROC___(proc_write_newline, "newline", 0, 1, TR7ARG_OUTPORT, NEWLINE)
-   _PROC___(proc_write_string, "write-string", 1, 4, TR7ARG_STRING TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_STRING)
-   _PROC___(proc_write_u8, "write-u8", 1, 2, TR7ARG_NATURAL TR7ARG_OUTPORT, WRITE_U8)
-   _PROC___(proc_write_bytevector, "write-bytevector", 1, 4, TR7ARG_BYTEVEC TR7ARG_OUTPORT TR7ARG_NATURAL, WRITE_BYTEVEC)
+   _PROC___(proc_write_char, "write-char", 1, 2, TR7ARG_CHAR TR7ARG_TXT_OUTPORT, WRITE_CHAR)
+   _PROC___(proc_write_newline, "newline", 0, 1, TR7ARG_TXT_OUTPORT, NEWLINE)
+   _PROC___(proc_write_string, "write-string", 1, 4, TR7ARG_STRING TR7ARG_TXT_OUTPORT TR7ARG_NATURAL, WRITE_STRING)
+   _PROC___(proc_write_u8, "write-u8", 1, 2, TR7ARG_NATURAL TR7ARG_BIN_OUTPORT, WRITE_U8)
+   _PROC___(proc_write_bytevector, "write-bytevector", 1, 4, TR7ARG_BYTEVEC TR7ARG_BIN_OUTPORT TR7ARG_NATURAL, WRITE_BYTEVEC)
    _PROC___(proc_flush_output_port, "flush-output-port", 0, 1, TR7ARG_OUTPORT, FLUSH_OUTPORT)
 
    /*------- feature ----------*/
@@ -19923,7 +19954,7 @@ _END_LIBRARY_(process_context)
 /*================= (scheme read) ====================*/
 #if USE_SCHEME_READ
 _BEGIN_LIBRARY_(read, "scheme/read")
-   _PROC___(proc_read, "read", 0, 1, TR7ARG_INPORT, READ)
+   _PROC___(proc_read, "read", 0, 1, TR7ARG_TXT_INPORT, READ)
 _END_LIBRARY_(read)
 #endif
 
@@ -19946,10 +19977,10 @@ _END_LIBRARY_(time)
 /*================= (scheme write) ====================*/
 #if USE_SCHEME_WRITE
 _BEGIN_LIBRARY_(write, "scheme/write")
-   _PROC___(proc_write, "write", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE)
-   _PROC___(proc_write_shared, "write-shared", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SHARED)
-   _PROC___(proc_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, WRITE_SIMPLE)
-   _PROC___(proc_display, "display", 1, 2, TR7ARG_ANY TR7ARG_OUTPORT, DISPLAY)
+   _PROC___(proc_write, "write", 1, 2, TR7ARG_ANY TR7ARG_TXT_OUTPORT, WRITE)
+   _PROC___(proc_write_shared, "write-shared", 1, 2, TR7ARG_ANY TR7ARG_TXT_OUTPORT, WRITE_SHARED)
+   _PROC___(proc_write_simple, "write-simple", 1, 2, TR7ARG_ANY TR7ARG_TXT_OUTPORT, WRITE_SIMPLE)
+   _PROC___(proc_display, "display", 1, 2, TR7ARG_ANY TR7ARG_TXT_OUTPORT, DISPLAY)
 _END_LIBRARY_(write)
 #endif
 

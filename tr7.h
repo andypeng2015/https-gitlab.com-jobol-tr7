@@ -2080,6 +2080,10 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 #define _TR7ARGNUM_RECORD_DESC_ 026
 #define _TR7ARGNUM_PROPER_LIST_ 027
 #define _TR7ARGNUM_BOX_         030
+#define _TR7ARGNUM_TXT_INPORT_  031
+#define _TR7ARGNUM_TXT_OUTPORT_ 032
+#define _TR7ARGNUM_BIN_INPORT_  033
+#define _TR7ARGNUM_BIN_OUTPORT_ 034
 /*
 * convertion of _TR7ARGNUM_XXX_ to string
 */
@@ -2110,6 +2114,10 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 #define TR7ARG_RECORD_DESC     _TR7ARG_(_TR7ARGNUM_RECORD_DESC_)
 #define TR7ARG_PROPER_LIST     _TR7ARG_(_TR7ARGNUM_PROPER_LIST_)
 #define TR7ARG_BOX             _TR7ARG_(_TR7ARGNUM_BOX_)
+#define TR7ARG_TXT_INPORT      _TR7ARG_(_TR7ARGNUM_TXT_INPORT_)
+#define TR7ARG_TXT_OUTPORT     _TR7ARG_(_TR7ARGNUM_TXT_OUTPORT_)
+#define TR7ARG_BIN_INPORT      _TR7ARG_(_TR7ARGNUM_BIN_INPORT_)
+#define TR7ARG_BIN_OUTPORT     _TR7ARG_(_TR7ARGNUM_BIN_OUTPORT_)
 /*
 **************************************************************************
 * Utility functions

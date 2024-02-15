@@ -10,7 +10,6 @@ fixes
  - documentation
  - fix USE_MATH
  - improve symbol print
- - check if text or binary
  - detecting errors in define-record-type
  - modify mk_atom to not use fold with fixed length
 

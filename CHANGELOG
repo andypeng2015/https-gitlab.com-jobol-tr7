@@ -8,6 +8,7 @@
    - string are also tracked in write-shared
    - internal declaration removed from tr7.h
    - function tr7_set_ports removed
+   - detection of binary/textual ports
 
 # 1.0.8 (2023/10/15)
 
