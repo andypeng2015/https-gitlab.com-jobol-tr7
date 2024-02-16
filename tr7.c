@@ -242,7 +242,6 @@
 *  NRECENTS                   :    30 : Count of temporary protected cells
 *  STRBUFFSIZE                :   256 : Size internal buffer
 *  SCRATCH_SIZE               :   256 : Default block size for scratch
-*  UNREAD_COUNT               :     5 : Size of unread buffer
 *  NOMEM_LEVEL                :    20 : Count of cell raising no_memory
 *  NVALUESMAX                 :    20 : Maximum count of values (for results ...)
 *  DIR_SEP_CHAR               :   '/' : Directory separator character
@@ -287,9 +286,6 @@
 #endif
 #ifndef SCRATCH_SIZE
 #define SCRATCH_SIZE 256
-#endif
-#ifndef UNREAD_COUNT
-#define UNREAD_COUNT 5
 #endif
 #ifndef NOMEM_LEVEL
 #define NOMEM_LEVEL 20
@@ -507,6 +503,7 @@ typedef struct tr7_port
 {
    tr7_head_t head;       /* the kind */
    tr7_t      pdata;      /* the port data */
+   tr7_t      unread;     /* unread data if any (inport only) */
    struct _port_ *_port_; /* opaque pointer */
 }
    *tr7_port_t;
@@ -515,11 +512,13 @@ typedef struct tr7_port
 *
 * - TR7_PORT__PORT_(p): Returns the opaque port of the tr7_port_t p
 * - TR7_PORT_PDATA(p): Returns the port name
+* - TR7_PORT_UNREAD(p): Last unread value (or TR7_VOID) of the tr7_port_t p
 */
 #define TR7_PORT_FLAGS(p)        TR7_HEAD_UVALUE((p)->head)
 #define TR7_PORT_SET_FLAGS(p,f)  ((p)->head = TR7_HEAD_SET_UVALUE((p)->head,f))
 #define TR7_PORT__PORT_(p)       (p)->_port_
 #define TR7_PORT_PDATA(p)        (p)->pdata
+#define TR7_PORT_UNREAD(p)       (p)->unread
 /*
 * Macros for manipulating ports from tr7_cell_t values
 *
@@ -529,6 +528,7 @@ typedef struct tr7_port
 *                      or return NULL when c is not a symbol
 * - TR7_CELL_PORT__PORT_(c): Returns the opaque port of the tr7_cell_t c
 * - TR7_CELL_PORT_PDATA(c): Returns the port name of the tr7_cell_t c
+* - TR7_CELL_PORT_UNREAD(c): Last unread value (or TR7_VOID) of the tr7_cell_t c
 */
 #define TR7_CELL_IS_PORT(c)      TR7_CELL_IS_KIND((c), Tr7_Head_Kind_Port)
 #define TR7_CELL_TO_PORT(c)      ((tr7_port_t)(c))
@@ -537,6 +537,7 @@ typedef struct tr7_port
 #define TR7_CELL_PORT_SET_FLAGS(c,f)   TR7_PORT_SET_FLAGS(TR7_CELL_TO_PORT(c),f)
 #define TR7_CELL_PORT__PORT_(c)  TR7_PORT__PORT_(TR7_CELL_TO_PORT(c))
 #define TR7_CELL_PORT_PDATA(c)   TR7_PORT_PDATA(TR7_CELL_TO_PORT(c))
+#define TR7_CELL_PORT_UNREAD(c)  TR7_PORT_UNREAD(TR7_CELL_TO_PORT(c))
 /*
 * Macros for manipulating ports from tr7_t values
 *
@@ -546,7 +547,8 @@ typedef struct tr7_port
 *                   or return NULL when t is not a port
 * - TR7_FROM_PORT(p): Returns the tr7_t value of the tr7_port_t p
 * - TR7__PORT__PORT(t): Returns the opaque port of the tr7_t t
-* - TR7_PDATA_PORT(t): Returns the port name of the tr7_t t
+* - TR7_PDATA_PORT(t): The port name of the tr7_t t
+* - TR7_UNREAD_PORT(t): The last unread value (or TR7_VOID) of the tr7_t t
 */
 #define TR7_IS_PORT(t)           TR7_IS_CELL_KIND((t), Tr7_Head_Kind_Port)
 #define TR7_TO_PORT(t)           ((tr7_port_t)TR7_TO_CELL(t))
@@ -556,6 +558,7 @@ typedef struct tr7_port
 #define TR7_FLAGS_PORT(t)        TR7_PORT_FLAGS(TR7_TO_PORT(t))
 #define TR7_SET_FLAGS_PORT(t,f)  TR7_PORT_SET_FLAGS(TR7_TO_PORT(t),f)
 #define TR7_PDATA_PORT(c)        TR7_PORT_PDATA(TR7_TO_PORT(c))
+#define TR7_UNREAD_PORT(c)       TR7_PORT_UNREAD(TR7_TO_PORT(c))
 /*
 **************************************************************************
 * Definition of continuations
@@ -1466,10 +1469,6 @@ typedef struct _port_
          uint8_t *start;  /* start of byte stream */
       } inmem;
    } rep;
-   struct {
-      tr7_char_t stack[UNREAD_COUNT];
-      uint8_t count;
-   } unread;
 }
    port_t;
 /*
@@ -2125,8 +2124,8 @@ mark_cell:
       return;
 
    case Tr7_Head_Kind_Port:
-      exmark = 1;
-      extend = 2;
+      exmark = 2;
+      extend = 3;
       goto mark_cell_next;
 
    case Tr7_Head_Kind_String:
@@ -2257,8 +2256,8 @@ mark_cell:
       goto mark_next;
 
    case Tr7_Head_Kind_Port:
-      exmark = 1;
-      extend = 2;
+      exmark = 2;
+      extend = 3;
       goto mark_cell_next;
 
    case Tr7_Head_Kind_String:
@@ -6147,7 +6146,6 @@ static port_t *port_rep_from_file(tr7_engine_t tsc, FILE * f, const char *fn)
 #if USE_TR7_DEBUG && DEBUG_LINES
       pt->line = 1;
 #endif
-      pt->unread.count = 0;
    }
    return pt;
 }
@@ -6160,7 +6158,6 @@ static void port_rep_init(port_t *pt, uint8_t *start, uint8_t *end)
    pt->rep.inmem.start = start;
    pt->rep.inmem.curr = start;
    pt->rep.inmem.end = end;
-   pt->unread.count = 0;
 }
 
 static port_t *port_rep_from_string(tr7_engine_t tsc, tr7_t string, uint8_t *start, uint8_t *end)
@@ -6240,10 +6237,14 @@ static tr7_char_t saw_eof(tr7_t port)
 static tr7_char_t port_read_char(tr7_engine_t tsc, tr7_t port)
 {
    tr7_char_t car;
-   port_t *pt = TR7__PORT__PORT(port);
-   if (pt->unread.count)
-      car = pt->unread.stack[--pt->unread.count];
-   else if (TR7_FLAGS_PORT(port) & port_file) {
+   port_t *pt;
+   tr7_t val = TR7_UNREAD_PORT(port);
+   if (!TR7_IS_VOID(val)) {
+      TR7_UNREAD_PORT(port) = TR7_VOID;
+      return TR7_TO_CHAR(val);
+   }
+   pt = TR7__PORT__PORT(port);
+   if (TR7_FLAGS_PORT(port) & port_file) {
       unsigned n;
       uint8_t buf[UTF8BUFFSIZE];
       size_t sz = fread(buf, 1, 1, pt->rep.stdio.file);
@@ -6271,12 +6272,8 @@ static tr7_char_t port_read_char(tr7_engine_t tsc, tr7_t port)
 /* back character to input buffer */
 static void port_unread_char(tr7_engine_t tsc, tr7_t port, tr7_char_t car)
 {
-   if (car != TR7_CHAR_EOF) {
-      unsigned f = TR7_FLAGS_PORT(port);
-      port_t *pt = TR7__PORT__PORT(port);
-      TR7_SET_FLAGS_PORT(port, f & ~(unsigned)port_saw_EOF);
-      pt->unread.stack[pt->unread.count++] = car;
-   }
+   if (car != TR7_CHAR_EOF)
+      TR7_UNREAD_PORT(port) = TR7_FROM_CHAR(car);
 }
 
 /* check if a char is ready */
@@ -6284,8 +6281,8 @@ static int port_has_char(tr7_engine_t tsc, tr7_t port)
 {
    /* TODO improve */
    unsigned f = TR7_FLAGS_PORT(port);
-   port_t *pt = TR7__PORT__PORT(port);
-   return pt->unread.count || (f & (port_saw_EOF | port_string));
+   tr7_t val = TR7_UNREAD_PORT(port);
+   return !TR7_IS_VOID(val) || !(f & port_saw_EOF);
 }
 
 static int port_read_bytes(tr7_engine_t tsc, tr7_t port, uint8_t *buffer, unsigned length)
@@ -6295,9 +6292,11 @@ static int port_read_bytes(tr7_engine_t tsc, tr7_t port, uint8_t *buffer, unsign
 
    unsigned f = TR7_FLAGS_PORT(port);
    port_t *pt = TR7__PORT__PORT(port);
-   while (pt->unread.count && nread < length)
-      buffer[nread++] = (uint8_t)pt->unread.stack[--pt->unread.count];
-
+   tr7_t val = TR7_UNREAD_PORT(port);
+   if (!TR7_IS_VOID(val) && length) {
+      TR7_UNREAD_PORT(port) = TR7_VOID;
+      buffer[nread++] = (uint8_t)TR7_TO_INT(val);
+   }
    if (nread < length) {
       if (f & port_file) {
          sz = (unsigned)fread(&buffer[nread], 1, length - nread, pt->rep.stdio.file);
@@ -6335,21 +6334,17 @@ static int port_read_byte(tr7_engine_t tsc, tr7_t port)
 /* back character to input buffer */
 static void port_unread_byte(tr7_engine_t tsc, tr7_t port, int byte)
 {
-   if (byte != EOF) {
-      port_t *pt = TR7__PORT__PORT(port);
-      unsigned f = TR7_FLAGS_PORT(port);
-      TR7_SET_FLAGS_PORT(port, f & ~(unsigned)port_saw_EOF);
-      pt->unread.stack[pt->unread.count++] = (tr7_char_t)byte;
-   }
+   if (byte != EOF)
+      TR7_UNREAD_PORT(port) = TR7_FROM_INT(byte);
 }
 
 /*  */
 static int port_has_byte(tr7_engine_t tsc, tr7_t port)
 {
-   unsigned f = TR7_FLAGS_PORT(port);
-   port_t *pt = TR7__PORT__PORT(port);
    /* TODO improve */
-   return pt->unread.count || (f & (port_saw_EOF | port_bytevector));
+   unsigned f = TR7_FLAGS_PORT(port);
+   tr7_t val = TR7_UNREAD_PORT(port);
+   return !TR7_IS_VOID(val) || !(f & port_saw_EOF);
 }
 
 /*
@@ -6498,6 +6493,7 @@ static tr7_t mk_port(tr7_engine_t tsc, port_t * pt, tr7_t pdata, unsigned flags)
    TR7_CELL_HEAD(x) = TR7_MAKE_HEAD(flags, Tr7_Head_Kind_Port);
    TR7_PORT__PORT_(x) = pt;
    TR7_PORT_PDATA(x) = pdata;
+   TR7_PORT_UNREAD(x) = TR7_VOID;
    return push_recent_cell(tsc, x);
 }
 
