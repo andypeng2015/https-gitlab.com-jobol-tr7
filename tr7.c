@@ -1458,9 +1458,7 @@ typedef struct _port_
 #endif
    union {
       /* regular files */
-      struct {
-         FILE *file;      /* the file object */
-      } stdio;
+      FILE *file;         /* the file object */
 
       /* string/bytearray/scratch */
       struct {
@@ -6122,7 +6120,7 @@ static void port_rep_close(tr7_engine_t tsc, tr7_t port, unsigned flags)
       port_t *pt = TR7__PORT__PORT(port);
       if (f & port_file) {
          if (f & port_closeit)
-            fclose(pt->rep.stdio.file);
+            fclose(pt->rep.file);
       }
       else if (f & port_ownbuf)
          tsc->free(pt->rep.inmem.start);
@@ -6142,7 +6140,7 @@ static port_t *port_rep_from_file(tr7_engine_t tsc, FILE * f, const char *fn)
 {
    port_t *pt = (port_t *) memalloc(tsc, sizeof *pt);
    if (pt != NULL) {
-      pt->rep.stdio.file = f;
+      pt->rep.file = f;
 #if USE_TR7_DEBUG && DEBUG_LINES
       pt->line = 1;
 #endif
@@ -6247,7 +6245,7 @@ static tr7_char_t port_read_char(tr7_engine_t tsc, tr7_t port)
    if (TR7_FLAGS_PORT(port) & port_file) {
       unsigned n;
       uint8_t buf[UTF8BUFFSIZE];
-      size_t sz = fread(buf, 1, 1, pt->rep.stdio.file);
+      size_t sz = fread(buf, 1, 1, pt->rep.file);
       if (sz == 0)
          return saw_eof(port);
       n = xtf8_length(buf[0]);
@@ -6255,7 +6253,7 @@ static tr7_char_t port_read_char(tr7_engine_t tsc, tr7_t port)
          car = TR7_CHAR_REPLACEMENT;
       else {
          if (n > 1)
-            sz = fread(&buf[1], n - 1, 1, pt->rep.stdio.file);
+            sz = fread(&buf[1], n - 1, 1, pt->rep.file);
          if (sz == 0)
             car = TR7_CHAR_REPLACEMENT;
          else
@@ -6299,7 +6297,7 @@ static int port_read_bytes(tr7_engine_t tsc, tr7_t port, uint8_t *buffer, unsign
    }
    if (nread < length) {
       if (f & port_file) {
-         sz = (unsigned)fread(&buffer[nread], 1, length - nread, pt->rep.stdio.file);
+         sz = (unsigned)fread(&buffer[nread], 1, length - nread, pt->rep.file);
          if (sz > 0)
             nread += (unsigned)sz;
          else
@@ -6358,7 +6356,7 @@ static void port_flush(tr7_engine_t tsc, tr7_t port)
 {
    port_t *pt = TR7__PORT__PORT(port);
    if (TR7_FLAGS_PORT(port) & port_file)
-      fflush(pt->rep.stdio.file);
+      fflush(pt->rep.file);
 }
 
 static int port_write_chars_length(tr7_engine_t tsc, tr7_t port, const tr7_char_t *s, unsigned len)
@@ -6369,7 +6367,7 @@ static int port_write_chars_length(tr7_engine_t tsc, tr7_t port, const tr7_char_
    if (TR7_FLAGS_PORT(port) & port_file) {
       for (idx = 0 ; idx < len ; idx++) {
          unsigned n = char_to_utf8(s[idx], buffer);
-         if (fwrite(buffer, 1, n, pt->rep.stdio.file) != n)
+         if (fwrite(buffer, 1, n, pt->rep.file) != n)
             return 0;
       }
    }
@@ -6390,7 +6388,7 @@ static int port_write_utf8_length(tr7_engine_t tsc, tr7_t port, const char *s, u
 {
    port_t *pt = TR7__PORT__PORT(port);
    if (TR7_FLAGS_PORT(port) & port_file) {
-      if (fwrite(s, 1, len, pt->rep.stdio.file) != len)
+      if (fwrite(s, 1, len, pt->rep.file) != len)
          return 0;
    }
    else {
@@ -6417,7 +6415,7 @@ static int port_write_bytes(tr7_engine_t tsc, tr7_t port, const uint8_t *bytes, 
 {
    port_t *pt = TR7__PORT__PORT(port);
    if (TR7_FLAGS_PORT(port) & port_file) {
-      if (fwrite(bytes, 1, len, pt->rep.stdio.file) != len)
+      if (fwrite(bytes, 1, len, pt->rep.file) != len)
             return 0;
    }
    else {
