@@ -7078,26 +7078,35 @@ static int is_a_delimiter(tr7_char_t car)
       return 0;
    }
 }
-
 /*
 * read non standard sharp expressions
 */
-static token_type_t read_other_sharp(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
+static token_type_t read_other_sharp_cont(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
+{
+   for(;;) {
+      if (car == WEOF || is_a_delimiter(car)) {
+         if (!strbuff_stop(tsc))
+            break;
+         if (car != WEOF)
+            port_unread_char(tsc, pt, car);
+         tsc->values[0] = strbuff_string(tsc);
+         return Token_Sharp;
+      }
+      if (!strbuff_add(tsc, car))
+         break;
+      car = port_read_char(tsc, pt);
+   }
+   return Token_Error; /* oom */
+}
+static int read_other_sharp_begin(tr7_engine_t tsc)
 {
    strbuff_start(tsc);
-   if (strbuff_add(tsc, '#'))
-      while(strbuff_add(tsc, car)) {
-         car = port_read_char(tsc, pt);
-         if (car == WEOF || is_a_delimiter(car)) {
-            if (!strbuff_stop(tsc))
-               break;
-            if (car != WEOF)
-               port_unread_char(tsc, pt, car);
-            tsc->values[0] = strbuff_string(tsc);
-            return Token_Sharp;
-         }
-      }
-   return Token_Error; /* oom */
+   return strbuff_add(tsc, '#');
+}
+static token_type_t read_other_sharp(tr7_engine_t tsc, port_t *pt, tr7_char_t car)
+{
+   return read_other_sharp_begin(tsc)
+               ? read_other_sharp_cont(tsc, pt, car) : Token_Error;
 }
 
 static token_type_t skip_directive_port(tr7_engine_t tsc, port_t *pt)
@@ -7195,16 +7204,16 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
                return res;
             break;
          case 'u':
+            idx = 0;
             car = port_read_char(tsc, pt);
             if (car == '8') {
                car = port_read_char(tsc, pt);
                if (car == '(')
                   return Token_Byte_Vector;
-               port_unread_char(tsc, pt, car);
-               car = '8';
+               idx = 1;
             }
-            port_unread_char(tsc, pt, car);
-            return read_other_sharp(tsc, pt, 'u');
+            return read_other_sharp_begin(tsc) && (!idx || strbuff_add(tsc, '8'))
+                     ? read_other_sharp_cont(tsc, pt, car) : Token_Error;
          case 'e':
          case 'i':
          case 't':
