@@ -1947,7 +1947,7 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 * The descriptor `funcdef` must remain accessible during all the life of the
 * returned value.
 *
-* The libaname must follow the internal naming of libraries: the names are
+* The libname must follow the internal naming of libraries: the names are
 * concatenated using slash separator. For example, for the scheme library
 * `(mylib more details)`, the internal name is the string `mylib/more/details`.
 *

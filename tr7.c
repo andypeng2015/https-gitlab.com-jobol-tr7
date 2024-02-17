@@ -6484,7 +6484,7 @@ static tr7_char_t decode_character(const char *s, size_t length)
    tr7_char_t c;
    char f = *s;
    unsigned lf = utf8_length((uint8_t)f);
-   if (lf > length)
+   if (lf == 0 || lf > length)
       c = WEOF;
    else if (lf == length)
       utf8_to_char((uint8_t*)s, &c);

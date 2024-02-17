@@ -3,6 +3,9 @@
 * Fixes
    - build on MSCV
    - error report location in libraries
+   - detection of binary/textual ports
+   - definition of path separators
+   - zero case in decode_character
 
 * Changed
    - string are also tracked in write-shared
