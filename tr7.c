@@ -292,9 +292,9 @@
 #endif
 #ifndef PATH_SEP_CHAR
 #ifdef _WIN32
-#define PATH_SEP_CHAR  ':'
-#else
 #define PATH_SEP_CHAR  ';'
+#else
+#define PATH_SEP_CHAR  ':'
 #endif
 #endif
 #ifndef LIB_SEP_CHAR
