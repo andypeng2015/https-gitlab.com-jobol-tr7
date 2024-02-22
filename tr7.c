@@ -8557,28 +8557,28 @@ static tr7_t call_stack(tr7_engine_t tsc)
 /*
 * test if item is an error
 */
-int tr7_is_error(tr7_engine_t tsc, tr7_t item)
+int tr7_is_error(tr7_t item)
 {
    return tr7_is_record_type(item, RECORD_DESC(error));
 }
 /*
 * test if item is a read error
 */
-int tr7_is_read_error(tr7_engine_t tsc, tr7_t item)
+int tr7_is_read_error(tr7_t item)
 {
    return tr7_is_record_type(item, RECORD_DESC(read_error));
 }
 /*
 * test if item is a file error
 */
-int tr7_is_file_error(tr7_engine_t tsc, tr7_t item)
+int tr7_is_file_error(tr7_t item)
 {
    return tr7_is_record_type(item, RECORD_DESC(file_error));
 }
 /*
 * helper for accessing error-object items
 */
-static tr7_t error_item(tr7_engine_t tsc, tr7_t errobj, int index)
+static tr7_t error_item(tr7_t errobj, int index)
 {
    tr7_record_t rec = tr7_as_record_cond(errobj, RECORD_DESC(error));
    return rec == NULL ? TR7_VOID : rec->items[index];
@@ -8586,24 +8586,24 @@ static tr7_t error_item(tr7_engine_t tsc, tr7_t errobj, int index)
 /*
 * access error message
 */
-tr7_t tr7_error_message(tr7_engine_t tsc, tr7_t errobj)
+tr7_t tr7_error_message(tr7_t errobj)
 {
-   return error_item(tsc, errobj, Error_Idx_Message);
+   return error_item(errobj, Error_Idx_Message);
 }
 /*
 * access error irritants
 */
-tr7_t tr7_error_irritants(tr7_engine_t tsc, tr7_t errobj)
+tr7_t tr7_error_irritants(tr7_t errobj)
 {
-   return error_item(tsc, errobj, Error_Idx_Irritants);
+   return error_item(errobj, Error_Idx_Irritants);
 }
 /*
 * access error call stack
 */
-tr7_t tr7_error_stack(tr7_engine_t tsc, tr7_t errobj)
+tr7_t tr7_error_stack(tr7_t errobj)
 {
 #if USE_TR7_DEBUG
-   return error_item(tsc, errobj, Error_Idx_Stack);
+   return error_item(errobj, Error_Idx_Stack);
 #else
    return TR7_VOID;
 #endif
@@ -9884,31 +9884,31 @@ static eval_status_t proc_error(tr7_engine_t tsc, int nargs)
 /* implement 'error-object?' */
 static eval_status_t proc_is_error_object(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_error(tsc, tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_error(tsc->stack.cur[0]));
 }
 
 /* implement 'error-object-message' */
 static eval_status_t proc_error_msg(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, tr7_error_message(tsc, tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, tr7_error_message(tsc->stack.cur[0]));
 }
 
 /* implement 'error-object-irritants' */
 static eval_status_t proc_error_irritants(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, tr7_error_irritants(tsc, tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, tr7_error_irritants(tsc->stack.cur[0]));
 }
 
 /* implement 'read-error?' */
 static eval_status_t proc_is_read_error(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_read_error(tsc, tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_read_error(tsc->stack.cur[0]));
 }
 
 /* implement 'file-error?' */
 static eval_status_t proc_is_file_error(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_file_error(tsc, tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_file_error(tsc->stack.cur[0]));
 }
 /*************************************************************************
 * SECTION SCHEME_LAZY
@@ -14182,10 +14182,10 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
 
    /* no guard found, print the error */
    x = tsc->stack.cur[0];
-   if (tr7_is_error(tsc, x)) {
+   if (tr7_is_error(x)) {
       log_str(tsc, "Error: ");
-      log_item_string(tsc, tr7_error_message(tsc, x));
-      i = tr7_error_irritants(tsc, x);
+      log_item_string(tsc, tr7_error_message(x));
+      i = tr7_error_irritants(x);
       if (TR7_IS_PAIR(i)) {
          if (TR7_IS_NIL(TR7_CDR(i))) {
             log_str(tsc, ": ");
@@ -14201,7 +14201,7 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
          }
       }
 #if USE_TR7_DEBUG
-      i = tr7_error_stack(tsc, x);
+      i = tr7_error_stack(x);
       for (n = 0; TR7_IS_PAIR(i) ; n++, i = TR7_CDR(i)) {
          s = TR7_CAR(i);
          log_str(tsc, "\n   #");
@@ -14399,7 +14399,7 @@ static eval_status_t proc_exec_stack(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_error_stack(tr7_engine_t tsc, int nargs)
 {
-   tr7_t st = error_item(tsc, tsc->stack.cur[0], Error_Idx_Stack);
+   tr7_t st = error_item(tsc->stack.cur[0], Error_Idx_Stack);
    return do_pop_continue_single(tsc, 1, st);
 }
 #endif
@@ -14524,7 +14524,7 @@ static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, c
       case _TR7ARGNUM_NATURAL_: if (!(TR7_IS_INT(arg) && tr7_to_int(arg) >= 0)) goto badarg; break;
       case _TR7ARGNUM_BYTEVEC_: if (!(TR7_IS_BYTEVECTOR(arg))) goto badarg; break;
       case _TR7ARGNUM_PROC_: if (!(tr7_is_procedure(arg))) goto badarg; break;
-      case _TR7ARGNUM_ERROBJ_: if (!tr7_is_error(tsc, arg)) goto badarg; break;
+      case _TR7ARGNUM_ERROBJ_: if (!tr7_is_error(arg)) goto badarg; break;
       case _TR7ARGNUM_BYTE_: if (!(TR7_IS_INT(arg) && TR7_TO_INT(arg) >= 0 && TR7_TO_INT(arg) <= 255)) goto badarg; break;
       case _TR7ARGNUM_RECORD_: if (!tr7_is_record(arg)) goto badarg; break;
       case _TR7ARGNUM_RECORD_DESC_: if (!tr7_is_record_desc(arg)) goto badarg; break;

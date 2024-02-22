@@ -12,6 +12,9 @@
    - internal declaration removed from tr7.h
    - function tr7_set_ports removed
    - detection of binary/textual ports
+   - functions tr7_is_error, tr7_is_read_error, tr7_is_file_error,
+     tr7_error_message, tr7_error_irritants, tr7_error_stack
+     now take only the error as argument
 
 # 1.0.8 (2023/10/15)
 
