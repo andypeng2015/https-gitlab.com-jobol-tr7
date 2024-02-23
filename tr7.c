@@ -503,25 +503,38 @@ typedef struct tr7_port
 {
    tr7_head_t head;       /* the kind */
    tr7_t      pdata;      /* the port data */
-   tr7_t      unread;     /* unread data if any (inport only) */
-   union _port_ *_port_;  /* opaque pointer */
+   tr7_t      unread;     /* unread data if any (INPUT) */
+   union
+   {
+      /* regular files */
+      FILE *file;         /* the file object */
+
+      /* string/bytearray/scratch */
+      struct {
+         uint8_t *end;    /* end of byte stream */
+         uint8_t *curr;   /* current position in the stream */
+         uint8_t *start;  /* start of byte stream */
+      } m;
+   } u;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   tr7_int_t  line;       /* current line number */
+   tr7_int_t  line;       /* current line number (TEXTUAL ~INPUT) */
 #endif
 }
    *tr7_port_t;
 /*
 * Macros for manipulating ports from tr7_port_t values
 *
-* - TR7_PORT__PORT_(p): Returns the opaque port of the tr7_port_t p
 * - TR7_PORT_PDATA(p): Returns the port name
 * - TR7_PORT_UNREAD(p): Last unread value (or TR7_VOID) of the tr7_port_t p
 */
 #define TR7_PORT_FLAGS(p)        TR7_HEAD_UVALUE((p)->head)
-#define TR7_PORT_SET_FLAGS(p,f)  ((p)->head = TR7_HEAD_SET_UVALUE((p)->head,f))
-#define TR7_PORT__PORT_(p)       (p)->_port_
+#define TR7_PORT_SET_FLAGS(p,f)  ((p)->head = TR7_MAKE_HEAD(f,Tr7_Head_Kind_Port))
 #define TR7_PORT_PDATA(p)        (p)->pdata
 #define TR7_PORT_UNREAD(p)       (p)->unread
+#define TR7_PORT_FILE(p)         (p)->u.file
+#define TR7_PORT_CURR(p)         (p)->u.m.curr
+#define TR7_PORT_END(p)          (p)->u.m.end
+#define TR7_PORT_START(p)        (p)->u.m.start
 #if USE_TR7_DEBUG && DEBUG_LINES
 #define TR7_PORT_LINE(p)         (p)->line
 #endif
@@ -532,7 +545,6 @@ typedef struct tr7_port
 * - TR7_CELL_TO_PORT(c): Returns the port value of the tr7_cell_t c
 * - TR7_CELL_AS_PORT(c): Returns the symbol value of the tr7_cell_t c
 *                      or return NULL when c is not a symbol
-* - TR7_CELL_PORT__PORT_(c): Returns the opaque port of the tr7_cell_t c
 * - TR7_CELL_PORT_PDATA(c): Returns the port name of the tr7_cell_t c
 * - TR7_CELL_PORT_UNREAD(c): Last unread value (or TR7_VOID) of the tr7_cell_t c
 */
@@ -541,9 +553,12 @@ typedef struct tr7_port
 #define TR7_CELL_AS_PORT(c)      (TR7_CELL_IS_PORT(c) ? TR7_CELL_TO_PORT(c) : NULL)
 #define TR7_CELL_PORT_FLAGS(c)   TR7_CELL_UVALUE(c)
 #define TR7_CELL_PORT_SET_FLAGS(c,f)   TR7_PORT_SET_FLAGS(TR7_CELL_TO_PORT(c),f)
-#define TR7_CELL_PORT__PORT_(c)  TR7_PORT__PORT_(TR7_CELL_TO_PORT(c))
 #define TR7_CELL_PORT_PDATA(c)   TR7_PORT_PDATA(TR7_CELL_TO_PORT(c))
 #define TR7_CELL_PORT_UNREAD(c)  TR7_PORT_UNREAD(TR7_CELL_TO_PORT(c))
+#define TR7_CELL_PORT_FILE(c)    TR7_PORT_FILE(TR7_CELL_TO_PORT(c))
+#define TR7_CELL_PORT_CURR(c)    TR7_PORT_CURR(TR7_CELL_TO_PORT(c))
+#define TR7_CELL_PORT_END(c)     TR7_PORT_END(TR7_CELL_TO_PORT(c))
+#define TR7_CELL_PORT_START(c)   TR7_PORT_START(TR7_CELL_TO_PORT(c))
 #if USE_TR7_DEBUG && DEBUG_LINES
 #define TR7_CELL_PORT_LINE(c)    TR7_PORT_LINE(TR7_CELL_TO_PORT(c))
 #endif
@@ -555,7 +570,6 @@ typedef struct tr7_port
 * - TR7_AS_PORT(t): Returns the port value of the tr7_t t
 *                   or return NULL when t is not a port
 * - TR7_FROM_PORT(p): Returns the tr7_t value of the tr7_port_t p
-* - TR7__PORT__PORT(t): Returns the opaque port of the tr7_t t
 * - TR7_PDATA_PORT(t): The port name of the tr7_t t
 * - TR7_UNREAD_PORT(t): The last unread value (or TR7_VOID) of the tr7_t t
 */
@@ -563,13 +577,16 @@ typedef struct tr7_port
 #define TR7_TO_PORT(t)           ((tr7_port_t)TR7_TO_CELL(t))
 #define TR7_AS_PORT(t)           (TR7_IS_PORT(t) ? TR7_TO_PORT(t) : NULL)
 #define TR7_FROM_PORT(p)         TR7_FROM_CELL(p)
-#define TR7__PORT__PORT(t)       TR7_PORT__PORT_(TR7_TO_PORT(t))
 #define TR7_FLAGS_PORT(t)        TR7_PORT_FLAGS(TR7_TO_PORT(t))
 #define TR7_SET_FLAGS_PORT(t,f)  TR7_PORT_SET_FLAGS(TR7_TO_PORT(t),f)
-#define TR7_PDATA_PORT(c)        TR7_PORT_PDATA(TR7_TO_PORT(c))
-#define TR7_UNREAD_PORT(c)       TR7_PORT_UNREAD(TR7_TO_PORT(c))
+#define TR7_PDATA_PORT(t)        TR7_PORT_PDATA(TR7_TO_PORT(t))
+#define TR7_UNREAD_PORT(t)       TR7_PORT_UNREAD(TR7_TO_PORT(t))
+#define TR7_FILE_PORT(t)         TR7_PORT_FILE(TR7_TO_PORT(t))
+#define TR7_CURR_PORT(t)         TR7_PORT_CURR(TR7_TO_PORT(t))
+#define TR7_END_PORT(t)          TR7_PORT_END(TR7_TO_PORT(t))
+#define TR7_START_PORT(t)        TR7_PORT_START(TR7_TO_PORT(t))
 #if USE_TR7_DEBUG && DEBUG_LINES
-#define TR7_LINE_PORT(c)         TR7_PORT_LINE(TR7_TO_PORT(c))
+#define TR7_LINE_PORT(t)         TR7_PORT_LINE(TR7_TO_PORT(t))
 #endif
 /*
 **************************************************************************
@@ -1460,23 +1477,6 @@ typedef struct
 }
    import_prefix_t;
 /*
-* The same structure is used for file io,
-* for byte or character in-memory buffers
-*/
-typedef union _port_
-{
-   /* regular files */
-   FILE *file;         /* the file object */
-
-   /* string/bytearray/scratch */
-   struct {
-      uint8_t *curr;   /* current position in the stream */
-      uint8_t *end;    /* end of byte stream */
-      uint8_t *start;  /* start of byte stream */
-   } inmem;
-}
-   port_t;
-/*
 * Definition of memory segments
 * -----------------------------
 *
@@ -2130,10 +2130,7 @@ mark_cell:
 
    case Tr7_Head_Kind_Port:
       exmark = 2;
-      extend = 3;
-#if USE_TR7_DEBUG && DEBUG_LINES
-      extend++;
-#endif
+      extend = NCELL_OF_TYPE(struct tr7_port);
       goto mark_cell_next;
 
    case Tr7_Head_Kind_String:
@@ -2264,11 +2261,8 @@ mark_cell:
       goto mark_next;
 
    case Tr7_Head_Kind_Port:
+      extend = NCELL_OF_TYPE(struct tr7_port);
       exmark = 2;
-      extend = 3;
-#if USE_TR7_DEBUG && DEBUG_LINES
-      extend++;
-#endif
       goto mark_cell_next;
 
    case Tr7_Head_Kind_String:
@@ -6126,205 +6120,68 @@ static tr7_t mk_transform(tr7_engine_t tsc, tr7_t name, tr7_t ellipsis, tr7_t li
 *
 */
 
-static void port_rep_close(tr7_engine_t tsc, tr7_t port, unsigned flags)
+static void port_close(tr7_engine_t tsc, tr7_t port, unsigned flags)
 {
    unsigned f = TR7_FLAGS_PORT(port) & ~flags;
    if ((f & (port_input | port_output)) == 0) {
-      port_t *pt = TR7__PORT__PORT(port);
       if (f & port_file) {
          if (f & port_closeit)
-            fclose(pt->file);
+            fclose(TR7_FILE_PORT(port));
       }
       else if (f & port_ownbuf)
-         tsc->free(pt->inmem.start);
-      TR7_PDATA_PORT(port) = TR7_VOID;
+         tsc->free(TR7_START_PORT(port));
       f = port_free;
    }
    TR7_SET_FLAGS_PORT(port, f);
 }
 
-static void port_rep_free(tr7_engine_t tsc, tr7_cell_t c)
+static void finalize_port(tr7_engine_t tsc, tr7_cell_t c)
 {
-   port_rep_close(tsc, TR7_FROM_CELL(c), port_input | port_output);
-   tsc->free(TR7_CELL_PORT__PORT_(c));
+   port_close(tsc, TR7_FROM_CELL(c), port_input | port_output);
 }
 
-static port_t *port_rep_from_file(tr7_engine_t tsc, FILE * f, const char *fn)
-{
-   port_t *pt = (port_t *) memalloc(tsc, sizeof *pt);
-   if (pt != NULL) {
-      pt->file = f;
-   }
-   return pt;
-}
 
-static void port_rep_init(port_t *pt, uint8_t *start, uint8_t *end)
-{
-   pt->inmem.start = start;
-   pt->inmem.curr = start;
-   pt->inmem.end = end;
-}
 
-static port_t *port_rep_from_string(tr7_engine_t tsc, tr7_t string, uint8_t *start, uint8_t *end)
-{
-   port_t *pt = (port_t*)memalloc(tsc, sizeof(port_t));
-   if (pt)
-      port_rep_init(pt, start, end ? end : start + strlen((char*)start));
-   return pt;
-}
 
-static port_t *port_rep_from_bytevector(tr7_engine_t tsc, tr7_t bytevec)
-{
-   port_t *pt = (port_t*)memalloc(tsc, sizeof(port_t));
-   if (pt) {
-      tr7_buffer_t bv = TR7_TO_BYTEVECTOR(bytevec);
-      port_rep_init(pt, bv->content, &bv->content[TR7_BUFFER_LENGTH(bv)]);
-   }
-   return pt;
-}
 
-static void port_rep_init_scratch(tr7_engine_t tsc, port_t *pt, uint8_t *start, size_t size)
-{
-   port_rep_init(pt, start, start + size - 1);
-   memset(start, 0, size);
-}
 
-static port_t *port_rep_from_scratch(tr7_engine_t tsc)
-{
-   port_t *pt = (port_t*)memalloc(tsc, sizeof(port_t));
-   if (pt) {
-      uint8_t *start = memalloc(tsc, SCRATCH_SIZE);
-      if (start)
-         port_rep_init_scratch(tsc, pt, start, SCRATCH_SIZE);
-      else {
-         memfree(tsc, pt);
-         pt = NULL;
-      }
-   }
-   return pt;
-}
-
-static int port_rep_realloc_scratch_size(tr7_engine_t tsc, tr7_t port, size_t new_size)
-{
-   port_t *pt = TR7__PORT__PORT(port);
-   uint8_t *start = pt->inmem.start;
-   size_t old_size = (size_t)(pt->inmem.end - start);
-   if (new_size > old_size) {
-      uint8_t *str = memalloc(tsc, new_size + 1);
-      if (!str)
-         return 0;
-      memcpy(str, start, old_size);
-      memset(&str[old_size], ' ', new_size - old_size);
-      str[new_size] = '\0';
-      pt->inmem.start = str;
-      pt->inmem.end = str + new_size;
-      pt->inmem.curr = &str[pt->inmem.curr - start];
-      if (TR7_FLAGS_PORT(port) & port_ownbuf)
-         tsc->free(start);
-      else
-         TR7_SET_FLAGS_PORT(port, TR7_FLAGS_PORT(port) | port_ownbuf);
-   }
-   return 1;
-}
 
 /*
 **************************************************************************
 *
 * Routines for reading
 */
-static tr7_char_t saw_eof(tr7_t port)
-{
-   unsigned f = TR7_FLAGS_PORT(port);
-   TR7_SET_FLAGS_PORT(port, f | port_saw_EOF);
-   return TR7_CHAR_EOF;
-}
-
-static tr7_char_t port_read_char(tr7_engine_t tsc, tr7_t port)
-{
-   tr7_char_t car;
-   port_t *pt;
-   tr7_t val = TR7_UNREAD_PORT(port);
-   if (!TR7_IS_VOID(val)) {
-      TR7_UNREAD_PORT(port) = TR7_VOID;
-      return TR7_TO_CHAR(val);
-   }
-   pt = TR7__PORT__PORT(port);
-   if (TR7_FLAGS_PORT(port) & port_saw_EOF)
-      car = TR7_CHAR_EOF;
-   else if (TR7_FLAGS_PORT(port) & port_file) {
-      unsigned n;
-      uint8_t buf[UTF8BUFFSIZE];
-      size_t sz = fread(buf, 1, 1, pt->file);
-      if (sz == 0)
-         return saw_eof(port);
-      n = xtf8_length(buf[0]);
-      if (n == 0)
-         car = TR7_CHAR_REPLACEMENT;
-      else {
-         if (n > 1)
-            sz = fread(&buf[1], n - 1, 1, pt->file);
-         if (sz == 0)
-            car = TR7_CHAR_REPLACEMENT;
-         else
-            utf8_to_char(buf, &car);
-      }
-   }
-   else if (pt->inmem.curr >= pt->inmem.end)
-      return saw_eof(port);
-   else
-      pt->inmem.curr += utf8_to_char((uint8_t*)pt->inmem.curr, &car);
-   return car;
-}
-
-/* back character to input buffer */
-static void port_unread_char(tr7_engine_t tsc, tr7_t port, tr7_char_t car)
-{
-   if (car != TR7_CHAR_EOF)
-      TR7_UNREAD_PORT(port) = TR7_FROM_CHAR(car);
-}
-
-/* check if a char is ready */
-static int port_has_char(tr7_engine_t tsc, tr7_t port)
-{
-   /* TODO improve */
-   unsigned f = TR7_FLAGS_PORT(port);
-   tr7_t val = TR7_UNREAD_PORT(port);
-   return !TR7_IS_VOID(val) || !(f & port_saw_EOF);
-}
-
 static int port_read_bytes(tr7_engine_t tsc, tr7_t port, uint8_t *buffer, unsigned length)
 {
    unsigned nread = 0;
    size_t sz;
 
-   unsigned f = TR7_FLAGS_PORT(port);
-   port_t *pt = TR7__PORT__PORT(port);
-   tr7_t val = TR7_UNREAD_PORT(port);
+   tr7_port_t pt = TR7_TO_PORT(port);
+   unsigned f = TR7_PORT_FLAGS(pt);
+   tr7_t val = TR7_PORT_UNREAD(pt);
    if (!TR7_IS_VOID(val) && length) {
-      TR7_UNREAD_PORT(port) = TR7_VOID;
+      TR7_PORT_UNREAD(pt) = TR7_VOID;
       buffer[nread++] = (uint8_t)TR7_TO_INT(val);
+      length--;
    }
-   if (nread < length) {
+   if (length > 0) {
       if (f & port_file) {
-         sz = (unsigned)fread(&buffer[nread], 1, length - nread, pt->file);
+         sz = (unsigned)fread(&buffer[nread], 1, length, TR7_PORT_FILE(pt));
          if (sz > 0)
             nread += (unsigned)sz;
          else
-            TR7_SET_FLAGS_PORT(port, (f |= port_saw_EOF));
+            TR7_PORT_SET_FLAGS(pt, (f |= port_saw_EOF));
       }
       else {
-         sz = (size_t)(pt->inmem.end - pt->inmem.curr);
+         sz = (size_t)(TR7_PORT_END(pt) - TR7_PORT_CURR(pt));
          if (sz == 0)
-            TR7_SET_FLAGS_PORT(port, (f |= port_saw_EOF));
+            TR7_PORT_SET_FLAGS(pt, (f |= port_saw_EOF));
          else {
             if (sz < length)
                length = (unsigned)sz;
-            if (nread < length) {
-               length -= nread;
-               memcpy(&buffer[nread], pt->inmem.curr, length);
-               pt->inmem.curr += length;
-               nread += length;
-            }
+            memcpy(&buffer[nread], TR7_PORT_CURR(pt), length);
+            TR7_PORT_CURR(pt) += length;
+            nread += length;
          }
       }
    }
@@ -6354,29 +6211,110 @@ static int port_has_byte(tr7_engine_t tsc, tr7_t port)
    return !TR7_IS_VOID(val) || !(f & port_saw_EOF);
 }
 
+static tr7_char_t saw_eof(tr7_port_t pt)
+{
+   unsigned f = TR7_PORT_FLAGS(pt);
+   TR7_PORT_SET_FLAGS(pt, f | port_saw_EOF);
+   return TR7_CHAR_EOF;
+}
+
+static tr7_char_t port_read_char(tr7_engine_t tsc, tr7_t port)
+{
+   tr7_char_t car;
+   tr7_port_t pt = TR7_TO_PORT(port);
+   tr7_t val = TR7_PORT_UNREAD(pt);
+   if (!TR7_IS_VOID(val)) {
+      TR7_PORT_UNREAD(pt) = TR7_VOID;
+      return TR7_TO_CHAR(val);
+   }
+   if (TR7_PORT_FLAGS(pt) & port_saw_EOF)
+      car = TR7_CHAR_EOF;
+   else if (TR7_PORT_FLAGS(pt) & port_file) {
+      unsigned n;
+      uint8_t buf[UTF8BUFFSIZE];
+      size_t sz = fread(buf, 1, 1, TR7_PORT_FILE(pt));
+      if (sz == 0)
+         return saw_eof(pt);
+      n = xtf8_length(buf[0]);
+      if (n == 0)
+         car = TR7_CHAR_REPLACEMENT;
+      else {
+         if (n > 1)
+            sz = fread(&buf[1], n - 1, 1, TR7_PORT_FILE(pt));
+         if (sz == 0)
+            car = TR7_CHAR_REPLACEMENT;
+         else
+            utf8_to_char(buf, &car);
+      }
+   }
+   else if (TR7_PORT_CURR(pt) >= TR7_PORT_END(pt))
+      return saw_eof(pt);
+   else
+      TR7_PORT_CURR(pt) += utf8_to_char((uint8_t*)TR7_PORT_CURR(pt), &car);
+   return car;
+}
+
+/* back character to input buffer */
+static void port_unread_char(tr7_engine_t tsc, tr7_t port, tr7_char_t car)
+{
+   if (car != WEOF)
+      TR7_UNREAD_PORT(port) = TR7_FROM_CHAR(car);
+}
+
+/* check if a char is ready */
+static int port_has_char(tr7_engine_t tsc, tr7_t port)
+{
+   /* TODO improve */
+   unsigned f = TR7_FLAGS_PORT(port);
+   tr7_t val = TR7_UNREAD_PORT(port);
+   return !TR7_IS_VOID(val) || !(f & port_saw_EOF);
+}
+
 /*
 **************************************************************************
 *
 * Routines for writing
 */
 
+static int pt_realloc_scratch_size(tr7_engine_t tsc, tr7_port_t pt, size_t new_size)
+{
+   uint8_t *start = TR7_PORT_START(pt);
+   size_t old_size = (size_t)(TR7_PORT_END(pt) - start);
+   if (new_size > old_size) {
+      uint8_t *str = memalloc(tsc, new_size + 1);
+      size_t used = (size_t)(TR7_PORT_CURR(pt) - start);
+      if (!str)
+         return 0;
+      memcpy(str, start, used);
+      memset(&str[used], 0, 1 + new_size - used);
+      TR7_PORT_START(pt) = str;
+      TR7_PORT_END(pt) = str + new_size;
+      TR7_PORT_CURR(pt) = &str[used];
+      if (TR7_PORT_FLAGS(pt) & port_ownbuf)
+         tsc->free(start);
+      else
+         TR7_PORT_SET_FLAGS(pt, TR7_PORT_FLAGS(pt) | port_ownbuf);
+   }
+   return 1;
+}
+
 
 static void port_flush(tr7_engine_t tsc, tr7_t port)
 {
-   port_t *pt = TR7__PORT__PORT(port);
-   if (TR7_FLAGS_PORT(port) & port_file)
-      fflush(pt->file);
+   tr7_port_t pt = TR7_TO_PORT(port);
+   if (TR7_PORT_FLAGS(pt) & port_file)
+      fflush(TR7_PORT_FILE(pt));
 }
 
 static int port_write_chars_length(tr7_engine_t tsc, tr7_t port, const tr7_char_t *s, unsigned len)
 {
    unsigned idx;
    uint8_t buffer[UTF8BUFFSIZE];
-   port_t *pt = TR7__PORT__PORT(port);
-   if (TR7_FLAGS_PORT(port) & port_file) {
+   tr7_port_t pt = TR7_TO_PORT(port);
+   if (TR7_PORT_FLAGS(pt) & port_file) {
       for (idx = 0 ; idx < len ; idx++) {
          unsigned n = char_to_utf8(s[idx], buffer);
-         if (fwrite(buffer, 1, n, pt->file) != n)
+         if (fwrite(buffer, 1, n, TR7_PORT_FILE(pt)) != n)
             return 0;
       }
    }
@@ -6395,22 +6333,22 @@ static int port_write_char(tr7_engine_t tsc, tr7_t port, tr7_char_t c)
 
 static int port_write_utf8_length(tr7_engine_t tsc, tr7_t port, const char *s, unsigned len)
 {
-   port_t *pt = TR7__PORT__PORT(port);
-   if (TR7_FLAGS_PORT(port) & port_file) {
-      if (fwrite(s, 1, len, pt->file) != len)
+   tr7_port_t pt = TR7_TO_PORT(port);
+   if (TR7_PORT_FLAGS(pt) & port_file) {
+      if (fwrite(s, 1, len, TR7_PORT_FILE(pt)) != len)
          return 0;
    }
    else {
-      size_t size = (size_t)(pt->inmem.end - pt->inmem.curr);
+      size_t size = (size_t)(TR7_PORT_END(pt) - TR7_PORT_CURR(pt));
       if (size < (size_t)len) {
-         if (!(TR7_FLAGS_PORT(port) & port_scratch))
+         if (!(TR7_PORT_FLAGS(pt) & port_scratch))
             return 0;
-         size = (size_t)(len + ((pt->inmem.curr - pt->inmem.start) << 1));
-         if (!port_rep_realloc_scratch_size(tsc, port, size))
+         size = (size_t)(len + ((TR7_PORT_CURR(pt) - TR7_PORT_START(pt)) << 1));
+         if (!pt_realloc_scratch_size(tsc, pt, size))
             return 0;
       }
-      memcpy(pt->inmem.curr, s, (size_t)len);
-      pt->inmem.curr += len;
+      memcpy(TR7_PORT_CURR(pt), s, (size_t)len);
+      TR7_PORT_CURR(pt) += len;
    }
    return 1;
 }
@@ -6422,22 +6360,22 @@ static int port_write_utf8(tr7_engine_t tsc, tr7_t port, const char *s)
 
 static int port_write_bytes(tr7_engine_t tsc, tr7_t port, const uint8_t *bytes, unsigned len)
 {
-   port_t *pt = TR7__PORT__PORT(port);
-   if (TR7_FLAGS_PORT(port) & port_file) {
-      if (fwrite(bytes, 1, len, pt->file) != len)
+   tr7_port_t pt = TR7_TO_PORT(port);
+   if (TR7_PORT_FLAGS(pt) & port_file) {
+      if (fwrite(bytes, 1, len, TR7_PORT_FILE(pt)) != len)
             return 0;
    }
    else {
-      size_t size = (size_t)(pt->inmem.end - pt->inmem.curr);
+      size_t size = (size_t)(TR7_PORT_END(pt) - TR7_PORT_CURR(pt));
       if (size < (size_t)len) {
-         if (!(TR7_FLAGS_PORT(port) & port_scratch))
+         if (!(TR7_PORT_FLAGS(pt) & port_scratch))
             return 0;
-         size = (size_t)(len + ((pt->inmem.curr - pt->inmem.start) << 1));
-         if (!port_rep_realloc_scratch_size(tsc, port, size))
+         size = (size_t)(len + ((TR7_PORT_CURR(pt) - TR7_PORT_START(pt)) << 1));
+         if (!pt_realloc_scratch_size(tsc, pt, size))
             return 0;
       }
-      memcpy(pt->inmem.curr, bytes, len);
-      pt->inmem.curr += len;
+      memcpy(TR7_PORT_CURR(pt), bytes, len);
+      TR7_PORT_CURR(pt) += len;
    }
    return 1;
 }
@@ -6491,43 +6429,37 @@ int tr7_is_binary_output_port(tr7_t p)
    return check_port(p, port_output | port_binary);
 }
 
-static tr7_t mk_port(tr7_engine_t tsc, port_t * pt, tr7_t pdata, unsigned flags)
-{
-   tr7_port_t x = GET_CELLS(tsc, x, 1);
-   if (!x)
-      return TR7_FALSE;
 
-   TR7_CELL_HEAD(x) = TR7_MAKE_HEAD(flags, Tr7_Head_Kind_Port);
-   TR7_PORT__PORT_(x) = pt;
-   TR7_PORT_PDATA(x) = pdata;
-   TR7_PORT_UNREAD(x) = TR7_VOID;
+/*
+**************************************************************************
+*
+*/
+static tr7_port_t mk_port(tr7_engine_t tsc)
+{
+   tr7_port_t pt = GET_CELLS(tsc, pt, 1);
+   if (pt != NULL) {
+      push_recent_cell(tsc, pt);
+      TR7_CELL_HEAD(pt) = TR7_MAKE_HEAD(0, Tr7_Head_Kind_Port);
+      TR7_PORT_PDATA(pt) = TR7_VOID;
+      TR7_PORT_UNREAD(pt) = TR7_VOID;
+      TR7_PORT_FILE(pt) = NULL;
+      TR7_PORT_CURR(pt) = NULL;
+      TR7_PORT_END(pt) = NULL;
+      TR7_PORT_START(pt) = NULL;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   TR7_PORT_LINE(x) = 1;
+      TR7_PORT_LINE(pt) = 1;
 #endif
-   return push_recent_cell(tsc, x);
-}
-
-static tr7_t mk_port_cond(tr7_engine_t tsc, port_t * pt, tr7_t pdata, unsigned flags)
-{
-   return pt != NULL ? mk_port(tsc, pt, pdata, flags) : TR7_FALSE;
-}
-
-static void port_close(tr7_engine_t tsc, tr7_t p, unsigned flag)
-{
-   port_rep_close(tsc, p, flag);
-}
-
-static void finalize_port(tr7_engine_t tsc, tr7_cell_t a)
-{
-   port_rep_free(tsc, a);
+   }
+   return pt;
 }
 
 static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned flags)
 {
-   port_t *pt;
    char mode[4];
    int idx;
-   tr7_t res, pdata;
+   tr7_port_t pt = mk_port(tsc);
+   if (pt == NULL)
+      return TR7_FALSE;
    if (f == NULL) {
       if (flags & port_output) {
          if (flags & port_input) {
@@ -6552,48 +6484,70 @@ static tr7_t port_from_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned
          return TR7_FALSE;
       flags |= port_closeit;
    }
-   pdata = fn ? tr7_make_string_copy(tsc, fn) : TR7_VOID;
-   pt = port_rep_from_file(tsc, f, fn);
-   res = mk_port_cond(tsc, pt, pdata, port_file | flags);
-   if (TR7_IS_FALSE(res) && (flags & port_closeit))
-      fclose(f);
-   return res;
+   TR7_PORT_SET_FLAGS(pt, port_file | flags);
+   TR7_PORT_PDATA(pt) = fn ? tr7_make_string_copy(tsc, fn) : TR7_VOID;
+   TR7_PORT_FILE(pt) = f;
+   return TR7_FROM_PORT(pt);
 }
 
 static tr7_t port_from_string(tr7_engine_t tsc, tr7_t string, uint8_t *start, uint8_t *end)
 {
-   port_t *pt = port_rep_from_string(tsc, string, start, end);
-   return mk_port_cond(tsc, pt, string, port_string | port_input | port_textual);
+   tr7_port_t pt = mk_port(tsc);
+   if (pt == NULL)
+      return TR7_FALSE;
+   TR7_PORT_SET_FLAGS(pt, port_string | port_input | port_textual);
+   TR7_PORT_PDATA(pt) = string;
+   TR7_PORT_START(pt) = TR7_PORT_CURR(pt) = start;
+   TR7_PORT_END(pt) = end != NULL ? end : &start[strlen((char*)start)];
+   return TR7_FROM_PORT(pt);
 }
 
 static tr7_t port_from_bytevector(tr7_engine_t tsc, tr7_t bytevec)
 {
-   port_t *pt = port_rep_from_bytevector(tsc, bytevec);
-   return mk_port_cond(tsc, pt, bytevec, port_bytevector | port_input | port_binary);
+   tr7_buffer_t bv = TR7_TO_BYTEVECTOR(bytevec);
+   tr7_port_t pt = mk_port(tsc);
+   if (pt == NULL)
+      return TR7_FALSE;
+   TR7_PORT_SET_FLAGS(pt, port_string | port_input | port_binary);
+   TR7_PORT_PDATA(pt) = bytevec;
+   TR7_PORT_START(pt) = TR7_PORT_CURR(pt) = bv->content;
+   TR7_PORT_END(pt) = &bv->content[TR7_BUFFER_LENGTH(bv)];
+   return TR7_FROM_PORT(pt);
 }
 
 static tr7_t port_from_scratch(tr7_engine_t tsc, unsigned flags)
 {
-   port_t *pt = port_rep_from_scratch(tsc);
-   return mk_port_cond(tsc, pt, TR7_VOID, flags | port_output | port_scratch);
+   tr7_port_t pt = mk_port(tsc);
+   if (pt == NULL)
+      return TR7_FALSE;
+   TR7_PORT_SET_FLAGS(pt, flags | port_output | port_scratch);
+   TR7_PORT_START(pt) = TR7_PORT_CURR(pt) = memalloc(tsc, SCRATCH_SIZE);
+   if (TR7_PORT_START(pt) == NULL)
+      return TR7_FALSE;
+   memset(TR7_PORT_START(pt), 0, SCRATCH_SIZE);
+   TR7_PORT_END(pt) = &TR7_PORT_START(pt)[SCRATCH_SIZE-1];
+   return TR7_FROM_PORT(pt);
 }
 
+/*
+**************************************************************************
+*/
 static tr7_t port_get_string(tr7_engine_t tsc, tr7_t port)
 {
-   port_t *pt = TR7__PORT__PORT(port);
-   if ((TR7_FLAGS_PORT(port) & (port_string | port_scratch)) == (port_string | port_scratch))
-      return tr7_make_string_copy_length(tsc, (const char*)pt->inmem.start,
-                         (size_t)(pt->inmem.curr - pt->inmem.start));
+   tr7_port_t pt = TR7_TO_PORT(port);
+   if ((TR7_PORT_FLAGS(pt) & (port_string | port_scratch)) == (port_string | port_scratch))
+      return tr7_make_string_copy_length(tsc, (const char*)TR7_PORT_START(pt),
+                         (size_t)(TR7_PORT_CURR(pt) - TR7_PORT_START(pt)));
    return TR7_FALSE;
 }
 
 
 static tr7_t port_get_bytevector(tr7_engine_t tsc, tr7_t port)
 {
-   port_t *pt = TR7__PORT__PORT(port);
-   if ((TR7_FLAGS_PORT(port) & (port_bytevector | port_scratch)) == (port_bytevector | port_scratch))
-      return tr7_make_bytevector_copy(tsc, (uint8_t*)pt->inmem.start,
-                         (size_t)(pt->inmem.curr - pt->inmem.start));
+   tr7_port_t pt = TR7_TO_PORT(port);
+   if ((TR7_PORT_FLAGS(pt) & (port_bytevector | port_scratch)) == (port_bytevector | port_scratch))
+      return tr7_make_bytevector_copy(tsc, (uint8_t*)TR7_PORT_START(pt),
+                         (size_t)(TR7_PORT_CURR(pt) - TR7_PORT_START(pt)));
    return TR7_FALSE;
 }
 
