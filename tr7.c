@@ -1866,7 +1866,9 @@ static int search_cstr_index(
 static const char *search_cstr(
       int idx,
       const char *records,
-      char seprec
+      char seprec,
+      unsigned *length,
+      char sepitm
 ) {
    const char *iter = records;
    for(iter = records ; idx > 0 ; idx--, iter++) {
@@ -1874,6 +1876,12 @@ static const char *search_cstr(
          iter++;
       if (*iter == 0)
          return NULL;
+   }
+   if (length != NULL) {
+      unsigned len = 0;
+      while(iter[len] != 0 && iter[len] != sepitm && iter[len] != seprec)
+         len++;
+      *length = len;
    }
    return iter;
 }
@@ -3425,15 +3433,12 @@ static int get_control_code(const char *name, tr7_char_t *pc, size_t length)
 static int get_control_name(char *buf, size_t size, tr7_char_t c)
 {
 #if USE_ASCII_NAMES
-   const char *str = search_cstr(c < 32 ? (int)(c & 31) : 32, ctrlnames, ' ');
+   unsigned len;
+   const char *str = search_cstr(c < 32 ? (int)(c & 31) : 32, ctrlnames, ' ', &len, ' ');
    if (str != NULL) {
-      buf[0] = '#';
-      buf[1] = '\\';
-      buf[2] = str[0];
-      buf[3] = str[1];
-      buf[4] = str[2] && str[2] != ' ' ? str[2] : 0;
-      buf[5] = 0;
-      return 5 - !buf[4];
+      memcpy(buf, str, len);
+      buf[len] = 0;
+      return (int)len;
    }
 #endif
    buf[0] = '#';
