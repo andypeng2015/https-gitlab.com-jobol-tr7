@@ -6130,8 +6130,12 @@ static int port_read_bytes(tr7_engine_t tsc, port_t *pt, uint8_t *buffer, unsign
          else {
             if (sz < length)
                length = (unsigned)sz;
-            memcpy(&buffer[nread], pt->rep.inmem.curr, length);
-            pt->rep.inmem.curr += length;
+            if (nread < length) {
+               length -= nread;
+               memcpy(&buffer[nread], pt->rep.inmem.curr, length);
+               pt->rep.inmem.curr += length;
+               nread += length;
+            }
          }
       }
    }
