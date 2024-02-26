@@ -89,6 +89,7 @@
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
 *  USE_SRFI_136               : 1 : Implement (srfi 136)
+*  USE_SRFI_181               : 1 : Implement (srfi 181)
 *
 * Features of TR7
 * ----------------------------+---+----------------------------------
@@ -149,6 +150,9 @@
 #endif
 #ifndef USE_SRFI_136
 #define USE_SRFI_136 1
+#endif
+#ifndef USE_SRFI_181
+#define USE_SRFI_181 1
 #endif
 #ifndef USE_TR7_MISC
 #define USE_TR7_MISC 1
@@ -460,11 +464,15 @@ typedef SSIZE_T ssize_t;
 * SECTION CONSTANTS - Declaration of constants
 * -----------------
 *
-* length of a buffer receiving utf8 encoding of a char
+* byte length of a buffer receiving utf8 encoding of a char
 */
 #define UTF8BUFFSIZE     6
 /*
-* value indicating no argument count limit
+* Maximum count of byte per characters for all encoding
+*/
+#define BYTEPERCHARMAX   UTF8BUFFSIZE
+/*
+* value indicading no argument count limit
 */
 #define INF_ARG         -1
 /*
@@ -489,6 +497,35 @@ typedef SSIZE_T ssize_t;
 #define CPL_LET_VALUES     4     /* let-values */
 /*
 **************************************************************************
+* SECTION UNICODE_CONSTANTS
+* -------------------------
+*
+* Constants defining UNICODE limits
+*/
+#define UNICODE_EXCL_LOW   0xD800
+#define UNICODE_EXCL_HIGH  0xDFFF
+#define UNICODE_MAX1       0xFFFF
+#define UNICODE_MAX2       0x10FFFF
+/*
+* Constants for handling UTF-16 and surrogates
+*/
+#define UTF16_LOW1         0xD800
+#define UTF16_HIGH1        0xDBFF
+#define UTF16_LOW2         0xDC00
+#define UTF16_HIGH2        0xDFFF
+#define UTF16_SHIFT        10
+#define UTF16_DELTA        0x40
+/*
+* Constants defining byte order mark
+*/
+#define UTF16_BOM_DIRECT   0xFEFF
+#define UTF16_BOM_REVERSE  0xFFFE
+/*
+* Caractère de remplacement
+*/
+#define UTF16_REPLACEMENT  0xFFFD
+/*
+**************************************************************************
 * SECTION INTERNAL_TR7 - Internal tr7_t typing
 * --------------------
 *
@@ -507,7 +544,11 @@ typedef struct tr7_port
    union
    {
       /* regular files */
-      FILE *file;         /* the file object */
+      struct {
+         FILE *file;      /* the file object */
+         tr7_uint_t trscod;
+         tr7_uint_t state;
+      } r;
 
       /* string/bytearray/scratch */
       struct {
@@ -531,7 +572,9 @@ typedef struct tr7_port
 #define TR7_PORT_SET_FLAGS(p,f)  ((p)->head = TR7_MAKE_HEAD(f,Tr7_Head_Kind_Port))
 #define TR7_PORT_PDATA(p)        (p)->pdata
 #define TR7_PORT_UNREAD(p)       (p)->unread
-#define TR7_PORT_FILE(p)         (p)->u.file
+#define TR7_PORT_FILE(p)         (p)->u.r.file
+#define TR7_PORT_TRSCOD(p)       (p)->u.r.trscod
+#define TR7_PORT_STATE(p)        (p)->u.r.state
 #define TR7_PORT_CURR(p)         (p)->u.m.curr
 #define TR7_PORT_END(p)          (p)->u.m.end
 #define TR7_PORT_START(p)        (p)->u.m.start
@@ -556,6 +599,8 @@ typedef struct tr7_port
 #define TR7_CELL_PORT_PDATA(c)   TR7_PORT_PDATA(TR7_CELL_TO_PORT(c))
 #define TR7_CELL_PORT_UNREAD(c)  TR7_PORT_UNREAD(TR7_CELL_TO_PORT(c))
 #define TR7_CELL_PORT_FILE(c)    TR7_PORT_FILE(TR7_CELL_TO_PORT(c))
+#define TR7_CELL_PORT_TRSCOD(c)  TR7_PORT_TRSCOD(TR7_CELL_TO_PORT(c))
+#define TR7_CELL_PORT_STATE(c)   TR7_PORT_STATE(TR7_CELL_TO_PORT(c))
 #define TR7_CELL_PORT_CURR(c)    TR7_PORT_CURR(TR7_CELL_TO_PORT(c))
 #define TR7_CELL_PORT_END(c)     TR7_PORT_END(TR7_CELL_TO_PORT(c))
 #define TR7_CELL_PORT_START(c)   TR7_PORT_START(TR7_CELL_TO_PORT(c))
@@ -582,6 +627,8 @@ typedef struct tr7_port
 #define TR7_PDATA_PORT(t)        TR7_PORT_PDATA(TR7_TO_PORT(t))
 #define TR7_UNREAD_PORT(t)       TR7_PORT_UNREAD(TR7_TO_PORT(t))
 #define TR7_FILE_PORT(t)         TR7_PORT_FILE(TR7_TO_PORT(t))
+#define TR7_TRSCOD_PORT(t)       TR7_PORT_TRSCOD(TR7_TO_PORT(t))
+#define TR7_STATE_PORT(t)        TR7_PORT_STATE(TR7_TO_PORT(t))
 #define TR7_CURR_PORT(t)         TR7_PORT_CURR(TR7_TO_PORT(t))
 #define TR7_END_PORT(t)          TR7_PORT_END(TR7_TO_PORT(t))
 #define TR7_START_PORT(t)        TR7_PORT_START(TR7_TO_PORT(t))
@@ -1584,6 +1631,8 @@ struct tr7_engine
    tr7_t loadenv;
    unsigned playflags;
 
+   unsigned trscod;         /* current default transcoding */
+
    const char *strings[__Tr7_StrID_Count__];
    tr7_t datums;        /* handling references when reading s-expr */
 #if USE_TR7_DEBUG && DEBUG_LINES
@@ -1845,6 +1894,163 @@ DECLARE_RECORD(synvar, SYNVAR, Synvar_Count_Fields)
    FIELD_RECORD_VOID /* name */
    FIELD_RECORD_VOID /* envit*/
 END_RECORD
+/*
+**************************************************************************
+* SECTION TRANSCODER_DATA
+* -----------------------
+*
+* names of predefined codecs
+* (keep it sync with codec_type_t in tr7.h)
+*/
+static const char predefined_codec_names[] =
+   /* utf-8 */   "utf-8\n"
+   /* utf-16 */  "utf-16\n"
+   /* latin-1 */ "latin-1 cp1252 iso8859-1\n"
+   /* latin-9 */ "latin-9 iso8859-15"
+;
+/*
+* names of predefined end-of-line marker
+* (keep it sync with eol_type_t in tr7.h)
+*/
+static const char predefined_eol_names[] =
+   /* none */ "none\n"
+   /* lf */   "lf\n"
+   /* crlf */ "crlf\n"
+   /* cr */   "cr"
+;
+/*
+* names of predefined error handling modes for trancoders
+* (keep it sync with ehmtr_type_t in tr7.h)
+*/
+static const char predefined_ehmtr_names[] =
+   /* replace */ "replace\n"
+   /* raise   */ "raise"
+;
+/*
+* internaly transcoders are represented by a number TRSCOD
+* synthetizing the 3 characteristics: codec, eol, ehmtr
+* the macro below make and extract it
+*
+* MAKE_TRSCOD create the synthetic integer
+* TRSCOD_CODEC extract the codec type from the synthetic integer
+* TRSCOD_EOL extract the eol type from the synthetic integer
+* TRSCOD_EHMTR extract the ehmtr type from the synthetic integer
+*/
+#define MAKE_TRSCOD(codec,eol,ehmtr) (((codec)<<3)|((eol)<<1)|ehmtr)
+#define TRSCOD_CODEC(trscod)         ((codec_type_t)((trscod)>>3))
+#define TRSCOD_EOL(trscod)           ((eol_type_t)(((trscod)>>1)&3))
+#define TRSCOD_EHMTR(trscod)         ((ehmtr_type_t)((trscod)&1))
+/*
+* default transcoding
+*/
+#ifdef _WIN32
+#define DEFAULT_TRSCOD     MAKE_TRSCOD(Codec_Latin_9, eol_CRLF, ehmtr_Replace)
+#else
+#define DEFAULT_TRSCOD     MAKE_TRSCOD(Codec_Utf_8, eol_LF, ehmtr_Replace)
+#endif
+/*
+* definition of SRFI-181
+*/
+#if USE_SRFI_181
+/*
+* definition of indexes in records for codec
+*/
+typedef enum
+{
+   Codec_Idx_Type = Record_Idx_First,   /* type of codec */
+   _Codec_Idx_Last_,                    /* for count of fields */
+   Codec_Count_Fields = _Codec_Idx_Last_ - Codec_Idx_Type
+}
+   codec_index_t;
+/*
+* definition of the record type holding codecs
+*/
+DECLARE_RECORD(codec, CODEC, Codec_Count_Fields)
+   FIELD_RECORD_VOID /* type as tr7_t integer */
+END_RECORD
+/*
+* access to items of records holding codecs
+*/
+#define CODEC_GET_TYPE(codec)       (TR7_TO_INT(TR7_ITEM_RECORD((codec), Codec_Idx_Type)))
+#define CODEC_SET_TYPE(codec,type)  (TR7_ITEM_RECORD((codec), Codec_Idx_Type) = TR7_FROM_INT(type))
+/*
+* definition of indexes in records for transcoders
+*/
+typedef enum
+{
+   Transcoder_Idx_Trscod = Record_Idx_First, /* TRSCOD of transcoder */
+   _Transcoder_Idx_Last_,                    /* for count of fields */
+   Transcoder_Count_Fields = _Transcoder_Idx_Last_ - Transcoder_Idx_Trscod
+}
+   transcoder_index_t;
+/*
+* definition of the record type holding transcoders
+*/
+DECLARE_RECORD(transcoder, TRANSCODER, Transcoder_Count_Fields)
+   FIELD_RECORD_VOID /* TRSCOD as tr7_t integer */
+END_RECORD
+/*
+* access to items of records holding transcoders
+*/
+#define TRANSCODER_GET_TRSCOD(transcoder)         (TR7_TO_INT(TR7_ITEM_RECORD((transcoder), Transcoder_Idx_Trscod)))
+#define TRANSCODER_SET_TRSCOD(transcoder,trscod)  (TR7_ITEM_RECORD((transcoder), Transcoder_Idx_Trscod) = TR7_FROM_INT(trscod))
+/*
+* Predefined unknown-encoding-error record descriptor
+*/
+DECLARE_SUBRECORD(unknown_encoding_error, ERROR, 0, error, Error_Count_Fields)
+END_RECORD
+/*
+* Predefined i/o-decoding-error record descriptor
+*/
+DECLARE_SUBRECORD(io_encoding_error, ERROR, 0, error, Error_Count_Fields)
+END_RECORD
+#endif
+/*
+**************************************************************************
+* SECTION CHARACTER_TRANSCODING_DATA
+* ----------------------------------
+*
+* table for upper half of latin-1
+*/
+static const uint16_t latin_1[128] = {
+   0x20AC, 0x0081, 0x201A, 0x0192, 0x201E, 0x2026, 0x2020, 0x2021,
+   0x02C6, 0x2030, 0x0160, 0x2039, 0x0152, 0x008D, 0x017D, 0x008F,
+   0x0090, 0x2018, 0x2019, 0x201C, 0x201D, 0x2022, 0x2013, 0x2014,
+   0x02DC, 0x2122, 0x0161, 0x203A, 0x0153, 0x009D, 0x017E, 0x0178,
+   0x00A0, 0x00A1, 0x00A2, 0x00A3, 0x00A4, 0x00A5, 0x00A6, 0x00A7,
+   0x00A8, 0x00A9, 0x00AA, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x00AF,
+   0x00B0, 0x00B1, 0x00B2, 0x00B3, 0x00B4, 0x00B5, 0x00B6, 0x00B7,
+   0x00B8, 0x00B9, 0x00BA, 0x00BB, 0x00BC, 0x00BD, 0x00BE, 0x00BF,
+   0x00C0, 0x00C1, 0x00C2, 0x00C3, 0x00C4, 0x00C5, 0x00C6, 0x00C7,
+   0x00C8, 0x00C9, 0x00CA, 0x00CB, 0x00CC, 0x00CD, 0x00CE, 0x00CF,
+   0x00D0, 0x00D1, 0x00D2, 0x00D3, 0x00D4, 0x00D5, 0x00D6, 0x00D7,
+   0x00D8, 0x00D9, 0x00DA, 0x00DB, 0x00DC, 0x00DD, 0x00DE, 0x00DF,
+   0x00E0, 0x00E1, 0x00E2, 0x00E3, 0x00E4, 0x00E5, 0x00E6, 0x00E7,
+   0x00E8, 0x00E9, 0x00EA, 0x00EB, 0x00EC, 0x00ED, 0x00EE, 0x00EF,
+   0x00F0, 0x00F1, 0x00F2, 0x00F3, 0x00F4, 0x00F5, 0x00F6, 0x00F7,
+   0x00F8, 0x00F9, 0x00FA, 0x00FB, 0x00FC, 0x00FD, 0x00FE, 0x00FF,
+};
+/*
+* table for upper half of latin-9
+*/
+static const uint16_t latin_9[128] = {
+   0x0080, 0x0081, 0x0082, 0x0083, 0x0084, 0x0085, 0x0086, 0x0087,
+   0x0088, 0x0089, 0x008A, 0x008B, 0x008C, 0x008D, 0x008E, 0x008F,
+   0x0090, 0x0091, 0x0092, 0x0093, 0x0094, 0x0095, 0x0096, 0x0097,
+   0x0098, 0x0099, 0x009A, 0x009B, 0x009C, 0x009D, 0x009E, 0x009F,
+   0x00A0, 0x00A1, 0x00A2, 0x00A3, 0x20AC, 0x00A5, 0x0160, 0x00A7,
+   0x0161, 0x00A9, 0x00AA, 0x00AB, 0x00AC, 0x00AD, 0x00AE, 0x00AF,
+   0x00B0, 0x00B1, 0x00B2, 0x00B3, 0x017D, 0x00B5, 0x00B6, 0x00B7,
+   0x017E, 0x00B9, 0x00BA, 0x00BB, 0x0152, 0x0153, 0x0178, 0x00BF,
+   0x00C0, 0x00C1, 0x00C2, 0x00C3, 0x00C4, 0x00C5, 0x00C6, 0x00C7,
+   0x00C8, 0x00C9, 0x00CA, 0x00CB, 0x00CC, 0x00CD, 0x00CE, 0x00CF,
+   0x00D0, 0x00D1, 0x00D2, 0x00D3, 0x00D4, 0x00D5, 0x00D6, 0x00D7,
+   0x00D8, 0x00D9, 0x00DA, 0x00DB, 0x00DC, 0x00DD, 0x00DE, 0x00DF,
+   0x00E0, 0x00E1, 0x00E2, 0x00E3, 0x00E4, 0x00E5, 0x00E6, 0x00E7,
+   0x00E8, 0x00E9, 0x00EA, 0x00EB, 0x00EC, 0x00ED, 0x00EE, 0x00EF,
+   0x00F0, 0x00F1, 0x00F2, 0x00F3, 0x00F4, 0x00F5, 0x00F6, 0x00F7,
+   0x00F8, 0x00F9, 0x00FA, 0x00FB, 0x00FC, 0x00FD, 0x00FE, 0x00FF,
+};
 /*
 **************************************************************************
 * SECTION UTILITIES
@@ -6115,10 +6321,802 @@ static tr7_t mk_transform(tr7_engine_t tsc, tr7_t name, tr7_t ellipsis, tr7_t li
    return push_recent_cell(tsc, t);
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#if USE_SRFI_181
 /*
 **************************************************************************
-*
+* SECTION CODEC
+* -------------
 */
+
+#define SET_UTF8_BOM   1
+#define BOM_WRITTEN        1
+#define BOM_READ_SWAP      2
+static const uint8_t BOM_utf8[3] = { 0xEF, 0xBB, 0xBF };
+
+typedef
+struct trans_codec
+{
+   struct {
+      uint8_t codec;
+      uint8_t eol;
+   }
+      state;
+   union {
+      int (*decode)(struct trans_codec *td, uint8_t in);
+      int (*code)(struct trans_codec *td, uint8_t in);
+   }
+      codec;
+   tr7_char_t chars[2]; /* chars in reverse order */
+   uint8_t bytes[2 * BYTEPERCHARMAX]; /* bytes */
+}
+   trans_codec_t;
+
+/*
+eol translators
+
+for NONE
+---+-------------------+-------------
+ # | I  N  P  U  T     | State
+   | CR    LF     x    |
+---+-----:------:------+-------------
+ 0 | x0    x0     x0   | None
+---+-----:------:------+-------------
+
+for LF
+---+-------------------+-------------
+ # | I  N  P  U  T     | State
+   | CR    LF     x    |
+---+-----:------:------+-------------
+ 0 | LF1   x0     x0   | LF_Ini
+ 1 | LF1   -0     x0   | LF_Cr
+---+-----:------:------+-------------
+
+for CR
+---+-------------------+-------------
+ # | I  N  P  U  T     | State
+   | CR    LF     x    |
+---+-----:------:------+-------------
+ 0 | x1    CR0    x0   | CR_Ini
+ 1 | x1    -0     x0   | CR_Cr
+---+-----:------:------+-------------
+
+for CRLF
+---+-----+-----------------+-------------
+ # |     | I  N  P  U  T   | State
+   |     | CR    LF     x  |
+---+-----+-----:------:----+-------------
+ 0 |     | x3    CR2    x0 | CRLF_Ini
+ 1 |     | x3    -0     x0 | CRLF_Cr
+ 2 | LF0 |                 | CRLF_Emit_Lf | CRLF_Ini
+ 3 | LF1 |                 | CRLF_Emit_Lf | CRLF_Cr
+---+---+-----:------:------+-------------
+*/
+
+#define TRANS_CODEC_BORROW   1
+#define TRANS_CODEC_EMIT_LF  2
+#define TRANS_CODEC_NO_LF    4
+#define TRANS_CODEC_CR2LF    8
+#define TRANS_CODEC_LF2CR   16
+
+static int xxxx(trans_codec_t *td)
+{
+   for(;;) {
+      if (td->state & TRANS_CODEC_BORROW) {
+         td->state ^= TRANS_CODEC_BORROW;
+         c = td->borrow;
+      }
+      else if (td->state & TRANS_CODEC_EMIT_LF) {
+         td->state ^= TRANS_CODEC_EMIT_LF;
+         c = '\n';
+      }
+      else {
+         for (;;) {
+            /* TODO read c but return */
+            if (! (td->state & TRANS_CODEC_NO_LF))
+               break;
+            td->state ^= TRANS_CODEC_NO_LF;
+            if (c != '\n')
+               break;
+         }
+         if (c == '\n') {
+         }
+         else if (c == '\r') {
+         }
+      }
+      /* TODO write char */
+   }
+}
+
+static int trans_decode(trans_codec_t *td, uint8_t in)
+{
+   int r = td->codec.decode(td, in);
+   return r <= 0 ? r : trans_eol(td);
+}
+
+/* store the state of td in port */
+static void trans_decode_store_state(const trans_codec_t *td, tr7_port_t port)
+{
+   TR7_PORT_STATE(port) = (((tr7_uint_t)td->chars[0])<<16)
+                        | (((tr7_uint_t)td->state.codec)<<8)
+                        | ((tr7_uint_t)td->state.eol);
+}
+
+/* restore the state of td from port */
+static void trans_decode_restore_state(trans_codec_t *td, const tr7_port_t port)
+{
+   switch (TRSCOD_CODEC(TR7_PORT_TRSCOD(port))) {
+   default:
+   case Codec_Utf_8:
+   //   td->chardec = ;
+      break;
+   case Codec_Utf_16:
+   case Codec_Latin_1:
+   case Codec_Latin_9:
+      break;
+   }
+   td->chars[0] = (tr7_char_t)(TR7_PORT_STATE(port) >> 16);
+   td->state.codec = (uint8_t)((TR7_PORT_STATE(port) >> 8) & 255);
+   td->state.eol = (uint8_t)(TR7_PORT_STATE(port) & 255);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+typedef struct
+{
+   int szout;
+   int szin;
+   int steol;
+   int stcdc;
+   codec_type_t type;
+}
+   codec_state_t;
+
+
+
+/*
+* if something were consumed or produced, return 0 otherwise return -1
+*/
+static int codec_error(codec_state_t *state)
+{
+   return state->szout == 0 && state->szin == 0 ? -1 : 0;
+}
+/*
+* copy of utf8 buffer
+*/
+static int codec_copy_utf8(
+      uint8_t *out, int outlen,
+      const uint8_t *in, int inlen,
+      codec_state_t *state
+) {
+   enum { cond_Error = 0, cond_Exit = 1, cond_BOM = 2 } cond;
+   int szc, nrb;
+   uint8_t car;
+   for( ;; ) {
+      cond = cond_Exit;
+      /* compute the size to copy */
+      for (nrb = 0 ; state->szin + nrb < inlen ; nrb += szc) {
+         car = in[state->szin + nrb];
+         szc = (int)utf8_length(car);
+         if (szc == 0) {
+            cond = cond_Error;
+            break;
+         }
+         if (outlen < state->szout + nrb + szc
+          || inlen < state->szin + nrb + szc)
+            break;
+         if (szc == (int)sizeof BOM_utf8
+            || memcmp(&in[state->szin + nrb], BOM_utf8, sizeof BOM_utf8) == 0) {
+            cond = cond_BOM;
+            break;
+         }
+      }
+      if (nrb > 0) {
+         memcpy(&out[state->szout], &in[state->szin], nrb);
+         state->szout += nrb;
+         state->szin += nrb;
+      }
+      switch (cond) {
+      case cond_Error: return codec_error(state);
+      case cond_Exit: return 0;
+      case cond_BOM: state->szin += sizeof BOM_utf8; break;
+      }
+   }
+}
+
+#define CODEC_GET_STATE(codec)       0
+#define CODEC_SET_STATE(codec,state) (void)0
+
+
+static int codec_utf8_decode_as_utf8(
+      uint8_t *utf8, int utf8len,
+      const uint8_t *bytes, int bytelen,
+      codec_state_t *state
+) {
+   return codec_copy_utf8(utf8, utf8len, bytes, bytelen, state);
+}
+
+static int codec_utf8_code_from_utf8(
+      uint8_t *bytes, int bytelen,
+      const uint8_t *utf8, int utf8len,
+      codec_state_t *state
+) {
+#if SET_UTF8_BOM
+   if (!(state->stcdc & BOM_WRITTEN)) {
+      /* initial state, emit the BOM */
+      if (bytelen < (int)sizeof BOM_utf8)
+         return 0;
+      state->stcdc |= BOM_WRITTEN;
+      memcpy(bytes, BOM_utf8, sizeof BOM_utf8);
+      state->szout = (int)sizeof BOM_utf8;
+   }
+#endif
+   return codec_copy_utf8(bytes, bytelen, utf8, utf8len, state);
+}
+
+static int codec_utf16_decode_as_utf8(
+      uint8_t *utf8, int utf8len,
+      const uint8_t *bytes, int bytelen,
+      codec_state_t *state
+) {
+   tr7_char_t car;
+   uint16_t u16[2];
+   int nszi, nszo;
+
+   /* translate from UTF-8 to UTF-16 */
+   while (bytelen >= state->szin + (int)sizeof u16[0]) {
+
+      /* extract the next code from utf-16 buffer */
+      memcpy(&u16[0], &bytes[state->szin], sizeof u16[0]);
+      if (state->stcdc & BOM_READ_SWAP)
+         u16[0] = (u16[0] >> 8) | ((u16[0] & 255) << 8);
+      nszi = state->szin + (int)sizeof u16[0];
+
+      /* check BOM */
+      if (u16[0] == UTF16_BOM_REVERSE) {
+         state->stcdc |= BOM_READ_SWAP;
+         goto next;
+      }
+      if (u16[0] == UTF16_BOM_DIRECT) {
+         state->stcdc &= ~BOM_READ_SWAP;
+         goto next;
+      }
+
+      /* get the character */
+      if (u16[0] < UTF16_LOW1 || u16[0] > UTF16_HIGH1)
+         car = u16[0];
+      else {
+         if (u16[0] > UTF16_HIGH1)
+            return codec_error(state);
+
+         /* extract the next code from utf-16 buffer */
+         if (bytelen < nszi + (int)sizeof u16[1])
+            break;
+
+         memcpy(&u16[1], &bytes[nszi], sizeof u16[1]);
+         if (state->stcdc & BOM_READ_SWAP)
+            u16[1] = (u16[1] >> 8) | ((u16[1] & 255) << 8);
+         nszi += (int)sizeof u16[1];
+
+         if (u16[1] < UTF16_LOW2 || u16[1] > UTF16_HIGH2)
+            return codec_error(state);
+
+         u16[0] &= ((1 << UTF16_SHIFT) - 1);
+         u16[1] &= ((1 << UTF16_SHIFT) - 1);
+         car = (((tr7_char_t)(u16[1] + UTF16_DELTA)) << UTF16_SHIFT) | (tr7_char_t)u16[0];
+      }
+
+      /* emit the utf-8 character */
+      nszo = state->szout + (int)char_length(car);
+      if (nszo > utf8len)
+         break;
+      char_to_utf8(car, &utf8[state->szout]);
+      state->szout = nszo;
+next:
+      state->szin = nszi;
+   }
+   return 0;
+}
+
+static int codec_utf16_code_from_utf8(
+      uint8_t *bytes, int bytelen,
+      const uint8_t *utf8, int utf8len,
+      codec_state_t *state
+) {
+   tr7_char_t car;
+   uint16_t u16[2];
+   int nszi, nszo, szo;
+
+   /* initial state, emit the BOM */
+   if (!(state->stcdc & BOM_WRITTEN)) {
+      if (bytelen < (int)sizeof u16[0])
+         return 0;
+      state->stcdc |= BOM_WRITTEN;
+      u16[0] = UTF16_BOM_DIRECT;
+      memcpy(bytes, &u16[0], sizeof u16[0]);
+      state->szout = (int)sizeof u16[0];
+   }
+
+   /* translate from UTF-8 to UTF-16 */
+   while (state->szin < utf8len) {
+
+      /* extract the next character from utf-8 buffer */
+      nszi = (int)utf8_length(utf8[state->szin]);
+      if (nszi == 0)
+         return codec_error(state);
+      nszi += state->szin;
+      if (nszi > utf8len)
+         break;
+      utf8_to_char(&utf8[state->szin], &car);
+
+      /* encode that char as utf-16 */
+      if (car >= UNICODE_EXCL_LOW && (car <= UNICODE_EXCL_HIGH || car > UNICODE_MAX2))
+         return codec_error(state);
+      if (car <= UNICODE_MAX1) {
+         u16[0] = (uint16_t)car;
+         szo = (int)sizeof u16[0];
+      }
+      else {
+         u16[0] = (uint16_t)(UTF16_LOW1 | (car & ((1 << UTF16_SHIFT) - 1)));
+         u16[2] = (uint16_t)(UTF16_LOW2 | ((car >> UTF16_SHIFT) - UTF16_DELTA));
+         szo = (int)(sizeof u16[0] + sizeof u16[1]);
+      }
+
+      /* add the encoded UTF-16 words */
+      nszo = state->szout + szo;
+      if (bytelen < nszo)
+         break;
+      memcpy(&bytes[state->szout], &u16[0], (unsigned)szo);
+      state->szout = nszo;
+      state->szin = nszi;
+   }
+   return 0;
+}
+
+static int codec_single_decode_as_utf8(
+      uint8_t *utf8, int utf8len,
+      const uint8_t *bytes, int bytelen,
+      codec_state_t *state,
+      const uint16_t code[128]
+) {
+   int nsz;
+   tr7_char_t car;
+   while (state->szin < bytelen) {
+      car = bytes[state->szin];
+      if (car >= 128)
+         car = code[car - 128];
+      nsz = state->szout + (int)char_length(car);
+      if (nsz > utf8len)
+         break;
+      char_to_utf8(car, &utf8[state->szout]);
+      state->szout = nsz;
+      state->szin++;
+   }
+   return 0;
+}
+
+static int codec_single_code_from_utf8(
+      uint8_t *bytes, int bytelen,
+      const uint8_t *utf8, int utf8len,
+      codec_state_t *state,
+      const uint16_t code[128]
+) {
+   int nsz;
+   tr7_char_t car;
+   uint8_t val;
+   while (state->szout < bytelen) {
+      nsz = (int)utf8_length(utf8[state->szin]);
+      if (nsz == 0)
+         return codec_error(state);
+      nsz += state->szin;
+      if (nsz > utf8len)
+         break;
+      utf8_to_char(&utf8[state->szin], &car);
+      if (car < 128)
+         val = (uint8_t)car;
+      else {
+         for (val = 0 ; val < 128 && (tr7_char_t)code[val] != car ; val++);
+         if (val == 128)
+            return codec_error(state);
+         val += 128;
+      }
+      bytes[state->szout++] = val;
+      state->szin = nsz;
+   }
+   return 0;
+}
+
+static int codec_decode_as_utf8(
+      uint8_t *utf8, int utf8len,
+      const uint8_t *bytes, int bytelen,
+      codec_state_t *state
+) {
+   switch(state->type) {
+   case Codec_Utf_8:
+      return codec_utf8_decode_as_utf8(utf8, utf8len, bytes, bytelen, state);
+   case Codec_Utf_16:
+      return codec_utf16_decode_as_utf8(utf8, utf8len, bytes, bytelen, state);
+   case Codec_Latin_1:
+      return codec_single_decode_as_utf8(utf8, utf8len, bytes, bytelen, state, latin_1);
+   case Codec_Latin_9:
+      return codec_single_decode_as_utf8(utf8, utf8len, bytes, bytelen, state, latin_9);
+   default:
+      return codec_error(state);
+   }
+}
+
+static int codec_code_from_utf8(
+      uint8_t *bytes, int bytelen,
+      const uint8_t *utf8, int utf8len,
+      codec_state_t *state
+) {
+   switch(state->type) {
+   case Codec_Utf_8:
+      return codec_utf8_code_from_utf8(bytes, bytelen, utf8, utf8len, state);
+   case Codec_Utf_16:
+      return codec_utf16_code_from_utf8(bytes, bytelen, utf8, utf8len, state);
+   case Codec_Latin_1:
+      return codec_single_code_from_utf8(bytes, bytelen, utf8, utf8len, state, latin_1);
+   case Codec_Latin_9:
+      return codec_single_code_from_utf8(bytes, bytelen, utf8, utf8len, state, latin_9);
+   default:
+      return codec_error(state);
+   }
+}
+
+
+
+
+#endif
+
+/*
+
+SRFI-192
+
+(port-has-port-position? port)
+(port-position port)
+
+(port-has-set-port-position!? port)
+(set-port-position! port pos)
+
+(make-i/o-invalid-position-error pos)
+(i/o-invalid-position-error? obj)
+
+
+SRFI-181
+
+(make-custom-binary-input-port id read! get-position set-position! close)
+(make-custom-textual-input-port id read! get-position set-position! close)
+(make-custom-binary-output-port id write! get-position set-position! close [flush])
+(make-custom-textual-output-port id write! get-position set-position! close [flush])
+(make-custom-binary-input/output-port id read! write! get-position set-position! close [flush])
+(make-file-error obj ...)
+
+(make-transcoder codec eol-style handling-mode)
+(native-transcoder)
+(transcoded-port binary-port transcoder)
+(bytevector->string bytevector transcoder)
+(string->bytevector string transcoder)
+
+(make-codec string)
+(latin-1-codec)
+(utf-8-codec)
+(utf-16-codec)
+(unknown-encoding-error? obj)
+(unknown-encoding-error-name unknown-encoding-obj)
+(native-eol-style)
+
+(i/o-decoding-error? obj)
+(i/o-encoding-error? obj)
+(i/o-encoding-error-char i/o-encoding-condition)
+
+Error-handling modes : replace raise
+
+
+
+*/
+
+
+
+#if 0
+
+
+
+
+
+
+
+
+#define PORT_FLAG_BIN
+
+typedef enum
+{
+   Port_Textual = 1,
+   Port_Binary = 2,
+   Port_Read = 4,
+   Port_Write = 8
+}
+   __port_flags_t__;
+
+
+
+
+
+
+
+
+
+
+
+
+
+/*
+* structure for port abstract operation
+*/
+typedef struct _port_oper_
+{
+   int (*read_textual)(tr7_engine_t tsc, void *closure, tr7_t chars, unsigned start, unsigned count);
+   int (*read_binary)(tr7_engine_t tsc, void *closure, tr7_t bvec, unsigned start, unsigned count);
+   int (*write_textual)(tr7_engine_t tsc, void *closure, tr7_t chars, unsigned start, unsigned count);
+   int (*write_binary)(tr7_engine_t tsc, void *closure, tr7_t bvec, unsigned start, unsigned count);
+   int (*flush)(tr7_engine_t tsc, void *closure);
+   int (*close)(tr7_engine_t tsc, void *closure);
+   tr7_t (*get_position)(tr7_engine_t tsc, void *closure);
+   int (*set_position)(tr7_engine_t tsc, void *closure, tr7_t position);
+}
+   port_oper_t;
+
+
+
+
+/*
+**************************************************************************
+* file operations
+*/
+static int file_read_textual(tr7_engine_t tsc, void *closure, tr7_t chars, unsigned start, unsigned count)
+{
+   return 0;
+}
+static int file_read_binary(tr7_engine_t tsc, void *closure, tr7_t bvec, unsigned start, unsigned count)
+{
+   return (int)fread(bytes, 1, count, (FILE*)closure);
+}
+static int file_write_textual(tr7_engine_t tsc, void *closure, tr7_t chars, unsigned start, unsigned count)
+{
+   return 0;
+}
+static int file_write_binary(tr7_engine_t tsc, void *closure, tr7_t bvec, unsigned start, unsigned count)
+{
+   return (int)fwrite(bytes, 1, count, (FILE*)closure);
+}
+static int file_close(tr7_engine_t tsc, void *closure)
+{
+   return 0 <= fclose((FILE*)closure);
+}
+static int file_flush(tr7_engine_t tsc, void *closure)
+{
+   return 0 <= fflush((FILE*)closure);
+}
+static tr7_t file_get_position(tr7_engine_t tsc, void *closure)
+{
+   return TR7_FROM_INT(ftell((FILE*)closure));
+}
+static int file_set_position(tr7_engine_t tsc, void *closure, tr7_t position)
+{
+   return TR7_IS_INT(position)
+      && 0 <= fseek((FILE*)closure, (long)TR7_TO_INT(position), SEEK_SET);
+}
+
+
+
+
+
+
+
+
+static port_oper_t fileops = {
+   .read_textual  = file_read_textual,
+   .read_binary   = file_read_binary,
+   .write_textual = file_write_textual,
+   .write_binary  = file_write_binary,
+   .close         = file_close,
+   .flush         = file_flush,
+   .get_position  = file_get_position,
+   .set_position  = file_set_position
+};
+
+
+
+
+typedef enum
+{
+   Custom_Port_Idx_Read = Record_Idx_First, /* */
+   Custom_Port_Idx_Write,                   /* */
+   Custom_Port_Idx_Flush,                   /* */
+   Custom_Port_Idx_Close,                   /* */
+   Custom_Port_Idx_GetPos,                  /* */
+   Custom_Port_Idx_SetPos,                  /* */
+   Custom_Port_Idx_Id,                      /* */
+   _Custom_Port_Idx_Last_,                  /* hack for computing count of fields */
+   Custom_Port_Count_Fields = _Custom_Port_Idx_Last_ - Custom_Port_Idx_READ
+}
+   custom_port_index_t;
+
+
+
+DECLARE_RECORD(custom_port, ERROR/*TODO*/, Custom_Port_Count_Fields)
+   FIELD_RECORD_VOID /* read */
+   FIELD_RECORD_VOID /* write */
+   FIELD_RECORD_VOID /* flush */
+   FIELD_RECORD_VOID /* close */
+   FIELD_RECORD_VOID /* get-position */
+   FIELD_RECORD_VOID /* set-position */
+   FIELD_RECORD_VOID /* id */
+END_RECORD
+
+DECLARE_RECORD(transcoded_port, ERROR/*TODO*/, Transcoded_Count_Fields)
+   FIELD_RECORD_VOID /* port */
+   FIELD_RECORD_VOID /* transcoder */
+END_RECORD
+
+
+static int custom_read_textual(tr7_engine_t tsc, void *closure, tr7_t chars, unsigned start, unsigned count)
+{
+   tr7_t rec = (tr7_t)closure;
+   tr7_t fun = TR7_ITEM_RECORD(rec, Custom_Port_Idx_Read);
+
+   if (TR7_IS_FALSE(fun))
+      TODO RAISE READ ERROR
+   else
+   return 0;
+}
+static int custom_read_binary(tr7_engine_t tsc, void *closure, tr7_t bvec, unsigned start, unsigned count)
+{
+   return (int)fread(bytes, 1, count, (FILE*)closure);
+}
+static int custom_write_textual(tr7_engine_t tsc, void *closure, tr7_t chars, unsigned start, unsigned count)
+{
+   return 0;
+}
+static int custom_write_binary(tr7_engine_t tsc, void *closure, tr7_t bvec, unsigned start, unsigned count)
+{
+   return (int)fwrite(bytes, 1, count, (FILE*)closure);
+}
+static int custom_close(tr7_engine_t tsc, void *closure)
+{
+   return 0 <= fclose((FILE*)closure);
+}
+static int custom_flush(tr7_engine_t tsc, void *closure)
+{
+   return 0 <= fflush((FILE*)closure);
+}
+static tr7_t custom_get_position(tr7_engine_t tsc, void *closure)
+{
+   return TR7_FROM_INT(ftell((FILE*)closure));
+}
+static int custom_set_position(tr7_engine_t tsc, void *closure, tr7_t position)
+{
+   return TR7_IS_INT(position)
+      && 0 <= fseek((FILE*)closure, (long)TR7_TO_INT(position), SEEK_SET);
+}
+
+
+
+
+static port_oper_t custom_port_ops = {
+   .read_textual  = custom_read_textual,
+   .read_binary   = custom_read_binary,
+   .write_textual = custom_write_textual,
+   .write_binary  = custom_write_binary,
+   .close         = custom_close,
+   .flush         = custom_flush,
+   .get_position  = custom_get_position,
+   .set_position  = custom_set_position
+};
+
+
+
+#endif
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 static void port_close(tr7_engine_t tsc, tr7_t port, unsigned flags)
 {
@@ -6141,14 +7139,8 @@ static void finalize_port(tr7_engine_t tsc, tr7_cell_t c)
 }
 
 
-
-
-
-
-
 /*
 **************************************************************************
-*
 * Routines for reading
 */
 static int port_read_bytes(tr7_engine_t tsc, tr7_t port, uint8_t *buffer, unsigned length)
@@ -10663,6 +11655,145 @@ static eval_status_t proc_make_record(tr7_engine_t tsc, int nargs)
    if (TR7_IS_VOID(re))
       return raise_error_msg(tsc, "creation of record failed");
    return do_pop_continue_single(tsc, 2, re);
+}
+#endif
+/*
+**************************************************************************
+* SECTION SRFI_181_PROCS
+* ----------------------
+* codecs and transcoded ports
+*/
+#if USE_SRFI_181
+
+#define RECORD_CODEC(type) \
+   { \
+      TR7_MAKE_HEAD(_Codec_Idx_Last_, Tr7_Head_Kind_Record), \
+      RECORD_DESC(codec), \
+      TR7_FROM_INT(type) \
+   }
+
+static tr7_t predefined_codecs[Codec_Count][3] = {
+   RECORD_CODEC(Codec_Utf_8),
+   RECORD_CODEC(Codec_Utf_16),
+   RECORD_CODEC(Codec_Latin_1),
+   RECORD_CODEC(Codec_Latin_9),
+};
+
+/*
+* get the codec type for the name or a negative value if unknown name
+*/
+static eval_status_t make_codec(tr7_engine_t tsc, int nargs, codec_type_t type)
+{
+   return do_pop_continue_single(tsc, nargs, TR7_FROM_CELL(predefined_codecs[type]));
+}
+
+/* implement 'latin-1-codec' */
+static eval_status_t proc_latin1_codec(tr7_engine_t tsc, int nargs)
+{
+   return make_codec(tsc, nargs, Codec_Latin_1);
+}
+
+/* implement 'latin-9-codec' */
+static eval_status_t proc_latin9_codec(tr7_engine_t tsc, int nargs)
+{
+   return make_codec(tsc, nargs, Codec_Latin_9);
+}
+
+/* implement 'utf-8-codec' */
+static eval_status_t proc_utf8_codec(tr7_engine_t tsc, int nargs)
+{
+   return make_codec(tsc, nargs, Codec_Utf_8);
+}
+
+/* implement 'utf-16-codec' */
+static eval_status_t proc_utf16_codec(tr7_engine_t tsc, int nargs)
+{
+   return make_codec(tsc, nargs, Codec_Utf_16);
+}
+
+/* implement 'make-codec' */
+static eval_status_t proc_make_codec(tr7_engine_t tsc, int nargs)
+{
+   const char *name = (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]);
+   int type = strcmp(name, "default")
+            ? search_cstr_index(name, predefined_codec_names, ' ', '\n')
+            : (int)TRSCOD_CODEC(tsc->trscod);
+   if (type < 0 || type >= Codec_Count)
+      return raise_error_msg_obj_desc(tsc, "unknown encoding",
+                  tsc->stack.cur[0], RECORD_DESC(unknown_encoding_error), 0);
+   return make_codec(tsc, 1, (codec_type_t)type);
+}
+
+/* implement 'unknown-encoding-error?' */
+static eval_status_t proc_is_unknown_encoding(tr7_engine_t tsc, int nargs)
+{
+   int sts = tr7_is_record_type(tsc->stack.cur[0], RECORD_DESC(unknown_encoding_error));
+   return do_pop_continue_boolean(tsc, 1, sts);
+}
+
+/* implement 'unknown-encoding-error-name' */
+static eval_status_t proc_unknown_encoding_name(tr7_engine_t tsc, int nargs)
+{
+   tr7_t arg = tsc->stack.cur[0];
+   if (!tr7_is_record_type(arg, RECORD_DESC(unknown_encoding_error)))
+      return raise_error_msg_obj_desc(tsc, "bad arg", arg, RECORD_DESC(error), 0);
+   return do_pop_continue_single(tsc, 1, TR7_CAR(tr7_error_irritants(arg)));
+}
+
+/* implement 'native-eol-style' */
+static eval_status_t proc_native_eol_style(tr7_engine_t tsc, int nargs)
+{
+   unsigned len;
+   const char *str = search_cstr(TRSCOD_EOL(tsc->trscod), predefined_eol_names, '\n', &len, '\n');
+   return do_pop_continue_single(tsc, 0, tr7_get_symbol_length(tsc, str, len, 0));
+}
+
+/* implement 'i/o-encoding-error?' */
+static eval_status_t proc_is_io_encoding(tr7_engine_t tsc, int nargs)
+{
+   int sts = tr7_is_record_type(tsc->stack.cur[0], RECORD_DESC(io_encoding_error));
+   return do_pop_continue_boolean(tsc, 1, sts);
+}
+
+/* implement 'i/o-encoding-error-char' */
+static eval_status_t proc_io_encoding_char(tr7_engine_t tsc, int nargs)
+{
+   tr7_t arg = tsc->stack.cur[0];
+   if (!tr7_is_record_type(arg, RECORD_DESC(io_encoding_error)))
+      return raise_error_msg_obj_desc(tsc, "bad arg", arg, RECORD_DESC(error), 0);
+   return do_pop_continue_single(tsc, 1, TR7_CAR(tr7_error_irritants(arg)));
+}
+
+/* create a transcoder instance */
+static tr7_t make_transcoder(tr7_engine_t tsc, unsigned trscod)
+{
+   struct tr7_pair pair = { .car = TR7_FROM_UINT(trscod), .cdr = TR7_NIL };
+   return mk_record_instance(tsc, RECORD_DESC(transcoder), TR7_FROM_PAIR(&pair));
+}
+
+/* implement 'make-transcoder' */
+static eval_status_t proc_make_transcoder(tr7_engine_t tsc, int nargs)
+{
+   int ierr = -1, ieol, iehmtr, icodec, trscod;
+   iehmtr = search_cstr_index(tr7_symbol_string(tsc->stack.cur[2]), predefined_ehmtr_names, ' ', '\n');
+   if (iehmtr < 0)
+      ierr = 2;
+   ieol = search_cstr_index(tr7_symbol_string(tsc->stack.cur[1]), predefined_eol_names, ' ', '\n');
+   if (ieol < 0)
+      ierr = 1;
+   if (!tr7_is_record_type(tsc->stack.cur[0], RECORD_DESC(codec)))
+      ierr = 0;
+   if (ierr >= 0)
+      return raise_error_msg_obj_desc(tsc, "bad arg", tsc->stack.cur[ierr], RECORD_DESC(error), 0);
+   icodec = (int)CODEC_GET_TYPE(tsc->stack.cur[0]);
+   trscod = MAKE_TRSCOD(icodec, ieol, iehmtr);
+   return do_pop_continue_single(tsc, 3, make_transcoder(tsc, trscod));
+}
+
+/* implement 'native-transcoder' */
+static eval_status_t proc_native_transcoder(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, 0, make_transcoder(tsc, tsc->trscod));
 }
 #endif
 /*************************************************************************
@@ -20401,6 +21532,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->last_line = 0;
    tsc->line_starts = TR7_NIL;
 #endif
+   tsc->trscod = DEFAULT_TRSCOD;
    tsc->strings[Tr7_StrID_Prompt] = NULL;
    tsc->strings[Tr7_StrID_Path] = NULL;
    tsc->strings[Tr7_StrID_Library_Path] = NULL;
@@ -20509,6 +21641,11 @@ void tr7_engine_destroy(tr7_engine_t tsc)
 {
    scheme_deinit(tsc);
    tsc->free(tsc);
+}
+
+void tr7_set_transcoding(tr7_engine_t tsc, codec_type_t codec, eol_type_t eol, ehmtr_type_t ehmtr)
+{
+   tsc->trscod = MAKE_TRSCOD(codec, eol, ehmtr);
 }
 
 void tr7_set_standard_ports(tr7_engine_t tsc)
@@ -21461,6 +22598,26 @@ _BEGIN_LIBRARY_(tr7, "tr7/misc")
    _PROC___(proc_tr7_id, "tr7-id", 0, 0, NULL, GETID)
    _PROC___(proc_tr7_version, "tr7-version", 0, 0, NULL, GETVERSION)
 _END_LIBRARY_(tr7)
+#endif
+
+/*================= (srfi 181) ====================*/
+#if USE_SRFI_181
+   _SYMBOL_("codec", CODEC)
+   _SYMBOL_("transcoder", TRANSCODER)
+_BEGIN_LIBRARY_(srfi_181, "srfi/181")
+   _PROC___(proc_make_codec, "make-codec", 1, 1, TR7ARG_STRING, MAKE_CODEC)
+   _PROC___(proc_latin1_codec, "latin-1-codec", 0, 0, NULL, LATIN1_CODEC)
+   _PROC___(proc_latin9_codec, "latin-9-codec", 0, 0, NULL, LATIN9_CODEC)
+   _PROC___(proc_utf8_codec, "utf-8-codec", 0, 0, NULL, UTF8_CODEC)
+   _PROC___(proc_utf16_codec, "utf-16-codec", 0, 0, NULL, UTF16_CODEC)
+   _PROC___(proc_is_unknown_encoding, "unknown-encoding-error?", 1, 1, NULL, IS_UNKNOWN_ENC)
+   _PROC___(proc_unknown_encoding_name, "unknown-encoding-error-name", 1, 1, TR7ARG_ERROBJ, UNKNOWN_ENC_NAME)
+   _PROC___(proc_native_eol_style, "native-eol-style", 0, 0, NULL, NATIVE_EOL)
+   _PROC___(proc_is_io_encoding, "i/o-encoding-error?", 1, 1, NULL, IS_IO_ENC)
+   _PROC___(proc_io_encoding_char, "i/o-encoding-error-char", 1, 1, TR7ARG_ERROBJ, IO_ENC_CHAR)
+   _PROC___(proc_make_transcoder, "make-transcoder", 3, 3, TR7ARG_RECORD TR7ARG_SYMBOL, MAKE_TRANSCODER)
+   _PROC___(proc_native_transcoder, "native-transcoder", 0, 0, NULL, NATIVE_TRANSCODER)
+_END_LIBRARY_(srfi_181)
 #endif
 
 /*================= (tr7 extra) ====================*/

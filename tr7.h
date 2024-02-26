@@ -2258,6 +2258,40 @@ struct tr7_config
 };
 
 
+/*
+* definition of predefined codecs
+*/
+typedef enum
+{
+   Codec_Utf_8,
+   Codec_Utf_16,
+   Codec_Latin_1,
+   Codec_Latin_9,
+   Codec_Count
+}
+   codec_type_t;
+/*
+* definition of predefined end-of-line marker
+*/
+typedef enum
+{
+   eol_None,
+   eol_LF,
+   eol_CRLF,
+   eol_CR,
+   _eol_count_
+}
+   eol_type_t;
+/*
+* definition of predefined error handling modes for trancoders
+*/
+typedef enum
+{
+   ehmtr_Replace,
+   ehmtr_Raise,
+   _ehmtr_count_
+}
+   ehmtr_type_t;
 
 /*
 * This enumeration is for setting strings used internally.
@@ -2294,6 +2328,7 @@ TR7_EXPORT void         tr7_engine_destroy(tr7_engine_t tsc);
 
 
 TR7_EXPORT void tr7_set_argv(char **argv);
+TR7_EXPORT void tr7_set_transcoding(tr7_engine_t tsc, codec_type_t codec, eol_type_t eol, ehmtr_type_t ehmtr);
 TR7_EXPORT void tr7_set_standard_ports(tr7_engine_t tsc);
 TR7_EXPORT void tr7_set_input_port_file(tr7_engine_t tsc, FILE * fin, const char *fname);
 TR7_EXPORT void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *end);
