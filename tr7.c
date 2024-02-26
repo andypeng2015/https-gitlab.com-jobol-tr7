@@ -181,7 +181,8 @@
 *  IGNORE_UNKNOWN_SHARP       : 1 : Ignore unknown sharp expression
 *  AUTO_SHARP_TO_SYMBOL       : 0 : Translate unknown sharp expression to symbol
 *  NO_WCHAR                   : 0 : Dont use wchar.h
-#  IGNORE_OVERFLOWS           : 1 : Ignore any integer overflow (default to 1 at the moment, will change)
+*  IGNORE_OVERFLOWS           : 1 : Ignore any integer overflow
+*                             :   : (default to 1 at the moment, will change)
 *  DEBUG_LINES                : 1 : When USE_TR7_DEBUG is on, also track lines
 */
 #ifndef HAS_GREEDY_SYNTAX
@@ -13188,11 +13189,10 @@ static eval_status_t proc_is_u8_ready(tr7_engine_t tsc, int nargs)
 /* implementation of 'read-bytevector' */
 static eval_status_t proc_read_bytevector(tr7_engine_t tsc, int nargs)
 {
-   tr7_t res;
    uint8_t *content;
    port_t *pt = get_optional_inport(tsc, nargs, 1);
    tr7_int_t nread, len = tr7_to_int(tsc->stack.cur[0]);
-   res = tr7_make_bytevector(tsc, len);
+   tr7_t res = tr7_make_bytevector(tsc, len);
    if (TR7_IS_NIL(res))
       return raise_out_of_memory_error(tsc);
    content = TR7_CONTENT_BYTEVECTOR(res);
@@ -13205,7 +13205,7 @@ static eval_status_t proc_read_bytevector(tr7_engine_t tsc, int nargs)
 }
 
 /* implementation of 'read-bytevector!' */
-static eval_status_t proc_read_bytevector_to(tr7_engine_t tsc, int nargs)
+static eval_status_t proc_read_bytevector_in(tr7_engine_t tsc, int nargs)
 {
    struct subbytevector_desc subd;
    tr7_int_t nread;
@@ -19793,7 +19793,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_peek_u8, "peek-u8", 0, 1, TR7ARG_BIN_INPORT, PEEK_BYTE)
    _PROC___(proc_is_u8_ready, "u8-ready?", 0, 1, TR7ARG_BIN_INPORT, BYTE_READY)
    _PROC___(proc_read_bytevector, "read-bytevector", 1, 2, TR7ARG_NATURAL TR7ARG_BIN_INPORT, READ_BYTEVEC)
-   _PROC___(proc_read_bytevector_to, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_BIN_INPORT TR7ARG_NATURAL, READ_BYTEVEC_SET)
+   _PROC___(proc_read_bytevector_in, "read-bytevector!", 1, 4, TR7ARG_BYTEVEC TR7ARG_BIN_INPORT TR7ARG_NATURAL, READ_BYTEVEC_IN)
 
    /*------- output ----------*/
    _PROC___(proc_write_char, "write-char", 1, 2, TR7ARG_CHAR TR7ARG_TXT_OUTPORT, WRITE_CHAR)
