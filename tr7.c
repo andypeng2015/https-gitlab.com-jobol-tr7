@@ -7549,11 +7549,11 @@ static tr7_t scan_shareds(tr7_engine_t tsc, tr7_t item)
    return anchors;
 }
 
-static int is_simple_symbol(const char *str)
+static int is_simple_symbol(const char *str, int len)
 {
-   int sta = 0;
-   char c = *str;
-   while(c) {
+   int sta = 0, idx = 0;
+   while(idx < len) {
+      char c = str[idx++];
       if (iswalpha(c))
          sta = 2;
       else if (c == '.')
@@ -7563,7 +7563,6 @@ static int is_simple_symbol(const char *str)
             return 0;
          sta = 2;
       }
-      c = *++str;
    }
    return sta > 1;
 }
@@ -7926,7 +7925,7 @@ static void print_item(tr7_engine_t tsc, port_t *pt, int pflags, tr7_t item, tr7
       case Tr7_Head_Kind_Symbol:
          str = (char*)TR7_CELL_CONTENT_SYMBOL(cell);
          lenstr = TR7_CELL_SIZE_SYMBOL(cell);
-         if (!is_simple_symbol(str))
+         if (!is_simple_symbol(str, lenstr))
             print_esc_string(tsc, pt, str, lenstr, '|');
          else
             port_write_utf8_length(tsc, pt, str, lenstr);
