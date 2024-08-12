@@ -1416,10 +1416,13 @@ tr7> 1000000
 1000000
 tr7> 1000000
 1000000
+tr7> (define plus (lambda (x y) (+ x y)))
+tr7> (plus 4 5)
+9
 tr7> (display "END\n")
 END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 74335 items were recovered (594680), 149986727 free now (1199893816/1200000000).
+gc...done: 74485 items were recovered (595880), 149986632 free now (1199893056/1200000000).
 tr7> 

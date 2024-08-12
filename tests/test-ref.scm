@@ -1424,6 +1424,12 @@ radix
 #b_11_110_100_001_001_000_000
 #o_3_641_100
 
+;;;; bug 29
+
+(define plus #;(this works) (lambda (x #;(this works) y #;(this no more error on tr7)) #;(this works) (+ x y)))
+(plus 4 5)
+
+
 ;;;; END
 
 (display "END\n")
