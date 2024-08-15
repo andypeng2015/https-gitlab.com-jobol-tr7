@@ -18703,15 +18703,25 @@ static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn, int predeclared)
 static int declare_body_items(cpl_t cpl, tr7_t args)
 {
    int rc = 0;
-   tr7_t expr, symb, vvalue;
+   tr7_t expr, symb, vvalue, trf;
    while (TR7_IS_PAIR(args)) {
       expr = TR7_CAR(args);
+again:
       if (!TR7_IS_PAIR(expr))
          break;
       symb = TR7_CAR(expr);
       if (!cpl_is_symbol(cpl, symb))
          break;
-      if (compile_search_value(cpl, symb, &vvalue) < 0 || !IS_SYNTAX(vvalue))
+      if (compile_search_value(cpl, symb, &vvalue) < 0)
+         break;
+      if (TR7_IS_TRANSFORM(vvalue)) {
+         rc = eval_syntax_rules_transform(cpl, vvalue, expr, &trf);
+         if (rc < 0)
+            break;
+         expr = trf;
+         goto again;
+      }
+      if (!IS_SYNTAX(vvalue))
          break;
       expr = TR7_CDR(expr);
       switch(TO_SYNTAX(vvalue)) {
