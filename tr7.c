@@ -15622,7 +15622,7 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
 }
 /*
 * find the compiling environment item of symbol in a given environment
-* if not found, either return return NULL or create it if create isn't null
+* if not found, either return NULL or create it if create isn't null
 * return its value if found and its level as below:
 *   0 means global level
 *   1 means current compilation level
@@ -18687,7 +18687,7 @@ static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn, int predeclared)
       case SYNTAXID(DEFVAL):
          return compile_define_values(cpl, args);
       case SYNTAXID(DEFSYN):
-         return compile_define_syntax(cpl, args);
+         return 0;
       case SYNTAXID(BEGIN):
          return compile_body_sequence(cpl, args);
       case SYNTAXID(DEFREC):
@@ -18722,7 +18722,8 @@ static int declare_body_items(cpl_t cpl, tr7_t args)
          rc = declare_define_values(cpl, expr);
          break;
       case SYNTAXID(DEFSYN):
-         rc = declare_define_syntax(cpl, expr);
+         /* early definition of syntaxes */
+         rc = syn_define_syntax(cpl, expr);
          break;
       case SYNTAXID(BEGIN):
          if (!TR7_IS_PAIR(expr))
