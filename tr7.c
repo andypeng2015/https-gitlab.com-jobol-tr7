@@ -9268,7 +9268,8 @@ static const char *feature_list[] = {
 #if USE_TR7_DEBUG
    "tr7-debug",
 #endif
-   "tr7"
+   "tr7",
+   "tr7-"VERSION
 };
 /*
 * get feature's list
