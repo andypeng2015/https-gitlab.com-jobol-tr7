@@ -17826,11 +17826,10 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t symbol, int depth, tr7_t
    x = TR7_PAIR_CDR(pair);
    idth = TR7_TO_INT(TR7_CAR(x));
    x = TR7_CDR(x);
-   d = 0;
-   while (d < idth - 1) {
+   for(d = 0; d < idth - 1; d++) {
       if (d >= depth)
-         return TR7_NIL;
-      j = trf->indexes[d++];
+         return TR7_APPLY_NONE;
+      j = trf->indexes[d];
       pair = tr7_assq_pair(TR7_FROM_INT(j), x);
       if (pair == NULL)
          return -1;
@@ -17854,7 +17853,7 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t symbol, int depth, tr7_t
 */
 static int syntax_apply_pair(struct trfmr *trf, tr7_t pair, int depth, tr7_t *result)
 {
-   int rc, d, substatus, status, updepth;
+   int rc, d, substatus, status, updepth, trig;
    tr7_t x, y, item, next, head, *tail;
 
    /* special case of an ellipsis at start */
@@ -17878,6 +17877,7 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t pair, int depth, tr7_t *re
          next = TR7_CDR(next);
       }
       /* init iteration */
+      trig = updepth > depth ? TR7_APPLY_VARIABLE : TR7_APPLY_ANY;
       for (d = depth ; d < updepth ; d++)
          trf->indexes[d] = 0;
       /* iterate for depth */
@@ -17887,7 +17887,7 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t pair, int depth, tr7_t *re
          rc = syntax_apply_template(trf, item, updepth, &x);
          if (rc < 0)
             return rc;
-         if (rc > 0) {
+         if (rc >= trig) {
             /* record instance in the list */
             y = tr7_cons(trf->tsc, x, TR7_NIL);
             *tail = y;
@@ -17926,8 +17926,6 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t pair, int depth, tr7_t *re
             status |= rc;
             *tail = x;
          }
-         if (depth > 0 && (status & TR7_APPLY_VARIABLE) == 0)
-            return TR7_APPLY_NONE;
          *result = head;
          return status;
       }
