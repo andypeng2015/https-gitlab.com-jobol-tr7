@@ -1,3 +1,11 @@
+# 1.0.13 (?)
+
+* Fixes
+   - fix syntax expansion that removed parts without capture expansion
+
+* Features
+   - (features) now export the symbol tr7-VERSION
+
 # 1.0.12 (2024/08/15)
 
 * Fixes
