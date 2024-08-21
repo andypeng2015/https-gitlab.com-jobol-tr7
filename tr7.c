@@ -17743,13 +17743,28 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7
 static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t *result);
 static int syntax_apply_vector(struct trfmr *trf, tr7_t template, int depth, tr7_t *result);
 
+/*
+* expansion status of applying templates are:
+*  TR7_APPLY_NONE      no expansion was possible
+*  TR7_APPLY_ANY       expansion was made but not on capture
+*  TR7_APPLY_VARIABLE  expansion was made on a capture
+*  TR7_APPLY_MIXTE     expansion was made with both capture and not capture
+*/
 #define TR7_APPLY_NONE       0
 #define TR7_APPLY_ANY        1
 #define TR7_APPLY_VARIABLE   2
+#define TR7_APPLY_MIXTE      3
 
+/*
+* apply the syntax captures handled in 'trf' to the given template expression.
+* depth is the ellipsis depth
+* the resulting expansion is put in result.
+* returns negative value on error or expansion status
+*/
 static int syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
 {
    *result = TR7_NIL;
+
    if (cpl_is_symbol(trf->cpl, template))
       return syntax_apply_symbol(trf, template, depth, result);
 
@@ -17759,7 +17774,7 @@ static int syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, t
    if (TR7_IS_VECTOR(template))
       return syntax_apply_vector(trf, template, depth, result);
 
-   /* transform others */
+   /* transform of others is just a "copy" */
    *result = template;
    return TR7_APPLY_ANY;
 }
@@ -17775,27 +17790,34 @@ static int hook_syntax_apply_template(struct trfmr *trf, tr7_t template, int dep
    log_str(trf->tsc, "      to:   ");
    log_item(trf->tsc, *result);
    log_str(trf->tsc, "\n");
-   log_str(trf->tsc, r > 1 ? "      CAPTURE\n" : "      STOPPED\n");
+   log_str(trf->tsc, r > 1 ? "      CAPTURE " : "      STOPPED ");
+   log_item(trf->tsc, TR7_FROM_INT(r));
+   log_str(trf->tsc, "\n");
    return r;
 }
 #define syntax_apply_template hook_syntax_apply_template
 #endif
 
-static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
+/*
+* apply the syntax captures handled in 'trf' to the given symbol.
+* the resulting expansion is put in result.
+* returns negative value on error or expansion status
+*/
+static int syntax_apply_symbol(struct trfmr *trf, tr7_t symbol, int depth, tr7_t *result)
 {
    tr7_pair_t pair;
    int d, j, idth;
    tr7_t x;
 
    /* captured item? variable? */
-   pair = tr7_assq_pair(template, trf->variables);
+   pair = tr7_assq_pair(symbol, trf->variables);
    if (pair == NULL) {
       /* not a capture. literal ? */
-      pair = tr7_memq_pair(template, trf->literals); /* search in literals */
+      pair = tr7_memq_pair(symbol, trf->literals); /* search in literals */
       if (pair != NULL)
-         x = template; /* yes -> the literal */
+         x = symbol; /* yes -> the literal */
       else
-         x = syntax_get_symbol(trf, template);
+         x = syntax_get_symbol(trf, symbol);
       *result = x; /* yes -> its value */
       return TR7_APPLY_ANY;
    }
@@ -17825,21 +17847,26 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t template, int depth, tr7
    return TR7_APPLY_VARIABLE;
 }
 
-static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
+/*
+* apply the syntax captures handled in 'trf' to the given pair.
+* the resulting expansion is put in result.
+* returns negative value on error or expansion status
+*/
+static int syntax_apply_pair(struct trfmr *trf, tr7_t pair, int depth, tr7_t *result)
 {
    int rc, d, substatus, status, updepth;
    tr7_t x, y, item, next, head, *tail;
 
    /* special case of an ellipsis at start */
-   item = TR7_CAR(template);
-   next = TR7_CDR(template);
+   item = TR7_CAR(pair);
+   next = TR7_CDR(pair);
    if (TR7EQ(item, trf->ellipsis)) {
       if (!TR7_IS_PAIR(next) || !TR7_IS_NIL(TR7_CDR(next)))
-         return cpl_error_validity(trf->cpl, "wrong ellipsis escape", template);
+         return cpl_error_validity(trf->cpl, "wrong ellipsis escape", pair);
       *result = TR7_CAR(next);
       return TR7_APPLY_ANY;
    }
-   /* make a list */
+   /* make a list starting with head */
    head = TR7_NIL;
    tail = &head;
    status = TR7_APPLY_NONE;
@@ -17883,12 +17910,16 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t
          }
       }
       status |= substatus;
+      /* next ? */
       if (TR7_IS_PAIR(next)) {
+         /* yes, iterate */
          item = TR7_CAR(next);
          next = TR7_CDR(next);
       }
       else {
+         /* no, check for dotted end */
          if (!TR7_IS_NIL(next)) {
+            /* dotted end, expands the tail */
             rc = syntax_apply_template(trf, next, depth, &x);
             if (rc <= 0)
                return rc;
@@ -17903,9 +17934,14 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t template, int depth, tr7_t
    }
 }
 
-static int syntax_apply_vector(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
+/*
+* apply the syntax captures handled in 'trf' to the given vector.
+* the resulting expansion is put in result.
+* returns negative value on error or expansion status
+*/
+static int syntax_apply_vector(struct trfmr *trf, tr7_t vector, int depth, tr7_t *result)
 {
-   tr7_t res, ltemp = tr7_vector_to_list(trf->tsc, template);
+   tr7_t res, ltemp = tr7_vector_to_list(trf->tsc, vector);
    int rc = syntax_apply_template(trf, ltemp, depth, &res);
    if (rc > 0)
       *result = tr7_list_to_vector(trf->tsc, res);
