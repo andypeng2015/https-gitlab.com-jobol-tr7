@@ -2,6 +2,7 @@
 
 * Fixes
    - fix syntax expansion that removed parts without capture expansion
+   - fix exponential compilation time (#33)
 
 * Features
    - (features) now export the symbol tr7-VERSION

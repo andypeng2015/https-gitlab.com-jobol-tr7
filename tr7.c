@@ -15208,6 +15208,10 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
          tsc->nvalues = 1;
          return Cycle_Return;
 
+      CASE(item, INSTR(NOP))
+
+         /* nothing, really no operation */
+
 #if USE_SCHEME_CASE_LAMBDA
       CASE(item, INSTR(CASE_LAMBDA))
 
@@ -18833,65 +18837,10 @@ again:
    }
    return rc;
 }
-/*
-* tracks reference of 'iter' to 'end' and links it
-* back in CAR/CDR of end. 'trail' is used to break loops.
-*/
-static void cbs_track(tr7_t iter, tr7_t trail, tr7_t end)
-{
-   /* inspect pairs not in the trail */
-   if (TR7_IS_PAIR(iter) && tr7_unsafe_memq_pair(iter, trail) == NULL) {
-      /* build in stack trail */
-      struct tr7_pair pnt = { .cdr = trail, .car = iter };
-      tr7_t nxtrail = TR7_FROM_PAIR(&pnt);
-      /* inspect CAR */
-      tr7_t to = TR7_CAR(iter);
-      if (!TR7EQ(to, end))
-         cbs_track(to, nxtrail, end);
-      else {
-         TR7_CAR(iter) = TR7_CAR(end);
-         TR7_CAR(end) = iter;
-      }
-      /* inspect CDR */
-      to = TR7_CDR(iter);
-      if (!TR7EQ(to, end))
-         cbs_track(to, nxtrail, end);
-      else {
-         TR7_CDR(iter) = TR7_CDR(end);
-         TR7_CDR(end) = iter;
-      }
-   }
-}
-/*
-* replace in 'head' references to 'end' by references to 'nxtend'
-* CAUTION, 'end' is modified randomly
-*/
-static void cbs_set(tr7_t head, struct tr7_pair *end, tr7_t nxtend)
-{
-   tr7_t iter, next;
-   /* initiate tracking of ends */
-   end->cdr = end->car = TR7_NIL;
-   cbs_track(head, TR7_NIL, TR7_FROM_PAIR(end));
-   /* replaces CAR references */
-   iter = end->car;
-   while(!TR7_IS_NIL(iter)) {
-      next = TR7_CAR(iter);
-      TR7_CAR(iter) = nxtend;
-      iter = next;
-   }
-   /* replaces CDR references */
-   iter = end->cdr;
-   while(!TR7_IS_NIL(iter)) {
-      next = TR7_CDR(iter);
-      TR7_CDR(iter) = nxtend;
-      iter = next;
-   }
-}
 
 static int compile_body_sequence(cpl_t cpl, tr7_t args)
 {
    int rc;
-   struct tr7_pair term;
    tr7_t savcont, head, cdr;
 
    /*
@@ -18906,23 +18855,27 @@ static int compile_body_sequence(cpl_t cpl, tr7_t args)
    if (!TR7_IS_PAIR(cdr))
       return compile_expr(cpl, TR7_CAR(args), 1);
 
-   /* compile head with faked continuation */
+   /* emit a NOP with current continuation */
+   rc = cpl_emit1(cpl, INSTR(NOP));
+   if (rc < 0)
+      return rc;
    savcont = cpl->cont;
-   cpl->cont = TR7_FROM_PAIR(&term);
+
+   /* compile the first expression with NOP as continuation */
    rc = compile_expr(cpl, TR7_CAR(args), 1);
    if (rc < 0)
       return rc;
-   head = cpl->cont;
 
-   /* recursive compile of followers */
-   cpl->cont = savcont;
+   /* restore real cont for next expressions */
+   head = cpl->cont;
+   cpl->cont = TR7_CDR(savcont);
    rc = compile_body_sequence(cpl, cdr);
-   if (rc < 0 || TR7EQ(head, TR7_FROM_PAIR(&term)))
+   if (rc < 0 || TR7EQ(cpl->cont, head))
       /* also returns if head was syntax or void */
       return rc;
 
    /* replace faked continuation of head by real one */
-   cbs_set(head, &term, cpl->cont);
+   TR7_CDR(savcont) = cpl->cont;
    cpl->cont = head;
    return 0;
 }
@@ -19533,6 +19486,7 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
 /*
 **************************************************************************
 */
+   _INSTR__(NOP)           /* (NOP)              do nothing          */
    _INSTR__(IF)            /* (IF THEN . ELSE)   if VAL THEN ELSE    */
    _INSTR__(ARG)           /* (ARG ...)          push VAL            */
    _INSTR__(CALL)          /* (CALL NARGS ...)   call VAL with NARGS */

@@ -148,19 +148,19 @@ a
   ... 5
 
 (let ((a u) (b a)) a b)
-  ==> (__LAMBDA__ #(0 2 (__GETG__ #<LOC u> __SETL0__ 4 __GETG__ #<LOC a> __SETL0__ 5 __GETL0__ 4 __GETL0__ 5) #<VOID> #<VOID> ()) __CALL__ 0)
+  ==> (__LAMBDA__ #(0 2 (__GETG__ #<LOC u> __SETL0__ 4 __GETG__ #<LOC a> __SETL0__ 5 __GETL0__ 4 __NOP__ __GETL0__ 5) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <a>
 
 (let* ((a u) (b a)) a b)
-  ==> (__LAMBDA__ #(0 2 (__GETG__ #<LOC u> __SETL0__ 4 __GETL0__ 4 __SETL0__ 5 __GETL0__ 4 __GETL0__ 5) #<VOID> #<VOID> ()) __CALL__ 0)
+  ==> (__LAMBDA__ #(0 2 (__GETG__ #<LOC u> __SETL0__ 4 __GETL0__ 4 __SETL0__ 5 __GETL0__ 4 __NOP__ __GETL0__ 5) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <u>
 
 (let ((a 5)) (let ((b a)) b) a)
-  ==> (__LAMBDA__ #(0 2 (__QUOTE__ 5 __SETL0__ 4 __GETL0__ 4 __SETL0__ 5 __GETL0__ 5 __GETL0__ 4) #<VOID> #<VOID> ()) __CALL__ 0)
+  ==> (__LAMBDA__ #(0 2 (__QUOTE__ 5 __SETL0__ 4 __GETL0__ 4 __SETL0__ 5 __GETL0__ 5 __NOP__ __GETL0__ 4) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 5
 
 (let-values (((a b) (values 5 6))) b a)
-  ==> (__LAMBDA__ #(0 2 (__QUOTA__ 6 __QUOTA__ 5 __PROC__ 2 #<values> __MVAL__ 2 __SETL0__ 4 __SETL0__ 5 __GETL0__ 5 __GETL0__ 4) #<VOID> #<VOID> ()) __CALL__ 0)
+  ==> (__LAMBDA__ #(0 2 (__QUOTA__ 6 __QUOTA__ 5 __PROC__ 2 #<values> __MVAL__ 2 __SETL0__ 4 __SETL0__ 5 __GETL0__ 5 __NOP__ __GETL0__ 4) #<VOID> #<VOID> ()) __CALL__ 0)
   ... 5
 
 (let fact5 ((n 5)) (if (zero? n) 1 (* n (fact5 (- n 1)))))
@@ -208,7 +208,7 @@ a
   ... #<LAMBDA>
 
 (lambda (a b) e a)
-  ==> (__LAMBDA__ #(0 0 (__LAMBDA__ #(2 2 (__GETG__ #<LOC e> __GETL0__ 4) #<VOID> #<VOID> ())) #<VOID> #<VOID> ()) __CALL__ 0)
+  ==> (__LAMBDA__ #(0 0 (__LAMBDA__ #(2 2 (__GETG__ #<LOC e> __NOP__ __GETL0__ 4) #<VOID> #<VOID> ())) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<LAMBDA>
 
 (lambda (a . b) (lambda u (+ e a c)))
@@ -310,11 +310,11 @@ a
   ... 8
 
 (let () (guard (x (a => b) (x c) (else y)) u v w) z)
-  ==> (__LAMBDA__ #(0 1 (__GUARD__ (__SETL0__ 4 __GETG__ #<LOC a> __IF__ (__ARG__ __GETG__ #<LOC b> __CALL__ 1 . #1=(__GETG__ #<LOC z>)) __GETL0__ 4 __IF__ (__GETG__ #<LOC c> . #1#) __GETG__ #<LOC y> . #1#) __GETG__ #<LOC u> __GETG__ #<LOC v> __GETG__ #<LOC w> __UNGUARD__ . #1#) #<VOID> #<VOID> ()) __CALL__ 0)
+  ==> (__LAMBDA__ #(0 1 (__GUARD__ (__SETL0__ 4 __GETG__ #<LOC a> __IF__ (__ARG__ __GETG__ #<LOC b> __CALL__ 1 . #1=(__NOP__ __GETG__ #<LOC z>)) __GETL0__ 4 __IF__ (__GETG__ #<LOC c> . #1#) __GETG__ #<LOC y> . #1#) __GETG__ #<LOC u> __NOP__ __GETG__ #<LOC v> __NOP__ __GETG__ #<LOC w> __UNGUARD__ . #1#) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <z>
 
 (guard (x (a => b) (x c)) u v w)
-  ==> (__LAMBDA__ #(0 1 (__GUARD__ (__SETL0__ 4 __GETG__ #<LOC a> __IF__ (__ARG__ __GETG__ #<LOC b> __CALL__ 1) __GETL0__ 4 __IF__ (__GETG__ #<LOC c>) __GETLA0__ 4 __PROC__ 1 #<raise-continuable>) __GETG__ #<LOC u> __GETG__ #<LOC v> __GETG__ #<LOC w> __UNGUARD__) #<VOID> #<VOID> ()) __CALL__ 0)
+  ==> (__LAMBDA__ #(0 1 (__GUARD__ (__SETL0__ 4 __GETG__ #<LOC a> __IF__ (__ARG__ __GETG__ #<LOC b> __CALL__ 1) __GETL0__ 4 __IF__ (__GETG__ #<LOC c>) __GETLA0__ 4 __PROC__ 1 #<raise-continuable>) __GETG__ #<LOC u> __NOP__ __GETG__ #<LOC v> __NOP__ __GETG__ #<LOC w> __UNGUARD__) #<VOID> #<VOID> ()) __CALL__ 0)
   ... <w>
 
 (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
@@ -342,11 +342,11 @@ a
   ... #<VOID>
 
 (let () (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr)) (define-record-type (<sub-pare> <pare>) sub-kons sub-pare? (sub sub set-sub!)) <sub-pare>)
-  ==> (__LAMBDA__ #(0 11 (__QUOTE__ #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETL0__ 4 __SETL0__ 5 __SETL0__ 6 __SETL0__ 7 __SETL0__ 8 __SETL0__ 9 __GETL0__ 4 __DEFRECORD__ (<sub-pare> #t #t (#t . sub)) 5 __SETL0__ 10 __SETL0__ 11 __SETL0__ 12 __SETL0__ 13 __SETL0__ 14 __GETL0__ 10) #<VOID> #<VOID> ()) __CALL__ 0)
+  ==> (__LAMBDA__ #(0 11 (__QUOTE__ #f __DEFRECORD__ (<pare> #t #t (#t . x) (#f . y)) 6 __SETL0__ 4 __SETL0__ 5 __SETL0__ 6 __SETL0__ 7 __SETL0__ 8 __SETL0__ 9 __NOP__ __GETL0__ 4 __DEFRECORD__ (<sub-pare> #t #t (#t . sub)) 5 __SETL0__ 10 __SETL0__ 11 __SETL0__ 12 __SETL0__ 13 __SETL0__ 14 __NOP__ __GETL0__ 10) #<VOID> #<VOID> ()) __CALL__ 0)
   ... #<RECORD-DESC <sub-pare>>
 
 (let-syntax ((given-that (syntax-rules () ((given-that test stmt) (if test stmt)) ((given-that test stmt1 stmt2 ...) (if test (begin stmt1 stmt2 ...)))))) (let ((if #t)) (given-that if (set! if 'now)) if))
-  ==> (__LAMBDA__ #(0 1 (__QUOTE__ #t __SETL0__ 4 __GETL0__ 4 __IF__ (__QUOTE__ now __SETL0__ 4 . #1=(__GETL0__ 4)) . #1#) #<VOID> #<VOID> ()) __CALL__ 0)
+  ==> (__LAMBDA__ #(0 1 (__QUOTE__ #t __SETL0__ 4 __GETL0__ 4 __IF__ (__QUOTE__ now __SETL0__ 4 . #1=(__NOP__ __GETL0__ 4)) . #1#) #<VOID> #<VOID> ()) __CALL__ 0)
   ... now
 
 (let ((x 'outer)) (let-syntax ((m (syntax-rules () ((m) x)))) (let ((x 'inner)) (m))))
