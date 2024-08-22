@@ -1,4 +1,4 @@
-# 1.0.13 (?)
+# 1.0.13 (2024/08/22)
 
 * Fixes
    - fix syntax expansion that removed parts without capture expansion
