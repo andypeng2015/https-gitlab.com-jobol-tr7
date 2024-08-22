@@ -5,6 +5,7 @@
 
 * Features
    - (features) now export the symbol tr7-VERSION
+   - new lib: (tr7 misc) featuring 'tr7-id' and 'tr7-version'
 
 # 1.0.12 (2024/08/15)
 

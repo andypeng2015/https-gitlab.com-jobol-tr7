@@ -235,6 +235,7 @@ Current builtin libraries from R7RS-small and other:
    (scheme write)            | yes except if USE_SCHEME_WRITE=0
    (scheme box)              | yes except if USE_SCHEME_BOX=0
    (srfi 136)                | yes except if USE_SRFI_136=0
+   (tr7 misc)                | yes except if USE_TR7_MISC=0
    (tr7 extra)               | yes except if USE_TR7_EXTRA=0
    (tr7 environment)         | yes except if USE_TR7_EXTENSION=0
    (tr7 extension)           | no except if USE_TR7_EXTENSION is not 0
@@ -390,6 +391,21 @@ TR7 libraries
 Some available extra features specific to TR7 are listed below.
 Note that because of the youth of TR7, these extra features may change
 in later versions.
+
+### library (tr7 misc)
+
+~~~~~~~~~~~~~~~~ Scheme
+(tr7-id)
+~~~~~~~~~~~~~~~~
+
+   Returns the string identification of current tr7 version (ex: "tr7-1.0.13")
+
+~~~~~~~~~~~~~~~~ Scheme
+(tr7-version)
+~~~~~~~~~~~~~~~~
+
+   Returns the string version of current tr7 version (ex: "1.0.13")
+
 
 ### library (tr7 extra)
 

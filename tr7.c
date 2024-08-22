@@ -94,6 +94,7 @@
 * ----------------------------+---+----------------------------------
 *  Macro                       Def  Description
 * ----------------------------+---+----------------------------------
+*  USE_TR7_MISC               : 1 : Implement (tr7 misc)
 *  USE_TR7_EXTRA              : 1 : Implement (tr7 extra)
 *  USE_TR7_ENVIRONMENT        : 1 : Implement (tr7 environment)
 *  USE_TR7_EXTENSION          : 0 : Implement (tr7 extension)
@@ -148,6 +149,9 @@
 #endif
 #ifndef USE_SRFI_136
 #define USE_SRFI_136 1
+#endif
+#ifndef USE_TR7_MISC
+#define USE_TR7_MISC 1
 #endif
 #ifndef USE_TR7_EXTRA
 #define USE_TR7_EXTRA 1
@@ -9252,25 +9256,39 @@ void *tr7_get_foreign_pointer(tr7_t value)
 * The feature list
 */
 static const char *feature_list[] = {
-   "r7rs",
+   "r7rs",        /* always first  */
+   "tr7",         /* always second */
+   "tr7-"VERSION  /* always third, see tr7_get_id */
 #if USE_RATIOS
-   "ratios",
+   ,"ratios"
 #endif
 #if USE_MATH
-   "tr7-use-math",
+   ,"tr7-use-math"
 #endif
 #if USE_SRFI_136
-   "tr7-srfi-136",
+   ,"tr7-srfi-136"
 #endif
 #if USE_TR7_TRACE
-   "tr7-trace",
+   ,"tr7-trace"
 #endif
 #if USE_TR7_DEBUG
-   "tr7-debug",
+   ,"tr7-debug"
 #endif
-   "tr7",
-   "tr7-"VERSION
 };
+/*
+* get the tr7 identifier string
+*/
+const char *tr7_get_id()
+{
+   return feature_list[2];
+}
+/*
+* get the tr7 version string
+*/
+const char *tr7_get_version()
+{
+   return &tr7_get_id()[4];
+}
 /*
 * get feature's list
 */
@@ -13618,8 +13636,10 @@ static eval_status_t proc_with_output_file(tr7_engine_t tsc, int nargs)
 }
 #endif
 
-/*================= load  library ====================*/
-
+/*************************************************************************
+* SECTION FEATURES
+* ----------------
+*/
 /* implement 'features' */
 static eval_status_t proc_features(tr7_engine_t tsc, int nargs)
 {
@@ -14265,7 +14285,32 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
    stack_push_safe_1(tsc, OPER(REPL_READ)); /* EXIT? */
    return Cycle_Goto;
 }
-
+/*
+*************************************************************************
+* LIBRARY_TR7_MISC
+* ----------------
+*/
+#if USE_TR7_MISC
+/*
+* procedure 'tr7-id'
+*/
+static eval_status_t proc_tr7_id(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, 0, tr7_make_string_static(tsc, tr7_get_id()));
+}
+/*
+* procedure 'tr7-version'
+*/
+static eval_status_t proc_tr7_version(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_single(tsc, 0, tr7_make_string_static(tsc, tr7_get_version()));
+}
+#endif
+/*
+*************************************************************************
+* LIBRARY_TR7_TRACE
+* --------------
+*/
 #if USE_TR7_TRACE
 /*
 * procedure 'tr7-tracing'
@@ -20092,6 +20137,14 @@ _BEGIN_LIBRARY_(srfi_136, "srfi/136")
    _PROC___(proc_make_record_desc, "make-record-type-descriptor", 2, 3, TR7ARG_SYMBOL TR7ARG_PROPER_LIST TR7ARG_ANY, MKRECDESC)
    _PROC___(proc_make_record, "make-record", 2, 2, TR7ARG_RECORD_DESC TR7ARG_VECTOR, MAKERECORD)
 _END_LIBRARY_(srfi_136)
+#endif
+
+/*================= (tr7 misc) ====================*/
+#if USE_TR7_MISC
+_BEGIN_LIBRARY_(tr7, "tr7/misc")
+   _PROC___(proc_tr7_id, "tr7-id", 0, 0, NULL, GETID)
+   _PROC___(proc_tr7_version, "tr7-version", 0, 0, NULL, GETVERSION)
+_END_LIBRARY_(tr7)
 #endif
 
 /*================= (tr7 extra) ====================*/
