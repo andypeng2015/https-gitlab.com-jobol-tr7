@@ -13,6 +13,7 @@
    - write UNICODE REPLACEMENT character when needed
    - implementation of SRFI-69 hash primitives (!18)
      string-hash, string-ci-hash, hash-by-identity, hash
+   - report bounds that caused 'out of bound' error (#38)
 
 # 1.0.14 (2024/08/31)
 

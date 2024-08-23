@@ -21,13 +21,13 @@ It is meant to be used as an embedded scripting interpreter for
 other programs.  A lot of functionality in TR7 is included conditionally,
 to allow developers freedom in balancing features and footprint.
 
-This version, v1.0, is the first implementing pseudo compiling
+Since version 1.0, TR7 has implemented pseudo compiling
 of the code in order to improve performance and conformity to
 standard (Scheme is normally compiled). It is also the first
 version that enforce use of import.
 
-This version (TR7VERSION) is complete and efficient. Though released with a
-***WORK IN PROGRESS*** documentation.
+This version, vTR7VERSION, is complete and efficient.
+Though released with a ***WORK IN PROGRESS*** documentation.
 
 Effort is now put on documentation, so the next version,
 will have a good documentation. Stay tuned.
