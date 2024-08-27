@@ -1,3 +1,8 @@
+# futur
+
+* Fixes
+   - fix global-buffer-overflow reported by ASAN (#34)
+
 # 1.0.13 (2024/08/22)
 
 * Fixes

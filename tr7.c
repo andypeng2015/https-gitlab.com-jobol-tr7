@@ -5329,7 +5329,7 @@ static const char *get_syn_name(tr7_uint_t index)
 static int search_builtin_lib(const char *name, unsigned len)
 {
    int idx = (sizeof builtin_libs / sizeof builtin_libs[0]) - 1;
-   while(idx >= 0 && (memcmp(name, builtin_libs[idx].name, len) || builtin_libs[idx].name[len]))
+   while(idx >= 0 && (strncmp(name, builtin_libs[idx].name, len) || builtin_libs[idx].name[len]))
       idx--;
    return idx;
 }
