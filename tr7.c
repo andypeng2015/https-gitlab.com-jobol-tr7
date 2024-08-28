@@ -235,6 +235,7 @@
 * ----------------------------+-------+----------------------------------
 *  Macro                       Default  Description
 * ----------------------------+-------+----------------------------------
+*  VERSION          : unknown-version : Default TR7 version (see Makefile)
 *  ITEM_NSEGMENT              :    10 : Maximum count of segments
 *  ITEM_SEGSIZE           : 150000000 : Count of cell per segment
 *  NSEGMENT_INITIAL           :     1 : Initial count of segment
@@ -261,6 +262,9 @@
 *  DEBUG_SYNTAX               :     0 : Show syntax processing (high level)
 *  TRACE_SYNTAX               :     0 : Trace syntax processing (low level)
 */
+#ifndef VERSION
+#define VERSION         "unknown-version"
+#endif
 #ifndef ITEM_NSEGMENT
 #define ITEM_NSEGMENT   10
 #endif
