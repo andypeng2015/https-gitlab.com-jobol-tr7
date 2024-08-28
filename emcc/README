@@ -1,0 +1,20 @@
+Contains items from alcor (@tzakmagiel) work
+for running TR7 in webassembly using enscripten
+
+
+<alcor> TR7 Scheme is pretty neat. Had some success compiling it to WebAssembly via Emscripten.
+<jobol> alcor, it would be challenging because TR7 use tagged pointer and manages its memory. 
+<alcor> I haven't tested it in depth, but I got it to evaluate (display "Hello World!") (newline) and to compute (fib 30).
+<jobol> Excellent!
+<alcor> The manual memory management should not be an issue though. S7 Scheme runs fine under WebAssembly with Emscripten too and it also has its own gc.
+<jobol> Nice to learn that.
+<alcor> The only thing I need for TR7 is some minor modification to the Makefile. -z,relro,-z,now is not supported by Emscripten's ld wrapper, so had to comment that. That and CC=emcc of course.
+<alcor> *needed
+<alcor> But in general people using emcc know what they're doing. Doing some minor adjustments to the Makefile should be no issue. It compiles down to a ~1.1MB wasm file, slightly smaller than S7 actually. Could probably be shrunk down even even further if gzipped.
+<jobol> I'm interested to know how it is integrated then in say an HTML?
+<alcor> jobol: The most most minimal compile command "emcc main.c tr7.c -o main.html" (like stated in https://developer.mozilla.org/en-US/docs/WebAssembly/C_to_Wasm) produces main.wasm, main.js and a main.html. The latter two are a small HTML shell and some JavaScript code that load the WASM file.
+<alcor> jobol: The JavaScript connects the C stdin to window.prompt(), and the C stdout is connected to a <textarea>'s textContent property in the DOM.
+<alcor> In main.c I had a simple bootstrap script that does tr7_engine_create(), imports the base libs via tr7_import_lib() and then loads some Scheme code with tr7_load_string().
+<jobol> Thanks I will take a look later.
+<alcor> Unfortunately I'm not on my development PC right now – I'll see if I can post some screenshots later after a few hours when I get home, but in general TR7's code is portable and standard-conformant enough that it compiles and runs with very few errors.
+
