@@ -9258,7 +9258,7 @@ void *tr7_get_foreign_pointer(tr7_t value)
 static const char *feature_list[] = {
    "r7rs",        /* always first  */
    "tr7",         /* always second */
-   "tr7-"VERSION  /* always third, see tr7_get_id */
+   ("tr7-"VERSION)  /* always third, see tr7_get_id */
 #if USE_RATIOS
    ,"ratios"
 #endif
@@ -9278,14 +9278,14 @@ static const char *feature_list[] = {
 /*
 * get the tr7 identifier string
 */
-const char *tr7_get_id()
+const char *tr7_get_id(void)
 {
    return feature_list[2];
 }
 /*
 * get the tr7 version string
 */
-const char *tr7_get_version()
+const char *tr7_get_version(void)
 {
    return &tr7_get_id()[4];
 }

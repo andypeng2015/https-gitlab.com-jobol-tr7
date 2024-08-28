@@ -2194,8 +2194,8 @@ typedef enum tr7_strid
    tr7_strid_t;
 
 
-TR7_EXPORT const char  *tr7_get_id();
-TR7_EXPORT const char  *tr7_get_version();
+TR7_EXPORT const char  *tr7_get_id(void);
+TR7_EXPORT const char  *tr7_get_version(void);
 
 TR7_EXPORT void         tr7_config_init_default(tr7_config_t *config);
 TR7_EXPORT tr7_engine_t tr7_engine_create(tr7_config_t *config);
