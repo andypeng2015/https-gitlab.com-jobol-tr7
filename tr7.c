@@ -1558,9 +1558,6 @@ struct tr7_engine
    tr7_malloc_t  malloc;
    tr7_free_t    free;
 
-   /* return code */
-   int retcode;
-
    /* environments */
    tr7_t curenv;            /* the current environment */
 #if COMMON_ROOT_ENV
@@ -9012,7 +9009,7 @@ static int lib_enumerate(tr7_engine_t tsc, tr7_t env, env_enum_cb_t fun, void *c
 */
 static int getlib(tr7_engine_t tsc, const char *name, unsigned length, tr7_t *lib)
 {
-   int istd;
+   int istd, rc;
 
    /* check if already here */
    if (searchlib(tsc, name, length, lib))
@@ -9031,9 +9028,9 @@ static int getlib(tr7_engine_t tsc, const char *name, unsigned length, tr7_t *li
 
       /* evaluate the found library file */
       save_from_C_call(tsc);
-      do_load(tsc);
+      rc = do_load(tsc);
       restore_from_C_call(tsc);
-      if (tsc->retcode)
+      if (!rc)
          return -Tr7_GetLib_Error_Eval;
 
       /* check if loaded file declared the library */
@@ -14276,7 +14273,6 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
    /* TODO hum? env? params? Exit? */
 
    POP(tsc, 1);
-   tsc->retcode = -1;
    stack_push_safe_1(tsc, OPER(REPL_READ)); /* EXIT? */
    return Cycle_Goto;
 }
@@ -19232,12 +19228,16 @@ void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const char *fname)
    set_stdport(tsc, port_from_file(tsc, ferr, fname, port_output | port_textual), IDX_STDERR);
 }
 
+/*
+* load and eval inputs
+* return 1 in case of success or 0 on error
+*/
 static int do_load(tr7_engine_t tsc)
 {
-   tsc->retcode = 0;
+   eval_status_t sts;
    stack_push_safe_1(tsc, OPER(REPL_READ));
-   main_loop(tsc);
-   return 0;
+   sts = main_loop(tsc);
+   return sts == Cycle_Leave;
 }
 
 int tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename)
@@ -19366,7 +19366,6 @@ tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args)
    tr7_uint_t old_loadflags = tsc->loadflags;
    tsc->loadflags = 0;
    save_from_C_call(tsc);
-   tsc->retcode = 0;
    prepare_loop_exec(tsc);
    nr = stack_push_list(tsc, args);
    stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nr), func);
@@ -19382,7 +19381,6 @@ tr7_t tr7_eval(tr7_engine_t tsc, tr7_t expr)
    tr7_uint_t old_loadflags = tsc->loadflags;
    tsc->loadflags = 0;
    save_from_C_call(tsc);
-   tsc->retcode = 0;
 #if USE_TR7_DEBUG && DEBUG_LINES
    rc = compile(tsc, expr, TR7_VOID, TR7_NIL);
 #else
