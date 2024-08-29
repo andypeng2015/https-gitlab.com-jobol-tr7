@@ -2209,8 +2209,9 @@ TR7_EXPORT void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *e
 TR7_EXPORT void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout, const char *fname);
 TR7_EXPORT void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const char *fname);
 
+/* load functions are returning 0 on error and 1 on success */
 TR7_EXPORT int  tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename);
-TR7_EXPORT void tr7_load_string(tr7_engine_t tsc, const char *cmd);
+TR7_EXPORT int  tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
 
 

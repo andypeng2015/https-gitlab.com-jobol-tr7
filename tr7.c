@@ -19243,11 +19243,12 @@ static int do_load(tr7_engine_t tsc)
 int tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename)
 {
    if (!load_enter_search_load(tsc, fin, filename,
-                           fin == stdin ? LOADF_INTERACTIVE : 0))
+                           fin == stdin ? LOADF_INTERACTIVE : 0)) {
+      set_error_msg_irr(tsc, "can't open", TR7_NIL, 0);
       return 0; /* not found */
+   }
 
-   do_load(tsc);
-   return 1;
+   return do_load(tsc);
 }
 
 static tr7_t do_read_pt(tr7_engine_t tsc, port_t *pt)
@@ -19278,11 +19279,11 @@ tr7_t tr7_from_utf8(tr7_engine_t tsc, const char *expr)
    return tr7_from_utf8_length(tsc, expr, strlen(expr));
 }
 
-void tr7_load_string(tr7_engine_t tsc, const char *cmd)
+int tr7_load_string(tr7_engine_t tsc, const char *cmd)
 {
    load_enter_string(tsc, (uint8_t*)cmd, NULL, 0);
 
-   do_load(tsc);
+   return do_load(tsc);
 }
 
 void tr7_define(tr7_engine_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)
