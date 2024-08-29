@@ -1642,8 +1642,8 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
 #endif
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs);
 
-void save_from_C_call(tr7_engine_t tsc);
-void restore_from_C_call(tr7_engine_t tsc);
+static void save_from_C_call(tr7_engine_t tsc);
+static void restore_from_C_call(tr7_engine_t tsc);
 static int import_importset(tr7_engine_t tsc,  tr7_t set, env_enum_cb_t import, void *closure);
 /*
 * predeclaration of functions for being referenced in below data
@@ -19324,7 +19324,7 @@ void tr7_set_string(tr7_engine_t tsc, tr7_strid_t strid, const char *value)
       tsc->strings[idx] = value;
 }
 
-void save_from_C_call(tr7_engine_t tsc)
+static void save_from_C_call(tr7_engine_t tsc)
 {
    tr7_vector_t vec;
    tr7_t v, recents = wrap_recent_allocs(tsc);
@@ -19345,7 +19345,7 @@ void save_from_C_call(tr7_engine_t tsc)
       directly resume pre-C-call. */
 }
 
-void restore_from_C_call(tr7_engine_t tsc)
+static void restore_from_C_call(tr7_engine_t tsc)
 {
    tr7_vector_t vec = TR7_TO_VECTOR(tsc->c_nest);
    tsc->curenv = vec->items[1];
