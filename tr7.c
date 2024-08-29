@@ -519,7 +519,6 @@ typedef SSIZE_T ssize_t;
 #define LOADF_SHOW_LOAD          8    /* show what is loaded */
 #define LOADF_SHOW_COMPILE      16    /* show the compilation result */
 #define LOADF_FOLDCASE          32    /* should fold the case ? */
-#define LOADF_NESTING           64    /* nesting factor */
 #define LOADF_INTERACTIVE             /* default interactive flags */ \
                (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
 /*
@@ -6389,7 +6388,7 @@ static void load_set(tr7_engine_t tsc, tr7_t port, unsigned loadflags, tr7_t loa
 static int load_enter(tr7_engine_t tsc, tr7_t port, unsigned loadflags)
 {
    tr7_t e = TR7_CONS3(tsc, tsc->loadport, TR7_FROM_UINT(tsc->loadflags), tsc->loadenv);
-   load_set(tsc, port, loadflags % LOADF_NESTING, e);
+   load_set(tsc, port, loadflags, e);
    return 1;
 }
 
@@ -14125,13 +14124,6 @@ static eval_status_t read_port(tr7_engine_t tsc, port_t *pt)
 static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
 {
    int rc;
-   if (tsc->loadflags >= LOADF_NESTING) {
-      int n = tsc->loadflags / LOADF_NESTING;
-      tsc->loadflags &= LOADF_NESTING - 1;
-      tsc->retcode = -1;
-      return raise_error_msg_obj(tsc, "unmatched parentheses:", tr7_from_int(tsc, n));
-   }
-
    port_t *pt = get_optional_inport(tsc, nargs, 0);
    POP(tsc, nargs);
    save_code_next(tsc);
@@ -14157,7 +14149,6 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
    guard_push(tsc, OPER(REPL_GUARD), Guard_Type_Root);
 
    /* Set up another iteration of REPL */
-   tsc->loadflags &= LOADF_NESTING - 1;
    stack_push_safe_1(tsc, OPER(REPL_COMPILE));
    return read_port(tsc, TR7__PORT__PORT(tsc->loadport));
 }
@@ -19246,8 +19237,6 @@ static int do_load(tr7_engine_t tsc)
    tsc->retcode = 0;
    stack_push_safe_1(tsc, OPER(REPL_READ));
    main_loop(tsc);
-   if (tsc->retcode == 0)
-      tsc->retcode = tsc->loadflags >= LOADF_NESTING;
    return 0;
 }
 
