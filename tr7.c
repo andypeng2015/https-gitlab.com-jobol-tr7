@@ -19399,6 +19399,30 @@ tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname)
    return tr7_eval(tsc, tr7_cons(tsc, tr7_get_symbol(tsc, procname, 1), TR7_NIL));
 }
 
+unsigned tr7_get_values_count(tr7_engine_t tsc)
+{
+   return tsc->nvalues;
+}
+
+unsigned tr7_get_values(tr7_engine_t tsc, unsigned count, tr7_t *values)
+{
+   unsigned idx = count;
+   while (idx > tsc->nvalues)
+      values[--idx] = TR7_VOID;
+   memcpy(values, tsc->values, idx * sizeof *values);
+   return tsc->nvalues;
+}
+
+tr7_t tr7_get_value(tr7_engine_t tsc, unsigned index)
+{
+   return index < tsc->nvalues ? tsc->values[index] : TR7_VOID;
+}
+
+tr7_t tr7_get_last_value(tr7_engine_t tsc)
+{
+   return tr7_get_value(tsc, 0);
+}
+
 #ifdef TR7_EXTRA_CODE
 #undef _WANT_DECLARATIONS_
 #include TR7_EXTRA_CODE

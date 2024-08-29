@@ -2213,6 +2213,10 @@ TR7_EXPORT void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const cha
 TR7_EXPORT int  tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT int  tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
+TR7_EXPORT unsigned tr7_get_values_count(tr7_engine_t tsc);
+TR7_EXPORT unsigned tr7_get_values(tr7_engine_t tsc, unsigned count, tr7_t *values);
+TR7_EXPORT tr7_t    tr7_get_value(tr7_engine_t tsc, unsigned index);
+TR7_EXPORT tr7_t    tr7_get_last_value(tr7_engine_t tsc);
 
 
 
