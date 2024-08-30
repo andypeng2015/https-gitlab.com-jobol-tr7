@@ -2,6 +2,18 @@
 
 * Fixes
    - fix global-buffer-overflow reported by ASAN (#34)
+   - return status of 'tr7_load_file' and 'tr7_load_string'
+
+* Features
+   - new functions 'tr7_run_file' and 'tr7_run_string',
+     similar to 'tr7_load_file' and 'tr7_load_string'
+     but correctly stopping and reporting errors.
+
+* Improvements
+   - clean up of legacy field 'retcode'
+   - clean up of legacy LOADF_NESTING
+   - provide a default version 'unknown-version'
+   - add flag LOADF_GUARDED for REPL
 
 # 1.0.13 (2024/08/22)
 
