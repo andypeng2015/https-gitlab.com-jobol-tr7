@@ -519,8 +519,10 @@ typedef SSIZE_T ssize_t;
 #define LOADF_SHOW_LOAD          8    /* show what is loaded */
 #define LOADF_SHOW_COMPILE      16    /* show the compilation result */
 #define LOADF_FOLDCASE          32    /* should fold the case ? */
+#define LOADF_GUARDED           64    /* should error be shown and load continued */
 #define LOADF_INTERACTIVE             /* default interactive flags */ \
-               (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT | LOADF_SHOW_LOAD)
+               (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT \
+               | LOADF_GUARDED | LOADF_SHOW_LOAD)
 /*
 * flags for printing s-expr
 */
@@ -14143,7 +14145,8 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
       }
    }
 
-   guard_push(tsc, OPER(REPL_GUARD), Guard_Type_Root);
+   if (tsc->loadflags & LOADF_GUARDED)
+      guard_push(tsc, OPER(REPL_GUARD), Guard_Type_Root);
 
    /* Set up another iteration of REPL */
    stack_push_safe_1(tsc, OPER(REPL_COMPILE));
@@ -19240,15 +19243,39 @@ static int do_load(tr7_engine_t tsc)
    return sts == Cycle_Leave;
 }
 
+static int run_file(tr7_engine_t tsc, FILE * fin, const char *filename, int flags)
+{
+   if (load_enter_search_load(tsc, fin, filename, flags))
+      return do_load(tsc);
+   set_error_msg_obj(tsc, "can't open file", tr7_make_string_copy(tsc, filename), 0);
+   return 0; /* not found */
+}
+
 int tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename)
 {
-   if (!load_enter_search_load(tsc, fin, filename,
-                           fin == stdin ? LOADF_INTERACTIVE : 0)) {
-      set_error_msg_irr(tsc, "can't open", TR7_NIL, 0);
-      return 0; /* not found */
-   }
+   return run_file(tsc, fin, filename,
+                   fin == stdin ? LOADF_INTERACTIVE : LOADF_GUARDED);
+}
 
+int  tr7_run_file(tr7_engine_t tsc, FILE * fin, const char *filename)
+{
+   return run_file(tsc, fin, filename, 0);
+}
+
+static int run_string(tr7_engine_t tsc, const char *cmd, int flags)
+{
+   load_enter_string(tsc, (uint8_t*)cmd, NULL, flags);
    return do_load(tsc);
+}
+
+int  tr7_run_string(tr7_engine_t tsc, const char *cmd)
+{
+   return run_string(tsc, cmd, 0);
+}
+
+int tr7_load_string(tr7_engine_t tsc, const char *cmd)
+{
+   return run_string(tsc, cmd, LOADF_GUARDED);
 }
 
 static tr7_t do_read_pt(tr7_engine_t tsc, port_t *pt)
@@ -19277,13 +19304,6 @@ tr7_t tr7_from_utf8_length(tr7_engine_t tsc, const char *expr, size_t length)
 tr7_t tr7_from_utf8(tr7_engine_t tsc, const char *expr)
 {
    return tr7_from_utf8_length(tsc, expr, strlen(expr));
-}
-
-int tr7_load_string(tr7_engine_t tsc, const char *cmd)
-{
-   load_enter_string(tsc, (uint8_t*)cmd, NULL, 0);
-
-   return do_load(tsc);
 }
 
 void tr7_define(tr7_engine_t tsc, tr7_t envir, tr7_t symbol, tr7_t value)

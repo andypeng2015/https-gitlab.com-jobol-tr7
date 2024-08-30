@@ -265,8 +265,9 @@ The interpreter state is initialized with 'tr7_engine_create'.
 Custom memory allocation routines can be installed by filling
 the data of a 'tr7_config_t' structure passed to 'tr7_engine_create'.
 
-Files can be loaded with 'tr7_load_file'. Strings containing Scheme
-code can be loaded with 'tr7_load_string'.
+Files can be loaded with 'tr7_load_file' or `tr7_run_file`,
+strings containing Scheme code can be loaded with 'tr7_load_string'
+or `tr7_run_string`.
 
 The interpreter state should be deinitialized with 'tr7_engine_destroy'
 

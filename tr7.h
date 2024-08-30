@@ -2209,14 +2209,35 @@ TR7_EXPORT void tr7_set_input_port_string(tr7_engine_t tsc, char *start, char *e
 TR7_EXPORT void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout, const char *fname);
 TR7_EXPORT void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const char *fname);
 
-/* load functions are returning 0 on error and 1 on success */
+/*
+* load functions are returning 0 on error and 1 on success,
+* load functions are trapping errors
+* when an error is trapped, it is printed and execution continue
+*/
 TR7_EXPORT int  tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT int  tr7_load_string(tr7_engine_t tsc, const char *cmd);
 
+/*
+* run functions are returning 0 on error and 1 on success,
+* run functions are not trapping errors
+* when an error is raised it returns 0 and the error car be
+* rerieved using tr7_get_last_value
+*/
+TR7_EXPORT int  tr7_run_file(tr7_engine_t tsc, FILE * fin, const char *filename);
+TR7_EXPORT int  tr7_run_string(tr7_engine_t tsc, const char *cmd);
+
+/*
+* these functions allow to inspect the last returned values.
+* tr7_get_values_count returns the count of available values
+* tr7_get_value returns the value of index (starting at 0)
+* tr7_get_last_value is like tr7_get_value(tsc, 0)
+* tr7_get_values allows to get returned values in an array, returns the count of values
+* TR7_VOID is returned if some index is invalid
+*/
 TR7_EXPORT unsigned tr7_get_values_count(tr7_engine_t tsc);
-TR7_EXPORT unsigned tr7_get_values(tr7_engine_t tsc, unsigned count, tr7_t *values);
 TR7_EXPORT tr7_t    tr7_get_value(tr7_engine_t tsc, unsigned index);
 TR7_EXPORT tr7_t    tr7_get_last_value(tr7_engine_t tsc);
+TR7_EXPORT unsigned tr7_get_values(tr7_engine_t tsc, unsigned count, tr7_t *values);
 
 
 
