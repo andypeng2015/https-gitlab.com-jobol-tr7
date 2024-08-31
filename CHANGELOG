@@ -1,4 +1,4 @@
-# futur
+# 1.0.14 (2024/08/31)
 
 * Fixes
    - fix global-buffer-overflow reported by ASAN (#34)
@@ -8,6 +8,9 @@
    - new functions 'tr7_run_file' and 'tr7_run_string',
      similar to 'tr7_load_file' and 'tr7_load_string'
      but correctly stopping and reporting errors.
+   - new functions for getting lastest computed values:
+     'tr7_get_values_count', 'tr7_get_values', 'tr7_get_value'
+     and 'tr7_get_last_value'
 
 * Improvements
    - clean up of legacy field 'retcode'
