@@ -90,7 +90,7 @@ tags: tr7.h tr7.c examples/tr7i.c
 
 #---------------------
 tr7.html: $(TR7I) examples/genedoc.scm tr7.h README.md
-	./$(TR7I) -1 examples/genedoc.scm README.md tr7.h > tr7.html
+	./$(TR7I) -1 examples/genedoc.scm README.md tr7.h | sed s/TR7VERSION/$(VERSION)/ > tr7.html
 
 #---------------------
 # testing
