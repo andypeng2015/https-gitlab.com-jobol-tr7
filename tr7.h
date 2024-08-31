@@ -1731,6 +1731,16 @@ TR7_EXPORT tr7_t  tr7_vector_set(tr7_t vec, size_t ielem, tr7_t value);
 */
 typedef void (*tr7_cptr_cb_t)(tr7_engine_t, void*);
 /*
+* The hooks are grouped together in a vtable. The vtable pointer
+* itself can be used as a 'tag' or ID for the foreign pointer in
+* order to distinguish different kinds of foreign pointers.
+*/
+typedef const struct tr7_cptr_vtable tr7_cptr_vtable_t;
+struct tr7_cptr_vtable {
+   tr7_cptr_cb_t     marker;   /* marker callback */
+   tr7_cptr_cb_t     disposer; /* disposer callback */
+};
+/*
 * The first received argument is the engine where the pointer
 * is/was recorded.
 *
@@ -1739,15 +1749,18 @@ typedef void (*tr7_cptr_cb_t)(tr7_engine_t, void*);
 *
 * ### Functions for holding foreign pointers
 */
-TR7_EXPORT tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *pointer, tr7_cptr_cb_t marker, tr7_cptr_cb_t disposer);
+TR7_EXPORT tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *pointer, tr7_cptr_vtable_t *vtable);
 TR7_EXPORT void *tr7_get_foreign_pointer(tr7_t value);
+TR7_EXPORT tr7_cptr_vtable_t *tr7_get_foreign_pointer_vtable(tr7_t value);
 /*
 * The function `tr7_make_foreign_pointer` creates a value for holding the
-* `pointer`. The behaviour of the two given hooks, `marker` and `disposer`,
-* are explained above. Any of the hook can be NULL.
+* `pointer`. The usage of the vtable is described above. Any of the hook can be NULL.
 *
 * The function `tr7_get_foreign_pointer` returns the pointer stored in `value`
 * or NULL if `value` is not a foreign pointer value.
+*
+* The function `tr7_get_foreign_pointer_vtable` returns the vtable of the given
+* foreign pointer.
 *
 **************************************************************************
 * Defining foreign functions

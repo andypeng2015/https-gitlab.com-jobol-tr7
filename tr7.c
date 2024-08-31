@@ -726,12 +726,12 @@ typedef struct tr7_vector *tr7_record_t;
 **************************************************************************
 * Defining of foreign pointers
 */
+
 typedef struct tr7_cptr
 {
-   tr7_head_t        head;     /* kind */
-   void             *value;    /* the pointer */
-   tr7_cptr_cb_t     marker;   /* marker callback */
-   tr7_cptr_cb_t     disposer; /* disposer callback */
+   tr7_head_t         head;     /* kind */
+   void              *value;    /* the pointer */
+   tr7_cptr_vtable_t *vtable;   /* vtable */
 }
    *tr7_cptr_t;
 
@@ -2134,8 +2134,8 @@ mark_cell:
       goto mark_cell_next;
 
    case Tr7_Head_Kind_CPointer:
-      if (TR7_CELL_TO_CPTR(cell)->marker)
-         TR7_CELL_TO_CPTR(cell)->marker(tsc, TR7_CELL_TO_CPTR(cell)->value);
+      if (TR7_CELL_TO_CPTR(cell)->vtable && TR7_CELL_TO_CPTR(cell)->vtable->marker)
+         TR7_CELL_TO_CPTR(cell)->vtable->marker(tsc, TR7_CELL_TO_CPTR(cell)->value);
       exmark = 0;
       extend = NCELL_OF_TYPE(struct tr7_cptr);
       goto mark_cell_next;
@@ -2262,8 +2262,8 @@ mark_cell:
       goto mark_cell_next;
 
    case Tr7_Head_Kind_CPointer:
-      if (TR7_CELL_TO_CPTR(cell)->marker)
-         TR7_CELL_TO_CPTR(cell)->marker(tsc, TR7_CELL_TO_CPTR(cell)->value);
+      if (TR7_CELL_TO_CPTR(cell)->vtable && TR7_CELL_TO_CPTR(cell)->vtable)
+         TR7_CELL_TO_CPTR(cell)->vtable->marker(tsc, TR7_CELL_TO_CPTR(cell)->value);
       exmark = 0;
       extend = NCELL_OF_TYPE(struct tr7_cptr);
       goto mark_cell_next;
@@ -2406,8 +2406,8 @@ static void gc_collect(tr7_engine_t tsc)
                            finalize_port(tsc, itcells);
                            break;
                         case Tr7_Head_Kind_CPointer:
-                           if (TR7_CELL_TO_CPTR(itcells)->disposer)
-                              TR7_CELL_TO_CPTR(itcells)->disposer(tsc, TR7_CELL_TO_CPTR(itcells)->value);
+                           if (TR7_CELL_TO_CPTR(itcells)->vtable && TR7_CELL_TO_CPTR(itcells)->vtable->disposer)
+                              TR7_CELL_TO_CPTR(itcells)->vtable->disposer(tsc, TR7_CELL_TO_CPTR(itcells)->value);
                         default:
                            break;
                         }
@@ -9233,22 +9233,26 @@ tr7_C_return_t tr7_C_raise_single(tr7_engine_t tsc, tr7_t value)
 * ----------------
 *
 */
-tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *value, tr7_cptr_cb_t marker, tr7_cptr_cb_t disposer)
+tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *value, tr7_cptr_vtable_t *vtable)
 {
-   tr7_cptr_t fp = GET_CELLS(tsc, fp, !!disposer);
+   tr7_cptr_t fp = GET_CELLS(tsc, fp, vtable && vtable->disposer);
    if (!fp)
       return TR7_FALSE;
 
    TR7_CELL_HEAD(fp) = TR7_MAKE_HEAD(0, Tr7_Head_Kind_CPointer);
    fp->value = value;
-   fp->marker = marker;
-   fp->disposer = disposer;
+   fp->vtable = vtable;
    return push_recent_cell(tsc, fp);
 }
 
 void *tr7_get_foreign_pointer(tr7_t value)
 {
    return TR7_IS_CPTR(value) ? TR7_TO_CPTR(value)->value : NULL;
+}
+
+tr7_cptr_vtable_t *tr7_get_foreign_pointer_vtable(tr7_t value)
+{
+   return TR7_IS_CPTR(value) ? TR7_TO_CPTR(value)->vtable : NULL;
 }
 /*
 **************************************************************************
