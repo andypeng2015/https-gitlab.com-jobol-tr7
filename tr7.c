@@ -9254,6 +9254,13 @@ tr7_cptr_vtable_t *tr7_get_foreign_pointer_vtable(tr7_t value)
 {
    return TR7_IS_CPTR(value) ? TR7_TO_CPTR(value)->vtable : NULL;
 }
+
+tr7_foreign_t tr7_get_foreign(tr7_t value)
+{
+   return TR7_IS_CPTR(value)
+            ? (tr7_foreign_t){ TR7_TO_CPTR(value)->value, TR7_TO_CPTR(value)->vtable }
+            : (tr7_foreign_t){ NULL, NULL };
+}
 /*
 **************************************************************************
 * SECTION FEATURING

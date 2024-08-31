@@ -1731,27 +1731,41 @@ TR7_EXPORT tr7_t  tr7_vector_set(tr7_t vec, size_t ielem, tr7_t value);
 */
 typedef void (*tr7_cptr_cb_t)(tr7_engine_t, void*);
 /*
-* The hooks are grouped together in a vtable. The vtable pointer
-* itself can be used as a 'tag' or ID for the foreign pointer in
-* order to distinguish different kinds of foreign pointers.
-*/
-typedef const struct tr7_cptr_vtable tr7_cptr_vtable_t;
-struct tr7_cptr_vtable {
-   tr7_cptr_cb_t     marker;   /* marker callback */
-   tr7_cptr_cb_t     disposer; /* disposer callback */
-};
-/*
 * The first received argument is the engine where the pointer
 * is/was recorded.
 *
 * The second received argument is the recorded pointer (NOTE WELL,
 * not the TR7 value holding the pointer, the recorded pointer).
 *
+* The hooks are grouped together in a vtable. The vtable pointer
+* itself can be used as a 'tag' or ID for the foreign pointer in
+* order to distinguish different kinds of foreign pointers.
+* In that way, it can also be used in conjunction with 'offsetof'
+* 'container_of' to add typing data.
+*/
+typedef const struct tr7_cptr_vtable tr7_cptr_vtable_t;
+struct tr7_cptr_vtable
+{
+   tr7_cptr_cb_t     marker;   /* marker callback */
+   tr7_cptr_cb_t     disposer; /* disposer callback */
+};
+/*
+* Also in order to avoid 2 calls when one can be enougth, the
+* structure tr7_foreign ggroups the foreign pointer and its vtable.
+*/
+typedef struct tr7_foreign tr7_foreign_t;
+struct tr7_foreign
+{
+   void *pointer;
+   tr7_cptr_vtable_t *vtable;
+};
+/*
 * ### Functions for holding foreign pointers
 */
 TR7_EXPORT tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *pointer, tr7_cptr_vtable_t *vtable);
 TR7_EXPORT void *tr7_get_foreign_pointer(tr7_t value);
 TR7_EXPORT tr7_cptr_vtable_t *tr7_get_foreign_pointer_vtable(tr7_t value);
+TR7_EXPORT tr7_foreign_t tr7_get_foreign(tr7_t value);
 /*
 * The function `tr7_make_foreign_pointer` creates a value for holding the
 * `pointer`. The usage of the vtable is described above. Any of the hook can be NULL.
@@ -1759,8 +1773,11 @@ TR7_EXPORT tr7_cptr_vtable_t *tr7_get_foreign_pointer_vtable(tr7_t value);
 * The function `tr7_get_foreign_pointer` returns the pointer stored in `value`
 * or NULL if `value` is not a foreign pointer value.
 *
-* The function `tr7_get_foreign_pointer_vtable` returns the vtable of the given
-* foreign pointer.
+* The function `tr7_get_foreign_pointer_vtable` returns the vtable stored in `value`
+* or NULL if `value` is not a foreign pointer value.
+*
+* The function `tr7_get_foreign` returns the foreign pointer and the vtable
+* stored in `value or both NULL if `value` is not a foreign pointer value.
 *
 **************************************************************************
 * Defining foreign functions
