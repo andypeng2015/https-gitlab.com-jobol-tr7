@@ -83,7 +83,7 @@ Using `curl` and `tar` for latest commits
 To compile TR7 you need:
 
 - a C compiler
-- optionaly, `make` or `bmake`
+- optionally, `make` or `bmake`
 
 Compile using `make`
 ~~~~~~~~~~~~~~~~~~~~ sh
@@ -192,7 +192,7 @@ R7RS doesn't enforce the following features that are currently missing:
   implemented, the arithmetic on integer is limited.
   At the moment, arithmetic is wrapping around.
   Detection of overflows is possible on option but the
-  treatment of everflows is to use doubles, not integers
+  treatment of overflows is to use doubles, not integers
 
 - rationals: to be implemented
 
@@ -216,7 +216,7 @@ TR7 has a built-in implementation of
 
 Current builtin libraries from R7RS-small and other:
 
-   library                   | availabitlity
+   library                   | availability
  ----------------------------|------------------------------
    (scheme base)             | always
    (scheme case-lambda)      | yes except if USE_SCHEME_CASE_LAMBDA=0
@@ -272,7 +272,7 @@ or `tr7_run_string`.
 The interpreter state should be deinitialized with 'tr7_engine_destroy'
 
 The source code **examples/c.c** is showing usage of some function of
-the c interface. It can be comiled with make:
+the c interface. It can be compiled with make:
 
 ~~~~~~~~~~~~~~~~~~~~~~ sh
 > make demo-c
@@ -284,8 +284,8 @@ Foreign Functions
 -----------------
 
 The user can add to the current scheme environment callable procedures
-writen in C (or accessible through C). For example, the function `square`
-that squares its argument can be writen as below:
+written in C (or accessible through C). For example, the function `square`
+that squares its argument can be written as below:
 
 ~~~~~~~~~~~~~~~~~~~~~ c
 tr7_C_return_t square(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
@@ -315,10 +315,10 @@ static const tr7_C_func_def_t cexports[] =
 };
 ~~~~~~~~~~~~~~~~~~~~~
 
-The valid count of arguments must be given and, optionaly, their expected types
+The valid count of arguments must be given and, optionally, their expected types
 can also be described.
 These values are checked and the function is called only if the effective
-arguments are matching the criterium. Otherwise an error is raised.
+arguments are matching the criteria. Otherwise an error is raised.
 
 The C functions are added to the current environment using the function
 `tr7_register_C_functions` as below:
@@ -569,6 +569,6 @@ in later versions.
 (error-object-stack ERROR)
 ~~~~~~~~~~~~~~~~
 
-   returns a representation of the stack when the error occured
+   returns a representation of the stack when the error occurred
 
 

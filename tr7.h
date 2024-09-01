@@ -27,7 +27,7 @@
 *****************************************************************************
 * Default values of TR7_EXPORT used for exporting symbols.
 *
-* When compiling for static library or for unix/bsd systems, there is
+* When compiling for static library or for UNIX/BSD systems, there is
 * no need to define TR7_EXPORT that is by default defined to `extern`.
 *
 * If you are compiling for windows, you may need to TR7_EXPORT as either:
@@ -64,7 +64,7 @@ typedef struct tr7_engine *tr7_engine_t;
 * Defining `tr7_t`
 * ---------------
 *
-* A `tr7_t` value is a pointer with encoded low bits, a common technic
+* A `tr7_t` value is a pointer with encoded low bits, a common technique
 * to save memory and bits. And saving memory and bits a good thing no?
 *
 * The bad thing is that in most cases accessing the memory referenced
@@ -89,7 +89,7 @@ typedef intptr_t tr7_t;
 #endif
 /*
 * Managing to cast pointer and integer is obvious in assembly language
-* and easy in C. But to enlight the code, improve its resilience and
+* and easy in C. But to clarify the code, improve its resilience and
 * allow to have pointers to cells instead of integers, the below
 * macros are used to cast:
 *
@@ -109,7 +109,7 @@ typedef intptr_t tr7_t;
 */
 TR7_EXPORT int tr7_eq(tr7_t a, tr7_t b);
 /*
-* The function `tr7_eq` is equivalent to the *Scheme* predicat `eq?`.
+* The function `tr7_eq` is equivalent to the *Scheme* predicate `eq?`.
 * It returns a non zero value when `a` and `b` are equals for `eq?`.
 *
 * It can compare small integers, characters, booleans and empty list.
@@ -122,14 +122,14 @@ TR7_EXPORT int tr7_eq(tr7_t a, tr7_t b);
 */
 TR7_EXPORT int tr7_eqv(tr7_t a, tr7_t b);
 /*
-* The function `tr7_eqv` is equivalent to the *Scheme* predicat `eqv?`.
+* The function `tr7_eqv` is equivalent to the *Scheme* predicate `eqv?`.
 * It returns a non zero value when `a` and `b` are equals for `eqv?`.
 *
 * ### Comparison with `tr7_equal`
 */
 TR7_EXPORT int tr7_equal(tr7_t a, tr7_t b);
 /*
-* The function `tr7_equal` is equivalent to the *Scheme* predicat `equal?`.
+* The function `tr7_equal` is equivalent to the *Scheme* predicate `equal?`.
 * It returns a non zero value when `a` and `b` are equals for `equal?`.
 *
 * ### Testing immutability, `tr7_is_immutable`
@@ -177,7 +177,7 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 * ------------------------------
 *
 * As written above, `tr7_t` use the lower bits of a pointer compatible integer
-* to encode the kind of data it represent. A technic known as pointer
+* to encode the kind of data it represent. A technique known as pointer
 * tagging.
 *
 * The count of bits used for tags is fixed to 3 as shown below:
@@ -190,19 +190,19 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 * ******************************************************************
 *
 * Using 3 bits is not worrying on 64 bits processors because the natural
-* alignemnt of pointers is 8 bytes, implying that the 3 least significants
+* alignment of pointers is 8 bytes, implying that the 3 least significands
 * bits are 0.
 *
 * However, on 32 bits processors, the natural alignment of 4 bytes let
 * only 2 least significant bits. But tr7 takes care of that issue and
 * ensures that underlying pointers are aligned on 8 bytes boundaries.
-* Note that the alignement on 8 byte is natural for doubles but not guaranteed.
+* Note that the alignment on 8 byte is natural for doubles but not guaranteed.
 * But take care of it if you intend to forge your own tr7_t values.
 *
 * This is in fact described by the values below:
 *
-* - `TR7_WIDTH_TAG`: witdth of the tag in count of bits: 3
-* - `TR7_ALIGNMENT`: the required alignament
+* - `TR7_WIDTH_TAG`: width of the tag in count of bits: 3
+* - `TR7_ALIGNMENT`: the required alignment
 * - `TR7_MASK_TAG`:  mask returning the tag
 */
 #define TR7_WIDTH_TAG      3
@@ -234,10 +234,10 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 /*
 * When interpreting the meaning of a `tr7_t` value, it is may worth
 * to distinguish between values that must be shifted and values that
-* dont must not be shifted. Pointers must not be shifted, while integrals
-* should generaly be shifted.
+* must not be shifted. Pointers must not be shifted, while integrals
+* should generally be shifted.
 *
-* For this reason and maybe some other, the tags are partionned
+* For this reason and maybe some other, the tags are partitioned
 * in two sets, using the lowest bit: the set of tagged pointers
 * and the set of tagged integrals.
 *
@@ -257,7 +257,7 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 *
 * This is in fact described by the values below:
 *
-* - `TR7_WIDTH_PTR`: witdth of the pointer's tag in count of bits: 1
+* - `TR7_WIDTH_PTR`: width of the pointer's tag in count of bits: 1
 * - `TR7_MASK_PTR`:  mask returning the pointer's tag
 * - `TR7_TAG_PTR`:   value of the pointer's tag identifying pointers
 */
@@ -278,7 +278,7 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 * !!! WARNING
 *    for `TR7_TO_PTR` the 3 lower bits of `p` MUST of tag `k` otherwise the
 *    result is undefined. This is because removing the tag is done using
-*    substraction that does not require neither "and not" instruction nor
+*    subtraction that does not require neither "and not" instruction nor
 *    correct size of values.
 *
 * !!! WARNING
@@ -355,7 +355,7 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 *
 * This is in fact described by the values below:
 *
-* - `TR7_WIDTH_INT`: witdth of the integer's tag in count of bits: 2
+* - `TR7_WIDTH_INT`: width of the integer's tag in count of bits: 2
 * - `TR7_MASK_INT`:  mask returning the integer's tag
 * - `TR7_TAG_INT`:   value of the integer's tag identifying integers
 * - `TR7_INT_WIDTH`: significant count of bits for the integer's values
@@ -437,8 +437,8 @@ TR7_EXPORT tr7_int_t tr7_to_int(tr7_t item);
 *
 * Doubles values are presented by pointers to a double. Such pointer
 * are normally aligned on 8 bytes boundaries, leading to pointer
-* having their 3 lower bits nul. But take care the pointer MUST have
-* its 3 lower bits nul!
+* having their 3 lower bits zeroed. But take care the pointer MUST have
+* its 3 lower bits zeroed!
 *
 * ### Macros for manipulating reals, `tr7_t` value wraps a pointer to a double
 *
@@ -1068,7 +1068,7 @@ TR7_EXPORT tr7_t      tr7_meme(tr7_t x, tr7_t list);
 * -------------------
 *
 * Any cell starts with a head that fits an intptr_t to be compatible
-* in size and alignement with pointers being in the same heap.
+* in size and alignment with pointers being in the same heap.
 */
 typedef intptr_t tr7_head_t;
 /*
@@ -1170,7 +1170,7 @@ typedef enum tr7_head_kind
 * Defining tr7_cell_t
 * -------------------
 *
-* Cell could have been a pointer to a tr7_head_t, it would be enought.
+* Cell could have been a pointer to a tr7_head_t, it would be enough.
 * Though defining it with the union is safer and allows more cleaner
 * code.
 */
@@ -1373,7 +1373,7 @@ TR7_EXPORT tr7_t tr7_make_bytevector_static(tr7_engine_t tsc, uint8_t *bytes, si
 *
 * Strings are implemented using buffers. Internal representation
 * is using UTF8 zero terminated strings. But the ending zero
-* is here onmy for convenience in interaction with C and not
+* is here only for convenience in interaction with C and not
 * used internally. So the ending zero is not mandatory.
 *
 * The recorded size is the size in bytes of the UTF8 string.
@@ -1510,7 +1510,7 @@ TR7_EXPORT int         tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos
 * `pos` to the character `car`. The argument `string` MUST be a string.
 * The argument `pos` MUST be a valid position: greater or equal to 0 and
 * less than the length. It returns 1 is all went good or 0 if allocation
-* failed or `pos` is erronous
+* failed or `pos` is erroneous
 *
 **************************************************************************
 * Defining symbols
@@ -1606,7 +1606,7 @@ TR7_EXPORT tr7_t tr7_get_symbol(tr7_engine_t tsc, const char *name, int copy);
 * Defining vectors
 * ----------------
 *
-* Vectors are used to store tr7_t values continguously in memory
+* Vectors are used to store tr7_t values contiguously in memory
 */
 typedef struct tr7_vector *tr7_vector_t;
 /*
@@ -1623,7 +1623,7 @@ struct tr7_vector
 * - TR7_VECTOR_LENGTH(v): Returns the unsigned length of the tr7_vector_t v
 * - TR7_VECTOR_ITEMS(v): Returns the array of items of the tr7_vector_t v
 * - TR7_VECTOR_ITEM(v,i): Returns the item of index i of the tr7_vector_t v
-*                         Can be used for geting and seting
+*                         Can be used for getting and setting
 */
 #define TR7_VECTOR_LENGTH(v)        TR7_HEAD_UVALUE((v)->head)
 #define TR7_VECTOR_ITEMS(v)         ((v)->items)
@@ -1750,8 +1750,8 @@ struct tr7_cptr_vtable
    tr7_cptr_cb_t     disposer; /* disposer callback */
 };
 /*
-* Also in order to avoid 2 calls when one can be enougth, the
-* structure tr7_foreign ggroups the foreign pointer and its vtable.
+* Also in order to avoid 2 calls when one can be enough, the
+* structure tr7_foreign groups the foreign pointer and its vtable.
 */
 typedef struct tr7_foreign tr7_foreign_t;
 struct tr7_foreign
@@ -1854,7 +1854,7 @@ TR7_EXPORT tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8ms
 * with the given `value`. It is equivalent to SCHEME `(raise value)`.
 *
 * The function `tr7_C_raise_error` can be used to raise an error
-* object whose texte is the UTF8 null terminated C string `utf8msg`
+* object whose text is the UTF8 null terminated C string `utf8msg`
 * and whose irritants are members of the list `irritants`. It is
 * equivalent to the SCHEME `(apply error (cons "utf8msg" irritants))`.
 *
@@ -1891,7 +1891,7 @@ typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t tsc, int nvalues, tr7_t *val
 *
 * - `tsc`: the TR7 engine
 * - `nvalues`: the count of values passed as argument of the invocation
-* - `values`: array of the passed values, valid items are `values[0..nalues-1]`
+* - `values`: array of the passed values, valid items are `values[0..nvalues-1]`
 * - `closure`: a pointer given when the function has been declared
 *
 * The callback must return either `Tr7_C_Return_Ok` or `Tr7_C_Return_Raise`
@@ -1933,7 +1933,7 @@ TR7_EXPORT tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcd
 * 3. `typargs` can be NULL and in that case, any type of argument is accepted.
 *    But if `typargs` is not NULL, it must be a string describing the expected
 *    types as explained below in chapter "describing type of expected values".
-* 4. `min_args` must be greter or equal to zero.
+* 4. `min_args` must be greater or equal to zero.
 * 5. `max_args` can be positive, null or negative. Its absolute value must
 *    be greater or equal to `min_args`.
 *
@@ -1970,7 +1970,7 @@ TR7_EXPORT void  tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def
 TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *fundefs, unsigned count);
 /*
 * The function `tr7_lib_register_C_func` creates a TR7 procedure for the foreign
-* function described by `funcdef` and register it in the environment of the
+* function described by `funcdef` and registers it in the environment of the
 * library whose name is given by `libname` in the given TR7 engine.
 * It returns TR7_FALSE if allocation failed.
 * For this function, the field `funcdef->name` is used and must not be null.
@@ -2007,7 +2007,7 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 * ### describing type of expected values
 *
 * The field `typargs` of the descriptor is used for requesting TR7 to check
-* the type of the arguments before transfering control to the foreign function.
+* the type of the arguments before transferring control to the foreign function.
 * If the check fails, an error is reported and the foreign function is not
 * called. Conversely, when the foreign function receives the call, it is
 * ensured that the received arguments are of the required type. The intended
@@ -2056,23 +2056,23 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 *
 * When the count of type required  is less than the actual count of
 * argument given, the last type is required for the extra arguments.
-* By example, for the procedure `+`, giving only `TR7ARG_NUMBER` is enougth.
+* By example, for the procedure `+`, giving only `TR7ARG_NUMBER` is enough.
 *
 * The C mechanism used to implement that behaviour is a bit tricky and then
-* requires few words of explaination.
+* requires few words of explanation.
 *
 * First, it use the C feature that string constants are merged. For example,
-* the string `"here I am"` can also be writen `"here" " I " "am"`.
+* the string `"here I am"` can also be written `"here" " I " "am"`.
 *
 * So, if `TR7ARG_STRING` was `"s"` and `TR7ARG_NATURAL` was `"n"`, then
-* writting `TR7ARG_STRING TR7ARG_NATURAL`, as above, would be understood by the
+* writing `TR7ARG_STRING TR7ARG_NATURAL`, as above, would be understood by the
 * C compiler as the string constant `"sn"`.
 *
-* Having that mecanism is advantageous because:
+* Having that mechanism is advantageous because:
 *
 * - it leads to an easy way of specifying the type of arguments
 * - the string representation is compact
-* - the compiler can optimize memory usage by removing duplications
+* - the compiler can optimize memory usage by removing duplication
 *
 * Second, the single character of the strings for types are given in
 * numerical and compact order. To achieves the numeric to string conversion,
@@ -2080,7 +2080,7 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 * using octal notation because 0xxx -> "\0xxx" works as expected.
 *
 * So here is the definition of types:
-* - _TR7ARGNUM_XXX_ is the numerical constants for type XXX (used internaly)
+* - _TR7ARGNUM_XXX_ is the numerical constants for type XXX (used internally)
 * - TR7ARG_XXX is the string constant for type XXX to be used when defining
 *   types of foreign function arguments.
 *
@@ -2115,7 +2115,7 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 #define _TR7ARGNUM_BIN_INPORT_  033
 #define _TR7ARGNUM_BIN_OUTPORT_ 034
 /*
-* convertion of _TR7ARGNUM_XXX_ to string
+* conversion of _TR7ARGNUM_XXX_ to string
 */
 #define _TR7ARG_AUX_(x) #x
 #define _TR7ARG_(x) _TR7ARG_AUX_(\x)
@@ -2251,7 +2251,7 @@ TR7_EXPORT int  tr7_load_string(tr7_engine_t tsc, const char *cmd);
 * run functions are returning 0 on error and 1 on success,
 * run functions are not trapping errors
 * when an error is raised it returns 0 and the error car be
-* rerieved using tr7_get_last_value
+* retrieved using tr7_get_last_value
 */
 TR7_EXPORT int  tr7_run_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT int  tr7_run_string(tr7_engine_t tsc, const char *cmd);
@@ -2340,7 +2340,7 @@ TR7_EXPORT int tr7_import_lib_length(tr7_engine_t tsc, const char *name, unsigne
 *****************************************************************************
 *****************************************************************************
 *****************************************************************************
-   candidtes to removal of tr7.h below
+   candidates to removal from tr7.h below
 *****************************************************************************
 *****************************************************************************
 *****************************************************************************

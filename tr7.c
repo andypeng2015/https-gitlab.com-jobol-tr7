@@ -52,7 +52,7 @@
 #define _WANT_DECLARATIONS_
 /*
 **************************************************************************
-* SECTION FEATURING Handles feature adapation, options of compiling
+* SECTION FEATURING Handles feature adaptation, options of compiling
 * -----------------
 *
 * The macros below define what R7RS libraries to implement.
@@ -184,7 +184,7 @@
 *  EXTRA_TRACING              : 1 : Add extra data to trace execution (if USE_TR7_TRACE)
 *  IGNORE_UNKNOWN_SHARP       : 1 : Ignore unknown sharp expression
 *  AUTO_SHARP_TO_SYMBOL       : 0 : Translate unknown sharp expression to symbol
-*  NO_WCHAR                   : 0 : Dont use wchar.h
+*  NO_WCHAR                   : 0 : Don't use wchar.h
 *  IGNORE_OVERFLOWS           : 1 : Ignore any integer overflow
 *                             :   : (default to 1 at the moment, will change)
 *  DEBUG_LINES                : 1 : When USE_TR7_DEBUG is on, also track lines
@@ -246,13 +246,13 @@
 *  NOMEM_LEVEL                :    20 : Count of cell raising no_memory
 *  NVALUESMAX                 :    20 : Maximum count of values (for results ...)
 *  DIR_SEP_CHAR               :   '/' : Directory separator character
-*  PATH_SEP_CHAR              :   ':' : Path list item separator charater
+*  PATH_SEP_CHAR              :   ':' : Path list item separator character
 *  LIB_SEP_CHAR       :  DIR_SEP_CHAR : Separator of library item for paths
 *  LIBNAME_MAXSZ              :   200 : Maximum length of library path
 *  SYMBOL_SET_SIZE            :   461 : Vector size for set of symbols
 *  DEFAULT_ENV_SIZE           :    19 : Vector size for other environments
 *  INTERACTION_ENV_SIZE       :    29 : Vector size for interaction environments
-*  COMMON_ROOT_ENV            :     0 : Provide hierachical root environments
+*  COMMON_ROOT_ENV            :     0 : Provide hierarchical root environments
 *  STACK_INITIAL_SIZE         :  1000 : Initial stack size
 *  STACK_GROW_MUL             :     3 : Stack grow multiplier
 *  STACK_GROW_DIV             :     3 : Stack grow divisor
@@ -393,9 +393,9 @@
 #endif
 /*
 * Turn on recording of stack requirements for lambdas and lets
-* in such way that stack chack is made only at entry of functions,
+* in such way that stack check is made only at entry of functions,
 * not each time a value is pushed.
-* Seems that on OOO speculative processors, diesabling it is better.
+* Seems that on OOO speculative processors, disabling it is better.
 * Tune it to get best performances
 */
 #ifndef GLOBAL_STACK_SAFETY
@@ -500,7 +500,7 @@ typedef SSIZE_T ssize_t;
 */
 #define UTF8BUFFSIZE     6
 /*
-* value indicading no argument count limit
+* value indicating no argument count limit
 */
 #define INF_ARG         -1
 /*
@@ -769,7 +769,7 @@ typedef struct tr7_cfunc
 * It is used to encode procedures, syntaxes, operators and (ATM) instructions.
 *
 * It uses the least significant bit of the remaining
-* value to dstinguish between procedures and syntax.
+* value to distinguish between procedures and syntax.
 *
 * The idea is to implement the following schema:
 *
@@ -814,7 +814,7 @@ typedef struct tr7_cfunc
 /*
 * Subtypes of internals:
 */
-#define INTERNAL_PROC      0   /* for prodedures */
+#define INTERNAL_PROC      0   /* for procedures */
 #define INTERNAL_SYNTAX    1   /* for syntaxes */
 #define INTERNAL_OPER      2   /* for operators */
 #define INTERNAL_INSTR     3   /* for instructions */
@@ -958,7 +958,7 @@ typedef struct tr7_vector *tr7_box_t;
 #define IS_CONTROL_CODE(c)  ((c) == 127 || ((unsigned)(c)) < 32)
 /*
 * converts the digit to a character
-* works for digit in range 0..35, givin '0'..'9','a'..'z'
+* works for digit in range 0..35, giving '0'..'9','a'..'z'
 */
 #define DIGIT2CHAR(digit)  ((char)((digit) < 10 ? ('0' + (digit)) : (('a' - 10) + (digit))))
 /*
@@ -966,7 +966,7 @@ typedef struct tr7_vector *tr7_box_t;
 */
 #define HASHPTR(p)  ((unsigned)((((uintptr_t)(p))>>4) & 0x7ffffff))
 /*
-* Acces to symbols by name
+* Access to symbols by name
 *
 * - SYMBOLID(code)      expand to the index of the symbol of code
 * - SYNTAXID(code)      expand to the index of the syntax of code
@@ -1052,8 +1052,8 @@ typedef struct tr7_vector *tr7_box_t;
 */
 #define RECORD_DESC(name) STATIC_CELL(recdesc_##name)
 /*
-* Start desciption of a record with no parent:
-*   - name   the name for referening later using RECORD_DESC
+* Start description of a record with no parent:
+*   - name   the name for referencing later using RECORD_DESC
 *   - symbol the symbol as resolved by SYMBOL(symbol)
 *   - fldcnt the count of fields of the record
 */
@@ -1065,8 +1065,8 @@ typedef struct tr7_vector *tr7_box_t;
       TR7_FALSE,      \
       TR7_FROM_INT(fldcnt),
 /*
-* Start desciption of a record with a parent
-*   - name      the name for referening later using RECORD_DESC
+* Start description of a record with a parent
+*   - name      the name for referencing later using RECORD_DESC
 *   - symbol    the symbol as resolved by SYMBOL(symbol)
 *   - fldcnt    the count of new fields of the record itself
 *   - parent    the parent record as resolved by RECORD_DESC(parent)
@@ -1086,7 +1086,7 @@ typedef struct tr7_vector *tr7_box_t;
 #define FIELD_RECORD_RO(name)  SYMBOL(name), TR7_FALSE,
 #define FIELD_RECORD_VOID      TR7_FALSE, TR7_FALSE,
 /*
-* End of record descrition
+* End of record description
 */
 #define END_RECORD };
 /*
@@ -1218,7 +1218,7 @@ typedef enum
 typedef enum
 {
    Token_EOF,           /* END OF INPUT */
-   Token_Left_Par,      /* ( left perenthesis */
+   Token_Left_Par,      /* ( left parenthesis */
    Token_Right_Par,     /* ) right parenthesis */
    Token_Dot,           /* . dot */
    Token_Quote,         /* ' quote */
@@ -1277,10 +1277,10 @@ typedef enum
 {
    Frame_Idx_Link = 0,  /* index of link to parent frame */
 #if USE_TR7_DEBUG
-   Frame_Idx_Lambda,    /* index refering the lambda */
-   Frame_Idx_Caller,    /* index refering the caller frame */
+   Frame_Idx_Lambda,    /* index referencing the lambda */
+   Frame_Idx_Caller,    /* index referencing the caller frame */
 #if DEBUG_LINES
-   Frame_Idx_Code,      /* index refering the current code */
+   Frame_Idx_Code,      /* index referencing the current code */
 #endif
 #endif
    Frame_Idx_Arg0       /* index of the first argument */
@@ -1434,7 +1434,7 @@ typedef struct
 }
    cpl_vars_t;
 /*
-* structure used for wraping rename, only and except during import
+* structure used for wrapping rename, only and except during import
 */
 typedef struct
 {
@@ -1445,7 +1445,7 @@ typedef struct
 }
    import_list_t;
 /*
-* structure used for wraping prefix during import
+* structure used for wrapping prefix during import
 */
 typedef struct
 {
@@ -1533,7 +1533,7 @@ struct tr7_engine
 
    /* memory manager */
    memseg_t     *memsegs[ITEM_NSEGMENT];
-   unsigned      nmemseg;    /* count of allocatedd memory segments */
+   unsigned      nmemseg;    /* count of allocated memory segments */
    unsigned      nsuccfrees; /* count of successive free cells in head chunk */
    tr7_cell_t    firstfree;  /* head of free cells in head chunk */
    size_t        free_cells; /* # of free items */
@@ -17512,7 +17512,7 @@ struct trfmr {
    tr7_transform_t trf;         /* original transform */
    tr7_t ellipsis;              /* given ellipsis */
    tr7_t literals;              /* given literals */
-   tr7_t variables;             /* instanciation of matched variables */
+   tr7_t variables;             /* instantiation of matched variables */
    tr7_t instance;              /* local bindings */
    int indexes[TRANSFORM_DEPTH_MAX];              /* indexes */
 };
@@ -17542,14 +17542,14 @@ static tr7_pair_t syntax_search_for_expression(struct trfmr *trf, tr7_t symbol)
 }
 /*
 * delivers for the given pseudo-symbol 'symbol' the pseudo-symbol
-* representing it for the current syntax instanciation given by 'trf'
+* representing it for the current syntax instantiation given by 'trf'
 */
 static tr7_t syntax_get_symbol(struct trfmr *trf, tr7_t symbol)
 {
    tr7_t resu, inst, vars, symb;
    tr7_pair_t pair;
 
-   /* search in the syntax instanciation list */
+   /* search in the syntax instantiation list */
    for (inst = trf->instance ; TR7_IS_PAIR(inst) ; inst = TR7_CDR(inst)) {
       resu = TR7_CAR(inst);
       symb = SYNVAR_NAME(resu);
@@ -18424,7 +18424,7 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
 #endif
    }
    if (!TR7_IS_NIL(iter))
-      return cpl_error_validity(cpl, "imporper list", iter);
+      return cpl_error_validity(cpl, "improper list", iter);
    return 0;
 }
 
