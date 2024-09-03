@@ -41,6 +41,15 @@ LIBSTA = libtr7.a
 LIBSO = libtr7.so.$(MAJOR)
 TR7I = tr7i
 
+# installing
+DESTDIR =
+PREFIX = /usr/local
+BINDIR = $(PREFIX)/bin
+LIBDIR = $(PREFIX)/lib
+INCDIR = $(PREFIX)/include
+DATADIR = $(PREFIX)/share
+TR7LIBPATH = $(PREFIX)/share/tr7/tr7libs:$(PWD)/tr7libs
+
 # default targets
 ALL = $(LIBSTA) $(TR7I) tags
 
@@ -70,7 +79,7 @@ $(LIBSO): tr7.dyn.o
 	$(CC) -shared -o $(LIBSO) tr7.dyn.o $(SYSLIBS) -Wl,-soname,$(LIBSO)
 
 $(TR7I): examples/tr7i.c tr7.c tr7.h
-	$(CC) $(CFLAGS) -I. -o $(TR7I) examples/tr7i.c tr7.c $(LDFLAGS) $(SYSLIBS) -DDEFLIBPATH='"$(PWD)/tr7libs"'
+	$(CC) $(CFLAGS) -I. -o $(TR7I) examples/tr7i.c tr7.c $(LDFLAGS) $(SYSLIBS) -DDEFLIBPATH='"$(TR7LIBPATH)"'
 
 tr7.sta.o: tr7.c tr7.h
 	$(CC) $(CFLAGS) -c -o tr7.sta.o  tr7.c -ffunction-sections
@@ -106,6 +115,32 @@ updtref:
 
 demo-c: examples/demo-c.c $(LIBSTA)
 	$(CC) $(CFLAGS) -I. -o demo-c examples/demo-c.c $(LIBSTA) $(LDFLAGS) $(SYSLIBS)
+
+#---------------------
+# install
+
+.PHONY: install install-bin install-dev install-doc install-dyn install-all
+
+install: install-bin install-dev install-doc
+
+install-bin: $(TR7I)
+	install -D -t $(DESTDIR)$(BINDIR) $(TR7I)
+	install -d $(DESTDIR)$(DATADIR)/tr7
+	cp -r tr7libs $(DESTDIR)$(DATADIR)/tr7
+
+install-dev: $(LIBSTA) tr7.h
+	install -D -t $(DESTDIR)$(LIBDIR) $(LIBSTA)
+	install -D -t $(DESTDIR)$(INCDIR) tr7.h
+
+install-doc: tr7.html
+	install -D -t $(DESTDIR)$(DATADIR)/tr7 tr7.html README.md
+
+install-all: install install-dyn
+
+install-dyn: libtr7.so $(LIBSO) tr7.h
+	install -D -t $(DESTDIR)$(LIBDIR) libtr7.so $(LIBSO)
+	install -D -t $(DESTDIR)$(INCDIR) tr7.h
+
 
 #---------------------
 # GNUMake compatible only

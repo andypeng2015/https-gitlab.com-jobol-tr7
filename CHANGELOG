@@ -3,6 +3,7 @@
 * Changes
    - signature of function for foreign pointer changed (#36)
    - move IO from WIDE to UTF8 (#37): now compatible with printf!
+   - add install target in Makefile
 
 # 1.0.14 (2024/08/31)
 
