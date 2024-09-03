@@ -47,9 +47,6 @@ ALL = $(LIBSTA) $(TR7I) tags
 # uncomment below to compile shared library
 #ALL += $(LIBSO)
 
-# uncomment below to avoid using wchar
-#MFLAGS += -DNO_WCHAR=1
-
 # uncomment below to add load of extensions
 #MFLAGS += -DUSE_TR7_EXTENSION=1
 #SYSLIBS += -ldl
@@ -141,8 +138,7 @@ allopts = \
 	USE_MATH                   \
 	WITH_SHARP_HOOK            \
 	AUTO_SHARP_TO_SYMBOL       \
-	STACKED_GC                 \
-	NO_WCHAR
+	STACKED_GC
 
 chkallopts = $(addsuffix .ck, $(allopts))
 
