@@ -6163,7 +6163,10 @@ static int port_write_chars_length(tr7_engine_t tsc, port_t *pt, const tr7_char_
    if (pt->flags & port_file) {
       for (idx = 0 ; idx < len ; idx++) {
          unsigned n = char_to_utf8(s[idx], buffer);
-         if (n == 0 || fwrite(buffer, n, 1, pt->rep.stdio.file) == 0)
+         if (n == 0)
+            /* replace invalid s[idx] with TR7_CHAR_REPLACEMENT */
+            n = char_to_utf8(TR7_CHAR_REPLACEMENT, buffer);
+         if (fwrite(buffer, 1, n, pt->rep.stdio.file) != n)
             return 0;
       }
    }
