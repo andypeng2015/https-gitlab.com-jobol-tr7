@@ -1300,8 +1300,7 @@ typedef enum
    port_closeit = 128,     /* indicates that the FILE can be closed */
    port_binary = 256,      /* indicates that the port is binary */
    port_textual = 512,     /* indicates that the port is textual */
-   port_ownbuf = 1024,     /* indicates that the port holds its buffer */
-   port_codec_error = 2048 /* indicates that an error occured during encoding/decoding */
+   port_ownbuf = 1024      /* indicates that the port holds its buffer */
 }
    port_flag_t;
 /*
@@ -6052,11 +6051,12 @@ static tr7_char_t port_read_char(tr7_engine_t tsc, port_t *pt)
          if (n > 1)
             sz = fread(&buf[1], n - 1, 1, pt->rep.stdio.file);
          if (sz == 0 || n == 0 || utf8_to_char(buf, &car) != n) {
-            if (n != 0)
-               pt->flags |= port_codec_error;
-            if (sz == 0)
+            if (sz != 0)
+               car = TR7_CHAR_REPLACEMENT;
+            else {
                pt->flags |= port_saw_EOF;
-            car = (tr7_char_t)EOF;
+               car = (tr7_char_t)EOF;
+            }
          }
       }
    }
@@ -13085,11 +13085,7 @@ static port_t *get_optional_outport(tr7_engine_t tsc, int nargs, int iarg)
 static eval_status_t proc_read_char(tr7_engine_t tsc, int nargs)
 {
    port_t *pt = get_optional_inport(tsc, nargs, 0);
-   if (pt->flags & port_codec_error)
-        return raise_file_error(tsc, "codec error", 0 < nargs ? tsc->stack.cur[0] : get_stdport(tsc, IDX_STDIN));
    tr7_char_t car = port_read_char(tsc, pt);
-   if (pt->flags & port_codec_error)
-     return raise_file_error(tsc, "codec error", 0 < nargs ? tsc->stack.cur[0] : get_stdport(tsc, IDX_STDIN));
    return do_pop_continue_char_or_EOF(tsc, nargs, car);
 }
 
@@ -13097,11 +13093,7 @@ static eval_status_t proc_read_char(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_peek_char(tr7_engine_t tsc, int nargs)
 {
    port_t *pt = get_optional_inport(tsc, nargs, 0);
-   if (pt->flags & port_codec_error)
-     return raise_file_error(tsc, "codec error", 0 < nargs ? tsc->stack.cur[0] : get_stdport(tsc, IDX_STDIN));
    tr7_char_t car = port_read_char(tsc, pt);
-   if (pt->flags & port_codec_error)
-     return raise_file_error(tsc, "codec error", 0 < nargs ? tsc->stack.cur[0] : get_stdport(tsc, IDX_STDIN));
    port_unread_char(tsc, pt, car);
    return do_pop_continue_char_or_EOF(tsc, nargs, car);
 }
@@ -13116,11 +13108,7 @@ static eval_status_t proc_read_line(tr7_engine_t tsc, int nargs)
 
    strbuff_start(tsc);
    for(;;) {
-      if (pt->flags & port_codec_error)
-         return raise_file_error(tsc, "codec error", 0 < nargs ? tsc->stack.cur[0] : get_stdport(tsc, IDX_STDIN));
       car = port_read_char(tsc, pt);
-      if (pt->flags & port_codec_error)
-         return raise_file_error(tsc, "codec error", 0 < nargs ? tsc->stack.cur[0] : get_stdport(tsc, IDX_STDIN));
       if (car == (tr7_char_t)EOF && strbuff_length(tsc) == 0)
          return do_pop_continue_EOF(tsc, nargs);
       if (car == (tr7_char_t)EOF || car == '\n') {
@@ -13168,13 +13156,7 @@ static eval_status_t proc_read_string(tr7_engine_t tsc, int nargs)
    tr7_int_t idx, len = tr7_to_int(tsc->stack.cur[0]);
    strbuff_start(tsc);
    for (idx = 0 ; idx < len ; idx++) {
-      if (pt->flags & port_codec_error) {
-         return raise_file_error(tsc, "codec error", 1 < nargs ? tsc->stack.cur[1] : get_stdport(tsc, IDX_STDIN));
-      }
       car = port_read_char(tsc, pt);
-      if (pt->flags & port_codec_error) {
-         return raise_file_error(tsc, "codec error", 1 < nargs ? tsc->stack.cur[1] : get_stdport(tsc, IDX_STDIN));
-      }
       if (car == (tr7_char_t)EOF)
          break;
       if (!strbuff_add(tsc, car))

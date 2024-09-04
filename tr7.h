@@ -588,6 +588,18 @@ TR7_EXPORT double tr7_to_double(tr7_t item);
 #define TR7_CHAR_MAX      (TR7_VSP_UVALUE_MAX > UINT_MAX ? UINT_MAX \
                                                          : TR7_VSP_UVALUE_MAX)
 /*
+* ### Some predefined characters
+*/
+#define TR7_CHAR_REPLACEMENT         ((tr7_char_t)0xFFFD)
+#define TR7_IS_CHAR_REPLACEMENT(c)   ((c) == TR7_CHAR_REPLACEMENT)
+#define TR7_REPLACEMENT_CHAR         TR7_FROM_CHAR(TR7_CHAR_REPLACEMENT)
+#define TR7_IS_REPLACEMENT_CHAR(t)   TR7EQ(t, TR7_REPLACEMENT_CHAR)
+/*
+* UNICODE defines the 'REPLACEMENT CHARACTER' (U+FFFD) that is used
+* to replace a character whose value is unrepresentable in unicode.
+* It is given here as a tr7_char_t constant: TR7_CHAR_REPLACEMENT
+* and as a tr7_t value: TR7_REPLACEMENT_CHAR.
+*
 * ### functions for manipulating characters
 */
 TR7_EXPORT int tr7_is_character(tr7_t item);
