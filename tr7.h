@@ -55,7 +55,7 @@
 typedef double            *tr7_double_t;
 typedef intptr_t           tr7_int_t;
 typedef uintptr_t          tr7_uint_t;
-typedef unsigned int       tr7_char_t;
+typedef int_fast32_t       tr7_char_t;
 typedef struct tr7_pair   *tr7_pair_t;
 typedef union  tr7_cell   *tr7_cell_t;
 typedef struct tr7_engine *tr7_engine_t;
@@ -591,7 +591,7 @@ TR7_EXPORT double tr7_to_double(tr7_t item);
 * ### Some predefined characters
 */
 #define TR7_CHAR_REPLACEMENT         ((tr7_char_t)0xFFFD)
-#define TR7_IS_CHAR_REPLACEMENT(c)   ((c) == TR7_CHAR_REPLACEMENT)
+#define TR7_IS_CHAR_REPLACEMENT(c)   (((tr7_char_t)(c)) == TR7_CHAR_REPLACEMENT)
 #define TR7_REPLACEMENT_CHAR         TR7_FROM_CHAR(TR7_CHAR_REPLACEMENT)
 #define TR7_IS_REPLACEMENT_CHAR(t)   TR7EQ(t, TR7_REPLACEMENT_CHAR)
 /*
@@ -599,6 +599,15 @@ TR7_EXPORT double tr7_to_double(tr7_t item);
 * to replace a character whose value is unrepresentable in unicode.
 * It is given here as a tr7_char_t constant: TR7_CHAR_REPLACEMENT
 * and as a tr7_t value: TR7_REPLACEMENT_CHAR.
+*/
+#define TR7_CHAR_EOF                 ((tr7_char_t)EOF)
+#define TR7_IS_CHAR_EOF(c)           (((tr7_char_t)(c)) == TR7_CHAR_EOF)
+#define TR7_EOF_CHAR                 TR7_FROM_CHAR(TR7_CHAR_EOF)
+#define TR7_IS_EOF_CHAR(t)           TR7EQ(t, TR7_EOF_CHAR)
+/*
+* The representation of EOF as a character is used internally in TR7.
+* It should normally never be returned by any function.
+* Note that it is a negative value.
 *
 * ### functions for manipulating characters
 */
