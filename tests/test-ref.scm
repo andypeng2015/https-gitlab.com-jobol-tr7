@@ -1059,7 +1059,9 @@ radix
 (string<=? "123" "123" "123" "456")
 
 (string-upcase "Hello")
+(string-upcase "ööö")
 (string-downcase "Hello")
+(string-downcase "ÖÖÖ")
 (string-foldcase "Hello")
 
 (string-append "123" "456" "789")

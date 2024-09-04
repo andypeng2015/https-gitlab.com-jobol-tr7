@@ -12013,7 +12013,7 @@ static eval_status_t proc_string_ge_ci(tr7_engine_t tsc, int nargs)
    return do_string_compare_ci(tsc, nargs, Tr7_Cmp_Greater_Or_Equal);
 }
 
-static eval_status_t do_change_case(tr7_engine_t tsc, int nargs, int (*cvtfun)(int))
+static eval_status_t do_change_case(tr7_engine_t tsc, int nargs, wint_t (*cvtfun)(wint_t))
 {
    uint8_t *rstr;
    tr7_char_t car;
@@ -12022,14 +12022,14 @@ static eval_status_t do_change_case(tr7_engine_t tsc, int nargs, int (*cvtfun)(i
    size_t index, len2, len = TR7_SIZE_STRING(x);
    for (len2 = 0, index = 0 ; index < len ;) {
       index += utf8_to_char(&str[index], &car);
-      len2 += char_length((tr7_char_t)cvtfun((int)car));
+      len2 += char_length((tr7_char_t)cvtfun((wint_t)car));
    }
    r = tr7_make_string_noinit(tsc, len2);
    if (TR7_IS_STRING(r)) {
       rstr = TR7_CONTENT_STRING(r);
       for (index = 0 ; index < len ; ) {
          index += utf8_to_char(&str[index], &car);
-         rstr += char_to_utf8((tr7_char_t)cvtfun((int)car), rstr);
+         rstr += char_to_utf8((tr7_char_t)cvtfun((wint_t)car), rstr);
       }
    }
    return do_pop_continue_single(tsc, 1, r);
@@ -12038,13 +12038,13 @@ static eval_status_t do_change_case(tr7_engine_t tsc, int nargs, int (*cvtfun)(i
 /* implement 'string-upcase' */
 static eval_status_t proc_string_upcase(tr7_engine_t tsc, int nargs)
 {
-   return do_change_case(tsc, nargs, toupper);
+   return do_change_case(tsc, nargs, towupper);
 }
 
 /* implement 'string-downcase' and 'string-foldcase' */
 static eval_status_t proc_string_downcase(tr7_engine_t tsc, int nargs)
 {
-   return do_change_case(tsc, nargs, tolower);
+   return do_change_case(tsc, nargs, towlower);
 }
 #endif
 /*************************************************************************
