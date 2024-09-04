@@ -5,6 +5,9 @@
    - move IO from WIDE to UTF8 (#37): now compatible with printf!
    - add install target in Makefile
 
+* Improvements
+   - improve formatting of symbols (!13)
+
 # 1.0.14 (2024/08/31)
 
 * Fixes

@@ -1404,7 +1404,7 @@ tr7> (kind2-get2 k22)
 223
 tr7> (kind22-get k22)
 224
-tr7> ((|λ| x (for-each display x)) "hello" #\space "world!" #\newline)
+tr7> ((λ x (for-each display x)) "hello" #\space "world!" #\newline)
 hello world!
 tr7> 1000000
 1000000
@@ -1424,5 +1424,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 74485 items were recovered (595880), 149986632 free now (1199893056/1200000000).
+gc...done: 75254 items were recovered (602032), 149986600 free now (1199892800/1200000000).
 tr7> 
