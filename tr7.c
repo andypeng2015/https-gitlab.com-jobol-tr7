@@ -7524,20 +7524,30 @@ static tr7_t scan_shareds(tr7_engine_t tsc, tr7_t item)
    return anchors;
 }
 
-static int is_simple_symbol(const char *str, int len)
+static int is_simple_symbol(const char *str, unsigned len)
 {
-   int sta = 0, idx = 0;
-   while(idx < len) {
-      char c = str[idx++];
-      if (iswalpha(c))
+   int sta = 0;
+   unsigned idx = 0;
+   while (idx < len) {
+      tr7_char_t c;
+      unsigned n = utf8_to_char((const uint8_t *)&str[idx], &c);
+      if (n == 0)
+         break;
+      if (n == 1) {
+         if (isalpha(c))
+            sta = 2;
+         else if (c == '.')
+            sta++;
+         else if (c < '0' || c > '9') {
+            if (!strchr("!$%&*+-/:<=>?@^_~", c))
+               return 0;
+            sta = 2;
+         }
+      } else if (iswalpha((wchar_t)c))
          sta = 2;
-      else if (c == '.')
-         sta++;
-      else if (!iswdigit(c)) {
-         if (!strchr("!$%&*+-/:<=>?@^_~", c))
-            return 0;
-         sta = 2;
-      }
+      else
+         break;
+      idx += n;
    }
    return sta > 1;
 }
