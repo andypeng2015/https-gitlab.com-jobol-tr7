@@ -3117,7 +3117,8 @@ static tr7_compare_t char_cmp(tr7_char_t a, tr7_char_t b)
 #if USE_SCHEME_CHAR
 static tr7_compare_t char_cmp_ci(tr7_char_t a, tr7_char_t b)
 {
-   return char_cmp(towupper(a), towupper(b));
+   return char_cmp((tr7_char_t)towupper((wint_t)a),
+                   (tr7_char_t)towupper((wint_t)b));
 }
 #endif
 /*
@@ -7546,7 +7547,7 @@ static int is_simple_symbol(const char *str, unsigned len)
                return 0;
             sta = 2;
          }
-      } else if (iswalpha((wchar_t)c))
+      } else if (iswalpha((wint_t)c))
          sta = 2;
       else
          break;
@@ -11925,38 +11926,38 @@ static eval_status_t proc_char_ge_ci(tr7_engine_t tsc, int nargs)
 /* implement 'char-alphabetic?' */
 static eval_status_t proc_char_is_alpha(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, iswalpha(TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, iswalpha((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-numeric?' */
 static eval_status_t proc_char_is_num(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, iswdigit(TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, iswdigit((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-whitespace?' */
 static eval_status_t proc_char_is_space(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, iswspace(TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, iswspace((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-upper-case?' */
 static eval_status_t proc_char_is_upper(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, iswupper(TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, iswupper((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-lower-case?' */
 static eval_status_t proc_char_is_lower(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, iswlower(TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, iswlower((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-upcase' */
 static eval_status_t proc_char_upcase(tr7_engine_t tsc, int nargs)
 {
    tr7_char_t c = TR7_TO_CHAR(tsc->stack.cur[0]);
-   c = towupper(c);
+   c = (tr7_char_t)towupper((wint_t)c);
    return do_pop_continue_single(tsc, 1, TR7_FROM_CHAR(c));
 }
 
