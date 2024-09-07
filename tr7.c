@@ -3105,6 +3105,28 @@ int tr7_is_character(tr7_t t)
    return TR7_IS_CHAR(t);
 }
 /*
+* is 'car' a valid UNICODE codepoint?
+*/
+static int is_char_unicode(tr7_char_t car)
+{
+   return (0 <= car && car <= 0xD7FF)
+       || (0xE000 <= car && car < 0x10FFFF);
+}
+/*
+* is 'car' a valid UNICODE codepoint?
+*/
+static tr7_char_t to_char_unicode(tr7_char_t car)
+{
+   return is_char_unicode(car) ? car : TR7_CHAR_REPLACEMENT;
+}
+/*
+* is 't' a character and a unicode character?
+*/
+int tr7_is_unicode_character(tr7_t t)
+{
+   return TR7_IS_CHAR(t) && is_char_unicode(TR7_TO_CHAR(t));
+}
+/*
 * compare characters
 */
 static tr7_compare_t char_cmp(tr7_char_t a, tr7_char_t b)
@@ -11953,6 +11975,12 @@ static eval_status_t proc_char_is_lower(tr7_engine_t tsc, int nargs)
    return do_pop_continue_boolean(tsc, 1, iswlower((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
+/* implement 'char-unicode?' */
+static eval_status_t proc_char_is_unicode(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_boolean(tsc, 1, is_char_unicode(TR7_TO_CHAR(tsc->stack.cur[0])));
+}
+
 /* implement 'char-upcase' */
 static eval_status_t proc_char_upcase(tr7_engine_t tsc, int nargs)
 {
@@ -19934,6 +19962,7 @@ _BEGIN_LIBRARY_(char, "scheme/char")
    _PROC___(proc_string_upcase, "string-upcase", 1, 1, TR7ARG_STRING, STRUP)
    _PROC___(proc_string_downcase, "string-downcase", 1, 1, TR7ARG_STRING, STRDOWN)
    _PROC___(proc_string_downcase, "string-foldcase", 1, 1, TR7ARG_STRING, STRFOLD) /* ALIAS */
+   _PROC___(proc_char_is_unicode, "char-unicode?", 1, 1, TR7ARG_CHAR, CHARUNICODE)
 _END_LIBRARY_(char)
 #endif
 

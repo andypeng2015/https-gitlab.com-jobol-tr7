@@ -612,11 +612,15 @@ TR7_EXPORT double tr7_to_double(tr7_t item);
 * ### functions for manipulating characters
 */
 TR7_EXPORT int tr7_is_character(tr7_t item);
+TR7_EXPORT int tr7_is_unicode_character(tr7_t item);
 TR7_EXPORT tr7_t tr7_from_character(tr7_engine_t tsc, tr7_char_t value);
 TR7_EXPORT tr7_char_t tr7_to_character(tr7_t item);
 /*
 * The function `tr7_is_character` test if `item` is a TR7 character and returns
 * 1 if it is the case and 0 otherwise.
+*
+* The function `tr7_is_unicode_character` test if `item` is a TR7 character
+* and is a valid unicode codepoint, 1 if it is the case and 0 otherwise.
 *
 * The function `tr7_from_character` returns the tr7_t instance for the character
 * of 'value'.
