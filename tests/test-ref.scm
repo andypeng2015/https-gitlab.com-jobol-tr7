@@ -1431,6 +1431,13 @@ radix
 (define plus #;(this works) (lambda (x #;(this works) y #;(this no more error on tr7)) #;(this works) (+ x y)))
 (plus 4 5)
 
+;;;; character replacements
+
+(map char->integer (map integer->char (list 0 #xd7ff #xd800 #xdfff #xe000 #x10ffff #x110000 #xffffffff)))
+(map char-unicode? (map integer->char (list 0 #xd7ff #xd800 #xdfff #xe000 #x10ffff #x110000 #xffffffff)))
+(list->string (map integer->char (list 0 #xd #x41 #xe0 #xffffffff)))
+(write-char (integer->char #xffffffffffff))
+(string->utf8 (string (integer->char #xffffffffffff)))
 
 ;;;; END
 

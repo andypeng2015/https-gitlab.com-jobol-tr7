@@ -3110,7 +3110,7 @@ int tr7_is_character(tr7_t t)
 static int is_char_unicode(tr7_char_t car)
 {
    return (0 <= car && car <= 0xD7FF)
-       || (0xE000 <= car && car < 0x10FFFF);
+       || (0xE000 <= car && car <= 0x10FFFF);
 }
 /*
 * is 'car' a valid UNICODE codepoint?
@@ -3144,11 +3144,9 @@ static tr7_compare_t char_cmp_ci(tr7_char_t a, tr7_char_t b)
 }
 #endif
 /*
-* handle utf8 internal encoding
-* even if not optimal in most cases, internal utf8 encoding was
-* chosen for its natural compatibility with english language
+* handle extended utf8 encoding
 */
-static unsigned char_to_utf8(tr7_char_t car, uint8_t *utf8)
+static unsigned char_to_xtf8(tr7_char_t car, uint8_t *utf8)
 {
    if (car <= 0x7F) { /* 0xxxxxxx */
       utf8[0] = (uint8_t)car;
@@ -3192,10 +3190,19 @@ static unsigned char_to_utf8(tr7_char_t car, uint8_t *utf8)
    return 0;
 }
 /*
+* handle utf8 encoding
+* even if not optimal in most cases, internal utf8 encoding was
+* chosen for its natural compatibility with english language
+*/
+static unsigned char_to_utf8(tr7_char_t car, uint8_t *utf8)
+{
+   return char_to_xtf8(to_char_unicode(car), utf8);
+}
+/*
 * convert an 'utf8' sequence to character 'car'
 * returns the length of the byte sequence or 0 on error
 */
-static unsigned utf8_to_char(const uint8_t *utf8, tr7_char_t *car)
+static unsigned xtf8_to_char(const uint8_t *utf8, tr7_char_t *car)
 {
    uint8_t x = utf8[0];
    if (x < 128) { /* 0xxxxxxx */
@@ -3245,9 +3252,24 @@ static unsigned utf8_to_char(const uint8_t *utf8, tr7_char_t *car)
    return 0;
 }
 /*
+* convert an 'utf8' sequence to character 'car'
+* returns the length of the byte sequence or 0 on error
+*/
+static unsigned utf8_to_char(const uint8_t *utf8, tr7_char_t *car)
+{
+   tr7_char_t c;
+   unsigned resu = xtf8_to_char(utf8, &c);
+   if (resu == 0) {
+      *car = TR7_CHAR_REPLACEMENT;
+      return 1;
+   }
+   *car = to_char_unicode(c);
+   return resu;
+}
+/*
 * get the length in bytes of the utf8 representation of 'var'
 */
-static unsigned char_length(tr7_char_t car)
+static unsigned char_xtf8_length(tr7_char_t car)
 {
    if (car <= 0x7F)
       return 1;
@@ -3264,10 +3286,17 @@ static unsigned char_length(tr7_char_t car)
    return 0;
 }
 /*
-* get the length in byte of the utf8 sequence whose first
-* byt is 'utf8' or return 0 if the byte is invalid utf8 header
+* get the length in bytes of the utf8 representation of 'car'
 */
-static unsigned utf8_length(uint8_t utf8)
+static unsigned char_utf8_length(tr7_char_t car)
+{
+   return char_xtf8_length(to_char_unicode(car));
+}
+/*
+* get the length in byte of the extended utf8 sequence whose first
+* byte is 'utf8' or return 0 if the byte is invalid utf8 header
+*/
+static unsigned xtf8_length(uint8_t utf8)
 {
    if (utf8 < 128)
       return 1;
@@ -3293,7 +3322,7 @@ static size_t utf8str_nchars(const uint8_t *str, size_t length)
    unsigned nb;
    size_t nchars = 0, index = 0;
    while (index < length) {
-      nb = utf8_length((uint8_t)str[index]);
+      nb = xtf8_length((uint8_t)str[index]);
       if (!nb)
          break;
       index += nb;
@@ -3312,9 +3341,9 @@ static ssize_t utf8str_offset_end(const uint8_t *sutf8, size_t length, size_t po
          return (ssize_t)index;
       if (index >= length)
          return -1;
-      nb = utf8_length(sutf8[index]);
+      nb = xtf8_length(sutf8[index]);
       if (!nb)
-         return -1;
+         return -2;
       index += nb;
       pos--;
    }
@@ -3330,9 +3359,9 @@ static ssize_t utf8str_offset(const uint8_t *sutf8, size_t length, size_t pos)
          return -1;
       if (!pos)
          return (ssize_t)index;
-      nb = utf8_length(sutf8[index]);
+      nb = xtf8_length(sutf8[index]);
       if (!nb)
-         return -1;
+         return -2;
       index += nb;
       pos--;
    }
@@ -3342,9 +3371,13 @@ static ssize_t utf8str_offset(const uint8_t *sutf8, size_t length, size_t pos)
 */
 static int utf8str_is_valid(const uint8_t *sutf8, size_t length)
 {
+   tr7_char_t car;
    while (length) {
-      unsigned len = utf8_length(*sutf8);
+      unsigned len = xtf8_length(*sutf8);
       if (!len || len > length)
+         return 0;
+      xtf8_to_char(sutf8, &car);
+      if (!is_char_unicode(car))
          return 0;
       sutf8 += len;
       length -= len;
@@ -3666,9 +3699,10 @@ tr7_char_t tr7_string_ref(tr7_t string, size_t pos)
    const uint8_t *str = (uint8_t*)TR7_CONTENT_STRING(string);
    size_t length = TR7_SIZE_STRING(string);
    ssize_t offset = utf8str_offset(str, length, pos);
-   if (offset >= 0 && utf8_to_char(&str[offset], &car))
-      return car;
-   return TR7_CHAR_EOF;
+   if (offset < 0)
+      return TR7_CHAR_EOF;
+   utf8_to_char(&str[offset], &car);
+   return car;
 }
 /*
 * set the character of the 'string' at the position 'pos' (in characters)
@@ -3683,8 +3717,8 @@ int tr7_string_set(tr7_engine_t tsc, tr7_t string, size_t pos, tr7_char_t car)
    ssize_t offset = utf8str_offset(str, length, pos);
    if (offset < 0)
       return 0; /* invalid position */
-   nbef = utf8_length(str[offset]); /* utf8 length before */
-   naft = char_length(car); /* utf8 length after */
+   nbef = xtf8_length(str[offset]); /* utf8 length before */
+   naft = char_utf8_length(car); /* utf8 length after */
    if (naft <= nbef) {
       char_to_utf8(car, &str[offset]);
       if (naft < nbef) {
@@ -6058,6 +6092,11 @@ static tr7_t port_rep_get_bytevector(tr7_engine_t tsc, port_t * pt)
 *
 * Routines for reading
 */
+static tr7_char_t saw_eof(port_t *pt)
+{
+   pt->flags |= port_saw_EOF;
+   return TR7_CHAR_EOF;
+}
 
 static tr7_char_t port_read_char(tr7_engine_t tsc, port_t *pt)
 {
@@ -6065,28 +6104,25 @@ static tr7_char_t port_read_char(tr7_engine_t tsc, port_t *pt)
    if (pt->unread.count)
       car = pt->unread.stack[--pt->unread.count];
    else if (pt->flags & port_file) {
+      unsigned n;
       uint8_t buf[UTF8BUFFSIZE];
       size_t sz = fread(buf, 1, 1, pt->rep.stdio.file);
-      unsigned n = sz == 0 ? 0 : utf8_length(buf[0]);
-      if (n == 1)
-         car = (tr7_char_t)buf[0];
+      if (sz == 0)
+         return saw_eof(pt);
+      n = xtf8_length(buf[0]);
+      if (n == 0)
+         car = TR7_CHAR_REPLACEMENT;
       else {
          if (n > 1)
             sz = fread(&buf[1], n - 1, 1, pt->rep.stdio.file);
-         if (sz == 0 || n == 0 || utf8_to_char(buf, &car) != n) {
-            if (sz != 0)
-               car = TR7_CHAR_REPLACEMENT;
-            else {
-               pt->flags |= port_saw_EOF;
-               car = TR7_CHAR_EOF;
-            }
-         }
+         if (sz == 0)
+            car = TR7_CHAR_REPLACEMENT;
+         else
+            utf8_to_char(buf, &car);
       }
    }
-   else if (pt->rep.inmem.curr >= pt->rep.inmem.end) {
-      pt->flags |= port_saw_EOF;
-      car = TR7_CHAR_EOF;
-   }
+   else if (pt->rep.inmem.curr >= pt->rep.inmem.end)
+      return saw_eof(pt);
    else
       pt->rep.inmem.curr += utf8_to_char((uint8_t*)pt->rep.inmem.curr, &car);
    return car;
@@ -6186,9 +6222,6 @@ static int port_write_chars_length(tr7_engine_t tsc, port_t *pt, const tr7_char_
    if (pt->flags & port_file) {
       for (idx = 0 ; idx < len ; idx++) {
          unsigned n = char_to_utf8(s[idx], buffer);
-         if (n == 0)
-            /* replace invalid s[idx] with TR7_CHAR_REPLACEMENT */
-            n = char_to_utf8(TR7_CHAR_REPLACEMENT, buffer);
          if (fwrite(buffer, 1, n, pt->rep.stdio.file) != n)
             return 0;
       }
@@ -6488,7 +6521,7 @@ static tr7_char_t decode_character(const char *s, size_t length)
 {
    tr7_char_t c;
    char f = *s;
-   unsigned lf = utf8_length((uint8_t)f);
+   unsigned lf = xtf8_length((uint8_t)f);
    if (lf == 0 || lf > length)
       c = TR7_CHAR_EOF;
    else if (lf == length)
@@ -11517,7 +11550,7 @@ static eval_status_t proc_string(tr7_engine_t tsc, int nargs)
       c = tsc->stack.cur[idx];
       if (!TR7_IS_CHAR(c))
          return raise_error_msg_obj(tsc, "expected char but got ", c);
-      len += char_length(TR7_TO_CHAR(c));
+      len += char_utf8_length(TR7_TO_CHAR(c));
    }
    res = tr7_make_string_noinit(tsc, len);
    if (!TR7_IS_NIL(res)) {
@@ -11743,7 +11776,7 @@ static eval_status_t proc_list_to_string(tr7_engine_t tsc, int nargs)
    for (len = 0, it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       if (!TR7_IS_CHAR(TR7_CAR(it)))
          return raise_error_msg_obj(tsc, "expected char but got ", TR7_CAR(lst));
-      len += char_length(TR7_TO_CHAR(TR7_CAR(it)));
+      len += char_utf8_length(TR7_TO_CHAR(TR7_CAR(it)));
    }
    res = tr7_make_string_noinit(tsc, len);
    if (!TR7_IS_NIL(res)) {
@@ -12051,7 +12084,7 @@ static eval_status_t do_change_case(tr7_engine_t tsc, int nargs, wint_t (*cvtfun
    size_t index, len2, len = TR7_SIZE_STRING(x);
    for (len2 = 0, index = 0 ; index < len ;) {
       index += utf8_to_char(&str[index], &car);
-      len2 += char_length((tr7_char_t)cvtfun((wint_t)car));
+      len2 += char_utf8_length((tr7_char_t)cvtfun((wint_t)car));
    }
    r = tr7_make_string_noinit(tsc, len2);
    if (TR7_IS_STRING(r)) {
@@ -12207,7 +12240,7 @@ static eval_status_t proc_vector_to_string(tr7_engine_t tsc, int nargs)
       car = subd.items[idx];
       if (!TR7_IS_CHAR(car))
          return raise_error_msg_obj(tsc, "expected char but got ", car);
-      len += char_length(TR7_TO_CHAR(car));
+      len += char_utf8_length(TR7_TO_CHAR(car));
    }
 
    res = tr7_make_string_noinit(tsc, len);
@@ -12784,7 +12817,7 @@ static eval_status_t _oper_strmap_then(tr7_engine_t tsc)
    tr7_t port = tsc->stack.cur[1];
    if (!TR7_IS_CHAR(tsc->values[0]))
       return raise_error_msg(tsc, "character expected as result of string-map proc");
-   port_write_char(tsc, TR7__PORT__PORT(port), TR7_TO_CHAR(tsc->values[0]));
+   port_write_char(tsc, TR7__PORT__PORT(port), to_char_unicode(TR7_TO_CHAR(tsc->values[0])));
    return strmap_aux(tsc);
 }
 
@@ -13299,7 +13332,7 @@ static eval_status_t proc_write_char(tr7_engine_t tsc, int nargs)
 {
    tr7_char_t car = TR7_TO_CHAR(tsc->stack.cur[0]);
    port_t *pt = get_optional_outport(tsc, nargs, 1);
-   port_write_char(tsc, pt, car);
+   port_write_char(tsc, pt, to_char_unicode(car));
    return do_pop_continue_void(tsc, nargs);
 }
 

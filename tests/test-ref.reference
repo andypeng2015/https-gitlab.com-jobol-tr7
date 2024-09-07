@@ -1423,10 +1423,19 @@ tr7> 1000000
 tr7> (define plus (lambda (x y) (+ x y)))
 tr7> (plus 4 5)
 9
+tr7> (map char->integer (map integer->char (list 0 55295 55296 57343 57344 1114111 1114112 4294967295)))
+(0 55295 55296 57343 57344 1114111 1114112 576460752303423487)
+tr7> (map char-unicode? (map integer->char (list 0 55295 55296 57343 57344 1114111 1114112 4294967295)))
+(#t #t #f #f #t #t #f #f)
+tr7> (list->string (map integer->char (list 0 13 65 224 4294967295)))
+"\x00;\rAà�"
+tr7> (write-char (integer->char 281474976710655))
+�tr7> (string->utf8 (string (integer->char 281474976710655)))
+#u8(239 191 189)
 tr7> (display "END\n")
 END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 75372 items were recovered (602976), 149986584 free now (1199892672/1200000000).
+gc...done: 76175 items were recovered (609400), 149986538 free now (1199892304/1200000000).
 tr7> 

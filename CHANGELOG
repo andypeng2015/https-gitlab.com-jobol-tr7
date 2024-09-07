@@ -9,6 +9,7 @@
 * Improvements
    - improve formatting of symbols (!13)
    - return UNICODE REPLACEMENT character on character read error
+   - write UNICODE REPLACEMENT character when needed
 
 # 1.0.14 (2024/08/31)
 
