@@ -255,6 +255,13 @@ TR7 also provides some utility libraries in the directory `tr7libs`.
   (scheme box)    | boxes library, equals (srfi 111), R7RS-large (but also builtin see above)
   (scheme r5rs)   | compatibility to R5RS, from R7RS-small (not built-in)
 
+TR7 also prides few helper functions in more than the standards:
+
+   library            | helpers
+ ---------------------|------------------------------
+   (scheme base)      | string-hash, hash, hash-by-identity (SRFI-69)
+   (scheme char)      | string-ci-hash (SRFI-69), char-unicode?
+
 
 Programmer's Reference
 ----------------------

@@ -1439,6 +1439,18 @@ radix
 (write-char (integer->char #xffffffffffff))
 (string->utf8 (string (integer->char #xffffffffffff)))
 
+;;;; built in hashing
+
+(hash-by-identity 1)
+(hash-by-identity '())
+(hash-by-identity #f)
+(hash-by-identity #t)
+(hash-by-identity #\A)
+; test of other values may differ from arch 32 bits and arch 64 bits
+;(string-hash "a string" 1024)
+;(symbol-hash '|a string| 1024)
+;(string-ci-hash "A StRinG" 1024)
+
 ;;;; END
 
 (display "END\n")

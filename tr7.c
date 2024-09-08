@@ -3385,24 +3385,6 @@ static int utf8str_is_valid(const uint8_t *sutf8, size_t length)
    return 1;
 }
 /*
-* Computes a hashing code for the key
-* the returned value is wrapped to be in the
-* interval 0 .. table_size - 1
-*
-* There is no case folding because the effect of the directive
-* #!fold-case is to translate to lowercases before hashing.
-*/
-static unsigned int utf8str_hash(const uint8_t *sutf8, size_t length)
-{
-   unsigned int hashed = (unsigned int)length;
-   const uint8_t *end = &sutf8[length];
-   while (sutf8 != end)
-      hashed = (hashed << 5)
-             + (hashed >> (sizeof(unsigned int) * CHAR_BIT - 5))
-             + (unsigned int)*sutf8++;
-   return hashed;
-}
-/*
 * convert 'length' bytes of 'src' in lower characters in 'dst'
 * TODO not frankly neither UNICODE nor UTF8, to be fixed
 */
@@ -3915,6 +3897,98 @@ tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector)
 }
 /*
 **************************************************************************
+* SECTION HASHING - computing of hash code on items
+* ---------------
+*/
+static tr7_uint_t hash_any(tr7_t item);
+/*
+* hash a blob of memory
+*/
+static tr7_uint_t hash_memory(const void *ptr, size_t size)
+{
+   tr7_uint_t hashed = (tr7_uint_t)size;
+   const uint8_t *it = (const uint8_t*)ptr, *end = &it[size];
+   while (it != end)
+      hashed = (hashed << 7)
+             + (hashed >> (sizeof(tr7_uint_t) * CHAR_BIT - 7))
+             + (tr7_uint_t)*it++;
+   return hashed;
+}
+/*
+* hash a vector of tr7_t values
+*/
+static tr7_uint_t hash_vector(const tr7_t *vec, size_t count)
+{
+   tr7_uint_t hashed = (tr7_uint_t)count;
+   const tr7_t *end = &vec[count];
+   while (vec != end)
+      hashed = (hashed << 7)
+             + (hashed >> (sizeof(tr7_uint_t) * CHAR_BIT - 7))
+             + hash_any(*vec++);
+   return hashed;
+}
+/*
+* Computes a hashing code for the key
+* the returned value is wrapped to be in the
+* interval 0 .. table_size - 1
+*/
+static tr7_uint_t hash_utf8str(const uint8_t *sutf8, size_t length, int fold)
+{
+   tr7_char_t car;
+   tr7_uint_t hashed = (tr7_uint_t)length;
+   const uint8_t *end = &sutf8[length];
+   while (sutf8 < end) {
+      unsigned n = utf8_to_char(sutf8, &car);
+      if (fold)
+         car = (tr7_char_t)towlower((wint_t)car);
+      hashed = (hashed << 5)
+             + (hashed >> (sizeof(hashed) * CHAR_BIT - 5))
+             + (tr7_uint_t)car;
+      sutf8 += n;
+   }
+   return hashed >> 1; /* ensure fit also an integer */
+}
+/*
+* hash any tr7_t value
+*/
+static tr7_uint_t hash_any(tr7_t item)
+{
+   tr7_cell_t cell;
+   switch (TR7_TAG(item)) {
+   case TR7_TAG_DOUBLE:
+      return hash_memory(TR7_TO_DOUBLE(item), sizeof(double));
+
+   case TR7_TAG_PAIR:
+      return hash_any(TR7_CAR(item)) + hash_any(TR7_CAR(item));
+
+   case TR7_TAG_CELL:
+      cell = TR7_TO_CELL(item);
+      switch (TR7_CELL_KIND(cell)) {
+      case Tr7_Head_Kind_String:
+      case Tr7_Head_Kind_Symbol:
+         return hash_utf8str(TR7_CELL_CONTENT_BUFFER(cell),
+                             TR7_CELL_LENGTH_BUFFER(cell), 0);
+
+      case Tr7_Head_Kind_Byte_Vector:
+         return hash_memory(TR7_CELL_CONTENT_BUFFER(cell),
+                            TR7_CELL_LENGTH_BUFFER(cell));
+
+      case Tr7_Head_Kind_Record:
+      case Tr7_Head_Kind_Vector:
+      case Tr7_Head_Kind_Box:
+         return hash_vector(TR7_CELL_VECTOR_ITEMS(cell),
+                            TR7_CELL_VECTOR_LENGTH(cell));
+      default:
+         break;
+      }
+      break;
+   default:
+      break;
+   }
+   return TR7_TO_UINT(item);
+}
+/*
+**************************************************************************
 * SECTION SYMBOLS_SET - Management of symbol set
 * -------------------
 *
@@ -3938,8 +4012,8 @@ static tr7_t symbols_set_initial_value(tr7_engine_t tsc, unsigned size)
 */
 tr7_t tr7_symbol_lookup(tr7_engine_t tsc, const char *name, size_t length, int copy, int create)
 {
-   unsigned hash = utf8str_hash((const uint8_t*)name, length);
-   unsigned index = hash % (unsigned)TR7_LENGTH_VECTOR(tsc->symbols_set);
+   tr7_uint_t hash = hash_utf8str((const uint8_t*)name, length, 0); /* no folding */
+   size_t index = (size_t)(hash % (size_t)TR7_LENGTH_VECTOR(tsc->symbols_set));
    tr7_t s, x, h = TR7_ITEM_VECTOR(tsc->symbols_set, index);
    /* search in set */
    for (x = h ; !TR7_IS_NIL(x) ; x = TR7_CDR(x)) {
@@ -3978,13 +4052,13 @@ tr7_t tr7_get_symbol_length(tr7_engine_t tsc, const char *name, size_t length, i
 static void symbols_set_add_predefined_symbols(tr7_engine_t tsc)
 {
    unsigned idx = sizeof predefined_symbols / sizeof *predefined_symbols;
-   unsigned szset = (unsigned)TR7_LENGTH_VECTOR(tsc->symbols_set);
+   size_t szset = (size_t)TR7_LENGTH_VECTOR(tsc->symbols_set);
    while(idx) {
       const struct tr7_buffer *buffer = &predefined_symbols[--idx];
       const uint8_t *name = TR7_SYMBOL_CONTENT(buffer);
       size_t length = TR7_SYMBOL_SIZE(buffer);
-      unsigned int hash = utf8str_hash((const uint8_t*)name, length);
-      unsigned int index = hash % szset;
+      tr7_uint_t hash = hash_utf8str((const uint8_t*)name, length, 0); /* no folding */
+      size_t index = (size_t)(hash % szset);
       tr7_t x = TR7_ITEM_VECTOR(tsc->symbols_set, index);
       tr7_t symbol = TR7_FROM_SYMBOL(buffer);
       TR7_ITEM_VECTOR(tsc->symbols_set, index) = tr7_cons(tsc, symbol, x);
@@ -10192,6 +10266,33 @@ static eval_status_t proc_equal(tr7_engine_t tsc, int nargs)
    int res = tr7_equal(tsc->stack.cur[0], tsc->stack.cur[1]);
    return do_pop_continue_boolean(tsc, 2, res);
 }
+/*
+* helper for any hash procedure
+*/
+static eval_status_t hash_bounding(tr7_engine_t tsc, int nargs, tr7_uint_t h)
+{
+   if (nargs > 1)
+      h = h % TR7_TO_UINT(tsc->stack.cur[1]);
+   else
+      h = h & TR7_INT_MAX_VAL;
+   return do_pop_continue_integer(tsc, nargs, (tr7_int_t)h);
+}
+/*
+* implement 'hash'
+*/
+static eval_status_t proc_hash(tr7_engine_t tsc, int nargs)
+{
+   tr7_uint_t h = hash_any(tsc->stack.cur[0]);
+   return hash_bounding(tsc, nargs, h);
+}
+/*
+* implement 'hash-by-identity'
+*/
+static eval_status_t proc_hash_by_identity(tr7_engine_t tsc, int nargs)
+{
+   tr7_uint_t h = TR7_TO_UINT(tsc->stack.cur[0]);
+   return hash_bounding(tsc, nargs, h);
+}
 /*************************************************************************
 * SECTION NUMBER_PROCS
 * --------------------
@@ -11468,6 +11569,14 @@ static eval_status_t proc_sym2str(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, 1, x);
 }
 
+/* implement 'symbol-hash' */
+static eval_status_t proc_symbol_hash(tr7_engine_t tsc, int nargs)
+{
+   tr7_t item = tsc->stack.cur[0];
+   tr7_uint_t h = hash_utf8str(TR7_CONTENT_SYMBOL(item), TR7_SIZE_SYMBOL(item), 0);
+   return hash_bounding(tsc, nargs, h);
+}
+
 /*************************************************************************
 * SECTION PROC_CHAR
 * -----------------
@@ -11958,6 +12067,14 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, nargs, to);
 }
 
+/* implement 'string-hash' */
+static eval_status_t proc_string_hash(tr7_engine_t tsc, int nargs)
+{
+   tr7_t item = tsc->stack.cur[0];
+   tr7_uint_t h = hash_utf8str(TR7_CONTENT_STRING(item), TR7_SIZE_STRING(item), 0);
+   return hash_bounding(tsc, nargs, h);
+}
+
 /*************************************************************************
 * SECTION PROC_SCHEME_CHAR
 * ------------------------
@@ -12128,6 +12245,15 @@ static eval_status_t proc_string_downcase(tr7_engine_t tsc, int nargs)
 {
    return do_change_case(tsc, nargs, towlower);
 }
+
+/* implement 'string-ci-hash' */
+static eval_status_t proc_string_ci_hash(tr7_engine_t tsc, int nargs)
+{
+   tr7_t item = tsc->stack.cur[0];
+   tr7_uint_t h = hash_utf8str(TR7_CONTENT_STRING(item), TR7_SIZE_STRING(item), 1);
+   return hash_bounding(tsc, nargs, h);
+}
+
 #endif
 /*************************************************************************
 * SECTION PROC_VECTOR
@@ -19719,6 +19845,10 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_eqv, "eqv?", 2, 2, TR7ARG_ANY, EQV)
    _PROC___(proc_equal, "equal?", 2, 2, TR7ARG_ANY, EQUAL)
 
+   /*------- hashing ----------*/
+   _PROC___(proc_hash, "hash", 1, 2, TR7ARG_ANY TR7ARG_NATURAL, HASH)
+   _PROC___(proc_hash_by_identity, "hash-by-identity", 1, 2, TR7ARG_ANY TR7ARG_NATURAL, IDHASH)
+
    /*------- number ----------*/
    _PROC___(proc_is_number, "number?", 1, 1, TR7ARG_ANY, NUMBERP)
    _PROC___(proc_is_complex, "complex?", 1, 1, TR7ARG_ANY, COMPLEXP)
@@ -19831,6 +19961,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_symbol_eq, "symbol=?", 1, INF_ARG, TR7ARG_ANY, SYMBOLEQP)
    _PROC___(proc_sym2str, "symbol->string", 1, 1, TR7ARG_SYMBOL, SYM2STR)
    _PROC___(proc_str2sym, "string->symbol", 1, 1, TR7ARG_STRING, STR2SYM)
+   _PROC___(proc_symbol_hash, "symbol-hash", 1, 2, TR7ARG_SYMBOL TR7ARG_NATURAL, SYMHASH)
 
    /*------- char ----------*/
    _PROC___(proc_is_char, "char?", 1, 1, TR7ARG_ANY, CHARP)
@@ -19861,6 +19992,7 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _PROC___(proc_string_copy, "string-copy", 1, 3, TR7ARG_STRING TR7ARG_NATURAL, STRCPY) /* TODO ALIAS? */
    _PROC___(proc_string_copy_to, "string-copy!", 3, 5, TR7ARG_STRING TR7ARG_NATURAL TR7ARG_STRING TR7ARG_NATURAL, STRCPYSET)
    _PROC___(proc_string_fill, "string-fill!", 2, 4, TR7ARG_STRING TR7ARG_CHAR TR7ARG_NATURAL, STRFILL)
+   _PROC___(proc_string_hash, "string-hash", 1, 2, TR7ARG_STRING TR7ARG_NATURAL, STRHASH)
 
    /*------- vector ----------*/
    _PROC___(proc_is_vector, "vector?", 1, 1, TR7ARG_ANY, VECTORP)
@@ -20016,6 +20148,7 @@ _BEGIN_LIBRARY_(char, "scheme/char")
    _PROC___(proc_string_downcase, "string-downcase", 1, 1, TR7ARG_STRING, STRDOWN)
    _PROC___(proc_string_downcase, "string-foldcase", 1, 1, TR7ARG_STRING, STRFOLD) /* ALIAS */
    _PROC___(proc_char_is_unicode, "char-unicode?", 1, 1, TR7ARG_CHAR, CHARUNICODE)
+   _PROC___(proc_string_ci_hash, "string-ci-hash", 1, 2, TR7ARG_STRING TR7ARG_NATURAL, STRCIHASH)
 _END_LIBRARY_(char)
 #endif
 
