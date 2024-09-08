@@ -2665,7 +2665,7 @@ tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr)
    unsigned npair, ncell;
 
    /* trivial empty case */
-   if (count == 0)
+   if (count <= 0)
       return cdr;
 
    /* try to get the expected count at once */
@@ -8746,6 +8746,16 @@ static eval_status_t raise_error_msg_irr_desc(tr7_engine_t tsc, const char *msg,
    return raise_error(tsc, error);
 }
 
+static eval_status_t raise_error_msg_irr(tr7_engine_t tsc, const char *msg, tr7_t irr)
+{
+   if (TR7_IS_VOID(irr))
+      irr = TR7_NIL;
+   else if (!TR7_IS_PAIR(irr))
+      irr = TR7_LIST1(tsc, irr);
+   tr7_t error = make_error_msg_irr(tsc, RECORD_DESC(error), msg, irr, 0);
+   return raise_error(tsc, error);
+}
+
 static eval_status_t raise_error_msg_obj_desc(tr7_engine_t tsc, const char *msg, tr7_t obj, tr7_t errdsc, int copy)
 {
    tr7_t irr = obj2irr(tsc, obj);
@@ -8767,9 +8777,9 @@ static eval_status_t raise_out_of_memory_error(tr7_engine_t tsc)
    return raise_error_msg(tsc, "out of memory");
 }
 
-static eval_status_t raise_out_of_bound_error(tr7_engine_t tsc)
+static eval_status_t raise_out_of_bound_error(tr7_engine_t tsc, tr7_t bound)
 {
-   return raise_error_msg(tsc, "out of bound");
+   return raise_error_msg_irr(tsc, "out of bounds", bound);
 }
 
 static eval_status_t raise_invalid_argument_error(tr7_engine_t tsc)
@@ -11584,7 +11594,7 @@ static eval_status_t proc_string_ref(tr7_engine_t tsc, int nargs)
    size_t index = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    tr7_char_t car = tr7_string_ref(string, index);
    if (car == TR7_CHAR_EOF)
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
    return do_pop_continue_single(tsc, 2, TR7_FROM_CHAR(car));
 }
 
@@ -11597,7 +11607,7 @@ static eval_status_t proc_string_set(tr7_engine_t tsc, int nargs)
    if (tr7_is_immutable(string))
       return raise_immutable_error(tsc);
    if (!tr7_string_set(tsc, string, index, car))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
    return do_pop_continue_void(tsc, 3);
 }
 
@@ -11806,7 +11816,7 @@ static eval_status_t proc_string_to_list(tr7_engine_t tsc, int nargs)
    struct substring_desc subd;
 
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
 
    /* make list */
    res = TR7_NIL;
@@ -11825,7 +11835,7 @@ static eval_status_t proc_string_copy(tr7_engine_t tsc, int nargs)
    tr7_t res;
    struct substring_desc subd;
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
    res = tr7_make_string_copy_length(tsc, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
 }
@@ -11888,7 +11898,7 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, nargs, to);
 
 bound_error:
-   return raise_out_of_bound_error(tsc);
+   return raise_out_of_bound_error(tsc, tr7_cons(tsc, at, tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
 }
 
 /* implement 'string-fill!' */
@@ -11905,7 +11915,7 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
    to = tsc->stack.cur[0];
    car = TR7_TO_CHAR(tsc->stack.cur[1]);
    if (!make_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd, to))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
 
    /* lengths */
    szc = char_to_utf8(car, buf);
@@ -12162,7 +12172,7 @@ static eval_status_t proc_vector_ref(tr7_engine_t tsc, int nargs)
    tr7_t vec = tsc->stack.cur[0];
    tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    if (idx >= TR7_LENGTH_VECTOR(vec))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
    return do_pop_continue_single(tsc, 2, TR7_ITEM_VECTOR(vec, idx));
 }
 
@@ -12175,7 +12185,7 @@ static eval_status_t proc_vector_set(tr7_engine_t tsc, int nargs)
    if (tr7_is_immutable(vec))
       return raise_immutable_error(tsc);
    if (idx >= TR7_LENGTH_VECTOR(vec))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
    TR7_ITEM_VECTOR(vec, idx) = val;
    return do_pop_continue_single(tsc, 3, vec);
 }
@@ -12221,7 +12231,7 @@ static eval_status_t proc_vector_to_list(tr7_engine_t tsc, int nargs)
    struct subvector_desc subd;
 
    if (!get_subvector_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
 
    res = tr7_cons_n(tsc, subd.indexes[1] - subd.indexes[0], &subd.items[subd.indexes[0]], TR7_NIL);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -12244,7 +12254,7 @@ static eval_status_t proc_vector_to_string(tr7_engine_t tsc, int nargs)
    uint8_t *str;
 
    if (!get_subvector_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
 
    for (len = 0, idx = subd.indexes[0] ; idx < subd.indexes[1] ; idx++) {
       car = subd.items[idx];
@@ -12273,7 +12283,7 @@ static eval_status_t proc_string_to_vector(tr7_engine_t tsc, int nargs)
    tr7_t res, *items;
 
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
 
    /* allocate */
    res = alloc_vector(tsc, subd.indexes[1] - subd.indexes[0]);
@@ -12295,7 +12305,7 @@ static eval_status_t proc_vector_copy(tr7_engine_t tsc, int nargs)
    tr7_t res;
 
    if (!get_subvector_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
 
    res = tr7_make_vector_copy(tsc, (subd.indexes[1] - subd.indexes[0]), &subd.items[subd.indexes[0]]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -12315,7 +12325,7 @@ static eval_status_t proc_vector_copy_to(tr7_engine_t tsc, int nargs)
    if (!get_subvector_desc(&tsc->stack.cur[2], nargs - 2, &subd)
      || at < 0
      || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_VECTOR_LENGTH(vecto))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons(tsc, at, tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
 
    memmove(&vecto->items[at], &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof *vecto->items);
 
@@ -12357,7 +12367,7 @@ static eval_status_t proc_vector_fill(tr7_engine_t tsc, int nargs)
    tr7_t vec = tsc->stack.cur[0];
    tr7_t fill = tsc->stack.cur[1];
    if (!make_subvector_desc(&tsc->stack.cur[2], nargs - 2, &subd, vec))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
 
    while (subd.indexes[0] < subd.indexes[1])
       subd.items[subd.indexes[0]++] = fill;
@@ -12439,7 +12449,7 @@ static eval_status_t proc_bytevector_u8_ref(tr7_engine_t tsc, int nargs)
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(tsc->stack.cur[0]);
    tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
    if (idx >= TR7_BYTEVECTOR_LENGTH(bv))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
    return do_pop_continue_single(tsc, 2, TR7_FROM_INT(bv->content[idx]));
 }
 
@@ -12452,7 +12462,7 @@ static eval_status_t proc_bytevector_u8_set(tr7_engine_t tsc, int nargs)
    if (tr7_is_immutable(vec))
       return raise_immutable_error(tsc);
    if (idx >= TR7_BYTEVECTOR_LENGTH(bv))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
    bv->content[idx] = (char)tr7_to_int(tsc->stack.cur[2]);
    return do_pop_continue_single(tsc, 3, vec);
 }
@@ -12498,7 +12508,7 @@ static eval_status_t proc_bytevector_copy(tr7_engine_t tsc, int nargs)
    tr7_t res;
 
    if (!get_subbytevector_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
 
    res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -12518,7 +12528,7 @@ static eval_status_t proc_bytevector_copy_to(tr7_engine_t tsc, int nargs)
    if (!get_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd)
      || at < 0
      || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_BYTEVECTOR_LENGTH(vecto))
-      return raise_out_of_bound_error(tsc);
+      raise_out_of_bound_error(tsc, tr7_cons(tsc, at, tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
 
    memmove(&vecto->content[at], &subd.content[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof(char));
 
@@ -12561,7 +12571,7 @@ static eval_status_t proc_bytevector_fill(tr7_engine_t tsc, int nargs)
    char fill = (char)tr7_to_int(tsc->stack.cur[1]);
 
    if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, vec))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
 
    memset(&subd.content[subd.indexes[0]], fill, subd.indexes[1] - subd.indexes[0]);
 
@@ -12576,7 +12586,7 @@ static eval_status_t proc_utf8_to_string(tr7_engine_t tsc, int nargs)
    struct subbytevector_desc subd;
 
    if (!get_subbytevector_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
 
    if (!utf8str_is_valid((uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]))
       return raise_invalid_argument_error(tsc);
@@ -12592,7 +12602,7 @@ static eval_status_t proc_string_to_utf8(tr7_engine_t tsc, int nargs)
    struct substring_desc subd;
 
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
 
    res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -13293,7 +13303,7 @@ static eval_status_t proc_read_bytevector_in(tr7_engine_t tsc, int nargs)
    port_t *pt = get_optional_inport(tsc, nargs, 1);
 
    if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, bv))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
 
    nread = port_read_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_single(tsc, nargs, nread == EOF ? TR7_EOF : TR7_FROM_INT(nread));
@@ -13361,7 +13371,7 @@ static eval_status_t proc_write_string(tr7_engine_t tsc, int nargs)
    tr7_t str = tsc->stack.cur[0];
    port_t *pt = get_optional_outport(tsc, nargs, 1);
    if (!make_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd, str))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
    port_write_utf8_length(tsc, pt, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return do_pop_continue_void(tsc, nargs);
 }
@@ -13382,7 +13392,7 @@ static eval_status_t proc_write_bytevector(tr7_engine_t tsc, int nargs)
    tr7_t bv = tsc->stack.cur[0];
    port_t *pt = get_optional_outport(tsc, nargs, 1);
    if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, bv))
-      return raise_out_of_bound_error(tsc);
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
    port_write_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_void(tsc, nargs);
 }
