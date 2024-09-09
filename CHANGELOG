@@ -5,6 +5,7 @@
    - move IO from WIDE to UTF8 (#37): now compatible with printf!
    - add install target in Makefile
    - add predicate `char-unicode?` in library (scheme char)
+   - string are enforced to be valid UTF8 with valid UNICODE characters
 
 * Improvements
    - improve formatting of symbols (!13)
