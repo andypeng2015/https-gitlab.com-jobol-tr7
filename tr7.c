@@ -3107,7 +3107,7 @@ int tr7_is_character(tr7_t t)
 /*
 * is 'car' a valid UNICODE codepoint?
 */
-static int is_char_unicode(tr7_char_t car)
+int tr7_is_char_unicode(tr7_char_t car)
 {
    return (0 <= car && car <= 0xD7FF)
        || (0xE000 <= car && car <= 0x10FFFF);
@@ -3117,14 +3117,14 @@ static int is_char_unicode(tr7_char_t car)
 */
 static tr7_char_t to_char_unicode(tr7_char_t car)
 {
-   return is_char_unicode(car) ? car : TR7_CHAR_REPLACEMENT;
+   return tr7_is_char_unicode(car) ? car : TR7_CHAR_REPLACEMENT;
 }
 /*
 * is 't' a character and a unicode character?
 */
 int tr7_is_unicode_character(tr7_t t)
 {
-   return TR7_IS_CHAR(t) && is_char_unicode(TR7_TO_CHAR(t));
+   return TR7_IS_CHAR(t) && tr7_is_char_unicode(TR7_TO_CHAR(t));
 }
 /*
 * compare characters
@@ -3377,7 +3377,7 @@ static int utf8str_is_valid(const uint8_t *sutf8, size_t length)
       if (!len || len > length)
          return 0;
       xtf8_to_char(sutf8, &car);
-      if (!is_char_unicode(car))
+      if (!tr7_is_char_unicode(car))
          return 0;
       sutf8 += len;
       length -= len;
@@ -12011,7 +12011,7 @@ static eval_status_t proc_char_is_lower(tr7_engine_t tsc, int nargs)
 /* implement 'char-unicode?' */
 static eval_status_t proc_char_is_unicode(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, is_char_unicode(TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_char_unicode(TR7_TO_CHAR(tsc->stack.cur[0])));
 }
 
 /* implement 'char-upcase' */
