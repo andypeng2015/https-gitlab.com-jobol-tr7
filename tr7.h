@@ -1405,6 +1405,10 @@ TR7_EXPORT tr7_t tr7_make_bytevector_static(tr7_engine_t tsc, uint8_t *bytes, si
 * is here only for convenience in interaction with C and not
 * used internally. So the ending zero is not mandatory.
 *
+* Strings are restricted to hold only valid UNICODE characters.
+* This restriction improves system interaction and simplify some
+* internal algorithms.
+*
 * The recorded size is the size in bytes of the UTF8 string.
 * It means that it is not the count of characters.
 * For strings, the count of characters is the length
@@ -1466,41 +1470,50 @@ TR7_EXPORT tr7_t tr7_make_string_length(tr7_engine_t tsc, const char *sutf8, siz
 TR7_EXPORT tr7_t tr7_make_string(tr7_engine_t tsc, const char *sutf8, int copy);
 /*
 * The function `tr7_make_string_fill` creates a string of `ncars` characters
-* initialized to `car`.
+* initialized to `car`. If `car` is not a valid UNICODE car, TR7_NIL is returned.
 *
 * The function `tr7_make_string_copy_length` creates a string of
 * `size` and initialize it with the copy of the UTF8 string `sutf8`.
+* If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 *
 * The function `tr7_make_string_copy` compute the length of `sutf8`
 * that must be zero and calls `tr7_make_string_copy_length` to create
 * the string.
+* If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 *
 * The function `tr7_make_string_take_length` creates a string of
 * `size` holding the given UTF8 string 'sutf8'. When the created value
 * is not more used, the garbage collector free the given string using
 * its free function.
+* If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 *
 * The function `tr7_make_string_take` compute the length of `sutf8`
 * that must be zero and calls `tr7_make_string_take_length` to create
 * the string.
+* If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 *
 * The function `tr7_make_string_static_length` creates a string of
 * `size` holding the given UTF8 string 'sutf8'. The given string is
 * never freed.
+* If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 *
 * The function `tr7_make_string_static` compute the length of `sutf8`
 * that must be zero and calls `tr7_make_string_static_length` to create
 * the string.
+* If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 *
 * The function `tr7_make_string_length` creates a string of
 * `size` using `tr7_make_string_static_length` when `copy` is zero
 * or usign `tr7_make_string_copy_length` otherwise.
+* If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 *
 * The function `tr7_make_string` creates a string of
 * `size` using `tr7_make_string_static` when `copy` is zero
 * or usign `tr7_make_string_copy` otherwise.
+* If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 *
-* All these functions are returning TR7_NIL when allocation fails.
+* All these functions are returning TR7_NIL when allocation fails or
+* if the given string is not a valid UTF8 encoded UNICODE string.
 *
 * !!! CAUTION
 *    All these functions can trigger garbage collection

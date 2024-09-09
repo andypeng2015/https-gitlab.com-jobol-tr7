@@ -3587,26 +3587,30 @@ static tr7_t make_string_noinit(tr7_engine_t tsc, size_t length)
 */
 tr7_t tr7_make_string_fill(tr7_engine_t tsc, tr7_char_t car, size_t ncars)
 {
-   uint8_t utf8[UTF8BUFFSIZE];
-   unsigned clen = char_to_utf8(car, utf8); /* convert to utf8 */
-   size_t i, length = ncars * clen;
-   char *mem = memalloc(tsc, 1 + length);
-   if (!mem)
-      return TR7_NIL;
-   if (clen == 1)
-      memset(mem, utf8[0], length);
-   else
-      for (i = 0 ; i < length ; i += clen)
-         memcpy(&mem[i], utf8, clen);
-   mem[length] = 0;
-   return make_string(tsc, mem, length, 1);
+   if (tr7_is_char_unicode(car)) {
+      uint8_t utf8[UTF8BUFFSIZE];
+      unsigned clen = char_to_utf8(car, utf8); /* convert to utf8 */
+      size_t i, length = ncars * clen;
+      char *mem = memalloc(tsc, 1 + length);
+      if (mem) {
+         if (clen == 1)
+            memset(mem, utf8[0], length);
+         else
+            for (i = 0 ; i < length ; i += clen)
+               memcpy(&mem[i], utf8, clen);
+         mem[length] = 0;
+         return make_string(tsc, mem, length, 1);
+      }
+   }
+   return TR7_NIL;
 }
 /*
 * get a string being a 'sutf8' of 'length'. sutf8 is freed on dispose
 */
 tr7_t tr7_make_string_take_length(tr7_engine_t tsc, char *sutf8, size_t length)
 {
-   return sutf8 ? make_string(tsc, sutf8, length, 1) : TR7_NIL;
+   int valid = sutf8 && utf8str_is_valid((uint8_t*)sutf8, length);
+   return valid ? make_string(tsc, sutf8, length, 1) : TR7_NIL;
 }
 /*
 * get a string being a 'sutf8'. sutf8 is freed on dispose
@@ -3620,8 +3624,13 @@ tr7_t tr7_make_string_take(tr7_engine_t tsc, char *sutf8)
 */
 tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t length)
 {
-   void *mem = memalloc_copy_stringz(tsc, sutf8, length);
-   return mem ? make_string(tsc, mem, length, 1) : TR7_NIL;
+   int valid = (sutf8 || !length) && utf8str_is_valid((const uint8_t*)sutf8, length);
+   if (valid) {
+      void *mem = memalloc_copy_stringz(tsc, sutf8, length);
+      if (mem)
+         return make_string(tsc, mem, length, 1);
+   }
+   return TR7_NIL;
 }
 /*
 * get a string being a copy of 'sutf8' terminated with a zero
@@ -3635,7 +3644,8 @@ tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8)
 */
 tr7_t tr7_make_string_static_length(tr7_engine_t tsc, const char *sutf8, size_t length)
 {
-   return make_string(tsc, (char*)sutf8, length, 0);
+   int valid = sutf8 && utf8str_is_valid((const uint8_t*)sutf8, length);
+   return valid ? make_string(tsc, (char*)sutf8, length, 0) : TR7_NIL;
 }
 /*
 * get a string referencing 'sutf8' terminated with a zero
