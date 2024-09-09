@@ -600,6 +600,14 @@ TR7_EXPORT double tr7_to_double(tr7_t item);
 * It is given here as a tr7_char_t constant: TR7_CHAR_REPLACEMENT
 * and as a tr7_t value: TR7_REPLACEMENT_CHAR.
 */
+#define TR7_CHAR_BOM                 ((tr7_char_t)0xFEFF)
+#define TR7_IS_CHAR_BOM(c)           (((tr7_char_t)(c)) == TR7_CHAR_BOM)
+#define TR7_BOM_CHAR                 TR7_FROM_CHAR(TR7_CHAR_BOM)
+#define TR7_IS_BOM_CHAR(t)           TR7EQ(t, TR7_BOM_CHAR)
+/*
+* BOM stands for Byte Order Mark. It is defined here for convenience
+* but is not used internaly.
+*/
 #define TR7_CHAR_EOF                 ((tr7_char_t)EOF)
 #define TR7_IS_CHAR_EOF(c)           (((tr7_char_t)(c)) == TR7_CHAR_EOF)
 #define TR7_EOF_CHAR                 TR7_FROM_CHAR(TR7_CHAR_EOF)
