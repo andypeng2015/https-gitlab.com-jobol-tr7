@@ -1432,10 +1432,20 @@ tr7> (list->string (map integer->char (list 0 13 65 224 4294967295)))
 tr7> (write-char (integer->char 281474976710655))
 �tr7> (string->utf8 (string (integer->char 281474976710655)))
 #u8(239 191 189)
+tr7> (hash-by-identity 1)
+1
+tr7> (hash-by-identity '())
+0
+tr7> (hash-by-identity #f)
+8
+tr7> (hash-by-identity #t)
+16
+tr7> (hash-by-identity #\A)
+522
 tr7> (display "END\n")
 END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 76175 items were recovered (609400), 149986538 free now (1199892304/1200000000).
+gc...done: 76434 items were recovered (611472), 149986468 free now (1199891744/1200000000).
 tr7> 
