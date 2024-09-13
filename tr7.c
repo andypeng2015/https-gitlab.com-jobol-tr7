@@ -5531,6 +5531,9 @@ int tr7_is_procedure(tr7_t t)
       */
       return IS_PROC(t)
           || TR7_IS_LAMBDA(t)
+#if USE_SCHEME_CASE_LAMBDA
+          || TR7_IS_CASE_LAMBDA(t)
+#endif
           || TR7_IS_CONTINUATION(t)
           || TR7_IS_CFUNC(t);
 }

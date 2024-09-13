@@ -1,5 +1,8 @@
 # next
 
+* Fixes
+   - case-lambda now seen as valid procedure
+
 * Changes
    - signature of function for foreign pointer changed (#36)
    - move IO from WIDE to UTF8 (#37): now compatible with printf!
