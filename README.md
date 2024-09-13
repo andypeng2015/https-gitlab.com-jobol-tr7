@@ -251,6 +251,7 @@ TR7 also provides some utility libraries in the directory `tr7libs`.
   (srfi 1)        | lists library, [SRFI-1](https://srfi.schemers.org/srfi-1/srfi-1.html)
   (srfi 69)       | basic hash tables, [SRFI-69](https://srfi.schemers.org/srfi-69/srfi-69.html)
   (srfi 111)      | boxes, [SRFI-111](https://srfi.schemers.org/srfi-111/srfi-111.html)
+  (srfi 232)      | flexible curried, [SRFI-232](https://srfi.schemers.org/srfi-232/srfi-232.html)
   (scheme list)   | lists library, equals (srfi 1), R7RS-large
   (scheme box)    | boxes library, equals (srfi 111), R7RS-large (but also builtin see above)
   (scheme r5rs)   | compatibility to R5RS, from R7RS-small (not built-in)
