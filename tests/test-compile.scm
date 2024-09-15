@@ -1,7 +1,10 @@
 ;;; testing compilation
 
-(import (scheme write) (scheme eval)
-        (scheme lazy) (scheme case-lambda))
+(import (scheme write)
+        (scheme eval)
+        (scheme lazy)
+        (scheme case-lambda)
+        (tr7 debug))
 
 (define a '<a>)
 (define b '<b>)
@@ -198,9 +201,10 @@
    (newline)
    (write-shared expr)
    (display "\n  ==> ")
-   (write-shared (compile expr))
-   (display "\n  ... ")
+   (disass (compile expr))
+   (display "  ... ")
    (write-shared (eval expr))
+   (newline)
    (newline))
 
 (for-each test test-cases)

@@ -85,7 +85,7 @@ tr7> ((lambda x x) 3 4 5 6)
 tr7> ((lambda (x y . z) z) 3 4 5 6)
 (5 6)
 tr7> ((lambda x (list 'hello . x)) 3 4 5 6)
-Error: test-ref.scm:103: syntax error: improper list: ('hello . x)
+Error: test-ref.scm:103: syntax error: improper expression list: x
 tr7> (if (> 3 2) 'yes 'no)
 yes
 tr7> (if (> 2 3) 'yes 'no)
@@ -287,7 +287,7 @@ tr7> `(list ,(+ 1 2) 4)
 tr7> '`(list ,(+ 1 2) 4)
 `(list ,(+ 1 2) 4)
 tr7> (let ((a 'x)) `(a ,a `(a ,a ,,a `(a ,a ,,a ,,,a `(a ,a ,,a ,,,a ,,,,a `(a ,a ,,a ,,,a ,,,,a ,,,,,a `(a ,a ,,a ,,,a ,,,,a ,,,,,a ,,,,,,a) a ,a ,,a ,,,a ,,,,a ,,,,,a) a ,a ,,a ,,,a ,,,,a) a ,a ,,a ,,,a) a ,a ,,a) a ,a))
-(a x `(a ,a ,x `(a ,a ,,a ,,x `(a ,a ,,a ,,,a ,,,x `(a ,a ,,a ,,,a ,,,,a ,,,,x `(a ,a ,,a ,,,a ,,,,a ,,,,,a ,,,,,x) a ,a ,,a ,,,a ,,,,a ,,,,x) a ,a ,,a ,,,a ,,,x) a ,a ,,a ,,x) a ,a ,x) a x)
+(a x `(a #1=,a ,x `(a #1# #2=,,a ,,x `(a #1# #2# #3=,,,a ,,,x `(a #1# #2# #3# #4=,,,,a ,,,,x `(a #1# #2# #3# #4# ,,,,,a ,,,,,x) a #1# #2# #3# #4# ,,,,x) a #1# #2# #3# ,,,x) a #1# #2# ,,x) a #1# ,x) a x)
 tr7> (define range (case-lambda ((e) (range 0 e)) ((b e) (do ((r '() (cons e r)) (e (- e 1) (- e 1))) ((< e b) r)))))
 tr7> (range 3)
 (0 1 2)
@@ -350,9 +350,9 @@ tr7> (let ((p (lambda (x) x))) (eqv? p p))
 tr7> (eqv? #f '())
 #f
 tr7> (eqv? "" "")
-#f
+#t
 tr7> (eqv? '#() '#())
-#f
+#t
 tr7> (eqv? (lambda (x) x) (lambda (x) x))
 #f
 tr7> (eqv? (lambda (x) x) (lambda (y) y))
@@ -372,9 +372,9 @@ tr7> (eqv? (gen-loser) (gen-loser))
 tr7> (letrec ((f (lambda () (if (eqv? f g) 'f 'both))) (g (lambda () (if (eqv? f g) 'g 'both)))) (eqv? f g))
 #f
 tr7> (eqv? '(a) '(a))
-#f
+#t
 tr7> (eqv? "a" "a")
-#f
+#t
 tr7> (eqv? '(b) (cdr '(a b)))
 #f
 tr7> (let ((x '(a))) (eqv? x x))
@@ -382,13 +382,13 @@ tr7> (let ((x '(a))) (eqv? x x))
 tr7> (eq? 'a 'a)
 #t
 tr7> (eq? '(a) '(a))
-#f
+#t
 tr7> (eq? (list 'a) (list 'a))
 #f
 tr7> (eq? "a" "a")
-#f
+#t
 tr7> (eq? "" "")
-#f
+#t
 tr7> (eq? '() '())
 #t
 tr7> (eq? 2 2)
@@ -1447,5 +1447,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 76434 items were recovered (611472), 149986468 free now (1199891744/1200000000).
+gc...done: 43742 items were recovered (349936), 149987878 free now (1199903024/1200000000).
 tr7> 
