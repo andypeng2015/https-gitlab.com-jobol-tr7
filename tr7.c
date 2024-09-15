@@ -2755,6 +2755,18 @@ tr7_t tr7_cddddr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdddr_or_void(t))
 * SECTION LISTS - Management of lists
 * -------------
 *
+* Compute the length of the proper list 'a'
+*/
+int tr7_unsafe_list_length(tr7_t a)
+{
+   unsigned r = 0;
+   while(!TR7_IS_NIL(a)) {
+      r++;
+      a = TR7_CDR(a);
+   }
+   return r;
+}
+/*
 * Compute the length of the list 'a'
 * Result is:
 *  proper list: length
