@@ -2947,6 +2947,20 @@ tr7_pair_t tr7_unsafe_memq_pair(tr7_t x, tr7_t list)
    return plist;
 }
 /*
+* Like scheme's memv but returns a pair pointer or NULL
+* unsafe because doesn't check loops but then faster
+*/
+tr7_pair_t tr7_unsafe_memv_pair(tr7_t x, tr7_t list)
+{
+   tr7_pair_t plist = TR7_AS_PAIR(list);
+   while (plist != NULL) {
+      if (tr7_eqv(x, TR7_PAIR_CAR(plist)))
+         return plist;
+      plist = TR7_AS_PAIR(TR7_PAIR_CDR(plist));
+   }
+   return plist;
+}
+/*
 * Like scheme's assoc but returns a pair pointer or NULL
 */
 tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t))
@@ -15301,7 +15315,7 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(CASE))
 
-         if (tr7_memv_pair(tsc->values[0], TR7_CAR(code)) != NULL)
+         if (tr7_unsafe_memv_pair(tsc->values[0], TR7_CAR(code)) != NULL)
             code = TR7_CADR(code);
          else
             code = TR7_CDDR(code);

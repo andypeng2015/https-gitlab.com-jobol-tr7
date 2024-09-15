@@ -1029,13 +1029,15 @@ TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7
 * * tr7_get_list_cars( '(A B . C), cars, 6, &cdr) --> 2
 * **************************************************************************
 *
-* ### Functions `tr7_unsafe_assq_pair` and `tr7_unsafe_memq_pair`
+* ### Functions `tr7_unsafe_assq_pair`, `tr7_unsafe_memq_pair` and `tr7_unsafe_memv_pair`
 */
 TR7_EXPORT tr7_pair_t tr7_unsafe_assq_pair(tr7_t x, tr7_t list);
 TR7_EXPORT tr7_pair_t tr7_unsafe_memq_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_unsafe_memv_pair(tr7_t x, tr7_t list);
 /*
-* The functions `tr7_unsafe_assq_pair` and `tr7_unsafe_memq_pair`
-* are equivalent to the scheme procedure `assq` and `memq`
+* The functions `tr7_unsafe_assq_pair`, `tr7_unsafe_memq_pair
+* and `tr7_unsafe_memv_pair`
+* are equivalent to the scheme procedure `assq`, `memq` and `memv`
 * but differ in two ways:
 *
 * - it returns a pointer to the pair found or NULL if not found
