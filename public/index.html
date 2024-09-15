@@ -27,13 +27,13 @@ It is meant to be used as an embedded scripting interpreter for
 other programs.  A lot of functionality in TR7 is included conditionally,
 to allow developers freedom in balancing features and footprint.
 
-This version, v1.0, is the first implementing pseudo compiling
+Since version 1.0, TR7 has implemented pseudo compiling
 of the code in order to improve performance and conformity to
 standard (Scheme is normally compiled). It is also the first
 version that enforce use of import.
 
-This version (1.0.14) is complete and efficient. Though released with a
-***WORK IN PROGRESS*** documentation.
+This version, v1.0.14, is complete and efficient.
+Though released with a ***WORK IN PROGRESS*** documentation.
 
 Effort is now put on documentation, so the next version,
 will have a good documentation. Stay tuned.
@@ -89,7 +89,7 @@ Using `curl` and `tar` for latest commits
 To compile TR7 you need:
 
 - a C compiler
-- optionaly, `make` or `bmake`
+- optionally, `make` or `bmake`
 
 Compile using `make`
 ~~~~~~~~~~~~~~~~~~~~ sh
@@ -198,7 +198,7 @@ R7RS doesn't enforce the following features that are currently missing:
   implemented, the arithmetic on integer is limited.
   At the moment, arithmetic is wrapping around.
   Detection of overflows is possible on option but the
-  treatment of everflows is to use doubles, not integers
+  treatment of overflows is to use doubles, not integers
 
 - rationals: to be implemented
 
@@ -222,7 +222,7 @@ TR7 has a built-in implementation of
 
 Current builtin libraries from R7RS-small and other:
 
-   library                   | availabitlity
+   library                   | availability
  ----------------------------|------------------------------
    (scheme base)             | always
    (scheme case-lambda)      | yes except if USE_SCHEME_CASE_LAMBDA=0
@@ -257,9 +257,17 @@ TR7 also provides some utility libraries in the directory `tr7libs`.
   (srfi 1)        | lists library, [SRFI-1](https://srfi.schemers.org/srfi-1/srfi-1.html)
   (srfi 69)       | basic hash tables, [SRFI-69](https://srfi.schemers.org/srfi-69/srfi-69.html)
   (srfi 111)      | boxes, [SRFI-111](https://srfi.schemers.org/srfi-111/srfi-111.html)
+  (srfi 232)      | flexible curried, [SRFI-232](https://srfi.schemers.org/srfi-232/srfi-232.html)
   (scheme list)   | lists library, equals (srfi 1), R7RS-large
   (scheme box)    | boxes library, equals (srfi 111), R7RS-large (but also builtin see above)
   (scheme r5rs)   | compatibility to R5RS, from R7RS-small (not built-in)
+
+TR7 also prides few helper functions in more than the standards:
+
+   library            | helpers
+ ---------------------|------------------------------
+   (scheme base)      | string-hash, hash, hash-by-identity (SRFI-69)
+   (scheme char)      | string-ci-hash (SRFI-69), char-unicode?
 
 
 Programmer's Reference
@@ -278,7 +286,7 @@ or `tr7_run_string`.
 The interpreter state should be deinitialized with 'tr7_engine_destroy'
 
 The source code **examples/c.c** is showing usage of some function of
-the c interface. It can be comiled with make:
+the c interface. It can be compiled with make:
 
 ~~~~~~~~~~~~~~~~~~~~~~ sh
 > make demo-c
@@ -290,8 +298,8 @@ Foreign Functions
 -----------------
 
 The user can add to the current scheme environment callable procedures
-writen in C (or accessible through C). For example, the function `square`
-that squares its argument can be writen as below:
+written in C (or accessible through C). For example, the function `square`
+that squares its argument can be written as below:
 
 ~~~~~~~~~~~~~~~~~~~~~ c
 tr7_C_return_t square(tr7_engine_t tsc, int nargs, tr7_t *args, void *closure)
@@ -321,10 +329,10 @@ static const tr7_C_func_def_t cexports[] =
 };
 ~~~~~~~~~~~~~~~~~~~~~
 
-The valid count of arguments must be given and, optionaly, their expected types
+The valid count of arguments must be given and, optionally, their expected types
 can also be described.
 These values are checked and the function is called only if the effective
-arguments are matching the criterium. Otherwise an error is raised.
+arguments are matching the criteria. Otherwise an error is raised.
 
 The C functions are added to the current environment using the function
 `tr7_register_C_functions` as below:
@@ -575,7 +583,7 @@ in later versions.
 (error-object-stack ERROR)
 ~~~~~~~~~~~~~~~~
 
-   returns a representation of the stack when the error occured
+   returns a representation of the stack when the error occurred
 
 
 *****************************************************************************
@@ -606,7 +614,7 @@ Summary of conventions used:
 *****************************************************************************
 Default values of TR7_EXPORT used for exporting symbols.
 
-When compiling for static library or for unix/bsd systems, there is
+When compiling for static library or for UNIX/BSD systems, there is
 no need to define TR7_EXPORT that is by default defined to `extern`.
 
 If you are compiling for windows, you may need to TR7_EXPORT as either:
@@ -634,7 +642,7 @@ internal data used by tr7. A tr7_double_t is a pointer to a double.
 typedef double            *tr7_double_t;
 typedef intptr_t           tr7_int_t;
 typedef uintptr_t          tr7_uint_t;
-typedef unsigned int       tr7_char_t; /* (internal substitute to wint_t) */
+typedef int_fast32_t       tr7_char_t;
 typedef struct tr7_pair   *tr7_pair_t;
 typedef union  tr7_cell   *tr7_cell_t;
 typedef struct tr7_engine *tr7_engine_t;
@@ -643,7 +651,7 @@ typedef struct tr7_engine *tr7_engine_t;
 Defining `tr7_t`
 ---------------
 
-A `tr7_t` value is a pointer with encoded low bits, a common technic
+A `tr7_t` value is a pointer with encoded low bits, a common technique
 to save memory and bits. And saving memory and bits a good thing no?
 
 The bad thing is that in most cases accessing the memory referenced
@@ -668,7 +676,7 @@ Define `TR7WIDTH` the count of bits of tr7_t values
 #endif
 ~~~~~~~~~~~~~~~~~
 Managing to cast pointer and integer is obvious in assembly language
-and easy in C. But to enlight the code, improve its resilience and
+and easy in C. But to clarify the code, improve its resilience and
 allow to have pointers to cells instead of integers, the below
 macros are used to cast:
 
@@ -688,7 +696,7 @@ macros are used to cast:
 ~~~~~~~~~~~~~~~ C
 TR7_EXPORT int tr7_eq(tr7_t a, tr7_t b);
 ~~~~~~~~~~~~~~~~~
-The function `tr7_eq` is equivalent to the *Scheme* predicat `eq?`.
+The function `tr7_eq` is equivalent to the *Scheme* predicate `eq?`.
 It returns a non zero value when `a` and `b` are equals for `eq?`.
 
 It can compare small integers, characters, booleans and empty list.
@@ -701,14 +709,14 @@ are not expanded more than one time.
 ~~~~~~~~~~~~~~~ C
 TR7_EXPORT int tr7_eqv(tr7_t a, tr7_t b);
 ~~~~~~~~~~~~~~~~~
-The function `tr7_eqv` is equivalent to the *Scheme* predicat `eqv?`.
+The function `tr7_eqv` is equivalent to the *Scheme* predicate `eqv?`.
 It returns a non zero value when `a` and `b` are equals for `eqv?`.
 
 ### Comparison with `tr7_equal`
 ~~~~~~~~~~~~~~~ C
 TR7_EXPORT int tr7_equal(tr7_t a, tr7_t b);
 ~~~~~~~~~~~~~~~~~
-The function `tr7_equal` is equivalent to the *Scheme* predicat `equal?`.
+The function `tr7_equal` is equivalent to the *Scheme* predicate `equal?`.
 It returns a non zero value when `a` and `b` are equals for `equal?`.
 
 ### Testing immutability, `tr7_is_immutable`
@@ -756,7 +764,7 @@ Defining TR7's pointer tagging
 ------------------------------
 
 As written above, `tr7_t` use the lower bits of a pointer compatible integer
-to encode the kind of data it represent. A technic known as pointer
+to encode the kind of data it represent. A technique known as pointer
 tagging.
 
 The count of bits used for tags is fixed to 3 as shown below:
@@ -769,19 +777,19 @@ The count of bits used for tags is fixed to 3 as shown below:
 ******************************************************************
 
 Using 3 bits is not worrying on 64 bits processors because the natural
-alignemnt of pointers is 8 bytes, implying that the 3 least significants
+alignment of pointers is 8 bytes, implying that the 3 least significands
 bits are 0.
 
 However, on 32 bits processors, the natural alignment of 4 bytes let
 only 2 least significant bits. But tr7 takes care of that issue and
 ensures that underlying pointers are aligned on 8 bytes boundaries.
-Note that the alignement on 8 byte is natural for doubles but not guaranteed.
+Note that the alignment on 8 byte is natural for doubles but not guaranteed.
 But take care of it if you intend to forge your own tr7_t values.
 
 This is in fact described by the values below:
 
-- `TR7_WIDTH_TAG`: witdth of the tag in count of bits: 3
-- `TR7_ALIGNMENT`: the required alignament
+- `TR7_WIDTH_TAG`: width of the tag in count of bits: 3
+- `TR7_ALIGNMENT`: the required alignment
 - `TR7_MASK_TAG`:  mask returning the tag
 ~~~~~~~~~~~~~~~ C
 #define TR7_WIDTH_TAG      3
@@ -813,10 +821,10 @@ To help manipulating TR7 values the following macro are defined.
 ~~~~~~~~~~~~~~~~~
 When interpreting the meaning of a `tr7_t` value, it is may worth
 to distinguish between values that must be shifted and values that
-dont must not be shifted. Pointers must not be shifted, while integrals
-should generaly be shifted.
+must not be shifted. Pointers must not be shifted, while integrals
+should generally be shifted.
 
-For this reason and maybe some other, the tags are partionned
+For this reason and maybe some other, the tags are partitioned
 in two sets, using the lowest bit: the set of tagged pointers
 and the set of tagged integrals.
 
@@ -836,7 +844,7 @@ If lower bit is 1 the value is not a pointer
 
 This is in fact described by the values below:
 
-- `TR7_WIDTH_PTR`: witdth of the pointer's tag in count of bits: 1
+- `TR7_WIDTH_PTR`: width of the pointer's tag in count of bits: 1
 - `TR7_MASK_PTR`:  mask returning the pointer's tag
 - `TR7_TAG_PTR`:   value of the pointer's tag identifying pointers
 ~~~~~~~~~~~~~~~ C
@@ -857,7 +865,7 @@ Macros for manipulating pointers are:
 !!! WARNING
    for `TR7_TO_PTR` the 3 lower bits of `p` MUST of tag `k` otherwise the
    result is undefined. This is because removing the tag is done using
-   substraction that does not require neither "and not" instruction nor
+   subtraction that does not require neither "and not" instruction nor
    correct size of values.
 
 !!! WARNING
@@ -934,7 +942,7 @@ The idea is to implement the following schema:
 
 This is in fact described by the values below:
 
-- `TR7_WIDTH_INT`: witdth of the integer's tag in count of bits: 2
+- `TR7_WIDTH_INT`: width of the integer's tag in count of bits: 2
 - `TR7_MASK_INT`:  mask returning the integer's tag
 - `TR7_TAG_INT`:   value of the integer's tag identifying integers
 - `TR7_INT_WIDTH`: significant count of bits for the integer's values
@@ -1016,8 +1024,8 @@ Defining doubles
 
 Doubles values are presented by pointers to a double. Such pointer
 are normally aligned on 8 bytes boundaries, leading to pointer
-having their 3 lower bits nul. But take care the pointer MUST have
-its 3 lower bits nul!
+having their 3 lower bits zeroed. But take care the pointer MUST have
+its 3 lower bits zeroed!
 
 ### Macros for manipulating reals, `tr7_t` value wraps a pointer to a double
 
@@ -1167,20 +1175,57 @@ Macros for manipulating VSP of this kind are:
 #define TR7_CHAR_MAX      (TR7_VSP_UVALUE_MAX > UINT_MAX ? UINT_MAX \
                                                          : TR7_VSP_UVALUE_MAX)
 ~~~~~~~~~~~~~~~~~
+### Some predefined characters
+~~~~~~~~~~~~~~~ C
+#define TR7_CHAR_REPLACEMENT         ((tr7_char_t)0xFFFD)
+#define TR7_IS_CHAR_REPLACEMENT(c)   (((tr7_char_t)(c)) == TR7_CHAR_REPLACEMENT)
+#define TR7_REPLACEMENT_CHAR         TR7_FROM_CHAR(TR7_CHAR_REPLACEMENT)
+#define TR7_IS_REPLACEMENT_CHAR(t)   TR7EQ(t, TR7_REPLACEMENT_CHAR)
+~~~~~~~~~~~~~~~~~
+UNICODE defines the 'REPLACEMENT CHARACTER' (U+FFFD) that is used
+to replace a character whose value is unrepresentable in unicode.
+It is given here as a tr7_char_t constant: TR7_CHAR_REPLACEMENT
+and as a tr7_t value: TR7_REPLACEMENT_CHAR.
+~~~~~~~~~~~~~~~ C
+#define TR7_CHAR_BOM                 ((tr7_char_t)0xFEFF)
+#define TR7_IS_CHAR_BOM(c)           (((tr7_char_t)(c)) == TR7_CHAR_BOM)
+#define TR7_BOM_CHAR                 TR7_FROM_CHAR(TR7_CHAR_BOM)
+#define TR7_IS_BOM_CHAR(t)           TR7EQ(t, TR7_BOM_CHAR)
+~~~~~~~~~~~~~~~~~
+BOM stands for Byte Order Mark. It is defined here for convenience
+but is not used internaly.
+~~~~~~~~~~~~~~~ C
+#define TR7_CHAR_EOF                 ((tr7_char_t)EOF)
+#define TR7_IS_CHAR_EOF(c)           (((tr7_char_t)(c)) == TR7_CHAR_EOF)
+#define TR7_EOF_CHAR                 TR7_FROM_CHAR(TR7_CHAR_EOF)
+#define TR7_IS_EOF_CHAR(t)           TR7EQ(t, TR7_EOF_CHAR)
+~~~~~~~~~~~~~~~~~
+The representation of EOF as a character is used internally in TR7.
+It should normally never be returned by any function.
+Note that it is a negative value.
+
 ### functions for manipulating characters
 ~~~~~~~~~~~~~~~ C
-TR7_EXPORT int tr7_is_character(tr7_t item);
+TR7_EXPORT int tr7_is_char_unicode(tr7_char_t value);
 TR7_EXPORT tr7_t tr7_from_character(tr7_engine_t tsc, tr7_char_t value);
 TR7_EXPORT tr7_char_t tr7_to_character(tr7_t item);
+TR7_EXPORT int tr7_is_character(tr7_t item);
+TR7_EXPORT int tr7_is_unicode_character(tr7_t item);
 ~~~~~~~~~~~~~~~~~
-The function `tr7_is_character` test if `item` is a TR7 character and returns
-1 if it is the case and 0 otherwise.
+The function `tr7_is_char_unicode` checks if the given 'value' is a valid
+UNICODE code point.
 
 The function `tr7_from_character` returns the tr7_t instance for the character
 of 'value'.
 
 The function `tr7_to_character` returns the character value of the 'item'.
 It assumes that 'item' is a TR7 character.
+
+The function `tr7_is_character` test if `item` is a TR7 character and returns
+1 if it is the case and 0 otherwise.
+
+The function `tr7_is_unicode_character` test if `item` is a TR7 character
+and is a valid unicode codepoint, 1 if it is the case and 0 otherwise.
 
 *****************************************************************************
 Defining tr7_pair_t
@@ -1410,7 +1455,7 @@ Example: the macro `TR7_LIST4(tsc,a,b,c,d)` returns the list `( a b c d )`
 #define TR7_LIST12(tsc,a,b,c,d,e,f,g,h,i,j,k,l) \
                                  TR7_CONS13(tsc,a,b,c,d,e,f,g,h,i,j,k,l,TR7_NIL)
 ~~~~~~~~~~~~~~~~~
-### Function `tr7_list_length`
+### Function `tr7_list_length` and `tr7_unsafe_list_length`
 ~~~~~~~~~~~~~~~ C
 TR7_EXPORT int        tr7_list_length(tr7_t a);
 ~~~~~~~~~~~~~~~~~
@@ -1425,6 +1470,9 @@ Examples (see demo-c, show_tr7_list_length):
 * tr7_list_length( '(a b . c) )      --> -4
 * tr7_list_length( '#1=(a b . #1#) ) --> -1
 **************************************************
+
+The function `tr7_unsafe_list_length` returns the length
+of the proper list `a`. It is an error if `a` is not a proper list.
 
 ### Function `tr7_reverse_in_place`
 ~~~~~~~~~~~~~~~ C
@@ -1568,13 +1616,15 @@ Example (see demo-c, show_tr7_get_list_cars):
 * tr7_get_list_cars( '(A B . C), cars, 6, &cdr) --> 2
 **************************************************************************
 
-### Functions `tr7_unsafe_assq_pair` and `tr7_unsafe_memq_pair`
+### Functions `tr7_unsafe_assq_pair`, `tr7_unsafe_memq_pair` and `tr7_unsafe_memv_pair`
 ~~~~~~~~~~~~~~~ C
 TR7_EXPORT tr7_pair_t tr7_unsafe_assq_pair(tr7_t x, tr7_t list);
 TR7_EXPORT tr7_pair_t tr7_unsafe_memq_pair(tr7_t x, tr7_t list);
+TR7_EXPORT tr7_pair_t tr7_unsafe_memv_pair(tr7_t x, tr7_t list);
 ~~~~~~~~~~~~~~~~~
-The functions `tr7_unsafe_assq_pair` and `tr7_unsafe_memq_pair`
-are equivalent to the scheme procedure `assq` and `memq`
+The functions `tr7_unsafe_assq_pair`, `tr7_unsafe_memq_pair
+and `tr7_unsafe_memv_pair`
+are equivalent to the scheme procedure `assq`, `memq` and `memv`
 but differ in two ways:
 
 - it returns a pointer to the pair found or NULL if not found
@@ -1647,7 +1697,7 @@ Defining tr7_head_t
 -------------------
 
 Any cell starts with a head that fits an intptr_t to be compatible
-in size and alignement with pointers being in the same heap.
+in size and alignment with pointers being in the same heap.
 ~~~~~~~~~~~~~~~ C
 typedef intptr_t tr7_head_t;
 ~~~~~~~~~~~~~~~~~
@@ -1749,7 +1799,7 @@ typedef enum tr7_head_kind
 Defining tr7_cell_t
 -------------------
 
-Cell could have been a pointer to a tr7_head_t, it would be enought.
+Cell could have been a pointer to a tr7_head_t, it would be enough.
 Though defining it with the union is safer and allows more cleaner
 code.
 ~~~~~~~~~~~~~~~ C
@@ -1952,8 +2002,12 @@ Defining strings
 
 Strings are implemented using buffers. Internal representation
 is using UTF8 zero terminated strings. But the ending zero
-is here onmy for convenience in interaction with C and not
+is here only for convenience in interaction with C and not
 used internally. So the ending zero is not mandatory.
+
+Strings are restricted to hold only valid UNICODE characters.
+This restriction improves system interaction and simplify some
+internal algorithms.
 
 The recorded size is the size in bytes of the UTF8 string.
 It means that it is not the count of characters.
@@ -2005,7 +2059,6 @@ Macros for manipulating strings from tr7_t values
 ~~~~~~~~~~~~~~~~~
 ### functions `tr7_make_string...` for creating strings
 ~~~~~~~~~~~~~~~ C
-TR7_EXPORT tr7_t tr7_make_string_noinit(tr7_engine_t tsc, size_t size);
 TR7_EXPORT tr7_t tr7_make_string_fill(tr7_engine_t tsc, tr7_char_t car, size_t ncars);
 TR7_EXPORT tr7_t tr7_make_string_copy_length(tr7_engine_t tsc, const char *sutf8, size_t size);
 TR7_EXPORT tr7_t tr7_make_string_copy(tr7_engine_t tsc, const char *sutf8);
@@ -2016,45 +2069,51 @@ TR7_EXPORT tr7_t tr7_make_string_static(tr7_engine_t tsc, const char *sutf8);
 TR7_EXPORT tr7_t tr7_make_string_length(tr7_engine_t tsc, const char *sutf8, size_t size, int copy);
 TR7_EXPORT tr7_t tr7_make_string(tr7_engine_t tsc, const char *sutf8, int copy);
 ~~~~~~~~~~~~~~~~~
-The function `tr7_make_string_noinit` creates a string of 'size' bytes
-but does not initializes the allocated memory that get randoms value.
-
 The function `tr7_make_string_fill` creates a string of `ncars` characters
-initialized to `car`.
+initialized to `car`. If `car` is not a valid UNICODE car, TR7_NIL is returned.
 
 The function `tr7_make_string_copy_length` creates a string of
 `size` and initialize it with the copy of the UTF8 string `sutf8`.
+If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 
 The function `tr7_make_string_copy` compute the length of `sutf8`
 that must be zero and calls `tr7_make_string_copy_length` to create
 the string.
+If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 
 The function `tr7_make_string_take_length` creates a string of
 `size` holding the given UTF8 string 'sutf8'. When the created value
 is not more used, the garbage collector free the given string using
 its free function.
+If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 
 The function `tr7_make_string_take` compute the length of `sutf8`
 that must be zero and calls `tr7_make_string_take_length` to create
 the string.
+If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 
 The function `tr7_make_string_static_length` creates a string of
 `size` holding the given UTF8 string 'sutf8'. The given string is
 never freed.
+If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 
 The function `tr7_make_string_static` compute the length of `sutf8`
 that must be zero and calls `tr7_make_string_static_length` to create
 the string.
+If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 
 The function `tr7_make_string_length` creates a string of
 `size` using `tr7_make_string_static_length` when `copy` is zero
 or usign `tr7_make_string_copy_length` otherwise.
+If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 
 The function `tr7_make_string` creates a string of
 `size` using `tr7_make_string_static` when `copy` is zero
 or usign `tr7_make_string_copy` otherwise.
+If the string is not a valid UTF8 encoded UNICODE string, TR7_NIL is returned.
 
-All these functions are returning TR7_NIL when allocation fails.
+All these functions are returning TR7_NIL when allocation fails or
+if the given string is not a valid UTF8 encoded UNICODE string.
 
 !!! CAUTION
    All these functions can trigger garbage collection
@@ -2089,7 +2148,7 @@ The function `tr7_string_set` set the character of `string` at position
 `pos` to the character `car`. The argument `string` MUST be a string.
 The argument `pos` MUST be a valid position: greater or equal to 0 and
 less than the length. It returns 1 is all went good or 0 if allocation
-failed or `pos` is erronous
+failed or `pos` is erroneous
 
 **************************************************************************
 Defining symbols
@@ -2185,7 +2244,7 @@ calls `tr7_get_symbol_length`.
 Defining vectors
 ----------------
 
-Vectors are used to store tr7_t values continguously in memory
+Vectors are used to store tr7_t values contiguously in memory
 ~~~~~~~~~~~~~~~ C
 typedef struct tr7_vector *tr7_vector_t;
 ~~~~~~~~~~~~~~~~~
@@ -2202,7 +2261,7 @@ Macros for manipulating vectors from tr7_vector_t values
 - TR7_VECTOR_LENGTH(v): Returns the unsigned length of the tr7_vector_t v
 - TR7_VECTOR_ITEMS(v): Returns the array of items of the tr7_vector_t v
 - TR7_VECTOR_ITEM(v,i): Returns the item of index i of the tr7_vector_t v
-                        Can be used for geting and seting
+                        Can be used for getting and setting
 ~~~~~~~~~~~~~~~ C
 #define TR7_VECTOR_LENGTH(v)        TR7_HEAD_UVALUE((v)->head)
 #define TR7_VECTOR_ITEMS(v)         ((v)->items)
@@ -2316,17 +2375,47 @@ is/was recorded.
 The second received argument is the recorded pointer (NOTE WELL,
 not the TR7 value holding the pointer, the recorded pointer).
 
+The hooks are grouped together in a vtable. The vtable pointer
+itself can be used as a 'tag' or ID for the foreign pointer in
+order to distinguish different kinds of foreign pointers.
+In that way, it can also be used in conjunction with 'offsetof'
+'container_of' to add typing data.
+~~~~~~~~~~~~~~~ C
+typedef const struct tr7_cptr_vtable tr7_cptr_vtable_t;
+struct tr7_cptr_vtable
+{
+   tr7_cptr_cb_t     marker;   /* marker callback */
+   tr7_cptr_cb_t     disposer; /* disposer callback */
+};
+~~~~~~~~~~~~~~~~~
+Also in order to avoid 2 calls when one can be enough, the
+structure tr7_foreign groups the foreign pointer and its vtable.
+~~~~~~~~~~~~~~~ C
+typedef struct tr7_foreign tr7_foreign_t;
+struct tr7_foreign
+{
+   void *pointer;
+   tr7_cptr_vtable_t *vtable;
+};
+~~~~~~~~~~~~~~~~~
 ### Functions for holding foreign pointers
 ~~~~~~~~~~~~~~~ C
-TR7_EXPORT tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *pointer, tr7_cptr_cb_t marker, tr7_cptr_cb_t disposer);
+TR7_EXPORT tr7_t tr7_make_foreign_pointer(tr7_engine_t tsc, void *pointer, tr7_cptr_vtable_t *vtable);
 TR7_EXPORT void *tr7_get_foreign_pointer(tr7_t value);
+TR7_EXPORT tr7_cptr_vtable_t *tr7_get_foreign_pointer_vtable(tr7_t value);
+TR7_EXPORT tr7_foreign_t tr7_get_foreign(tr7_t value);
 ~~~~~~~~~~~~~~~~~
 The function `tr7_make_foreign_pointer` creates a value for holding the
-`pointer`. The behaviour of the two given hooks, `marker` and `disposer`,
-are explained above. Any of the hook can be NULL.
+`pointer`. The usage of the vtable is described above. Any of the hook can be NULL.
 
 The function `tr7_get_foreign_pointer` returns the pointer stored in `value`
 or NULL if `value` is not a foreign pointer value.
+
+The function `tr7_get_foreign_pointer_vtable` returns the vtable stored in `value`
+or NULL if `value` is not a foreign pointer value.
+
+The function `tr7_get_foreign` returns the foreign pointer and the vtable
+stored in `value or both NULL if `value` is not a foreign pointer value.
 
 **************************************************************************
 Defining foreign functions
@@ -2403,7 +2492,7 @@ The function `tr7_C_raise_single` can be used to raise an exception
 with the given `value`. It is equivalent to SCHEME `(raise value)`.
 
 The function `tr7_C_raise_error` can be used to raise an error
-object whose texte is the UTF8 null terminated C string `utf8msg`
+object whose text is the UTF8 null terminated C string `utf8msg`
 and whose irritants are members of the list `irritants`. It is
 equivalent to the SCHEME `(apply error (cons "utf8msg" irritants))`.
 
@@ -2440,7 +2529,7 @@ These callbacks are receiving four arguments:
 
 - `tsc`: the TR7 engine
 - `nvalues`: the count of values passed as argument of the invocation
-- `values`: array of the passed values, valid items are `values[0..nalues-1]`
+- `values`: array of the passed values, valid items are `values[0..nvalues-1]`
 - `closure`: a pointer given when the function has been declared
 
 The callback must return either `Tr7_C_Return_Ok` or `Tr7_C_Return_Raise`
@@ -2482,7 +2571,7 @@ has rules. Here they are:
 3. `typargs` can be NULL and in that case, any type of argument is accepted.
    But if `typargs` is not NULL, it must be a string describing the expected
    types as explained below in chapter "describing type of expected values".
-4. `min_args` must be greter or equal to zero.
+4. `min_args` must be greater or equal to zero.
 5. `max_args` can be positive, null or negative. Its absolute value must
    be greater or equal to `min_args`.
 
@@ -2519,7 +2608,7 @@ TR7_EXPORT void  tr7_register_C_func_list(tr7_engine_t tsc, const tr7_C_func_def
 TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def_t *fundefs, unsigned count);
 ~~~~~~~~~~~~~~~~~
 The function `tr7_lib_register_C_func` creates a TR7 procedure for the foreign
-function described by `funcdef` and register it in the environment of the
+function described by `funcdef` and registers it in the environment of the
 library whose name is given by `libname` in the given TR7 engine.
 It returns TR7_FALSE if allocation failed.
 For this function, the field `funcdef->name` is used and must not be null.
@@ -2556,7 +2645,7 @@ functions `tr7_lib_register_C_func`, `tr7_lib_register_C_func_list` and
 ### describing type of expected values
 
 The field `typargs` of the descriptor is used for requesting TR7 to check
-the type of the arguments before transfering control to the foreign function.
+the type of the arguments before transferring control to the foreign function.
 If the check fails, an error is reported and the foreign function is not
 called. Conversely, when the foreign function receives the call, it is
 ensured that the received arguments are of the required type. The intended
@@ -2605,23 +2694,23 @@ The types that can be checked are:
 
 When the count of type required  is less than the actual count of
 argument given, the last type is required for the extra arguments.
-By example, for the procedure `+`, giving only `TR7ARG_NUMBER` is enougth.
+By example, for the procedure `+`, giving only `TR7ARG_NUMBER` is enough.
 
 The C mechanism used to implement that behaviour is a bit tricky and then
-requires few words of explaination.
+requires few words of explanation.
 
 First, it use the C feature that string constants are merged. For example,
-the string `"here I am"` can also be writen `"here" " I " "am"`.
+the string `"here I am"` can also be written `"here" " I " "am"`.
 
 So, if `TR7ARG_STRING` was `"s"` and `TR7ARG_NATURAL` was `"n"`, then
-writting `TR7ARG_STRING TR7ARG_NATURAL`, as above, would be understood by the
+writing `TR7ARG_STRING TR7ARG_NATURAL`, as above, would be understood by the
 C compiler as the string constant `"sn"`.
 
-Having that mecanism is advantageous because:
+Having that mechanism is advantageous because:
 
 - it leads to an easy way of specifying the type of arguments
 - the string representation is compact
-- the compiler can optimize memory usage by removing duplications
+- the compiler can optimize memory usage by removing duplication
 
 Second, the single character of the strings for types are given in
 numerical and compact order. To achieves the numeric to string conversion,
@@ -2629,7 +2718,7 @@ the C preprocessor is used but it enforces to define numeric constants
 using octal notation because 0xxx -> "\0xxx" works as expected.
 
 So here is the definition of types:
-- _TR7ARGNUM_XXX_ is the numerical constants for type XXX (used internaly)
+- _TR7ARGNUM_XXX_ is the numerical constants for type XXX (used internally)
 - TR7ARG_XXX is the string constant for type XXX to be used when defining
   types of foreign function arguments.
 
@@ -2664,7 +2753,7 @@ Definition of numerical constants for types
 #define _TR7ARGNUM_BIN_INPORT_  033
 #define _TR7ARGNUM_BIN_OUTPORT_ 034
 ~~~~~~~~~~~~~~~~~
-convertion of _TR7ARGNUM_XXX_ to string
+conversion of _TR7ARGNUM_XXX_ to string
 ~~~~~~~~~~~~~~~ C
 #define _TR7ARG_AUX_(x) #x
 #define _TR7ARG_(x) _TR7ARG_AUX_(\x)
@@ -2800,7 +2889,7 @@ TR7_EXPORT int  tr7_load_string(tr7_engine_t tsc, const char *cmd);
 run functions are returning 0 on error and 1 on success,
 run functions are not trapping errors
 when an error is raised it returns 0 and the error car be
-rerieved using tr7_get_last_value
+retrieved using tr7_get_last_value
 ~~~~~~~~~~~~~~~ C
 TR7_EXPORT int  tr7_run_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT int  tr7_run_string(tr7_engine_t tsc, const char *cmd);
@@ -2889,7 +2978,7 @@ TR7_EXPORT int tr7_import_lib_length(tr7_engine_t tsc, const char *name, unsigne
 *****************************************************************************
 *****************************************************************************
 *****************************************************************************
-   candidtes to removal of tr7.h below
+   candidates for removal from tr7.h below
 *****************************************************************************
 *****************************************************************************
 *****************************************************************************
