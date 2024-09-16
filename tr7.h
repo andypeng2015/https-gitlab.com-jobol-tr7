@@ -563,7 +563,7 @@ TR7_EXPORT double tr7_to_double(tr7_t item);
 * - `TR7_IS_BOOLEAN(t)`: returns true if `t` is `TR7_TRUE` or `TR7_FALSE`
 * - `TR7_IS_EOF(t)`: returns true if `t` is the predefined `TR7_EOF`
 */
-#define TR7_IS_NIL(t)     TR7EQ(t,TR7_NIL)
+#define TR7_IS_NIL(t)     TR7EQ(t, TR7_NIL)
 #define TR7_IS_FALSE(t)   TR7EQ(t, TR7_FALSE)
 #define TR7_IS_TRUE(t)    TR7EQ(t, TR7_TRUE)
 #define TR7_IS_BOOLEAN(t) (TR7_IS_FALSE(t) || TR7_IS_TRUE(t))
@@ -1164,7 +1164,7 @@ typedef intptr_t tr7_head_t;
 /*
 * Make a cell's header from its VALUE and its FLAGS
 */
-#define TR7_MAKE_HEAD(v,f)         (((v) << TR7_WIDTH_HEAD_FLAGS) | (f))
+#define TR7_MAKE_HEAD(v,f)         ((tr7_head_t)(((v) << TR7_WIDTH_HEAD_FLAGS) | (f)))
 /*
 * Get and set signed VALUE of a header
 */

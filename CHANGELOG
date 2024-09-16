@@ -19,6 +19,7 @@
    - report bounds that caused 'out of bound' error (#38)
    - added function tr7_unsafe_list_length
    - added function tr7_unsafe_memv_pair
+   - stricter signed/unsigned code
 
 # 1.0.14 (2024/08/31)
 
