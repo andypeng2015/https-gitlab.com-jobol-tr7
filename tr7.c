@@ -12036,7 +12036,9 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, nargs, to);
 
 bound_error:
-   return raise_out_of_bound_error(tsc, tr7_cons(tsc, at, tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
+   return raise_out_of_bound_error(tsc,
+               tr7_cons(tsc, tsc->stack.cur[1],
+                              tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
 }
 
 /* implement 'string-fill!' */
@@ -12480,7 +12482,9 @@ static eval_status_t proc_vector_copy_to(tr7_engine_t tsc, int nargs)
    if (!get_subvector_desc(&tsc->stack.cur[2], nargs - 2, &subd)
      || at < 0
      || at + subd.indexes[1] - subd.indexes[0] > (tr7_int_t)TR7_VECTOR_LENGTH(vecto))
-      return raise_out_of_bound_error(tsc, tr7_cons(tsc, at, tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
+      return raise_out_of_bound_error(tsc,
+                  tr7_cons(tsc, tsc->stack.cur[1],
+                              tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
 
    memmove(&vecto->items[at], &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof *vecto->items);
 
