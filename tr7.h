@@ -2240,9 +2240,16 @@ typedef struct tr7_config tr7_config_t;
 typedef void *(*tr7_malloc_t)(size_t);
 typedef void (*tr7_free_t)(void *);
 
+/*
+* - main_dictionary_size count of entries in the main dictionary and environment
+* - stack_size_max       max size of stack (0 for unlimited)
+* - malloc               malloc compatible allocator
+* - free                 free compatible freeer
+*/
 struct tr7_config
 {
    unsigned       main_dictionary_size;
+   unsigned       stack_size_max;
    tr7_malloc_t   malloc;
    tr7_free_t     free;
 };

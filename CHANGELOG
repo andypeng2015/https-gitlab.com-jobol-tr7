@@ -20,6 +20,7 @@
    - added function tr7_unsafe_list_length
    - added function tr7_unsafe_memv_pair
    - stricter signed/unsigned code
+   - added stack limitation check
 
 # 1.0.14 (2024/08/31)
 

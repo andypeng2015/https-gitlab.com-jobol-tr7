@@ -253,6 +253,7 @@
 *  STACK_GROW_MUL             :     3 : Stack grow multiplier
 *  STACK_GROW_DIV             :     3 : Stack grow divisor
 *  STACK_GROW_INC             :     3 : Stack grow increment
+*  STACK_SIZE_MAX           : 1000000 : Max stack size
 *  SIZE_PREFIXING_BUFFER      :   200 : Size of the buffer used when prefixing
 *  TRANSFORM_DEPTH_MAX        :     8 : Transformation depth of imbrication
 *  DEBUG_SYNTAX               :     0 : Show syntax processing (high level)
@@ -331,6 +332,9 @@
 #endif
 #ifndef STACK_GROW_INC
 #define STACK_GROW_INC        0
+#endif
+#ifndef STACK_SIZE_MAX
+#define STACK_SIZE_MAX        1000000
 #endif
 #ifndef SIZE_PREFIXING_BUFFER
 #define SIZE_PREFIXING_BUFFER 200
@@ -1484,6 +1488,7 @@ struct tr7_engine
    tr7_t stof_dynawinds;     /* head of dynamic-wind list */
    tr7_t code;               /* next executed code */
    tr7_t symbols_set;        /* symbol table */
+   unsigned stack_size_max;  /* max size of the stack */
 
    /* memory manager */
    memseg_t     *memsegs[ITEM_NSEGMENT];
@@ -1497,6 +1502,7 @@ struct tr7_engine
    /* flags */
    unsigned gc_verbose: 1;   /* if gc_verbose is not zero, print gc status */
    unsigned no_memory: 1;    /* Whether mem. alloc. has failed */
+   unsigned no_stack: 1;     /* Whether stack has overflown */
    unsigned no_recent: 1;    /* set to avoid recent recording */
    unsigned tracing: 1;
 #if HAS_GREEDY_SYNTAX
@@ -8462,10 +8468,19 @@ static int stack_ensure(tr7_engine_t tsc, unsigned count)
 
 static int stack_grow(tr7_engine_t tsc)
 {
-   unsigned prvsz = (unsigned)(tsc->stack.tail - tsc->stack.head);
-   unsigned nxtsz = prvsz == 0
-                        ? STACK_INITIAL_SIZE
-                        : ((prvsz * STACK_GROW_MUL) / STACK_GROW_DIV) + STACK_GROW_INC;
+   unsigned prvsz, nxtsz;
+
+   if (tsc->no_stack)
+      return -1;
+
+   prvsz = (unsigned)(tsc->stack.tail - tsc->stack.head);
+   nxtsz = prvsz == 0 ? STACK_INITIAL_SIZE
+                      : ((prvsz * STACK_GROW_MUL) / STACK_GROW_DIV) + STACK_GROW_INC;
+
+   if (nxtsz > tsc->stack_size_max) {
+      nxtsz = tsc->stack_size_max + 200;
+      tsc->no_stack = 1;
+   }
    return stack_ensure(tsc, nxtsz);
 }
 
@@ -9847,6 +9862,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
       type = (guard_type_t)TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Idx_Type));
       tsc->stof_locals = TR7_ITEM_VECTOR(guard, Guard_Idx_Locals);
       if (!continuable || type != Guard_Type_Handler) {
+         tsc->no_stack = 0;
          tsc->stack.cur = tsc->stack.tail - TR7_TO_INT(TR7_ITEM_VECTOR(guard, Guard_Idx_Stack));
          tsc->stof_params = TR7_ITEM_VECTOR(guard, Guard_Idx_Params);
       }
@@ -15204,6 +15220,9 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
 
       CASE(item, INSTR(PROC))
 
+         if (tsc->no_stack)
+            return raise_error_msg(tsc, "stack overflow");
+
 #if USE_TR7_DEBUG && DEBUG_LINES
          *savcode = code;
 #endif
@@ -15220,6 +15239,9 @@ static eval_status_t code_loop(tr7_engine_t tsc, tr7_t code)
             return sts;
 
       CASE(item, INSTR(CALL))
+
+         if (tsc->no_stack)
+            return raise_error_msg(tsc, "stack overflow");
 
 #if USE_TR7_DEBUG && DEBUG_LINES
          *savcode = code;
@@ -19295,6 +19317,7 @@ static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 void tr7_config_init_default(tr7_config_t *config)
 {
    config->main_dictionary_size = SYMBOL_SET_SIZE;
+   config->stack_size_max = STACK_SIZE_MAX;
    config->malloc = malloc;
    config->free = free;
 }
@@ -19304,7 +19327,9 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    /* init sink */
    tsc->malloc = config->malloc;
    tsc->free = config->free;
+   tsc->stack_size_max = config->stack_size_max ? config->stack_size_max : UINT_MAX;
    tsc->no_memory = 0;
+   tsc->no_stack = 0;
 #if STRESS_GC_RESILIENCE
    tsc->gc_resilience = 0;
 #endif
