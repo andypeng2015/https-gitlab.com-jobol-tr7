@@ -1,9 +1,19 @@
-# next
+# 1.1.0 (2024/09/18)
+
+In brief:
+
+- this version no more used wide io of libc, consequently,
+  hackers can use printf all around their code
+- improved UNICODE support, free characters but string must be UTF8
+- refactor of foreign pointers
+
+In details:
 
 * Fixes
    - case-lambda now seen as valid procedure
 
 * Changes
+   - new field in middle of tr7_config_t: stack_size_max
    - signature of function for foreign pointer changed (#36)
    - move IO from WIDE to UTF8 (#37): now compatible with printf!
    - add install target in Makefile

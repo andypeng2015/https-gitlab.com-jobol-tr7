@@ -32,7 +32,7 @@ of the code in order to improve performance and conformity to
 standard (Scheme is normally compiled). It is also the first
 version that enforce use of import.
 
-This version, v1.0.14, is complete and efficient.
+This version, v1.1.0, is complete and efficient.
 Though released with a ***WORK IN PROGRESS*** documentation.
 
 Effort is now put on documentation, so the next version,
@@ -1150,7 +1150,7 @@ Macros for manipulating VSP kind VSP_INTERNAL are:
 - `TR7_IS_BOOLEAN(t)`: returns true if `t` is `TR7_TRUE` or `TR7_FALSE`
 - `TR7_IS_EOF(t)`: returns true if `t` is the predefined `TR7_EOF`
 ~~~~~~~~~~~~~~~ C
-#define TR7_IS_NIL(t)     TR7EQ(t,TR7_NIL)
+#define TR7_IS_NIL(t)     TR7EQ(t, TR7_NIL)
 #define TR7_IS_FALSE(t)   TR7EQ(t, TR7_FALSE)
 #define TR7_IS_TRUE(t)    TR7EQ(t, TR7_TRUE)
 #define TR7_IS_BOOLEAN(t) (TR7_IS_FALSE(t) || TR7_IS_TRUE(t))
@@ -1751,7 +1751,7 @@ Get the meta values of FLAGS of a header
 ~~~~~~~~~~~~~~~~~
 Make a cell's header from its VALUE and its FLAGS
 ~~~~~~~~~~~~~~~ C
-#define TR7_MAKE_HEAD(v,f)         (((v) << TR7_WIDTH_HEAD_FLAGS) | (f))
+#define TR7_MAKE_HEAD(v,f)         ((tr7_head_t)(((v) << TR7_WIDTH_HEAD_FLAGS) | (f)))
 ~~~~~~~~~~~~~~~~~
 Get and set signed VALUE of a header
 ~~~~~~~~~~~~~~~ C
@@ -2827,9 +2827,16 @@ typedef struct tr7_config tr7_config_t;
 typedef void *(*tr7_malloc_t)(size_t);
 typedef void (*tr7_free_t)(void *);
 
+~~~~~~~~~~~~~~~~~
+- main_dictionary_size count of entries in the main dictionary and environment
+- stack_size_max       max size of stack (0 for unlimited)
+- malloc               malloc compatible allocator
+- free                 free compatible freeer
+~~~~~~~~~~~~~~~ C
 struct tr7_config
 {
    unsigned       main_dictionary_size;
+   unsigned       stack_size_max;
    tr7_malloc_t   malloc;
    tr7_free_t     free;
 };
