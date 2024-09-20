@@ -1,3 +1,8 @@
+# next
+
+* Fixes
+   - counting lines when manifest string intraline is read
+
 # 1.1.0 (2024/09/18)
 
 In brief:

@@ -7114,6 +7114,10 @@ escaping:
                return 0;
             /*@fallthrough@*/
          case '\n':
+#if USE_TR7_DEBUG && DEBUG_LINES
+            if (car == '\n')
+               pt->line++;
+#endif
             do {
                car = port_read_char(tsc, pt);
             } while(car == ' ' || car == '\t' || car == '\r');
