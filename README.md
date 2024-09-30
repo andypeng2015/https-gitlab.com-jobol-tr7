@@ -450,6 +450,25 @@ in later versions.
    Like `list`, but the last argument provides the tail of the
    constructed list (see srfi-1)
 
+~~~~~~~~~~~~~~~~ Scheme
+(check-types BOOLEAN)
+~~~~~~~~~~~~~~~~
+
+   This is a VERY SPECIAL and UNSAFE syntaxic directive.
+
+   When `(check-types #f)` is encountered, TR7 builtin procedures
+   are called without type checking what can lead to disastrous
+   unexpected behaviors like SEGMENTATION FAULT or strange
+   computation results (ex: `(+ #f #f)` -> `+nan.0`).
+
+   However when types of arguments passed to builtin procedures
+   match types expected, the execution speed of programs can be
+   improved.
+
+   For conveniency, `check-types` can be used at top level or
+   in definition's body. It should be used in pair as here:
+   `(check-types #f) OPTIMIZED TYPE (UN)SAFE CODE HERE (check-types #t)`
+
 ### library (tr7 environment)
 
 ~~~~~~~~~~~~~~~~ Scheme

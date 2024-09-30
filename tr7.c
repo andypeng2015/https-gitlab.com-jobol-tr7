@@ -187,6 +187,7 @@
 *  IGNORE_OVERFLOWS           : 1 : Ignore any integer overflow
 *                             :   : (default to 1 at the moment, will change)
 *  DEBUG_LINES                : 1 : When USE_TR7_DEBUG is on, also track lines
+*  HAS_CHECK_TYPES_NO         : 1 : Allows implementing (check-types BOOLEAN)
 */
 #ifndef HAS_GREEDY_SYNTAX
 #define HAS_GREEDY_SYNTAX 1
@@ -225,6 +226,9 @@
 #endif
 #ifndef DEBUG_LINES
 #define DEBUG_LINES 1
+#endif
+#ifndef HAS_CHECK_TYPES_NO
+#define HAS_CHECK_TYPES_NO 1
 #endif
 /*
 * Internal constants
@@ -1539,6 +1543,9 @@ struct tr7_engine
    unsigned tracing: 5;
 #if HAS_GREEDY_SYNTAX
    unsigned no_greedy_syntax: 1;
+#endif
+#if HAS_CHECK_TYPES_NO
+   unsigned no_check_types: 1;
 #endif
 #if STRESS_GC_RESILIENCE
    unsigned gc_resilience: 1;
@@ -15358,6 +15365,15 @@ static eval_status_t run_proc(tr7_engine_t tsc, const proc_desc_t *pcd, int narg
 #endif
    return sts;
 }
+#if HAS_CHECK_TYPES_NO
+/*
+*/
+static eval_status_t execute_proc_unsafe(tr7_engine_t tsc, procid_t proc, int nargs)
+{
+   const proc_desc_t *pcd = &procedures[proc];
+   return run_proc(tsc, pcd, nargs);
+}
+#endif
 /*
 */
 static eval_status_t execute_proc(tr7_engine_t tsc, procid_t proc, int nargs)
@@ -16024,6 +16040,25 @@ i_proc:
          val = mk_closure(tsc, val, tsc->current_frame, Tr7_Head_Kind_Lambda);
          tsc->values[0] = mk_promise(tsc, TR7_PROMISE_HEAD_DELAY_FORCE, val);
          tsc->nvalues = 1;
+         break;
+#endif
+
+#if HAS_CHECK_TYPES_NO
+      case INSTRID(PROCUNSAFE):
+
+         a1 = eprog.prog[pc++];
+         a2 = eprog.prog[pc++];
+#if USE_TR7_TRACE
+         trace_invoke_proc(tsc, FROM_PROC(a2), (int)a1);
+#endif
+         if (tsc->no_stack)
+            return raise_error_msg(tsc, "stack overflow");
+
+         pc = optimize_end_tail(&eprog, pc);
+         TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_PC) = TR7_FROM_UINT(pc);
+         sts = execute_proc_unsafe(tsc, a2, a1);
+         if (sts != Cycle_Continue)
+            return sts;
          break;
 #endif
 
@@ -16706,8 +16741,13 @@ static int cpl_emit_proc(cpl_t cpl, procid_t procid, int nargs)
    instrid_t instrid = procid + INSTRID(CAR) - PROCID(CAR);
    return cpl_encode_instr_uint(cpl, instrid, (unsigned)nargs);
 #else
+   instrid_t instrid = INSTRID(PROC);
+#if HAS_CHECK_TYPES_NO
+   if (cpl->tsc->no_check_types)
+      instrid = INSTRID(PROCUNSAFE);
+#endif
    return cpl_encode_instr_uint_uint(cpl,
-                     INSTRID(PROC), (unsigned)nargs, (unsigned)procid);
+                     instrid, (unsigned)nargs, (unsigned)procid);
 #endif
 }
 
@@ -17592,6 +17632,18 @@ static int syn_quasiquote(cpl_t cpl, tr7_t args)
       ? compile_quote(cpl, item)
       : compile_qq(cpl, item, 0);
 }
+/*
+* compile (check-types ...)
+*/
+#if USE_TR7_EXTRA
+static int syn_check_types(cpl_t cpl, tr7_t args)
+{
+#if HAS_CHECK_TYPES_NO
+   cpl->tsc->no_check_types = TR7_IS_PAIR(args) && TR7_IS_FALSE(TR7_CAR(args));
+#endif
+   return 0;
+}
+#endif
 /*
 * compile (begin ...)
 */
@@ -20748,6 +20800,9 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
    _INSTR__(DELAY)         /* (DELAY EXPR ...)   set VAL with delay(expr) */
    _INSTR__(DELAYFORCE)    /* (DELAYFORCE EXPR ...)   set VAL with delayforce(expr) */
 #endif
+#if HAS_CHECK_TYPES_NO
+   _INSTR__(PROCUNSAFE)    /* (PROCUNSAFE NARGS P ...)   call P with NARGS */
+#endif
 /*
 **************************************************************************
 * Definition of operators
@@ -21353,6 +21408,7 @@ _BEGIN_LIBRARY_(tr7_extra, "tr7/extra")
    _PROC___(proc_append_reverse, "append-reverse", 2, 2, TR7ARG_PROPER_LIST TR7ARG_ANY, APPEND_REVERSE)
    _PROC___(proc_append_reverse_in_place, "append-reverse!", 2, 2, TR7ARG_PROPER_LIST TR7ARG_ANY, APPEND_REVERSE_IN_PLACE)
    _PROC___(proc_cons_star, "cons*", 1, INF_ARG, TR7ARG_ANY, CONS_STAR)
+   _SYNTAX_(syn_check_types, "check-types", CHKTYPS)
 _END_LIBRARY_(tr7_extra)
 #endif
 

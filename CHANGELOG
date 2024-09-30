@@ -6,6 +6,7 @@
 * Changes
    - forward generation of byte code in bytevector
    - support of colon prefixed SRFI number (see SRFI 97)
+   - syntax (check-types boolean) in (tr7 extra)
 
 # 1.1.1 (2024/09/30)
 
