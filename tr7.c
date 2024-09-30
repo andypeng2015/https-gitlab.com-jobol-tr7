@@ -1612,6 +1612,7 @@ typedef struct
 *
 * forward declarations of some functions
 */
+static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr, tr7_t *result);
 static int compile_expression_arg(cpl_t cpl, tr7_t args);
 static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared);
 static int compile_expression(cpl_t cpl, tr7_t args);
@@ -17155,21 +17156,67 @@ static int cpl_sequence(cpl_t cpl, tr7_t args, int predecl)
    }
 }
 
-static int compile_body_sequence(cpl_t cpl, tr7_t args)
+static int check_no_declare_sequence(cpl_t cpl, tr7_t seq)
 {
-   return cpl_sequence(cpl, args, 1);
+   int rc = 0;
+   tr7_t expr, symb, vvalue, trf;
+   for ( ; rc >= 0 && TR7_IS_PAIR(seq) ; seq = TR7_CDR(seq)) {
+      expr = TR7_CAR(seq);
+again:
+      if (!TR7_IS_PAIR(expr))
+         break;
+      symb = TR7_CAR(expr);
+      if (!cpl_is_symbol(cpl, symb))
+         continue;
+      if (compile_search_value(cpl, symb, &vvalue) < 0)
+         continue;
+      if (TR7_IS_TRANSFORM(vvalue)) {
+         rc = eval_syntax_rules_transform(cpl, vvalue, expr, &trf);
+         if (rc < 0)
+            break;
+         expr = trf;
+         goto again;
+      }
+      if (IS_SYNTAX(vvalue)) {
+         expr = TR7_CDR(expr);
+         switch(TO_SYNTAX(vvalue)) {
+         case SYNTAXID(DEFINE):
+         case SYNTAXID(DEFVAL):
+         case SYNTAXID(DEFSYN):
+         case SYNTAXID(DEFREC):
+            rc = cpl_error_validity(cpl, "misplaced definition", TR7_CAR(seq));
+            break;
+         case SYNTAXID(BEGIN):
+            if (!TR7_IS_PAIR(expr))
+               rc = cpl_error_validity(cpl, "bad body", TR7_CAR(seq));
+            else
+               rc = check_no_declare_sequence(cpl, expr);
+            break;
+            break;
+         default:
+            break;
+         }
+      }
+   }
+   return rc;
+}
+
+static int cpl_sequence_nodecl(cpl_t cpl, tr7_t args)
+{
+   int rc = check_no_declare_sequence(cpl, args);
+   return rc < 0 ? rc : cpl_sequence(cpl, args, 0);
 }
 
 static int compile_optional_sequence(cpl_t cpl, tr7_t args)
 {
-   return TR7_IS_NIL(args) ? 0 : cpl_sequence(cpl, args, 0);
+   return TR7_IS_NIL(args) ? 0 : cpl_sequence_nodecl(cpl, args);
 }
 
 static int compile_sequence(cpl_t cpl, tr7_t args)
 {
    return TR7_IS_NIL(args)
       ? cpl_error_syntax(cpl, "empty sequence", args)
-      : cpl_sequence(cpl, args, 0);
+      : cpl_sequence_nodecl(cpl, args);
 }
 
 /*
@@ -19924,31 +19971,6 @@ static int syn_include_ci(cpl_t cpl, tr7_t args)
    return cpl_do_include(cpl, args, LOADF_FOLDCASE);
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
 {
    int rc, nargs, std;
@@ -19989,7 +20011,7 @@ static int compile_syntax(cpl_t cpl, tr7_t args, tr7_t syn, int predeclared)
       case SYNTAXID(DEFSYN):
          return 0;
       case SYNTAXID(BEGIN):
-         return compile_body_sequence(cpl, args);
+         return cpl_sequence(cpl, args, 1);
       case SYNTAXID(DEFREC):
          return compile_define_record_type(cpl, args);
       default:
@@ -20004,7 +20026,7 @@ static int declare_body_items(cpl_t cpl, tr7_t args)
 {
    int rc = 0;
    tr7_t expr, symb, vvalue, trf;
-   while (TR7_IS_PAIR(args)) {
+   for ( ; rc >= 0 && TR7_IS_PAIR(args) ; args = TR7_CDR(args)) {
       expr = TR7_CAR(args);
 again:
       if (!TR7_IS_PAIR(expr))
@@ -20021,8 +20043,10 @@ again:
          expr = trf;
          goto again;
       }
-      if (!IS_SYNTAX(vvalue))
+      if (!IS_SYNTAX(vvalue)) {
+         args = TR7_CDR(args);
          break;
+      }
       expr = TR7_CDR(expr);
       switch(TO_SYNTAX(vvalue)) {
       case SYNTAXID(DEFINE):
@@ -20037,7 +20061,7 @@ again:
          break;
       case SYNTAXID(BEGIN):
          if (!TR7_IS_PAIR(expr))
-            rc = -1;
+            rc = cpl_error_validity(cpl, "bad body", TR7_CAR(args));
          else
             rc = declare_body_items(cpl, expr);
          break;
@@ -20047,76 +20071,23 @@ again:
       default:
          break;
       }
-      if (rc < 0)
-         break;
-      args = TR7_CDR(args);
    }
+   if (rc >= 0 && TR7_IS_PAIR(args))
+      rc = check_no_declare_sequence(cpl, args);
    return rc;
 }
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 static int compile_body(cpl_t cpl, tr7_t args)
 {
    int rc;
    if (!TR7_IS_PAIR(args))
       rc = cpl_error_syntax(cpl, "invalid body", args);
+   else if (!cpl->inlet)
+      rc = cpl_sequence(cpl, args, 0);
    else {
       rc = declare_body_items(cpl, args);
       if (rc >= 0)
-         rc = compile_body_sequence(cpl, args);
+         rc = cpl_sequence(cpl, args, 1);
    }
    return rc;
 }

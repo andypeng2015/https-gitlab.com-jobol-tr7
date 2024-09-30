@@ -1,5 +1,8 @@
 # 2.0.0 (???)
 
+* Fixes
+   - detection of misplaced definitions (#18)
+
 * Changes
    - forward generation of byte code in bytevector
    - support of colon prefixed SRFI number (see SRFI 97)
