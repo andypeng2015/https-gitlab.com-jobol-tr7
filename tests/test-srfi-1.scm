@@ -5,7 +5,7 @@
 (tr7-show-result #t)
 (tr7-show-prompt #t)
 
-(import (srfi 1))
+(import (srfi :1))
 
 ; constructors
 

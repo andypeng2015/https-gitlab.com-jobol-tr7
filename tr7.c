@@ -9625,6 +9625,9 @@ static unsigned make_libname(tr7_t libname, char buffer[], unsigned size)
       if (TR7_IS_SYMBOL(x)) {
          len = (unsigned)TR7_SIZE_SYMBOL(x);
          ptr = (char*)TR7_CONTENT_SYMBOL(x);
+         /* ignore leading colon (SRFI 97) */
+         if (len && *ptr == ':')
+            len--, ptr++;
       }
       else if (TR7_IS_INT(x) && TR7_TO_INT(x) >= 0) {
          len = (unsigned)snprintf(bufint, sizeof bufint, "%lld", (long long)TR7_TO_INT(x));
