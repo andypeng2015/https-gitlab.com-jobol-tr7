@@ -21404,7 +21404,7 @@ _END_LIBRARY_(tr7)
 #if USE_TR7_EXTRA
 _BEGIN_LIBRARY_(tr7_extra, "tr7/extra")
    _PROC___(proc_car_cdr, "car+cdr", 1, 1, TR7ARG_PAIR, CAR_CDR)
-   _PROC___(proc_length_star, "length*", 1, 1, TR7ARG_ANY_LIST, LIST_LENGTH_STAR)
+   _PROC___(proc_length_star, "length*", 1, 1, TR7ARG_ANY, LIST_LENGTH_STAR)
    _PROC___(proc_append_reverse, "append-reverse", 2, 2, TR7ARG_PROPER_LIST TR7ARG_ANY, APPEND_REVERSE)
    _PROC___(proc_append_reverse_in_place, "append-reverse!", 2, 2, TR7ARG_PROPER_LIST TR7ARG_ANY, APPEND_REVERSE_IN_PLACE)
    _PROC___(proc_cons_star, "cons*", 1, INF_ARG, TR7ARG_ANY, CONS_STAR)

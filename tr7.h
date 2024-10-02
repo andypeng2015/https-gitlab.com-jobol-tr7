@@ -875,13 +875,15 @@ TR7_EXPORT int        tr7_list_length(tr7_t a);
 * The function `tr7_list_length` returns the length of the list `a`
 * if `a` is a proper list.
 * Returns -1 if a cycle is detected. Returns -2 minus length before the dot
-* if the list is not terminated by `'()`.
+* if the list is not terminated by `'()`. Note that it returns -2 when `a`
+* isn't either a pair or null.
 *
 * Examples (see demo-c, show_tr7_list_length):
 * **************************************************
 * * tr7_list_length( '(a b c) )        -->  3
 * * tr7_list_length( '(a b . c) )      --> -4
 * * tr7_list_length( '#1=(a b . #1#) ) --> -1
+* * tr7_list_length( 42 ) --> -2
 * **************************************************
 *
 * The function `tr7_unsafe_list_length` returns the length
