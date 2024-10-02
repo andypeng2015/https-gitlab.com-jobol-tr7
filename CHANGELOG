@@ -4,9 +4,10 @@
    - detection of misplaced definitions (#18)
 
 * Changes
-   - forward generation of byte code in bytevector
+   - forward generation of byte code in bytevector (#20)
    - support of colon prefixed SRFI number (see SRFI 97)
-   - syntax (check-types boolean) in (tr7 extra)
+   - new procedure (list-copy* L S E E) in (tr7 extra)
+   - new syntax (check-types boolean) in (tr7 extra)
 
 # 1.1.1 (2024/09/30)
 

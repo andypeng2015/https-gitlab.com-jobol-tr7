@@ -2871,7 +2871,7 @@ static int list_copy(tr7_engine_t tsc, tr7_t a, tr7_t *head, tr7_t *tail)
       if (prev != NULL)
          TR7_PAIR_CDR(prev) =  TR7_FROM_PAIR(copy);
       else {
-         first =  TR7_FROM_PAIR(copy);
+         first = TR7_FROM_PAIR(copy);
          push_recent_alloc(tsc, first);
       }
 
@@ -11734,6 +11734,62 @@ static eval_status_t proc_cons_star(tr7_engine_t tsc, int nargs)
    tr7_t r = tr7_cons_n(tsc, nargs - 1, tsc->stack.cur, tsc->stack.cur[nargs - 1]);
    return do_pop_continue_single(tsc, nargs, r);
 }
+
+/* implement 'list-copy*' */
+static eval_status_t proc_list_copy_star(tr7_engine_t tsc, int nargs)
+{
+   if (nargs > 1) {
+      tr7_t r, x = tsc->stack.cur[0];
+      tr7_int_t cnt, start = TR7_TO_INT(tsc->stack.cur[1]);
+      for ( cnt = start ; ; x = TR7_CDR(x), cnt--) {
+         if (cnt == 0) {
+            if (nargs == 2) {
+               if (!list_copy(tsc, x, &r, &x))
+                  break;
+            }
+            else {
+               tr7_t *p = &r;
+               cnt = TR7_TO_INT(tsc->stack.cur[2]) - start;
+               if (cnt < 0)
+                  break;
+               for (r = TR7_NIL ; cnt > 0 && TR7_IS_PAIR(x) ; x = TR7_CDR(x), cnt--) {
+                  tr7_pair_t copy = GET_CELLS(tsc, copy, 0);
+                  if (copy == NULL)
+                     break;
+                  TR7_PAIR_CAR(copy) = TR7_CAR(x);
+                  *p = TR7_FROM_PAIR(copy);
+                  if (p == &r)
+                     push_recent_alloc(tsc, r);
+                  p = &TR7_PAIR_CDR(copy);
+               }
+               if (cnt) {
+                  if (nargs < 4)
+                     break;
+                  do {
+                     tr7_pair_t copy = GET_CELLS(tsc, copy, 0);
+                     if (copy == NULL)
+                        break;
+                     TR7_PAIR_CAR(copy) = tsc->stack.cur[3];
+                     *p = TR7_FROM_PAIR(copy);
+                     if (p == &r)
+                        push_recent_alloc(tsc, r);
+                     p = &TR7_PAIR_CDR(copy);
+                  } while(--cnt);
+                  if (cnt)
+                     break;
+               }
+               *p = TR7_NIL;
+            }
+            return do_pop_continue_single(tsc, nargs, r);
+         }
+         if (!TR7_IS_PAIR(x))
+            break;
+      }
+      return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
+   }
+   return proc_list_copy(tsc, nargs);
+}
+
 #endif
 
 /* helper for implementing member or assoc family */
@@ -21408,6 +21464,7 @@ _BEGIN_LIBRARY_(tr7_extra, "tr7/extra")
    _PROC___(proc_append_reverse, "append-reverse", 2, 2, TR7ARG_PROPER_LIST TR7ARG_ANY, APPEND_REVERSE)
    _PROC___(proc_append_reverse_in_place, "append-reverse!", 2, 2, TR7ARG_PROPER_LIST TR7ARG_ANY, APPEND_REVERSE_IN_PLACE)
    _PROC___(proc_cons_star, "cons*", 1, INF_ARG, TR7ARG_ANY, CONS_STAR)
+   _PROC___(proc_list_copy_star, "list-copy*", 1, 4, TR7ARG_ANY_LIST TR7ARG_NATURAL TR7ARG_NATURAL TR7ARG_ANY, CONS_LIST_COPY_STAR)
    _SYNTAX_(syn_check_types, "check-types", CHKTYPS)
 _END_LIBRARY_(tr7_extra)
 #endif

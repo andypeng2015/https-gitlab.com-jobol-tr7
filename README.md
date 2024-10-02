@@ -451,6 +451,28 @@ in later versions.
    constructed list (see srfi-1)
 
 ~~~~~~~~~~~~~~~~ Scheme
+(list-copy* LIST [START [END [ELEM]]])
+~~~~~~~~~~~~~~~~
+
+   START and END are interger indexes in the range 0 to length
+   of LIST with the constraint that START is lesser of equal to END:
+   0 ≤ START ≤ END ≤ (length LIST).
+
+   `(list-copy* LIST)` is like `(list-copy LIST)`
+
+   `(list-copy* LIST START)` is like `(list-copy (list-tail LIST START))`
+
+   `(list-copy* LIST START END)` returns a new list of with END - START
+   elements having the property `(eq? (list-ref RESULT i) (list-ref LIST
+   (+ i START))`
+
+   When ELEM is given, END can be greater than length of LIST.
+   In that case, the result is like
+   `(append (list-copy* LIST START (length LIST))
+            (make-list (- END (length LIST)) ELEM))`
+
+
+~~~~~~~~~~~~~~~~ Scheme
 (check-types BOOLEAN)
 ~~~~~~~~~~~~~~~~
 

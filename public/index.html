@@ -32,7 +32,7 @@ of the code in order to improve performance and conformity to
 standard (Scheme is normally compiled). It is also the first
 version that enforce use of import.
 
-This version, v1.1.0, is complete and efficient.
+This version, v2.0.0, is complete and efficient.
 Though released with a ***WORK IN PROGRESS*** documentation.
 
 Effort is now put on documentation, so the next version,
@@ -455,6 +455,47 @@ in later versions.
 
    Like `list`, but the last argument provides the tail of the
    constructed list (see srfi-1)
+
+~~~~~~~~~~~~~~~~ Scheme
+(list-copy* LIST [START [END [ELEM]]])
+~~~~~~~~~~~~~~~~
+
+   START and END are interger indexes in the range 0 to length
+   of LIST with the constraint that START is lesser of equal to END:
+   0 ≤ START ≤ END ≤ (length LIST).
+
+   `(list-copy* LIST)` is like `(list-copy LIST)`
+
+   `(list-copy* LIST START)` is like `(list-copy (list-tail LIST START))`
+
+   `(list-copy* LIST START END)` returns a new list of with END - START
+   elements having the property `(eq? (list-ref RESULT i) (list-ref LIST
+   (+ i START))`
+
+   When ELEM is given, END can be greater than length of LIST.
+   In that case, the result is like
+   `(append (list-copy* LIST START (length LIST))
+            (make-list (- END (length LIST)) ELEM))`
+
+
+~~~~~~~~~~~~~~~~ Scheme
+(check-types BOOLEAN)
+~~~~~~~~~~~~~~~~
+
+   This is a VERY SPECIAL and UNSAFE syntaxic directive.
+
+   When `(check-types #f)` is encountered, TR7 builtin procedures
+   are called without type checking what can lead to disastrous
+   unexpected behaviors like SEGMENTATION FAULT or strange
+   computation results (ex: `(+ #f #f)` -> `+nan.0`).
+
+   However when types of arguments passed to builtin procedures
+   match types expected, the execution speed of programs can be
+   improved.
+
+   For conveniency, `check-types` can be used at top level or
+   in definition's body. It should be used in pair as here:
+   `(check-types #f) OPTIMIZED TYPE (UN)SAFE CODE HERE (check-types #t)`
 
 ### library (tr7 environment)
 
@@ -1462,13 +1503,15 @@ TR7_EXPORT int        tr7_list_length(tr7_t a);
 The function `tr7_list_length` returns the length of the list `a`
 if `a` is a proper list.
 Returns -1 if a cycle is detected. Returns -2 minus length before the dot
-if the list is not terminated by `'()`.
+if the list is not terminated by `'()`. Note that it returns -2 when `a`
+isn't either a pair or null.
 
 Examples (see demo-c, show_tr7_list_length):
 **************************************************
 * tr7_list_length( '(a b c) )        -->  3
 * tr7_list_length( '(a b . c) )      --> -4
 * tr7_list_length( '#1=(a b . #1#) ) --> -1
+* tr7_list_length( 42 ) --> -2
 **************************************************
 
 The function `tr7_unsafe_list_length` returns the length
@@ -1791,6 +1834,7 @@ typedef enum tr7_head_kind
    Tr7_Head_Kind_Record,         /* records */
    Tr7_Head_Kind_Vector,         /* vectors */
    Tr7_Head_Kind_Big_Int,        /* reserved for encoding big integers */
+   Tr7_Head_Kind_Program,        /* compiled code */
    _Tr7_Head_Kind_Count_         /* total count of kinds */
 }
    tr7_head_kind_t;
