@@ -16,6 +16,7 @@
 
 (list-tabulate 4 values)
 (list-tabulate 4 (lambda (i) i))
+(list-tabulate 7 (lambda (i) (list i (* i 3))))
 
 (circular-list 'z 'q)
 
@@ -64,6 +65,24 @@
 
 (unzip2 '((1 one) (2 two) (3 three)))
 
+(define x '((1 2 3 4 5 6) (11 12 13 14 15 16) (21 22 23 24 25 26)))
+(unzip1 x)
+(unzip2 x)
+(unzip3 x)
+(unzip4 x)
+(unzip5 x)
+(call-with-values (lambda() (unzip1 x)) zip)
+(call-with-values (lambda() (unzip2 x)) zip)
+(call-with-values (lambda() (unzip3 x)) zip)
+(call-with-values (lambda() (unzip4 x)) zip)
+(call-with-values (lambda() (unzip5 x)) zip)
+
+(append! '() (tree-copy '(1 2 (3 4))) '() (tree-copy '(5 (6 7) 8)) '(9 . 10))
+(append! '() (tree-copy '(1 2 (3 4))) '() (tree-copy '(5 (6 7) 8)) '(9 . 10) '())
+
+(concatenate '((1 2 3) (4 5 6) (7 8 9)))
+(concatenate! (tree-copy '((1 2 3) (4 5 6) (7 8 9))))
+
 (count even? '(3 1 4 1 5 9 2 5 6))
 (count < '(1 2 4 8) '(2 4 6 8 10 12 14 16))
 (count < '(3 1 4 1) (circular-list 1 10))
@@ -71,17 +90,27 @@
 ; fold, unfold, map
 
 (fold cons* '() '(a b c) '(1 2 3 4 5))
+(fold list '() '(a b c) '(1 2 3 4 5) '(x y z))
 (fold-right cons* '() '(a b c) '(1 2 3 4 5))
+(fold-right list '() '(a b c) '(1 2 3 4 5) '(x y z))
 
-(unfold (lambda (x) (> x 10))
-        (lambda (x) (* x x))
+(pair-fold-right cons* '() '(a b c) '(1 2 3 4 5) '(x y z))
+(pair-fold-right list '() '(a b c) '(1 2 3 4 5) '(x y z))
+
+(pair-fold cons* '() '(a b c) '(1 2 3 4 5) '(x y z))
+;(pair-fold list '() '(a b c) '(1 2 3 4 5) '(x y z))
+
+(unfold
+   (lambda (x) (> x 10))
+   (lambda (x) (* x x))
 	(lambda (x) (+ x 1))
 	1)
 
-(unfold-right zero?
-              (lambda (x) (* x x))
-              (lambda (x) (- x 1))
-              10)
+(unfold-right
+   zero?
+   (lambda (x) (* x x))
+   (lambda (x) (- x 1))
+   10)
 
 (append-map! (lambda (x) (list x (- x))) '(1 3 8))
 
