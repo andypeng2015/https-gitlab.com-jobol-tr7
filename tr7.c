@@ -479,19 +479,6 @@ typedef SSIZE_T ssize_t;
 #define IDX_STDERR       2  /* standard error port index */
 #define COUNT_IDX_STD    3  /* count of standard ports */
 /*
-* flags for prompting and folding when loading
-*/
-#define LOADF_SHOW_PROMPT        1    /* emit the prompt before reading */
-#define LOADF_SHOW_EVAL          2    /* show what is to be evaluated */
-#define LOADF_SHOW_RESULT        4    /* show the result of evaluation */
-#define LOADF_SHOW_LOAD          8    /* show what is loaded */
-#define LOADF_SHOW_COMPILE      16    /* show the compilation result */
-#define LOADF_FOLDCASE          32    /* should fold the case ? */
-#define LOADF_GUARDED           64    /* should error be shown and load continued */
-#define LOADF_INTERACTIVE             /* default interactive flags */ \
-               (LOADF_SHOW_PROMPT | LOADF_SHOW_RESULT \
-               | LOADF_GUARDED | LOADF_SHOW_LOAD)
-/*
 * flags for printing s-expr
 */
 #define PRTFLG_ESCAPE      1     /* escape string and characters */
@@ -1575,7 +1562,7 @@ struct tr7_engine
 
    tr7_t loadport;
    tr7_t loadenv;
-   unsigned loadflags;
+   unsigned playflags;
 
    const char *strings[__Tr7_StrID_Count__];
    tr7_t datums;        /* handling references when reading s-expr */
@@ -1635,7 +1622,7 @@ static int port_write_utf8_length(tr7_engine_t tsc, port_t *pt, const char *s, u
 static tr7_t get_stdport(tr7_engine_t tsc, int num);
 static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item, tr7_t anchors);
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t tok);
-static int do_load(tr7_engine_t tsc);
+static int play(tr7_engine_t tsc);
 #if USE_TR7_DEBUG && DEBUG_LINES
 static int compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
@@ -6596,23 +6583,23 @@ static tr7_t port_get_bytevector(tr7_engine_t tsc, tr7_t p)
 * Routines for loading
 */
 
-static void load_set(tr7_engine_t tsc, tr7_t port, unsigned loadflags, tr7_t loadenv)
+static void load_set(tr7_engine_t tsc, tr7_t port, tr7_play_t playflags, tr7_t loadenv)
 {
    tsc->loadenv = loadenv;
    tsc->loadport = port;
-   tsc->loadflags = loadflags;
+   tsc->playflags = playflags;
 }
 
-static int load_enter(tr7_engine_t tsc, tr7_t port, unsigned loadflags)
+static int load_enter(tr7_engine_t tsc, tr7_t port, tr7_play_t playflags)
 {
-   tr7_t e = TR7_CONS3(tsc, tsc->loadport, TR7_FROM_UINT(tsc->loadflags), tsc->loadenv);
-   load_set(tsc, port, loadflags, e);
+   tr7_t e = TR7_CONS3(tsc, tsc->loadport, TR7_FROM_UINT(tsc->playflags), tsc->loadenv);
+   load_set(tsc, port, playflags, e);
    return 1;
 }
 
 static int load_leave(tr7_engine_t tsc)
 {
-   unsigned loadflags;
+   unsigned playflags;
    tr7_t p1, p2;
 
    p1 = tsc->loadenv;
@@ -6622,27 +6609,27 @@ static int load_leave(tr7_engine_t tsc)
    if (!TR7_IS_PAIR(p2))
       return 0;
 
-   loadflags = (unsigned)TR7_TO_UINT(TR7_CAR(p2));
-   load_set(tsc, TR7_CAR(p1), loadflags, TR7_CDR(p2));
+   playflags = (unsigned)TR7_TO_UINT(TR7_CAR(p2));
+   load_set(tsc, TR7_CAR(p1), playflags, TR7_CDR(p2));
    return 1;
 }
 
-static int load_enter_for_file(tr7_engine_t tsc, FILE * f, const char *fn, unsigned loadflags)
+static int load_enter_for_file(tr7_engine_t tsc, FILE * f, const char *fn, tr7_play_t playflags)
 {
    tr7_t p = port_from_file(tsc, f, fn, port_input | port_textual);
-   return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
+   return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, playflags);
 }
 
-static int load_enter_string(tr7_engine_t tsc, uint8_t *start, uint8_t *end, unsigned loadflags)
+static int load_enter_string(tr7_engine_t tsc, uint8_t *start, uint8_t *end, tr7_play_t playflags)
 {
    tr7_t p = port_from_string(tsc, TR7_NIL, start, end);
-   return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, loadflags);
+   return TR7_IS_FALSE(p) ? 0 : load_enter(tsc, p, playflags);
 }
 
 static int load_enter_search(
    tr7_engine_t tsc,
    const char *basename, unsigned baselength,
-   tr7_strid_t idpath, unsigned loadflags)
+   tr7_strid_t idpath, tr7_play_t playflags)
 {
    char path[PATH_MAX + 1];
    unsigned found = search_access_file(tsc,
@@ -6650,7 +6637,7 @@ static int load_enter_search(
             path, sizeof path,
             suffixes_scheme, (int)(sizeof suffixes_scheme / sizeof *suffixes_scheme),
             tsc->strings[idpath]);
-   return found ? load_enter_for_file(tsc, NULL, path, loadflags) : 0;
+   return found ? load_enter_for_file(tsc, NULL, path, playflags) : 0;
 }
 
 static int load_enter_search_import(tr7_engine_t tsc, const char *basename, unsigned baselength)
@@ -6658,16 +6645,16 @@ static int load_enter_search_import(tr7_engine_t tsc, const char *basename, unsi
    return load_enter_search(tsc, basename, baselength, Tr7_StrID_Library_Path, 0);
 }
 
-static int load_enter_search_load(tr7_engine_t tsc, FILE * f, const char *fn, unsigned loadflags)
+static int load_enter_search_load(tr7_engine_t tsc, FILE * f, const char *fn, tr7_play_t playflags)
 {
    return f == NULL
-             ? load_enter_search(tsc, fn, 0, Tr7_StrID_Path, loadflags)
-             : load_enter_for_file(tsc, f, fn, loadflags);
+             ? load_enter_search(tsc, fn, 0, Tr7_StrID_Path, playflags)
+             : load_enter_for_file(tsc, f, fn, playflags);
 }
 
-static int load_enter_search_include(tr7_engine_t tsc, const char *basename, unsigned loadflags)
+static int load_enter_search_include(tr7_engine_t tsc, const char *basename, tr7_play_t playflags)
 {
-   return load_enter_search(tsc, basename, 0, Tr7_StrID_Include_Path, loadflags);
+   return load_enter_search(tsc, basename, 0, Tr7_StrID_Include_Path, playflags);
 }
 
 /*
@@ -6776,7 +6763,7 @@ static tr7_t mk_atom(tr7_engine_t tsc, const char *q, size_t length)
    char low[STRBUFFSIZE];
    size_t off = 0;
 
-   if (tsc->loadflags & LOADF_FOLDCASE) {
+   if (tsc->playflags & Tr7_Play_Fold_Case) {
       if (length == 0 || length >= STRBUFFSIZE)
          goto symbol; /* bad but ... */
       q = fold(low, q, &length);
@@ -6839,7 +6826,7 @@ static int mk_sharp_const(tr7_engine_t tsc, tr7_t *resu, const char *name, size_
    long x;
    char low[STRBUFFSIZE];
 
-   if (tsc->loadflags & LOADF_FOLDCASE)
+   if (tsc->playflags & Tr7_Play_Fold_Case)
       name = fold(low, name, &length);
 
    switch (name[0]) {
@@ -7286,9 +7273,9 @@ static token_type_t skip_directive_port(tr7_engine_t tsc, port_t *pt)
    if (sts < 0)
       return Token_Error;
    if (!strcmp(&strbuff_head(tsc)[2], nfc))
-      tsc->loadflags &= ~(unsigned)LOADF_FOLDCASE;
+      tsc->playflags &= ~(unsigned)Tr7_Play_Fold_Case;
    else if (!strcmp(&strbuff_head(tsc)[2], &nfc[3]))
-      tsc->loadflags |= LOADF_FOLDCASE;
+      tsc->playflags |= Tr7_Play_Fold_Case;
 #if HAS_GREEDY_SYNTAX
    else if (!strcmp(&strbuff_head(tsc)[2], nsg))
       tsc->no_greedy_syntax = 1;
@@ -9594,7 +9581,7 @@ static int getlib(tr7_engine_t tsc, const char *name, unsigned length, tr7_t *li
 
       /* evaluate the found library file */
       save_from_C_call(tsc);
-      rc = do_load(tsc);
+      rc = play(tsc);
       restore_from_C_call(tsc);
       if (!rc)
          return -Tr7_GetLib_Error_Eval;
@@ -14865,14 +14852,14 @@ static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
 static eval_status_t _oper_repl_read(tr7_engine_t tsc)
 {
    /* If interactive, be nice to user. */
-   if (tsc->loadflags & LOADF_SHOW_PROMPT) {
+   if (tsc->playflags & Tr7_Play_Show_Prompt) {
       if (tsc->strings[Tr7_StrID_Prompt]) {
          tr7_display_string(tsc, tsc->strings[Tr7_StrID_Prompt]);
          tr7_flush(tsc);
       }
    }
 
-   if (tsc->loadflags & LOADF_GUARDED)
+   if (tsc->playflags & Tr7_Play_Show_Errors)
       guard_push(tsc, OPER(REPL_GUARD), Guard_Type_Root);
 
    /* Set up another iteration of REPL */
@@ -14894,7 +14881,7 @@ static eval_status_t _oper_repl_compile(tr7_engine_t tsc)
       tsc->values[0] = TR7_VOID;
       return Cycle_Leave;
    }
-   if (tsc->loadflags & LOADF_SHOW_EVAL) {
+   if (tsc->playflags & Tr7_Play_Show_Eval) {
       tr7_write(tsc, expr);
       tr7_display_string(tsc, "\n");
       tr7_flush(tsc);
@@ -14916,7 +14903,7 @@ static eval_status_t _oper_repl_eval(tr7_engine_t tsc)
    /* If we reached the end of file, this loop is done. */
    if (TR7_IS_EOF(x))
       return Cycle_Return;
-   if (tsc->loadflags & LOADF_SHOW_COMPILE) {
+   if (tsc->playflags & Tr7_Play_Show_Compile) {
       tr7_write(tsc, x);
       tr7_display_string(tsc, "\n");
       tr7_flush(tsc);
@@ -14933,7 +14920,7 @@ static eval_status_t _oper_repl_eval(tr7_engine_t tsc)
 static eval_status_t _oper_repl_print(tr7_engine_t tsc)
 {
    if (!TR7_IS_VOID(tsc->values[0])) {
-      if (tsc->tracing || (tsc->loadflags & LOADF_SHOW_RESULT)) {
+      if (tsc->tracing || (tsc->playflags & Tr7_Play_Show_Result)) {
          unsigned i;
          if (tsc->tracing)
             log_str(tsc, "\nGives:\n");
@@ -14999,11 +14986,13 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
       log_item(tsc, x);
    }
    log_str(tsc, "\n");
-   /* TODO TODO TODO TODO */
-   /* TODO hum? env? params? Exit? */
 
-   POP(tsc, 1);
-   stack_push_safe_1(tsc, OPER(REPL_READ)); /* EXIT? */
+   /* should continue? */
+   if (!(tsc->playflags & Tr7_Play_Keep_Playing))
+      return Cycle_Leave_Error; /* no stop with error */
+
+   /* yes continue, replace REPL_GUARD by REPL_READ */
+   *tsc->stack.cur = OPER(REPL_READ);
    return Cycle_Goto;
 }
 /*
@@ -15046,12 +15035,12 @@ static eval_status_t proc_tracing(tr7_engine_t tsc, int nargs)
 /* implement show */
 static eval_status_t do_show(tr7_engine_t tsc, int nargs, unsigned flag)
 {
-   int was = (tsc->loadflags & flag) != 0;
+   int was = (tsc->playflags & flag) != 0;
    if (nargs) {
       if (TR7_IS_FALSE(tsc->stack.cur[0]))
-         tsc->loadflags &= ~flag;
+         tsc->playflags &= ~flag;
       else
-         tsc->loadflags |= flag;
+         tsc->playflags |= flag;
    }
    return do_pop_continue_boolean(tsc, nargs, was);
 }
@@ -15059,25 +15048,25 @@ static eval_status_t do_show(tr7_engine_t tsc, int nargs, unsigned flag)
 /* procedure 'tr7-show-prompt */
 static eval_status_t proc_show_prompt(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, nargs, LOADF_SHOW_PROMPT);
+   return do_show(tsc, nargs, Tr7_Play_Show_Prompt);
 }
 
 /* procedure 'tr7-show-eval */
 static eval_status_t proc_show_eval(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, nargs, LOADF_SHOW_EVAL);
+   return do_show(tsc, nargs, Tr7_Play_Show_Eval);
 }
 
 /* procedure 'tr7-show-compile */
 static eval_status_t proc_show_compile(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, nargs, LOADF_SHOW_COMPILE);
+   return do_show(tsc, nargs, Tr7_Play_Show_Compile);
 }
 
 /* procedure 'tr7-show-result */
 static eval_status_t proc_show_result(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, nargs, LOADF_SHOW_RESULT);
+   return do_show(tsc, nargs, Tr7_Play_Show_Result);
 }
 #endif
 /*
@@ -19764,7 +19753,7 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
       base = (const char*)TR7_CONTENT_STRING(head);
 
       /* open the file */
-      if (cpl->tsc->loadflags & LOADF_SHOW_LOAD) {
+      if (cpl->tsc->playflags & Tr7_Play_Show_Load) {
          log_str(cpl->tsc, "Loading ");
          log_str(cpl->tsc, base);
          log_str(cpl->tsc, "\n");
@@ -19925,7 +19914,7 @@ static int cpl_deflib_defines(cpl_t cpl, tr7_t decls)
       else if (TR7EQ(first, SYMBOL(INCLUDE)))
          rc = cpl_do_include(&lcpl, args, 0);
       else if (TR7EQ(first, SYMBOL(INCLUDE_CI)))
-         rc = cpl_do_include(&lcpl, args, LOADF_FOLDCASE);
+         rc = cpl_do_include(&lcpl, args, Tr7_Play_Fold_Case);
 
       /* deferred export */
       else if (TR7EQ(first, SYMBOL(EXPORT)))
@@ -20076,7 +20065,7 @@ static int syn_include(cpl_t cpl, tr7_t args)
 /* implement 'include-ci' */
 static int syn_include_ci(cpl_t cpl, tr7_t args)
 {
-   return cpl_do_include(cpl, args, LOADF_FOLDCASE);
+   return cpl_do_include(cpl, args, Tr7_Play_Fold_Case);
 }
 
 static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
@@ -20366,7 +20355,7 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->stdports[IDX_STDERR] = TR7_NIL;
    tsc->loadport = TR7_NIL;
    tsc->loadenv = TR7_NIL;
-   tsc->loadflags = 0;
+   tsc->playflags = 0;
    tsc->curenv = TR7_NIL;
 #if COMMON_ROOT_ENV
    tsc->null_env = TR7_NIL;
@@ -20530,7 +20519,7 @@ void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const char *fname)
 * load and eval inputs
 * return 1 in case of success or 0 on error
 */
-static int do_load(tr7_engine_t tsc)
+static int play(tr7_engine_t tsc)
 {
    eval_status_t sts;
    stack_push_safe_1(tsc, OPER(REPL_READ));
@@ -20538,39 +20527,39 @@ static int do_load(tr7_engine_t tsc)
    return sts == Cycle_Leave;
 }
 
-static int run_file(tr7_engine_t tsc, FILE * fin, const char *filename, unsigned flags)
+int tr7_play_file(tr7_engine_t tsc, FILE * fin, const char *filename, tr7_play_t options)
 {
-   if (load_enter_search_load(tsc, fin, filename, flags))
-      return do_load(tsc);
+   if (load_enter_search_load(tsc, fin, filename, options))
+      return play(tsc);
    set_error_msg_obj(tsc, "can't open file", tr7_make_string_copy(tsc, filename), 0);
    return 0; /* not found */
 }
 
+int tr7_play_string(tr7_engine_t tsc, const char *cmd, tr7_play_t options)
+{
+   load_enter_string(tsc, (uint8_t*)cmd, NULL, options);
+   return play(tsc);
+}
+
 int tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename)
 {
-   return run_file(tsc, fin, filename,
-                   fin == stdin ? LOADF_INTERACTIVE : LOADF_GUARDED);
-}
-
-int  tr7_run_file(tr7_engine_t tsc, FILE * fin, const char *filename)
-{
-   return run_file(tsc, fin, filename, 0);
-}
-
-static int run_string(tr7_engine_t tsc, const char *cmd, unsigned flags)
-{
-   load_enter_string(tsc, (uint8_t*)cmd, NULL, flags);
-   return do_load(tsc);
-}
-
-int  tr7_run_string(tr7_engine_t tsc, const char *cmd)
-{
-   return run_string(tsc, cmd, 0);
+   tr7_play_t options = fin == stdin ? Tr7_Play_Interactive : Tr7_Play_Trap_Errors;
+   return tr7_play_file(tsc, fin, filename, options);
 }
 
 int tr7_load_string(tr7_engine_t tsc, const char *cmd)
 {
-   return run_string(tsc, cmd, LOADF_GUARDED);
+   return tr7_play_string(tsc, cmd, Tr7_Play_Trap_Errors);
+}
+
+int  tr7_run_file(tr7_engine_t tsc, FILE * fin, const char *filename)
+{
+   return tr7_play_file(tsc, fin, filename, Tr7_Play_No_Options);
+}
+
+int  tr7_run_string(tr7_engine_t tsc, const char *cmd)
+{
+   return tr7_play_string(tsc, cmd, Tr7_Play_No_Options);
 }
 
 static tr7_t do_read_pt(tr7_engine_t tsc, port_t *pt)
@@ -20679,14 +20668,14 @@ static void restore_from_C_call(tr7_engine_t tsc)
 tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args)
 {
    int nr;
-   tr7_uint_t old_loadflags = tsc->loadflags;
-   tsc->loadflags = 0;
+   tr7_uint_t old_loadflags = tsc->playflags;
+   tsc->playflags = 0;
    save_from_C_call(tsc);
    prepare_loop_exec(tsc);
    nr = stack_push_list(tsc, args);
    stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nr), func);
    main_loop(tsc);
-   tsc->loadflags = old_loadflags;
+   tsc->playflags = old_loadflags;
    restore_from_C_call(tsc);
    return tsc->values[0];
 }
@@ -20694,8 +20683,8 @@ tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args)
 tr7_t tr7_eval(tr7_engine_t tsc, tr7_t expr)
 {
    int rc;
-   tr7_uint_t old_loadflags = tsc->loadflags;
-   tsc->loadflags = 0;
+   tr7_uint_t old_loadflags = tsc->playflags;
+   tsc->playflags = 0;
    save_from_C_call(tsc);
 #if USE_TR7_DEBUG && DEBUG_LINES
    rc = compile(tsc, expr, TR7_VOID, TR7_NIL);
@@ -20704,7 +20693,7 @@ tr7_t tr7_eval(tr7_engine_t tsc, tr7_t expr)
 #endif
    if (rc >= 0)
       execute_prog(tsc, tsc->values[0]);
-   tsc->loadflags = old_loadflags;
+   tsc->playflags = old_loadflags;
    restore_from_C_call(tsc);
    return tsc->values[0];
 }

@@ -2301,9 +2301,44 @@ TR7_EXPORT void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout, const ch
 TR7_EXPORT void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const char *fname);
 
 /*
+* This enumeration is for setting options of tr7_play_file and tr7_play_string.
+*/
+typedef enum tr7_play
+{
+   Tr7_Play_No_Options   = 0,
+   Tr7_Play_Show_Prompt  = 1,  /* emit the prompt before reading */
+   Tr7_Play_Show_Eval    = 2,  /* show what is to be evaluated */
+   Tr7_Play_Show_Result  = 4,  /* show the result of evaluation */
+   Tr7_Play_Show_Load    = 8,  /* show what is loaded  */
+   Tr7_Play_Fold_Case    = 16, /* should fold the case ? */
+   Tr7_Play_Show_Errors  = 32, /* should show errors */
+   Tr7_Play_Keep_Playing = 64, /* should continue playing when error is trapped */
+   Tr7_Play_Interactive  = Tr7_Play_Show_Prompt
+                         | Tr7_Play_Show_Result
+                         | Tr7_Play_Show_Load
+                         | Tr7_Play_Show_Errors
+                         | Tr7_Play_Keep_Playing,
+   Tr7_Play_Trap_Errors  = Tr7_Play_Show_Errors
+                         | Tr7_Play_Keep_Playing,
+   Tr7_Play_Show_Compile = 128, /* show the compilation result */
+   __Tr7_Play_Count_   /* NOT USED EXCEPT FOR COUNTING */
+}
+   tr7_play_t;
+
+/*
+* play functions are returning 0 on error and 1 on success,
+* the behavior of the function, what is shown and how errors are
+* treated can be controled by options.
+*/
+TR7_EXPORT int  tr7_play_file(tr7_engine_t tsc, FILE * fin, const char *filename, tr7_play_t options);
+TR7_EXPORT int  tr7_play_string(tr7_engine_t tsc, const char *cmd, tr7_play_t options);
+
+/*
 * load functions are returning 0 on error and 1 on success,
 * load functions are trapping errors
 * when an error is trapped, it is printed and execution continue
+* Synonym of play with either Tr7_Play_Interactive if file is stdin
+* or Tr7_Play_Trap_Errors otherwise
 */
 TR7_EXPORT int  tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT int  tr7_load_string(tr7_engine_t tsc, const char *cmd);
@@ -2313,6 +2348,7 @@ TR7_EXPORT int  tr7_load_string(tr7_engine_t tsc, const char *cmd);
 * run functions are not trapping errors
 * when an error is raised it returns 0 and the error car be
 * retrieved using tr7_get_last_value
+* Synonym of play with Tr7_Play_No_Options
 */
 TR7_EXPORT int  tr7_run_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT int  tr7_run_string(tr7_engine_t tsc, const char *cmd);

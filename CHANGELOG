@@ -3,11 +3,16 @@
 * Fixes
    - detection of misplaced definitions (#18)
 
-* Changes
-   - forward generation of byte code in bytevector (#20)
+* Features
+   - new functions 'tr7_play_file' and 'tr7_play_string',
+     similar to 'tr7_(load|run)_(file|string)' but with fine
+     tuning options and funny name.
    - support of colon prefixed SRFI number (see SRFI 97)
    - new procedure (list-copy* L S E E) in (tr7 extra)
-   - new syntax (check-types boolean) in (tr7 extra)
+   - new syntax (check-types BOOLEAN) in (tr7 extra)
+
+* Changes
+   - forward generation of byte code in bytevector (#20)
 
 # 1.1.1 (2024/09/30)
 
