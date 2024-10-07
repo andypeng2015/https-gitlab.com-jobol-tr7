@@ -99,6 +99,7 @@ int main()
 int main(int argc, char **argv)
 {
    tr7_engine_t tsc;
+   tr7_play_t playopt = Tr7_Play_Show_Errors;
    int retcode;
    int isfile = 1;
 
@@ -106,10 +107,11 @@ int main(int argc, char **argv)
    setlocale(LC_NUMERIC, "C");
    if (argc == 2 && strcmp(argv[1], "-?") == 0) {
       printf("Usage: %s -?\n", argv[0]);
-      printf("or:    %s [<file1> <file2> ...]\n", argv[0]);
+      printf("or:    %s [-k] [<file1> <file2> ...]\n", argv[0]);
       printf("followed by\n");
       printf("          -1 <file> [<arg1> <arg2> ...]\n");
       printf("          -c <Scheme commands> [<arg1> <arg2> ...]\n");
+      printf("option -k is for keeping run on error\n");
       printf("Use - as filename for stdin.\n");
       return 0;
    }
@@ -133,6 +135,13 @@ int main(int argc, char **argv)
    addenvstr(tsc, Tr7_StrID_Extension_Path, EXTPATHVAR, DEFEXTPATH);
    addenvstr(tsc, Tr7_StrID_Prompt, PROMPTVAR, PROMPT);
    init(tsc);
+   if (argc > 1 && strcmp(argv[1], "-k") == 0) {
+      int i = 1;
+      for (; i < argc ; i++)
+         argv[i] = argv[i+1];
+      argc--;
+      playopt |= Tr7_Play_Keep_Playing;
+   }
    if (argc == 1)
       tr7_display_string(tsc, BANNER);
    tr7_load_file(tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
@@ -141,9 +150,9 @@ int main(int argc, char **argv)
       retcode = tr7_play_file(tsc, stdin, "<stdin>", Tr7_Play_Interactive);
    for (argv++ ; retcode && *argv != NULL ; argv++) {
       if (strcmp(*argv, "-") == 0)
-         retcode = tr7_play_file(tsc, stdin, "<stdin>", Tr7_Play_Show_Errors);
+         retcode = tr7_play_file(tsc, stdin, "<stdin>", playopt);
       else if (strcmp(*argv, "-1") != 0 && strcmp(*argv, "-c") != 0)
-         retcode = tr7_play_file(tsc, NULL, *argv, Tr7_Play_Show_Errors);
+         retcode = tr7_play_file(tsc, NULL, *argv, playopt);
       else {
          isfile = (*argv++)[1] == '1';
          if (*argv == NULL) {
@@ -152,9 +161,9 @@ int main(int argc, char **argv)
          }
          tr7_set_argv(argv);
          if (isfile)
-            retcode = tr7_play_file(tsc, NULL, *argv, Tr7_Play_Show_Errors);
+            retcode = tr7_play_file(tsc, NULL, *argv, playopt);
          else
-            retcode = tr7_play_string(tsc, *argv, Tr7_Play_Show_Errors);
+            retcode = tr7_play_string(tsc, *argv, playopt);
          break;
       }
    }
