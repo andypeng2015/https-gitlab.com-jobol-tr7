@@ -1,6 +1,6 @@
 ; vim: noai ts=3 sw=3 expandtab
 
-(define predef (oblist))
+;(define predef (oblist))
 
 (define colors '(
    none    "\x1b;[0m"
@@ -77,20 +77,23 @@
          (when show-eval?
             (display expr)
             (newline))
-         (let-values (((ok item) (guard (e (#t (values #f e)))
-                                      (values #t (eval expr)))))
+         (let-values (((ok resu) (guard (e (#t (values #f e)))
+                                    (call-with-values
+                                      (lambda () (eval expr))
+                                      (lambda x (values #t x))))))
+
             (when show-result?
                (if ok
-                  (write-shared item)
-                  (if (error-object? item)
-                     (begin
-                        (display "error: ")
-                        (display (error-object-message item))
-                        (if (not (null? (error-object-irritants item)))
-                           (begin
-                             (display " ")
-                             (display (error-object-irritants item)))))
-                     (display "catched unknow exception")))
-               (newline))
+                  (for-each (lambda (item) (write-shared item) (newline)) resu)
+                  (begin
+                     (if (error-object? resu)
+                        (begin
+                           (display "error: ")
+                           (display (error-object-message resu))
+                           (unless (null? (error-object-irritants resu))
+                              (display " ")
+                              (display (error-object-irritants resu))))
+                        (display "catched unknow exception"))
+                     (newline))))
             (repl)))))
 (newline)
