@@ -490,7 +490,6 @@ typedef SSIZE_T ssize_t;
 #define CPL_LET            0     /* let */
 #define CPL_LET_STAR       1     /* let* */
 #define CPL_LET_REC        2     /* letrec */
-#define CPL_LET_STAREC     (CPL_LET_STAR|CPL_LET_REC)     /* letrec* */
 #define CPL_LET_VALUES     4     /* let-values */
 /*
 **************************************************************************
@@ -18087,7 +18086,7 @@ static int syn_set(cpl_t cpl, tr7_t args)
 static int cpl_let(cpl_t upper, tr7_t args, int options)
 {
    tr7_t iter, term, vpart, epart, name, bindings, body;
-   int passes, pass, rc, base, len, dotted;
+   int passes, pass, rc, ivarset, ivardecl, len, dotted, scount;
    cpl_vars_t oldvars;
    cpl_t lcpl;
 
@@ -18101,10 +18100,34 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
 
    /* create the vars */
    lcpl = cpl_vars_save(upper, &oldvars);
-   base = lcpl->count;
+   ivardecl = ivarset = lcpl->count;
+
+   /* count the vars */
+   for (iter = bindings ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      term = TR7_CAR(iter);
+      if (!TR7_IS_PAIR(term))
+         return cpl_error_syntax(lcpl, "bad binding", term);
+      vpart = TR7_CAR(term);
+      len = 0;
+      if (options & CPL_LET_VALUES) {
+         while (TR7_IS_PAIR(vpart) && cpl_is_symbol(lcpl, TR7_CAR(vpart))) {
+            len++;
+            vpart = TR7_CDR(vpart);
+         }
+         if (cpl_is_symbol(lcpl, vpart))
+            len++;
+         else if (!TR7_IS_NIL(vpart))
+            len = 0;
+      }
+      else if (cpl_is_symbol(lcpl, vpart))
+         len = 1;
+      if (len == 0)
+         return cpl_error_syntax(lcpl, "malformed binding", TR7_CAR(iter));
+      lcpl->count += len;
+   }
 
    /* make the bindings */
-   switch(options & CPL_LET_STAREC) {
+   switch(options & (CPL_LET_STAR|CPL_LET_REC)) {
    case CPL_LET:      passes = 0x12; break; /* 1 EXPR 2 DECL */
    case CPL_LET_STAR: passes = 0x06; break; /* 1 EXPR DECL */
    default:           passes = 0x21; break; /* 1 DECL 2 EXPR */
@@ -18119,19 +18142,18 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
                /* declare the variables in order */
                vpart = TR7_CAR(term);
                do {
-                  if (cpl_is_symbol(lcpl, vpart)) {
-                     name = vpart;
-                     vpart = TR7_NIL;
-                  }
-                  else if (TR7_IS_PAIR(vpart)
-                       && (options & CPL_LET_VALUES) != 0
-                       && cpl_is_symbol(lcpl, TR7_CAR(vpart))) {
+                  if (TR7_IS_PAIR(vpart)) {
                      name = TR7_CAR(vpart);
                      vpart = TR7_CDR(vpart);
                   }
-                  else
-                     return cpl_error_syntax(lcpl, "malformed binding", TR7_CAR(iter));
+                  else {
+                     name = vpart;
+                     vpart = TR7_NIL;
+                  }
+                  scount = lcpl->count;
+                  lcpl->count = ivardecl++;
                   rc = compile_declare_var(lcpl, name);
+                  lcpl->count = scount;
                } while(rc >= 0 && !TR7_IS_NIL(vpart));
             }
             else { /* pass & 2 */
@@ -18164,7 +18186,7 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
                   }
                   /* set in order */
                   while (rc >= 0 && len > 0) {
-                     rc = cpl_emit_set_var_local(lcpl, base++, 0);
+                     rc = cpl_emit_set_var_local(lcpl, ivarset++, 0);
                      len--;
                   }
                }
@@ -18172,7 +18194,6 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
          }
       }
    }
-
    /* compile body */
    if (rc >= 0)
       rc = compile_body(lcpl, body);
