@@ -9004,7 +9004,9 @@ static eval_status_t do_pop_continue_double(tr7_engine_t tsc, int nargs, double 
 
 static eval_status_t do_pop_continue_void(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, nargs, TR7_VOID);
+   tsc->values[0] = TR7_VOID;
+   tsc->nvalues = 0;
+   return do_pop_status(tsc, nargs, Cycle_Continue);
 }
 
 static eval_status_t do_pop_continue_false(tr7_engine_t tsc, int nargs)
@@ -13561,6 +13563,8 @@ static eval_status_t _oper_foreach_then(tr7_engine_t tsc)
       item = tsc->stack.cur[4 + nargs]; /* 5 + (nargs - 1) */
       if (!TR7_IS_PAIR(item)) {
          POP(tsc, nargs + idx + 5);
+         tsc->values[0] = TR7_VOID;
+         tsc->nvalues = 0;
          return Cycle_Goto;
       }
       PUSH_SAFE(tsc, TR7_CAR(item));
@@ -13597,6 +13601,8 @@ static eval_status_t _oper_strforeach_then(tr7_engine_t tsc)
       car = tr7_string_ref(item, icar);
       if (car == TR7_CHAR_EOF) {
          POP(tsc, nargs + idx + 4);
+         tsc->values[0] = TR7_VOID;
+         tsc->nvalues = 0;
          return Cycle_Goto;
       }
       PUSH_SAFE(tsc, TR7_FROM_CHAR(car));
@@ -13633,6 +13639,8 @@ static eval_status_t _oper_vecforeach_then(tr7_engine_t tsc)
       item = tsc->stack.cur[3 + nargs]; /* 4 + (nargs - 1) */
       if (iitm >= TR7_LENGTH_VECTOR(item)) {
          POP(tsc, nargs + idx + 4);
+         tsc->values[0] = TR7_VOID;
+         tsc->nvalues = 0;
          return Cycle_Goto;
       }
       PUSH_SAFE(tsc, TR7_ITEM_VECTOR(item, iitm));
