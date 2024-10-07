@@ -15033,7 +15033,7 @@ static eval_status_t proc_tracing(tr7_engine_t tsc, int nargs)
    return do_pop_continue_single(tsc, nargs, x);
 }
 /* implement show */
-static eval_status_t do_show(tr7_engine_t tsc, int nargs, unsigned flag)
+static eval_status_t proc_play_option(tr7_engine_t tsc, int nargs, unsigned flag)
 {
    int was = (tsc->playflags & flag) != 0;
    if (nargs) {
@@ -15048,25 +15048,31 @@ static eval_status_t do_show(tr7_engine_t tsc, int nargs, unsigned flag)
 /* procedure 'tr7-show-prompt */
 static eval_status_t proc_show_prompt(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, nargs, Tr7_Play_Show_Prompt);
+   return proc_play_option(tsc, nargs, Tr7_Play_Show_Prompt);
 }
 
 /* procedure 'tr7-show-eval */
 static eval_status_t proc_show_eval(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, nargs, Tr7_Play_Show_Eval);
+   return proc_play_option(tsc, nargs, Tr7_Play_Show_Eval);
 }
 
 /* procedure 'tr7-show-compile */
 static eval_status_t proc_show_compile(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, nargs, Tr7_Play_Show_Compile);
+   return proc_play_option(tsc, nargs, Tr7_Play_Show_Compile);
 }
 
 /* procedure 'tr7-show-result */
 static eval_status_t proc_show_result(tr7_engine_t tsc, int nargs)
 {
-   return do_show(tsc, nargs, Tr7_Play_Show_Result);
+   return proc_play_option(tsc, nargs, Tr7_Play_Show_Result);
+}
+
+/* procedure 'tr7-keep-playing */
+static eval_status_t proc_keep_playing(tr7_engine_t tsc, int nargs)
+{
+   return proc_play_option(tsc, nargs, Tr7_Play_Keep_Playing);
 }
 #endif
 /*
@@ -21493,6 +21499,7 @@ _BEGIN_LIBRARY_(tr7_trace, "tr7/trace")
    _PROC___(proc_show_eval, "tr7-show-eval", 0, 1, NULL, SHOW_EVAL)
    _PROC___(proc_show_compile, "tr7-show-compile", 0, 1, NULL, SHOW_COMPILE)
    _PROC___(proc_show_result, "tr7-show-result", 0, 1, NULL, SHOW_RESULT)
+   _PROC___(proc_keep_playing, "tr7-keep-playing", 0, 1, NULL, KEEP_RUNNING)
 _END_LIBRARY_(tr7_trace)
 #endif
 

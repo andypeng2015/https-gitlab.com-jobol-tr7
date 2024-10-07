@@ -599,6 +599,14 @@ in later versions.
    with an argument, set the show-result status and return the previous one
    when show-result is set to true, the result code is shown
 
+~~~~~~~~~~~~~~~~ Scheme
+(tr7-keep-playing [BOOL])
+~~~~~~~~~~~~~~~~
+
+   without argument, return the current keep-playing status
+   with an argument, set the keep-playing status and return the previous one
+   when keep-playing is set to true, programs are not stopped on uncatched errors
+
 
 ### library (tr7 debug)
 

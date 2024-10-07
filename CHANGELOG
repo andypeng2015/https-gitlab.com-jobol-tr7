@@ -10,6 +10,7 @@
    - support of colon prefixed SRFI number (see SRFI 97)
    - new procedure (list-copy* L S E E) in (tr7 extra)
    - new syntax (check-types BOOLEAN) in (tr7 extra)
+   - new procedure (tr7-keep-playing) in (tr7 trace)
 
 * Changes
    - forward generation of byte code in bytevector (#20)
