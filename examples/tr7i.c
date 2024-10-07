@@ -133,15 +133,17 @@ int main(int argc, char **argv)
    addenvstr(tsc, Tr7_StrID_Extension_Path, EXTPATHVAR, DEFEXTPATH);
    addenvstr(tsc, Tr7_StrID_Prompt, PROMPTVAR, PROMPT);
    init(tsc);
-   if (argc == 1) tr7_display_string(tsc, BANNER);
-   tr7_load_file(tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
    if (argc == 1)
-      tr7_load_file(tsc, stdin, "<stdin>");
-   for (argv++ ; *argv != NULL ; argv++) {
+      tr7_display_string(tsc, BANNER);
+   tr7_load_file(tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
+   retcode = 1;
+   if (argc == 1)
+      retcode = tr7_play_file(tsc, stdin, "<stdin>", Tr7_Play_Interactive);
+   for (argv++ ; retcode && *argv != NULL ; argv++) {
       if (strcmp(*argv, "-") == 0)
-         tr7_load_file(tsc, stdin, "<stdin>");
+         retcode = tr7_play_file(tsc, stdin, "<stdin>", Tr7_Play_Show_Errors);
       else if (strcmp(*argv, "-1") != 0 && strcmp(*argv, "-c") != 0)
-         tr7_load_file(tsc, NULL, *argv);
+         retcode = tr7_play_file(tsc, NULL, *argv, Tr7_Play_Show_Errors);
       else {
          isfile = (*argv++)[1] == '1';
          if (*argv == NULL) {
@@ -150,17 +152,15 @@ int main(int argc, char **argv)
          }
          tr7_set_argv(argv);
          if (isfile)
-            tr7_load_file(tsc, NULL, *argv);
+            retcode = tr7_play_file(tsc, NULL, *argv, Tr7_Play_Show_Errors);
          else
-            tr7_load_string(tsc, *argv);
-         while (argv[1])
-            argv++;
+            retcode = tr7_play_string(tsc, *argv, Tr7_Play_Show_Errors);
+         break;
       }
    }
-   retcode = 0;// TODO tsc.retcode;
    tr7_engine_destroy(tsc);
 
-   return retcode;
+   return !retcode;
 }
 
 /*

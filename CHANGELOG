@@ -13,6 +13,8 @@
 
 * Changes
    - forward generation of byte code in bytevector (#20)
+   - tr7i stops on first error when loading scripts and report it
+     in its exit status
 
 # 1.1.1 (2024/09/30)
 
