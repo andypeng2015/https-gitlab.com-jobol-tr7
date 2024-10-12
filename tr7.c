@@ -13169,7 +13169,7 @@ static eval_status_t proc_bytevector_copy_to(tr7_engine_t tsc, int nargs)
    if (!get_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd)
      || at < 0
      || (tr7_uint_t)at + subd.indexes[1] - subd.indexes[0] > TR7_BYTEVECTOR_LENGTH(vecto))
-      raise_out_of_bound_error(tsc, tr7_cons(tsc, TR7_FROM_INT(at), tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
+      return raise_out_of_bound_error(tsc, tr7_cons(tsc, TR7_FROM_INT(at), tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
 
    memmove(&vecto->content[at], &subd.content[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof(char));
 
