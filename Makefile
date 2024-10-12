@@ -28,7 +28,7 @@ VERSION = $(MAJOR).$(MINOR).$(REVISION)
 SFLAGS = -std=c11 -D_POSIX_C_SOURCE=200809L -pedantic
 GFLAGS = -fno-asynchronous-unwind-tables -fomit-frame-pointer
 WFLAGS = -Wall -Wextra -Wno-unused-parameter -Wsign-conversion
-OFLAGS = -O2
+OFLAGS = -O3
 DFLAGS = -g
 FFLAGS =
 EFLAGS =
