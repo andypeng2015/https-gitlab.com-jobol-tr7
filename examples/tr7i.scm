@@ -1,6 +1,12 @@
 ; vim: noai ts=3 sw=3 expandtab
 
-;(define predef (oblist))
+(import (scheme eval)(tr7 environment))
+
+(define evalenv (environment '(scheme base) '(scheme read) '(scheme write)
+                             '(scheme file) '(scheme load) '(scheme eval)
+                             '(scheme process-context)))
+
+(define predef (tr7-environment->list evalenv))
 
 (define colors '(
    none    "\x1b;[0m"
@@ -58,8 +64,6 @@
 
 
 
-
-
 (define prompt-string "tr7i> ")
 (define show-eval? #f)
 (define show-result? #t)
@@ -79,7 +83,7 @@
             (newline))
          (let-values (((ok resu) (guard (e (#t (values #f e)))
                                     (call-with-values
-                                      (lambda () (eval expr))
+                                      (lambda () (eval expr evalenv))
                                       (lambda x (values #t x))))))
 
             (when show-result?
