@@ -15696,7 +15696,7 @@ static unsigned do_multistore_values(exec_prog_t *eprog, unsigned pc, tr7_t valu
 */
 static unsigned optimize_end_tail(exec_prog_t *eprog, unsigned pc)
 {
-#if !USE_TR7_DEBUG
+#if 1 || !USE_TR7_DEBUG
    while(eprog->prog[pc] == INSTRID(GOTO))
       pc = eprog->prog[pc + 1];
    if (eprog->prog[pc] == INSTRID(END))

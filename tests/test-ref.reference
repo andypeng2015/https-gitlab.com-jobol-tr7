@@ -238,7 +238,6 @@ tr7> (f 12)
 "c"
 tr7> (parameterize ((radix 0)) (f 12))
 Error: invalid radix
-   #0 at test-ref.scm:324 args (0)
 tr7> (radix)
 16
 tr7> (let ((param0 (make-parameter 10)) (param1 (make-parameter 10)) (param2 (make-parameter 10))) (let ((f (lambda (n) (list (number->string n (param0)) (number->string n (param1)) (number->string n (param2)))))) (display (f 151)) (newline) (display (parameterize ((param0 2) (param1 8) (param2 16)) (f 151))) (newline) (display (f 151)) (newline)))
@@ -673,14 +672,12 @@ tr7> (car '(1 . 2))
 1
 tr7> (car '())
 Error: when calling car, argument 1 must be pair: (())
-   #0 at test-ref.scm:767 args ()
 tr7> (cdr '((a) b c d))
 (b c d)
 tr7> (cdr '(1 . 2))
 2
 tr7> (cdr '())
 Error: when calling cdr, argument 1 must be pair: (())
-   #0 at test-ref.scm:771 args ()
 tr7> (car '(car . cdr))
 car
 tr7> (cdr '(car . cdr))
@@ -833,7 +830,6 @@ tr7> (let* ((a '(1 8 2 8)) (b (list-copy a))) (set-car! b 3) b)
 (3 8 2 8)
 tr7> (let ((v '(a b a b))) (set-cdr! (cdddr v) v) (list-copy v))
 Error: invalid argument
-   #0 at test-ref.scm:880 args ()
 tr7> (symbol? 'foo)
 #t
 tr7> (symbol? (car '(a b)))
@@ -1447,5 +1443,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 43742 items were recovered (349936), 149987878 free now (1199903024/1200000000).
+gc...done: 43695 items were recovered (349560), 149987873 free now (1199902984/1200000000).
 tr7> 
