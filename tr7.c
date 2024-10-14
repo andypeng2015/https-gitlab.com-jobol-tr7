@@ -17703,13 +17703,6 @@ static int syn_check_types(cpl_t cpl, tr7_t args)
 }
 #endif
 /*
-* compile (begin ...)
-*/
-static int syn_begin(cpl_t cpl, tr7_t args)
-{
-   return compile_sequence(cpl, args);
-}
-/*
 * compile (if cond then [else])
 */
 static int syn_if(cpl_t cpl, tr7_t args)
@@ -20207,6 +20200,14 @@ again:
    if (rc >= 0 && TR7_IS_PAIR(args))
       rc = check_no_declare_sequence(cpl, args);
    return rc;
+}
+
+/*
+* compile (begin ...)
+*/
+static int syn_begin(cpl_t cpl, tr7_t args)
+{
+   return compile_body(cpl, args);
 }
 
 static int compile_body(cpl_t cpl, tr7_t args)
