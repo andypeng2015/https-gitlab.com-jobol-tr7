@@ -19432,8 +19432,11 @@ static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr,
    /* retrieve the rules */
    trf.tsc = cpl->tsc;
    trf.cpl = cpl;
-   while (cpl != NULL && (pair = tr7_assq_pair(transformer, cpl->vsyn)) == NULL)
-      cpl = cpl->upper;
+   do {
+      pair = tr7_assq_pair(transformer, cpl->vsyn);
+      if (pair == NULL)
+         cpl = cpl->upper;
+   } while (pair == NULL && cpl != NULL);
    trf.cpltrf = cpl;
    trf.dvars = pair == NULL ? TR7_NIL : TR7_PAIR_CDR(pair);
    t = TR7_TO_TRANSFORM(transformer);
