@@ -1383,7 +1383,6 @@ struct cpl_s
    unsigned      poscode;     /* write position in code */
    unsigned      lastopos;    /* position of last written operation */
    uint16_t     *code;        /* buffer for code */
-   tr7_t         labels;      /* labels for jumps */
    tr7_t         holders;     /* manifest values */
 
 #if USE_TR7_DEBUG && DEBUG_LINES
@@ -16233,17 +16232,19 @@ static eval_status_t execute_prog(tr7_engine_t tsc, tr7_t prog)
 static void cpl_common_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
 {
    cpl->tsc = tsc;
+   cpl->error = error;
+
+   cpl->count = 0;
    cpl->vars = TR7_NIL;
    cpl->vsyn = TR7_NIL;
-   cpl->count = 0;
+
    cpl->std = 0;
    cpl->maxstd = 0;
-   cpl->error = error;
 
    cpl->poscode = 0;
    cpl->lastopos = 0;
-   cpl->labels = TR7_NIL;
    cpl->holders = TR7_NIL;
+
 #if USE_TR7_DEBUG && DEBUG_LINES
    cpl->poslines = 0;
    cpl->curline = 0;
@@ -16258,8 +16259,9 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error, tr7_t file
 static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
 #endif
 {
-   cpl->upper = NULL;
    cpl_common_init(cpl, tsc, error);
+
+   cpl->upper = NULL;
    cpl->inlet = 0;
 
    error->text = NULL;
@@ -16267,6 +16269,9 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    error->expr = TR7_VOID;
    error->error = TR7_VOID;
    error->kind = Cpl_No_Error;
+
+   cpl->szcode = 0;
+   cpl->code = NULL;
 
 #if USE_TR7_DEBUG && DEBUG_LINES
    cpl->linetrack = linetrack;
@@ -16279,11 +16284,7 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    cpl->force_line = 1;
    cpl->filename = filename;
    error->line = 0;
-#endif
 
-   cpl->szcode = 0;
-   cpl->code = NULL;
-#if USE_TR7_DEBUG && DEBUG_LINES
    cpl->szlines = 0;
    cpl->lines = NULL;
 #endif
@@ -16294,20 +16295,20 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
 */
 static void cpl_enter(cpl_t cpl, cpl_t upper)
 {
-   cpl->upper = upper;
    cpl_common_init(cpl, upper->tsc, upper->error);
+
+   cpl->upper = upper;
    cpl->inlet = 1;
+
+   cpl->szcode = upper->szcode - upper->poscode;
+   cpl->code = &upper->code[upper->poscode];
 
 #if USE_TR7_DEBUG && DEBUG_LINES
    cpl->linetrack = upper->linetrack;
    cpl->cur_line = upper->cur_line;
    cpl->filename = upper->filename;
    cpl->force_line = 1;
-#endif
 
-   cpl->szcode = upper->szcode - upper->poscode;
-   cpl->code = &upper->code[upper->poscode];
-#if USE_TR7_DEBUG && DEBUG_LINES
    cpl->szlines = upper->szlines - upper->poslines;
    cpl->lines = &upper->lines[upper->poslines];
 #endif
@@ -16423,7 +16424,7 @@ static int cpl_error_not_a_symbol(cpl_t cpl, tr7_t args)
 }
 /*
 * check that a list is proper and has enougth elements
-* returns the length of the list if valid or else a neagtive number
+* returns the length of the list if valid or else a negtive number
 */
 static int cpl_check_list(cpl_t cpl, tr7_t item, int min, int max)
 {
@@ -16445,7 +16446,7 @@ static void cpl_report_error(cpl_t cpl)
    cpl_error_t *error = cpl->error;
    tr7_t obj = error->error;
 
-   /* already an runtime error */
+   /* already a runtime error */
    if (!TR7_IS_VOID(obj))
       set_error(tsc, obj);
    else {
@@ -16490,14 +16491,16 @@ static int cpl_extend_code(cpl_t cpl)
 {
    cpl_t upper = cpl->upper;
    if (upper == NULL) {
+      /* code memory is managed at top level */
       unsigned sz = cpl->szcode ? cpl->szcode + cpl->szcode : 1024;
-      uint16_t *code = realloc(cpl->code, sz * sizeof(uint16_t));
+      uint16_t *code = realloc(cpl->code, sz * sizeof(uint16_t)); /* TODO use an allocator */
       if (code == NULL)
          return cpl_oom(cpl);
       cpl->code = code;
       cpl->szcode = sz;
    }
    else {
+      /* extend upper code memory and adapt */
       int rc = cpl_extend_code(upper);
       if (rc < 0)
          return rc;
@@ -16514,6 +16517,7 @@ static int cpl_extend_lines(cpl_t cpl)
 {
    cpl_t upper = cpl->upper;
    if (upper == NULL) {
+      /* line memory is managed at top level */
       unsigned sz = cpl->szlines ? cpl->szlines + cpl->szlines : 1024;
       uint8_t *lines = realloc(cpl->lines, sz * sizeof(uint8_t));
       if (lines == NULL)
@@ -16522,6 +16526,7 @@ static int cpl_extend_lines(cpl_t cpl)
       cpl->szlines = sz;
    }
    else {
+      /* extend upper line memory and adapt */
       int rc = cpl_extend_lines(upper);
       if (rc < 0)
          return rc;
@@ -16531,6 +16536,7 @@ static int cpl_extend_lines(cpl_t cpl)
    return 0;
 }
 /*
+* add the value in line buffer encode the value using KIM
 */
 static int cpl_encode_line_put(cpl_t cpl, unsigned value, uint8_t mask)
 {
@@ -16542,13 +16548,18 @@ static int cpl_encode_line_put(cpl_t cpl, unsigned value, uint8_t mask)
    return rc;
 }
 /*
+* encode current line position if needed
 */
 static int cpl_encode_line(cpl_t cpl)
 {
    int rc = 0;
    unsigned li = (unsigned)TR7_TO_UINT(cpl->cur_line);
+
+   /* is a new valid line ? */
    if (li && li != cpl->curline) {
+      /* yes, record it */
       cpl->curline = li;
+      /* encode its value and the position in code */
       rc = cpl_encode_line_put(cpl, li, 0);
       if (rc >= 0)
          rc = cpl_encode_line_put(cpl, cpl->poscode, 0);
