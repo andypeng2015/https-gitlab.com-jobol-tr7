@@ -1363,33 +1363,41 @@ typedef struct
 */
 struct cpl_s
 {
-   tr7_engine_t  tsc;     /* the engine */
-   tr7_t         vars;    /* list of pairs (symbol . index) */
-   tr7_t         vsyn;    /* list of pairs (syntax . vars) */
-   cpl_t         upper;   /* upper compilation context */
-   int           count;   /* count of variables */
-   int           inlet;   /* ensure local variables */
-   int           std;     /* current stack depth */
-   int           maxstd;  /* max stack depth */
-   cpl_error_t  *error;   /* error reporting */
+   /* context */
+   tr7_engine_t  tsc;         /* the engine */
+   cpl_error_t  *error;       /* error reporting */
+   cpl_t         upper;       /* upper compilation context */
+   int           inlet;       /* 0 at global scope, 1 in let or lambda */
+
+   /* manage variables */
+   int           count;       /* count of variables */
+   tr7_t         vars;        /* list of pairs (symbol . index) */
+   tr7_t         vsyn;        /* list of pairs (syntax . vars) */
+
+   /* track of stack requirement */
+   int           std;         /* current stack depth */
+   int           maxstd;      /* max stack depth */
+
+   /* generation of code */
+   unsigned      szcode;      /* allocated size of the code */
+   unsigned      poscode;     /* write position in code */
+   unsigned      lastopos;    /* position of last written operation */
+   uint16_t     *code;        /* buffer for code */
+   tr7_t         labels;      /* labels for jumps */
+   tr7_t         holders;     /* manifest values */
+
 #if USE_TR7_DEBUG && DEBUG_LINES
+   /* tracking source position */
    tr7_t         filename;    /* filename */
    tr7_t         linetrack;   /* alist of compiled line starts */
    tr7_t         cur_line;    /* current line */
    int           force_line;  /* force line start */
-#endif
 
-   unsigned  szcode;
-   unsigned  poscode;
-   unsigned  lastopos;
-   uint16_t *code;
-   tr7_t     labels;
-   tr7_t     holders;
-#if USE_TR7_DEBUG && DEBUG_LINES
-   unsigned  szlines;
-   unsigned  poslines;
-   unsigned  curline;
-   uint8_t  *lines;
+   /* encoded positions */
+   unsigned      szlines;     /* allocated size for encoded lines */
+   unsigned      poslines;    /* write position in encoded lines */
+   unsigned      curline;     /* last encoded line */
+   uint8_t      *lines;       /* buffer for encoded lines */
 #endif
 };
 /*
