@@ -3,8 +3,7 @@
 (tr7-show-prompt #t)
 #f
 tr7> TOTO
-Error: unbound variable: TOTO
-   #0 at test-ref.scm:18 args ()
+Error: test-ref.scm:18: validity error: undefined variable: TOTO
 tr7> (define |two words| "due parole")
 tr7> |two words|
 "due parole"
