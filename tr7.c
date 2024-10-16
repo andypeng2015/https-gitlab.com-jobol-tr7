@@ -18098,14 +18098,50 @@ static int syn_set(cpl_t cpl, tr7_t args)
    return rc;
 }
 /*
+* declare the variables in order
+*/
+static int cpl_decl_vars(cpl_t cpl, tr7_t vars)
+{
+   int rc = 0;
+   while (rc >= 0 && TR7_IS_PAIR(vars)) {
+      tr7_t name = TR7_CAR(vars);
+      vars = TR7_CDR(vars);
+      rc = compile_declare_var(cpl, name);
+   }
+   if (rc >= 0 && !TR7_IS_NIL(vars))
+      rc = compile_declare_var(cpl, vars);
+   return rc;
+}
+/*
+* set the variables in order
+*/
+static int cpl_set_vars(cpl_t cpl, tr7_t vars, int values)
+{
+   int rc = 0, len = tr7_unsafe_list_length(vars);
+   if (values && len != 1) {
+      if (len >= 0)
+         rc = cpl_emit_mvalues(cpl, len, 0);
+      else
+         rc = cpl_emit_mvalues(cpl, -len, 1);
+   }
+   while (rc >= 0 && TR7_IS_PAIR(vars)) {
+      tr7_t name = TR7_CAR(vars);
+      vars = TR7_CDR(vars);
+      rc = compile_set_var(cpl, name, 0);
+   }
+   if (rc >= 0 && !TR7_IS_NIL(vars))
+      rc = compile_set_var(cpl, vars, 0);
+   return rc;
+}
+/*
 * compile many kinds of let: let, let*, letrec, letrec*, let-values, let*-values
 * depending on value of 'options' (see CPL_LET_XXX constants)
 */
 static int cpl_let(cpl_t cpl, tr7_t args, int options)
 {
-   tr7_t iter, term, vpart, epart, name, bindings, body;
-   int passes, pass, rc, ivarset, ivardecl, len, dotted, scount;
-   cpl_vars_t oldvars;
+   tr7_t iter, term, epart, bindings, body;
+   int rc;
+   cpl_vars_t oldvars, evalvars, setvars;
 
    /* get bindings, body and check them */
    if (!TR7_IS_PAIR(args))
@@ -18117,100 +18153,44 @@ static int cpl_let(cpl_t cpl, tr7_t args, int options)
 
    /* create the vars */
    cpl_vars_save(cpl, &oldvars);
-   ivardecl = ivarset = cpl->count;
-
-   /* count the vars */
-   for (iter = bindings ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
-      term = TR7_CAR(iter);
-      if (!TR7_IS_PAIR(term))
-         return cpl_error_syntax(cpl, "bad binding", term);
-      vpart = TR7_CAR(term);
-      len = 0;
-      if (options & CPL_LET_VALUES) {
-         while (TR7_IS_PAIR(vpart) && cpl_is_symbol(cpl, TR7_CAR(vpart))) {
-            len++;
-            vpart = TR7_CDR(vpart);
-         }
-         if (cpl_is_symbol(cpl, vpart))
-            len++;
-         else if (!TR7_IS_NIL(vpart))
-            len = 0;
-      }
-      else if (cpl_is_symbol(cpl, vpart))
-         len = 1;
-      if (len == 0)
-         return cpl_error_syntax(cpl, "malformed binding", TR7_CAR(iter));
-      cpl->count += len;
-   }
-
-   /* make the bindings */
-   switch(options & (CPL_LET_STAR|CPL_LET_REC)) {
-   case CPL_LET:      passes = 0x12; break; /* 1 EXPR 2 DECL */
-   case CPL_LET_STAR: passes = 0x06; break; /* 1 EXPR DECL */
-   default:           passes = 0x21; break; /* 1 DECL 2 EXPR */
-   }
-   for (rc = 0 ; rc >= 0 && passes != 0 ; passes >>= 4) {
-      for (iter = bindings ; rc >= 0 && TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+   cpl_vars_save(cpl, &evalvars);
+   if (!(options & CPL_LET_STAR))
+      for (iter = bindings ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
          term = TR7_CAR(iter);
          if (!TR7_IS_PAIR(term))
             return cpl_error_syntax(cpl, "bad binding", term);
-         for (pass = passes & 15; rc >= 0 && pass != 0 ; pass >>= 2) {
-            if (pass & 1) {
-               /* declare the variables in order */
-               vpart = TR7_CAR(term);
-               do {
-                  if (TR7_IS_PAIR(vpart)) {
-                     name = TR7_CAR(vpart);
-                     vpart = TR7_CDR(vpart);
-                  }
-                  else {
-                     name = vpart;
-                     vpart = TR7_NIL;
-                  }
-                  scount = lcpl->count;
-                  lcpl->count = ivardecl++;
-                  rc = compile_declare_var(lcpl, name);
-                  lcpl->count = scount;
-               } while(rc >= 0 && !TR7_IS_NIL(vpart));
-            }
-            else { /* pass & 2 */
-               /* compile the expression */
-               epart = TR7_CDR(term);
-               if (!TR7_IS_PAIR(epart))
-                  return cpl_error_syntax(cpl, "bad binding expression", epart);
-               rc = compile_expression(cpl, TR7_CAR(epart));
-
-               /* assign bind */
-               if (rc >= 0) {
-                  vpart = TR7_CAR(term);
-                  if ((options & CPL_LET_VALUES) == 0)
-                     /* single value */
-                     len = 1;
-                  else {
-                     /* multiple values */
-                     if (!TR7_IS_PAIR(vpart))
-                        dotted = len = 1;
-                     else {
-                        len = tr7_list_length(vpart);
-                        if (len > 0)
-                           dotted = 0;
-                        else {
-                           dotted = 1;
-                           len = -1 - len;
-                        }
-                     }
-                     rc = cpl_emit_mvalues(cpl, len, dotted);
-                  }
-                  /* set in order */
-                  while (rc >= 0 && len > 0) {
-                     rc = cpl_emit_set_var_local(cpl, ivarset++, 0);
-                     len--;
-                  }
-               }
-            }
+         rc = cpl_decl_vars(cpl, TR7_CAR(term));
+         if (rc < 0) {
+            cpl_vars_restore(cpl, &oldvars);
+            return rc;
          }
       }
+   cpl_vars_save(cpl, &setvars);
+
+   /* evaluate bindings */
+   for (iter = bindings ; rc >= 0 && TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
+      /* get binding term */
+      term = TR7_CAR(iter);
+      if (!TR7_IS_PAIR(term))
+         return cpl_error_syntax(cpl, "bad binding", term);
+      epart = TR7_CDR(term);
+      if (!TR7_IS_PAIR(epart))
+         return cpl_error_syntax(cpl, "bad binding expression", epart);
+      /* compile the expression */
+      if ((options & (CPL_LET_REC | CPL_LET_STAR)) == 0)
+         cpl_vars_restore(cpl, &evalvars);
+      rc = compile_expression(cpl, TR7_CAR(epart));
+      /* assign */
+      if (rc >= 0) {
+         switch (options & (CPL_LET_REC | CPL_LET_STAR)) {
+         case CPL_LET_STAR: rc = cpl_decl_vars(cpl, TR7_CAR(term)); break;
+         case 0: cpl_vars_restore(cpl, &setvars); break;
+         }
+         if (rc >= 0)
+            rc = cpl_set_vars(cpl, TR7_CAR(term), options & CPL_LET_VALUES);
+      }
    }
+
    /* compile body */
    if (rc >= 0)
       rc = compile_body(cpl, body);
