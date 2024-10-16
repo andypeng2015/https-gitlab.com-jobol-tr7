@@ -35,11 +35,27 @@ void show_tr7_list_length(tr7_engine_t tsc)
 
    val = tr7_from_utf8(tsc, "(a b . c)");
    len = tr7_list_length(val);
-   write_value(tsc, "list-length.3: ", TR7_FROM_INT(len), "\n");
+   write_value(tsc, "list-length.2: ", TR7_FROM_INT(len), "\n");
 
    val = tr7_from_utf8(tsc, "#8=(a b . #8#)");
    len = tr7_list_length(val);
    write_value(tsc, "list-length.3: ", TR7_FROM_INT(len), "\n");
+}
+/*
+* show usage of function tr7_unsafe_list_length
+*/
+void show_tr7_unsafe_list_length(tr7_engine_t tsc)
+{
+   tr7_t val;
+   int len;
+
+   val = tr7_from_utf8(tsc, "(a b c)");
+   len = tr7_unsafe_list_length(val);
+   write_value(tsc, "unsafe-list-length.1: ", TR7_FROM_INT(len), "\n");
+
+   val = tr7_from_utf8(tsc, "(a b . c)");
+   len = tr7_unsafe_list_length(val);
+   write_value(tsc, "unsafe-list-length.2: ", TR7_FROM_INT(len), "\n");
 }
 /*
 * show usage of function tr7_reverse_in_place
@@ -170,6 +186,8 @@ int main(int argc, char **argv)
    tr7_set_standard_ports(tsc);
    tr7_set_argv(argv);
    show_tr7_list_length(tsc);
+   nl(tsc);
+   show_tr7_unsafe_list_length(tsc);
    nl(tsc);
    show_tr7_reverse_in_place(tsc);
    nl(tsc);

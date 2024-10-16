@@ -871,6 +871,7 @@ TR7_EXPORT tr7_t tr7_cons_n(tr7_engine_t tsc, int count, tr7_t cars[], tr7_t cdr
 * ### Function `tr7_list_length` and `tr7_unsafe_list_length`
 */
 TR7_EXPORT int        tr7_list_length(tr7_t a);
+TR7_EXPORT int        tr7_unsafe_list_length(tr7_t a);
 /*
 * The function `tr7_list_length` returns the length of the list `a`
 * if `a` is a proper list.
@@ -887,7 +888,16 @@ TR7_EXPORT int        tr7_list_length(tr7_t a);
 * **************************************************
 *
 * The function `tr7_unsafe_list_length` returns the length
-* of the proper list `a`. It is an error if `a` is not a proper list.
+* of the proper list `a`. If `a` is neither a proper list nor
+* a circular list, return -1 minus length befor the dot.
+* It is an error if `a` is a circular list because the function never returns.
+*
+* Examples (see demo-c, show_tr7_unsafe_list_length):
+* **************************************************
+* * tr7_list_length( '(a b c) )        -->  3
+* * tr7_list_length( '(a b . c) )      --> -3
+* * tr7_list_length( 42 ) --> -1
+* **************************************************
 *
 * ### Function `tr7_reverse_in_place`
 */

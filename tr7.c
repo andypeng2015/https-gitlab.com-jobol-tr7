@@ -2813,11 +2813,11 @@ tr7_t tr7_cddddr_or_void(tr7_t t) { return tr7_cdr_or_void(tr7_cdddr_or_void(t))
 int tr7_unsafe_list_length(tr7_t a)
 {
    int r = 0;
-   while(!TR7_IS_NIL(a)) {
+   while(TR7_IS_PAIR(a)) {
       r++;
       a = TR7_CDR(a);
    }
-   return r;
+   return TR7_IS_NIL(a) ? r : -1 - r;
 }
 /*
 * Compute the length of the list 'a'
