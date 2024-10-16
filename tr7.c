@@ -8322,7 +8322,6 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 
 static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(END)] = "END",
-   [INSTRID(NOP)] = "NOP",
    [INSTRID(GOTO)] = "GOTO",
    [INSTRID(IFTRUE)] = "IFTRUE",
    [INSTRID(IFFALSE)] = "IFFALSE",
@@ -8366,7 +8365,6 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
 
 static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(END)] = DECODE_MODE_I,
-   [INSTRID(NOP)] = DECODE_MODE_I,
    [INSTRID(GOTO)] = DECODE_MODE_IL,
    [INSTRID(IFTRUE)] = DECODE_MODE_IL,
    [INSTRID(IFFALSE)] = DECODE_MODE_IL,
@@ -15767,10 +15765,6 @@ static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
          tsc->current_frame = TR7_VOID;
          return Cycle_Return;
 
-      case INSTRID(NOP):
-
-         break;
-
       case INSTRID(GOTO):
 
          pc = eprog.prog[pc];
@@ -16783,7 +16777,7 @@ static int cpl_emit_get_var_global(cpl_t cpl, tr7_t box)
 
 static int cpl_emit_push_arg(cpl_t cpl)
 {
-   uint16_t code = INSTRID(NOP);
+   uint16_t code = INSTRID(ARG);
    if (cpl->lastopos < cpl->poscode) {
       switch (cpl->code[cpl->lastopos]) {
       case INSTRID(GETL):  code = INSTRID(GETLA); break;
@@ -16793,7 +16787,7 @@ static int cpl_emit_push_arg(cpl_t cpl)
       case INSTRID(IMM):   code = INSTRID(IMMA); break;
       }
    }
-   if (code == INSTRID(NOP))
+   if (code == INSTRID(ARG))
       return cpl_encode_instr(cpl, INSTRID(ARG));
    cpl->code[cpl->lastopos] = code;
    return 0;
@@ -20862,7 +20856,6 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 * Definition of instructions
 */
    _INSTR__(END)           /* (END)                  end of proc           */
-   _INSTR__(NOP)           /* (NOP ...)              do nothing            */
    _INSTR__(GOTO)          /* (GOTO ...)             do nothing but go     */
    _INSTR__(IFTRUE)        /* (IFTRUE THEN . ELSE)   if VAL THEN ELSE      */
    _INSTR__(IFFALSE)       /* (IFFALSE THEN . ELSE)  if NOT(VAL) THEN ELSE */
