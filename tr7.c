@@ -16329,13 +16329,12 @@ static int cpl_leave(cpl_t cpl, int rc)
 /*
 * save the current state of variables of cpl in savars
 */
-static cpl_t cpl_vars_save(cpl_t cpl, cpl_vars_t *savars)
+static void cpl_vars_save(cpl_t cpl, cpl_vars_t *savars)
 {
    savars->vars = cpl->vars;
    savars->vsyn = cpl->vsyn;
    savars->inlet = cpl->inlet;
    cpl->inlet = 1;
-   return cpl;
 }
 /*
 * restore state of variables of cpl from savars
@@ -17454,23 +17453,22 @@ static int compile_opt_exprlist3_args(cpl_t cpl, tr7_t exprlist)
 /*
 * compile '(let name (...) ...)' form
 */
-static int compile_let_lambda(cpl_t upper, tr7_t args)
+static int compile_let_lambda(cpl_t cpl, tr7_t args)
 {
    int rc, nargs;
    tr7_t procname, formals, body, decls, iter, bind, *pfor;
    cpl_vars_t savars;
-   cpl_t lcpl;
 
    /* get the name of the lambda */
    procname = TR7_CAR(args);
    iter = TR7_CDR(args);
    if (!TR7_IS_PAIR(iter))
-      return cpl_error_syntax(upper, "no binding spec in let", args);
+      return cpl_error_syntax(cpl, "no binding spec in let", args);
 
    /* get bindings of the lambda */
    decls = TR7_CAR(iter);
    if (!TR7_IS_PAIR(decls) && !TR7_IS_NIL(decls))
-      return cpl_error_syntax(upper, "invalid binding spec in let", args);
+      return cpl_error_syntax(cpl, "invalid binding spec in let", args);
 
    /* get body of the lambda */
    body = TR7_CDR(iter);
@@ -17482,44 +17480,44 @@ static int compile_let_lambda(cpl_t upper, tr7_t args)
    for (iter = decls ; rc >= 0 && TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
       bind = TR7_CAR(iter);
       if (!TR7_IS_PAIR(bind))
-         rc = cpl_error_syntax(upper, "not a binding list", bind);
-      else if (!cpl_is_symbol(upper, TR7_CAR(bind)))
-         rc = cpl_error_syntax(upper, "not a symbol in binding", bind);
+         rc = cpl_error_syntax(cpl, "not a binding list", bind);
+      else if (!cpl_is_symbol(cpl, TR7_CAR(bind)))
+         rc = cpl_error_syntax(cpl, "not a symbol in binding", bind);
       else if (!TR7_IS_PAIR(TR7_CDR(bind)))
-         rc = cpl_error_syntax(upper, "no definition in binding", bind);
+         rc = cpl_error_syntax(cpl, "no definition in binding", bind);
       else {
          nargs++;
-         *pfor = TR7_CONS2(upper->tsc, TR7_CAR(bind), TR7_NIL);
+         *pfor = TR7_CONS2(cpl->tsc, TR7_CAR(bind), TR7_NIL);
          pfor = &TR7_CDR(*pfor);
          if (!TR7_IS_NIL(TR7_CDDR(bind)))
-            rc = cpl_error_syntax(upper, "extra expression in binding", bind);
+            rc = cpl_error_syntax(cpl, "extra expression in binding", bind);
       }
    }
    if (rc >= 0 && !TR7_IS_NIL(iter))
-      rc = cpl_error_syntax(upper, "invalid binding end", iter);
+      rc = cpl_error_syntax(cpl, "invalid binding end", iter);
    if (rc < 0)
       return rc;
 
    /* start compiling */
-   lcpl = cpl_vars_save(upper, &savars);
+   cpl_vars_save(cpl, &savars);
 
    /* compile the arguments of the call to the lambda */
-   rc = compile_exprlist2_args(lcpl, decls);
+   rc = compile_exprlist2_args(cpl, decls);
 
    /* declare, compile and set the lambda by its name */
    if (rc >= 0)
-      rc = compile_declare_var_local(lcpl, procname);
+      rc = compile_declare_var_local(cpl, procname);
    if (rc >= 0)
-      rc = compile_lambda(lcpl, procname, formals, body);
+      rc = compile_lambda(cpl, procname, formals, body);
    if (rc >= 0)
-      rc = compile_set_var(lcpl, procname, 0);
+      rc = compile_set_var(cpl, procname, 0);
 
    /* call the lambda */
    if (rc >= 0)
-      rc = cpl_emit_call(lcpl, nargs);
+      rc = cpl_emit_call(cpl, nargs);
 
    /* done */
-   cpl_vars_restore(upper, &savars);
+   cpl_vars_restore(cpl, &savars);
    return rc;
 }
 /*
@@ -18103,47 +18101,46 @@ static int syn_set(cpl_t cpl, tr7_t args)
 * compile many kinds of let: let, let*, letrec, letrec*, let-values, let*-values
 * depending on value of 'options' (see CPL_LET_XXX constants)
 */
-static int cpl_let(cpl_t upper, tr7_t args, int options)
+static int cpl_let(cpl_t cpl, tr7_t args, int options)
 {
    tr7_t iter, term, vpart, epart, name, bindings, body;
    int passes, pass, rc, ivarset, ivardecl, len, dotted, scount;
    cpl_vars_t oldvars;
-   cpl_t lcpl;
 
    /* get bindings, body and check them */
    if (!TR7_IS_PAIR(args))
-      return cpl_error_syntax(upper, "no binding spec in let", args);
+      return cpl_error_syntax(cpl, "no binding spec in let", args);
    bindings = TR7_CAR(args);
    if (tr7_list_length(bindings) < 0)
-      return cpl_error_syntax(upper, "invalid binding spec in let", args);
+      return cpl_error_syntax(cpl, "invalid binding spec in let", args);
    body = TR7_CDR(args);
 
    /* create the vars */
-   lcpl = cpl_vars_save(upper, &oldvars);
-   ivardecl = ivarset = lcpl->count;
+   cpl_vars_save(cpl, &oldvars);
+   ivardecl = ivarset = cpl->count;
 
    /* count the vars */
    for (iter = bindings ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
       term = TR7_CAR(iter);
       if (!TR7_IS_PAIR(term))
-         return cpl_error_syntax(lcpl, "bad binding", term);
+         return cpl_error_syntax(cpl, "bad binding", term);
       vpart = TR7_CAR(term);
       len = 0;
       if (options & CPL_LET_VALUES) {
-         while (TR7_IS_PAIR(vpart) && cpl_is_symbol(lcpl, TR7_CAR(vpart))) {
+         while (TR7_IS_PAIR(vpart) && cpl_is_symbol(cpl, TR7_CAR(vpart))) {
             len++;
             vpart = TR7_CDR(vpart);
          }
-         if (cpl_is_symbol(lcpl, vpart))
+         if (cpl_is_symbol(cpl, vpart))
             len++;
          else if (!TR7_IS_NIL(vpart))
             len = 0;
       }
-      else if (cpl_is_symbol(lcpl, vpart))
+      else if (cpl_is_symbol(cpl, vpart))
          len = 1;
       if (len == 0)
-         return cpl_error_syntax(lcpl, "malformed binding", TR7_CAR(iter));
-      lcpl->count += len;
+         return cpl_error_syntax(cpl, "malformed binding", TR7_CAR(iter));
+      cpl->count += len;
    }
 
    /* make the bindings */
@@ -18156,7 +18153,7 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
       for (iter = bindings ; rc >= 0 && TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
          term = TR7_CAR(iter);
          if (!TR7_IS_PAIR(term))
-            return cpl_error_syntax(lcpl, "bad binding", term);
+            return cpl_error_syntax(cpl, "bad binding", term);
          for (pass = passes & 15; rc >= 0 && pass != 0 ; pass >>= 2) {
             if (pass & 1) {
                /* declare the variables in order */
@@ -18180,8 +18177,8 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
                /* compile the expression */
                epart = TR7_CDR(term);
                if (!TR7_IS_PAIR(epart))
-                  return cpl_error_syntax(lcpl, "bad binding expression", epart);
-               rc = compile_expression(lcpl, TR7_CAR(epart));
+                  return cpl_error_syntax(cpl, "bad binding expression", epart);
+               rc = compile_expression(cpl, TR7_CAR(epart));
 
                /* assign bind */
                if (rc >= 0) {
@@ -18202,11 +18199,11 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
                            len = -1 - len;
                         }
                      }
-                     rc = cpl_emit_mvalues(lcpl, len, dotted);
+                     rc = cpl_emit_mvalues(cpl, len, dotted);
                   }
                   /* set in order */
                   while (rc >= 0 && len > 0) {
-                     rc = cpl_emit_set_var_local(lcpl, ivarset++, 0);
+                     rc = cpl_emit_set_var_local(cpl, ivarset++, 0);
                      len--;
                   }
                }
@@ -18216,9 +18213,9 @@ static int cpl_let(cpl_t upper, tr7_t args, int options)
    }
    /* compile body */
    if (rc >= 0)
-      rc = compile_body(lcpl, body);
+      rc = compile_body(cpl, body);
 
-   cpl_vars_restore(upper, &oldvars);
+   cpl_vars_restore(cpl, &oldvars);
    return rc < 0 ? rc : 0;
 }
 
@@ -18429,91 +18426,90 @@ static int syn_case_lambda(cpl_t cpl, tr7_t args)
 (compile '(do ((i 0 (+ i 1))) ((>= i 10) i) (display i)))
 tr7i -c "(display (compile '(do ((i 0 (+ i 1))) ((>= i 10) i) (display i))))(newline)"
 */
-static int syn_do(cpl_t upper, tr7_t args)
+static int syn_do(cpl_t cpl, tr7_t args)
 {
    int rc, nvars, nvars3;
    tr7_t it, bindings, commands, test, resu, name;
    label_t lblagain, lblend;
    cpl_vars_t savar;
-   cpl_t lcpl;
 
    /* init */
-   lcpl = cpl_vars_save(upper, &savar);
+   cpl_vars_save(cpl, &savar);
 
    /* extract bindings specs */
    it = args;
    if (!TR7_IS_PAIR(it))
-      return cpl_error_syntax(lcpl, "ill formed do", args);
+      return cpl_error_syntax(cpl, "ill formed do", args);
    bindings = TR7_CAR(it);
 
    /* extract commands */
    it = TR7_CDR(it);
    if (!TR7_IS_PAIR(it))
-      return cpl_error_syntax(lcpl, "ill formed do", args);
+      return cpl_error_syntax(cpl, "ill formed do", args);
    commands = TR7_CDR(it);
    it = TR7_CAR(it);
 
    /* extract test and resu */
    if (!TR7_IS_PAIR(it))
-      return cpl_error_syntax(lcpl, "ill formed do", args);
+      return cpl_error_syntax(cpl, "ill formed do", args);
    test = TR7_CAR(it);
    resu = TR7_CDR(it);
 
    /* make the labels */
-   rc = cpl_make_label(lcpl, &lblagain);
+   rc = cpl_make_label(cpl, &lblagain);
    if (rc >= 0)
-      rc = cpl_make_label(lcpl, &lblend);
+      rc = cpl_make_label(cpl, &lblend);
 
    /* compile initial values */
    if (rc >= 0)
-      rc = nvars = compile_exprlist2_args(lcpl, bindings);
+      rc = nvars = compile_exprlist2_args(cpl, bindings);
 
    /* set the values */
    if (rc >= 0)
-      rc = cpl_emit_mset(lcpl, nvars);
+      rc = cpl_emit_mset(cpl, nvars);
    for (it = bindings ; rc >= 0 && TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       name = TR7_CAAR(it);
-      if (!cpl_is_symbol(lcpl, name))
-         return cpl_error_syntax(lcpl, "do binding should be symbol", name);
-      compile_declare_var_local(lcpl, name);
-      rc = compile_set_var(lcpl, name, 0);
+      if (!cpl_is_symbol(cpl, name))
+         return cpl_error_syntax(cpl, "do binding should be symbol", name);
+      compile_declare_var_local(cpl, name);
+      rc = compile_set_var(cpl, name, 0);
    }
 
    /* test */
    if (rc >= 0)
-      rc = cpl_set_label(lcpl, lblagain);
+      rc = cpl_set_label(cpl, lblagain);
    if (rc >= 0)
-      rc = compile_expression(lcpl, test);
+      rc = compile_expression(cpl, test);
    if (rc >= 0)
-      rc = cpl_emit_if_true(lcpl, lblend);
+      rc = cpl_emit_if_true(cpl, lblend);
 
    /* commands */
    if (rc >= 0)
-      rc = compile_optional_sequence(lcpl, commands);
+      rc = compile_optional_sequence(cpl, commands);
 
    /* compile update values */
    if (rc >= 0)
-      rc = nvars3 = compile_opt_exprlist3_args(lcpl, bindings);
+      rc = nvars3 = compile_opt_exprlist3_args(cpl, bindings);
 
    /* update values */
    if (rc >= 0)
-      rc = cpl_emit_mset(lcpl, nvars3);
+      rc = cpl_emit_mset(cpl, nvars3);
    for (it = bindings ; rc >= 0 && TR7_IS_PAIR(it) ; it = TR7_CDR(it))
       if (!TR7_IS_VOID(tr7_caddr_or_void(TR7_CAR(it))))
-         rc = compile_set_var(lcpl, TR7_CAAR(it), 0);
+         rc = compile_set_var(cpl, TR7_CAAR(it), 0);
 
    /* loop */
    if (rc >= 0)
-      rc = cpl_emit_goto(lcpl, lblagain);
+      rc = cpl_emit_goto(cpl, lblagain);
 
    /* result */
    if (rc >= 0)
-      rc = cpl_set_label(lcpl, lblend);
+      rc = cpl_set_label(cpl, lblend);
    if (rc >= 0)
-      rc = compile_optional_sequence(lcpl, resu);
+      rc = compile_optional_sequence(cpl, resu);
 
    /* restore vars */
-   cpl_vars_restore(upper, &savar);
+   cpl_vars_restore(cpl, &savar);
    return rc;
 }
 /*
@@ -18560,58 +18556,57 @@ static int syn_parameterize(cpl_t cpl, tr7_t args)
 /*
 * compiling 'guard'
 */
-static int syn_guard(cpl_t upper, tr7_t args)
+static int syn_guard(cpl_t cpl, tr7_t args)
 {
    tr7_t handler, body, gvar, clauses;
    label_t lblend, lblguard;
    cpl_vars_t savars;
-   cpl_t lcpl;
    int rc;
 
    /* get the handler and the body */
    if (!TR7_IS_PAIR(args))
-      return cpl_error_not_a_pair(upper, args);
+      return cpl_error_not_a_pair(cpl, args);
    handler = TR7_CAR(args);
    body = TR7_CDR(args);
 
    /* get the variable and the clauses */
    if (!TR7_IS_PAIR(handler))
-      return cpl_error_not_a_pair(upper, handler);
+      return cpl_error_not_a_pair(cpl, handler);
    gvar = TR7_CAR(handler);
    clauses = TR7_CDR(handler);
-   if (!cpl_is_symbol(upper, gvar))
-      return cpl_error_not_a_symbol(upper, gvar);
+   if (!cpl_is_symbol(cpl, gvar))
+      return cpl_error_not_a_symbol(cpl, gvar);
 
    /* enter context of the handler */
-   lcpl = cpl_vars_save(upper, &savars);
+   cpl_vars_save(cpl, &savars);
 
    /* creates the labels */
-   rc = cpl_make_label(lcpl, &lblend);
+   rc = cpl_make_label(cpl, &lblend);
    if (rc >= 0)
-      rc = cpl_make_label(lcpl, &lblguard);
+      rc = cpl_make_label(cpl, &lblguard);
 
    /* compile the body within guard */
    if (rc >= 0)
-      rc = cpl_emit_guard(lcpl, lblguard);
+      rc = cpl_emit_guard(cpl, lblguard);
    if (rc >= 0)
-      rc = compile_body(lcpl, body);
+      rc = compile_body(cpl, body);
    if (rc >= 0)
-      rc = cpl_emit_end_guard(lcpl, lblend);
+      rc = cpl_emit_end_guard(cpl, lblend);
 
    /* compile the handler */
    if (rc >= 0)
-      rc = cpl_set_label(lcpl, lblguard);
+      rc = cpl_set_label(cpl, lblguard);
    if (rc >= 0)
-      rc = compile_declare_var_local(lcpl, gvar);
+      rc = compile_declare_var_local(cpl, gvar);
    if (rc >= 0)
-      rc = compile_set_var(lcpl, gvar, 0);
+      rc = compile_set_var(cpl, gvar, 0);
    if (rc >= 0)
-      rc = compile_cond_or_guard(lcpl, clauses, gvar);
+      rc = compile_cond_or_guard(cpl, clauses, gvar);
    if (rc >= 0)
-      rc = cpl_set_label(lcpl, lblend);
+      rc = cpl_set_label(cpl, lblend);
 
    /* restore vars */
-   cpl_vars_restore(upper, &savars);
+   cpl_vars_restore(cpl, &savars);
    return rc;
 }
 #if USE_SCHEME_LAZY
@@ -19634,12 +19629,11 @@ static int compile_define_syntax(cpl_t cpl, tr7_t args)
    return compile_define_syntax_wvars(cpl, args, cpl->vars);
 }
 
-static int cpl_let_syntax(cpl_t upper, tr7_t args, int isrec)
+static int cpl_let_syntax(cpl_t cpl, tr7_t args, int isrec)
 {
    int rc;
    tr7_t bindings, it, svars, nvars;
    cpl_vars_t oldvars;
-   cpl_t lcpl;
 
    /* get the bindings */
    if (!TR7_IS_PAIR(args))
@@ -19649,32 +19643,32 @@ static int cpl_let_syntax(cpl_t upper, tr7_t args, int isrec)
       return -1;
 
    /* enter locals */
-   lcpl = cpl_vars_save(upper, &oldvars);
+   cpl_vars_save(cpl, &oldvars);
 
    /* declare syntaxes */
-   svars = lcpl->vars;
+   svars = cpl->vars;
    for (it = bindings ; !TR7_IS_NIL(it) ; it = TR7_CDR(it)) {
-      rc = declare_define_syntax(lcpl, TR7_CAR(it));
+      rc = declare_define_syntax(cpl, TR7_CAR(it));
       if (rc < 0)
          return rc;
    }
 
    /* is recursive ? */
-   nvars = lcpl->vars;
+   nvars = cpl->vars;
    if (!isrec)
-      lcpl->vars = svars;
+      cpl->vars = svars;
 
    /* compile syntaxes */
    for (it = bindings ; !TR7_IS_NIL(it) ; it = TR7_CDR(it)) {
-      rc = compile_define_syntax_wvars(lcpl, TR7_CAR(it), nvars);
+      rc = compile_define_syntax_wvars(cpl, TR7_CAR(it), nvars);
       if (rc < 0)
          return rc;
    }
-   lcpl->vars = nvars;
+   cpl->vars = nvars;
 
    /* compile body */
-   rc = compile_body(lcpl, TR7_CDR(args));
-   cpl_vars_restore(upper, &oldvars);
+   rc = compile_body(cpl, TR7_CDR(args));
+   cpl_vars_restore(cpl, &oldvars);
    return rc;
 }
 
