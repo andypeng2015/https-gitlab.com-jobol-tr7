@@ -1153,6 +1153,7 @@ typedef enum
    dynawind_index_t;
 /*
 * The records are internally handled in the same way that vectors
+* but the first item points to the record type
 */
 typedef enum
 {
@@ -1237,7 +1238,7 @@ typedef enum
 {
    Frame_Idx_Link = 0,  /* index of link to parent frame */
    Frame_Idx_PC,        /* index referencing the program counter */
-   Frame_Idx_Lambda,    /* index referencing the lambda */
+   Frame_Idx_Program,   /* index referencing the program */
 #if USE_TR7_DEBUG
    Frame_Idx_Caller,    /* index referencing the caller frame */
 #endif
@@ -1637,7 +1638,7 @@ static int compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
 #endif
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs);
-static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_t upperframes, int nargs, tr7_t lambda_desc);
+static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int nargs, tr7_t lambda_desc);
 static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc);
 
 static void save_from_C_call(tr7_engine_t tsc);
@@ -5569,11 +5570,11 @@ static void builtin_lib_enum(tr7_engine_t tsc, int ilib, env_enum_cb_t fun, void
 }
 /*
 **************************************************************************
-* SECTION
-* --------------
+* SECTION CLOSURE-PROGRAM-PROCEDURE
+* ---------------------------------
 *
+* make closure.
 */
-/* make closure. */
 static tr7_t mk_closure(tr7_engine_t tsc, tr7_t description, tr7_t upperframes, int kind)
 {
    tr7_closure_t x = GET_CELLS(tsc, x, 0);
@@ -5583,7 +5584,9 @@ static tr7_t mk_closure(tr7_engine_t tsc, tr7_t description, tr7_t upperframes, 
    x->upperframes = upperframes;
    return push_recent_cell(tsc, x);
 }
-
+/*
+* make a program
+*/
 static tr7_t make_prog(
    tr7_engine_t tsc,
    int nargs, int dotted,
@@ -5634,14 +5637,9 @@ static tr7_t make_prog(
    }
    return prog;
 }
-
 /*
-**************************************************************************
-* SECTION
-* --------------
-*
+* is procedure?
 */
-
 int tr7_is_procedure(tr7_t t)
 {
      /*--
@@ -8588,7 +8586,7 @@ static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
             desc = TR7_CAR(list);
             idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Lambda_Idx_nArgs));
             if (idx >= 0 ? idx == nargs : -(1 + idx) <= nargs)
-               return execute_lambda(tsc, closure->upperframes, nargs, desc);
+               return execute_program(tsc, closure->upperframes, nargs, desc);
             list = TR7_CDR(list);
          }
          return raise_error_msg(tsc, "unbound case-lambda");
@@ -9057,8 +9055,8 @@ static tr7_t call_stack(tr7_engine_t tsc)
    tr7_t iter = tsc->current_frame;
    while (TR7_IS_VECTOR(iter)) {
       tr7_vector_t frame = TR7_TO_VECTOR(iter);
-      tr7_t lambda = TR7_VECTOR_ITEM(frame, Frame_Idx_Lambda);
-      tr7_vector_t desc = TR7_TO_VECTOR(lambda);
+      tr7_t prog = TR7_VECTOR_ITEM(frame, Frame_Idx_Program);
+      tr7_vector_t desc = TR7_TO_VECTOR(prog);
       tr7_t name = TR7_VECTOR_ITEM(desc, Lambda_Idx_Name);
       int nargs = TR7_TO_INT(TR7_VECTOR_ITEM(desc, Lambda_Idx_nArgs));
       tr7_t *arg0 = &TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0);
@@ -9331,7 +9329,7 @@ static eval_status_t s_prog(tr7_engine_t tsc, tr7_t prog)
       set_value(tsc, TR7_VOID);
       return Cycle_Return;
    }
-   return execute_lambda(tsc, tsc->current_frame, 0, prog);
+   return execute_program(tsc, tsc->current_frame, 0, prog);
 }
 
 /*
@@ -15451,7 +15449,7 @@ static eval_status_t execute_proc(tr7_engine_t tsc, procid_t proc, int nargs)
 }
 /*
 */
-static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_t upperframes, int nargs, tr7_t lambda_desc)
+static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int nargs, tr7_t prog)
 {
    int dotted;
    unsigned nlocals, nparam;
@@ -15459,7 +15457,7 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_t upperframes, int nar
    tr7_vector_t frame, desc;
 
    /* get argument count and dotted status */
-   desc = TR7_TO_VECTOR(lambda_desc);
+   desc = TR7_TO_VECTOR(prog);
    x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nArgs);
    dotted = (int)TR7_TO_INT(x);
    if (dotted < 0) {
@@ -15484,7 +15482,7 @@ static eval_status_t execute_lambda(tr7_engine_t tsc, tr7_t upperframes, int nar
    /* initialize the frame */
    frame = TR7_TO_VECTOR(locals);
    TR7_VECTOR_ITEM(frame, Frame_Idx_Link) = upperframes;
-   TR7_VECTOR_ITEM(frame, Frame_Idx_Lambda) = lambda_desc;
+   TR7_VECTOR_ITEM(frame, Frame_Idx_Program) = prog;
    TR7_VECTOR_ITEM(frame, Frame_Idx_PC) = TR7_FROM_UINT(0);
 
    /* debugging */
@@ -15559,7 +15557,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
       case Tr7_Head_Kind_Lambda:
          closure = (tr7_closure_t)cell;
-         return execute_lambda(tsc, closure->upperframes, nargs, closure->description);
+         return execute_program(tsc, closure->upperframes, nargs, closure->description);
 
 #if USE_SCHEME_CASE_LAMBDA
       case Tr7_Head_Kind_Case_Lambda:
@@ -15569,7 +15567,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
             desc = TR7_CAR(list);
             idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Lambda_Idx_nArgs));
             if (idx >= 0 ? idx == nargs : -(1 + idx) <= nargs)
-               return execute_lambda(tsc, closure->upperframes, nargs, desc);
+               return execute_program(tsc, closure->upperframes, nargs, desc);
             list = TR7_CDR(list);
          }
          return raise_error_msg(tsc, "unbound case-lambda");
@@ -15716,20 +15714,20 @@ static unsigned optimize_end_tail(exec_prog_t *eprog, unsigned pc)
 static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
 {
    exec_prog_t eprog;
-   tr7_t val, recdsc, lambda;
+   tr7_t val, recdsc, prog;
    tr7_record_t rec;
    eval_status_t sts;
-   tr7_vector_t sublocs, veclamb;
+   tr7_vector_t sublocs, progdsc;
    tr7_t codebytarr;
 
    eprog.tsc = tsc;
    tsc->current_frame = frame;
    eprog.locals = TR7_AS_VECTOR(frame);
-   lambda = TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_Lambda);
-   veclamb = TR7_TO_VECTOR(lambda);
-   codebytarr = TR7_VECTOR_ITEM(veclamb, Lambda_Idx_Code);
+   prog = TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_Program);
+   progdsc = TR7_TO_VECTOR(prog);
+   codebytarr = TR7_VECTOR_ITEM(progdsc, Lambda_Idx_Code);
    eprog.prog = (uint16_t*)TR7_CONTENT_BYTEVECTOR(codebytarr);
-   eprog.holders = &TR7_VECTOR_ITEM(veclamb, Lambda_Idx_Quote0);
+   eprog.holders = &TR7_VECTOR_ITEM(progdsc, Lambda_Idx_Quote0);
 
    for(;;) {
       uint16_t a1, a2, op;
@@ -15738,7 +15736,7 @@ static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
       if (tsc->tracing) {
          port_t *pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDERR));
 #if USE_TR7_DEBUG && DEBUG_LINES
-         tr7_uint_t offlin = TR7_TO_UINT(TR7_VECTOR_ITEM(veclamb, Lambda_Idx_Lines));
+         tr7_uint_t offlin = TR7_TO_UINT(TR7_VECTOR_ITEM(progdsc, Lambda_Idx_Lines));
          tr7_uint_t lenarr = TR7_CELL_LENGTH_BYTEVECTOR(codebytarr);
          unsigned szlines = (unsigned)(lenarr - offlin);
          const uint8_t *lines = &((const uint8_t*)eprog.prog)[offlin];
@@ -16905,22 +16903,32 @@ static int cpl_emit_delay(cpl_t cpl, int force, tr7_t proc)
 
 
 /*
-* make lambda intro from current cont
+* make lambda intro from current data
 */
 static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *result)
 {
+   /* set the end at end */
    cpl_encode_instr(cpl, INSTRID(END));
+
+   /* fix holders order */
    cpl->holders = tr7_reverse_in_place(cpl->holders, TR7_NIL);
-   *result = make_prog(cpl->tsc, nargs, dotted, cpl->count, cpl->maxstd, cpl->code, cpl->poscode, cpl->holders
+
+   /* create the program */
+   *result = make_prog(cpl->tsc,
+         nargs, dotted, cpl->count, cpl->maxstd,
+         cpl->code, cpl->poscode,
+         cpl->holders
 #if USE_TR7_DEBUG
-                           , name
+         , name
 #if DEBUG_LINES
-                           , cpl->filename, cpl->lines, cpl->poslines
+         , cpl->filename, cpl->lines, cpl->poslines
 #endif
 #endif
-                           );
-   cpl->poscode = 0;
+      );
+
+   /* reset surrent state */
    cpl->holders = TR7_NIL;
+   cpl->poscode = 0;
 #if DEBUG_LINES
    cpl->poslines = 0;
 #endif
@@ -16998,7 +17006,9 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
       if (envit == NULL && create)
          envit = environment_make_item(cpl->tsc, env, symbol, TR7_VOID, 1);
       *cplenvit = envit;
-      return envit != NULL ? 0 : create ? cpl_oom(cpl) : cpl_error_validity(cpl, "undefined variable", symbol);
+      return envit != NULL ? 0
+                           : create ? cpl_oom(cpl)
+                                    : cpl_error_validity(cpl, "undefined variable", symbol);
    }
 
    /* comes from syntax expansion, get its compiling environment item */
@@ -17106,7 +17116,6 @@ static int compile_declare_var(cpl_t cpl, tr7_t name)
 {
    return (cpl->inlet ? compile_declare_var_local : compile_declare_var_global)(cpl, name);
 }
-
 /*
 * compile 'quote'
 */
@@ -18371,29 +18380,45 @@ static int syn_define_values(cpl_t cpl, tr7_t args)
 }
 
 #if USE_SCHEME_CASE_LAMBDA
+/*
+* cpl of case-lambda
+*/
 static int syn_case_lambda(cpl_t cpl, tr7_t args)
 {
    int rc;
    tr7_t cases, proc, *last, formals, body, clause;
 
+   /* basic check */
    if (!TR7_IS_PAIR(args))
       return cpl_error_syntax(cpl, "malformed case-lambda", args);
+
+   /* iterate over cases to build the list in order */
    last = &cases;
    cases = TR7_NIL;
    do {
+      /* get one entry */
       clause = TR7_CAR(args);
       if (!TR7_IS_PAIR(clause))
          return cpl_error_syntax(cpl, "malformed case-lambda clause", clause);
 
+      /* extract formal spec and lambda case body */
       formals = TR7_CAR(clause);
       body = TR7_CDR(clause);
+
+      /* get in proc the corresponding program */
       rc = compile_lambda_body(cpl, TR7_VOID, formals, body, &proc);
       if (rc < 0)
          return rc;
+
+      /* store the case */
       *last = TR7_CONS2(cpl->tsc, proc, TR7_NIL);
       last = &TR7_CDR(*last);
+
+      /* iterate */
       args = TR7_CDR(args);
    } while(TR7_IS_PAIR(args));
+
+   /* check end */
    if (!TR7_IS_NIL(args))
       return cpl_error_syntax(cpl, "ill terminated case-lambda", args);
 
