@@ -8320,6 +8320,8 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 #define DECODE_MODE_IVU     DECODE_MODE_2(DECODE_TAG_VALUE, DECODE_TAG_UINT)
 #define DECODE_MODE_ILV     DECODE_MODE_2(DECODE_TAG_LABEL, DECODE_TAG_VALUE)
 
+#define DECODE_LENGTH(mode) (((mode) > 7) + ((mode) > 0))
+
 static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(END)] = "END",
    [INSTRID(GOTO)] = "GOTO",
@@ -15700,8 +15702,6 @@ static unsigned do_multistore_values(exec_prog_t *eprog, unsigned pc, tr7_t valu
 static unsigned optimize_end_tail(exec_prog_t *eprog, unsigned pc)
 {
 #if 1 || !USE_TR7_DEBUG
-   while(eprog->prog[pc] == INSTRID(GOTO))
-      pc = eprog->prog[pc + 1];
    if (eprog->prog[pc] == INSTRID(END))
       eprog->tsc->current_frame = TR7_VOID;
 #endif
@@ -16903,6 +16903,119 @@ static int cpl_emit_delay(cpl_t cpl, int force, tr7_t proc)
 }
 #endif
 
+static uint16_t ungoto(uint16_t *code, uint16_t off)
+{
+   while (code[off] == INSTRID(GOTO))
+      off = code[off + 1];
+   return off;
+}
+
+
+static int cpl_finalize_code(cpl_t cpl)
+{
+   unsigned idx, nargs;
+   uint16_t instr, off;
+   uint8_t  mode;
+   uint16_t *code = cpl->code;
+   unsigned lencode = cpl->poscode;
+   unsigned nvars = (unsigned)cpl->count;
+   uint16_t recode[lencode];
+   uint16_t renum[lencode];
+   unsigned rpos, wpos;
+
+   /* first pass */
+   for (wpos = rpos = 0 ; rpos < lencode ; ) {
+      renum[rpos] = wpos;
+      instr = code[rpos];
+      mode  = decode_instr_modes[instr];
+      nargs = (unsigned)DECODE_LENGTH(mode);
+      switch(instr) {
+      case INSTRID(GOTO):
+         off = ungoto(code, code[rpos + 1]);
+         if (code[off] == INSTRID(END)) {
+            recode[wpos++] = INSTRID(END);
+            rpos += 2;
+            continue;
+         }
+         code[rpos + 1] = off;
+         break;
+      case INSTRID(IFTRUE):
+      case INSTRID(IFFALSE):
+      case INSTRID(GUARD):
+      case INSTRID(UNGUARD):
+      case INSTRID(CASE):
+         code[rpos + 1] = ungoto(code, code[rpos + 1]);
+         break;
+      case INSTRID(ARG):
+      case INSTRID(CALL):
+      case INSTRID(PROC):
+      case INSTRID(GETG):
+      case INSTRID(GETGA):
+      case INSTRID(SETG):
+      case INSTRID(GETL):
+      case INSTRID(GETL0):
+      case INSTRID(GETLA):
+      case INSTRID(GETLA0):
+      case INSTRID(SETL):
+      case INSTRID(SETL0):
+      case INSTRID(QUOTE):
+      case INSTRID(QUOTA):
+      case INSTRID(IMM):
+      case INSTRID(IMMA):
+      case INSTRID(MVAL):
+      case INSTRID(MSET):
+      case INSTRID(LAMBDA):
+      case INSTRID(PARAMETER):
+      case INSTRID(ENDPARAMETERIZE):
+      case INSTRID(DEFRECORD):
+      case INSTRID(MKRECORD):
+      case INSTRID(TSTRECORD):
+      case INSTRID(GETRECORD):
+      case INSTRID(SETRECORD):
+#if USE_SCHEME_CASE_LAMBDA
+      case INSTRID(CASE_LAMBDA):
+#endif
+#if USE_SCHEME_LAZY
+      case INSTRID(DELAY):
+      case INSTRID(DELAYFORCE):
+#endif
+      case INSTRID(END):
+         break;
+      }
+      /* copy of the instruction */
+      for (idx = 0 ; idx <= nargs ; idx++)
+         recode[wpos + idx] = code[rpos + idx];
+      wpos += idx;
+      rpos += 1 + nargs;
+   }
+
+   /* second pass */
+   for (rpos = 0 ; rpos < wpos ; ) {
+      instr = recode[rpos];
+      mode  = decode_instr_modes[instr];
+      nargs = (unsigned)DECODE_LENGTH(mode);
+      switch(instr) {
+      case INSTRID(GOTO):
+      case INSTRID(IFTRUE):
+      case INSTRID(IFFALSE):
+      case INSTRID(GUARD):
+      case INSTRID(UNGUARD):
+      case INSTRID(CASE):
+         recode[rpos + 1] = renum[recode[rpos + 1]];
+         break;
+      default:
+         break;
+      }
+      rpos += 1 + nargs;
+   }
+   memcpy(code, recode, wpos * sizeof *code);
+   cpl->poscode = wpos;
+
+   /*  pass: change target addresses */
+   return 0;
+}
+
+
 
 /*
 * make lambda intro from current data
@@ -16914,6 +17027,8 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
 
    /* fix holders order */
    cpl->holders = tr7_reverse_in_place(cpl->holders, TR7_NIL);
+
+   cpl_finalize_code(cpl);
 
    /* create the program */
    *result = make_prog(cpl->tsc,
