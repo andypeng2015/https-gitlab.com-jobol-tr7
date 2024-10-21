@@ -15860,12 +15860,12 @@ i_proc:
 
       case INSTRID(GETL):
 
+         a2 = eprog.prog[pc++];
          a1 = eprog.prog[pc++];
          sublocs = eprog.locals;
          do {
             sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
          } while(--a1);
-         a2 = eprog.prog[pc++];
          val = TR7_VECTOR_ITEM(sublocs, a2);
          tsc->values[0] = val;
          tsc->nvalues = 1;
@@ -15881,12 +15881,12 @@ i_proc:
 
       case INSTRID(GETLA):
 
+         a2 = eprog.prog[pc++];
          a1 = eprog.prog[pc++];
          sublocs = eprog.locals;
          do {
             sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
          } while(--a1);
-         a2 = eprog.prog[pc++];
          val = TR7_VECTOR_ITEM(sublocs, a2);
          PUSH(tsc, val);
          break;
@@ -15900,12 +15900,12 @@ i_proc:
 
       case INSTRID(SETL):
 
+         a2 = eprog.prog[pc++];
          a1 = eprog.prog[pc++];
          sublocs = eprog.locals;
          do {
             sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
          } while(--a1);
-         a2 = eprog.prog[pc++];
          val = tsc->values[0];
          TR7_VECTOR_ITEM(sublocs, a2) = val;
          break;
@@ -16759,10 +16759,10 @@ static int cpl_emit_quote(cpl_t cpl, tr7_t value)
 
 static int cpl_emit_set_var_local(cpl_t cpl, int num, int depth)
 {
-   unsigned idxarg = Frame_Idx_Arg0 + (unsigned)num;
+   unsigned idxarg = (unsigned)num;
    return depth
-               ? cpl_encode_instr_uint_uint(cpl, INSTRID(SETL), (unsigned)depth, (unsigned)idxarg)
-               : cpl_encode_instr_uint(cpl, INSTRID(SETL0), (unsigned)idxarg);
+               ? cpl_encode_instr_uint_uint(cpl, INSTRID(SETL), idxarg, (unsigned)depth)
+               : cpl_encode_instr_uint(cpl, INSTRID(SETL0), idxarg);
 }
 
 static int cpl_emit_set_var_global(cpl_t cpl, tr7_t box)
@@ -16772,9 +16772,9 @@ static int cpl_emit_set_var_global(cpl_t cpl, tr7_t box)
 
 static int cpl_emit_get_var_local(cpl_t cpl, int depth, int num)
 {
-   unsigned idxarg = Frame_Idx_Arg0 + (unsigned)num;
+   unsigned idxarg = (unsigned)num;
    return depth
-               ? cpl_encode_instr_uint_uint(cpl, INSTRID(GETL), (unsigned)depth, idxarg)
+               ? cpl_encode_instr_uint_uint(cpl, INSTRID(GETL), idxarg, (unsigned)depth)
                : cpl_encode_instr_uint(cpl, INSTRID(GETL0), idxarg);
 }
 
@@ -16946,18 +16946,20 @@ static int cpl_finalize_code(cpl_t cpl)
       case INSTRID(CASE):
          code[rpos + 1] = ungoto(code, code[rpos + 1]);
          break;
+      case INSTRID(GETL):
+      case INSTRID(GETLA):
+      case INSTRID(SETL):
+      case INSTRID(GETL0):
+      case INSTRID(GETLA0):
+      case INSTRID(SETL0):
+         code[rpos + 1] += Frame_Idx_Arg0;
+         break;
       case INSTRID(ARG):
       case INSTRID(CALL):
       case INSTRID(PROC):
       case INSTRID(GETG):
       case INSTRID(GETGA):
       case INSTRID(SETG):
-      case INSTRID(GETL):
-      case INSTRID(GETL0):
-      case INSTRID(GETLA):
-      case INSTRID(GETLA0):
-      case INSTRID(SETL):
-      case INSTRID(SETL0):
       case INSTRID(QUOTE):
       case INSTRID(QUOTA):
       case INSTRID(IMM):
@@ -17014,8 +17016,6 @@ static int cpl_finalize_code(cpl_t cpl)
    /*  pass: change target addresses */
    return 0;
 }
-
-
 
 /*
 * make lambda intro from current data
@@ -20988,11 +20988,11 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
    _INSTR__(GETG)          /* (GETG LOC ...)         set VAL with [LOC]    */
    _INSTR__(GETGA)         /* (GETGA LOC ...)        push [LOC]            */
    _INSTR__(SETG)          /* (SETG LOC ...)         set [LOC] with VAL    */
-   _INSTR__(GETL)          /* (GETL N I ...)         set VAL with [N/I]    */
+   _INSTR__(GETL)          /* (GETL I N ...)         set VAL with [N/I]    */
    _INSTR__(GETL0)         /* (GETL0 I ...)          set VAL with [0/I]    */
-   _INSTR__(GETLA)         /* (GETLA N I ...)        push [N/I]            */
+   _INSTR__(GETLA)         /* (GETLA I N ...)        push [N/I]            */
    _INSTR__(GETLA0)        /* (GETLA0 I ...)         push [0/I]            */
-   _INSTR__(SETL)          /* (SETL N I ...)         set [N/I] with VAL    */
+   _INSTR__(SETL)          /* (SETL I N ...)         set [N/I] with VAL    */
    _INSTR__(SETL0)         /* (SETL0 I ...)          set [0/I] with VAL    */
    _INSTR__(QUOTE)         /* (QUOTE X ...)          set VAL with X        */
    _INSTR__(QUOTA)         /* (QUOTA X ...)          push X                */
