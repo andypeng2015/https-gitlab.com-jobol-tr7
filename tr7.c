@@ -15639,12 +15639,13 @@ static unsigned do_store(exec_prog_t *eprog, unsigned pc, tr7_t val)
       TR7_VECTOR_ITEM(eprog->locals, a1) = val;
       break;
    case INSTRID(SETL):
-      locals = eprog->locals;
-      do {
-         locals = TR7_TO_VECTOR(TR7_VECTOR_ITEM(locals, Frame_Idx_Link));
-      } while(--a1);
       a2 = eprog->prog[pc++];
-      TR7_VECTOR_ITEM(locals, a2) = val;
+      locals = eprog->locals;
+      while (a2) {
+         locals = TR7_TO_VECTOR(TR7_VECTOR_ITEM(locals, Frame_Idx_Link));
+         a2--;
+      }
+      TR7_VECTOR_ITEM(locals, a1) = val;
       break;
    default:
       break;
@@ -15860,13 +15861,14 @@ i_proc:
 
       case INSTRID(GETL):
 
-         a2 = eprog.prog[pc++];
          a1 = eprog.prog[pc++];
+         a2 = eprog.prog[pc++];
          sublocs = eprog.locals;
-         do {
+         while (a2) {
             sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
-         } while(--a1);
-         val = TR7_VECTOR_ITEM(sublocs, a2);
+            a2--;
+         }
+         val = TR7_VECTOR_ITEM(sublocs, a1);
          tsc->values[0] = val;
          tsc->nvalues = 1;
          break;
@@ -15881,14 +15883,15 @@ i_proc:
 
       case INSTRID(GETLA):
 
-         a2 = eprog.prog[pc++];
          a1 = eprog.prog[pc++];
+         a2 = eprog.prog[pc++];
          sublocs = eprog.locals;
-         do {
+         while (a2) {
             sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
-         } while(--a1);
-         val = TR7_VECTOR_ITEM(sublocs, a2);
-         PUSH(tsc, val);
+            a2--;
+         }
+         val = TR7_VECTOR_ITEM(sublocs, a1);
+         DATA_PUSH(tsc, val);
          break;
 
       case INSTRID(GETLA0):
@@ -15900,14 +15903,15 @@ i_proc:
 
       case INSTRID(SETL):
 
-         a2 = eprog.prog[pc++];
          a1 = eprog.prog[pc++];
+         a2 = eprog.prog[pc++];
          sublocs = eprog.locals;
-         do {
+         while (a2) {
             sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
-         } while(--a1);
+            a2--;
+         }
          val = tsc->values[0];
-         TR7_VECTOR_ITEM(sublocs, a2) = val;
+         TR7_VECTOR_ITEM(sublocs, a1) = val;
          break;
 
       case INSTRID(SETL0):
