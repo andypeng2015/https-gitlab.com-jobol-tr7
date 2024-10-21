@@ -8318,7 +8318,7 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 #define DECODE_MODE_IUU     DECODE_MODE_2(DECODE_TAG_UINT, DECODE_TAG_UINT)
 #define DECODE_MODE_IUP     DECODE_MODE_2(DECODE_TAG_UINT, DECODE_TAG_PROC)
 #define DECODE_MODE_IVU     DECODE_MODE_2(DECODE_TAG_VALUE, DECODE_TAG_UINT)
-#define DECODE_MODE_IVL     DECODE_MODE_2(DECODE_TAG_VALUE, DECODE_TAG_LABEL)
+#define DECODE_MODE_ILV     DECODE_MODE_2(DECODE_TAG_LABEL, DECODE_TAG_VALUE)
 
 static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(END)] = "END",
@@ -8387,7 +8387,7 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(MVAL)] = DECODE_MODE_IS,
    [INSTRID(MSET)] = DECODE_MODE_IU,
    [INSTRID(LAMBDA)] = DECODE_MODE_IV,
-   [INSTRID(CASE)] = DECODE_MODE_IVL,
+   [INSTRID(CASE)] = DECODE_MODE_ILV,
    [INSTRID(GUARD)] = DECODE_MODE_IL,
    [INSTRID(UNGUARD)] = DECODE_MODE_IL,
    [INSTRID(PARAMETER)] = DECODE_MODE_I,
@@ -15971,9 +15971,9 @@ i_proc:
 
       case INSTRID(CASE):
 
-         a1 = eprog.prog[pc++];
+         a1 = eprog.prog[pc + 1];
          val = eprog.holders[a1];
-         pc = tr7_unsafe_memv_pair(tsc->values[0], val) != NULL ? pc + 1 : eprog.prog[pc];
+         pc = tr7_unsafe_memv_pair(tsc->values[0], val) != NULL ? pc + 2 : eprog.prog[pc];
          break;
 
       case INSTRID(GUARD):
@@ -16664,6 +16664,14 @@ static int cpl_encode_uint(cpl_t cpl, unsigned value)
    return cpl_encode_uint16(cpl, (uint16_t)value);
 }
 
+static int cpl_encode_value(cpl_t cpl, tr7_t value)
+{
+   int rc = cpl_hold_value(cpl, value);
+   if (rc >= 0)
+      rc = cpl_encode_uint(cpl, (unsigned)rc);
+   return rc;
+}
+
 static int cpl_encode_instr(cpl_t cpl, instrid_t instr)
 {
    int rc = cpl_encode_line(cpl);
@@ -16701,9 +16709,9 @@ static int cpl_encode_instr_uint_uint(cpl_t cpl, instrid_t instr, unsigned value
 
 static int cpl_encode_instr_value(cpl_t cpl, instrid_t instr, tr7_t value)
 {
-   int rc = cpl_hold_value(cpl, value);
+   int rc = cpl_encode_instr(cpl, instr);
    if (rc >= 0)
-      rc = cpl_encode_instr_uint(cpl, instr, (unsigned)rc);
+      rc = cpl_encode_value(cpl, value);
    return rc;
 }
 
@@ -16731,11 +16739,11 @@ static int cpl_encode_instr_label(cpl_t cpl, instrid_t instr, label_t label)
    return rc;
 }
 
-static int cpl_encode_instr_value_label(cpl_t cpl, instrid_t instr, tr7_t value, label_t label)
+static int cpl_encode_instr_label_value(cpl_t cpl, instrid_t instr, label_t label, tr7_t value)
 {
-   int rc = cpl_encode_instr_value(cpl, instr, value);
+   int rc = cpl_encode_instr_label(cpl, instr, label);
    if (rc >= 0)
-      rc = cpl_encode_label(cpl, label);
+      rc = cpl_encode_value(cpl, value);
    return rc;
 }
 
@@ -16841,7 +16849,7 @@ static int cpl_emit_goto(cpl_t cpl, label_t label)
 
 static int cpl_emit_not_case(cpl_t cpl, tr7_t items, label_t label)
 {
-   return cpl_encode_instr_value_label(cpl, INSTRID(CASE), items, label);
+   return cpl_encode_instr_label_value(cpl, INSTRID(CASE), label, items);
 }
 
 static int cpl_emit_mvalues(cpl_t cpl, int count, int dotted)
