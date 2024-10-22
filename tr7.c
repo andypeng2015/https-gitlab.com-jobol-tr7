@@ -982,29 +982,49 @@ typedef struct tr7_vector *tr7_box_t;
 /*
 * Push the item on the stack without checking if push is possible
 */
-#define PUSH_UNSAFE(tsc,item) \
+#define DATA_PUSH_UNSAFE(tsc,item) \
             *(--((tsc)->stack.cur)) = (item);
 /*
 * Push the item on the stack, take care to resize the stack if needed
 */
-#define PUSH_SAFE(tsc,item) \
-            if (tsc->stack.head == tsc->stack.cur) \
-               stack_push_rescue((tsc), (item)); \
+#define DATA_PUSH_SAFE(tsc,item) \
+            if ((tsc)->stack.head == (tsc)->stack.cur) \
+               data_stack_push_rescue((tsc), (item)); \
             else \
-               PUSH_UNSAFE((tsc),(item))
+               DATA_PUSH_UNSAFE((tsc),(item))
 /*
 * Push item on the stack, using the default strategy
 */
 #if GLOBAL_STACK_SAFETY
-# define PUSH(tsc,item) PUSH_UNSAFE(tsc,item)
+# define DATA_PUSH(tsc,item) DATA_PUSH_UNSAFE(tsc,item)
 #else
-# define PUSH(tsc,item) PUSH_SAFE(tsc,item)
+# define DATA_PUSH(tsc,item) DATA_PUSH_SAFE(tsc,item)
 #endif
 /*
 * Pop 'n' items from the stack without checking if it is possible
 */
 #define POP(tsc,n) \
             ((tsc)->stack.cur += (n))
+/*
+* Pop 'n' items from data stack without checking if it is possible
+*/
+#define DATA_POP(tsc,n)    POP((tsc),(n))
+/*
+* The data at offset
+*/
+#define DATA(tsc,offset)   (tsc)->stack.cur[offset]
+/*
+* Pop 'n' items from oper stack without checking if it is possible
+*/
+#define OPER_POP(tsc,n)    POP((tsc),(n))
+/*
+* Get top oper item and pop it
+*/
+#define OPER_ITEM_POP(tsc) (*((tsc)->stack.cur++))
+/*
+* Test if there is still oper
+*/
+#define HAS_OPER(tsc)      ((tsc)->stack.cur != (tsc)->stack.tail)
 /*
 * Set of macro for defining record descriptors
 *
@@ -8577,8 +8597,7 @@ static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
             disassemble_program(tsc, prog, pt);
             return;
          }
-#if 0
-#if USE_SCHEME_CASE_LAMBDA
+#if 0 && USE_SCHEME_CASE_LAMBDA
       case Tr7_Head_Kind_Case_Lambda:
          closure = (tr7_closure_t)cell;
          list = closure->description;
@@ -8590,35 +8609,6 @@ static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
             list = TR7_CDR(list);
          }
          return raise_error_msg(tsc, "unbound case-lambda");
-#endif
-
-      /* FOREIGN FUNCTION */
-      case Tr7_Head_Kind_CFunction:
-         return execute_ff(tsc, TR7_TO_CFUNC(oper)->definition, nargs);
-
-      /* CONTINUATION */
-      case Tr7_Head_Kind_Continuation:
-         return call_continuation(tsc, (tr7_continuation_t)cell, nargs);
-
-      /* PARAMETER */
-      case Tr7_Head_Kind_Parameter:
-         if (nargs == 0) {
-            set_value(tsc, parameter_get(tsc, oper));
-            return Cycle_Continue;
-         }
-         if (nargs != 1)
-            return raise_error_msg(tsc, "too much parameter argument");
-         value = tsc->stack.cur[0];
-         converter = TR7_TO_PARAMETER(oper)->converter;
-         POP(tsc, 1);
-         if (TR7_IS_NIL(converter)) {
-            set_value(tsc, value);
-            parameter_set(tsc, oper, value);
-            return Cycle_Continue;
-         }
-         save_code_next(tsc);
-         stack_push_safe_2(tsc, OPER(PARAMCVT), oper);
-         return s_exec_1(tsc, converter, value);
 #endif
       case Tr7_Head_Kind_Program:
             disassemble_program(tsc, item, pt);
@@ -8829,24 +8819,6 @@ static int stack_grow(tr7_engine_t tsc)
    return stack_ensure(tsc, nxtsz);
 }
 
-static void stack_push_rescue(tr7_engine_t tsc, tr7_t item)
-{
-   if (!stack_grow(tsc))
-      *--tsc->stack.cur = item;
-}
-
-static int stack_push_list(tr7_engine_t tsc, tr7_t list)
-{
-   /* TODO: improve, count sz, allocate, iterate directly */
-   int r = 0;
-   if (TR7_IS_PAIR(list)) {
-      r = 1 + stack_push_list(tsc, TR7_CDR(list));
-      PUSH_SAFE(tsc, TR7_CAR(list));
-   }
-   return r;
-}
-
-#if GLOBAL_STACK_SAFETY
 static int stack_safe(tr7_engine_t tsc, unsigned count)
 {
    while (tsc->stack.head + count > tsc->stack.cur)
@@ -8854,9 +8826,14 @@ static int stack_safe(tr7_engine_t tsc, unsigned count)
          return -1;
    return 0;
 }
-#endif
 
-static tr7_t *stack_enter_safe(tr7_engine_t tsc, unsigned count)
+static void data_stack_push_rescue(tr7_engine_t tsc, tr7_t item)
+{
+   if (!stack_grow(tsc))
+      *--tsc->stack.cur = item;
+}
+
+static tr7_t *data_stack_enter_safe(tr7_engine_t tsc, unsigned count)
 {
    while (tsc->stack.head + count > tsc->stack.cur)
       if (stack_grow(tsc) < 0)
@@ -8864,53 +8841,41 @@ static tr7_t *stack_enter_safe(tr7_engine_t tsc, unsigned count)
    return tsc->stack.cur -= count;
 }
 
-static void stack_push_safe_1(tr7_engine_t tsc, tr7_t x1)
+static void data_push_safe_1(tr7_engine_t tsc, tr7_t x1)
 {
-   tr7_t *s = stack_enter_safe(tsc, 1);
+   tr7_t *s = data_stack_enter_safe(tsc, 1);
    if (s != NULL)
       s[0] = x1;
 }
 
-static void stack_push_safe_2(tr7_engine_t tsc, tr7_t x1, tr7_t x2)
+static void data_push_safe_2(tr7_engine_t tsc, tr7_t x1, tr7_t x2)
 {
-   tr7_t *s = stack_enter_safe(tsc, 2);
+   tr7_t *s = data_stack_enter_safe(tsc, 2);
    if (s != NULL) {
       s[0] = x1;
       s[1] = x2;
    }
 }
 
-static void stack_push_safe_3(tr7_engine_t tsc, tr7_t x1, tr7_t x2, tr7_t x3)
+static void data_push_safe_3(tr7_engine_t tsc, tr7_t x1, tr7_t x2, tr7_t x3)
 {
-   tr7_t *s = stack_enter_safe(tsc, 3);
-   if (s != NULL) {
-      s[0] = x1;
-      s[1] = x2;
-      s[2] = x3;
-   }
-}
-
-static void stack_push_safe_4(tr7_engine_t tsc, tr7_t x1, tr7_t x2, tr7_t x3, tr7_t x4)
-{
-   tr7_t *s = stack_enter_safe(tsc, 4);
+   tr7_t *s = data_stack_enter_safe(tsc, 3);
    if (s != NULL) {
       s[0] = x1;
       s[1] = x2;
       s[2] = x3;
-      s[3] = x4;
    }
 }
 
-static void stack_push_safe_5(tr7_engine_t tsc, tr7_t x1, tr7_t x2, tr7_t x3, tr7_t x4, tr7_t x5)
+static int data_stack_push_list(tr7_engine_t tsc, tr7_t list)
 {
-   tr7_t *s = stack_enter_safe(tsc, 5);
-   if (s != NULL) {
-      s[0] = x1;
-      s[1] = x2;
-      s[2] = x3;
-      s[3] = x4;
-      s[4] = x5;
+   /* TODO: improve, count sz, allocate, iterate directly */
+   int r = 0;
+   if (TR7_IS_PAIR(list)) {
+      r = 1 + data_stack_push_list(tsc, TR7_CDR(list));
+      DATA_PUSH_SAFE(tsc, TR7_CAR(list));
    }
+   return r;
 }
 
 
@@ -8919,6 +8884,22 @@ static void stack_push_safe_5(tr7_engine_t tsc, tr7_t x1, tr7_t x2, tr7_t x3, tr
 
 
 
+
+
+static void oper_push_safe_1(tr7_engine_t tsc, tr7_t op)
+{
+   data_push_safe_1(tsc, op);
+}
+
+static void oper_push_safe_2(tr7_engine_t tsc, tr7_t op, tr7_t x1)
+{
+   data_push_safe_2(tsc, op, x1);
+}
+
+static void oper_push_safe_3(tr7_engine_t tsc, tr7_t op, tr7_t x1, tr7_t x2)
+{
+   data_push_safe_3(tsc, op, x1, x2);
+}
 
 
 
@@ -8953,8 +8934,15 @@ static void set_values(tr7_engine_t tsc, unsigned nvalues, tr7_t values[])
 
 static eval_status_t do_pop_status(tr7_engine_t tsc, int nargs, eval_status_t status)
 {
-   POP(tsc, nargs);
+   DATA_POP(tsc, nargs);
    return status;
+}
+
+static eval_status_t do_pop_status_void(tr7_engine_t tsc, int nargs, eval_status_t status)
+{
+   tsc->values[0] = TR7_VOID;
+   tsc->nvalues = 0;
+   return do_pop_status(tsc, nargs, status);
 }
 
 static eval_status_t do_pop_status_single(tr7_engine_t tsc, int nargs, tr7_t a, eval_status_t status)
@@ -9009,9 +8997,7 @@ static eval_status_t do_pop_continue_double(tr7_engine_t tsc, int nargs, double 
 
 static eval_status_t do_pop_continue_void(tr7_engine_t tsc, int nargs)
 {
-   tsc->values[0] = TR7_VOID;
-   tsc->nvalues = 0;
-   return do_pop_status(tsc, nargs, Cycle_Continue);
+   return do_pop_status_void(tsc, nargs, Cycle_Continue);
 }
 
 static eval_status_t do_pop_continue_false(tr7_engine_t tsc, int nargs)
@@ -9284,7 +9270,7 @@ static void save_code_next(tr7_engine_t tsc)
 {
    if (!TR7_IS_VOID(tsc->current_frame)) {
       tr7_t pc = TR7_ITEM_VECTOR(tsc->current_frame, Frame_Idx_PC);
-      stack_push_safe_3(tsc, OPER(XRUN), tsc->current_frame, pc);
+      oper_push_safe_3(tsc, OPER(XRUN), tsc->current_frame, pc);
       tsc->current_frame = TR7_VOID;
    }
 }
@@ -9297,19 +9283,19 @@ static void save_code_next_after_args(tr7_engine_t tsc, int nargs)
       tr7_t pc = TR7_ITEM_VECTOR(tsc->current_frame, Frame_Idx_PC);
       switch (nargs) {
       case 0:
-         stack_push_safe_3(tsc, OPER(XRUN), tsc->current_frame, pc);
+         data_push_safe_3(tsc, OPER(XRUN), tsc->current_frame, pc);
          break;
       case 1:
-         stack_push_safe_3(tsc, tsc->stack.cur[0], OPER(XRUN), tsc->current_frame);
+         data_push_safe_3(tsc, tsc->stack.cur[0], OPER(XRUN), tsc->current_frame);
          tsc->stack.cur[3] = pc;
          break;
       case 2:
-         stack_push_safe_3(tsc, tsc->stack.cur[0], tsc->stack.cur[1], OPER(XRUN));
+         data_push_safe_3(tsc, tsc->stack.cur[0], tsc->stack.cur[1], OPER(XRUN));
          tsc->stack.cur[3] = tsc->current_frame;
          tsc->stack.cur[4] = pc;
          break;
       default:
-         stack_push_safe_3(tsc, tsc->stack.cur[0], tsc->stack.cur[1], tsc->stack.cur[2]);
+         data_push_safe_3(tsc, tsc->stack.cur[0], tsc->stack.cur[1], tsc->stack.cur[2]);
          for (i = 3 ; i < nargs ; i++)
             tsc->stack.cur[i] = tsc->stack.cur[i + 3];
          tsc->stack.cur[nargs] = OPER(XRUN);
@@ -9338,7 +9324,7 @@ static eval_status_t s_run_frame(tr7_engine_t tsc, tr7_t frame)
 {
    if (!TR7_IS_VOID(frame)) {
       tr7_t pc = TR7_ITEM_VECTOR(frame, Frame_Idx_PC);
-      stack_push_safe_3(tsc, OPER(XRUN), frame, pc);
+      oper_push_safe_3(tsc, OPER(XRUN), frame, pc);
       return Cycle_Goto;
    }
    set_value(tsc, TR7_VOID);
@@ -9364,21 +9350,23 @@ static eval_status_t s_save_next_then_run_frame(tr7_engine_t tsc, tr7_t frame)
 * execute a procedure
 */
 
-static eval_status_t s_exec_0(tr7_engine_t tsc, tr7_t oper)
+static eval_status_t s_exec_0(tr7_engine_t tsc, tr7_t proc)
 {
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), oper);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), proc);
    return Cycle_Goto;
 }
 
-static eval_status_t s_exec_1(tr7_engine_t tsc, tr7_t oper, tr7_t arg1)
+static eval_status_t s_exec_1(tr7_engine_t tsc, tr7_t proc, tr7_t arg1)
 {
-   stack_push_safe_4(tsc, OPER(CALL), TR7_FROM_INT(1), oper, arg1);
+   data_push_safe_1(tsc, arg1);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(1), proc);
    return Cycle_Goto;
 }
 
-static eval_status_t s_exec_2(tr7_engine_t tsc, tr7_t oper, tr7_t arg1, tr7_t arg2)
+static eval_status_t s_exec_2(tr7_engine_t tsc, tr7_t proc, tr7_t arg1, tr7_t arg2)
 {
-   stack_push_safe_5(tsc, OPER(CALL), TR7_FROM_INT(2), oper, arg1, arg2);
+   data_push_safe_2(tsc, arg1, arg2);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(2), proc);
    return Cycle_Goto;
 }
 /*
@@ -9426,7 +9414,7 @@ static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
       /* deduce action from differences in depths */
       if (todepth > fromdepth) {
          /* queue entering destination */
-         stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
+         oper_push_safe_2(tsc, OPER(DWBEFORE), todw);
          /* change from 'fromdw' to previous of 'todw' */
          dynawind_compute_actions(tsc, fromdw, TR7_ITEM_VECTOR(todw, DynaWind_Idx_Previous));
       }
@@ -9434,15 +9422,15 @@ static void dynawind_compute_actions(tr7_engine_t tsc, tr7_t fromdw, tr7_t todw)
          /* change from previous of 'fromdw' to 'todw' */
          dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Previous), todw);
          /* queue leaving current 'fromdw' */
-         stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
+         oper_push_safe_2(tsc, OPER(DWAFTER), fromdw);
       }
       else {
          /* queue entering destination */
-         stack_push_safe_2(tsc, OPER(DWBEFORE), todw);
+         oper_push_safe_2(tsc, OPER(DWBEFORE), todw);
          /* change from previous of 'fromdw' to previous of 'todw' */
          dynawind_compute_actions(tsc, TR7_ITEM_VECTOR(fromdw, DynaWind_Idx_Previous), TR7_ITEM_VECTOR(todw, DynaWind_Idx_Previous));
          /* queue leaving current 'fromdw' */
-         stack_push_safe_2(tsc, OPER(DWAFTER), fromdw);
+         oper_push_safe_2(tsc, OPER(DWAFTER), fromdw);
       }
    }
 }
@@ -9473,7 +9461,7 @@ static eval_status_t call_continuation(tr7_engine_t tsc, tr7_continuation_t cont
    memmove(ncur, tsc->stack.cur, (unsigned)nargs * sizeof(tr7_t));
    memcpy(&ncur[nargs], &cont->stack, szstack * sizeof(tr7_t));
    tsc->stack.cur = ncur;
-   stack_push_safe_3(tsc, OPER(CONT), TR7_FROM_CONTINUATION(cont), TR7_FROM_INT(nargs));
+   oper_push_safe_3(tsc, OPER(CONT), TR7_FROM_CONTINUATION(cont), TR7_FROM_INT(nargs));
    dynawind_compute_actions(tsc, tsc->stof_dynawinds, cont->dynawind);
    tsc->current_frame = TR7_VOID;
    return Cycle_Goto;
@@ -9499,7 +9487,7 @@ static void set_stdport(tr7_engine_t tsc, tr7_t value, int num)
 static void push_stdport(tr7_engine_t tsc, tr7_t value, int num)
 {
    parameter_push(tsc, tsc->stdports[num], value);
-   stack_push_safe_1(tsc, OPER(PARAMPOP1));
+   oper_push_safe_1(tsc, OPER(PARAMPOP1));
 }
 #endif
 
@@ -10260,10 +10248,10 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
       case Guard_Type_Handler:
          guard_push(tsc, tsc->stof_guards, Guard_Type_Repeat);
          if (!continuable)
-            stack_push_safe_2(tsc, OPER(RERAISE), errobj);
+            oper_push_safe_2(tsc, OPER(RERAISE), errobj);
          return s_exec_1(tsc, handler, errobj);
       case Guard_Type_Root:
-         stack_push_safe_2(tsc, handler, errobj);
+         oper_push_safe_2(tsc, handler, errobj);
          return Cycle_Goto;
       case Guard_Type_Leave:
          set_value(tsc, errobj);
@@ -10286,9 +10274,8 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
 */
 static eval_status_t _oper_xrun(tr7_engine_t tsc)
 {
-   tr7_t frame = tsc->stack.cur[0];
-   unsigned pc = (unsigned)TR7_TO_UINT(tsc->stack.cur[1]);
-   POP(tsc, 2);
+   tr7_t frame = OPER_ITEM_POP(tsc);
+   unsigned pc = (unsigned)TR7_TO_UINT(OPER_ITEM_POP(tsc));
    return do_code_loop(tsc, frame, pc);
 }
 /*
@@ -10297,13 +10284,11 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
 */
 static eval_status_t _oper_ieval(tr7_engine_t tsc)
 {
-   int rc;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   rc = compile(tsc, tsc->stack.cur[0], TR7_VOID, TR7_NIL);
+   int rc = compile(tsc, OPER_ITEM_POP(tsc), TR7_VOID, TR7_NIL);
 #else
-   rc = compile(tsc, tsc->stack.cur[0]);
+   int rc = compile(tsc, OPER_ITEM_POP(tsc));
 #endif
-   POP(tsc, 1);
    return rc >= 0 ? s_prog(tsc, tsc->values[0]) : Cycle_Raise;
 }
 /*
@@ -10312,8 +10297,7 @@ static eval_status_t _oper_ieval(tr7_engine_t tsc)
 */
 static eval_status_t _oper_senv(tr7_engine_t tsc)
 {
-   tsc->curenv = tsc->stack.cur[0];
-   POP(tsc, 1);
+   tsc->curenv = OPER_ITEM_POP(tsc);
    return Cycle_Goto;
 }
 /*
@@ -10322,9 +10306,8 @@ static eval_status_t _oper_senv(tr7_engine_t tsc)
 */
 static eval_status_t _oper_call(tr7_engine_t tsc)
 {
-   int nargs = (int)TR7_TO_INT(tsc->stack.cur[0]);
-   tr7_t proc = tsc->stack.cur[1];
-   POP(tsc, 2);
+   int nargs = (int)TR7_TO_INT(OPER_ITEM_POP(tsc));
+   tr7_t proc = OPER_ITEM_POP(tsc);
    return execute_call(tsc, proc, nargs);
 }
 /*
@@ -10333,8 +10316,7 @@ static eval_status_t _oper_call(tr7_engine_t tsc)
 */
 static eval_status_t _oper_prog(tr7_engine_t tsc)
 {
-   tr7_t prog = tsc->stack.cur[0];
-   POP(tsc, 1);
+   tr7_t prog = OPER_ITEM_POP(tsc);
    return s_prog(tsc, prog);
 }
 /*
@@ -10353,10 +10335,10 @@ static eval_status_t _oper_leave(tr7_engine_t tsc)
 */
 static eval_status_t _oper_cont(tr7_engine_t tsc)
 {
-   tr7_continuation_t item = TR7_TO_CONTINUATION(tsc->stack.cur[0]);
-   int nargs = (int)TR7_TO_INT(tsc->stack.cur[1]);
-   set_values(tsc, (unsigned)nargs, &tsc->stack.cur[2]);
-   POP(tsc, 2 + nargs);
+   tr7_continuation_t item = TR7_TO_CONTINUATION(OPER_ITEM_POP(tsc));
+   int nargs = (int)TR7_TO_INT(OPER_ITEM_POP(tsc));
+   set_values(tsc, (unsigned)nargs, &DATA(tsc, 0));
+   DATA_POP(tsc, nargs);
    tsc->stof_dynawinds = item->dynawind;
    return Cycle_Return;
 }
@@ -10365,8 +10347,7 @@ static eval_status_t _oper_cont(tr7_engine_t tsc)
 */
 static eval_status_t _oper_dwhandle(tr7_engine_t tsc, unsigned index)
 {
-   tr7_t handler, dw = tsc->stack.cur[0];
-   POP(tsc, 1);
+   tr7_t handler, dw = OPER_ITEM_POP(tsc);
    handler = TR7_ITEM_VECTOR(dw, index);
    tsc->stof_dynawinds = TR7_ITEM_VECTOR(dw, DynaWind_Idx_Previous);
    tsc->stof_params = TR7_ITEM_VECTOR(dw, DynaWind_Idx_Params);
@@ -10399,10 +10380,9 @@ static eval_status_t _oper_dwpop(tr7_engine_t tsc)
 */
 static eval_status_t _oper_mkparamcvt(tr7_engine_t tsc)
 {
-   tr7_t par = tsc->stack.cur[0];
+   tr7_t par = OPER_ITEM_POP(tsc);
    TR7_TO_PARAMETER(par)->value = tsc->values[0];
    set_value(tsc, par);
-   POP(tsc, 1);
    return Cycle_Return;
 }
 /*
@@ -10410,9 +10390,8 @@ static eval_status_t _oper_mkparamcvt(tr7_engine_t tsc)
 */
 static eval_status_t _oper_paramcvt(tr7_engine_t tsc)
 {
-   tr7_t par = tsc->stack.cur[0];
+   tr7_t par = OPER_ITEM_POP(tsc);
    parameter_set(tsc, par, tsc->values[0]);
-   POP(tsc, 1);
    return Cycle_Return;
 }
 /*
@@ -10428,7 +10407,7 @@ static eval_status_t _oper_parampop1(tr7_engine_t tsc)
 */
 static eval_status_t _oper_reraise(tr7_engine_t tsc)
 {
-   return raise_error(tsc, tsc->stack.cur[0]);
+   return raise_error(tsc, OPER_ITEM_POP(tsc));
 }
 /*************************************************************************
 * SECTION SCHEME_BASE
@@ -10440,7 +10419,7 @@ static eval_status_t proc_mkparam(tr7_engine_t tsc, int nargs)
 {
    tr7_t param, ini, cvt;
 
-   ini = tsc->stack.cur[0];
+   ini = DATA(tsc, 0);
    param = mk_parameter(tsc, TR7_NIL, TR7_NIL);
    if (nargs == 1) {
       /* no converter, fast path */
@@ -10448,38 +10427,38 @@ static eval_status_t proc_mkparam(tr7_engine_t tsc, int nargs)
       return do_pop_continue_single(tsc, 1, param);
    }
    /* with converter */
-   cvt = tsc->stack.cur[1];
+   cvt = DATA(tsc, 1);
    TR7_TO_PARAMETER(param)->converter = cvt;
-   POP(tsc, 2);
+   DATA_POP(tsc, 2);
    save_code_next(tsc);
-   stack_push_safe_2(tsc, OPER(MKPARAMCVT), param);
+   oper_push_safe_2(tsc, OPER(MKPARAMCVT), param);
    return s_exec_1(tsc, cvt, ini);
 }
 
 static eval_status_t proc_with_exception_handler(tr7_engine_t tsc, int nargs)
 {
-   tsc->values[0] = tsc->stack.cur[0];
-   tsc->values[1] = tsc->stack.cur[1];
+   tsc->values[0] = DATA(tsc, 0);
+   tsc->values[1] = DATA(tsc, 1);
    tsc->nvalues = 2;
-   POP(tsc, 2);
+   DATA_POP(tsc, 2);
    save_code_next(tsc);
    guard_push(tsc, tsc->values[0], Guard_Type_Handler);
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), tsc->values[1]);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), tsc->values[1]);
    return Cycle_Goto;
 }
 
 /* implement 'raise' */
 static eval_status_t proc_raise(tr7_engine_t tsc, int nargs)
 {
-   return raise_error(tsc, tsc->stack.cur[0]);
+   return raise_error(tsc, DATA(tsc, 0));
 }
 
 /* implement 'raise-continuable' */
 static eval_status_t proc_raise_continuable(tr7_engine_t tsc, int nargs)
 {
-   tsc->values[0] = tsc->stack.cur[0];
+   tsc->values[0] = DATA(tsc, 0);
    tsc->nvalues = 1;
-   POP(tsc, 1);
+   DATA_POP(tsc, 1);
    save_code_next(tsc);
    return Cycle_Raise_Cont;
 }
@@ -10487,39 +10466,39 @@ static eval_status_t proc_raise_continuable(tr7_engine_t tsc, int nargs)
 /* implement 'error' */
 static eval_status_t proc_error(tr7_engine_t tsc, int nargs)
 {
-   tr7_t irr = tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL);
-   tr7_t err = make_error(tsc, RECORD_DESC(error), tsc->stack.cur[0], irr);
+   tr7_t irr = tr7_cons_n(tsc, nargs - 1, &DATA(tsc, 1), TR7_NIL);
+   tr7_t err = make_error(tsc, RECORD_DESC(error), DATA(tsc, 0), irr);
    return raise_error(tsc, err);
 }
 
 /* implement 'error-object?' */
 static eval_status_t proc_is_error_object(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_error(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_error(DATA(tsc, 0)));
 }
 
 /* implement 'error-object-message' */
 static eval_status_t proc_error_msg(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, tr7_error_message(tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, tr7_error_message(DATA(tsc, 0)));
 }
 
 /* implement 'error-object-irritants' */
 static eval_status_t proc_error_irritants(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, tr7_error_irritants(tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, tr7_error_irritants(DATA(tsc, 0)));
 }
 
 /* implement 'read-error?' */
 static eval_status_t proc_is_read_error(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_read_error(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_read_error(DATA(tsc, 0)));
 }
 
 /* implement 'file-error?' */
 static eval_status_t proc_is_file_error(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_file_error(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_file_error(DATA(tsc, 0)));
 }
 /*************************************************************************
 * SECTION SCHEME_LAZY
@@ -10531,10 +10510,8 @@ static eval_status_t proc_is_file_error(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t _oper_save_forced(tr7_engine_t tsc)
 {
-   tr7_t promise = tsc->stack.cur[0];
-   tr7_promise_t pro = TR7_TO_PROMISE(promise);
+   tr7_promise_t pro = TR7_TO_PROMISE(OPER_ITEM_POP(tsc));
    tr7_t x = tsc->values[0];
-   POP(tsc, 1);
    pro->head = TR7_PROMISE_HEAD_VALUE;
    pro->item = x;
    return Cycle_Return;
@@ -10546,7 +10523,7 @@ static eval_status_t do_force(tr7_engine_t tsc, tr7_promise_t pro)
 {
    /* prepare continuation after evaluation */
    tr7_t op = pro->head == TR7_PROMISE_HEAD_DELAY ? OPER(SAVE_FORCED) : OPER(FORCE_DELAYED);
-   stack_push_safe_2(tsc, op, TR7_FROM_PROMISE(pro));
+   oper_push_safe_2(tsc, op, TR7_FROM_PROMISE(pro));
    /* trig evaluation */
    return execute_call(tsc, pro->item, 0);
 }
@@ -10555,17 +10532,16 @@ static eval_status_t do_force(tr7_engine_t tsc, tr7_promise_t pro)
 */
 static eval_status_t _oper_force_delayed(tr7_engine_t tsc)
 {
-   tr7_t promise = tsc->stack.cur[0];
+   tr7_t promise = OPER_ITEM_POP(tsc);
    tr7_promise_t pro = TR7_TO_PROMISE(promise);
 
    tr7_t x = tsc->values[0];
-   POP(tsc, 1);
 
    if (TR7_IS_PROMISE(x)) {
       tr7_promise_t subpro = TR7_TO_PROMISE(x);
       if (subpro->head != TR7_PROMISE_HEAD_VALUE) {
          /* prepare setting of promise */
-         stack_push_safe_2(tsc, OPER(SAVE_FORCED), promise);
+         oper_push_safe_2(tsc, OPER(SAVE_FORCED), promise);
          /* force x */
          return do_force(tsc, subpro);
       }
@@ -10582,7 +10558,7 @@ static eval_status_t _oper_force_delayed(tr7_engine_t tsc)
 static eval_status_t proc_force(tr7_engine_t tsc, int nargs)
 {
    /* check if promise */
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    if (TR7_IS_PROMISE(x)) {
       /* check if promise has its value */
       tr7_promise_t pro = TR7_TO_PROMISE(x);
@@ -10590,7 +10566,7 @@ static eval_status_t proc_force(tr7_engine_t tsc, int nargs)
          x = pro->item; /* yes */
       else {
          /* effective force */
-         POP(tsc, 1);
+         DATA_POP(tsc, 1);
          save_code_next(tsc);
          return do_force(tsc, pro);
       }
@@ -10602,14 +10578,14 @@ static eval_status_t proc_force(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_is_promise(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_PROMISE(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_PROMISE(DATA(tsc, 0)));
 }
 /*
 * implement 'make-promise'
 */
 static eval_status_t proc_make_promise(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    if (!TR7_IS_PROMISE(x))
       x = mk_promise(tsc, TR7_PROMISE_HEAD_VALUE, x);
    return do_pop_continue_single(tsc, 1, x);
@@ -10626,57 +10602,57 @@ static eval_status_t proc_make_promise(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_is_record(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_record(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_record(DATA(tsc, 0)));
 }
 /*
 * implement 'record-type-descriptor?'
 */
 static eval_status_t proc_is_record_desc(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_record_desc(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_record_desc(DATA(tsc, 0)));
 }
 /*
 * implement 'record-type-descriptor'
 */
 static eval_status_t proc_record_desc(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, tr7_record_desc(tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, tr7_record_desc(DATA(tsc, 0)));
 }
 /*
 * implement 'record-type-predicate'
 */
 static eval_status_t proc_record_desc_pred(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, mk_record_predicate(tsc, tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, mk_record_predicate(tsc, DATA(tsc, 0)));
 }
 /*
 * implement 'record-type-name'
 */
 static eval_status_t proc_record_desc_name(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, tr7_record_desc_name(tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, tr7_record_desc_name(DATA(tsc, 0)));
 }
 /*
 * implement 'record-type-parent'
 */
 static eval_status_t proc_record_desc_parent(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, tr7_record_desc_parent(tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, tr7_record_desc_parent(DATA(tsc, 0)));
 }
 
 /* implement 'record-type-fields' */
 static eval_status_t proc_record_desc_fields(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, record_desc_fields_srfi136(tsc, tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, record_desc_fields_srfi136(tsc, DATA(tsc, 0)));
 }
 /*
 * implement 'make-record-type-descriptor'
 */
 static eval_status_t proc_make_record_desc(tr7_engine_t tsc, int nargs)
 {
-   tr7_t resu, name = tsc->stack.cur[0];
-   tr7_t fields = tsc->stack.cur[1];
-   tr7_t parent = nargs > 2 ? tsc->stack.cur[2] : TR7_FALSE;
+   tr7_t resu, name = DATA(tsc, 0);
+   tr7_t fields = DATA(tsc, 1);
+   tr7_t parent = nargs > 2 ? DATA(tsc, 2) : TR7_FALSE;
    if (!TR7_IS_FALSE(parent) && !tr7_is_record_desc(parent))
       return raise_error_msg_obj(tsc, "bad parent", parent);
    resu = make_record_type_srfi136(tsc, name, parent, fields);
@@ -10689,7 +10665,7 @@ static eval_status_t proc_make_record_desc(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_make_record(tr7_engine_t tsc, int nargs)
 {
-   tr7_t re = mk_record_instance(tsc, tsc->stack.cur[0], tsc->stack.cur[1]);
+   tr7_t re = mk_record_instance(tsc, DATA(tsc, 0), DATA(tsc, 1));
    if (TR7_IS_VOID(re))
       return raise_error_msg(tsc, "creation of record failed");
    return do_pop_continue_single(tsc, 2, re);
@@ -10703,7 +10679,7 @@ static eval_status_t proc_make_record(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_eq(tr7_engine_t tsc, int nargs)
 {
-   int res = TR7EQ(tsc->stack.cur[0], tsc->stack.cur[1]);
+   int res = TR7EQ(DATA(tsc, 0), DATA(tsc, 1));
    return do_pop_continue_boolean(tsc, 2, res);
 }
 /*
@@ -10711,7 +10687,7 @@ static eval_status_t proc_eq(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_eqv(tr7_engine_t tsc, int nargs)
 {
-   int res = tr7_eqv(tsc->stack.cur[0], tsc->stack.cur[1]);
+   int res = tr7_eqv(DATA(tsc, 0), DATA(tsc, 1));
    return do_pop_continue_boolean(tsc, 2, res);
 }
 /*
@@ -10719,7 +10695,7 @@ static eval_status_t proc_eqv(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_equal(tr7_engine_t tsc, int nargs)
 {
-   int res = tr7_equal(tsc->stack.cur[0], tsc->stack.cur[1]);
+   int res = tr7_equal(DATA(tsc, 0), DATA(tsc, 1));
    return do_pop_continue_boolean(tsc, 2, res);
 }
 /*
@@ -10728,7 +10704,7 @@ static eval_status_t proc_equal(tr7_engine_t tsc, int nargs)
 static eval_status_t hash_bounding(tr7_engine_t tsc, int nargs, tr7_uint_t h)
 {
    if (nargs > 1)
-      h = h % TR7_TO_UINT(tsc->stack.cur[1]);
+      h = h % TR7_TO_UINT(DATA(tsc, 1));
    else
       h = h & TR7_INT_MAX_VAL;
    return do_pop_continue_integer(tsc, nargs, (tr7_int_t)h);
@@ -10738,7 +10714,7 @@ static eval_status_t hash_bounding(tr7_engine_t tsc, int nargs, tr7_uint_t h)
 */
 static eval_status_t proc_hash(tr7_engine_t tsc, int nargs)
 {
-   tr7_uint_t h = hash_any(tsc->stack.cur[0]);
+   tr7_uint_t h = hash_any(DATA(tsc, 0));
    return hash_bounding(tsc, nargs, h);
 }
 /*
@@ -10746,7 +10722,7 @@ static eval_status_t proc_hash(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_hash_by_identity(tr7_engine_t tsc, int nargs)
 {
-   tr7_uint_t h = TR7_TO_UINT(tsc->stack.cur[0]);
+   tr7_uint_t h = TR7_TO_UINT(DATA(tsc, 0));
    return hash_bounding(tsc, nargs, h);
 }
 /*************************************************************************
@@ -10757,55 +10733,55 @@ static eval_status_t proc_hash_by_identity(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_is_number(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_number(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_number(DATA(tsc, 0)));
 }
 
 /* implement 'integer?' */
 static eval_status_t proc_is_integer(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_integer(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_integer(DATA(tsc, 0)));
 }
 
 /* implement 'real?' */
 static eval_status_t proc_is_real(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_number(tsc->stack.cur[0]));      /* All numbers are real */
+   return do_pop_continue_boolean(tsc, 1, tr7_is_number(DATA(tsc, 0)));      /* All numbers are real */
 }
 
 /* implement 'complex?' */
 static eval_status_t proc_is_complex(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_number(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_number(DATA(tsc, 0)));
 }
 
 /* implement 'rational?' */
 static eval_status_t proc_is_rational(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_integer(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_integer(DATA(tsc, 0)));
 }
 
 /* implement 'exact?' */
 static eval_status_t proc_is_exact(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_exact(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_exact(DATA(tsc, 0)));
 }
 
 /* implement 'inexact?' */
 static eval_status_t proc_is_inexact(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, !tr7_is_exact(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, !tr7_is_exact(DATA(tsc, 0)));
 }
 
 /* implement 'exact-integer?' */
 static eval_status_t proc_is_exact_int(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_exact_integer(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_exact_integer(DATA(tsc, 0)));
 }
 
 /* implement 'zero?' */
 static eval_status_t proc_is_zero(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    int res = TR7_IS_INT(x) ? TR7_TO_INT(x) == 0 : *TR7_TO_DOUBLE(x) == 0;
    return do_pop_continue_boolean(tsc, 1, res);
 }
@@ -10813,7 +10789,7 @@ static eval_status_t proc_is_zero(tr7_engine_t tsc, int nargs)
 /* implement 'positive?' */
 static eval_status_t proc_is_positive(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    int res = TR7_IS_INT(x) ? TR7_TO_INT(x) > 0 : *TR7_TO_DOUBLE(x) > 0;
    return do_pop_continue_boolean(tsc, 1, res);
 }
@@ -10821,7 +10797,7 @@ static eval_status_t proc_is_positive(tr7_engine_t tsc, int nargs)
 /* implement 'negative?' */
 static eval_status_t proc_is_negative(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    int res = TR7_IS_INT(x) ? TR7_TO_INT(x) < 0 : *TR7_TO_DOUBLE(x) < 0;
    return do_pop_continue_boolean(tsc, 1, res);
 }
@@ -10829,14 +10805,14 @@ static eval_status_t proc_is_negative(tr7_engine_t tsc, int nargs)
 /* implement 'odd?' */
 static eval_status_t proc_is_odd(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_boolean(tsc, 1, 0 != (TR7_TO_INT(x) & 1));
 }
 
 /* implement 'even?' */
 static eval_status_t proc_is_even(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_boolean(tsc, 1, 0 == (TR7_TO_INT(x) & 1));
 }
 
@@ -10846,7 +10822,7 @@ static eval_status_t do_number_compare_from(tr7_engine_t tsc, int nargs, tr7_com
    tr7_t r = TR7_TRUE;
    if (idx < nargs)
       for (;;) {
-         tr7_t b = tsc->stack.cur[idx];
+         tr7_t b = DATA(tsc, idx);
          if (0 == (comp & tr7_cmp_num(a, b)))
             r = TR7_FALSE;
          else if (++idx < nargs) {
@@ -10860,18 +10836,18 @@ static eval_status_t do_number_compare_from(tr7_engine_t tsc, int nargs, tr7_com
 
 static eval_status_t do_number_compare(tr7_engine_t tsc, int nargs, tr7_compare_t comp)
 {
-   return do_number_compare_from(tsc, nargs, comp, 1, tsc->stack.cur[0]);
+   return do_number_compare_from(tsc, nargs, comp, 1, DATA(tsc, 0));
 }
 
 /* implement '=' */
 static eval_status_t proc_number_eq(tr7_engine_t tsc, int nargs)
 {
    int idx;
-   tr7_t r, b, a = tsc->stack.cur[0];
+   tr7_t r, b, a = DATA(tsc, 0);
    if (!TR7_IS_INT(a))
       return do_number_compare(tsc, nargs, Tr7_Cmp_Equal);
    for (r = TR7_TRUE, idx = 1 ;;) {
-      b = tsc->stack.cur[idx];
+      b = DATA(tsc, idx);
       if (!TR7_IS_INT(b))
          return do_number_compare_from(tsc, nargs, Tr7_Cmp_Equal, idx, a);
       if (((tr7_int_t)a) != ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
@@ -10887,11 +10863,11 @@ static eval_status_t proc_number_eq(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_number_lt(tr7_engine_t tsc, int nargs)
 {
    int idx;
-   tr7_t r, b, a = tsc->stack.cur[0];
+   tr7_t r, b, a = DATA(tsc, 0);
    if (!TR7_IS_INT(a))
       return do_number_compare(tsc, nargs, Tr7_Cmp_Lesser);
    for (r = TR7_TRUE, idx = 1 ;;) {
-      b = tsc->stack.cur[idx];
+      b = DATA(tsc, idx);
       if (!TR7_IS_INT(b))
          return do_number_compare_from(tsc, nargs, Tr7_Cmp_Lesser, idx, a);
       if (((tr7_int_t)a) >= ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
@@ -10909,11 +10885,11 @@ static eval_status_t proc_number_lt(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_number_gt(tr7_engine_t tsc, int nargs)
 {
    int idx;
-   tr7_t r, b, a = tsc->stack.cur[0];
+   tr7_t r, b, a = DATA(tsc, 0);
    if (!TR7_IS_INT(a))
       return do_number_compare(tsc, nargs, Tr7_Cmp_Greater);
    for (r = TR7_TRUE, idx = 1 ;;) {
-      b = tsc->stack.cur[idx];
+      b = DATA(tsc, idx);
       if (!TR7_IS_INT(b))
          return do_number_compare_from(tsc, nargs, Tr7_Cmp_Greater, idx, a);
       if (((tr7_int_t)a) <= ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
@@ -10931,11 +10907,11 @@ static eval_status_t proc_number_gt(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_number_le(tr7_engine_t tsc, int nargs)
 {
    int idx;
-   tr7_t r, b, a = tsc->stack.cur[0];
+   tr7_t r, b, a = DATA(tsc, 0);
    if (!TR7_IS_INT(a))
       return do_number_compare(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal);
    for (r = TR7_TRUE, idx = 1 ;;) {
-      b = tsc->stack.cur[idx];
+      b = DATA(tsc, idx);
       if (!TR7_IS_INT(b))
          return do_number_compare_from(tsc, nargs, Tr7_Cmp_Lesser_Or_Equal, idx, a);
       if (((tr7_int_t)a) > ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
@@ -10953,11 +10929,11 @@ static eval_status_t proc_number_le(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_number_ge(tr7_engine_t tsc, int nargs)
 {
    int idx;
-   tr7_t r, b, a = tsc->stack.cur[0];
+   tr7_t r, b, a = DATA(tsc, 0);
    if (!TR7_IS_INT(a))
       return do_number_compare(tsc, nargs, Tr7_Cmp_Greater_Or_Equal);
    for (r = TR7_TRUE, idx = 1 ;;) {
-      b = tsc->stack.cur[idx];
+      b = DATA(tsc, idx);
       if (!TR7_IS_INT(b))
          return do_number_compare_from(tsc, nargs, Tr7_Cmp_Greater_Or_Equal, idx, a);
       if (((tr7_int_t)a) < ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
@@ -10974,7 +10950,7 @@ static eval_status_t proc_number_ge(tr7_engine_t tsc, int nargs)
 static eval_status_t do_math_fun_from(tr7_engine_t tsc, int nargs, void (*func)(any_num_t*, tr7_t), int idx, any_num_t *n)
 {
    while (idx < nargs)
-      func(n,  tsc->stack.cur[idx++]);
+      func(n,  DATA(tsc, idx++));
    return do_pop_continue_single(tsc, nargs, any_num_get(n));
 }
 
@@ -10988,7 +10964,7 @@ static eval_status_t do_math_fun_noint(tr7_engine_t tsc, int nargs, void (*func)
 static eval_status_t do_math_fun(tr7_engine_t tsc, int nargs, void (*func)(any_num_t*, tr7_t))
 {
    any_num_t n;
-   any_num_make(tsc, &n, tsc->stack.cur[0]);
+   any_num_make(tsc, &n, DATA(tsc, 0));
    return do_math_fun_from(tsc, nargs, func, 1, &n);
 }
 
@@ -10996,7 +10972,7 @@ static eval_status_t do_math_opp(tr7_engine_t tsc, int init, void (*func)(any_nu
 {
    any_num_t n;
    any_num_make_double(tsc, &n, init);
-   func(&n,  tsc->stack.cur[0]);
+   func(&n,  DATA(tsc, 0));
    return do_pop_continue_single(tsc, 1, any_num_get(&n));
 }
 
@@ -11004,11 +10980,11 @@ static eval_status_t do_math_opp(tr7_engine_t tsc, int init, void (*func)(any_nu
 static eval_status_t proc_max(tr7_engine_t tsc, int nargs)
 {
    int idx;
-   tr7_t b, r = tsc->stack.cur[0];
+   tr7_t b, r = DATA(tsc, 0);
    if (!TR7_IS_INT(r))
       return do_math_fun(tsc, nargs, any_num_max);
    for (idx = 1 ;;) {
-      b = tsc->stack.cur[idx];
+      b = DATA(tsc, idx);
       if (!TR7_IS_INT(b))
          return do_math_fun_noint(tsc, nargs, any_num_max, idx, r);
       if (((tr7_int_t)r) < ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
@@ -11022,11 +10998,11 @@ static eval_status_t proc_max(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_min(tr7_engine_t tsc, int nargs)
 {
    int idx;
-   tr7_t b, r = tsc->stack.cur[0];
+   tr7_t b, r = DATA(tsc, 0);
    if (!TR7_IS_INT(r))
       return do_math_fun(tsc, nargs, any_num_min);
    for (idx = 1 ;;) {
-      b = tsc->stack.cur[idx];
+      b = DATA(tsc, idx);
       if (!TR7_IS_INT(b))
          return do_math_fun_noint(tsc, nargs, any_num_min, idx, r);
       if (((tr7_int_t)r) > ((tr7_int_t)b)) /* tr7_t and tr7_int_t: same order */
@@ -11045,12 +11021,12 @@ static eval_status_t proc_add(tr7_engine_t tsc, int nargs)
    if (nargs == 0)
       t = TR7_FROM_INT(0);
    else {
-      t = tsc->stack.cur[0];
+      t = DATA(tsc, 0);
       if (!TR7_IS_INT(t))
          return do_math_fun(tsc, nargs, any_num_add);
       r = TR7_TO_INT(t);
       for (idx = 1 ; idx < nargs ; idx++) {
-         t = tsc->stack.cur[idx];
+         t = DATA(tsc, idx);
          if (TR7_IS_INT(t)) {
             a = TR7_TO_INT(t);
             if (!overflow_add(r, a, &r))
@@ -11069,7 +11045,7 @@ static eval_status_t proc_sub(tr7_engine_t tsc, int nargs)
    int idx, done;
    tr7_t t;
    tr7_int_t r, a;
-   t = tsc->stack.cur[0];
+   t = DATA(tsc, 0);
    if (nargs == 1) {
       if (!TR7_IS_INT(t))
          done = 0;
@@ -11081,12 +11057,12 @@ static eval_status_t proc_sub(tr7_engine_t tsc, int nargs)
          return do_math_opp(tsc, 0, any_num_sub);
    }
    else {
-      t = tsc->stack.cur[0];
+      t = DATA(tsc, 0);
       if (!TR7_IS_INT(t))
          return do_math_fun(tsc, nargs, any_num_sub);
       r = TR7_TO_INT(t);
       for (idx = 1 ; idx < nargs ; idx++) {
-         t = tsc->stack.cur[idx];
+         t = DATA(tsc, idx);
          if (TR7_IS_INT(t)) {
             a = TR7_TO_INT(t);
             if (!overflow_sub(r, a, &r))
@@ -11108,12 +11084,12 @@ static eval_status_t proc_mul(tr7_engine_t tsc, int nargs)
    if (nargs == 0)
       t = TR7_FROM_INT(1);
    else {
-      t = tsc->stack.cur[0];
+      t = DATA(tsc, 0);
       if (!TR7_IS_INT(t))
          return do_math_fun(tsc, nargs, any_num_mul);
       r = TR7_TO_INT(t);
       for (idx = 1 ; idx < nargs ; idx++) {
-         t = tsc->stack.cur[idx];
+         t = DATA(tsc, idx);
          if (TR7_IS_INT(t)) {
             a = TR7_TO_INT(t);
             if (!overflow_mul(r, a, &r))
@@ -11134,9 +11110,9 @@ static eval_status_t proc_div(tr7_engine_t tsc, int nargs)
    if (nargs == 1)
       any_num_make_int(tsc, &n, 1);
    else
-      any_num_make(tsc, &n, tsc->stack.cur[idx++]);
+      any_num_make(tsc, &n, DATA(tsc, idx++));
    while (idx < nargs)
-      if (!any_num_div(&n,  tsc->stack.cur[idx++]))
+      if (!any_num_div(&n,  DATA(tsc, idx++)))
          return raise_division_by_zero_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_single(tsc, nargs, any_num_get(&n));
 }
@@ -11145,7 +11121,7 @@ static eval_status_t proc_div(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_abs(tr7_engine_t tsc, int nargs)
 {
    any_num_t n;
-   any_num_make(tsc, &n, tsc->stack.cur[0]);
+   any_num_make(tsc, &n, DATA(tsc, 0));
    any_num_abs(&n);
    return do_pop_continue_single(tsc, nargs, any_num_get(&n));
 }
@@ -11154,8 +11130,8 @@ static eval_status_t proc_abs(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_floor_div(tr7_engine_t tsc, int nargs)
 {
    any_num_t n, nn;
-   any_num_make(tsc, &n, tsc->stack.cur[0]);
-   if (!any_num_div_floor(&n, &nn, tsc->stack.cur[1]))
+   any_num_make(tsc, &n, DATA(tsc, 0));
+   if (!any_num_div_floor(&n, &nn, DATA(tsc, 1)))
       return raise_division_by_zero_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_2_values(tsc, nargs, any_num_get(&n), any_num_get(&nn));
 }
@@ -11164,8 +11140,8 @@ static eval_status_t proc_floor_div(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_floor_quotient(tr7_engine_t tsc, int nargs)
 {
    any_num_t n, nn;
-   any_num_make(tsc, &n, tsc->stack.cur[0]);
-   if (!any_num_div_floor(&n, &nn, tsc->stack.cur[1]))
+   any_num_make(tsc, &n, DATA(tsc, 0));
+   if (!any_num_div_floor(&n, &nn, DATA(tsc, 1)))
       return raise_division_by_zero_error(tsc);
    return do_pop_continue_single(tsc, nargs, any_num_get(&n));
 }
@@ -11174,8 +11150,8 @@ static eval_status_t proc_floor_quotient(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_floor_rem(tr7_engine_t tsc, int nargs)
 {
    any_num_t n, nn;
-   any_num_make(tsc, &n, tsc->stack.cur[0]);
-   if (!any_num_div_floor(&n, &nn, tsc->stack.cur[1]))
+   any_num_make(tsc, &n, DATA(tsc, 0));
+   if (!any_num_div_floor(&n, &nn, DATA(tsc, 1)))
       return raise_division_by_zero_error(tsc);
    return do_pop_continue_single(tsc, nargs, any_num_get(&nn));
 }
@@ -11184,8 +11160,8 @@ static eval_status_t proc_floor_rem(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_truncate_div(tr7_engine_t tsc, int nargs)
 {
    any_num_t n, nn;
-   any_num_make(tsc, &n, tsc->stack.cur[0]);
-   if (!any_num_div_trunc(&n, &nn, tsc->stack.cur[1]))
+   any_num_make(tsc, &n, DATA(tsc, 0));
+   if (!any_num_div_trunc(&n, &nn, DATA(tsc, 1)))
       return raise_division_by_zero_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_2_values(tsc, nargs, any_num_get(&n), any_num_get(&nn));
 }
@@ -11194,8 +11170,8 @@ static eval_status_t proc_truncate_div(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_truncate_quotient(tr7_engine_t tsc, int nargs)
 {
    any_num_t n, nn;
-   any_num_make(tsc, &n, tsc->stack.cur[0]);
-   if (!any_num_div_trunc(&n, &nn, tsc->stack.cur[1]))
+   any_num_make(tsc, &n, DATA(tsc, 0));
+   if (!any_num_div_trunc(&n, &nn, DATA(tsc, 1)))
       return raise_division_by_zero_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_single(tsc, nargs, any_num_get(&n));
 }
@@ -11204,8 +11180,8 @@ static eval_status_t proc_truncate_quotient(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_truncate_rem(tr7_engine_t tsc, int nargs)
 {
    any_num_t n, nn;
-   any_num_make(tsc, &n, tsc->stack.cur[0]);
-   if (!any_num_div_trunc(&n, &nn, tsc->stack.cur[1]))
+   any_num_make(tsc, &n, DATA(tsc, 0));
+   if (!any_num_div_trunc(&n, &nn, DATA(tsc, 1)))
       return raise_division_by_zero_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_single(tsc, nargs, any_num_get(&nn));
 }
@@ -11217,9 +11193,9 @@ static eval_status_t proc_gcd(tr7_engine_t tsc, int nargs)
    int idx = 0;
    if (nargs == 0)
       return do_pop_continue_single(tsc, 0, TR7_FROM_INT(0));
-   any_num_make(tsc, &n, tsc->stack.cur[idx]);
+   any_num_make(tsc, &n, DATA(tsc, idx));
    while (++idx < nargs)
-      any_num_gcd(&n,  tsc->stack.cur[idx]);
+      any_num_gcd(&n,  DATA(tsc, idx));
    return do_pop_continue_single(tsc, nargs, any_num_get(&n));
 }
 
@@ -11230,9 +11206,9 @@ static eval_status_t proc_lcm(tr7_engine_t tsc, int nargs)
    int idx = 0;
    if (nargs == 0)
       return do_pop_continue_single(tsc, 0, TR7_FROM_INT(1));
-   any_num_make(tsc, &n, tsc->stack.cur[idx]);
+   any_num_make(tsc, &n, DATA(tsc, idx));
    while (++idx < nargs)
-      any_num_lcm(&n,  tsc->stack.cur[idx]);
+      any_num_lcm(&n,  DATA(tsc, idx));
    return do_pop_continue_single(tsc, nargs, any_num_get(&n));
 }
 
@@ -11240,7 +11216,7 @@ static eval_status_t proc_lcm(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_square(tr7_engine_t tsc, int nargs)
 {
    any_num_t n;
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    any_num_make(tsc, &n, x);
    any_num_mul(&n, x);
    return do_pop_continue_single(tsc, 1, any_num_get(&n));
@@ -11250,7 +11226,7 @@ static eval_status_t proc_square(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_int_sqrt(tr7_engine_t tsc, int nargs)
 {
    any_num_t n, nn;
-   any_num_make(tsc, &n, tsc->stack.cur[0]);
+   any_num_make(tsc, &n, DATA(tsc, 0));
    if (!any_num_exact_sqrt(&n, &nn))
       return raise_error_msg(tsc, "imaginary"); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_2_values(tsc, nargs, any_num_get(&n), any_num_get(&nn));
@@ -11262,11 +11238,11 @@ static eval_status_t proc_num2str(tr7_engine_t tsc, int nargs)
    char buf[140]; /* enough for 128 bits */
    unsigned len;
    tr7_int_t pf = 10;
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    if (nargs == 2) {
-      pf = tr7_to_int(tsc->stack.cur[1]);
+      pf = tr7_to_int(DATA(tsc, 1));
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
-         return raise_error_msg_obj(tsc, "bad radix", tsc->stack.cur[1]); /* TODO NEW-STYLE-ERROR */
+         return raise_error_msg_obj(tsc, "bad radix", DATA(tsc, 1)); /* TODO NEW-STYLE-ERROR */
    }
    len = format_number(tsc, buf, sizeof buf, (unsigned)pf, x);
    return do_pop_continue_single(tsc, nargs, tr7_make_string_copy_length(tsc, buf, len));
@@ -11278,14 +11254,14 @@ static eval_status_t proc_str2num(tr7_engine_t tsc, int nargs)
    tr7_t r;
    long long iv;
    tr7_int_t pf = 0;
-   char *ep, *s = (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]);
-   size_t length = TR7_SIZE_STRING(tsc->stack.cur[0]);
+   char *ep, *s = (char*)TR7_CONTENT_STRING(DATA(tsc, 0));
+   size_t length = TR7_SIZE_STRING(DATA(tsc, 0));
    if (length == 0)
       return do_pop_continue_single(tsc, nargs, TR7_FALSE);
    if (nargs == 2) {
-      pf = tr7_to_int(tsc->stack.cur[1]);
+      pf = tr7_to_int(DATA(tsc, 1));
       if (pf != 16 && pf != 10 && pf != 8 && pf != 2)
-         return raise_error_msg_obj(tsc, "bad radix", tsc->stack.cur[1]); /* TODO NEW-STYLE-ERROR */
+         return raise_error_msg_obj(tsc, "bad radix", DATA(tsc, 1)); /* TODO NEW-STYLE-ERROR */
    }
    if (*s == '#' && length > 1)   /* no use of base! assume zero terminated string */
       mk_sharp_const(tsc, &r, s + 1, length - 1);
@@ -11303,21 +11279,21 @@ static eval_status_t proc_str2num(tr7_engine_t tsc, int nargs)
 /* implement 'floor' */
 static eval_status_t proc_floor(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_double(tsc, 1, floor(tr7_to_double(x)));
 }
 
 /* implement 'ceiling' */
 static eval_status_t proc_ceiling(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_double(tsc, 1, ceil(tr7_to_double(x)));
 }
 
 /* implement 'truncate' */
 static eval_status_t proc_truncate(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    double r = tr7_to_double(x);
    r = r > 0 ? floor(r) : ceil(r);
    return do_pop_continue_double(tsc, 1, r);
@@ -11326,7 +11302,7 @@ static eval_status_t proc_truncate(tr7_engine_t tsc, int nargs)
 /* implement 'round' */
 static eval_status_t proc_round(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    if (TR7_IS_INT(x))
       return do_pop_continue_single(tsc, 1, x);
    return do_pop_continue_double(tsc, 1, rint(tr7_to_double(x)));
@@ -11337,8 +11313,8 @@ static eval_status_t proc_expt(tr7_engine_t tsc, int nargs)
 {
    double result = 0;
    int real_result = 1;
-   tr7_t x = tsc->stack.cur[0];
-   tr7_t y = tsc->stack.cur[1];
+   tr7_t x = DATA(tsc, 0);
+   tr7_t y = DATA(tsc, 1);
    if (TR7_IS_INT(x) && TR7_IS_INT(y))
       real_result = 0;
    /* This 'if' is an R5RS compatibility fix. */
@@ -11359,7 +11335,7 @@ static eval_status_t proc_expt(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_exact(tr7_engine_t tsc, int nargs)
 {
    double dd;
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    if (TR7_IS_DOUBLE(x)) {
       dd = *TR7_TO_DOUBLE(x);
       if (modf(dd, &dd) != 0.0)
@@ -11374,7 +11350,7 @@ static eval_status_t proc_exact(tr7_engine_t tsc, int nargs)
 /* implement 'inexact' */
 static eval_status_t proc_inexact(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    if (!TR7_IS_INT(x))
       return do_pop_continue_single(tsc, 1, x);
    return do_pop_continue_double(tsc, 1, (double)TR7_TO_INT(x));
@@ -11389,70 +11365,70 @@ static eval_status_t proc_inexact(tr7_engine_t tsc, int nargs)
 /* implement 'finite?' */
 static eval_status_t proc_is_finite(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_finite(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_finite(DATA(tsc, 0)));
 }
 
 /* implement 'infinite?' */
 static eval_status_t proc_is_infinite(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_infinite(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_infinite(DATA(tsc, 0)));
 }
 
 /* implement 'nan?' */
 static eval_status_t proc_is_nan(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_NaN(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_NaN(DATA(tsc, 0)));
 }
 
 #if USE_MATH
 /* implement 'exp' */
 static eval_status_t proc_exp(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_double(tsc, 1, exp(tr7_to_double(x)));
 }
 
 /* implement 'log' */
 static eval_status_t proc_log(tr7_engine_t tsc, int nargs)
 {
-   double dd =  log(tr7_to_double(tsc->stack.cur[0]));
+   double dd =  log(tr7_to_double(DATA(tsc, 0)));
    if (nargs == 2)
-      dd /=  log(tr7_to_double(tsc->stack.cur[1]));
+      dd /=  log(tr7_to_double(DATA(tsc, 1)));
    return do_pop_continue_double(tsc, nargs, dd);
 }
 
 /* implement 'sin' */
 static eval_status_t proc_sin(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_double(tsc, 1, sin(tr7_to_double(x)));
 }
 
 /* implement 'cos' */
 static eval_status_t proc_cos(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_double(tsc, 1, cos(tr7_to_double(x)));
 }
 
 /* implement 'tan' */
 static eval_status_t proc_tan(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_double(tsc, 1, tan(tr7_to_double(x)));
 }
 
 /* implement 'asin' */
 static eval_status_t proc_asin(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_double(tsc, 1, asin(tr7_to_double(x)));
 }
 
 /* implement 'acos' */
 static eval_status_t proc_acos(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_double(tsc, 1, acos(tr7_to_double(x)));
 }
 
@@ -11461,16 +11437,16 @@ static eval_status_t proc_atan(tr7_engine_t tsc, int nargs)
 {
    double dd;
    if (nargs == 2)
-      dd = atan2(tr7_to_double(tsc->stack.cur[0]), tr7_to_double(tsc->stack.cur[1]));
+      dd = atan2(tr7_to_double(DATA(tsc, 0)), tr7_to_double(DATA(tsc, 1)));
    else
-      dd = atan(tr7_to_double(tsc->stack.cur[0]));
+      dd = atan(tr7_to_double(DATA(tsc, 0)));
    return do_pop_continue_double(tsc, nargs, dd);
 }
 
 /* implement 'sqrt' */
 static eval_status_t proc_sqrt(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_double(tsc, 1, sqrt(tr7_to_double(x)));
 }
 #endif
@@ -11484,14 +11460,14 @@ static eval_status_t proc_sqrt(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_is_boolean(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_BOOLEAN(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_BOOLEAN(DATA(tsc, 0)));
 }
 /*
 * implement 'not'
 */
 static eval_status_t proc_not(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_FALSE(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_FALSE(DATA(tsc, 0)));
 }
 /*
 * implement 'boolean=?'
@@ -11499,10 +11475,10 @@ static eval_status_t proc_not(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_boolean_eq(tr7_engine_t tsc, int nargs)
 {
    int idx = 0;
-   tr7_t x = tsc->stack.cur[idx];
+   tr7_t x = DATA(tsc, idx);
    int res = TR7_IS_BOOLEAN(x);
    while (res && ++idx < nargs)
-      res = TR7EQ(x,tsc->stack.cur[idx]);
+      res = TR7EQ(x,DATA(tsc, idx));
    return do_pop_continue_boolean(tsc, nargs, res);
 }
 /*************************************************************************
@@ -11513,50 +11489,50 @@ static eval_status_t proc_boolean_eq(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_is_pair(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_PAIR(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_PAIR(DATA(tsc, 0)));
 }
 
 /* implement 'cons' */
 static eval_status_t proc_cons(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 2, TR7_CONS2(tsc, tsc->stack.cur[0], tsc->stack.cur[1]));
+   return do_pop_continue_single(tsc, 2, TR7_CONS2(tsc, DATA(tsc, 0), DATA(tsc, 1)));
 }
 
 /* implement 'car' */
 static eval_status_t proc_car(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, TR7_CAR(tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, TR7_CAR(DATA(tsc, 0)));
 }
 
 /* implement 'cdr' */
 static eval_status_t proc_cdr(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, TR7_CDR(tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, TR7_CDR(DATA(tsc, 0)));
 }
 
 /* implement 'set-car!' */
 static eval_status_t proc_set_car(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    if (tr7_is_immutable(x))
       return raise_immutable_error(tsc); /* TODO NEW-STYLE-ERROR */
-   TR7_CAR(x) = tsc->stack.cur[1];
+   TR7_CAR(x) = DATA(tsc, 1);
    return do_pop_continue_single(tsc, 2, x);
 }
 
 /* implement 'set-cdr!' */
 static eval_status_t proc_set_cdr(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    if (tr7_is_immutable(x))
       return raise_immutable_error(tsc); /* TODO NEW-STYLE-ERROR */
-   TR7_CDR(x) = tsc->stack.cur[1];
+   TR7_CDR(x) = DATA(tsc, 1);
    return do_pop_continue_single(tsc, 2, x);
 }
 
 static eval_status_t do_cxr(tr7_engine_t tsc, tr7_t (*cxr)(tr7_t))
 {
-   tr7_t x = cxr(tsc->stack.cur[0]);
+   tr7_t x = cxr(DATA(tsc, 0));
    if (TR7_IS_VOID(x))
       return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_single(tsc, 1, x);
@@ -11589,20 +11565,20 @@ static eval_status_t proc_cddr(tr7_engine_t tsc, int nargs)
 /* implement 'null?' */
 static eval_status_t proc_is_null(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_NIL(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_NIL(DATA(tsc, 0)));
 }
 
 /* implement 'list?' */
 static eval_status_t proc_is_list(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_list_length(tsc->stack.cur[0]) >= 0);
+   return do_pop_continue_boolean(tsc, 1, tr7_list_length(DATA(tsc, 0)) >= 0);
 }
 
 /* implement 'make-list' */
 static eval_status_t proc_make_list(tr7_engine_t tsc, int nargs)
 {
-   tr7_t head = TR7_NIL, last, x = nargs > 1 ?  tsc->stack.cur[1] : TR7_NIL;
-   tr7_int_t n = TR7_TO_INT(tsc->stack.cur[0]);
+   tr7_t head = TR7_NIL, last, x = nargs > 1 ?  DATA(tsc, 1) : TR7_NIL;
+   tr7_int_t n = TR7_TO_INT(DATA(tsc, 0));
    if (n > 0) {
       head = last = tr7_cons(tsc, x, TR7_NIL);
       while (--n)
@@ -11621,7 +11597,7 @@ static eval_status_t proc_list(tr7_engine_t tsc, int nargs)
 /* implement 'length' */
 static eval_status_t proc_length(tr7_engine_t tsc, int nargs)
 {
-   tr7_int_t n = (tr7_int_t)tr7_list_length(tsc->stack.cur[0]);
+   tr7_int_t n = (tr7_int_t)tr7_list_length(DATA(tsc, 0));
    if (n < 0)
       return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
    return do_pop_continue_integer(tsc, 1, n);
@@ -11639,15 +11615,15 @@ static eval_status_t proc_append(tr7_engine_t tsc, int nargs)
 /* implement 'reverse' */
 static eval_status_t proc_reverse(tr7_engine_t tsc, int nargs)
 {
-   tr7_t r = tr7_reverse(tsc, tsc->stack.cur[0], TR7_NIL);
+   tr7_t r = tr7_reverse(tsc, DATA(tsc, 0), TR7_NIL);
    return do_pop_continue_single(tsc, 1, r);
 }
 
 /* implement 'list-tail' */
 static eval_status_t proc_list_tail(tr7_engine_t tsc, int nargs)
 {
-   tr7_t v = tsc->stack.cur[0];
-   tr7_int_t n = TR7_TO_INT(tsc->stack.cur[1]);
+   tr7_t v = DATA(tsc, 0);
+   tr7_int_t n = TR7_TO_INT(DATA(tsc, 1));
    for ( ; n > 0 ; n--, v = TR7_CDR(v))
       if (!TR7_IS_PAIR(v))
          return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
@@ -11657,8 +11633,8 @@ static eval_status_t proc_list_tail(tr7_engine_t tsc, int nargs)
 /* implement 'list-ref' */
 static eval_status_t proc_list_ref(tr7_engine_t tsc, int nargs)
 {
-   tr7_t v = tsc->stack.cur[0];
-   tr7_int_t n = TR7_TO_INT(tsc->stack.cur[1]);
+   tr7_t v = DATA(tsc, 0);
+   tr7_int_t n = TR7_TO_INT(DATA(tsc, 1));
    for ( ; n > 0 && TR7_IS_PAIR(v) ; n--)
       v = TR7_CDR(v);
    if (!TR7_IS_PAIR(v))
@@ -11669,20 +11645,20 @@ static eval_status_t proc_list_ref(tr7_engine_t tsc, int nargs)
 /* implement 'list-set!' */
 static eval_status_t proc_list_set(tr7_engine_t tsc, int nargs)
 {
-   tr7_t v = tsc->stack.cur[0];
-   tr7_int_t n = TR7_TO_INT(tsc->stack.cur[1]);
+   tr7_t v = DATA(tsc, 0);
+   tr7_int_t n = TR7_TO_INT(DATA(tsc, 1));
    for ( ; n > 0 && TR7_IS_PAIR(v) ; n--)
       v = TR7_CDR(v);
    if (!TR7_IS_PAIR(v))
       return raise_invalid_argument_error(tsc); /* TODO NEW-STYLE-ERROR */
-   TR7_CAR(v) = tsc->stack.cur[2];
+   TR7_CAR(v) = DATA(tsc, 2);
    return do_pop_continue_void(tsc, 3);
 }
 
 /* implement 'list-copy' */
 static eval_status_t proc_list_copy(tr7_engine_t tsc, int nargs)
 {
-   tr7_t v, x = tsc->stack.cur[0];
+   tr7_t v, x = DATA(tsc, 0);
    if (!TR7_IS_PAIR(x))
       v = x;
    else {
@@ -11696,35 +11672,35 @@ static eval_status_t proc_list_copy(tr7_engine_t tsc, int nargs)
 /* implement 'car+cdr' */
 static eval_status_t proc_car_cdr(tr7_engine_t tsc, int nargs)
 {
-   tr7_t x = tsc->stack.cur[0];
+   tr7_t x = DATA(tsc, 0);
    return do_pop_continue_2_values(tsc, 1, TR7_CAR(x), TR7_CDR(x));
 }
 
 /* implement 'length*' */
 static eval_status_t proc_length_star(tr7_engine_t tsc, int nargs)
 {
-   tr7_int_t n = (tr7_int_t)tr7_list_length(tsc->stack.cur[0]);
+   tr7_int_t n = (tr7_int_t)tr7_list_length(DATA(tsc, 0));
    return do_pop_continue_integer(tsc, 1, n);
 }
 
 /* implement 'append-reverse' */
 static eval_status_t proc_append_reverse(tr7_engine_t tsc, int nargs)
 {
-   tr7_t r = tr7_reverse(tsc, tsc->stack.cur[0], tsc->stack.cur[1]);
+   tr7_t r = tr7_reverse(tsc, DATA(tsc, 0), DATA(tsc, 1));
    return do_pop_continue_single(tsc, 2, r);
 }
 
 /* implement 'append-reverse!' */
 static eval_status_t proc_append_reverse_in_place(tr7_engine_t tsc, int nargs)
 {
-   tr7_t r = tr7_reverse_in_place(tsc->stack.cur[0], tsc->stack.cur[1]);
+   tr7_t r = tr7_reverse_in_place(DATA(tsc, 0), DATA(tsc, 1));
    return do_pop_continue_single(tsc, 2, r);
 }
 
 /* implement 'cons*' */
 static eval_status_t proc_cons_star(tr7_engine_t tsc, int nargs)
 {
-   tr7_t r = tr7_cons_n(tsc, nargs - 1, tsc->stack.cur, tsc->stack.cur[nargs - 1]);
+   tr7_t r = tr7_cons_n(tsc, nargs - 1, tsc->stack.cur, DATA(tsc, nargs - 1));
    return do_pop_continue_single(tsc, nargs, r);
 }
 
@@ -11732,8 +11708,8 @@ static eval_status_t proc_cons_star(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_list_copy_star(tr7_engine_t tsc, int nargs)
 {
    if (nargs > 1) {
-      tr7_t r, x = tsc->stack.cur[0];
-      tr7_int_t cnt, start = TR7_TO_INT(tsc->stack.cur[1]);
+      tr7_t r, x = DATA(tsc, 0);
+      tr7_int_t cnt, start = TR7_TO_INT(DATA(tsc, 1));
       for ( cnt = start ; ; x = TR7_CDR(x), cnt--) {
          if (cnt == 0) {
             if (nargs == 2) {
@@ -11742,7 +11718,7 @@ static eval_status_t proc_list_copy_star(tr7_engine_t tsc, int nargs)
             }
             else {
                tr7_t *p = &r;
-               cnt = TR7_TO_INT(tsc->stack.cur[2]) - start;
+               cnt = TR7_TO_INT(DATA(tsc, 2)) - start;
                if (cnt < 0)
                   break;
                for (r = TR7_NIL ; cnt > 0 && TR7_IS_PAIR(x) ; x = TR7_CDR(x), cnt--) {
@@ -11762,7 +11738,7 @@ static eval_status_t proc_list_copy_star(tr7_engine_t tsc, int nargs)
                      tr7_pair_t copy = GET_CELLS(tsc, copy, 0);
                      if (copy == NULL)
                         break;
-                     TR7_PAIR_CAR(copy) = tsc->stack.cur[3];
+                     TR7_PAIR_CAR(copy) = DATA(tsc, 3);
                      *p = TR7_FROM_PAIR(copy);
                      if (p == &r)
                         push_recent_alloc(tsc, r);
@@ -11784,97 +11760,122 @@ static eval_status_t proc_list_copy_star(tr7_engine_t tsc, int nargs)
 }
 
 #endif
-
-/* helper for implementing member or assoc family */
+/*
+* helper for implementing member or assoc family
+*/
 static eval_status_t do_memass(tr7_engine_t tsc, int nargs, tr7_t (*fun)(tr7_t, tr7_t))
 {
-   tr7_t obj = tsc->stack.cur[0];
-   tr7_t lst = tsc->stack.cur[1];
+   tr7_t obj = DATA(tsc, 0);
+   tr7_t lst = DATA(tsc, 1);
    return do_pop_continue_single(tsc, nargs, fun(obj, lst));
 }
-
-/* implement 'memq' */
+/*
+* implement 'memq'
+*/
 static eval_status_t proc_memq(tr7_engine_t tsc, int nargs)
 {
    return do_memass(tsc, nargs, tr7_memq);
 }
-
-/* implement 'memv' */
+/*
+* implement 'memv'
+*/
 static eval_status_t proc_memv(tr7_engine_t tsc, int nargs)
 {
    return do_memass(tsc, nargs, tr7_memv);
 }
-
+/*
+* helper to implement 'member'
+* gets: idx slow obj list proc
+*/
 static int member_test(tr7_engine_t tsc)
 {
    tr7_t list, slow, obj, cmp;
    tr7_int_t idx;
 
-   idx = TR7_TO_INT(tsc->stack.cur[0]);
-   slow = tsc->stack.cur[1];
-   obj = tsc->stack.cur[2];
-   list = tsc->stack.cur[3];
-   cmp = tsc->stack.cur[4];
+   /* list must be a pair */
+   list = DATA(tsc, 3);
    if (!TR7_IS_PAIR(list))
       return do_pop_status_single(tsc, 5, TR7_FALSE, Cycle_Return);
-   if (idx++ & 1) {
+
+   /* guarding from circular lists */
+   idx = TR7_TO_INT(DATA(tsc, 0));
+   if (idx & 1) {
+      slow = DATA(tsc, 1);
       slow = TR7_CDR(slow);
       if (idx > 2 && TR7EQ(slow, list))
          return do_pop_status_single(tsc, 5, TR7_FALSE, Cycle_Return);
+      DATA(tsc, 1) = slow;
    }
-   tsc->stack.cur[0] = TR7_FROM_INT(idx);
-   tsc->stack.cur[1] = slow;
-   stack_push_safe_1(tsc, OPER(MEMBER_THEN));
+   DATA(tsc, 0) = TR7_FROM_INT(++idx);
+
+   /* call comparison for helper handler */
+   obj = DATA(tsc, 2);
+   cmp = DATA(tsc, 4);
+   oper_push_safe_1(tsc, OPER(MEMBER_THEN));
    return s_exec_2(tsc, cmp, obj, TR7_CAR(list));
 }
-
-/* implement 'member' */
+/*
+* implement 'member'
+*/
 static eval_status_t proc_member(tr7_engine_t tsc, int nargs)
 {
-   tr7_t cmp = nargs == 3 ? tsc->stack.cur[2] : PROC(EQUAL);
+   /* predefined equality function */
+   tr7_t cmp;
+   if (nargs == 2)
+      return do_memass(tsc, 2, tr7_meme);
+   cmp = DATA(tsc, 2);
    if (TR7EQ(cmp, PROC(EQUAL)))
       return do_memass(tsc, nargs, tr7_meme);
    if (TR7EQ(cmp, PROC(EQV)))
       return do_memass(tsc, nargs, tr7_memv);
    if (TR7EQ(cmp, PROC(EQ)))
       return do_memass(tsc, nargs, tr7_memq);
+
+   /* user defined equality function */
    save_code_next_after_args(tsc, nargs);
-   stack_push_safe_2(tsc, TR7_FROM_INT(0), tsc->stack.cur[1]);
+   data_push_safe_2(tsc, TR7_FROM_INT(0), DATA(tsc, 1));
    return member_test(tsc);
 }
-
-/* helper to implement 'member' */
+/*
+* operator helping to implement 'member'
+*/
 static eval_status_t _oper_member_then(tr7_engine_t tsc)
 {
-   tr7_t list = tsc->stack.cur[3];
+   tr7_t list = DATA(tsc, 3);
+   /* if test to true, return the list */
    if (!TR7_IS_FALSE(tsc->values[0]))
       return do_pop_status_single(tsc, 5, list, Cycle_Return);
-   tsc->stack.cur[3] = TR7_CDR(list);
+   /* continue with cdr of the list */
+   DATA(tsc, 3) = TR7_CDR(list);
    return member_test(tsc);
 }
-
-/* implement 'assq' */
+/*
+* implement 'assq'
+*/
 static eval_status_t proc_assq(tr7_engine_t tsc, int nargs)
 {
    return do_memass(tsc, nargs, tr7_assq);
 }
-
-/* implement 'assv' */
+/*
+* implement 'assv'
+*/
 static eval_status_t proc_assv(tr7_engine_t tsc, int nargs)
 {
    return do_memass(tsc, nargs, tr7_assv);
 }
-
+/*
+* helper to implement 'assoc'
+* gets: idx slow obj list proc
+*/
 static int assoc_test(tr7_engine_t tsc)
 {
    tr7_t list, slow, obj, cmp, head;
    tr7_int_t idx;
 
-   idx = TR7_TO_INT(tsc->stack.cur[0]);
-   slow = tsc->stack.cur[1];
-   obj = tsc->stack.cur[2];
-   list = tsc->stack.cur[3];
-   cmp = tsc->stack.cur[4];
+   /* search in list first car being a pair */
+   idx = TR7_TO_INT(DATA(tsc, 0));
+   slow = DATA(tsc, 1);
+   list = DATA(tsc, 3);
    for ( ; TR7_IS_PAIR(list) ; list = TR7_CDR(list)) {
       if (idx++ & 1) {
          slow = TR7_CDR(slow);
@@ -11883,37 +11884,49 @@ static int assoc_test(tr7_engine_t tsc)
       }
       head = TR7_CAR(list);
       if (TR7_IS_PAIR(head)) {
-         tsc->stack.cur[0] = TR7_FROM_INT(idx);
-         tsc->stack.cur[1] = slow;
-         stack_push_safe_1(tsc, OPER(ASSOC_THEN));
+         DATA(tsc, 0) = TR7_FROM_INT(idx);
+         DATA(tsc, 1) = slow;
+         obj = DATA(tsc, 2);
+         cmp = DATA(tsc, 4);
+         oper_push_safe_1(tsc, OPER(ASSOC_THEN));
          return s_exec_2(tsc, cmp, obj, TR7_CAR(head));
       }
    }
    return do_pop_status_single(tsc, 5, TR7_FALSE, Cycle_Return);
 }
-
-/* implement 'assoc' */
+/*
+* implement 'assoc'
+*/
 static eval_status_t proc_assoc(tr7_engine_t tsc, int nargs)
 {
-   tr7_t cmp = nargs == 3 ? tsc->stack.cur[2] : PROC(EQUAL);
+   /* predefined equality function */
+   tr7_t cmp;
+   if (nargs == 2)
+      return do_memass(tsc, 2, tr7_asse);
+   cmp = DATA(tsc, 2);
    if (TR7EQ(cmp, PROC(EQUAL)))
       return do_memass(tsc, nargs, tr7_asse);
    if (TR7EQ(cmp, PROC(EQV)))
       return do_memass(tsc, nargs, tr7_assv);
    if (TR7EQ(cmp, PROC(EQ)))
       return do_memass(tsc, nargs, tr7_assq);
+
+   /* user defined equality function */   
    save_code_next_after_args(tsc, nargs);
-   stack_push_safe_2(tsc, TR7_FROM_INT(0), tsc->stack.cur[1]);
+   data_push_safe_2(tsc, TR7_FROM_INT(0), DATA(tsc, 1));
    return assoc_test(tsc);
 }
-
-/* helper to implement 'assoc' */
+/*
+* operator helping to implement 'assoc'
+*/
 static eval_status_t _oper_assoc_then(tr7_engine_t tsc)
 {
-   tr7_t list = tsc->stack.cur[3];
+   tr7_t list = DATA(tsc, 3);
+   /* if test to true, return the car of list */
    if (!TR7_IS_FALSE(tsc->values[0]))
       return do_pop_status_single(tsc, 5, TR7_CAR(list), Cycle_Return);
-   tsc->stack.cur[3] = TR7_CDR(list);
+   /* continue with cdr of the list */
+   DATA(tsc, 3) = TR7_CDR(list);
    return assoc_test(tsc);
 }
 
@@ -12048,24 +12061,24 @@ static eval_status_t proc_cddddr(tr7_engine_t tsc, int nargs)
 /* implement 'symbol?' */
 static eval_status_t proc_is_symbol(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_SYMBOL(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_SYMBOL(DATA(tsc, 0)));
 }
 
 /* implement 'symbol=?' */
 static eval_status_t proc_symbol_eq(tr7_engine_t tsc, int nargs)
 {
    int idx = 0;
-   tr7_t x = tsc->stack.cur[idx];
+   tr7_t x = DATA(tsc, idx);
    int res = TR7_IS_SYMBOL(x);
    while (res && ++idx < nargs)
-      res = TR7EQ(x, tsc->stack.cur[idx]);
+      res = TR7EQ(x, DATA(tsc, idx));
    return do_pop_continue_boolean(tsc, nargs, res);
 }
 
 /* implement 'string->symbol' */
 static eval_status_t proc_str2sym(tr7_engine_t tsc, int nargs)
 {
-   tr7_t s = tsc->stack.cur[0];
+   tr7_t s = DATA(tsc, 0);
    const char *v = (char *)TR7_CONTENT_STRING(s);
    size_t l = TR7_SIZE_STRING(s);
    return do_pop_continue_single(tsc, 1, tr7_get_symbol_length(tsc, v, l, 1));
@@ -12074,7 +12087,7 @@ static eval_status_t proc_str2sym(tr7_engine_t tsc, int nargs)
 /* implement 'symbol->string' */
 static eval_status_t proc_sym2str(tr7_engine_t tsc, int nargs)
 {
-   tr7_t s = tsc->stack.cur[0];
+   tr7_t s = DATA(tsc, 0);
    const char *v = (char *)TR7_CONTENT_SYMBOL(s);
    tr7_t x = tr7_make_string_copy(tsc, v);
    tr7_set_immutable(x);
@@ -12084,7 +12097,7 @@ static eval_status_t proc_sym2str(tr7_engine_t tsc, int nargs)
 /* implement 'symbol-hash' */
 static eval_status_t proc_symbol_hash(tr7_engine_t tsc, int nargs)
 {
-   tr7_t item = tsc->stack.cur[0];
+   tr7_t item = DATA(tsc, 0);
    tr7_uint_t h = hash_utf8str(TR7_CONTENT_SYMBOL(item), TR7_SIZE_SYMBOL(item), 0);
    return hash_bounding(tsc, nargs, h);
 }
@@ -12097,16 +12110,16 @@ static eval_status_t proc_symbol_hash(tr7_engine_t tsc, int nargs)
 /* implement 'char?' */
 static eval_status_t proc_is_char(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_CHAR(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_CHAR(DATA(tsc, 0)));
 }
 
 static eval_status_t do_char_cmp_fun(tr7_engine_t tsc, int nargs, tr7_compare_t cmpmsk, tr7_compare_t (*cmpfun)(tr7_char_t,tr7_char_t))
 {
    int idx = 0;
-   tr7_char_t c, pc = TR7_TO_CHAR(tsc->stack.cur[idx]);
+   tr7_char_t c, pc = TR7_TO_CHAR(DATA(tsc, idx));
    tr7_compare_t res = 1;
    while (res && ++idx < nargs) {
-      c = TR7_TO_CHAR(tsc->stack.cur[idx]);
+      c = TR7_TO_CHAR(DATA(tsc, idx));
       res = cmpfun(pc, c) & cmpmsk;
       pc = c;
    }
@@ -12151,14 +12164,14 @@ static eval_status_t proc_char_ge(tr7_engine_t tsc, int nargs)
 /* implement 'char->integer' */
 static eval_status_t proc_char2int(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t c = TR7_TO_CHAR(tsc->stack.cur[0]);
+   tr7_char_t c = TR7_TO_CHAR(DATA(tsc, 0));
    return do_pop_continue_integer(tsc, 1, c);
 }
 
 /* implement 'integer->char' */
 static eval_status_t proc_int2char(tr7_engine_t tsc, int nargs)
 {
-   int c = tr7_to_int(tsc->stack.cur[0]);
+   int c = tr7_to_int(DATA(tsc, 0));
    return do_pop_continue_single(tsc, 1, TR7_FROM_CHAR(c));
 }
 
@@ -12169,14 +12182,14 @@ static eval_status_t proc_int2char(tr7_engine_t tsc, int nargs)
 /* implement 'string?' */
 static eval_status_t proc_is_string(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_STRING(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_STRING(DATA(tsc, 0)));
 }
 
 /* implement 'make-string' */
 static eval_status_t proc_make_string(tr7_engine_t tsc, int nargs)
 {
-   tr7_uint_t len = (tr7_uint_t)tr7_to_int(tsc->stack.cur[0]);
-   tr7_char_t car = nargs == 2 ? TR7_TO_CHAR(tsc->stack.cur[1]) : ' ';
+   tr7_uint_t len = (tr7_uint_t)tr7_to_int(DATA(tsc, 0));
+   tr7_char_t car = nargs == 2 ? TR7_TO_CHAR(DATA(tsc, 1)) : ' ';
    return do_pop_continue_single_alloc(tsc, nargs, tr7_make_string_fill(tsc, car, len));
 }
 
@@ -12188,7 +12201,7 @@ static eval_status_t proc_string(tr7_engine_t tsc, int nargs)
    unsigned len = 0;
    int idx;
    for (idx = 0 ; idx < nargs ; idx ++) {
-      c = tsc->stack.cur[idx];
+      c = DATA(tsc, idx);
       if (!TR7_IS_CHAR(c))
          return raise_error_msg_obj(tsc, "expected char but got ", c);
       len += char_utf8_length(TR7_TO_CHAR(c));
@@ -12197,7 +12210,7 @@ static eval_status_t proc_string(tr7_engine_t tsc, int nargs)
    if (!TR7_IS_NIL(res)) {
       str = TR7_CONTENT_STRING(res);
       for (idx = 0 ; idx < nargs ; idx++)
-         str += char_to_utf8(TR7_TO_CHAR(tsc->stack.cur[idx]), str);
+         str += char_to_utf8(TR7_TO_CHAR(DATA(tsc, idx)), str);
    }
    return do_pop_continue_single_alloc(tsc, nargs, res);
 }
@@ -12205,30 +12218,30 @@ static eval_status_t proc_string(tr7_engine_t tsc, int nargs)
 /* implement 'string-length' */
 static eval_status_t proc_string_length(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_integer(tsc, 1, (tr7_int_t)tr7_string_length(tsc->stack.cur[0]));
+   return do_pop_continue_integer(tsc, 1, (tr7_int_t)tr7_string_length(DATA(tsc, 0)));
 }
 
 /* implement 'string-ref' */
 static eval_status_t proc_string_ref(tr7_engine_t tsc, int nargs)
 {
-   tr7_t string = tsc->stack.cur[0];
-   size_t index = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
+   tr7_t string = DATA(tsc, 0);
+   size_t index = (tr7_uint_t)tr7_to_int(DATA(tsc, 1));
    tr7_char_t car = tr7_string_ref(string, index);
    if (car == TR7_CHAR_EOF)
-      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
+      return raise_out_of_bound_error(tsc, DATA(tsc, 1));
    return do_pop_continue_single(tsc, 2, TR7_FROM_CHAR(car));
 }
 
 /* implement 'string-set!' */
 static eval_status_t proc_string_set(tr7_engine_t tsc, int nargs)
 {
-   tr7_t string = tsc->stack.cur[0];
-   size_t index = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
-   tr7_char_t car = TR7_TO_CHAR(tsc->stack.cur[2]);
+   tr7_t string = DATA(tsc, 0);
+   size_t index = (tr7_uint_t)tr7_to_int(DATA(tsc, 1));
+   tr7_char_t car = TR7_TO_CHAR(DATA(tsc, 2));
    if (tr7_is_immutable(string))
       return raise_immutable_error(tsc);
    if (!tr7_string_set(tsc, string, index, car))
-      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
+      return raise_out_of_bound_error(tsc, DATA(tsc, 1));
    return do_pop_continue_void(tsc, 3);
 }
 
@@ -12237,11 +12250,11 @@ static eval_status_t do_string_cmp(tr7_engine_t tsc, int nargs, tr7_compare_t cm
    int iarg = 0;
    tr7_compare_t c, res = 1;
    tr7_char_t car, car2;
-   tr7_t x = tsc->stack.cur[iarg];
+   tr7_t x = DATA(tsc, iarg);
    const uint8_t *str2, *str = TR7_CONTENT_STRING(x);
    tr7_uint_t idx, idx2, len2, len = TR7_SIZE_STRING(x);
    while (res && ++iarg < nargs) {
-      x = tsc->stack.cur[iarg];
+      x = DATA(tsc, iarg);
       str2 = TR7_CONTENT_STRING(x);
       len2 = TR7_SIZE_STRING(x);
       for (idx = idx2 = 0; ; ) {
@@ -12309,13 +12322,13 @@ static eval_status_t proc_string_append(tr7_engine_t tsc, int nargs)
    tr7_uint_t len;
    /* compute needed length for new string */
    for (len = 0, iarg = 0 ; iarg < nargs ; iarg++)
-      len += TR7_SIZE_STRING(tsc->stack.cur[iarg]);
+      len += TR7_SIZE_STRING(DATA(tsc, iarg));
    /* allocate the result */
    r = make_string_noinit(tsc, len);
    if (TR7_IS_STRING(r)) {
       str = TR7_CONTENT_STRING(r);
       for (iarg = 0 ; iarg < nargs ; iarg++) {
-         x = tsc->stack.cur[iarg];
+         x = DATA(tsc, iarg);
          len = TR7_SIZE_STRING(x);
          memcpy(str, TR7_CONTENT_STRING(x), len);
          str += len;
@@ -12417,7 +12430,7 @@ static eval_status_t proc_list_to_string(tr7_engine_t tsc, int nargs)
    uint8_t *str;
    tr7_t it, res;
    unsigned len;
-   tr7_t lst = tsc->stack.cur[0];
+   tr7_t lst = DATA(tsc, 0);
    for (len = 0, it = lst ; TR7_IS_PAIR(it) ; it = TR7_CDR(it)) {
       if (!TR7_IS_CHAR(TR7_CAR(it)))
          return raise_error_msg_obj(tsc, "expected char but got ", TR7_CAR(lst));
@@ -12441,7 +12454,7 @@ static eval_status_t proc_string_to_list(tr7_engine_t tsc, int nargs)
    struct substring_desc subd;
 
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &DATA(tsc, 1), TR7_NIL));
 
    /* make list */
    res = TR7_NIL;
@@ -12460,7 +12473,7 @@ static eval_status_t proc_string_copy(tr7_engine_t tsc, int nargs)
    tr7_t res;
    struct substring_desc subd;
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &DATA(tsc, 1), TR7_NIL));
    res = tr7_make_string_copy_length(tsc, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
 }
@@ -12475,16 +12488,16 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
    struct substring_desc subd;
 
    /* get destination data */
-   to = tsc->stack.cur[0];
+   to = DATA(tsc, 0);
    str = TR7_CONTENT_STRING(to);
    len = TR7_SIZE_STRING(to);
-   at = TR7_TO_UINT(tsc->stack.cur[1]);
+   at = TR7_TO_UINT(DATA(tsc, 1));
    ssz = utf8str_offset(str, len, at);
    if (ssz < 0)
       goto bound_error;
 
    /* get source data */
-   if (!get_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd))
+   if (!get_substring_desc(&DATA(tsc, 2), nargs - 2, &subd))
       goto bound_error;
 
    /* replaced destination length */
@@ -12524,8 +12537,8 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
 
 bound_error:
    return raise_out_of_bound_error(tsc,
-               tr7_cons(tsc, tsc->stack.cur[1],
-                              tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
+               tr7_cons(tsc, DATA(tsc, 1),
+                              tr7_cons_n(tsc, nargs - 3, &DATA(tsc, 3), TR7_NIL)));
 }
 
 /* implement 'string-fill!' */
@@ -12539,10 +12552,10 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
    struct substring_desc subd;
 
    /* get parameters */
-   to = tsc->stack.cur[0];
-   car = TR7_TO_CHAR(tsc->stack.cur[1]);
-   if (!make_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd, to))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
+   to = DATA(tsc, 0);
+   car = TR7_TO_CHAR(DATA(tsc, 1));
+   if (!make_substring_desc(&DATA(tsc, 2), nargs - 2, &subd, to))
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &DATA(tsc, 2), TR7_NIL));
 
    /* lengths */
    szc = char_to_utf8(car, buf);
@@ -12588,7 +12601,7 @@ static eval_status_t proc_string_fill(tr7_engine_t tsc, int nargs)
 /* implement 'string-hash' */
 static eval_status_t proc_string_hash(tr7_engine_t tsc, int nargs)
 {
-   tr7_t item = tsc->stack.cur[0];
+   tr7_t item = DATA(tsc, 0);
    tr7_uint_t h = hash_utf8str(TR7_CONTENT_STRING(item), TR7_SIZE_STRING(item), 0);
    return hash_bounding(tsc, nargs, h);
 }
@@ -12636,43 +12649,43 @@ static eval_status_t proc_char_ge_ci(tr7_engine_t tsc, int nargs)
 /* implement 'char-alphabetic?' */
 static eval_status_t proc_char_is_alpha(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, iswalpha((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, iswalpha((wint_t)TR7_TO_CHAR(DATA(tsc, 0))));
 }
 
 /* implement 'char-numeric?' */
 static eval_status_t proc_char_is_num(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, iswdigit((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, iswdigit((wint_t)TR7_TO_CHAR(DATA(tsc, 0))));
 }
 
 /* implement 'char-whitespace?' */
 static eval_status_t proc_char_is_space(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, iswspace((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, iswspace((wint_t)TR7_TO_CHAR(DATA(tsc, 0))));
 }
 
 /* implement 'char-upper-case?' */
 static eval_status_t proc_char_is_upper(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, iswupper((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, iswupper((wint_t)TR7_TO_CHAR(DATA(tsc, 0))));
 }
 
 /* implement 'char-lower-case?' */
 static eval_status_t proc_char_is_lower(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, iswlower((wint_t)TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, iswlower((wint_t)TR7_TO_CHAR(DATA(tsc, 0))));
 }
 
 /* implement 'char-unicode?' */
 static eval_status_t proc_char_is_unicode(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_char_unicode(TR7_TO_CHAR(tsc->stack.cur[0])));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_char_unicode(TR7_TO_CHAR(DATA(tsc, 0))));
 }
 
 /* implement 'char-upcase' */
 static eval_status_t proc_char_upcase(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t c = TR7_TO_CHAR(tsc->stack.cur[0]);
+   tr7_char_t c = TR7_TO_CHAR(DATA(tsc, 0));
    c = (tr7_char_t)towupper((wint_t)c);
    return do_pop_continue_single(tsc, 1, TR7_FROM_CHAR(c));
 }
@@ -12680,7 +12693,7 @@ static eval_status_t proc_char_upcase(tr7_engine_t tsc, int nargs)
 /* implement 'char-downcase' and 'char-foldcase' */
 static eval_status_t proc_char_downcase(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t c = TR7_TO_CHAR(tsc->stack.cur[0]);
+   tr7_char_t c = TR7_TO_CHAR(DATA(tsc, 0));
    c = towlower(c);
    return do_pop_continue_single(tsc, 1, TR7_FROM_CHAR(c));
 }
@@ -12688,7 +12701,7 @@ static eval_status_t proc_char_downcase(tr7_engine_t tsc, int nargs)
 /* implement 'digit-value' */
 static eval_status_t proc_char_digit_value(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t c = TR7_TO_CHAR(tsc->stack.cur[0]);
+   tr7_char_t c = TR7_TO_CHAR(DATA(tsc, 0));
    int value = (int)(c - '0');
    if (value < 0 || value > 9)
       return do_pop_continue_false(tsc, 1);
@@ -12734,7 +12747,7 @@ static eval_status_t do_change_case(tr7_engine_t tsc, int nargs, wint_t (*cvtfun
 {
    uint8_t *rstr;
    tr7_char_t car;
-   tr7_t r, x = tsc->stack.cur[0];
+   tr7_t r, x = DATA(tsc, 0);
    const uint8_t *str = TR7_CONTENT_STRING(x);
    size_t index, len2, len = TR7_SIZE_STRING(x);
    for (len2 = 0, index = 0 ; index < len ;) {
@@ -12767,7 +12780,7 @@ static eval_status_t proc_string_downcase(tr7_engine_t tsc, int nargs)
 /* implement 'string-ci-hash' */
 static eval_status_t proc_string_ci_hash(tr7_engine_t tsc, int nargs)
 {
-   tr7_t item = tsc->stack.cur[0];
+   tr7_t item = DATA(tsc, 0);
    tr7_uint_t h = hash_utf8str(TR7_CONTENT_STRING(item), TR7_SIZE_STRING(item), 1);
    return hash_bounding(tsc, nargs, h);
 }
@@ -12781,7 +12794,7 @@ static eval_status_t proc_string_ci_hash(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_is_vector(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_VECTOR(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_VECTOR(DATA(tsc, 0)));
 }
 /*
 * implement 'vector'
@@ -12796,8 +12809,8 @@ static eval_status_t proc_vector(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_make_vector(tr7_engine_t tsc, int nargs)
 {
-   tr7_uint_t len = (tr7_uint_t)tr7_to_int(tsc->stack.cur[0]);
-   tr7_t item = nargs == 2 ? tsc->stack.cur[1] : TR7_NIL;
+   tr7_uint_t len = (tr7_uint_t)tr7_to_int(DATA(tsc, 0));
+   tr7_t item = nargs == 2 ? DATA(tsc, 1) : TR7_NIL;
    tr7_t res = tr7_make_vector_fill(tsc, len, item);
    return do_pop_continue_single_alloc(tsc, nargs, res);
 }
@@ -12806,30 +12819,30 @@ static eval_status_t proc_make_vector(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_vector_length(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_integer(tsc, 1, (tr7_int_t)TR7_LENGTH_VECTOR(tsc->stack.cur[0]));
+   return do_pop_continue_integer(tsc, 1, (tr7_int_t)TR7_LENGTH_VECTOR(DATA(tsc, 0)));
 }
 /*
 * implement 'vector-ref'
 */
 static eval_status_t proc_vector_ref(tr7_engine_t tsc, int nargs)
 {
-   tr7_t vec = tsc->stack.cur[0];
-   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
+   tr7_t vec = DATA(tsc, 0);
+   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(DATA(tsc, 1));
    if (idx >= TR7_LENGTH_VECTOR(vec))
-      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
+      return raise_out_of_bound_error(tsc, DATA(tsc, 1));
    return do_pop_continue_single(tsc, 2, TR7_ITEM_VECTOR(vec, idx));
 }
 
 /* implement 'vector-set!' */
 static eval_status_t proc_vector_set(tr7_engine_t tsc, int nargs)
 {
-   tr7_t vec = tsc->stack.cur[0];
-   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
-   tr7_t val = tsc->stack.cur[2];
+   tr7_t vec = DATA(tsc, 0);
+   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(DATA(tsc, 1));
+   tr7_t val = DATA(tsc, 2);
    if (tr7_is_immutable(vec))
       return raise_immutable_error(tsc);
    if (idx >= TR7_LENGTH_VECTOR(vec))
-      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
+      return raise_out_of_bound_error(tsc, DATA(tsc, 1));
    TR7_ITEM_VECTOR(vec, idx) = val;
    return do_pop_continue_single(tsc, 3, vec);
 }
@@ -12875,7 +12888,7 @@ static eval_status_t proc_vector_to_list(tr7_engine_t tsc, int nargs)
    struct subvector_desc subd;
 
    if (!get_subvector_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &DATA(tsc, 1), TR7_NIL));
 
    res = tr7_cons_n(tsc, subd.indexes[1] - subd.indexes[0], &subd.items[subd.indexes[0]], TR7_NIL);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -12885,7 +12898,7 @@ static eval_status_t proc_vector_to_list(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_list_to_vector(tr7_engine_t tsc, int nargs)
 {
-   tr7_t res = tr7_list_to_vector(tsc, tsc->stack.cur[0]);
+   tr7_t res = tr7_list_to_vector(tsc, DATA(tsc, 0));
    return do_pop_continue_single_alloc(tsc, 1, res);
 }
 
@@ -12898,7 +12911,7 @@ static eval_status_t proc_vector_to_string(tr7_engine_t tsc, int nargs)
    uint8_t *str;
 
    if (!get_subvector_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &DATA(tsc, 1), TR7_NIL));
 
    for (len = 0, idx = subd.indexes[0] ; idx < subd.indexes[1] ; idx++) {
       car = subd.items[idx];
@@ -12927,7 +12940,7 @@ static eval_status_t proc_string_to_vector(tr7_engine_t tsc, int nargs)
    tr7_t res, *items;
 
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &DATA(tsc, 1), TR7_NIL));
 
    /* allocate */
    res = alloc_vector(tsc, subd.indexes[1] - subd.indexes[0]);
@@ -12949,7 +12962,7 @@ static eval_status_t proc_vector_copy(tr7_engine_t tsc, int nargs)
    tr7_t res;
 
    if (!get_subvector_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &DATA(tsc, 1), TR7_NIL));
 
    res = tr7_make_vector_copy(tsc, (subd.indexes[1] - subd.indexes[0]), &subd.items[subd.indexes[0]]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -12961,17 +12974,17 @@ static eval_status_t proc_vector_copy_to(tr7_engine_t tsc, int nargs)
    struct subvector_desc subd;
 
    /* get destination data */
-   tr7_t to = tsc->stack.cur[0];
+   tr7_t to = DATA(tsc, 0);
    tr7_vector_t vecto = TR7_TO_VECTOR(to);
-   tr7_int_t at = tr7_to_int(tsc->stack.cur[1]);
+   tr7_int_t at = tr7_to_int(DATA(tsc, 1));
 
    /* get source data */
-   if (!get_subvector_desc(&tsc->stack.cur[2], nargs - 2, &subd)
+   if (!get_subvector_desc(&DATA(tsc, 2), nargs - 2, &subd)
      || at < 0
      || (tr7_uint_t)at + subd.indexes[1] - subd.indexes[0] > TR7_VECTOR_LENGTH(vecto))
       return raise_out_of_bound_error(tsc,
-                  tr7_cons(tsc, tsc->stack.cur[1],
-                              tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
+                  tr7_cons(tsc, DATA(tsc, 1),
+                              tr7_cons_n(tsc, nargs - 3, &DATA(tsc, 3), TR7_NIL)));
 
    memmove(&vecto->items[at], &subd.items[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof *vecto->items);
 
@@ -12987,7 +13000,7 @@ static eval_status_t proc_vector_append(tr7_engine_t tsc, int nargs)
 
    /* compute needed length for new vector */
    for (len = 0, iarg = 0; iarg < nargs; iarg++)
-      len += TR7_LENGTH_VECTOR(tsc->stack.cur[iarg]);
+      len += TR7_LENGTH_VECTOR(DATA(tsc, iarg));
 
    /* allocate */
    res = alloc_vector(tsc, len);
@@ -12997,7 +13010,7 @@ static eval_status_t proc_vector_append(tr7_engine_t tsc, int nargs)
    /* store the contents of the argument vectors into the new vector */
    to = TR7_ITEMS_VECTOR(res);
    for (iarg = 0; iarg < nargs; iarg++) {
-      x = tsc->stack.cur[iarg];
+      x = DATA(tsc, iarg);
       from = TR7_ITEMS_VECTOR(x);
       len = TR7_LENGTH_VECTOR(x);
       memcpy(to, from, len * sizeof *to);
@@ -13010,10 +13023,10 @@ static eval_status_t proc_vector_append(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_vector_fill(tr7_engine_t tsc, int nargs)
 {
    struct subvector_desc subd;
-   tr7_t vec = tsc->stack.cur[0];
-   tr7_t fill = tsc->stack.cur[1];
-   if (!make_subvector_desc(&tsc->stack.cur[2], nargs - 2, &subd, vec))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
+   tr7_t vec = DATA(tsc, 0);
+   tr7_t fill = DATA(tsc, 1);
+   if (!make_subvector_desc(&DATA(tsc, 2), nargs - 2, &subd, vec))
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &DATA(tsc, 1), TR7_NIL));
 
    while (subd.indexes[0] < subd.indexes[1])
       subd.items[subd.indexes[0]++] = fill;
@@ -13028,7 +13041,7 @@ static eval_status_t proc_vector_fill(tr7_engine_t tsc, int nargs)
 /* implement 'bytevector?' */
 static eval_status_t proc_is_bytevector(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_BYTEVECTOR(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_BYTEVECTOR(DATA(tsc, 0)));
 }
 
 /*
@@ -13036,8 +13049,8 @@ static eval_status_t proc_is_bytevector(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_make_bytevector(tr7_engine_t tsc, int nargs)
 {
-   tr7_uint_t len = (tr7_uint_t)tr7_to_int(tsc->stack.cur[0]);
-   uint8_t ini = nargs == 2 ? (uint8_t)tr7_to_int(tsc->stack.cur[1]) : 0;
+   tr7_uint_t len = (tr7_uint_t)tr7_to_int(DATA(tsc, 0));
+   uint8_t ini = nargs == 2 ? (uint8_t)tr7_to_int(DATA(tsc, 1)) : 0;
    tr7_t vec = tr7_make_bytevector_fill(tsc, ini, len);
    return do_pop_continue_single_alloc(tsc, nargs, vec);
 }
@@ -13078,13 +13091,13 @@ static eval_status_t proc_bytevector(tr7_engine_t tsc, int nargs)
       return raise_out_of_memory_error(tsc);
    bv = TR7_TO_BYTEVECTOR(res);
    for (i = 0; i < nargs ; i++)
-      bv->content[i] = (uint8_t)tr7_to_int(tsc->stack.cur[i]);
+      bv->content[i] = (uint8_t)tr7_to_int(DATA(tsc, i));
    return do_pop_continue_single(tsc, nargs, res);
 }
 /* implement 'bytevector-length' */
 static eval_status_t proc_bytevector_length(tr7_engine_t tsc, int nargs)
 {
-   tr7_buffer_t bv = TR7_TO_BYTEVECTOR(tsc->stack.cur[0]);
+   tr7_buffer_t bv = TR7_TO_BYTEVECTOR(DATA(tsc, 0));
    return do_pop_continue_integer(tsc, 1, (tr7_int_t)TR7_BUFFER_LENGTH(bv));
 }
 /*
@@ -13092,24 +13105,24 @@ static eval_status_t proc_bytevector_length(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_bytevector_u8_ref(tr7_engine_t tsc, int nargs)
 {
-   tr7_buffer_t bv = TR7_TO_BYTEVECTOR(tsc->stack.cur[0]);
-   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
+   tr7_buffer_t bv = TR7_TO_BYTEVECTOR(DATA(tsc, 0));
+   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(DATA(tsc, 1));
    if (idx >= TR7_BYTEVECTOR_LENGTH(bv))
-      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
+      return raise_out_of_bound_error(tsc, DATA(tsc, 1));
    return do_pop_continue_single(tsc, 2, TR7_FROM_INT(bv->content[idx]));
 }
 
 /* implement 'bytevector-u8-set!' */
 static eval_status_t proc_bytevector_u8_set(tr7_engine_t tsc, int nargs)
 {
-   tr7_t vec = tsc->stack.cur[0];
+   tr7_t vec = DATA(tsc, 0);
    tr7_buffer_t bv = TR7_TO_BYTEVECTOR(vec);
-   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(tsc->stack.cur[1]);
+   tr7_uint_t idx = (tr7_uint_t)tr7_to_int(DATA(tsc, 1));
    if (tr7_is_immutable(vec))
       return raise_immutable_error(tsc);
    if (idx >= TR7_BYTEVECTOR_LENGTH(bv))
-      return raise_out_of_bound_error(tsc, tsc->stack.cur[1]);
-   bv->content[idx] = (uint8_t)tr7_to_int(tsc->stack.cur[2]);
+      return raise_out_of_bound_error(tsc, DATA(tsc, 1));
+   bv->content[idx] = (uint8_t)tr7_to_int(DATA(tsc, 2));
    return do_pop_continue_single(tsc, 3, vec);
 }
 
@@ -13154,7 +13167,7 @@ static eval_status_t proc_bytevector_copy(tr7_engine_t tsc, int nargs)
    tr7_t res;
 
    if (!get_subbytevector_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &tsc->stack.cur[1], TR7_NIL));
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 1, &DATA(tsc, 1), TR7_NIL));
 
    res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -13166,15 +13179,15 @@ static eval_status_t proc_bytevector_copy_to(tr7_engine_t tsc, int nargs)
    struct subbytevector_desc subd;
 
    /* get destination data */
-   tr7_t to = tsc->stack.cur[0];
+   tr7_t to = DATA(tsc, 0);
    tr7_buffer_t vecto = TR7_TO_BYTEVECTOR(to);
-   tr7_int_t at = tr7_to_int(tsc->stack.cur[1]);
+   tr7_int_t at = tr7_to_int(DATA(tsc, 1));
 
    /* get source data */
-   if (!get_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd)
+   if (!get_subbytevector_desc(&DATA(tsc, 2), nargs - 2, &subd)
      || at < 0
      || (tr7_uint_t)at + subd.indexes[1] - subd.indexes[0] > TR7_BYTEVECTOR_LENGTH(vecto))
-      return raise_out_of_bound_error(tsc, tr7_cons(tsc, TR7_FROM_INT(at), tr7_cons_n(tsc, nargs - 3, &tsc->stack.cur[3], TR7_NIL)));
+      return raise_out_of_bound_error(tsc, tr7_cons(tsc, TR7_FROM_INT(at), tr7_cons_n(tsc, nargs - 3, &DATA(tsc, 3), TR7_NIL)));
 
    memmove(&vecto->content[at], &subd.content[subd.indexes[0]], (subd.indexes[1] - subd.indexes[0]) * sizeof(char));
 
@@ -13191,7 +13204,7 @@ static eval_status_t proc_bytevector_append(tr7_engine_t tsc, int nargs)
 
    /* compute needed length for new bytevector */
    for (len = 0, iarg = 0; iarg < nargs; iarg++)
-      len += TR7_LENGTH_BYTEVECTOR(tsc->stack.cur[iarg]);
+      len += TR7_LENGTH_BYTEVECTOR(DATA(tsc, iarg));
 
    /* allocate */
    res = tr7_make_bytevector(tsc, len);
@@ -13201,7 +13214,7 @@ static eval_status_t proc_bytevector_append(tr7_engine_t tsc, int nargs)
 
    /* store the contents of the argument bytevectors into the new bytevector */
    for (pos = 0, iarg = 0; iarg < nargs; iarg++) {
-      from = TR7_TO_BYTEVECTOR(tsc->stack.cur[iarg]);
+      from = TR7_TO_BYTEVECTOR(DATA(tsc, iarg));
       len = TR7_BYTEVECTOR_LENGTH(from);
       memmove(&vec->content[pos], from->content, len * sizeof(char));
       pos += len;
@@ -13213,11 +13226,11 @@ static eval_status_t proc_bytevector_append(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_bytevector_fill(tr7_engine_t tsc, int nargs)
 {
    struct subbytevector_desc subd;
-   tr7_t vec = tsc->stack.cur[0];
-   char fill = (char)tr7_to_int(tsc->stack.cur[1]);
+   tr7_t vec = DATA(tsc, 0);
+   char fill = (char)tr7_to_int(DATA(tsc, 1));
 
-   if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, vec))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
+   if (!make_subbytevector_desc(&DATA(tsc, 2), nargs - 2, &subd, vec))
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &DATA(tsc, 2), TR7_NIL));
 
    memset(&subd.content[subd.indexes[0]], fill, subd.indexes[1] - subd.indexes[0]);
 
@@ -13232,7 +13245,7 @@ static eval_status_t proc_utf8_to_string(tr7_engine_t tsc, int nargs)
    struct subbytevector_desc subd;
 
    if (!get_subbytevector_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &DATA(tsc, 2), TR7_NIL));
 
    if (!utf8str_is_valid((uint8_t*)&subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]))
       return raise_invalid_argument_error(tsc);
@@ -13248,7 +13261,7 @@ static eval_status_t proc_string_to_utf8(tr7_engine_t tsc, int nargs)
    struct substring_desc subd;
 
    if (!get_substring_desc(tsc->stack.cur, nargs, &subd))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &DATA(tsc, 2), TR7_NIL));
 
    res = tr7_make_bytevector_copy(tsc, (uint8_t*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return do_pop_continue_single_alloc(tsc, nargs, res);
@@ -13271,25 +13284,25 @@ static tr7_t make_box(tr7_engine_t tsc, tr7_t value)
 /* implement 'box' */
 static eval_status_t proc_box(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, make_box(tsc, tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, make_box(tsc, DATA(tsc, 0)));
 }
 
 /* implement 'box?' */
 static eval_status_t proc_is_box(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, IS_BOX(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, IS_BOX(DATA(tsc, 0)));
 }
 
 /* implement 'unbox' */
 static eval_status_t proc_unbox(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, GET_BOX(tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, GET_BOX(DATA(tsc, 0)));
 }
 
 /* implement 'set-box!' */
 static eval_status_t proc_set_box(tr7_engine_t tsc, int nargs)
 {
-   SET_BOX(tsc->stack.cur[0], tsc->stack.cur[1]);
+   SET_BOX(DATA(tsc, 0), DATA(tsc, 1));
    return do_pop_continue_void(tsc, 2);
 }
 #endif
@@ -13301,48 +13314,55 @@ static eval_status_t proc_set_box(tr7_engine_t tsc, int nargs)
 /* implement 'procedure?' */
 static eval_status_t proc_procedure(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_procedure(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_procedure(DATA(tsc, 0)));
 }
 
 /* implement 'apply' */
 static eval_status_t proc_apply(tr7_engine_t tsc, int nargs)
 {
-   int llen, idx;
-   tr7_t list, *s;
+   int llen, idx, cargs;
+   tr7_t list, *s, proc = DATA(tsc, 0);
 
    save_code_next_after_args(tsc, nargs);
-   if (nargs == 1)
-      stack_push_safe_2(tsc, OPER(CALL), TR7_FROM_INT(0));
+   if (nargs == 1) {
+      DATA_POP(tsc, nargs);
+      cargs = 0;
+   }
    else {
-      list = tsc->stack.cur[nargs - 1];
+      list = DATA(tsc, nargs - 1);
       llen = tr7_list_length(list);
       if (llen < 0)
          return raise_error_msg_obj(tsc, "improper list", list);
 
-      s = stack_enter_safe(tsc, (unsigned)llen + 1); /* TODO check */
-      *s++ = OPER(CALL);
       if (llen == 0) {
-         for (idx = nargs - 1 ; idx ; idx--)
-            s[idx] = s[idx - 1];
-         *s = TR7_FROM_INT(nargs - 2);
+         s = &DATA(tsc, 0);
+         for (idx = nargs - 2 ; idx ; idx--)
+            s[idx + 1] = s[idx];
+         DATA_POP(tsc, 2);
+      }
+      else if (llen == 1) {
+         DATA(tsc, nargs - 1) = TR7_CAR(list);
+         DATA_POP(tsc, 1);
       }
       else {
-         *s++ = TR7_FROM_INT(llen + nargs - 2);
-         for (; --nargs ; s++)
+         s = data_stack_enter_safe(tsc, (unsigned)llen - 2);
+         for (idx = nargs - 1; --idx ; s++)
             *s = s[llen - 1];
-         for (; TR7_IS_PAIR(list) ; list = TR7_CDR(list))
+         for (; !TR7_IS_NIL(list) ; list = TR7_CDR(list))
             *s++ = TR7_CAR(list);
       }
+      cargs = nargs + llen - 2;
    }
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(cargs), proc);
    return Cycle_Goto;
 }
 
 /* implement 'call-with-current-continuation' */
 static eval_status_t proc_callcc(tr7_engine_t tsc, int nargs)
 {
-   tr7_t proc = tsc->stack.cur[0];
+   tr7_t proc = DATA(tsc, 0);
    tsc->values[0] = proc; /* TODO counter GC hack */
-   POP(tsc, 1);
+   DATA_POP(tsc, 1);
    save_code_next(tsc);
    return s_exec_1(tsc, proc, mk_continuation(tsc));
 }
@@ -13350,335 +13370,391 @@ static eval_status_t proc_callcc(tr7_engine_t tsc, int nargs)
 /* implement 'values' */
 static eval_status_t proc_values(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_values(tsc, nargs, (unsigned)nargs, &tsc->stack.cur[0]);
+   return do_pop_continue_values(tsc, nargs, (unsigned)nargs, &DATA(tsc, 0));
 }
-
-/* implement 'call-with-values' (main) */
+/*
+* implement 'call-with-values' (main)
+*/
 static eval_status_t proc_callvals(tr7_engine_t tsc, int nargs)
 {
-   tr7_t procfrom = tsc->stack.cur[0];
-   tr7_t procto = tsc->stack.cur[1];
+   tr7_t procfrom = DATA(tsc, 0);
+   tr7_t procto = DATA(tsc, 1);
    /* TODO counter GC hack */
-   POP(tsc, 2);
+   DATA_POP(tsc, 2);
    save_code_next(tsc);
-   stack_push_safe_2(tsc, OPER(CALLVALS_THEN), procto);
+   oper_push_safe_2(tsc, OPER(CALLVALS_THEN), procto);
    return s_exec_0(tsc, procfrom);
 }
-
-/* implement 'call-with-values' (then) */
+/*
+* implement 'call-with-values' (then)
+*/
 static eval_status_t _oper_callvals_then(tr7_engine_t tsc)
 {
-   tr7_t proc = tsc->stack.cur[0];
-   tr7_t *s = stack_enter_safe(tsc, tsc->nvalues + 2);
-   *s++ = OPER(CALL);
-   *s++ = TR7_FROM_INT(tsc->nvalues);
-   *s++ = proc;
+   tr7_t proc = OPER_ITEM_POP(tsc);
+   tr7_t *s = data_stack_enter_safe(tsc, tsc->nvalues);
    memcpy(s, tsc->values, tsc->nvalues * sizeof *s);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(tsc->nvalues), proc);
    return Cycle_Goto;
 }
-
-/* implementation of 'map' */
+/*
+* helper for implementation of 'map'
+*/
 static int map_aux(tr7_engine_t tsc)
 {
-   /* STACK: NARG CPT SLOW RESU TAIL PROC ARGS... */
-   int nargs = TR7_TO_INT(tsc->stack.cur[0]);
-   int cpt = TR7_TO_INT(tsc->stack.cur[1]);
-   tr7_t slow = tsc->stack.cur[2];
-   int idx;
-   tr7_t item;
+   /*
+   * STACK: NARG CPT SLOW RESU TAIL PROC ARGS...
+   *         0    1   2    3    4    5    6
+   */
+   tr7_t item, *args, *params = tsc->stack.cur;
+   unsigned nargs = TR7_TO_UINT(params[0]);
+   unsigned idx = TR7_TO_UINT(params[1]);
 
-   /* avoiding infinite loop */
-   if (cpt & 1) {
-      if (TR7EQ(slow, tsc->stack.cur[5]))
+   /* detection of circular lists */
+   if (idx & 1) {
+      tr7_t slow = params[2];
+      if (TR7EQ(slow, params[5]))
          return raise_error_msg(tsc, "improper list");
-      tsc->stack.cur[2] = TR7_CDR(slow);
+      params[2] = TR7_CDR(slow);
    }
-   tsc->stack.cur[1] = TR7_FROM_INT(cpt + 1);
+   params[1] = TR7_FROM_INT(idx + 1);
 
    /* prepare next */
-   PUSH_SAFE(tsc, OPER(MAP_THEN));
+   oper_push_safe_1(tsc, OPER(MAP_THEN));
 
    /* prepare call to proc */
+   args = data_stack_enter_safe(tsc, nargs);
    for (idx = 0 ; idx < nargs ; idx++) {
-      item = tsc->stack.cur[6 + nargs]; /* 7 + (nargs - 1) */
+      item = params[6 + idx];
       if (!TR7_IS_PAIR(item)) {
-         set_value(tsc, tsc->stack.cur[4 + idx]);
-         POP(tsc, nargs + idx + 7);
+         tsc->stack.cur = params;
+         set_value(tsc, params[3]);
+         POP(tsc, nargs + 6);
          return Cycle_Goto;
       }
-      PUSH_SAFE(tsc, TR7_CAR(item));
-      tsc->stack.cur[7 + nargs] = TR7_CDR(item);
+      args[idx] = TR7_CAR(item);
+      params[6 + idx] = TR7_CDR(item);
    }
 
    /* call now */
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), tsc->stack.cur[nargs + 6]);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), params[5]);
    return Cycle_Goto;
 }
-
+/*
+* implement 'map'
+*/
 static eval_status_t proc_map(tr7_engine_t tsc, int nargs)
 {
+   stack_safe(tsc, (unsigned)nargs + 5 + 1);
    save_code_next_after_args(tsc, nargs);
-   stack_push_safe_2(tsc, TR7_NIL, TR7_NIL);
-   stack_push_safe_3(tsc, TR7_FROM_INT(nargs - 1), TR7_FROM_INT(0), tsc->stack.cur[3]);
+   data_push_safe_2(tsc, TR7_NIL, TR7_NIL);
+   data_push_safe_3(tsc, TR7_FROM_INT(nargs - 1), TR7_FROM_INT(0), DATA(tsc, 3));
    return map_aux(tsc);
 }
-
+/*
+* operator helping for implementation of 'map'
+*/
 static eval_status_t _oper_map_then(tr7_engine_t tsc)
 {
-   /* STACK: NARG CPT SLOW RESU TAIL PROC ARGS... */
+   /*
+   * STACK: NARG CPT SLOW RESU TAIL PROC ARGS...
+   *         0    1   2    3    4    5    6
+   */
+   tr7_t *params = tsc->stack.cur;
    tr7_t last = TR7_CONS2(tsc, tsc->values[0], TR7_NIL);
-   tr7_t tail = tsc->stack.cur[4];
+   tr7_t tail = params[4];
+   params[4] = last;
    if (TR7_IS_NIL(tail))
-      tsc->stack.cur[3] = last;
+      params[3] = last;
    else
       TR7_CDR(tail) = last;
-   tsc->stack.cur[4] = last;
    return map_aux(tsc);
 }
-
-/* implementation of 'string-map' */
+/*
+* helper of 'string-map'
+*/
 static int strmap_aux(tr7_engine_t tsc)
 {
-   /* STACK: IDX PORT NARGS PROC ARGS... */
+   /*
+   * STACK: IDX PORT NARGS PROC ARGS...
+   *         0   1    2     3    4
+   */
    tr7_char_t car;
-   tr7_t item;
-   tr7_uint_t iitm = TR7_TO_UINT(tsc->stack.cur[0]);
-   int idx, nargs = TR7_TO_INT(tsc->stack.cur[2]);
+   tr7_t item, *args, *params = tsc->stack.cur;
+   tr7_uint_t iitm = TR7_TO_UINT(params[0]);
+   unsigned idx, nargs = TR7_TO_UINT(params[2]);
 
    /* prepare next */
-   tsc->stack.cur[0] = TR7_FROM_UINT(iitm + 1);
-   PUSH_SAFE(tsc, OPER(STRMAP_THEN));
+   params[0] = TR7_FROM_UINT(iitm + 1);
+   oper_push_safe_1(tsc, OPER(STRMAP_THEN));
 
    /* prepare call to proc */
+   args = data_stack_enter_safe(tsc, nargs);
    for (idx = 0 ; idx < nargs ; idx++) {
-      item = tsc->stack.cur[4 + nargs]; /* 5 + (nargs - 1) */
+      item = params[4 + idx];
       car = tr7_string_ref(item, iitm);
       if (car == TR7_CHAR_EOF) {
-         item = tsc->stack.cur[2 + idx];
+         tsc->stack.cur = params;
+         item = params[1];
          set_value(tsc, port_get_string(tsc, item));
          port_close(tsc, item, port_output);
-         POP(tsc, nargs + idx + 5);
+         POP(tsc, nargs + 4);
          return Cycle_Goto;
       }
       item = TR7_FROM_CHAR(car);
-      PUSH_SAFE(tsc, item);
+      args[idx] = item;
    }
 
    /* call now */
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), tsc->stack.cur[nargs + 4]);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), params[3]);
    return Cycle_Goto;
 }
-
+/*
+* implement 'string-map'
+*/
 static eval_status_t proc_strmap(tr7_engine_t tsc, int nargs)
 {
    tr7_t port = port_from_scratch(tsc, port_string | port_textual);
    save_code_next_after_args(tsc, nargs);
-   stack_push_safe_3(tsc, TR7_FROM_UINT(0), port, TR7_FROM_INT(nargs - 1));
+   stack_safe(tsc, (unsigned)nargs + 3 + 1);
+   data_push_safe_3(tsc, TR7_FROM_UINT(0), port, TR7_FROM_INT(nargs - 1));
    return strmap_aux(tsc);
 }
-
+/*
+* operator helping for implementation of 'string-map'
+*/
 static eval_status_t _oper_strmap_then(tr7_engine_t tsc)
 {
-   /* STACK: IDX PORT NARGS PROC ARGS... */
-   tr7_t port = tsc->stack.cur[1];
+   /*
+   * STACK: IDX PORT NARGS PROC ARGS...
+   *         0   1    2     3    4
+   */
+   tr7_t port = DATA(tsc, 1);
    if (!TR7_IS_CHAR(tsc->values[0]))
       return raise_error_msg(tsc, "character expected as result of string-map proc");
    port_write_char(tsc, TR7__PORT__PORT(port), to_char_unicode(TR7_TO_CHAR(tsc->values[0])));
    return strmap_aux(tsc);
 }
-
-/* implementation of 'vector-map' */
+/*
+* helper of 'vector-map'
+*/
 static int vecmap_aux(tr7_engine_t tsc, tr7_uint_t iitm)
 {
-   /* STACK: IDX RESU NARGS PROC ARGS... */
-   tr7_t item;
-   int idx, nargs = TR7_TO_INT(tsc->stack.cur[2]);
+   /*
+   * STACK: IDX RESU NARGS PROC ARGS...
+   *         0   1    2     3    4
+   */
+   tr7_t item, *args, *params = tsc->stack.cur;
+   unsigned idx, nargs = TR7_TO_UINT(params[2]);
 
    /* check end */
    if (iitm == 0) {
-      set_value(tsc, tsc->stack.cur[1]);
+      set_value(tsc, params[1]);
       POP(tsc, 4 + nargs);
       return Cycle_Goto;
    }
 
    /* prepare next */
-   tsc->stack.cur[0] = TR7_FROM_UINT(--iitm);
-   PUSH_SAFE(tsc, OPER(VECMAP_THEN));
+   params[0] = TR7_FROM_UINT(--iitm);
+   oper_push_safe_1(tsc, OPER(VECMAP_THEN));
 
    /* prepare call to proc */
+   args = data_stack_enter_safe(tsc, nargs);
    for (idx = 0 ; idx < nargs ; idx++) {
-      item = tsc->stack.cur[4 + nargs]; /* 5 + (nargs - 1) */
+      item = params[idx + 4];
       item = TR7_ITEM_VECTOR(item, iitm);
-      PUSH_SAFE(tsc, item);
+      args[idx] = item;
    }
 
    /* call now */
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), tsc->stack.cur[nargs + 4]);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), params[3]);
    return Cycle_Goto;
 }
-
+/*
+* implementation of 'vector-map'
+*/
 static eval_status_t proc_vecmap(tr7_engine_t tsc, int nargs)
 {
    int idx;
    tr7_t vec;
-   tr7_uint_t len, minlen = TR7_LENGTH_VECTOR(tsc->stack.cur[1]);
+   tr7_uint_t len, minlen = TR7_LENGTH_VECTOR(DATA(tsc, 1));
    for (idx = 2 ; idx < nargs ; idx++) {
-      len = TR7_LENGTH_VECTOR(tsc->stack.cur[idx]);
+      len = TR7_LENGTH_VECTOR(DATA(tsc, idx));
       if (len < minlen)
          minlen = len;
    }
    save_code_next_after_args(tsc, nargs);
+   stack_safe(tsc, (unsigned)nargs + 3 + 1);
    vec = tr7_make_vector_fill(tsc, minlen, TR7_VOID);
-   stack_push_safe_3(tsc, TR7_FROM_UINT(minlen), vec, TR7_FROM_INT(nargs - 1));
+   data_push_safe_3(tsc, TR7_FROM_UINT(minlen), vec, TR7_FROM_INT(nargs - 1));
    return vecmap_aux(tsc, minlen);
 }
-
+/*
+* operator helping for implementation of 'vector-map'
+*/
 static eval_status_t _oper_vecmap_then(tr7_engine_t tsc)
 {
-   /* STACK: IDX RESU NARGS PROC ARGS... */
-   tr7_uint_t idx = TR7_TO_UINT(tsc->stack.cur[0]);
-   tr7_t vec = tsc->stack.cur[1];
+   /*
+   * STACK: IDX RESU NARGS PROC ARGS...
+   *         0   1    2     3    4
+   */
+   tr7_uint_t idx = TR7_TO_UINT(DATA(tsc, 0));
+   tr7_t vec = DATA(tsc, 1);
    TR7_ITEM_VECTOR(vec, idx) = tsc->values[0];
    return vecmap_aux(tsc, idx);
 }
-
-/* implementation of 'for-each' */
+/*
+* helper for implementing 'for-each'
+*/
 static eval_status_t _oper_foreach_then(tr7_engine_t tsc)
 {
-   /* STACK: NARG CPT SLOW PROC ARGS... */
-   int nargs = TR7_TO_INT(tsc->stack.cur[0]);
-   int cpt = TR7_TO_INT(tsc->stack.cur[1]);
-   tr7_t slow = tsc->stack.cur[2];
-   int idx;
-   tr7_t item;
+   /*
+   * STACK: NARG CPT SLOW PROC ARGS...
+   *         0    1   2    3    4
+   */
+   tr7_t item, *args, *params = tsc->stack.cur;
+   unsigned nargs = TR7_TO_UINT(params[0]);
+   unsigned cpt = TR7_TO_UINT(params[1]);
+   unsigned idx;
 
    /* avoiding infinite loop */
    if (cpt & 1) {
-      if (TR7EQ(slow, tsc->stack.cur[4]))
+      tr7_t slow = params[2];
+      if (TR7EQ(slow, DATA(tsc, 4)))
          return raise_error_msg(tsc, "improper list");
-      tsc->stack.cur[2] = TR7_CDR(slow);
+      params[2] = TR7_CDR(slow);
    }
-   tsc->stack.cur[1] = TR7_FROM_INT(cpt + 1);
+   params[1] = TR7_FROM_INT(cpt + 1);
 
    /* prepare next */
-   PUSH_SAFE(tsc, OPER(FOREACH_THEN));
+   oper_push_safe_1(tsc, OPER(FOREACH_THEN));
 
    /* prepare call to proc */
+   args = data_stack_enter_safe(tsc, nargs);
    for (idx = 0 ; idx < nargs ; idx++) {
-      item = tsc->stack.cur[4 + nargs]; /* 5 + (nargs - 1) */
+      item = params[4 + idx];
       if (!TR7_IS_PAIR(item)) {
-         POP(tsc, nargs + idx + 5);
-         tsc->values[0] = TR7_VOID;
-         tsc->nvalues = 0;
-         return Cycle_Goto;
+         tsc->stack.cur = params;
+         return do_pop_status_void(tsc, (int)nargs + 4, Cycle_Goto);
       }
-      PUSH_SAFE(tsc, TR7_CAR(item));
-      tsc->stack.cur[5 + nargs] = TR7_CDR(item);
+      params[4 + idx] = TR7_CDR(item);
+      args[idx] = TR7_CAR(item);
    }
 
    /* call now */
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), tsc->stack.cur[nargs + 4]);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), params[3]);
    return Cycle_Goto;
 }
-
+/*
+* implementation of 'for-each'
+*/
 static eval_status_t proc_foreach(tr7_engine_t tsc, int nargs)
 {
    save_code_next_after_args(tsc, nargs);
-   stack_push_safe_3(tsc, TR7_FROM_INT(nargs - 1), TR7_FROM_INT(0), tsc->stack.cur[1]);
+   stack_safe(tsc, (unsigned)nargs + 3 + 1);
+   data_push_safe_3(tsc, TR7_FROM_INT(nargs - 1), TR7_FROM_INT(0), DATA(tsc, 1));
    return _oper_foreach_then(tsc);
 }
-
-/* implementation of 'string-foreach' */
+/*
+* helper for implementing 'string-for-each'
+*/
 static eval_status_t _oper_strforeach_then(tr7_engine_t tsc)
 {
-   int nargs = TR7_TO_INT(tsc->stack.cur[0]);
-   tr7_uint_t icar = TR7_TO_UINT(tsc->stack.cur[1]);
+   /*
+   * STACK: NARG IDX PROC ARGS...
+   *         0    1   2    3
+   */
+   tr7_t item, *args, *params = tsc->stack.cur;
+   unsigned idx, nargs = TR7_TO_INT(params[0]);
+   tr7_uint_t icar = TR7_TO_UINT(params[1]);
    tr7_char_t car;
-   int idx;
-   tr7_t item;
 
    /* prepare next */
-   PUSH_SAFE(tsc, OPER(STRFOREACH_THEN));
+   params[1] = TR7_FROM_UINT(icar + 1);
+   oper_push_safe_1(tsc, OPER(STRFOREACH_THEN));
 
    /* prepare call to proc */
+   args = data_stack_enter_safe(tsc, nargs);
    for (idx = 0 ; idx < nargs ; idx++) {
-      item = tsc->stack.cur[3 + nargs]; /* 4 + (nargs - 1) */
+      item = params[3 + idx];
       car = tr7_string_ref(item, icar);
       if (car == TR7_CHAR_EOF) {
-         POP(tsc, nargs + idx + 4);
-         tsc->values[0] = TR7_VOID;
-         tsc->nvalues = 0;
-         return Cycle_Goto;
+         tsc->stack.cur = params;
+         return do_pop_status_void(tsc, (int)nargs + 3, Cycle_Goto);
       }
-      PUSH_SAFE(tsc, TR7_FROM_CHAR(car));
+      args[idx] = TR7_FROM_CHAR(car);
    }
 
-   /* prepare next call */
-   tsc->stack.cur[nargs + 2] = TR7_FROM_UINT(icar + 1);
-
    /* call now */
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), tsc->stack.cur[nargs + 3]);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), params[2]);
    return Cycle_Goto;
 }
-
+/*
+* implementation of 'string-for-each'
+*/
 static eval_status_t proc_strforeach(tr7_engine_t tsc, int nargs)
 {
    save_code_next_after_args(tsc, nargs);
-   stack_push_safe_2(tsc, TR7_FROM_INT(nargs - 1), TR7_FROM_UINT(0));
+   stack_safe(tsc, (unsigned)nargs + 2 + 1);   
+   data_push_safe_2(tsc, TR7_FROM_INT(nargs - 1), TR7_FROM_UINT(0));
    return _oper_strforeach_then(tsc);
 }
 
-/* implementation of 'vector-foreach' */
+/*
+* helper for implementing 'vector-for-each'
+*/
 static eval_status_t _oper_vecforeach_then(tr7_engine_t tsc)
 {
-   int nargs = TR7_TO_INT(tsc->stack.cur[0]);
-   tr7_uint_t iitm = TR7_TO_UINT(tsc->stack.cur[1]);
-   int idx;
-   tr7_t item;
+   /*
+   * STACK: NARG IDX PROC ARGS...
+   *         0    1   2    3
+   */
+   tr7_t item, *args, *params = tsc->stack.cur;
+   unsigned idx, nargs = TR7_TO_INT(params[0]);
+   tr7_uint_t iitm = TR7_TO_UINT(params[1]);
 
    /* prepare next */
-   PUSH_SAFE(tsc, OPER(VECFOREACH_THEN));
+   params[1] = TR7_FROM_UINT(iitm + 1);
+   oper_push_safe_1(tsc, OPER(VECFOREACH_THEN));
 
    /* prepare call to proc */
+   args = data_stack_enter_safe(tsc, nargs);
    for (idx = 0 ; idx < nargs ; idx++) {
-      item = tsc->stack.cur[3 + nargs]; /* 4 + (nargs - 1) */
+      item = params[3 + idx];
       if (iitm >= TR7_LENGTH_VECTOR(item)) {
-         POP(tsc, nargs + idx + 4);
-         tsc->values[0] = TR7_VOID;
-         tsc->nvalues = 0;
-         return Cycle_Goto;
+         tsc->stack.cur = params;
+         return do_pop_status_void(tsc, (int)nargs + 3, Cycle_Goto);
       }
-      PUSH_SAFE(tsc, TR7_ITEM_VECTOR(item, iitm));
+      args[idx] = TR7_ITEM_VECTOR(item, iitm);
    }
 
-   /* prepare next call */
-   tsc->stack.cur[nargs + 2] = TR7_FROM_UINT(iitm + 1);
-
    /* call now */
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), tsc->stack.cur[nargs + 3]);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nargs), params[2]);
    return Cycle_Goto;
 }
-
+/*
+* implementation of 'vector-for-each'
+*/
 static eval_status_t proc_vecforeach(tr7_engine_t tsc, int nargs)
 {
    save_code_next_after_args(tsc, nargs);
-   stack_push_safe_2(tsc, TR7_FROM_INT(nargs - 1), TR7_FROM_UINT(0));
+   stack_safe(tsc, (unsigned)nargs + 2 + 1);   
+   data_push_safe_2(tsc, TR7_FROM_INT(nargs - 1), TR7_FROM_UINT(0));
    return _oper_vecforeach_then(tsc);
 }
 
 /* implement 'dynamic-wind' */
 static eval_status_t proc_dynamic_wind(tr7_engine_t tsc, int nargs)
 {
-   tr7_t dwbef = tsc->stack.cur[0];
-   tr7_t dwthu = tsc->stack.cur[1];
-   tr7_t dwaft = tsc->stack.cur[2];
+   tr7_t dwbef = DATA(tsc, 0);
+   tr7_t dwthu = DATA(tsc, 1);
+   tr7_t dwaft = DATA(tsc, 2);
    dynawind_push(tsc, dwbef, dwaft);
    tsc->values[0] = dwthu; /* TODO counter GC hack */
-   POP(tsc, 3);
+   DATA_POP(tsc, 3);
    save_code_next(tsc);
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), dwaft);
-   stack_push_safe_1(tsc, OPER(DWPOP));
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), dwthu);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), dwaft);
+   oper_push_safe_1(tsc, OPER(DWPOP));
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(0), dwthu);
    return s_exec_0(tsc, dwbef);
 }
 
@@ -13689,55 +13765,54 @@ static eval_status_t do_call_with_port(tr7_engine_t tsc, tr7_t port)
 {
    if (!TR7_IS_PORT(port))
       return raise_error(tsc, port);
-   tr7_t proc = tsc->stack.cur[1];
-   POP(tsc, 2);
+   tr7_t proc = DATA(tsc, 1);
+   DATA_POP(tsc, 2);
    save_code_next(tsc);
-   stack_push_safe_2(tsc, OPER(CLOPORT), port);
-   stack_push_safe_4(tsc, OPER(CALL), TR7_FROM_INT(1), proc, port);
-   return Cycle_Goto;
+   oper_push_safe_2(tsc, OPER(CLOPORT), port);
+   return s_exec_1(tsc, proc, port);
 }
 
 /* implementation of 'call-with-port' */
 static eval_status_t proc_call_with_port(tr7_engine_t tsc, int nargs)
 {
-   tr7_t port = tsc->stack.cur[0];
+   tr7_t port = DATA(tsc, 0);
    return do_call_with_port(tsc, port);
 }
 
 /* implementation of 'input-port?' */
 static eval_status_t proc_is_input_port(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_input_port(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_input_port(DATA(tsc, 0)));
 }
 
 /* implementation of 'output-port?' */
 static eval_status_t proc_is_output_port(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_output_port(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_output_port(DATA(tsc, 0)));
 }
 
 /* implementation of 'textual-port?' */
 static eval_status_t proc_is_textual_port(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_textual_port(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_textual_port(DATA(tsc, 0)));
 }
 
 /* implementation of 'binary-port?' */
 static eval_status_t proc_is_binary_port(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, tr7_is_binary_port(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, tr7_is_binary_port(DATA(tsc, 0)));
 }
 
 /* implementation of 'port?' */
 static eval_status_t proc_is_port(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_PORT(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_PORT(DATA(tsc, 0)));
 }
 
 /* operator for closing port */
 static eval_status_t _oper_close_port(tr7_engine_t tsc)
 {
-   port_close(tsc, tsc->stack.cur[0], port_input|port_output);
+   port_close(tsc, DATA(tsc, 0), port_input|port_output);
    return do_pop_continue(tsc, 1);
 }
 
@@ -13751,21 +13826,21 @@ static eval_status_t proc_close_port(tr7_engine_t tsc, int nargs)
 /* implementation of 'close-input-port' */
 static eval_status_t proc_close_input_port(tr7_engine_t tsc, int nargs)
 {
-   port_close(tsc, tsc->stack.cur[0], port_input);
+   port_close(tsc, DATA(tsc, 0), port_input);
    return do_pop_continue_void(tsc, 1);
 }
 
 /* implementation of 'close-output-port' */
 static eval_status_t proc_close_output_port(tr7_engine_t tsc, int nargs)
 {
-   port_close(tsc, tsc->stack.cur[0], port_output);
+   port_close(tsc, DATA(tsc, 0), port_output);
    return do_pop_continue_void(tsc, 1);
 }
 
 /* implementation of 'open-input-string' */
 static eval_status_t proc_open_input_string(tr7_engine_t tsc, int args)
 {
-   tr7_t string = tsc->stack.cur[0];
+   tr7_t string = DATA(tsc, 0);
    tr7_t port = port_from_string(tsc, string, TR7_CONTENT_STRING(string), NULL);
    return do_pop_continue_single(tsc, 1, port);
 }
@@ -13779,13 +13854,13 @@ static eval_status_t proc_open_output_string(tr7_engine_t tsc, int nargs)
 /* implementation of 'get-output-string' */
 static eval_status_t proc_get_output_string(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, port_get_string(tsc, tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, port_get_string(tsc, DATA(tsc, 0)));
 }
 
 /* implementation of 'open-input-bytevector' */
 static eval_status_t proc_open_input_bytevector(tr7_engine_t tsc, int nargs)
 {
-   tr7_t bytevector = tsc->stack.cur[0];
+   tr7_t bytevector = DATA(tsc, 0);
    tr7_t port = port_from_bytevector(tsc, bytevector);
    return do_pop_continue_single(tsc, 1, port);
 }
@@ -13799,12 +13874,12 @@ static eval_status_t proc_open_output_bytevector(tr7_engine_t tsc, int nargs)
 /* implementation of 'get-output-bytevector' */
 static eval_status_t proc_get_output_bytevector(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_single(tsc, 1, port_get_bytevector(tsc, tsc->stack.cur[0]));
+   return do_pop_continue_single(tsc, 1, port_get_bytevector(tsc, DATA(tsc, 0)));
 }
 
 static port_t *get_optional_port(tr7_engine_t tsc, int nargs, int iarg, int stdidx)
 {
-   tr7_t port = iarg < nargs ? tsc->stack.cur[iarg] : get_stdport(tsc, stdidx);
+   tr7_t port = iarg < nargs ? DATA(tsc, iarg) : get_stdport(tsc, stdidx);
    return TR7__PORT__PORT(port);
 }
 
@@ -13867,7 +13942,7 @@ static eval_status_t proc_read_line(tr7_engine_t tsc, int nargs)
 /* implementation of 'eof-object?' */
 static eval_status_t proc_is_eof_object(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_EOF(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_EOF(DATA(tsc, 0)));
 }
 
 /* implementation of 'eof-object' */
@@ -13890,7 +13965,7 @@ static eval_status_t proc_read_string(tr7_engine_t tsc, int nargs)
    tr7_t res;
    tr7_char_t car;
    port_t *pt = get_optional_inport(tsc, nargs, 1);
-   tr7_int_t idx, len = tr7_to_int(tsc->stack.cur[0]);
+   tr7_int_t idx, len = tr7_to_int(DATA(tsc, 0));
    strbuff_start(tsc);
    for (idx = 0 ; idx < len ; idx++) {
       car = port_read_char(tsc, pt);
@@ -13934,7 +14009,7 @@ static eval_status_t proc_read_bytevector(tr7_engine_t tsc, int nargs)
    uint8_t *content;
    port_t *pt = get_optional_inport(tsc, nargs, 1);
    tr7_int_t nread;
-   tr7_uint_t len = TR7_TO_UINT(tsc->stack.cur[0]);
+   tr7_uint_t len = TR7_TO_UINT(DATA(tsc, 0));
    tr7_t res = tr7_make_bytevector(tsc, len);
    if (TR7_IS_NIL(res))
       return raise_out_of_memory_error(tsc);
@@ -13952,11 +14027,11 @@ static eval_status_t proc_read_bytevector_in(tr7_engine_t tsc, int nargs)
 {
    struct subbytevector_desc subd;
    tr7_int_t nread;
-   tr7_t bv = tsc->stack.cur[0];
+   tr7_t bv = DATA(tsc, 0);
    port_t *pt = get_optional_inport(tsc, nargs, 1);
 
-   if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, bv))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
+   if (!make_subbytevector_desc(&DATA(tsc, 2), nargs - 2, &subd, bv))
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &DATA(tsc, 2), TR7_NIL));
 
    nread = port_read_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_single(tsc, nargs, nread == EOF ? TR7_EOF : TR7_FROM_INT(nread));
@@ -13970,7 +14045,7 @@ static eval_status_t proc_read_bytevector_in(tr7_engine_t tsc, int nargs)
 static eval_status_t do_write(tr7_engine_t tsc, int nargs, int pflags)
 {
    port_t *pt = get_optional_outport(tsc, nargs, 1);
-   tr7_t obj = tsc->stack.cur[0];
+   tr7_t obj = DATA(tsc, 0);
    do_print(tsc, pt, pflags, obj);
    return do_pop_continue_void(tsc, nargs);
 }
@@ -14003,7 +14078,7 @@ static eval_status_t proc_display(tr7_engine_t tsc, int nargs)
 /* implementation of 'write-char' */
 static eval_status_t proc_write_char(tr7_engine_t tsc, int nargs)
 {
-   tr7_char_t car = TR7_TO_CHAR(tsc->stack.cur[0]);
+   tr7_char_t car = TR7_TO_CHAR(DATA(tsc, 0));
    port_t *pt = get_optional_outport(tsc, nargs, 1);
    port_write_char(tsc, pt, to_char_unicode(car));
    return do_pop_continue_void(tsc, nargs);
@@ -14021,10 +14096,10 @@ static eval_status_t proc_write_newline(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_write_string(tr7_engine_t tsc, int nargs)
 {
    struct substring_desc subd;
-   tr7_t str = tsc->stack.cur[0];
+   tr7_t str = DATA(tsc, 0);
    port_t *pt = get_optional_outport(tsc, nargs, 1);
-   if (!make_substring_desc(&tsc->stack.cur[2], nargs - 2, &subd, str))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
+   if (!make_substring_desc(&DATA(tsc, 2), nargs - 2, &subd, str))
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &DATA(tsc, 2), TR7_NIL));
    port_write_utf8_length(tsc, pt, (char*)&subd.string[subd.offsets[0]], subd.offsets[1] - subd.offsets[0]);
    return do_pop_continue_void(tsc, nargs);
 }
@@ -14032,7 +14107,7 @@ static eval_status_t proc_write_string(tr7_engine_t tsc, int nargs)
 /* implementation of 'write-u8' */
 static eval_status_t proc_write_u8(tr7_engine_t tsc, int nargs)
 {
-   uint8_t byte = (uint8_t)TR7_TO_INT(tsc->stack.cur[0]);
+   uint8_t byte = (uint8_t)TR7_TO_INT(DATA(tsc, 0));
    port_t *pt = get_optional_outport(tsc, nargs, 1);
    port_write_bytes(tsc, pt, &byte, 1);
    return do_pop_continue_void(tsc, nargs);
@@ -14042,10 +14117,10 @@ static eval_status_t proc_write_u8(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_write_bytevector(tr7_engine_t tsc, int nargs)
 {
    struct subbytevector_desc subd;
-   tr7_t bv = tsc->stack.cur[0];
+   tr7_t bv = DATA(tsc, 0);
    port_t *pt = get_optional_outport(tsc, nargs, 1);
-   if (!make_subbytevector_desc(&tsc->stack.cur[2], nargs - 2, &subd, bv))
-      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &tsc->stack.cur[2], TR7_NIL));
+   if (!make_subbytevector_desc(&DATA(tsc, 2), nargs - 2, &subd, bv))
+      return raise_out_of_bound_error(tsc, tr7_cons_n(tsc, nargs - 2, &DATA(tsc, 2), TR7_NIL));
    port_write_bytes(tsc, pt, &subd.content[subd.indexes[0]], subd.indexes[1] - subd.indexes[0]);
    return do_pop_continue_void(tsc, nargs);
 }
@@ -14102,7 +14177,7 @@ static eval_status_t do_exit(tr7_engine_t tsc, int nargs, int urge)
 {
    int rc = EXIT_SUCCESS;
    if (nargs == 1) {
-      tr7_t x = tsc->stack.cur[0];
+      tr7_t x = DATA(tsc, 0);
       if (!TR7_IS_TRUE(x)) {
          if (TR7_IS_INT(x))
             rc = (int)TR7_TO_INT(x);
@@ -14135,7 +14210,7 @@ static eval_status_t proc_emergency_exit(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_get_env_var(tr7_engine_t tsc, int nargs)
 {
    /* TODO: avoid copy and make immutable */
-   char *str = getenv((const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]));
+   char *str = getenv((const char*)TR7_CONTENT_STRING(DATA(tsc, 0)));
    tr7_t val = str ? tr7_make_string_copy(tsc, str) : TR7_FALSE;
    return do_pop_continue_single(tsc, 1, val);
 }
@@ -14238,15 +14313,15 @@ static eval_status_t proc_jiffies_per_second(tr7_engine_t tsc, int nargs)
 /* implement 'load' */
 static eval_status_t proc_load(tr7_engine_t tsc, int nargs)
 {
-   tr7_t file = tsc->stack.cur[0];
+   tr7_t file = DATA(tsc, 0);
    const char *base = (const char*)TR7_CONTENT_STRING(file);
-   tr7_t env = nargs == 2 ? tsc->stack.cur[1]
+   tr7_t env = nargs == 2 ? DATA(tsc, 1)
                 : make_interaction_environment(tsc, SYMBOL_SET_SIZE);
    if (!load_enter_search_load(tsc, NULL, base, 0))
       return raise_error_msg_obj(tsc, "unable to open", file);
-   POP(tsc, nargs);
+   DATA_POP(tsc, nargs);
    save_code_next(tsc);
-   stack_push_safe_3(tsc, OPER(REPL_READ), OPER(SENV), tsc->curenv);
+   oper_push_safe_3(tsc, OPER(REPL_READ), OPER(SENV), tsc->curenv);
    tsc->curenv = env;
    return Cycle_Goto;
 }
@@ -14259,27 +14334,26 @@ static eval_status_t proc_load(tr7_engine_t tsc, int nargs)
 #if USE_SCHEME_FILE
 static eval_status_t do_call_with_file(tr7_engine_t tsc, unsigned prop)
 {
-   tr7_t file = tsc->stack.cur[0];
-   tr7_t proc = tsc->stack.cur[1];
+   tr7_t file = DATA(tsc, 0);
+   tr7_t proc = DATA(tsc, 1);
    tr7_t port = port_from_file(tsc, NULL, (char*)TR7_CONTENT_STRING(file), prop);
    if (!TR7_IS_PORT(port))
       return raise_file_error(tsc, "can't open", file);
-   POP(tsc, 2);/* TODO GC */
+   DATA_POP(tsc, 2);/* TODO GC */
    save_code_next(tsc);
-   stack_push_safe_2(tsc, OPER(CLOPORT), port);
-   stack_push_safe_4(tsc, OPER(CALL), TR7_FROM_INT(1), proc, port);
-   return Cycle_Goto;
+   oper_push_safe_2(tsc, OPER(CLOPORT), port);
+   return s_exec_1(tsc, proc, port);
 }
 
 /* helper for calling with a port */
 static eval_status_t do_with_file(tr7_engine_t tsc, unsigned prop, int idx)
 {
-   tr7_t file = tsc->stack.cur[0];
-   tr7_t thunk = tsc->stack.cur[1];
+   tr7_t file = DATA(tsc, 0);
+   tr7_t thunk = DATA(tsc, 1);
    tr7_t port = port_from_file(tsc, NULL, (char*)TR7_CONTENT_STRING(file), prop);
    if (!TR7_IS_PORT(port))
       return raise_file_error(tsc, "can't open", file);
-   POP(tsc, 2);/* TODO GC */
+   DATA_POP(tsc, 2);/* TODO GC */
    save_code_next(tsc);
    push_stdport(tsc, port, idx);
    s_exec_1(tsc, PROC(CLOSE_PORT), port);
@@ -14289,25 +14363,25 @@ static eval_status_t do_with_file(tr7_engine_t tsc, unsigned prop, int idx)
 /* helper for opening file */
 static eval_status_t do_open_file(tr7_engine_t tsc, unsigned prop)
 {
-   tr7_t p = port_from_file(tsc, NULL, (char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), prop);
+   tr7_t p = port_from_file(tsc, NULL, (char*)TR7_CONTENT_STRING(DATA(tsc, 0)), prop);
    if (TR7_IS_FALSE(p))
-      return raise_file_error(tsc, "can't open", tsc->stack.cur[0]);
+      return raise_file_error(tsc, "can't open", DATA(tsc, 0));
    return do_pop_continue_single(tsc, 1, p);
 }
 
 /* implement 'file-exists?' */
 static eval_status_t proc_file_exists(tr7_engine_t tsc, int nargs)
 {
-   const char *filename = (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]);
+   const char *filename = (const char*)TR7_CONTENT_STRING(DATA(tsc, 0));
    return do_pop_continue_boolean(tsc, 1, access(filename, F_OK) == 0);
 }
 
 /* implement 'delete-file' */
 static eval_status_t proc_delete_file(tr7_engine_t tsc, int nargs)
 {
-   const char *filename = (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]);
+   const char *filename = (const char*)TR7_CONTENT_STRING(DATA(tsc, 0));
    if (unlink(filename) < 0) /* TODO: file-error */
-      return raise_error_msg_obj(tsc, "can't delete", tsc->stack.cur[0]);
+      return raise_error_msg_obj(tsc, "can't delete", DATA(tsc, 0));
    return do_pop_continue_void(tsc, 1);
 }
 
@@ -14384,15 +14458,15 @@ static eval_status_t proc_eval(tr7_engine_t tsc, int nargs)
    if (nargs == 1)
       /* eval argument in current environment */
       /* stack before EXPR */
-      stack_push_safe_1(tsc, OPER(IEVAL));
+      oper_push_safe_1(tsc, OPER(IEVAL));
       /* stack after IEVAL EXPR */
    else {
       /* stack before EXPR ENV */
       tr7_t env = tsc->curenv;
-      tsc->curenv = tsc->stack.cur[1];
-      tsc->stack.cur[1] = env;
-      stack_push_safe_2(tsc, OPER(IEVAL), tsc->stack.cur[0]);
-      tsc->stack.cur[2] = OPER(SENV);
+      tsc->curenv = DATA(tsc, 1);
+      DATA(tsc, 1) = env;
+      oper_push_safe_2(tsc, OPER(IEVAL), DATA(tsc, 0));
+      DATA(tsc, 2) = OPER(SENV);
       /* stack after IEVAL EXPR SENV env */
    }
    return Cycle_Goto;
@@ -14403,7 +14477,7 @@ static eval_status_t proc_eval(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_environment(tr7_engine_t tsc, int nargs)
 {
    tr7_t env = mk_environment(tsc, TR7_NIL, DEFAULT_ENV_SIZE);
-   tr7_t list = tr7_cons_n(tsc, nargs, &tsc->stack.cur[0], TR7_NIL);
+   tr7_t list = tr7_cons_n(tsc, nargs, &DATA(tsc, 0), TR7_NIL);
    int rc = import(tsc, list, env);
    if (rc < 0)
       return Cycle_Raise;
@@ -14430,9 +14504,9 @@ static eval_status_t proc_load_extension(tr7_engine_t tsc, int nargs)
 {
    const char *libname = NULL;
    if (nargs == 2)
-      libname = (const char*)TR7_CONTENT_STRING(tsc->stack.cur[1]);
-   if (!dl_load_ext(tsc, (const char*)TR7_CONTENT_STRING(tsc->stack.cur[0]), libname))
-      return raise_error_msg_obj(tsc, "unable to load extension", tsc->stack.cur[0]);
+      libname = (const char*)TR7_CONTENT_STRING(DATA(tsc, 1));
+   if (!dl_load_ext(tsc, (const char*)TR7_CONTENT_STRING(DATA(tsc, 0)), libname))
+      return raise_error_msg_obj(tsc, "unable to load extension", DATA(tsc, 0));
    return do_pop_continue_void(tsc, 1);
 }
 #endif
@@ -14827,12 +14901,12 @@ static eval_status_t proc_sharp(tr7_engine_t tsc, int nargs)
 #if IGNORE_UNKNOWN_SHARP
    return do_pop_continue_void(tsc, 1);
 #elif AUTO_SHARP_TO_SYMBOL
-   tr7_t expr = tsc->stack.cur[0];
+   tr7_t expr = DATA(tsc, 0);
    return do_pop_continue_single_alloc(tsc, 1, tr7_get_symbol_length(tsc,
             (const char*)TR7_CONTENT_STRING(expr),
             TR7_SIZE_STRING(expr), 1));
 #else
-   tr7_t expr = tsc->stack.cur[0];
+   tr7_t expr = DATA(tsc, 0);
    return raise_error_msg_obj(tsc, "undefined sharp expression", expr);
 #endif
 }
@@ -14850,7 +14924,7 @@ static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
 {
    int rc;
    port_t *pt = get_optional_inport(tsc, nargs, 0);
-   POP(tsc, nargs);
+   DATA_POP(tsc, nargs);
    save_code_next(tsc);
    rc = read_port(tsc, pt);
 #if USE_TR7_DEBUG && DEBUG_LINES
@@ -14875,7 +14949,7 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
       guard_push(tsc, OPER(REPL_GUARD), Guard_Type_Root);
 
    /* Set up another iteration of REPL */
-   stack_push_safe_1(tsc, OPER(REPL_COMPILE));
+   oper_push_safe_1(tsc, OPER(REPL_COMPILE));
    return read_port(tsc, TR7__PORT__PORT(tsc->loadport));
 }
 
@@ -14898,7 +14972,7 @@ static eval_status_t _oper_repl_compile(tr7_engine_t tsc)
       tr7_display_string(tsc, "\n");
       tr7_flush(tsc);
    }
-   stack_push_safe_1(tsc, OPER(REPL_EVAL));
+   oper_push_safe_1(tsc, OPER(REPL_EVAL));
 #if USE_TR7_DEBUG && DEBUG_LINES
    return do_compile(tsc, expr, filename, linetrack);
 #else
@@ -14920,11 +14994,11 @@ static eval_status_t _oper_repl_eval(tr7_engine_t tsc)
       tr7_display_string(tsc, "\n");
       tr7_flush(tsc);
    }
-   stack_push_safe_1(tsc, OPER(REPL_READ));
+   oper_push_safe_1(tsc, OPER(REPL_READ));
    /* OPERID(REPL_PRINT) is always pushed, because when changing from
       non-interactive to interactive mode, it needs to be
       already on the stack */
-   stack_push_safe_1(tsc, OPER(REPL_PRINT));
+   oper_push_safe_1(tsc, OPER(REPL_PRINT));
    return s_prog(tsc, x);
 }
 
@@ -14953,7 +15027,7 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
    int n;
 
    /* no guard found, print the error */
-   x = tsc->stack.cur[0];
+   x = DATA(tsc, 0);
    if (tr7_is_error(x)) {
       log_str(tsc, "Error: ");
       log_item_string(tsc, tr7_error_message(x));
@@ -15040,7 +15114,7 @@ static eval_status_t proc_tr7_version(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_tracing(tr7_engine_t tsc, int nargs)
 {
    tr7_t x = TR7_FROM_INT(tsc->tracing);
-   int v = TR7_TO_INT(tsc->stack.cur[0]);
+   int v = TR7_TO_INT(DATA(tsc, 0));
    tsc->tracing = 0 > v ? 0 : v < 32 ? v : 31;
    return do_pop_continue_single(tsc, nargs, x);
 }
@@ -15049,7 +15123,7 @@ static eval_status_t proc_play_option(tr7_engine_t tsc, int nargs, unsigned flag
 {
    int was = (tsc->playflags & flag) != 0;
    if (nargs) {
-      if (TR7_IS_FALSE(tsc->stack.cur[0]))
+      if (TR7_IS_FALSE(DATA(tsc, 0)))
          tsc->playflags &= ~flag;
       else
          tsc->playflags |= flag;
@@ -15100,7 +15174,7 @@ static eval_status_t proc_gc(tr7_engine_t tsc, int nargs)
 {
    int was = tsc->gc_verbose;
    if (nargs)
-      tsc->gc_verbose = !TR7_IS_FALSE(tsc->stack.cur[0]);
+      tsc->gc_verbose = !TR7_IS_FALSE(DATA(tsc, 0));
    collect_garbage(tsc);
    tsc->gc_verbose = was;
    return do_pop_continue_void(tsc, nargs);
@@ -15112,7 +15186,7 @@ static eval_status_t proc_gc_verbose(tr7_engine_t tsc, int nargs)
 {
    int was = tsc->gc_verbose;
    if (nargs)
-      tsc->gc_verbose = !TR7_IS_FALSE(tsc->stack.cur[0]);
+      tsc->gc_verbose = !TR7_IS_FALSE(DATA(tsc, 0));
    return do_pop_continue_boolean(tsc, nargs, was);
 }
 /*
@@ -15120,7 +15194,7 @@ static eval_status_t proc_gc_verbose(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_new_segment(tr7_engine_t tsc, int nargs)
 {
-   unsigned nr = nargs ? (unsigned)tr7_to_int(tsc->stack.cur[0]) : 1;
+   unsigned nr = nargs ? (unsigned)tr7_to_int(DATA(tsc, 0)) : 1;
    memseg_multi_alloc(tsc, nr, ITEM_SEGSIZE);
    return do_pop_continue_void(tsc, nargs);
 }
@@ -15143,8 +15217,8 @@ static int env2list_cb(tr7_engine_t tsc, tr7_t sym, tr7_t val, void *closure)
 /* implement 'tr7-environment->list' */
 static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
 {
-   tr7_t env = nargs > 0 ? tsc->stack.cur[0] : tsc->curenv;
-   tr7_int_t d = nargs > 1 ? TR7_TO_INT(tsc->stack.cur[1]) : 0;
+   tr7_t env = nargs > 0 ? DATA(tsc, 0) : tsc->curenv;
+   tr7_int_t d = nargs > 1 ? TR7_TO_INT(DATA(tsc, 1)) : 0;
    int depth = 0 < d && d <= INT_MAX ? (int)d : INT_MAX;
    tr7_t list = TR7_NIL;
    environment_enumerate_depth(tsc, env, env2list_cb, &list, depth);
@@ -15153,14 +15227,14 @@ static eval_status_t proc_environment_list(tr7_engine_t tsc, int nargs)
 /* procedure 'environment?' */
 static eval_status_t proc_is_environment(tr7_engine_t tsc, int nargs)
 {
-   return do_pop_continue_boolean(tsc, 1, TR7_IS_ENVIRONMENT(tsc->stack.cur[0]));
+   return do_pop_continue_boolean(tsc, 1, TR7_IS_ENVIRONMENT(DATA(tsc, 0)));
 }
 
 /* procedure 'defined?' */
 static eval_status_t proc_is_defined(tr7_engine_t tsc, int nargs)
 {
-   tr7_t env = nargs > 1 ? tsc->stack.cur[1] : tsc->curenv;
-   tr7_pair_t envit = environment_find_item(env, tsc->stack.cur[0]);
+   tr7_t env = nargs > 1 ? DATA(tsc, 1) : tsc->curenv;
+   tr7_pair_t envit = environment_find_item(env, DATA(tsc, 0));
    return do_pop_continue_boolean(tsc, nargs, NULL != envit);
 }
 
@@ -15205,7 +15279,7 @@ static eval_status_t proc_exec_stack(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_error_stack(tr7_engine_t tsc, int nargs)
 {
-   tr7_t st = error_item(tsc->stack.cur[0], Error_Idx_Stack);
+   tr7_t st = error_item(DATA(tsc, 0), Error_Idx_Stack);
    return do_pop_continue_single(tsc, 1, st);
 }
 /*
@@ -15214,9 +15288,9 @@ static eval_status_t proc_error_stack(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 {
 #if USE_TR7_DEBUG && DEBUG_LINES
-   int rc = compile(tsc, tsc->stack.cur[0], TR7_VOID, TR7_NIL);
+   int rc = compile(tsc, DATA(tsc, 0), TR7_VOID, TR7_NIL);
 #else
-   int rc = compile(tsc, tsc->stack.cur[0]);
+   int rc = compile(tsc, DATA(tsc, 0));
 #endif
    return do_pop_status(tsc, 1 /*nargs==1*/, rc >= 0 ? Cycle_Continue : Cycle_Raise);
 }
@@ -15225,7 +15299,7 @@ static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_disass(tr7_engine_t tsc, int nargs)
 {
-   tr7_t item = tsc->stack.cur[0];
+   tr7_t item = DATA(tsc, 0);
    port_t *pt = get_optional_outport(tsc, nargs, 1);
    disassemble_any(tsc, item, pt);
    return do_pop_continue_void(tsc, nargs);
@@ -15340,7 +15414,7 @@ static int check_args(tr7_engine_t tsc, int nargs, int min_args, int max_args, c
    /* count of scanned arguments */
    for( ; i < nargs ; i++) {
       /* check the type of the argument */
-      arg = tsc->stack.cur[i];
+      arg = DATA(tsc, i);
       switch (curtst) {
       case _TR7ARGNUM_STRING_: if (!(TR7_IS_STRING(arg))) goto badarg; break;
       case _TR7ARGNUM_SYMBOL_: if (!(TR7_IS_SYMBOL(arg))) goto badarg; break;
@@ -15403,7 +15477,7 @@ static void trace_invoke_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
          log_str(tsc, "   ");
          log_item(tsc, TR7_FROM_INT(idx));
          log_str(tsc, ": ");
-         log_item(tsc, tsc->stack.cur[idx]);
+         log_item(tsc, DATA(tsc, idx));
          log_str(tsc, "\n");
       }
    }
@@ -15498,10 +15572,10 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
    if (dotted) {
       x = TR7_NIL;
       if ((unsigned)nargs > nparam)
-         x = tr7_cons_n(tsc, nargs - (int)nparam, &tsc->stack.cur[nparam], x);
+         x = tr7_cons_n(tsc, nargs - (int)nparam, &DATA(tsc, nparam), x);
       TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + nparam) = x;
    }
-   POP(tsc, nargs);
+   DATA_POP(tsc, nargs);
 
    /* evaluate the expresion in the current context */
 #if GLOBAL_STACK_SAFETY
@@ -15526,7 +15600,7 @@ static eval_status_t execute_ff(tr7_engine_t tsc, const tr7_C_func_def_t *ff, in
    if (nargs && ff->max_args < 0) {
          ilarg = -1 - ff->max_args;
          if (nargs >= ilarg) {
-            tsc->stack.cur[ilarg] = TR7_LIST_N(tsc, nargs - ilarg, &tsc->stack.cur[ilarg]);
+            DATA(tsc, ilarg) = TR7_LIST_N(tsc, nargs - ilarg, &DATA(tsc, ilarg));
             cntargs = ilarg + 1;
          }
    }
@@ -15589,16 +15663,16 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
          }
          if (nargs != 1)
             return raise_error_msg(tsc, "too much parameter argument");
-         value = tsc->stack.cur[0];
+         value = DATA(tsc, 0);
          converter = TR7_TO_PARAMETER(oper)->converter;
-         POP(tsc, 1);
+         DATA_POP(tsc, 1);
          if (TR7_IS_NIL(converter)) {
             set_value(tsc, value);
             parameter_set(tsc, oper, value);
             return Cycle_Continue;
          }
          save_code_next(tsc);
-         stack_push_safe_2(tsc, OPER(PARAMCVT), oper);
+         oper_push_safe_2(tsc, OPER(PARAMCVT), oper);
          return s_exec_1(tsc, converter, value);
 
       /* ELSE */
@@ -15783,7 +15857,7 @@ static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
 
       case INSTRID(ARG):
 
-         PUSH(tsc, tsc->values[0]);
+         DATA_PUSH(tsc, tsc->values[0]);
          break;
 
       case INSTRID(CALL):
@@ -15847,7 +15921,7 @@ i_proc:
 #else
             return raise_error_msg(tsc, "unbound variable");
 #endif
-         PUSH(tsc, val);
+         DATA_PUSH(tsc, val);
          break;
 
       case INSTRID(SETG):
@@ -15898,7 +15972,7 @@ i_proc:
 
          a1 = eprog.prog[pc++];
          val = TR7_VECTOR_ITEM(eprog.locals, a1);
-         PUSH(tsc, val);
+         DATA_PUSH(tsc, val);
          break;
 
       case INSTRID(SETL):
@@ -15933,7 +16007,7 @@ i_proc:
 
          a1 = eprog.prog[pc++];
          val = eprog.holders[a1];
-         PUSH(tsc, val);
+         DATA_PUSH(tsc, val);
          break;
 
       case INSTRID(IMM):
@@ -15948,7 +16022,7 @@ i_proc:
 
          a1 = eprog.prog[pc++];
          val = I2TR7((int16_t)a1);
-         PUSH(tsc, val);
+         DATA_PUSH(tsc, val);
          break;
 
       case INSTRID(MVAL):
@@ -15961,8 +16035,8 @@ i_proc:
       case INSTRID(MSET):
 
          a1 = eprog.prog[pc];
-         pc = do_multistore_values(&eprog, pc, &tsc->stack.cur[0], a1);
-         POP(tsc, a1);
+         pc = do_multistore_values(&eprog, pc, &DATA(tsc, 0), a1);
+         DATA_POP(tsc, a1);
          break;
 
       case INSTRID(LAMBDA):
@@ -16147,9 +16221,8 @@ i_proc:
 static eval_status_t main_loop(tr7_engine_t tsc)
 {
    eval_status_t es;
-   while(tsc->stack.cur != tsc->stack.tail) {
-      tr7_t oper = tsc->stack.cur[0];
-      POP(tsc, 1);
+   while(HAS_OPER(tsc)) {
+      tr7_t oper = OPER_ITEM_POP(tsc);
       if (IS_OPER(oper)) {
 #if USE_TR7_TRACE
          if (tsc->tracing) {
@@ -16208,13 +16281,13 @@ static eval_status_t main_loop(tr7_engine_t tsc)
 static void prepare_loop_exec(tr7_engine_t tsc)
 {
    guard_push(tsc, TR7_NIL, Guard_Type_Leave);
-   stack_push_safe_1(tsc, OPER(LEAVE));
+   oper_push_safe_1(tsc, OPER(LEAVE));
 }
 
 static eval_status_t execute_prog(tr7_engine_t tsc, tr7_t prog)
 {
    prepare_loop_exec(tsc);
-   stack_push_safe_2(tsc, OPER(PROG), prog);
+   oper_push_safe_2(tsc, OPER(PROG), prog);
    return main_loop(tsc);
 }
 
@@ -20700,7 +20773,7 @@ void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const char *fname)
 static int play(tr7_engine_t tsc)
 {
    eval_status_t sts;
-   stack_push_safe_1(tsc, OPER(REPL_READ));
+   oper_push_safe_1(tsc, OPER(REPL_READ));
    sts = main_loop(tsc);
    return sts == Cycle_Leave;
 }
@@ -20850,8 +20923,8 @@ tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args)
    tsc->playflags = 0;
    save_from_C_call(tsc);
    prepare_loop_exec(tsc);
-   nr = stack_push_list(tsc, args);
-   stack_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nr), func);
+   nr = data_stack_push_list(tsc, args);
+   oper_push_safe_3(tsc, OPER(CALL), TR7_FROM_INT(nr), func);
    main_loop(tsc);
    tsc->playflags = old_loadflags;
    restore_from_C_call(tsc);
