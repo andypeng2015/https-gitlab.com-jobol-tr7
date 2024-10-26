@@ -1279,11 +1279,9 @@ tr7> (let ((f (open-input-file "test-ref.scm.aux"))) (cat-port f) (close-port f)
 tr7> (call-with-input-file "test-ref.scm.aux" cat-port)
 (display "COUCOU\n")
 (display "KUKU\n")
-#t
 tr7> (call-with-port (open-input-file "test-ref.scm.aux") cat-port)
 (display "COUCOU\n")
 (display "KUKU\n")
-#t
 tr7> (define (cat) (cat-port (current-input-port)))
 tr7> (with-input-from-file "test-ref.scm.aux" cat)
 (display "COUCOU\n")
