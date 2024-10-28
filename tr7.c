@@ -1403,7 +1403,6 @@ struct cpl_s
    tr7_t         filename;    /* filename */
    tr7_t         linetrack;   /* alist of compiled line starts */
    tr7_t         cur_line;    /* current line */
-   int           force_line;  /* force line start */
 
    /* encoded positions */
    unsigned      szlines;     /* allocated size for encoded lines */
@@ -8427,18 +8426,24 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
 #if USE_TR7_DEBUG && DEBUG_LINES
 static unsigned line_of_pos(const uint8_t *lines, unsigned szlines, unsigned pos)
 {
-   unsigned ili = 0, lif = 0, pof = 0, li, po;
+   unsigned ili = 0, lif, po;
+   /* the line at start */
+   lif = (unsigned)(lines[ili] & 127);
+   while (lines[ili++] & 128)
+      lif = (lif << 7) | (unsigned)(lines[ili] & 127);
+   /* search line of the position */
    while(ili < szlines) {
-      li = (unsigned)(lines[ili] & 127);
-      while (lines[ili++] & 128)
-         li = (li << 7) | (unsigned)(lines[ili] & 127);
+      /* get position */
       po = (unsigned)(lines[ili] & 127);
       while (lines[ili++] & 128)
          po = (po << 7) | (unsigned)(lines[ili] & 127);
-      if (po >= pof && po <= pos) {
-         lif = li;
-         pof = po;
-      }
+      /* leave when pos found */
+      if (po > pos)
+         break;
+      /* get line */
+      lif = (unsigned)(lines[ili] & 127);
+      while (lines[ili++] & 128)
+         lif = (lif << 7) | (unsigned)(lines[ili] & 127);
    }
    return lif;
 }
@@ -16311,7 +16316,6 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
       cpl->cur_line = linetrack;
    else
       cpl->cur_line = TR7_FROM_INT(0);
-   cpl->force_line = 1;
    cpl->filename = filename;
    error->line = 0;
 
@@ -16337,7 +16341,6 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
    cpl->linetrack = upper->linetrack;
    cpl->cur_line = upper->cur_line;
    cpl->filename = upper->filename;
-   cpl->force_line = 1;
 
    cpl->szlines = upper->szlines - upper->poslines;
    cpl->lines = &upper->lines[upper->poslines];
@@ -16584,15 +16587,20 @@ static int cpl_encode_line(cpl_t cpl)
    int rc = 0;
    unsigned li = (unsigned)TR7_TO_UINT(cpl->cur_line);
 
-   /* is a new valid line ? */
-   if (li && li != cpl->curline) {
-      /* yes, record it */
-      cpl->curline = li;
-      /* encode its value and the position in code */
+   /* is begin ? */
+   if (cpl->poslines == 0)
       rc = cpl_encode_line_put(cpl, li, 0);
+   /* is a new valid line ? */
+   else if (li != cpl->curline) {
+      /* encode the position in code except first time */
+      rc = cpl_encode_line_put(cpl, cpl->poscode, 0);
+      /* encode line number */
       if (rc >= 0)
-         rc = cpl_encode_line_put(cpl, cpl->poscode, 0);
+         rc = cpl_encode_line_put(cpl, li, 0);
    }
+
+   /* record the line */
+   cpl->curline = li;
    return rc;
 }
 #else
@@ -16948,6 +16956,18 @@ static uint16_t ungoto(uint16_t *code, uint16_t off)
    return off;
 }
 
+#if USE_TR7_DEBUG && DEBUG_LINES
+static unsigned KIM_put(uint8_t *dest, unsigned value)
+{
+   unsigned i = 7, n = 1;
+   while (value >= (1U << i) && (1 << i) != 0)
+      n++, i += 7;
+   for (i -= 7 ; i > 0 ; i -= 7)
+      *dest++ = 128 | (127 & (value >> i));
+   *dest = (uint8_t)(value & 127);
+   return n;
+}
+#endif
 
 static int cpl_finalize_code(cpl_t cpl)
 {
@@ -16960,6 +16980,11 @@ static int cpl_finalize_code(cpl_t cpl)
    uint16_t recode[lencode];
    uint16_t renum[lencode];
    unsigned rpos, wpos;
+#if USE_TR7_DEBUG && DEBUG_LINES
+   unsigned lenlines = cpl->poslines;
+   uint8_t  *lines = cpl->lines;
+   uint8_t  relines[lencode];
+#endif
 
    /* first pass */
    for (wpos = rpos = 0 ; rpos < lencode ; ) {
@@ -17050,6 +17075,24 @@ static int cpl_finalize_code(cpl_t cpl)
    }
    memcpy(code, recode, wpos * sizeof *code);
    cpl->poscode = wpos;
+
+#if USE_TR7_DEBUG && DEBUG_LINES
+   for(rpos = wpos = 0 ;;) {
+      unsigned x = (unsigned)(lines[rpos] & 127);
+      while (lines[rpos++] & 128)
+         x = (x << 7) | (unsigned)(lines[rpos] & 127);
+      wpos += KIM_put(&relines[wpos], x);
+      if (rpos >= lenlines)
+         break;
+      x = (unsigned)(lines[rpos] & 127);
+      while (lines[rpos++] & 128)
+         x = (x << 7) | (unsigned)(lines[rpos] & 127);
+      x = renum[x];
+      wpos += KIM_put(&relines[wpos], x);
+   }
+   memcpy(lines, relines, wpos);
+   cpl->poslines = wpos;
+#endif
 
    /*  pass: change target addresses */
    return 0;
@@ -17931,20 +17974,13 @@ static int syn_if(cpl_t cpl, tr7_t args)
       neg = 1 - neg;
    }
    /* compile condition */
-#if USE_TR7_DEBUG && DEBUG_LINES
-   cpl->force_line = 1;
-#endif
    rc = compile_expression(cpl, cond);
    if (rc >= 0)
       rc = cpl_emit_if(cpl, lblelse, neg);
 
    /* compile then term */
-   if (rc >= 0) {
-#if USE_TR7_DEBUG && DEBUG_LINES
-      cpl->force_line = 1;
-#endif
+   if (rc >= 0)
       rc = compile_expression(cpl, blocthen);
-   }
 
    /* compile optional else term */
    if (rc >= 0) {
@@ -17952,12 +17988,8 @@ static int syn_if(cpl_t cpl, tr7_t args)
          rc = cpl_emit_goto(cpl, lblend);
          if (rc >= 0)
             rc = cpl_set_label(cpl, lblelse);
-         if (rc >= 0) {
-#if USE_TR7_DEBUG && DEBUG_LINES
-            cpl->force_line = 1;
-#endif
+         if (rc >= 0)
             rc = compile_expression(cpl, blocelse);
-         }
       }
    }
 
@@ -19977,7 +20009,6 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
       linetrack = cpl->linetrack;
       cur_line = cpl->cur_line;
       filename = cpl->filename;
-      cpl->force_line = 1;
       cpl->cur_line = cpl->tsc->last_line;
       cpl->filename = cpl->tsc->values[1];
       cpl->linetrack = cpl->tsc->values[2];
@@ -19991,7 +20022,6 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
       }
 
 #if USE_TR7_DEBUG && DEBUG_LINES
-      cpl->force_line = 1;
       cpl->cur_line = cur_line;
       cpl->filename = filename;
       cpl->linetrack = linetrack;
