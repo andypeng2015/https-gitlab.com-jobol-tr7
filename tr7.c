@@ -1383,9 +1383,11 @@ struct cpl_s
    int           inlet;       /* 0 at global scope, 1 in let or lambda */
 
    /* manage variables */
-   int           count;       /* count of variables */
-   tr7_t         vars;        /* list of pairs (symbol . index) */
+   int           varcount;    /* count of variables */
+   tr7_t         vars;        /* list of pairs (symbol index . inclosure) */
    tr7_t         vsyn;        /* list of pairs (syntax . vars) */
+   int           clocount;    /* count of closure variables for sub-lambdas */
+   short         useclo;      /* use at least one variable of the closure */
 
    /* track of stack requirement */
    int           std;         /* current stack depth */
@@ -16269,9 +16271,11 @@ static void cpl_common_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    cpl->tsc = tsc;
    cpl->error = error;
 
-   cpl->count = 0;
+   cpl->varcount = 0;
    cpl->vars = TR7_NIL;
    cpl->vsyn = TR7_NIL;
+   cpl->clocount = 0;
+   cpl->useclo = 0;
 
    cpl->std = 0;
    cpl->maxstd = 0;
@@ -16805,10 +16809,7 @@ static int cpl_emit_quote(cpl_t cpl, tr7_t value)
 
 static int cpl_emit_set_var_local(cpl_t cpl, int num, int depth)
 {
-   unsigned idxarg = (unsigned)num;
-   return depth
-               ? cpl_encode_instr_uint_uint(cpl, INSTRID(SETL), idxarg, (unsigned)depth)
-               : cpl_encode_instr_uint(cpl, INSTRID(SETL0), idxarg);
+   return cpl_encode_instr_uint_uint(cpl, INSTRID(SETL), (unsigned)num, (unsigned)depth);
 }
 
 static int cpl_emit_set_var_global(cpl_t cpl, tr7_t box)
@@ -16818,10 +16819,7 @@ static int cpl_emit_set_var_global(cpl_t cpl, tr7_t box)
 
 static int cpl_emit_get_var_local(cpl_t cpl, int depth, int num)
 {
-   unsigned idxarg = (unsigned)num;
-   return depth
-               ? cpl_encode_instr_uint_uint(cpl, INSTRID(GETL), idxarg, (unsigned)depth)
-               : cpl_encode_instr_uint(cpl, INSTRID(GETL0), idxarg);
+   return cpl_encode_instr_uint_uint(cpl, INSTRID(GETL), (unsigned)num, (unsigned)depth);
 }
 
 static int cpl_emit_get_var_global(cpl_t cpl, tr7_t box)
@@ -16976,7 +16974,6 @@ static int cpl_finalize_code(cpl_t cpl)
    uint8_t  mode;
    uint16_t *code = cpl->code;
    unsigned lencode = cpl->poscode;
-   unsigned nvars = (unsigned)cpl->count;
    uint16_t recode[lencode];
    uint16_t renum[lencode];
    unsigned rpos, wpos;
@@ -17012,6 +17009,15 @@ static int cpl_finalize_code(cpl_t cpl)
       case INSTRID(GETL):
       case INSTRID(GETLA):
       case INSTRID(SETL):
+         code[rpos + 1] += Frame_Idx_Arg0;
+         if (code[rpos + 2] == 0) {
+            /* !! expecting GETL0=GETL+1, GETLA0=GETLA+1 and SETL0=SETL+1 !! */
+            recode[wpos++] = instr + 1;
+            recode[wpos++] = code[rpos + 1];
+            rpos += 3;
+            continue;
+         }
+         break;
       case INSTRID(GETL0):
       case INSTRID(GETLA0):
       case INSTRID(SETL0):
@@ -17113,7 +17119,7 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
 
    /* create the program */
    *result = make_prog(cpl->tsc,
-         nargs, dotted, cpl->count, cpl->maxstd,
+         nargs, dotted, cpl->varcount, cpl->maxstd,
          cpl->code, cpl->poscode,
          cpl->holders
 #if USE_TR7_DEBUG
@@ -17170,6 +17176,20 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
    return TR7EQ(cpl_get_pseudo_symbol_name(cpl, item), keyword);
 }
 /*
+* check closure requirement
+*/
+static int check_closure(cpl_t cpl, cpl_t it, int depth, tr7_t vinfo)
+{
+   if (depth > 0) {
+      if (!TR7_IS_TRUE(TR7_CDR(vinfo))) {
+         it->clocount++;
+         TR7_CDR(vinfo) = TR7_TRUE;
+      }
+      cpl->useclo = 1;
+   }
+   return depth + 1;
+}
+/*
 * find the compiling environment item of symbol in a given environment
 * if not found, either return NULL or create it if create isn't null
 * return its value if found and its level as below:
@@ -17188,12 +17208,12 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
    tr7_t plo;
 
    /* search locally bound symbol */
-   for (it = cpl, depth = 1 ; it != NULL ; it = it->upper, depth++) {
+   for (it = cpl, depth = 0 ; it != NULL ; it = it->upper, depth++) {
       envit = tr7_assq_pair(symbol, it->vars);
       if (envit != NULL) {
          /* found local, return its compiling environment item and depth */
          *cplenvit = envit;
-         return depth;
+         return check_closure(cpl, it, depth, TR7_PAIR_CDR(envit));
       }
    }
 
@@ -17205,18 +17225,18 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
          envit = environment_make_item(cpl->tsc, env, symbol, TR7_VOID, 1);
       *cplenvit = envit;
       return envit != NULL ? 0
-                           : create ? cpl_oom(cpl)
-                                    : cpl_error_validity(cpl, "undefined variable", symbol);
+                  : create ? cpl_oom(cpl)
+                           : cpl_error_validity(cpl, "undefined variable", symbol);
    }
 
    /* comes from syntax expansion, get its compiling environment item */
    plo = SYNVAR_ENVIT(symbol);
    *cplenvit = TR7_TO_PAIR(plo);
    /* search if locally bound */
-   for (it = cpl, depth = 1 ; it != NULL ; it = it->upper, depth++) {
+   for (it = cpl, depth = 0 ; it != NULL ; it = it->upper, depth++) {
       envit = tr7_memq_pair(plo, it->vars);
       if (envit != NULL)
-         return depth;
+         return check_closure(cpl, it, depth, TR7_CDR(plo));
    }
    return 0;
 }
@@ -17283,7 +17303,8 @@ static int compile_is_value(cpl_t cpl, tr7_t symbol, tr7_t expected)
 */
 static int compile_declare_var_local(cpl_t cpl, tr7_t symbol)
 {
-   tr7_t vardef = TR7_CONS2(cpl->tsc, symbol, TR7_FROM_INT(cpl->count++));
+   int ivar = cpl->varcount++;
+   tr7_t vardef = TR7_CONS3(cpl->tsc, symbol, TR7_FROM_INT(ivar), TR7_FALSE);
    cpl->vars = TR7_CONS2(cpl->tsc, vardef, cpl->vars);
    return 0;
 }
@@ -17413,7 +17434,7 @@ static int compile_set_var(cpl_t cpl, tr7_t name, int create)
       if (rc >= 0) {
          value = TR7_PAIR_CDR(envit);
          if (rc > 0)
-            rc = cpl_emit_set_var_local(cpl, TR7_TO_INT(value), rc - 1);
+            rc = cpl_emit_set_var_local(cpl, TR7_TO_INT(TR7_CAR(value)), rc - 1);
          else if (IS_BOX(value))
             rc = cpl_emit_set_var_global(cpl, value);
          else
@@ -17438,7 +17459,7 @@ static int compile_get_var(cpl_t cpl, tr7_t name)
          if (IS_SYNTAX(value) || TR7_IS_TRANSFORM(value))
             rc = cpl_error_validity(cpl, "symbol is a syntax", name);
          else if (rc > 0)
-            rc = cpl_emit_get_var_local(cpl, rc - 1, TR7_TO_INT(value));
+            rc = cpl_emit_get_var_local(cpl, rc - 1, TR7_TO_INT(TR7_CAR(value)));
          else if (IS_BOX(value))
             rc = cpl_emit_get_var_global(cpl, value);
          else
@@ -20513,7 +20534,7 @@ static int compile_make_prog(cpl_t cpl, tr7_t *prog)
 {
    int rc;
    *prog = TR7_VOID;
-   if (cpl->count <= 0 && cpl->poscode == 0)
+   if (cpl->varcount <= 0 && cpl->poscode == 0)
       rc = 0;
    else
       rc = cpl_make_prog(cpl, TR7_VOID, 0, 0, prog);
@@ -21059,11 +21080,11 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
    _INSTR__(GETGA)         /* (GETGA LOC ...)        push [LOC]            */
    _INSTR__(SETG)          /* (SETG LOC ...)         set [LOC] with VAL    */
    _INSTR__(GETL)          /* (GETL I N ...)         set VAL with [N/I]    */
-   _INSTR__(GETL0)         /* (GETL0 I ...)          set VAL with [0/I]    */
+   _INSTR__(GETL0)         /* (GETL0 I ...)          set VAL with [0/I] !! must be just after GETL !! */
    _INSTR__(GETLA)         /* (GETLA I N ...)        push [N/I]            */
-   _INSTR__(GETLA0)        /* (GETLA0 I ...)         push [0/I]            */
+   _INSTR__(GETLA0)        /* (GETLA0 I ...)         push [0/I]         !! must be just after GETLA !! */
    _INSTR__(SETL)          /* (SETL I N ...)         set [N/I] with VAL    */
-   _INSTR__(SETL0)         /* (SETL0 I ...)          set [0/I] with VAL    */
+   _INSTR__(SETL0)         /* (SETL0 I ...)          set [0/I] with VAL !! must be just after SETL !! */
    _INSTR__(QUOTE)         /* (QUOTE X ...)          set VAL with X        */
    _INSTR__(QUOTA)         /* (QUOTA X ...)          push X                */
    _INSTR__(IMM)           /* (IMM X ...)            set VAL with TR7(X)   */
