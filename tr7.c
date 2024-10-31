@@ -1384,8 +1384,10 @@ struct cpl_s
 
    /* manage variables */
    int           varcount;    /* count of variables */
-   tr7_t         vars;        /* list of pairs (symbol index . inclosure) */
-   tr7_t         vsyn;        /* list of pairs (syntax . vars) */
+   tr7_t         vars;        /* list of variables ((symbol index . closure-index) ...) */
+   tr7_t         vsyn;        /* list of syntaxic variables ((syntax . vars) ...) */
+   tr7_t         cscope;      /* current scope (parent . vars) */
+   tr7_t         scopes;      /* list of scopes ((parent . vars) ...) */
    int           clocount;    /* count of closure variables for sub-lambdas */
    short         useclo;      /* use at least one variable of the closure */
 
@@ -1419,7 +1421,7 @@ struct cpl_s
 typedef struct
 {
    tr7_t  vars;      /* saved vars */
-   tr7_t  vsyn;      /* list of pairs (syntax . vars) */
+   tr7_t  vsyn;      /* saved vsyn */
    int    inlet;     /* saved inlet */
 }
    cpl_vars_t;
@@ -8356,6 +8358,7 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(GETLA0)] = "GETLA0",
    [INSTRID(SETL)] = "SETL",
    [INSTRID(SETL0)] = "SETL0",
+   [INSTRID(CP0)] = "CP0",
    [INSTRID(QUOTE)] = "QUOTE",
    [INSTRID(QUOTA)] = "QUOTA",
    [INSTRID(IMM)] = "IMM",
@@ -8399,6 +8402,7 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(GETLA0)] = DECODE_MODE_IU,
    [INSTRID(SETL)] = DECODE_MODE_IUU,
    [INSTRID(SETL0)] = DECODE_MODE_IU,
+   [INSTRID(CP0)] = DECODE_MODE_IUU,
    [INSTRID(QUOTE)] = DECODE_MODE_IV,
    [INSTRID(QUOTA)] = DECODE_MODE_IV,
    [INSTRID(IMM)] = DECODE_MODE_ID,
@@ -15531,17 +15535,19 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
 #endif
 
    /* set locals with arguments */
-   if (nparam > 0)
-      memcpy(&TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0), tsc->stack.data, nparam * sizeof(tr7_t));
-   while (nparam < nlocals)
-      TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + --nlocals) = TR7_VOID;
    if (dotted) {
       x = TR7_NIL;
       if ((unsigned)nargs > nparam)
          x = tr7_cons_n(tsc, nargs - (int)nparam, &DATA(tsc, nparam), x);
-      TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + nparam) = x;
+      TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + --nlocals) = x;
+   }
+   if (nparam > 0) {
+      memcpy(&TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + nlocals - nparam), tsc->stack.data, nparam * sizeof(tr7_t));
+      nlocals -= nparam;
    }
    DATA_POP(tsc, nargs);
+   while (nlocals)
+      TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + --nlocals) = TR7_VOID;
 
    /* evaluate the expresion in the current context */
 #if GLOBAL_STACK_SAFETY
@@ -15961,6 +15967,14 @@ i_proc:
          TR7_VECTOR_ITEM(eprog.locals, a1) = val;
          break;
 
+      case INSTRID(CP0):
+
+         a1 = eprog.prog[pc++];
+         val = TR7_VECTOR_ITEM(eprog.locals, a1);
+         a2 = eprog.prog[pc++];
+         TR7_VECTOR_ITEM(eprog.locals, a2) = val;
+         break;
+
       case INSTRID(QUOTE):
 
          a1 = eprog.prog[pc++];
@@ -16274,6 +16288,8 @@ static void cpl_common_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    cpl->varcount = 0;
    cpl->vars = TR7_NIL;
    cpl->vsyn = TR7_NIL;
+   cpl->cscope = TR7_NIL;
+   cpl->scopes = TR7_NIL;
    cpl->clocount = 0;
    cpl->useclo = 0;
 
@@ -16518,6 +16534,32 @@ static void cpl_report_error(cpl_t cpl)
          memcpy(&sbuf[sizeof sbuf - 4], "...", 4);
          set_error_msg_obj(tsc, sbuf, error->args, 1);
       }
+   }
+}
+/*
+* start a new scope
+*/
+static int cpl_scope_enter(cpl_t cpl)
+{
+   tr7_t scope = TR7_CONS2(cpl->tsc, cpl->cscope, TR7_NIL);
+   tr7_t all = TR7_CONS2(cpl->tsc, scope, cpl->scopes);
+   if (TR7_IS_NIL(scope) || TR7_IS_NIL(all))
+      return cpl_oom(cpl);
+   cpl->cscope = scope;
+   cpl->scopes = all;
+   return 0;
+}
+/*
+* terminates the current scope and record its vars
+*/
+static void cpl_scope_leave(cpl_t cpl)
+{
+   tr7_t scope = cpl->cscope;
+   if (TR7_IS_NIL(scope))
+      cpl_error_internal(cpl, "bad scope leave", TR7_VOID);
+   else {
+      TR7_CDR(scope) = cpl->vars;
+      cpl->cscope = TR7_CAR(scope);
    }
 }
 /*
@@ -16817,7 +16859,7 @@ static int cpl_emit_set_var_global(cpl_t cpl, tr7_t box)
    return cpl_encode_instr_value(cpl, INSTRID(SETG), box);
 }
 
-static int cpl_emit_get_var_local(cpl_t cpl, int depth, int num)
+static int cpl_emit_get_var_local(cpl_t cpl, int num, int depth)
 {
    return cpl_encode_instr_uint_uint(cpl, INSTRID(GETL), (unsigned)num, (unsigned)depth);
 }
@@ -16967,28 +17009,94 @@ static unsigned KIM_put(uint8_t *dest, unsigned value)
 }
 #endif
 
-static int cpl_finalize_code(cpl_t cpl)
+static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
 {
-   unsigned idx, nargs;
+   unsigned idx, lopa;
    uint16_t instr, off;
    uint8_t  mode;
    uint16_t *code = cpl->code;
    unsigned lencode = cpl->poscode;
-   uint16_t recode[lencode];
-   uint16_t renum[lencode];
+   unsigned upperlencode = lencode + (unsigned)nargs * 3;
+   uint16_t recode[upperlencode];
+   uint16_t renum[upperlencode];
    unsigned rpos, wpos;
+   unsigned nvars = (unsigned)cpl->varcount;
+   int16_t  revars[nvars];
+   tr7_t    itsco, itvar, vdef;
+   unsigned locvc, clovc, vc, ivar, iv;
 #if USE_TR7_DEBUG && DEBUG_LINES
    unsigned lenlines = cpl->poslines;
    uint8_t  *lines = cpl->lines;
    uint8_t  relines[lencode];
 #endif
 
+   /* init of variable setting */
+   for (idx = 0 ; idx < nvars ; idx++)
+      revars[idx] = -1;
+
+   /* compute locvc, the effective count of local variables */
+   locvc = 0;
+   for(itsco = cpl->scopes ; !TR7_IS_NIL(itsco) ; itsco = TR7_CDR(itsco)) {
+      vc = 0;
+      for (itvar = TR7_CDAR(itsco) ; !TR7_IS_NIL(itvar) ; itvar = TR7_CDR(itvar)) {
+         vdef = TR7_CDAR(itvar);
+         if (TR7_IS_PAIR(vdef)) {
+            if (TR7_TO_INT(TR7_CAR(vdef)) >= nargs && TR7_IS_FALSE(TR7_CDR(vdef)))
+               vc++;
+         }
+      }
+      if (vc > locvc)
+         locvc = vc;
+   }
+   clovc = (unsigned)cpl->clocount;
+
+   /*
+   * assign number to variables according to the below scheme
+   *
+   *       C0 C1 ... Cc L0 L1 ... Ll A0 A1 ... Aa
+   *       <----------> <----------> <---------->
+   *          clovc        locvc        nargs
+   */
+   wpos = 0;
+   for(itsco = cpl->scopes ; !TR7_IS_NIL(itsco) ; itsco = TR7_CDR(itsco)) {
+      /* get var scope count */
+      vc = 0;
+      for (itvar = TR7_CDAR(itsco) ; !TR7_IS_NIL(itvar) ; itvar = TR7_CDR(itvar)) {
+         vdef = TR7_CDAR(itvar);
+         if (TR7_TO_INT(TR7_CAR(vdef)) >= nargs && TR7_IS_FALSE(TR7_CDR(vdef)))
+            vc++;
+      }
+      /* assign numbers to vars */
+      iv = 0;
+      for (itvar = TR7_CDAR(itsco) ; !TR7_IS_NIL(itvar) ; itvar = TR7_CDR(itvar)) {
+         vdef = TR7_CDAR(itvar);
+         if (TR7_IS_PAIR(vdef)) {
+            idx = TR7_TO_UINT(TR7_CAR(vdef));
+            if (!TR7_IS_FALSE(TR7_CDR(vdef)))
+               ivar = TR7_TO_UINT(TR7_CDR(vdef));
+            else if (idx < (unsigned)nargs)
+               ivar = clovc + locvc + idx;
+            else
+               ivar = clovc + locvc - vc + iv++;
+            if (revars[idx] < 0) {
+               revars[idx] = ivar;
+               if (idx  < (unsigned)nargs && ivar < clovc) {
+                  recode[wpos++] = INSTRID(CP0);
+                  recode[wpos++] = Frame_Idx_Arg0 + clovc + locvc + idx;
+                  recode[wpos++] = Frame_Idx_Arg0 + ivar;
+               }
+            }
+         }
+      }
+   }
+   cpl->varcount = (int)(clovc + locvc + (unsigned)nargs);
+
    /* first pass */
-   for (wpos = rpos = 0 ; rpos < lencode ; ) {
+   for (rpos = 0 ; rpos < lencode ; ) {
       renum[rpos] = wpos;
       instr = code[rpos];
       mode  = decode_instr_modes[instr];
-      nargs = (unsigned)DECODE_LENGTH(mode);
+      lopa = (unsigned)DECODE_LENGTH(mode);
       switch(instr) {
       case INSTRID(GOTO):
          off = ungoto(code, code[rpos + 1]);
@@ -17009,11 +17117,14 @@ static int cpl_finalize_code(cpl_t cpl)
       case INSTRID(GETL):
       case INSTRID(GETLA):
       case INSTRID(SETL):
-         code[rpos + 1] += Frame_Idx_Arg0;
-         if (code[rpos + 2] == 0) {
+         if (code[rpos + 2] > 0)
+            code[rpos + 1] = Frame_Idx_Arg0 + code[rpos + 1];
+         else if (revars[code[rpos + 1]] < (int)clovc)
+            code[rpos + 1] = Frame_Idx_Arg0 + revars[code[rpos + 1]];
+         else {
             /* !! expecting GETL0=GETL+1, GETLA0=GETLA+1 and SETL0=SETL+1 !! */
             recode[wpos++] = instr + 1;
-            recode[wpos++] = code[rpos + 1];
+            recode[wpos++] = Frame_Idx_Arg0 + revars[code[rpos + 1]];
             rpos += 3;
             continue;
          }
@@ -17021,7 +17132,7 @@ static int cpl_finalize_code(cpl_t cpl)
       case INSTRID(GETL0):
       case INSTRID(GETLA0):
       case INSTRID(SETL0):
-         code[rpos + 1] += Frame_Idx_Arg0;
+         code[rpos + 1] = Frame_Idx_Arg0 + revars[code[rpos + 1]];
          break;
       case INSTRID(ARG):
       case INSTRID(CALL):
@@ -17054,17 +17165,17 @@ static int cpl_finalize_code(cpl_t cpl)
          break;
       }
       /* copy of the instruction */
-      for (idx = 0 ; idx <= nargs ; idx++)
+      for (idx = 0 ; idx <= lopa ; idx++)
          recode[wpos + idx] = code[rpos + idx];
       wpos += idx;
-      rpos += 1 + nargs;
+      rpos += 1 + lopa;
    }
 
    /* second pass */
    for (rpos = 0 ; rpos < wpos ; ) {
       instr = recode[rpos];
       mode  = decode_instr_modes[instr];
-      nargs = (unsigned)DECODE_LENGTH(mode);
+      lopa = (unsigned)DECODE_LENGTH(mode);
       switch(instr) {
       case INSTRID(GOTO):
       case INSTRID(IFTRUE):
@@ -17077,7 +17188,7 @@ static int cpl_finalize_code(cpl_t cpl)
       default:
          break;
       }
-      rpos += 1 + nargs;
+      rpos += 1 + lopa;
    }
    memcpy(code, recode, wpos * sizeof *code);
    cpl->poscode = wpos;
@@ -17115,7 +17226,7 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
    /* fix holders order */
    cpl->holders = tr7_reverse_in_place(cpl->holders, TR7_NIL);
 
-   cpl_finalize_code(cpl);
+   cpl_finalize_code(cpl, nargs, dotted);
 
    /* create the program */
    *result = make_prog(cpl->tsc,
@@ -17178,12 +17289,13 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
 /*
 * check closure requirement
 */
-static int check_closure(cpl_t cpl, cpl_t it, int depth, tr7_t vinfo)
+static int check_closure(cpl_t cpl, cpl_t it, int depth, tr7_pair_t *cplenvit)
 {
    if (depth > 0) {
-      if (!TR7_IS_TRUE(TR7_CDR(vinfo))) {
+      tr7_t vinfo = TR7_PAIR_CDR(*cplenvit);
+      if (TR7_IS_FALSE(TR7_CDR(vinfo))) {
+         TR7_CDR(vinfo) = TR7_FROM_INT(it->clocount);
          it->clocount++;
-         TR7_CDR(vinfo) = TR7_TRUE;
       }
       cpl->useclo = 1;
    }
@@ -17213,7 +17325,7 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
       if (envit != NULL) {
          /* found local, return its compiling environment item and depth */
          *cplenvit = envit;
-         return check_closure(cpl, it, depth, TR7_PAIR_CDR(envit));
+         return check_closure(cpl, it, depth, cplenvit);
       }
    }
 
@@ -17236,7 +17348,7 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
    for (it = cpl, depth = 0 ; it != NULL ; it = it->upper, depth++) {
       envit = tr7_memq_pair(plo, it->vars);
       if (envit != NULL)
-         return check_closure(cpl, it, depth, TR7_CDR(plo));
+         return check_closure(cpl, it, depth, cplenvit);
    }
    return 0;
 }
@@ -17433,8 +17545,10 @@ static int compile_set_var(cpl_t cpl, tr7_t name, int create)
       rc = compile_search_cplenvit(cpl, name, &envit, create);
       if (rc >= 0) {
          value = TR7_PAIR_CDR(envit);
-         if (rc > 0)
-            rc = cpl_emit_set_var_local(cpl, TR7_TO_INT(TR7_CAR(value)), rc - 1);
+         if (rc > 1)
+            rc = cpl_emit_set_var_local(cpl, TR7_TO_INT(TR7_CDR(value)), rc - 1);
+         else if (rc == 1)
+            rc = cpl_emit_set_var_local(cpl, TR7_TO_INT(TR7_CAR(value)), 0);
          else if (IS_BOX(value))
             rc = cpl_emit_set_var_global(cpl, value);
          else
@@ -17458,8 +17572,10 @@ static int compile_get_var(cpl_t cpl, tr7_t name)
          value = TR7_PAIR_CDR(envit);
          if (IS_SYNTAX(value) || TR7_IS_TRANSFORM(value))
             rc = cpl_error_validity(cpl, "symbol is a syntax", name);
-         else if (rc > 0)
-            rc = cpl_emit_get_var_local(cpl, rc - 1, TR7_TO_INT(TR7_CAR(value)));
+         else if (rc > 1)
+            rc = cpl_emit_get_var_local(cpl, TR7_TO_INT(TR7_CDR(value)), rc - 1);
+         else if (rc == 1)
+            rc = cpl_emit_get_var_local(cpl, TR7_TO_INT(TR7_CAR(value)), 0);
          else if (IS_BOX(value))
             rc = cpl_emit_get_var_global(cpl, value);
          else
@@ -17574,6 +17690,9 @@ static int compile_lambda_body(cpl_t upper, tr7_t procname, tr7_t formals, tr7_t
 
    /* initialize context */
    cpl_enter(&lcpl, upper);
+   rc = cpl_scope_enter(&lcpl);
+   if (rc < 0)
+      return cpl_leave(&lcpl, rc);
 
    /* declare formals */
    for (nfor = 0 ; TR7_IS_PAIR(formals) ; formals = TR7_CDR(formals)) {
@@ -17600,6 +17719,7 @@ static int compile_lambda_body(cpl_t upper, tr7_t procname, tr7_t formals, tr7_t
 
    /* compile the body */
    rc = compile_body(&lcpl, body);
+   cpl_scope_leave(&lcpl);
    if (rc >= 0)
       /* make the prog */
       rc = cpl_make_prog(&lcpl, procname, nfor, dot, proc);
@@ -17723,14 +17843,15 @@ static int compile_let_lambda(cpl_t cpl, tr7_t args)
    }
    if (rc >= 0 && !TR7_IS_NIL(iter))
       rc = cpl_error_syntax(cpl, "invalid binding end", iter);
-   if (rc < 0)
-      return rc;
 
    /* start compiling */
    cpl_vars_save(cpl, &savars);
+   if (rc >= 0)
+      rc = cpl_scope_enter(cpl);
 
    /* compile the arguments of the call to the lambda */
-   rc = compile_exprlist2_args(cpl, decls);
+   if (rc >= 0)
+      rc = compile_exprlist2_args(cpl, decls);
 
    /* declare, compile and set the lambda by its name */
    if (rc >= 0)
@@ -17745,6 +17866,7 @@ static int compile_let_lambda(cpl_t cpl, tr7_t args)
       rc = cpl_emit_call(cpl, nargs);
 
    /* done */
+   cpl_scope_leave(cpl);
    cpl_vars_restore(cpl, &savars);
    return rc;
 }
@@ -18371,16 +18493,17 @@ static int cpl_let(cpl_t cpl, tr7_t args, int options)
    /* create the vars */
    cpl_vars_save(cpl, &oldvars);
    cpl_vars_save(cpl, &evalvars);
+   rc = cpl_scope_enter(cpl);
+   if (rc < 0)
+      return rc;
    if (!(options & CPL_LET_STAR))
       for (iter = bindings ; TR7_IS_PAIR(iter) ; iter = TR7_CDR(iter)) {
          term = TR7_CAR(iter);
          if (!TR7_IS_PAIR(term))
             return cpl_error_syntax(cpl, "bad binding", term);
          rc = cpl_decl_vars(cpl, TR7_CAR(term));
-         if (rc < 0) {
-            cpl_vars_restore(cpl, &oldvars);
+         if (rc < 0)
             return rc;
-         }
       }
    cpl_vars_save(cpl, &setvars);
 
@@ -18412,6 +18535,7 @@ static int cpl_let(cpl_t cpl, tr7_t args, int options)
    if (rc >= 0)
       rc = compile_body(cpl, body);
 
+   cpl_scope_leave(cpl);
    cpl_vars_restore(cpl, &oldvars);
    return rc < 0 ? rc : 0;
 }
@@ -18646,9 +18770,6 @@ static int syn_do(cpl_t cpl, tr7_t args)
    label_t lblagain, lblend;
    cpl_vars_t savar;
 
-   /* init */
-   cpl_vars_save(cpl, &savar);
-
    /* extract bindings specs */
    it = args;
    if (!TR7_IS_PAIR(it))
@@ -18668,8 +18789,13 @@ static int syn_do(cpl_t cpl, tr7_t args)
    test = TR7_CAR(it);
    resu = TR7_CDR(it);
 
+   /* init */
+   cpl_vars_save(cpl, &savar);
+   rc = cpl_scope_enter(cpl);
+
    /* make the labels */
-   rc = cpl_make_label(cpl, &lblagain);
+   if (rc >= 0)
+      rc = cpl_make_label(cpl, &lblagain);
    if (rc >= 0)
       rc = cpl_make_label(cpl, &lblend);
 
@@ -18722,6 +18848,7 @@ static int syn_do(cpl_t cpl, tr7_t args)
       rc = compile_optional_sequence(cpl, resu);
 
    /* restore vars */
+   cpl_scope_leave(cpl);
    cpl_vars_restore(cpl, &savar);
    return rc;
 }
@@ -18792,9 +18919,11 @@ static int syn_guard(cpl_t cpl, tr7_t args)
 
    /* enter context of the handler */
    cpl_vars_save(cpl, &savars);
+   rc = cpl_scope_enter(cpl);
 
    /* creates the labels */
-   rc = cpl_make_label(cpl, &lblend);
+   if (rc >= 0)
+      rc = cpl_make_label(cpl, &lblend);
    if (rc >= 0)
       rc = cpl_make_label(cpl, &lblguard);
 
@@ -18819,6 +18948,7 @@ static int syn_guard(cpl_t cpl, tr7_t args)
       rc = cpl_set_label(cpl, lblend);
 
    /* restore vars */
+   cpl_scope_leave(cpl);
    cpl_vars_restore(cpl, &savars);
    return rc;
 }
@@ -19857,6 +19987,9 @@ static int cpl_let_syntax(cpl_t cpl, tr7_t args, int isrec)
 
    /* enter locals */
    cpl_vars_save(cpl, &oldvars);
+   rc = cpl_scope_enter(cpl);
+   if (rc < 0)
+      return rc;
 
    /* declare syntaxes */
    svars = cpl->vars;
@@ -19881,6 +20014,7 @@ static int cpl_let_syntax(cpl_t cpl, tr7_t args, int isrec)
 
    /* compile body */
    rc = compile_body(cpl, TR7_CDR(args));
+   cpl_scope_leave(cpl);
    cpl_vars_restore(cpl, &oldvars);
    return rc;
 }
@@ -21091,6 +21225,7 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
    _INSTR__(IMMA)          /* (IMMA X ...)           push TR7(X)           */
    _INSTR__(MVAL)          /* (MVAL S... ...)        multi set VALUES      */
    _INSTR__(MSET)          /* (MSET CNT S... ...)    multi set CNT S from ARGS */
+   _INSTR__(CP0)           /* (CP0 X Y)              set [0/Y] with [0/X]  */
    _INSTR__(LAMBDA)        /* (LAMBDA FUN ...)       set VAL with lambda(FUN) */
    _INSTR__(CASE)          /* (CASE (V...) IFIN . ELSE...) if VAL in V... IFIN ELSE */
    _INSTR__(GUARD)         /* (GUARD CLAUSE ...)     push guard CLAUSE     */

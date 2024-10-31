@@ -314,10 +314,10 @@ L0      23.  00          END
 
 (case a ((1 2 3) 1) ((4 5 6) 2) (else 3))
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  17 08 01    CASE            @8 1=(1 2 3)
+L0       2.  18 08 01    CASE            @8 1=(1 2 3)
 L0       5.  12 05       IMM             1
 L0       7.  00          END            
-L0       8.  17 0E 02    CASE            @14 2=(4 5 6)
+L0       8.  18 0E 02    CASE            @14 2=(4 5 6)
 L0      11.  12 09       IMM             2
 L0      13.  00          END            
 L0      14.  12 0D       IMM             3
@@ -327,10 +327,10 @@ L0      16.  00          END
 
 (case a ((1 2 3) 1) ((4 <a> 6) 2) (else 3))
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  17 08 01    CASE            @8 1=(1 2 3)
+L0       2.  18 08 01    CASE            @8 1=(1 2 3)
 L0       5.  12 05       IMM             1
 L0       7.  00          END            
-L0       8.  17 0E 02    CASE            @14 2=(4 <a> 6)
+L0       8.  18 0E 02    CASE            @14 2=(4 <a> 6)
 L0      11.  12 09       IMM             2
 L0      13.  00          END            
 L0      14.  12 0D       IMM             3
@@ -340,12 +340,12 @@ L0      16.  00          END
 
 (case a ((1 2 3) => x) ((4 5 6) => y) (else => pass))
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  17 0B 01    CASE            @11 1=(1 2 3)
+L0       2.  18 0B 01    CASE            @11 1=(1 2 3)
 L0       5.  04          ARG            
 L0       6.  07 02       GETG            2=#<LOC x>
 L0       8.  05 01       CALL            1
 L0      10.  00          END            
-L0      11.  17 14 03    CASE            @20 3=(4 5 6)
+L0      11.  18 14 03    CASE            @20 3=(4 5 6)
 L0      14.  04          ARG            
 L0      15.  07 04       GETG            4=#<LOC y>
 L0      17.  05 01       CALL            1
@@ -365,33 +365,33 @@ L0       2.  00          END
 
 (let ((a u) (b a)) a b)
   ==> L0       0.  07 00       GETG            0=#<LOC u>
-L0       2.  0F 04       SETL0           4
+L0       2.  0F 05       SETL0           5
 L0       4.  07 01       GETG            1=#<LOC a>
-L0       6.  0F 05       SETL0           5
-L0       8.  0B 04       GETL0           4
-L0      10.  0B 05       GETL0           5
+L0       6.  0F 04       SETL0           4
+L0       8.  0B 05       GETL0           5
+L0      10.  0B 04       GETL0           4
 L0      12.  00          END            
   ... <a>
 
 
 (let* ((a u) (b a)) a b)
   ==> L0       0.  07 00       GETG            0=#<LOC u>
-L0       2.  0F 04       SETL0           4
-L0       4.  0B 04       GETL0           4
-L0       6.  0F 05       SETL0           5
-L0       8.  0B 04       GETL0           4
-L0      10.  0B 05       GETL0           5
+L0       2.  0F 05       SETL0           5
+L0       4.  0B 05       GETL0           5
+L0       6.  0F 04       SETL0           4
+L0       8.  0B 05       GETL0           5
+L0      10.  0B 04       GETL0           4
 L0      12.  00          END            
   ... <u>
 
 
 (let ((a 5)) (let ((b a)) b) a)
   ==> L0       0.  12 15       IMM             5
-L0       2.  0F 04       SETL0           4
-L0       4.  0B 04       GETL0           4
-L0       6.  0F 05       SETL0           5
-L0       8.  0B 05       GETL0           5
-L0      10.  0B 04       GETL0           4
+L0       2.  0F 05       SETL0           5
+L0       4.  0B 05       GETL0           5
+L0       6.  0F 04       SETL0           4
+L0       8.  0B 04       GETL0           4
+L0      10.  0B 05       GETL0           5
 L0      12.  00          END            
   ... 5
 
@@ -401,30 +401,30 @@ L0      12.  00          END
 L0       2.  13 15       IMMA            5
 L0       4.  06 02 96    PROC            2 #<values>:150
 L0       7.  14 02       MVAL            2
-L0       9.  0F 04       SETL0           4
-L0      11.  0F 05       SETL0           5
-L0      13.  0B 05       GETL0           5
-L0      15.  0B 04       GETL0           4
+L0       9.  0F 05       SETL0           5
+L0      11.  0F 04       SETL0           4
+L0      13.  0B 04       GETL0           4
+L0      15.  0B 05       GETL0           5
 L0      17.  00          END            
   ... 5
 
 
 (let fact5 ((n 5)) (if (zero? n) 1 (* n (fact5 (- n 1)))))
   ==> L0       0.  13 15       IMMA            5
-L0       2.  16 00       LAMBDA          0=#<PROGRAM>
-L0       4.  0F 04       SETL0           4
-L0       6.  05 01       CALL            1
-L0       8.  00          END            
+L0       2.  17 00       LAMBDA          0=#<PROGRAM>
+L0       4.  0E 04 00    SETL            4 0
+L0       7.  05 01       CALL            1
+L0       9.  00          END            
   ... 120
 
 
 (let fact5 ((n 5) (r 1)) (if (zero? n) r (fact5 (- n 1) (* n r))))
   ==> L0       0.  13 05       IMMA            1
 L0       2.  13 15       IMMA            5
-L0       4.  16 00       LAMBDA          0=#<PROGRAM>
-L0       6.  0F 04       SETL0           4
-L0       8.  05 02       CALL            2
-L0      10.  00          END            
+L0       4.  17 00       LAMBDA          0=#<PROGRAM>
+L0       6.  0E 04 00    SETL            4 0
+L0       9.  05 02       CALL            2
+L0      11.  00          END            
   ... 120
 
 
@@ -443,7 +443,7 @@ L0       4.  00          END
 
 
 (define (1+ x) (+ x 1))
-  ==> L0       0.  16 00       LAMBDA          0=#<PROGRAM>
+  ==> L0       0.  17 00       LAMBDA          0=#<PROGRAM>
 L0       2.  09 01       SETG            1=#<LOC 1+>
 L0       4.  00          END            
   ... #<VOID>
@@ -465,8 +465,8 @@ L0      13.  00          END
 L0       2.  13 1D       IMMA            7
 L0       4.  06 02 96    PROC            2 #<values>:150
 L0       7.  14 02       MVAL            2
-L0       9.  0F 04       SETL0           4
-L0      11.  0F 05       SETL0           5
+L0       9.  0F 05       SETL0           5
+L0      11.  0F 04       SETL0           4
 L0      13.  00          END            
   ... #<VOID>
 
@@ -487,29 +487,29 @@ L0       4.  00          END
 
 (let ((a 1) (b 2)) (set! a 20))
   ==> L0       0.  12 05       IMM             1
-L0       2.  0F 04       SETL0           4
+L0       2.  0F 05       SETL0           5
 L0       4.  12 09       IMM             2
-L0       6.  0F 05       SETL0           5
+L0       6.  0F 04       SETL0           4
 L0       8.  12 51       IMM             20
-L0      10.  0F 04       SETL0           4
+L0      10.  0F 05       SETL0           5
 L0      12.  00          END            
   ... 20
 
 
 (lambda () e)
-  ==> L0       0.  16 00       LAMBDA          0=#<PROGRAM>
+  ==> L0       0.  17 00       LAMBDA          0=#<PROGRAM>
 L0       2.  00          END            
   ... #<LAMBDA>
 
 
 (lambda (a b) e a)
-  ==> L0       0.  16 00       LAMBDA          0=#<PROGRAM>
+  ==> L0       0.  17 00       LAMBDA          0=#<PROGRAM>
 L0       2.  00          END            
   ... #<LAMBDA>
 
 
 (lambda (a . b) (lambda u (+ e a c)))
-  ==> L0       0.  16 00       LAMBDA          0=#<PROGRAM>
+  ==> L0       0.  17 00       LAMBDA          0=#<PROGRAM>
 L0       2.  00          END            
   ... #<LAMBDA>
 
@@ -664,8 +664,8 @@ L0      37.  00          END
   ==> L0       0.  13 0D       IMMA            3
 L0       2.  13 05       IMMA            1
 L0       4.  15 02       MSET            2
-L0       6.  0F 04       SETL0           4
-L0       8.  0F 05       SETL0           5
+L0       6.  0F 05       SETL0           5
+L0       8.  0F 04       SETL0           4
 L0      10.  12 15       IMM             5
 L0      12.  02 1E       IFTRUE          @30
 L0      14.  12 1D       IMM             7
@@ -673,8 +673,8 @@ L0      16.  12 21       IMM             8
 L0      18.  13 11       IMMA            4
 L0      20.  13 09       IMMA            2
 L0      22.  15 02       MSET            2
-L0      24.  0F 04       SETL0           4
-L0      26.  0F 05       SETL0           5
+L0      24.  0F 05       SETL0           5
+L0      26.  0F 04       SETL0           4
 L0      28.  01 0A       GOTO            @10
 L0      30.  12 19       IMM             6
 L0      32.  00          END            
@@ -690,13 +690,13 @@ L0       7.  00          END
 
 
 (delay (+ 1 2))
-  ==> L0       0.  22 00       DELAY           0=#<PROGRAM>
+  ==> L0       0.  23 00       DELAY           0=#<PROGRAM>
 L0       2.  00          END            
   ... #<PROMISE>
 
 
 (delay-force (+ 5 9))
-  ==> L0       0.  23 00       DELAYFORCE      0=#<PROGRAM>
+  ==> L0       0.  24 00       DELAYFORCE      0=#<PROGRAM>
 L0       2.  00          END            
   ... #<PROMISE>
 
@@ -738,11 +738,11 @@ L0       2.  00          END
 
 
 (let () (guard (x (a => b) (x c) (else y)) u v w) z)
-  ==> L0       0.  18 0A       GUARD           @10
+  ==> L0       0.  19 0A       GUARD           @10
 L0       2.  07 00       GETG            0=#<LOC u>
 L0       4.  07 01       GETG            1=#<LOC v>
 L0       6.  07 02       GETG            2=#<LOC w>
-L0       8.  19 28       UNGUARD         @40
+L0       8.  1A 28       UNGUARD         @40
 L0      10.  0F 04       SETL0           4
 L0      12.  07 03       GETG            3=#<LOC a>
 L0      14.  03 17       IFFALSE         @23
@@ -764,11 +764,11 @@ L0      42.  00          END
 
 
 (guard (x (a => b) (x c)) u v w)
-  ==> L0       0.  18 0A       GUARD           @10
+  ==> L0       0.  19 0A       GUARD           @10
 L0       2.  07 00       GETG            0=#<LOC u>
 L0       4.  07 01       GETG            1=#<LOC v>
 L0       6.  07 02       GETG            2=#<LOC w>
-L0       8.  19 22       UNGUARD         @34
+L0       8.  1A 22       UNGUARD         @34
 L0      10.  0F 04       SETL0           4
 L0      12.  07 03       GETG            3=#<LOC a>
 L0      14.  03 16       IFFALSE         @22
@@ -787,7 +787,7 @@ L0      34.  00          END
 
 
 (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
-  ==> L0       0.  21 00       CASE_LAMBDA     0=(#<PROGRAM> #<PROGRAM> #<PROGRAM> #<PROGRAM>)
+  ==> L0       0.  22 00       CASE_LAMBDA     0=(#<PROGRAM> #<PROGRAM> #<PROGRAM> #<PROGRAM>)
 L0       2.  00          END            
   ... #<CASE-LAMBDA>
 
@@ -795,32 +795,32 @@ L0       2.  00          END
 (let ((a (make-parameter 8)) (b (make-parameter 9))) (cons (parameterize ((a 1) (b 2)) (cons (a) (b))) (cons (a) (b))))
   ==> L0       0.  13 21       IMMA            8
 L0       2.  06 01 00    PROC            1 #<make-parameter>:0
-L0       5.  0F 04       SETL0           4
+L0       5.  0F 05       SETL0           5
 L0       7.  13 25       IMMA            9
 L0       9.  06 01 00    PROC            1 #<make-parameter>:0
-L0      12.  0F 05       SETL0           5
-L0      14.  0B 05       GETL0           5
+L0      12.  0F 04       SETL0           4
+L0      14.  0B 04       GETL0           4
 L0      16.  05 00       CALL            0
 L0      18.  04          ARG            
-L0      19.  0B 04       GETL0           4
+L0      19.  0B 05       GETL0           5
 L0      21.  05 00       CALL            0
 L0      23.  04          ARG            
 L0      24.  06 02 39    PROC            2 #<cons>:57
 L0      27.  04          ARG            
 L0      28.  13 05       IMMA            1
-L0      30.  0B 04       GETL0           4
-L0      32.  1A          PARAMETER      
+L0      30.  0B 05       GETL0           5
+L0      32.  1B          PARAMETER      
 L0      33.  13 09       IMMA            2
-L0      35.  0B 05       GETL0           5
-L0      37.  1A          PARAMETER      
-L0      38.  0B 05       GETL0           5
+L0      35.  0B 04       GETL0           4
+L0      37.  1B          PARAMETER      
+L0      38.  0B 04       GETL0           4
 L0      40.  05 00       CALL            0
 L0      42.  04          ARG            
-L0      43.  0B 04       GETL0           4
+L0      43.  0B 05       GETL0           5
 L0      45.  05 00       CALL            0
 L0      47.  04          ARG            
 L0      48.  06 02 39    PROC            2 #<cons>:57
-L0      51.  1B 02       ENDPARAMETERIZE 2
+L0      51.  1C 02       ENDPARAMETERIZE 2
 L0      53.  04          ARG            
 L0      54.  06 02 39    PROC            2 #<cons>:57
 L0      57.  00          END            
@@ -829,7 +829,7 @@ L0      57.  00          END
 
 (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))
   ==> L0       0.  12 23       IMM             #f
-L0       2.  1C 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
+L0       2.  1D 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
 L0       5.  09 01       SETG            1=#<LOC <pare>>
 L0       7.  09 02       SETG            2=#<LOC kons>
 L0       9.  09 03       SETG            3=#<LOC pare?>
@@ -842,7 +842,7 @@ L0      17.  00          END
 
 (define-record-type <pare> (kons x y) pare? (y kdr) (x kar set-kar!))
   ==> L0       0.  12 23       IMM             #f
-L0       2.  1C 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
+L0       2.  1D 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
 L0       5.  09 01       SETG            1=#<LOC <pare>>
 L0       7.  09 02       SETG            2=#<LOC kons>
 L0       9.  09 03       SETG            3=#<LOC pare?>
@@ -855,7 +855,7 @@ L0      17.  00          END
 
 (define-record-type <pare> kons pare? (x kar set-kar!) (y kdr))
   ==> L0       0.  12 23       IMM             #f
-L0       2.  1C 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
+L0       2.  1D 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
 L0       5.  09 01       SETG            1=#<LOC <pare>>
 L0       7.  09 02       SETG            2=#<LOC kons>
 L0       9.  09 03       SETG            3=#<LOC pare?>
@@ -868,7 +868,7 @@ L0      17.  00          END
 
 (define-record-type <pare> #f #f (x kar set-kar!) (y kdr))
   ==> L0       0.  12 23       IMM             #f
-L0       2.  1C 00 04    DEFRECORD       0=(<pare> #f #f (#t . x) (#f . y)) 4
+L0       2.  1D 00 04    DEFRECORD       0=(<pare> #f #f (#t . x) (#f . y)) 4
 L0       5.  09 01       SETG            1=#<LOC <pare>>
 L0       7.  09 02       SETG            2=#<LOC kar>
 L0       9.  09 03       SETG            3=#<LOC set-kar!>
@@ -879,21 +879,21 @@ L0      13.  00          END
 
 (let () (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr)) (define-record-type (<sub-pare> <pare>) sub-kons sub-pare? (sub sub set-sub!)) <sub-pare>)
   ==> L0       0.  12 23       IMM             #f
-L0       2.  1C 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
-L0       5.  0F 04       SETL0           4
-L0       7.  0F 05       SETL0           5
-L0       9.  0F 06       SETL0           6
-L0      11.  0F 07       SETL0           7
-L0      13.  0F 08       SETL0           8
+L0       2.  1D 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
+L0       5.  0F 0E       SETL0           14
+L0       7.  0F 0D       SETL0           13
+L0       9.  0F 0C       SETL0           12
+L0      11.  0F 0B       SETL0           11
+L0      13.  0F 0A       SETL0           10
 L0      15.  0F 09       SETL0           9
-L0      17.  0B 04       GETL0           4
-L0      19.  1C 01 05    DEFRECORD       1=(<sub-pare> sub-kons #t (#t . sub)) 5
-L0      22.  0F 0A       SETL0           10
-L0      24.  0F 0B       SETL0           11
-L0      26.  0F 0C       SETL0           12
-L0      28.  0F 0D       SETL0           13
-L0      30.  0F 0E       SETL0           14
-L0      32.  0B 0A       GETL0           10
+L0      17.  0B 0E       GETL0           14
+L0      19.  1D 01 05    DEFRECORD       1=(<sub-pare> sub-kons #t (#t . sub)) 5
+L0      22.  0F 08       SETL0           8
+L0      24.  0F 07       SETL0           7
+L0      26.  0F 06       SETL0           6
+L0      28.  0F 05       SETL0           5
+L0      30.  0F 04       SETL0           4
+L0      32.  0B 08       GETL0           8
 L0      34.  00          END            
   ... #<RECORD-DESC <sub-pare>>
 
@@ -912,48 +912,48 @@ L0      14.  00          END
 
 (let ((x 'outer)) (let-syntax ((m (syntax-rules () ((m) x)))) (let ((x 'inner)) (m))))
   ==> L0       0.  10 00       QUOTE           0=outer
-L0       2.  0F 04       SETL0           4
+L0       2.  0F 05       SETL0           5
 L0       4.  10 01       QUOTE           1=inner
-L0       6.  0F 05       SETL0           5
-L0       8.  0B 04       GETL0           4
+L0       6.  0F 04       SETL0           4
+L0       8.  0B 05       GETL0           5
 L0      10.  00          END            
   ... outer
 
 
 (letrec-syntax ((my-or (syntax-rules () ((my-or) #f) ((my-or e) e) ((my-or e1 e2 ...) (let ((temp e1)) (if temp temp (my-or e2 ...))))))) (let ((x #f) (y 7) (temp 8) (let odd?) (if even?)) (my-or x (let temp) (if y) y)))
   ==> L0       0.  12 23       IMM             #f
-L0       2.  0F 04       SETL0           4
+L0       2.  0F 0B       SETL0           11
 L0       4.  12 1D       IMM             7
-L0       6.  0F 05       SETL0           5
+L0       6.  0F 0A       SETL0           10
 L0       8.  12 21       IMM             8
-L0      10.  0F 06       SETL0           6
+L0      10.  0F 09       SETL0           9
 L0      12.  12 89       IMM             #<odd?>
-L0      14.  0F 07       SETL0           7
+L0      14.  0F 08       SETL0           8
 L0      16.  12 91       IMM             #<even?>
-L0      18.  0F 08       SETL0           8
-L0      20.  0B 04       GETL0           4
-L0      22.  0F 09       SETL0           9
-L0      24.  0B 09       GETL0           9
+L0      18.  0F 07       SETL0           7
+L0      20.  0B 0B       GETL0           11
+L0      22.  0F 06       SETL0           6
+L0      24.  0B 06       GETL0           6
 L0      26.  03 1F       IFFALSE         @31
-L0      28.  0B 09       GETL0           9
+L0      28.  0B 06       GETL0           6
 L0      30.  00          END            
-L0      31.  0D 06       GETLA0          6
-L0      33.  0B 07       GETL0           7
+L0      31.  0D 09       GETLA0          9
+L0      33.  0B 08       GETL0           8
 L0      35.  05 01       CALL            1
-L0      37.  0F 0A       SETL0           10
-L0      39.  0B 0A       GETL0           10
+L0      37.  0F 05       SETL0           5
+L0      39.  0B 05       GETL0           5
 L0      41.  03 2E       IFFALSE         @46
-L0      43.  0B 0A       GETL0           10
+L0      43.  0B 05       GETL0           5
 L0      45.  00          END            
-L0      46.  0D 05       GETLA0          5
-L0      48.  0B 08       GETL0           8
+L0      46.  0D 0A       GETLA0          10
+L0      48.  0B 07       GETL0           7
 L0      50.  05 01       CALL            1
-L0      52.  0F 0B       SETL0           11
-L0      54.  0B 0B       GETL0           11
+L0      52.  0F 04       SETL0           4
+L0      54.  0B 04       GETL0           4
 L0      56.  03 3D       IFFALSE         @61
-L0      58.  0B 0B       GETL0           11
+L0      58.  0B 04       GETL0           4
 L0      60.  00          END            
-L0      61.  0B 05       GETL0           5
+L0      61.  0B 0A       GETL0           10
 L0      63.  00          END            
   ... 7
 
