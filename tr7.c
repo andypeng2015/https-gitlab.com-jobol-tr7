@@ -1265,6 +1265,7 @@ typedef enum
 {
    Lambda_Idx_nArgs = 0, /* count of arguments received */
    Lambda_Idx_nLocals,   /* count of local slots required (including args) */
+   Lambda_Idx_nClosures, /* count of closures or TR7_VOID */
    Lambda_Idx_Code,      /* the code to be executed */
 #if GLOBAL_STACK_SAFETY
    Lambda_Idx_nStack,    /* maximum extension of the stack */
@@ -5610,6 +5611,7 @@ static tr7_t make_prog(
    tr7_engine_t tsc,
    int nargs, int dotted,
    int nlocals, int stdepth,
+   int nclo, int useclo,
    const uint16_t *code, unsigned szcode, tr7_t quoteds
 #if USE_TR7_DEBUG
    , tr7_t name
@@ -5634,6 +5636,7 @@ static tr7_t make_prog(
 #endif
       TR7_VECTOR_ITEM(desc, Lambda_Idx_nArgs) = TR7_FROM_INT(dotted ? -nargs : nargs);
       TR7_VECTOR_ITEM(desc, Lambda_Idx_nLocals) = TR7_FROM_INT(nlocals);
+      TR7_VECTOR_ITEM(desc, Lambda_Idx_nClosures) = useclo || nclo ? TR7_FROM_INT(nclo) : TR7_VOID;
       aux = tr7_make_bytevector(tsc, nrbytes);
       if (TR7_IS_NIL(aux))
          return TR7_NIL;
@@ -5842,7 +5845,7 @@ static tr7_t mk_record_fun(
                , const uint16_t *code, unsigned szcode, tr7_t quoteds
 ) {
    return mk_closure(tsc,
-      make_prog(tsc, nargs, dotted, nlocals, 0, code, szcode, quoteds
+      make_prog(tsc, nargs, dotted, nlocals, 0, 0, 0, code, szcode, quoteds
 #if USE_TR7_DEBUG
                      , TR7_VOID
 #if DEBUG_LINES
@@ -17281,6 +17284,7 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
    /* create the program */
    *result = make_prog(cpl->tsc,
          nargs, dotted, cpl->varcount, cpl->maxstd,
+         cpl->clocount, cpl->useclo,
          cpl->code, cpl->poscode,
          cpl->holders
 #if USE_TR7_DEBUG
@@ -17339,15 +17343,18 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
 /*
 * check closure requirement
 */
-static int check_closure(cpl_t cpl, cpl_t it, int depth, tr7_pair_t *cplenvit)
+static int check_closure(cpl_t cpl, cpl_t targ, int depth, tr7_pair_t *cplenvit)
 {
    if (depth > 0) {
       tr7_t vinfo = TR7_PAIR_CDR(*cplenvit);
       if (TR7_IS_FALSE(TR7_CDR(vinfo))) {
-         TR7_CDR(vinfo) = TR7_FROM_INT(it->clocount);
-         it->clocount++;
+         TR7_CDR(vinfo) = TR7_FROM_INT(targ->clocount);
+         targ->clocount++;
       }
-      cpl->useclo = 1;
+      while (cpl != targ) {
+         cpl->useclo = 1;
+         cpl = cpl->upper;
+      }
    }
    return depth + 1;
 }
