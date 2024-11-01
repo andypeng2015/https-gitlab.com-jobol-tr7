@@ -17043,16 +17043,21 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    for (idx = 0 ; idx < nvars ; idx++)
       revars[idx] = -1;
 
+//printf("nvars=%d\n",nvars);
    /* compute locvc, the effective count of local variables */
    locvc = 0;
    for(itsco = cpl->scopes ; !TR7_IS_NIL(itsco) ; itsco = TR7_CDR(itsco)) {
       vc = 0;
+//printf(" -scope:\n");
       for (itvar = TR7_CDAR(itsco) ; !TR7_IS_NIL(itvar) ; itvar = TR7_CDR(itvar)) {
+//printf("   %s",TR7_CONTENT_STRING(TR7_CAAR(itvar)));
          vdef = TR7_CDAR(itvar);
          if (TR7_IS_PAIR(vdef)) {
             if (TR7_TO_INT(TR7_CAR(vdef)) >= nargs && TR7_IS_FALSE(TR7_CDR(vdef)))
                vc++;
+//printf(" vc=%d iv=%d\n",vc,(int)TR7_TO_INT(TR7_CAR(vdef)));
          }
+//else printf(" **syntax**\n");
       }
       if (vc > locvc)
          locvc = vc;
@@ -17087,6 +17092,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
                ivar = clovc + locvc + idx;
             else
                ivar = clovc + locvc - vc + iv++;
+//printf("  ? %d -> %d -> %d\n",idx,revars[idx],ivar);
             if (revars[idx] < 0) {
                revars[idx] = ivar;
                if (idx  < (unsigned)nargs && ivar < clovc) {
@@ -17099,6 +17105,8 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       }
    }
    cpl->varcount = (int)(clovc + locvc + (unsigned)nargs);
+//for (idx = 0 ; idx < nvars ; idx++) printf("  %d -> %d\n",idx,revars[idx]);
+//printf("nvarcnt=%d\n",cpl->varcount);
 
    /* first pass */
    for (rpos = 0 ; rpos < lencode ; ) {
@@ -17235,7 +17243,23 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
    /* fix holders order */
    cpl->holders = tr7_reverse_in_place(cpl->holders, TR7_NIL);
 
+#if 0
+   printf("\n\n\nBEFORE CPL-FINALIZE\n");
+   disassemble(cpl->tsc, NULL, cpl->code, cpl->poscode, NULL, cpl->holders
+#if DEBUG_LINES
+         , cpl->lines, cpl->poslines
+#endif
+         );
+#endif
    cpl_finalize_code(cpl, nargs, dotted);
+#if 0
+   printf("\nAFTER CPL-FINALIZE\n");
+   disassemble(cpl->tsc, NULL, cpl->code, cpl->poscode, NULL, cpl->holders
+#if DEBUG_LINES
+         , cpl->lines, cpl->poslines
+#endif
+         );
+#endif
 
    /* create the program */
    *result = make_prog(cpl->tsc,
