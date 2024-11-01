@@ -15505,7 +15505,7 @@ static eval_status_t execute_proc(tr7_engine_t tsc, procid_t proc, int nargs)
 static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int nargs, tr7_t prog)
 {
    int dotted;
-   unsigned nlocals, nparam;
+   unsigned nlocals, nparam, idx;
    tr7_t x, locals;
    tr7_vector_t frame, desc;
 
@@ -15526,11 +15526,34 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
    if ((unsigned)nargs < nparam)
       return raise_error_msg_obj(tsc, "not enough arguments", TR7_FROM_INT(nargs));
 
+   /* normalize stack when dotted */
+   if (dotted) {
+      if ((unsigned)nargs == nparam) {
+         if (data_stack_enter_safe(tsc, 1) == NULL)
+            return raise_out_of_memory_error(tsc);
+         for (idx = 0 ; idx < nparam ; idx++)
+            DATA(tsc, idx) = DATA(tsc, idx + 1);
+         DATA(tsc, idx) = TR7_NIL;
+      }
+      else {
+         x = tr7_cons_n(tsc, nargs - (int)nparam, &DATA(tsc, nparam), TR7_NIL);
+         DATA(tsc, nargs - 1) = x;
+         if ((unsigned)nargs - 1 > nparam) {
+            nargs = nargs - 1 - (int)nparam;
+            for (idx = nparam ; idx > 0 ; idx--)
+               DATA(tsc, (unsigned)nargs + idx - 1) = DATA(tsc, idx - 1);
+            DATA_POP(tsc, nargs);
+         }
+      }
+      nargs = (int)++nparam;
+   }
+
    /* get count of locals and allocate it */
    x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nLocals);
    nlocals = (unsigned)TR7_TO_UINT(x);
    locals = alloc_vector(tsc, Frame_Idx_Arg0 + nlocals);
-   /* TODO CHECK!!! */
+   if (TR7_IS_NIL(locals))
+      return raise_out_of_memory_error(tsc);
 
    /* initialize the frame */
    frame = TR7_TO_VECTOR(locals);
@@ -15544,12 +15567,6 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
 #endif
 
    /* set locals with arguments */
-   if (dotted) {
-      x = TR7_NIL;
-      if ((unsigned)nargs > nparam)
-         x = tr7_cons_n(tsc, nargs - (int)nparam, &DATA(tsc, nparam), x);
-      TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + --nlocals) = x;
-   }
    if (nparam > 0) {
       memcpy(&TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + nlocals - nparam), tsc->stack.data, nparam * sizeof(tr7_t));
       nlocals -= nparam;
