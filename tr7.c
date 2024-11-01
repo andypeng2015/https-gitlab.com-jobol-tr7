@@ -8459,7 +8459,8 @@ static unsigned disassemble_instruction(
                port_t *pt,
                const uint16_t *code,
                unsigned poscode,
-               tr7_t *holders
+               tr7_t *holders_array,
+               tr7_t holders_list
 #if USE_TR7_DEBUG && DEBUG_LINES
                , const uint8_t *lines
                , unsigned szlines
@@ -8469,6 +8470,7 @@ static unsigned disassemble_instruction(
    unsigned pos = poscode;
    uint16_t op, val;
    uint8_t mod, cnt, idx;
+   tr7_t held;
 
    /* line in source */
 #if USE_TR7_DEBUG && DEBUG_LINES
@@ -8513,7 +8515,13 @@ static unsigned disassemble_instruction(
          case DECODE_TAG_VALUE:
             sprintf(buffer, " %u=", val);
             port_write_utf8(tsc, pt, buffer);
-            do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_SHAREDS, holders[val]);
+            if (holders_array != NULL)
+               held = holders_array[val];
+            else {
+               for (held = holders_list ; val-- && TR7_IS_PAIR(held) ; held = TR7_CDR(held));
+               held = TR7_IS_PAIR(held) ? TR7_CAR(held) : TR7_VOID;
+            }
+            do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_SHAREDS, held);
             break;
          case DECODE_TAG_LABEL:
             sprintf(buffer, " @%u", val);
@@ -8544,7 +8552,8 @@ static void disassemble(
                port_t *pt,
                const uint16_t *code,
                unsigned szcode,
-               tr7_t *holders
+               tr7_t *holders_array,
+               tr7_t holders_list
 #if USE_TR7_DEBUG && DEBUG_LINES
                , const uint8_t *lines
                , unsigned szlines
@@ -8556,7 +8565,7 @@ static void disassemble(
       pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDOUT));
 
    while (pos < szcode) {
-      pos = disassemble_instruction(tsc, pt, code, pos, holders
+      pos = disassemble_instruction(tsc, pt, code, pos, holders_array, holders_list
 #if USE_TR7_DEBUG && DEBUG_LINES
                , lines, szlines
 #endif
@@ -8582,7 +8591,7 @@ static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt)
 #endif
    tr7_t *holders = &TR7_VECTOR_ITEM(vector, Lambda_Idx_Quote0);
 
-   disassemble(tsc, pt, code, szcode, holders
+   disassemble(tsc, pt, code, szcode, holders, TR7_NIL
 #if USE_TR7_DEBUG && DEBUG_LINES
                , lines, szlines
 #endif
@@ -15787,7 +15796,7 @@ static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
          const uint8_t *lines = &((const uint8_t*)eprog.prog)[offlin];
 #endif
          port_write_utf8(tsc, pt, "execute: ");
-         disassemble_instruction(tsc, pt, eprog.prog, pc, eprog.holders
+         disassemble_instruction(tsc, pt, eprog.prog, pc, eprog.holders, TR7_NIL
 #if USE_TR7_DEBUG && DEBUG_LINES
                                  , lines, szlines
 #endif
