@@ -17052,7 +17052,8 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    unsigned nvars = (unsigned)cpl->varcount;
    int16_t  revars[nvars];
    tr7_t    itsco, itvar, vdef;
-   unsigned locvc, clovc, vc, ivar, iv;
+   int      locvc, clovc, vc, ivar, iv;
+   int      offclo, offloc;
 #if USE_TR7_DEBUG && DEBUG_LINES
    unsigned lenlines = cpl->poslines;
    uint8_t  *lines = cpl->lines;
@@ -17082,7 +17083,9 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       if (vc > locvc)
          locvc = vc;
    }
-   clovc = (unsigned)cpl->clocount;
+   clovc = cpl->clocount;
+   offclo = Frame_Idx_Arg0;
+   offloc = Frame_Idx_Arg0;
 
    /*
    * assign number to variables according to the below scheme
@@ -17090,6 +17093,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    *       C0 C1 ... Cc L0 L1 ... Ll A0 A1 ... Aa
    *       <----------> <----------> <---------->
    *          clovc        locvc        nargs
+   *       0 ...    ....   ...    ...    .... clovc+locvc+nargs-1
    */
    wpos = 0;
    for(itsco = cpl->scopes ; !TR7_IS_NIL(itsco) ; itsco = TR7_CDR(itsco)) {
@@ -17109,7 +17113,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
             if (!TR7_IS_FALSE(TR7_CDR(vdef)))
                ivar = TR7_TO_UINT(TR7_CDR(vdef));
             else if (idx < (unsigned)nargs)
-               ivar = clovc + locvc + idx;
+               ivar = clovc + locvc + (int)idx;
             else
                ivar = clovc + locvc - vc + iv++;
 //printf("  ? %d -> %d -> %d\n",idx,revars[idx],ivar);
@@ -17117,14 +17121,14 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
                revars[idx] = ivar;
                if (idx  < (unsigned)nargs && ivar < clovc) {
                   recode[wpos++] = INSTRID(CPC);
-                  recode[wpos++] = Frame_Idx_Arg0 + clovc + locvc + idx;
-                  recode[wpos++] = Frame_Idx_Arg0 + ivar;
+                  recode[wpos++] = (uint16_t)(offloc + clovc + locvc + (int)idx);
+                  recode[wpos++] = (uint16_t)(offclo + ivar);
                }
             }
          }
       }
    }
-   cpl->varcount = (int)(clovc + locvc + (unsigned)nargs);
+   cpl->varcount = (int)(clovc + locvc + nargs);
 //for (idx = 0 ; idx < nvars ; idx++) printf("  %d -> %d\n",idx,revars[idx]);
 //printf("nvarcnt=%d\n",cpl->varcount);
 
@@ -17155,13 +17159,13 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(GETCA):
       case INSTRID(SETC):
          if (code[rpos + 2] > 0)
-            code[rpos + 1] = Frame_Idx_Arg0 + code[rpos + 1];
+            code[rpos + 1] = (uint16_t)(offclo + code[rpos + 1]);
          else if (revars[code[rpos + 1]] < (int)clovc)
-            code[rpos + 1] = Frame_Idx_Arg0 + revars[code[rpos + 1]];
+            code[rpos + 1] = (uint16_t)(offclo + revars[code[rpos + 1]]);
          else {
             /* !! expecting GETL=GETC+1, GETLA=GETCA+1 and SETL=SETC+1 !! */
             recode[wpos++] = instr + 1;
-            recode[wpos++] = Frame_Idx_Arg0 + revars[code[rpos + 1]];
+            recode[wpos++] = (uint16_t)(offloc + revars[code[rpos + 1]]);
             rpos += 3;
             continue;
          }
@@ -17169,7 +17173,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(GETL):
       case INSTRID(GETLA):
       case INSTRID(SETL):
-         code[rpos + 1] = Frame_Idx_Arg0 + revars[code[rpos + 1]];
+         code[rpos + 1] = (uint16_t)(offloc + revars[code[rpos + 1]]);
          break;
       case INSTRID(ARG):
       case INSTRID(CALL):
