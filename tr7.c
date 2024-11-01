@@ -15508,7 +15508,7 @@ static eval_status_t execute_proc(tr7_engine_t tsc, procid_t proc, int nargs)
 static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int nargs, tr7_t prog)
 {
    int dotted;
-   unsigned nlocals, nparam, idx;
+   unsigned nlocals, nparams, idx;
    tr7_t x, locals;
    tr7_vector_t frame, desc;
 
@@ -15517,38 +15517,38 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
    x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nParams);
    dotted = (int)TR7_TO_INT(x);
    if (dotted < 0) {
-      nparam = (unsigned)-(1 + dotted);
+      nparams = (unsigned)-(1 + dotted);
       dotted = 1;
    }
    else {
-      nparam = (unsigned)dotted;
-      if ((unsigned)nargs > nparam)
+      nparams = (unsigned)dotted;
+      if ((unsigned)nargs > nparams)
          return raise_error_msg_obj(tsc, "too much arguments", TR7_FROM_INT(nargs));
       dotted = 0;
    }
-   if ((unsigned)nargs < nparam)
+   if ((unsigned)nargs < nparams)
       return raise_error_msg_obj(tsc, "not enough arguments", TR7_FROM_INT(nargs));
 
    /* normalize stack when dotted */
    if (dotted) {
-      if ((unsigned)nargs == nparam) {
+      if ((unsigned)nargs == nparams) {
          if (data_stack_enter_safe(tsc, 1) == NULL)
             return raise_out_of_memory_error(tsc);
-         for (idx = 0 ; idx < nparam ; idx++)
+         for (idx = 0 ; idx < nparams ; idx++)
             DATA(tsc, idx) = DATA(tsc, idx + 1);
          DATA(tsc, idx) = TR7_NIL;
       }
       else {
-         x = tr7_cons_n(tsc, nargs - (int)nparam, &DATA(tsc, nparam), TR7_NIL);
+         x = tr7_cons_n(tsc, nargs - (int)nparams, &DATA(tsc, nparams), TR7_NIL);
          DATA(tsc, nargs - 1) = x;
-         if ((unsigned)nargs - 1 > nparam) {
-            nargs = nargs - 1 - (int)nparam;
-            for (idx = nparam ; idx > 0 ; idx--)
+         if ((unsigned)nargs - 1 > nparams) {
+            nargs = nargs - 1 - (int)nparams;
+            for (idx = nparams ; idx > 0 ; idx--)
                DATA(tsc, (unsigned)nargs + idx - 1) = DATA(tsc, idx - 1);
             DATA_POP(tsc, nargs);
          }
       }
-      nargs = (int)++nparam;
+      nargs = (int)++nparams;
    }
 
    /* get count of locals and allocate it */
@@ -15570,9 +15570,9 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
 #endif
 
    /* set locals with arguments */
-   if (nparam > 0) {
-      memcpy(&TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + nlocals - nparam), tsc->stack.data, nparam * sizeof(tr7_t));
-      nlocals -= nparam;
+   if (nparams > 0) {
+      memcpy(&TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + nlocals - nparams), tsc->stack.data, nparams * sizeof(tr7_t));
+      nlocals -= nparams;
    }
    DATA_POP(tsc, nargs);
    while (nlocals)
