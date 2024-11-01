@@ -1263,7 +1263,7 @@ typedef enum
 */
 typedef enum
 {
-   Lambda_Idx_nArgs = 0, /* count of arguments received */
+   Lambda_Idx_nParams = 0, /* count of parameters */
    Lambda_Idx_nLocals,   /* count of local slots required (including args) */
    Lambda_Idx_nClosures, /* count of closures or TR7_VOID */
    Lambda_Idx_Code,      /* the code to be executed */
@@ -5609,7 +5609,7 @@ static tr7_t mk_closure(tr7_engine_t tsc, tr7_t description, tr7_t upperframes, 
 */
 static tr7_t make_prog(
    tr7_engine_t tsc,
-   int nargs, int dotted,
+   int nparams, int dotted,
    int nlocals, int stdepth,
    int nclo, int useclo,
    const uint16_t *code, unsigned szcode, tr7_t quoteds
@@ -5634,7 +5634,7 @@ static tr7_t make_prog(
 #if USE_TR7_DEBUG && DEBUG_LINES
       nrbytes += szlines;
 #endif
-      TR7_VECTOR_ITEM(desc, Lambda_Idx_nArgs) = TR7_FROM_INT(dotted ? -nargs : nargs);
+      TR7_VECTOR_ITEM(desc, Lambda_Idx_nParams) = TR7_FROM_INT(dotted ? -nparams : nparams);
       TR7_VECTOR_ITEM(desc, Lambda_Idx_nLocals) = TR7_FROM_INT(nlocals);
       TR7_VECTOR_ITEM(desc, Lambda_Idx_nClosures) = useclo || nclo ? TR7_FROM_INT(nclo) : TR7_VOID;
       aux = tr7_make_bytevector(tsc, nrbytes);
@@ -8622,7 +8622,7 @@ static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
          list = closure->description;
          while(TR7_IS_PAIR(list)) {
             desc = TR7_CAR(list);
-            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Lambda_Idx_nArgs));
+            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Lambda_Idx_nParams));
             if (idx >= 0 ? idx == nargs : -(1 + idx) <= nargs)
                return execute_program(tsc, closure->upperframes, nargs, desc);
             list = TR7_CDR(list);
@@ -9084,7 +9084,7 @@ static tr7_t call_stack(tr7_engine_t tsc)
       tr7_t prog = TR7_VECTOR_ITEM(frame, Frame_Idx_Program);
       tr7_vector_t desc = TR7_TO_VECTOR(prog);
       tr7_t name = TR7_VECTOR_ITEM(desc, Lambda_Idx_Name);
-      int nargs = TR7_TO_INT(TR7_VECTOR_ITEM(desc, Lambda_Idx_nArgs));
+      int nargs = TR7_TO_INT(TR7_VECTOR_ITEM(desc, Lambda_Idx_nParams));
       tr7_t *arg0 = &TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0);
       tr7_t args = tr7_cons_n(tsc, nargs < 0 ? -nargs : nargs, arg0, TR7_NIL);
 #if DEBUG_LINES
@@ -15514,7 +15514,7 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
 
    /* get argument count and dotted status */
    desc = TR7_TO_VECTOR(prog);
-   x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nArgs);
+   x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nParams);
    dotted = (int)TR7_TO_INT(x);
    if (dotted < 0) {
       nparam = (unsigned)-(1 + dotted);
@@ -15640,7 +15640,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
          list = closure->description;
          while(TR7_IS_PAIR(list)) {
             desc = TR7_CAR(list);
-            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Lambda_Idx_nArgs));
+            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Lambda_Idx_nParams));
             if (idx >= 0 ? idx == nargs : -(1 + idx) <= nargs)
                return execute_program(tsc, closure->upperframes, nargs, desc);
             list = TR7_CDR(list);
