@@ -8352,13 +8352,13 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(GETG)] = "GETG",
    [INSTRID(GETGA)] = "GETGA",
    [INSTRID(SETG)] = "SETG",
+   [INSTRID(GETC)] = "GETC",
    [INSTRID(GETL)] = "GETL",
-   [INSTRID(GETL0)] = "GETL0",
+   [INSTRID(GETCA)] = "GETCA",
    [INSTRID(GETLA)] = "GETLA",
-   [INSTRID(GETLA0)] = "GETLA0",
+   [INSTRID(SETC)] = "SETC",
    [INSTRID(SETL)] = "SETL",
-   [INSTRID(SETL0)] = "SETL0",
-   [INSTRID(CP0)] = "CP0",
+   [INSTRID(CPC)] = "CPC",
    [INSTRID(QUOTE)] = "QUOTE",
    [INSTRID(QUOTA)] = "QUOTA",
    [INSTRID(IMM)] = "IMM",
@@ -8396,13 +8396,13 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(GETG)] = DECODE_MODE_IV,
    [INSTRID(GETGA)] = DECODE_MODE_IV,
    [INSTRID(SETG)] = DECODE_MODE_IV,
-   [INSTRID(GETL)] = DECODE_MODE_IUU,
-   [INSTRID(GETL0)] = DECODE_MODE_IU,
-   [INSTRID(GETLA)] = DECODE_MODE_IUU,
-   [INSTRID(GETLA0)] = DECODE_MODE_IU,
-   [INSTRID(SETL)] = DECODE_MODE_IUU,
-   [INSTRID(SETL0)] = DECODE_MODE_IU,
-   [INSTRID(CP0)] = DECODE_MODE_IUU,
+   [INSTRID(GETC)] = DECODE_MODE_IUU,
+   [INSTRID(GETL)] = DECODE_MODE_IU,
+   [INSTRID(GETCA)] = DECODE_MODE_IUU,
+   [INSTRID(GETLA)] = DECODE_MODE_IU,
+   [INSTRID(SETC)] = DECODE_MODE_IUU,
+   [INSTRID(SETL)] = DECODE_MODE_IU,
+   [INSTRID(CPC)] = DECODE_MODE_IUU,
    [INSTRID(QUOTE)] = DECODE_MODE_IV,
    [INSTRID(QUOTA)] = DECODE_MODE_IV,
    [INSTRID(IMM)] = DECODE_MODE_ID,
@@ -15690,10 +15690,10 @@ static unsigned do_store(exec_prog_t *eprog, unsigned pc, tr7_t val)
       symb = eprog->holders[a1];
       SET_BOX(symb, val);
       break;
-   case INSTRID(SETL0):
+   case INSTRID(SETL):
       TR7_VECTOR_ITEM(eprog->locals, a1) = val;
       break;
-   case INSTRID(SETL):
+   case INSTRID(SETC):
       a2 = eprog->prog[pc++];
       locals = eprog->locals;
       while (a2) {
@@ -15914,7 +15914,7 @@ i_proc:
          tsc->nvalues = 0;
          break;
 
-      case INSTRID(GETL):
+      case INSTRID(GETC):
 
          a1 = eprog.prog[pc++];
          a2 = eprog.prog[pc++];
@@ -15928,35 +15928,35 @@ i_proc:
          tsc->nvalues = 1;
          break;
 
-      case INSTRID(GETL0):
+      case INSTRID(GETL):
 
          a1 = eprog.prog[pc++];
          val = TR7_VECTOR_ITEM(eprog.locals, a1);
          tsc->values[0] = val;
          tsc->nvalues = 1;
+         break;
+
+      case INSTRID(GETCA):
+
+         a1 = eprog.prog[pc++];
+         a2 = eprog.prog[pc++];
+         sublocs = eprog.locals;
+         while (a2) {
+            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
+            a2--;
+         }
+         val = TR7_VECTOR_ITEM(sublocs, a1);
+         DATA_PUSH(tsc, val);
          break;
 
       case INSTRID(GETLA):
 
          a1 = eprog.prog[pc++];
-         a2 = eprog.prog[pc++];
-         sublocs = eprog.locals;
-         while (a2) {
-            sublocs = TR7_TO_VECTOR(TR7_VECTOR_ITEM(sublocs, Frame_Idx_Link));
-            a2--;
-         }
-         val = TR7_VECTOR_ITEM(sublocs, a1);
-         DATA_PUSH(tsc, val);
-         break;
-
-      case INSTRID(GETLA0):
-
-         a1 = eprog.prog[pc++];
          val = TR7_VECTOR_ITEM(eprog.locals, a1);
          DATA_PUSH(tsc, val);
          break;
 
-      case INSTRID(SETL):
+      case INSTRID(SETC):
 
          a1 = eprog.prog[pc++];
          a2 = eprog.prog[pc++];
@@ -15969,14 +15969,14 @@ i_proc:
          TR7_VECTOR_ITEM(sublocs, a1) = val;
          break;
 
-      case INSTRID(SETL0):
+      case INSTRID(SETL):
 
          a1 = eprog.prog[pc++];
          val = tsc->values[0];
          TR7_VECTOR_ITEM(eprog.locals, a1) = val;
          break;
 
-      case INSTRID(CP0):
+      case INSTRID(CPC):
 
          a1 = eprog.prog[pc++];
          val = TR7_VECTOR_ITEM(eprog.locals, a1);
@@ -16860,7 +16860,7 @@ static int cpl_emit_quote(cpl_t cpl, tr7_t value)
 
 static int cpl_emit_set_var_local(cpl_t cpl, int num, int depth)
 {
-   return cpl_encode_instr_uint_uint(cpl, INSTRID(SETL), (unsigned)num, (unsigned)depth);
+   return cpl_encode_instr_uint_uint(cpl, INSTRID(SETC), (unsigned)num, (unsigned)depth);
 }
 
 static int cpl_emit_set_var_global(cpl_t cpl, tr7_t box)
@@ -16870,7 +16870,7 @@ static int cpl_emit_set_var_global(cpl_t cpl, tr7_t box)
 
 static int cpl_emit_get_var_local(cpl_t cpl, int num, int depth)
 {
-   return cpl_encode_instr_uint_uint(cpl, INSTRID(GETL), (unsigned)num, (unsigned)depth);
+   return cpl_encode_instr_uint_uint(cpl, INSTRID(GETC), (unsigned)num, (unsigned)depth);
 }
 
 static int cpl_emit_get_var_global(cpl_t cpl, tr7_t box)
@@ -16883,8 +16883,8 @@ static int cpl_emit_push_arg(cpl_t cpl)
    uint16_t code = INSTRID(ARG);
    if (cpl->lastopos < cpl->poscode) {
       switch (cpl->code[cpl->lastopos]) {
-      case INSTRID(GETL):  code = INSTRID(GETLA); break;
-      case INSTRID(GETL0): code = INSTRID(GETLA0); break;
+      case INSTRID(GETC):  code = INSTRID(GETCA); break;
+      case INSTRID(GETL): code = INSTRID(GETLA); break;
       case INSTRID(GETG):  code = INSTRID(GETGA); break;
       case INSTRID(QUOTE): code = INSTRID(QUOTA); break;
       case INSTRID(IMM):   code = INSTRID(IMMA); break;
@@ -17096,7 +17096,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
             if (revars[idx] < 0) {
                revars[idx] = ivar;
                if (idx  < (unsigned)nargs && ivar < clovc) {
-                  recode[wpos++] = INSTRID(CP0);
+                  recode[wpos++] = INSTRID(CPC);
                   recode[wpos++] = Frame_Idx_Arg0 + clovc + locvc + idx;
                   recode[wpos++] = Frame_Idx_Arg0 + ivar;
                }
@@ -17131,24 +17131,24 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(CASE):
          code[rpos + 1] = ungoto(code, code[rpos + 1]);
          break;
-      case INSTRID(GETL):
-      case INSTRID(GETLA):
-      case INSTRID(SETL):
+      case INSTRID(GETC):
+      case INSTRID(GETCA):
+      case INSTRID(SETC):
          if (code[rpos + 2] > 0)
             code[rpos + 1] = Frame_Idx_Arg0 + code[rpos + 1];
          else if (revars[code[rpos + 1]] < (int)clovc)
             code[rpos + 1] = Frame_Idx_Arg0 + revars[code[rpos + 1]];
          else {
-            /* !! expecting GETL0=GETL+1, GETLA0=GETLA+1 and SETL0=SETL+1 !! */
+            /* !! expecting GETL=GETC+1, GETLA=GETCA+1 and SETL=SETC+1 !! */
             recode[wpos++] = instr + 1;
             recode[wpos++] = Frame_Idx_Arg0 + revars[code[rpos + 1]];
             rpos += 3;
             continue;
          }
          break;
-      case INSTRID(GETL0):
-      case INSTRID(GETLA0):
-      case INSTRID(SETL0):
+      case INSTRID(GETL):
+      case INSTRID(GETLA):
+      case INSTRID(SETL):
          code[rpos + 1] = Frame_Idx_Arg0 + revars[code[rpos + 1]];
          break;
       case INSTRID(ARG):
@@ -21246,19 +21246,19 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
    _INSTR__(GETG)          /* (GETG LOC ...)         set VAL with [LOC]    */
    _INSTR__(GETGA)         /* (GETGA LOC ...)        push [LOC]            */
    _INSTR__(SETG)          /* (SETG LOC ...)         set [LOC] with VAL    */
-   _INSTR__(GETL)          /* (GETL I N ...)         set VAL with [N/I]    */
-   _INSTR__(GETL0)         /* (GETL0 I ...)          set VAL with [0/I] !! must be just after GETL !! */
-   _INSTR__(GETLA)         /* (GETLA I N ...)        push [N/I]            */
-   _INSTR__(GETLA0)        /* (GETLA0 I ...)         push [0/I]         !! must be just after GETLA !! */
-   _INSTR__(SETL)          /* (SETL I N ...)         set [N/I] with VAL    */
-   _INSTR__(SETL0)         /* (SETL0 I ...)          set [0/I] with VAL !! must be just after SETL !! */
+   _INSTR__(GETC)          /* (GETC I N ...)         set VAL with C[N/I]    */
+   _INSTR__(GETL)          /* (GETL I ...)           set VAL with L[I] !! must be just after GETC !! */
+   _INSTR__(GETCA)         /* (GETCA I N ...)        push C[N/I]            */
+   _INSTR__(GETLA)         /* (GETLA I ...)          push L[I]         !! must be just after GETCA !! */
+   _INSTR__(SETC)          /* (SETC I N ...)         set C[N/I] with VAL    */
+   _INSTR__(SETL)          /* (SETL I ...)           set L[I] with VAL !! must be just after SETC !! */
    _INSTR__(QUOTE)         /* (QUOTE X ...)          set VAL with X        */
    _INSTR__(QUOTA)         /* (QUOTA X ...)          push X                */
    _INSTR__(IMM)           /* (IMM X ...)            set VAL with TR7(X)   */
    _INSTR__(IMMA)          /* (IMMA X ...)           push TR7(X)           */
    _INSTR__(MVAL)          /* (MVAL S... ...)        multi set VALUES      */
    _INSTR__(MSET)          /* (MSET CNT S... ...)    multi set CNT S from ARGS */
-   _INSTR__(CP0)           /* (CP0 X Y)              set [0/Y] with [0/X]  */
+   _INSTR__(CPC)           /* (CPC X Y)              set [0/Y] with [0/X]  */
    _INSTR__(LAMBDA)        /* (LAMBDA FUN ...)       set VAL with lambda(FUN) */
    _INSTR__(CASE)          /* (CASE (V...) IFIN . ELSE...) if VAL in V... IFIN ELSE */
    _INSTR__(GUARD)         /* (GUARD CLAUSE ...)     push guard CLAUSE     */
