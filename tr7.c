@@ -1253,10 +1253,20 @@ typedef enum
    Frame_Idx_Program,   /* index referencing the program */
 #if USE_TR7_DEBUG
    Frame_Idx_Caller,    /* index referencing the caller frame */
+   Frame_Idx_Param0,    /* reverse index of first parameter */
 #endif
-   Frame_Idx_Arg0       /* index of the first argument */
+   Frame_Idx_Clo0       /* index of the first argument */
 }
    frame_index_t;
+/*
+* Constants for stack frames
+*/
+typedef enum
+{
+   SFrame_Idx_szframe = 0, /* size of the frame */
+   SFrame_Idx_Loc0         /* index of first local */
+}
+   sframe_index_t;
 /*
 * Constants for lambdas descriptors: lambdas descriptors are
 * arrays structured as: #(nargs nvars [szStack] code [name file lines])
@@ -8550,24 +8560,32 @@ static unsigned disassemble_instruction(
    return pos;
 }
 
+static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt, int depth);
+
 static void disassemble(
                tr7_engine_t tsc,
                port_t *pt,
+               int depth,
                const uint16_t *code,
                unsigned szcode,
                tr7_t *holders_array,
+               unsigned szholders_array,
                tr7_t holders_list
 #if USE_TR7_DEBUG && DEBUG_LINES
                , const uint8_t *lines
                , unsigned szlines
 #endif
 ) {
+   int i;
    unsigned pos = 0;
+   char buffer[30], indent[] = { ' ', ' ', ' ' };
 
    if (pt == NULL)
       pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDOUT));
 
    while (pos < szcode) {
+      for (i = 0 ; i < depth ; i++)
+         port_write_utf8_length(tsc, pt, indent, sizeof indent);
       pos = disassemble_instruction(tsc, pt, code, pos, holders_array, holders_list
 #if USE_TR7_DEBUG && DEBUG_LINES
                , lines, szlines
@@ -8575,9 +8593,32 @@ static void disassemble(
          );
       port_write_utf8(tsc, pt, "\n");
    }
+
+   if (holders_array != NULL) {
+      for(pos = 0 ; pos < szholders_array ; pos++)
+         if (TR7_IS_CELL_KIND(holders_array[pos], Tr7_Head_Kind_Program)) {
+            for (i = 0 ; i < depth ; i++)
+               port_write_utf8_length(tsc, pt, indent, sizeof indent);
+            sprintf(buffer, "*** PROG=%d\n", pos);
+            port_write_utf8(tsc, pt, buffer);
+            disassemble_program(tsc, holders_array[pos], pt, depth + 1);
+         }
+   }
+   else {
+      for(pos = 0 ; TR7_IS_PAIR(holders_list) ; pos++) {
+         if (TR7_IS_CELL_KIND(TR7_CAR(holders_list), Tr7_Head_Kind_Program)) {
+            for (i = 0 ; i < depth ; i++)
+               port_write_utf8_length(tsc, pt, indent, sizeof indent);
+            sprintf(buffer, "*** PROG=%d\n", pos);
+            port_write_utf8(tsc, pt, buffer);
+            disassemble_program(tsc, TR7_CAR(holders_list), pt, depth + 1);
+         }
+         holders_list = TR7_CDR(holders_list);
+      }
+   }
 }
 
-static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt)
+static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt, int depth)
 {
    tr7_vector_t vector = TR7_TO_VECTOR(prog);
    tr7_t codebytarr = TR7_VECTOR_ITEM(vector, Lambda_Idx_Code);
@@ -8593,8 +8634,9 @@ static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt)
    unsigned szlines = (unsigned)(szarr - offlin);
 #endif
    tr7_t *holders = &TR7_VECTOR_ITEM(vector, Lambda_Idx_Quote0);
+   unsigned szholders = (unsigned)(TR7_LENGTH_VECTOR(prog) - Lambda_Idx_Quote0);
 
-   disassemble(tsc, pt, code, szcode, holders, TR7_NIL
+   disassemble(tsc, pt, depth, code, szcode, holders, szholders, TR7_NIL
 #if USE_TR7_DEBUG && DEBUG_LINES
                , lines, szlines
 #endif
@@ -8613,7 +8655,7 @@ static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
       case Tr7_Head_Kind_Lambda: {
             tr7_closure_t closure = (tr7_closure_t)cell;
             tr7_t prog = closure->description;
-            disassemble_program(tsc, prog, pt);
+            disassemble_program(tsc, prog, pt, 0);
             return;
          }
 #if 0 && USE_SCHEME_CASE_LAMBDA
@@ -8630,7 +8672,7 @@ static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
          return raise_error_msg(tsc, "unbound case-lambda");
 #endif
       case Tr7_Head_Kind_Program:
-            disassemble_program(tsc, item, pt);
+            disassemble_program(tsc, item, pt, 0);
             return;
 
       default:
@@ -8794,6 +8836,7 @@ static void data_stack_dump(tr7_engine_t tsc, int count)
 {
    char buffer[30];
    int i = 0, n = (int)(tsc->stack.tail - tsc->stack.data);
+printf("%%N=%d\n",n);
    if (n > count)
       n = count;
    while(i < n) {
@@ -9085,7 +9128,8 @@ static tr7_t call_stack(tr7_engine_t tsc)
       tr7_vector_t desc = TR7_TO_VECTOR(prog);
       tr7_t name = TR7_VECTOR_ITEM(desc, Lambda_Idx_Name);
       int nargs = TR7_TO_INT(TR7_VECTOR_ITEM(desc, Lambda_Idx_nParams));
-      tr7_t *arg0 = &TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0);
+      int iarg0 = TR7_TO_INT(TR7_VECTOR_ITEM(frame, Frame_Idx_Param0));
+      tr7_t *arg0 = tsc->stack.tail - iarg0;
       tr7_t args = tr7_cons_n(tsc, nargs < 0 ? -nargs : nargs, arg0, TR7_NIL);
 #if DEBUG_LINES
       tr7_t file = TR7_VECTOR_ITEM(desc, Lambda_Idx_Filename);
@@ -15508,9 +15552,9 @@ static eval_status_t execute_proc(tr7_engine_t tsc, procid_t proc, int nargs)
 static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int nargs, tr7_t prog)
 {
    int dotted;
-   unsigned nlocals, nparams, idx;
-   tr7_t x, locals;
-   tr7_vector_t frame, desc;
+   unsigned nlocals, nparams, nclosures, idx;
+   tr7_t x, frame;
+   tr7_vector_t vfra, desc;
 
    /* get argument count and dotted status */
    desc = TR7_TO_VECTOR(prog);
@@ -15551,32 +15595,34 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
       nargs = (int)++nparams;
    }
 
-   /* get count of locals and allocate it */
+   /* get count of locals and closures */
    x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nLocals);
    nlocals = (unsigned)TR7_TO_UINT(x);
-   locals = alloc_vector(tsc, Frame_Idx_Arg0 + nlocals);
-   if (TR7_IS_NIL(locals))
-      return raise_out_of_memory_error(tsc);
+   x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nClosures);
+   nclosures = TR7_IS_VOID(x) ? 0 : (unsigned)TR7_TO_UINT(x);
 
-   /* initialize the frame */
-   frame = TR7_TO_VECTOR(locals);
-   TR7_VECTOR_ITEM(frame, Frame_Idx_Link) = upperframes;
-   TR7_VECTOR_ITEM(frame, Frame_Idx_Program) = prog;
-   TR7_VECTOR_ITEM(frame, Frame_Idx_PC) = TR7_FROM_UINT(0);
+   /* allocate the frame and init it */
+   frame = alloc_vector(tsc, Frame_Idx_Clo0 + nclosures);
+   if (TR7_IS_NIL(frame))
+      return raise_out_of_memory_error(tsc);
+   vfra = TR7_TO_VECTOR(frame);
+   TR7_VECTOR_ITEM(vfra, Frame_Idx_Link) = upperframes;
+   TR7_VECTOR_ITEM(vfra, Frame_Idx_Program) = prog;
+   TR7_VECTOR_ITEM(vfra, Frame_Idx_PC) = TR7_FROM_UINT(0);
+   for (idx = 0 ; idx < nclosures ; idx++)
+      TR7_VECTOR_ITEM(vfra, Frame_Idx_Clo0 + idx) = TR7_VOID;
 
    /* debugging */
 #if USE_TR7_DEBUG
-   TR7_VECTOR_ITEM(frame, Frame_Idx_Caller) = tsc->current_frame;
+   TR7_VECTOR_ITEM(vfra, Frame_Idx_Caller) = tsc->current_frame;
+   TR7_VECTOR_ITEM(vfra, Frame_Idx_Param0) = TR7_FROM_INT(tsc->stack.tail - tsc->stack.data);
 #endif
 
    /* set locals with arguments */
-   if (nparams > 0) {
-      memcpy(&TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + nlocals - nparams), tsc->stack.data, nparams * sizeof(tr7_t));
-      nlocals -= nparams;
-   }
-   DATA_POP(tsc, nargs);
-   while (nlocals)
-      TR7_VECTOR_ITEM(frame, Frame_Idx_Arg0 + --nlocals) = TR7_VOID;
+   data_stack_enter_safe(tsc, 1 + nlocals - nparams);
+   DATA(tsc, 0) = TR7_FROM_UINT(1 + nlocals);
+   for (idx = 0 ; idx < nlocals - nparams ; idx++)
+      DATA(tsc, 1 + idx) = TR7_VOID;
 
    /* evaluate the expresion in the current context */
 #if GLOBAL_STACK_SAFETY
@@ -15585,7 +15631,7 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
 #endif
 
    /* run now */
-   return s_save_next_then_run_frame(tsc, locals);
+   return s_save_next_then_run_frame(tsc, frame);
 }
 /*
 */
@@ -15711,7 +15757,7 @@ static unsigned do_store(exec_prog_t *eprog, unsigned pc, tr7_t val)
       SET_BOX(symb, val);
       break;
    case INSTRID(SETL):
-      TR7_VECTOR_ITEM(eprog->locals, a1) = val;
+      DATA(eprog->tsc, a1) = val;
       break;
    case INSTRID(SETC):
       a2 = eprog->prog[pc++];
@@ -15775,13 +15821,14 @@ static unsigned do_multistore_values(exec_prog_t *eprog, unsigned pc, tr7_t valu
 /*
 * 
 */
-static unsigned optimize_end_tail(exec_prog_t *eprog, unsigned pc)
+static void optimize_end_tail(exec_prog_t *eprog, unsigned pc, int nargs)
 {
-#if 1 || !USE_TR7_DEBUG
-   if (eprog->prog[pc] == INSTRID(END))
+   if (eprog->prog[pc] == INSTRID(END)) {
+      unsigned nlocs = (unsigned)TR7_TO_UINT(DATA(eprog->tsc, nargs));
+      memmove(&DATA(eprog->tsc, nlocs), &DATA(eprog->tsc, 0), (unsigned)nargs * sizeof DATA(eprog->tsc, 0));
+      DATA_POP(eprog->tsc, nlocs);
       eprog->tsc->current_frame = TR7_VOID;
-#endif
-   return pc;
+   }
 }
 /*
 */
@@ -15837,7 +15884,8 @@ static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
       switch(op) {
 
       case INSTRID(END):
-
+end:
+         DATA_POP(tsc, TR7_TO_UINT(DATA(tsc, 0)));
          tsc->current_frame = TR7_VOID;
          return Cycle_Return;
 
@@ -15866,11 +15914,11 @@ static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
          if (tsc->no_stack)
             return raise_error_msg(tsc, "stack overflow");
 
-         a1 = eprog.prog[pc];
-         pc = optimize_end_tail(&eprog, pc + 1);
+         a1 = eprog.prog[pc++];
+         optimize_end_tail(&eprog, pc, a1);
          TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_PC) = TR7_FROM_UINT(pc);
          sts = execute_call(tsc, tsc->values[0], (int16_t)a1);
-         if (sts != Cycle_Continue)
+         if (sts != Cycle_Continue || eprog.prog[pc] == INSTRID(END))
             return sts;
          break;
 
@@ -15887,10 +15935,10 @@ i_proc:
          if (tsc->no_stack)
             return raise_error_msg(tsc, "stack overflow");
 
-         pc = optimize_end_tail(&eprog, pc);
+         optimize_end_tail(&eprog, pc, a1);
          TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_PC) = TR7_FROM_UINT(pc);
          sts = execute_proc(tsc, a2, a1);
-         if (sts != Cycle_Continue)
+         if (sts != Cycle_Continue || eprog.prog[pc] == INSTRID(END))
             return sts;
          break;
 
@@ -15951,7 +15999,7 @@ i_proc:
       case INSTRID(GETL):
 
          a1 = eprog.prog[pc++];
-         val = TR7_VECTOR_ITEM(eprog.locals, a1);
+         val = DATA(tsc, a1);
          tsc->values[0] = val;
          tsc->nvalues = 1;
          break;
@@ -15972,7 +16020,7 @@ i_proc:
       case INSTRID(GETLA):
 
          a1 = eprog.prog[pc++];
-         val = TR7_VECTOR_ITEM(eprog.locals, a1);
+         val = DATA(tsc, a1);
          DATA_PUSH(tsc, val);
          break;
 
@@ -15993,13 +16041,13 @@ i_proc:
 
          a1 = eprog.prog[pc++];
          val = tsc->values[0];
-         TR7_VECTOR_ITEM(eprog.locals, a1) = val;
+         DATA(tsc, a1) = val;
          break;
 
       case INSTRID(CPC):
 
          a1 = eprog.prog[pc++];
-         val = TR7_VECTOR_ITEM(eprog.locals, a1);
+         val = DATA(tsc, a1);
          a2 = eprog.prog[pc++];
          TR7_VECTOR_ITEM(eprog.locals, a2) = val;
          break;
@@ -16107,30 +16155,30 @@ i_proc:
 
          a1 = eprog.prog[pc];
          recdsc = eprog.holders[a1];
-         val = TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_Arg0); /* the list of parameters */
+         val = DATA(tsc, SFrame_Idx_Loc0);
          val = mk_record_instance(tsc, recdsc, val);
          if (TR7_IS_NIL(val))
             return raise_error_msg_obj(tsc, "error type constructor", recdsc);
          tsc->current_frame = TR7_VOID;
          tsc->values[0] = val;
          tsc->nvalues = 1;
-         return Cycle_Return;
+         goto end;
 
       case INSTRID(TSTRECORD):
 
          a1 = eprog.prog[pc];
          recdsc = eprog.holders[a1];
-         val = TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_Arg0);
+         val = DATA(tsc, SFrame_Idx_Loc0);
          tsc->current_frame = TR7_VOID;
          tsc->values[0] = tr7_is_record_type(val, recdsc) ? TR7_TRUE : TR7_FALSE;
          tsc->nvalues = 1;
-         return Cycle_Return;
+         goto end;
 
       case INSTRID(GETRECORD):
 
          a1 = eprog.prog[pc++];
          recdsc = eprog.holders[a1];
-         val = TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_Arg0);
+         val = DATA(tsc, SFrame_Idx_Loc0);
          rec = tr7_as_record_cond(val, recdsc);
          if (rec == NULL)
             return raise_error_msg_obj(tsc, "bad type", val);
@@ -16138,24 +16186,23 @@ i_proc:
          tsc->current_frame = TR7_VOID;
          tsc->values[0] = rec->items[a2];
          tsc->nvalues = 1;
-         return Cycle_Return;
+         goto end;
 
       case INSTRID(SETRECORD):
 
          a1 = eprog.prog[pc++];
          recdsc = eprog.holders[a1];
-         val = TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_Arg0);
+         val = DATA(tsc, SFrame_Idx_Loc0);
          rec = tr7_as_record_cond(val, recdsc);
          if (rec == NULL)
             return raise_error_msg_obj(tsc, "bad type", val);
-         val = TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_Arg0 + 1);
+         val = DATA(tsc, SFrame_Idx_Loc0 + 1);
          a2 = eprog.prog[pc];
          rec->items[a2] = val;
          tsc->current_frame = TR7_VOID;
          tsc->values[0] = val;
          tsc->nvalues = 1;
-         return Cycle_Return;
-
+         goto end;
 
 #if USE_SCHEME_CASE_LAMBDA
       case INSTRID(CASE_LAMBDA):
@@ -16198,7 +16245,7 @@ i_proc:
          if (tsc->no_stack)
             return raise_error_msg(tsc, "stack overflow");
 
-         pc = optimize_end_tail(&eprog, pc);
+         optimize_end_tail(&eprog, pc, a1);
          TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_PC) = TR7_FROM_UINT(pc);
          sts = execute_proc_unsafe(tsc, a2, a1);
          if (sts != Cycle_Continue)
@@ -17046,6 +17093,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    uint16_t *code = cpl->code;
    unsigned lencode = cpl->poscode;
    unsigned upperlencode = lencode + (unsigned)nargs * 3;
+   int16_t  sdepth[lencode];
    uint16_t recode[upperlencode];
    uint16_t renum[upperlencode];
    unsigned rpos, wpos;
@@ -17053,6 +17101,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    int16_t  revars[nvars];
    tr7_t    itsco, itvar, vdef;
    int      locvc, clovc, vc, ivar, iv;
+   int      imset, nmset, curdep;
    int      offclo, offloc;
 #if USE_TR7_DEBUG && DEBUG_LINES
    unsigned lenlines = cpl->poslines;
@@ -17084,8 +17133,8 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          locvc = vc;
    }
    clovc = cpl->clocount;
-   offclo = Frame_Idx_Arg0;
-   offloc = Frame_Idx_Arg0;
+   offclo = Frame_Idx_Clo0;
+   offloc = SFrame_Idx_Loc0 - clovc;
 
    /*
    * assign number to variables according to the below scheme
@@ -17128,18 +17177,31 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          }
       }
    }
-   cpl->varcount = (int)(clovc + locvc + nargs);
+   cpl->varcount = (int)(locvc + nargs);
 //for (idx = 0 ; idx < nvars ; idx++) printf("  %d -> %d\n",idx,revars[idx]);
 //printf("nvarcnt=%d\n",cpl->varcount);
 
+   /* init of stack depths */
+   for (idx = 0 ; idx < lencode ; idx++)
+      sdepth[idx] = 0;
+
    /* first pass */
+   curdep = imset = nmset = 0;
    for (rpos = 0 ; rpos < lencode ; ) {
+      if (nmset && imset++ == nmset) {
+         curdep -= nmset;
+         imset = nmset = 0;
+      }
+      if (curdep < 0)
+         curdep = sdepth[rpos];
       renum[rpos] = wpos;
       instr = code[rpos];
       mode  = decode_instr_modes[instr];
       lopa = (unsigned)DECODE_LENGTH(mode);
       switch(instr) {
       case INSTRID(GOTO):
+         sdepth[code[rpos + 1]] = curdep;
+         curdep = -1;
          off = ungoto(code, code[rpos + 1]);
          if (code[off] == INSTRID(END)) {
             recode[wpos++] = INSTRID(END);
@@ -17153,6 +17215,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(GUARD):
       case INSTRID(UNGUARD):
       case INSTRID(CASE):
+         sdepth[code[rpos + 1]] = curdep;
          code[rpos + 1] = ungoto(code, code[rpos + 1]);
          break;
       case INSTRID(GETC):
@@ -17165,30 +17228,46 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          else {
             /* !! expecting GETL=GETC+1, GETLA=GETCA+1 and SETL=SETC+1 !! */
             recode[wpos++] = instr + 1;
-            recode[wpos++] = (uint16_t)(offloc + revars[code[rpos + 1]]);
+            recode[wpos++] = (uint16_t)(curdep + offloc + revars[code[rpos + 1]]);
             rpos += 3;
+            if (instr == INSTRID(GETCA))
+               curdep++;
             continue;
          }
+         if (instr == INSTRID(GETCA))
+            curdep++;
          break;
       case INSTRID(GETL):
-      case INSTRID(GETLA):
       case INSTRID(SETL):
-         code[rpos + 1] = (uint16_t)(offloc + revars[code[rpos + 1]]);
+         code[rpos + 1] = (uint16_t)(curdep + offloc + revars[code[rpos + 1]]);
+         break;
+      case INSTRID(GETLA):
+         code[rpos + 1] = (uint16_t)(curdep + offloc + revars[code[rpos + 1]]);
+         curdep++;
          break;
       case INSTRID(ARG):
+      case INSTRID(GETGA):
+      case INSTRID(IMMA):
+      case INSTRID(QUOTA):
+         curdep++;
+         break;
       case INSTRID(CALL):
       case INSTRID(PROC):
+         curdep -= code[rpos + 1];
+         break;
+      case INSTRID(MSET):
+         /* mset drops the stack at end */
+         nmset = code[rpos + 1];
+         break;
+      case INSTRID(PARAMETER):
+         curdep--;
+         break;
       case INSTRID(GETG):
-      case INSTRID(GETGA):
       case INSTRID(SETG):
       case INSTRID(QUOTE):
-      case INSTRID(QUOTA):
       case INSTRID(IMM):
-      case INSTRID(IMMA):
       case INSTRID(MVAL):
-      case INSTRID(MSET):
       case INSTRID(LAMBDA):
-      case INSTRID(PARAMETER):
       case INSTRID(ENDPARAMETERIZE):
       case INSTRID(DEFRECORD):
       case INSTRID(MKRECORD):
@@ -17269,7 +17348,7 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
 
 #if 0
    printf("\n\n\nBEFORE CPL-FINALIZE\n");
-   disassemble(cpl->tsc, NULL, cpl->code, cpl->poscode, NULL, cpl->holders
+   disassemble(cpl->tsc, NULL, 0, cpl->code, cpl->poscode, NULL, 0, cpl->holders
 #if DEBUG_LINES
          , cpl->lines, cpl->poslines
 #endif
@@ -17278,7 +17357,7 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
    cpl_finalize_code(cpl, nargs, dotted);
 #if 0
    printf("\nAFTER CPL-FINALIZE\n");
-   disassemble(cpl->tsc, NULL, cpl->code, cpl->poscode, NULL, cpl->holders
+   disassemble(cpl->tsc, NULL, 0, cpl->code, cpl->poscode, NULL, 0, cpl->holders
 #if DEBUG_LINES
          , cpl->lines, cpl->poslines
 #endif

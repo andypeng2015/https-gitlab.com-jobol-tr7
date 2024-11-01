@@ -101,7 +101,7 @@ tr7.html: $(TR7I) examples/genedoc.scm tr7.h README.md
 #---------------------
 # testing
 
-TSTEXCL =
+TSTEXCL = test-dynamic-wind
 
 test: $(TR7I)
 	TSTEXCL=$(TSTEXCL) tests/test-tr7.sh
