@@ -8396,6 +8396,9 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(DELAY)] = "DELAY",
    [INSTRID(DELAYFORCE)] = "DELAYFORCE",
 #endif
+#if HAS_CHECK_TYPES_NO
+   [INSTRID(PROCUNSAFE)] = "PROCUNSAFE",
+#endif
 };
 
 static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
@@ -8439,6 +8442,9 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
 #if USE_SCHEME_LAZY
    [INSTRID(DELAY)] = DECODE_MODE_IV,
    [INSTRID(DELAYFORCE)] = DECODE_MODE_IV,
+#endif
+#if HAS_CHECK_TYPES_NO
+   [INSTRID(PROCUNSAFE)] = DECODE_MODE_IUP,
 #endif
 };
 
@@ -16248,7 +16254,7 @@ i_proc:
          optimize_end_tail(&eprog, pc, a1);
          TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_PC) = TR7_FROM_UINT(pc);
          sts = execute_proc_unsafe(tsc, a2, a1);
-         if (sts != Cycle_Continue)
+         if (sts != Cycle_Continue || eprog.prog[pc] == INSTRID(END))
             return sts;
          break;
 #endif
@@ -17253,6 +17259,9 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          break;
       case INSTRID(CALL):
       case INSTRID(PROC):
+#if HAS_CHECK_TYPES_NO
+      case INSTRID(PROCUNSAFE):
+#endif
          curdep -= code[rpos + 1];
          break;
       case INSTRID(MSET):
