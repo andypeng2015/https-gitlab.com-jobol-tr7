@@ -8514,7 +8514,7 @@ static unsigned disassemble_instruction(
       port_write_utf8(tsc, pt, buffer);
    }
    else {
-      sprintf(buffer, " %-15s", decode_instr_names[op]);
+      sprintf(buffer, mod ? " %-15s" : " %s", decode_instr_names[op]);
       port_write_utf8(tsc, pt, buffer);
 
       /* dump arguments */
