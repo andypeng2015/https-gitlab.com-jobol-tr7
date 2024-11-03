@@ -745,7 +745,7 @@ typedef struct tr7_cfunc
 * *                 +---+---+ - - - - - +---+---+---+---+---+---+---+
 * * operators       |   |   |           | 1   0 | 1   0 | 0   1   1 |
 * *                 +---+---+ - - - - - +---+---+---+---+---+---+---+
-* * instructions    |   |   |           | 1   1 | 1   0 | 0   1   1 |
+* *                 |   |   |           | 1   1 | 1   0 | 0   1   1 |
 * *                 +---+---+ - - - - - +---+---+---+---+---+---+---+
 * *******************************************************************
 *
@@ -824,27 +824,6 @@ typedef struct tr7_cfunc
 #define IS_OPER(t)    IS_INTERNAL_TAG(INTERNAL_OPER,t)
 #define TO_OPER(t)    ((operid_t)INTERNAL_UVALUE(t))
 #define FROM_OPER(s)  MAKE_INTERNAL(INTERNAL_OPER,s)
-/*
-* The instructions INTERNAL_INSTR
-* -------------------------------
-*
-* the macro below are TEMPORARILY defining representation
-* of instructions. instructions aren't procedure, they are evaluated
-* int code_loop as instructions of the virtual processor. ATM, it is important
-* that they have a tr7_t value. This may change in the future. Because
-* there is only little chance of being confused with data, it use, ATM,
-*
-* It is used to encode instructions.
-*
-* Macros for manipulating VSP of this kind are:
-*
-* - IS_INSTR(t)          test if the tr7_t 't' is an instruction
-* - TO_INSTR(t)          convert the tr7_t 't' to instrid_t
-* - FROM_INSTR(o)        convert the instrid_t 'o' to tr7_t
-*/
-#define IS_INSTR(t)    IS_INTERNAL_TAG(INTERNAL_INSTR,t)
-#define TO_INSTR(t)    ((instrid_t)INTERNAL_UVALUE(t))
-#define FROM_INSTR(s)  MAKE_INTERNAL(INTERNAL_INSTR,s)
 /*
 **************************************************************************
 * Definition of boxes
@@ -953,14 +932,12 @@ typedef struct tr7_vector *tr7_box_t;
 * - SYNTAX(code)      return the tr7_t value for the syntax of code
 * - PROC(code)        return the tr7_t value for the procedure of code
 * - OPER(code)        return the tr7_t value for the operator of code
-* - INSTR(code)       return the tr7_t value for the instruction of code
 */
 #define SYMBOL_AT(IDX)    STATIC_CELL(&predefined_symbols[IDX])
 #define SYMBOL(CODE)      SYMBOL_AT(SYMBOLID(CODE))
 #define SYNTAX(CODE)      FROM_SYNTAX(SYNTAXID(CODE))
 #define PROC(CODE)        FROM_PROC(PROCID(CODE))
 #define OPER(CODE)        FROM_OPER(OPERID(CODE))
-#define INSTR(CODE)       FROM_INSTR(INSTRID(CODE))
 /*
 * The macro below are used for computing the count of cell to be
 * allocated:
@@ -1732,18 +1709,6 @@ static tr7_oper_t operators[] = {
 #if SHOW_OPCODES
 static const char *operator_names[] = {
 #define ___OPER_(FUNC,CODE)       "##" #CODE "##",
-#include __FILE__
-};
-#endif
-/*
-* array of instruction's names
-*/
-#if SHOW_OPCODES
-static const char *instr_names[INSTRID(MAXDEFINED)] = {
-#define _INSTR__(CODE)   "__" #CODE "__",
-#if INSTR_FOR_PROC
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   "__" #CODE "__",
-#endif
 #include __FILE__
 };
 #endif
@@ -5851,7 +5816,6 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
 
 static tr7_t mk_record_fun(
                tr7_engine_t tsc, int nargs, int dotted, int nlocals
-               , tr7_t fun
                , const uint16_t *code, unsigned szcode, tr7_t quoteds
 ) {
    return mk_closure(tsc,
@@ -5872,7 +5836,6 @@ static tr7_t mk_record_proc2(tr7_engine_t tsc, tr7_t recdesc, instrid_t instr, i
    uint16_t code[2] = { (uint16_t)instr, 0 };
    alignas(TR7_ALIGNMENT) struct tr7_pair pair = { .car = recdesc, .cdr = TR7_NIL };
    return mk_record_fun(tsc, nargs, dotted, nargs
-      , TR7_LIST2(tsc, FROM_INSTR(instr), recdesc)
       , code, 2, TR7_FROM_PAIR(&pair)
    );
 }
@@ -5882,7 +5845,6 @@ static tr7_t mk_record_proc3(tr7_engine_t tsc, tr7_t recdesc, unsigned idx, inst
    uint16_t code[3] = { (uint16_t)instr, 0, (uint16_t)(idx + Record_Idx_First) };
    alignas(TR7_ALIGNMENT) struct tr7_pair pair = { .car = recdesc, .cdr = TR7_NIL };
    return mk_record_fun(tsc, nargs, 0, nargs
-      , TR7_LIST3(tsc, FROM_INSTR(instr), recdesc, TR7_FROM_INT(idx + Record_Idx_First))
       , code, 3, TR7_FROM_PAIR(&pair)
    );
 }
@@ -8066,10 +8028,6 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
          case TAG_INTERNAL(INTERNAL_OPER):
             if (TO_OPER(item) < OPERID(MAXDEFINED))
                str = operator_names[TO_OPER(item)];
-            break;
-         case TAG_INTERNAL(INTERNAL_INSTR):
-            if (TO_INSTR(item) < INSTRID(MAXDEFINED))
-               str = instr_names[TO_INSTR(item)];
             break;
 #endif
          }
