@@ -1245,7 +1245,7 @@ typedef enum
 */
 typedef enum
 {
-   SFrame_Idx_szframe = 0, /* size of the frame */
+   SFrame_Idx_szframe = 0, /* size of the frame on stack */
    SFrame_Idx_Loc0         /* index of first local */
 }
    sframe_index_t;
@@ -15844,7 +15844,7 @@ static unsigned do_multistore_values(exec_prog_t *eprog, unsigned pc, tr7_t valu
 static void optimize_end_tail(exec_prog_t *eprog, unsigned pc, int nargs)
 {
    if (eprog->prog[pc] == INSTRID(END)) {
-      unsigned nlocs = (unsigned)TR7_TO_UINT(DATA(eprog->tsc, nargs));
+      unsigned nlocs = (unsigned)TR7_TO_UINT(DATA(eprog->tsc, nargs + SFrame_Idx_szframe));
       memmove(&DATA(eprog->tsc, nlocs), &DATA(eprog->tsc, 0), (unsigned)nargs * sizeof DATA(eprog->tsc, 0));
       DATA_POP(eprog->tsc, nlocs);
       eprog->tsc->current_frame = TR7_VOID;
@@ -15905,7 +15905,7 @@ static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
 
       case INSTRID(END):
 end:
-         DATA_POP(tsc, TR7_TO_UINT(DATA(tsc, 0)));
+         DATA_POP(tsc, TR7_TO_UINT(DATA(tsc, SFrame_Idx_szframe)));
          tsc->current_frame = TR7_VOID;
          return Cycle_Return;
 
@@ -15935,8 +15935,8 @@ end:
             return raise_error_msg(tsc, "stack overflow");
 
          a1 = eprog.prog[pc++];
-         optimize_end_tail(&eprog, pc, a1);
          TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_PC) = TR7_FROM_UINT(pc);
+         optimize_end_tail(&eprog, pc, a1);
          sts = execute_call(tsc, tsc->values[0], (int16_t)a1);
          if (sts != Cycle_Continue || eprog.prog[pc] == INSTRID(END))
             return sts;
@@ -15949,6 +15949,7 @@ end:
 #if INSTR_FOR_PROC
 i_proc:
 #endif
+         TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_PC) = TR7_FROM_UINT(pc);
 #if USE_TR7_TRACE
          trace_invoke_proc(tsc, FROM_PROC(a2), (int)a1);
 #endif
@@ -15956,7 +15957,6 @@ i_proc:
             return raise_error_msg(tsc, "stack overflow");
 
          optimize_end_tail(&eprog, pc, a1);
-         TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_PC) = TR7_FROM_UINT(pc);
          sts = execute_proc(tsc, a2, a1);
          if (sts != Cycle_Continue || eprog.prog[pc] == INSTRID(END))
             return sts;
@@ -16259,6 +16259,7 @@ i_proc:
 
          a1 = eprog.prog[pc++];
          a2 = eprog.prog[pc++];
+         TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_PC) = TR7_FROM_UINT(pc);
 #if USE_TR7_TRACE
          trace_invoke_proc(tsc, FROM_PROC(a2), (int)a1);
 #endif
@@ -16266,7 +16267,6 @@ i_proc:
             return raise_error_msg(tsc, "stack overflow");
 
          optimize_end_tail(&eprog, pc, a1);
-         TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_PC) = TR7_FROM_UINT(pc);
          sts = execute_proc_unsafe(tsc, a2, a1);
          if (sts != Cycle_Continue || eprog.prog[pc] == INSTRID(END))
             return sts;
