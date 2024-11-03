@@ -15625,10 +15625,10 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
 #endif
 
    /* set locals with arguments */
-   data_stack_enter_safe(tsc, 1 + nlocals - nparams);
-   DATA(tsc, 0) = TR7_FROM_UINT(1 + nlocals);
+   data_stack_enter_safe(tsc, SFrame_Idx_Loc0 + nlocals - nparams);
+   DATA(tsc, SFrame_Idx_szframe) = TR7_FROM_UINT(SFrame_Idx_Loc0 + nlocals);
    for (idx = 0 ; idx < nlocals - nparams ; idx++)
-      DATA(tsc, 1 + idx) = TR7_VOID;
+      DATA(tsc, SFrame_Idx_Loc0 + idx) = TR7_VOID;
 
    /* evaluate the expresion in the current context */
 #if GLOBAL_STACK_SAFETY
