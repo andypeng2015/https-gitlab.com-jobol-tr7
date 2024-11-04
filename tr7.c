@@ -1250,28 +1250,28 @@ typedef enum
 }
    sframe_index_t;
 /*
-* Constants for lambdas descriptors: lambdas descriptors are
-* arrays structured as: #(nargs nvars [szStack] code [name file lines])
+* Constants for program descriptors: program descriptors are
+* arrays structured as: #(szheader nparams nlocals nclosures code [name file lines])
 */
 typedef enum
 {
-   Lambda_Idx_nParams = 0, /* count of parameters */
-   Lambda_Idx_nLocals,   /* count of local slots required (including args) */
-   Lambda_Idx_nClosures, /* count of closures or TR7_VOID */
-   Lambda_Idx_Code,      /* the code to be executed */
+   Program_Idx_nParams = 0, /* count of parameters */
+   Program_Idx_nLocals,     /* count of local slots required (including args) */
+   Program_Idx_nClosures,   /* count of closures or TR7_VOID */
+   Program_Idx_Code,        /* the code to be executed */
 #if GLOBAL_STACK_SAFETY
-   Lambda_Idx_nStack,    /* maximum extension of the stack */
+   Program_Idx_nStack,      /* maximum extension of the stack */
 #endif
 #if USE_TR7_DEBUG
-   Lambda_Idx_Name,      /* name of the lambda */
+   Program_Idx_Name,        /* name of the lambda */
 #if DEBUG_LINES
-   Lambda_Idx_Filename,  /* filename */
-   Lambda_Idx_Lines,     /* lines of the code */
+   Program_Idx_Filename,    /* filename */
+   Program_Idx_Lines,       /* lines of the code */
 #endif
 #endif
-   Lambda_Idx_Quote0     /* index of first quoted item */
+   Program_Idx_Quote0       /* index of first quoted item */
 }
-   lambda_index_t;
+   program_index_t;
 /*
 * Definition of eval status
 * -------------------------
@@ -4075,7 +4075,6 @@ static tr7_uint_t hash_any(tr7_t item)
       case Tr7_Head_Kind_Record:
       case Tr7_Head_Kind_Vector:
       case Tr7_Head_Kind_Box:
-      case Tr7_Head_Kind_Program:
          return hash_vector(TR7_CELL_VECTOR_ITEMS(cell),
                             TR7_CELL_VECTOR_LENGTH(cell));
       default:
@@ -5602,7 +5601,7 @@ static tr7_t make_prog(
 ) {
    unsigned idx;
    tr7_t aux, prog;
-   size_t nrbytes, nrbytescode, nrval = Lambda_Idx_Quote0 + (size_t)tr7_unsafe_list_length(quoteds);
+   size_t nrbytes, nrbytescode, nrval = Program_Idx_Quote0 + (size_t)tr7_unsafe_list_length(quoteds);
    tr7_vector_t desc = get_cells(tsc, 1 + nrval, 0);
    if (desc == NULL)
       prog = TR7_NIL;
@@ -5614,27 +5613,27 @@ static tr7_t make_prog(
 #if USE_TR7_DEBUG && DEBUG_LINES
       nrbytes += szlines;
 #endif
-      TR7_VECTOR_ITEM(desc, Lambda_Idx_nParams) = TR7_FROM_INT(dotted ? -nparams : nparams);
-      TR7_VECTOR_ITEM(desc, Lambda_Idx_nLocals) = TR7_FROM_INT(nlocals);
-      TR7_VECTOR_ITEM(desc, Lambda_Idx_nClosures) = useclo || nclo ? TR7_FROM_INT(nclo) : TR7_VOID;
+      TR7_VECTOR_ITEM(desc, Program_Idx_nParams) = TR7_FROM_INT(dotted ? -nparams : nparams);
+      TR7_VECTOR_ITEM(desc, Program_Idx_nLocals) = TR7_FROM_INT(nlocals);
+      TR7_VECTOR_ITEM(desc, Program_Idx_nClosures) = useclo || nclo ? TR7_FROM_INT(nclo) : TR7_VOID;
       aux = tr7_make_bytevector(tsc, nrbytes);
       if (TR7_IS_NIL(aux))
          return TR7_NIL;
-      TR7_VECTOR_ITEM(desc, Lambda_Idx_Code) = aux;
+      TR7_VECTOR_ITEM(desc, Program_Idx_Code) = aux;
       memcpy(TR7_CONTENT_BYTEVECTOR(aux), code, nrbytescode);
 #if GLOBAL_STACK_SAFETY
-      TR7_VECTOR_ITEM(desc, Lambda_Idx_nStack) = TR7_FROM_INT(stdepth);
+      TR7_VECTOR_ITEM(desc, Program_Idx_nStack) = TR7_FROM_INT(stdepth);
 #endif
 #if USE_TR7_DEBUG
-      TR7_VECTOR_ITEM(desc, Lambda_Idx_Name) = name;
+      TR7_VECTOR_ITEM(desc, Program_Idx_Name) = name;
 #if DEBUG_LINES
-      TR7_VECTOR_ITEM(desc, Lambda_Idx_Filename) = filename;
-      TR7_VECTOR_ITEM(desc, Lambda_Idx_Lines) = TR7_FROM_UINT(nrbytescode);
+      TR7_VECTOR_ITEM(desc, Program_Idx_Filename) = filename;
+      TR7_VECTOR_ITEM(desc, Program_Idx_Lines) = TR7_FROM_UINT(nrbytescode);
       if (szlines)
          memcpy(&(TR7_CONTENT_BYTEVECTOR(aux)[nrbytescode]), lines, szlines);
 #endif
 #endif
-      for (idx = Lambda_Idx_Quote0 ; !TR7_IS_NIL(quoteds) ; quoteds = TR7_CDR(quoteds), idx++)
+      for (idx = Program_Idx_Quote0 ; !TR7_IS_NIL(quoteds) ; quoteds = TR7_CDR(quoteds), idx++)
          TR7_VECTOR_ITEM(desc, idx) = TR7_CAR(quoteds);
    }
    return prog;
@@ -8590,20 +8589,20 @@ static void disassemble(
 static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt, int depth)
 {
    tr7_vector_t vector = TR7_TO_VECTOR(prog);
-   tr7_t codebytarr = TR7_VECTOR_ITEM(vector, Lambda_Idx_Code);
+   tr7_t codebytarr = TR7_VECTOR_ITEM(vector, Program_Idx_Code);
    const uint8_t *bytes = TR7_CONTENT_BYTEVECTOR(codebytarr);
    const uint16_t *code = (uint16_t*)bytes;
    tr7_uint_t szarr = TR7_LENGTH_BYTEVECTOR(codebytarr);
 #if !(USE_TR7_DEBUG && DEBUG_LINES)
    unsigned szcode = (unsigned)szarr / sizeof(uint16_t);
 #else
-   tr7_uint_t offlin = TR7_TO_UINT(TR7_VECTOR_ITEM(vector, Lambda_Idx_Lines));
+   tr7_uint_t offlin = TR7_TO_UINT(TR7_VECTOR_ITEM(vector, Program_Idx_Lines));
    unsigned szcode = (unsigned)offlin / sizeof(uint16_t);
    const uint8_t *lines = &bytes[offlin];
    unsigned szlines = (unsigned)(szarr - offlin);
 #endif
-   tr7_t *holders = &TR7_VECTOR_ITEM(vector, Lambda_Idx_Quote0);
-   unsigned szholders = (unsigned)(TR7_LENGTH_VECTOR(prog) - Lambda_Idx_Quote0);
+   tr7_t *holders = &TR7_VECTOR_ITEM(vector, Program_Idx_Quote0);
+   unsigned szholders = (unsigned)(TR7_LENGTH_VECTOR(prog) - Program_Idx_Quote0);
 
    disassemble(tsc, pt, depth, code, szcode, holders, szholders, TR7_NIL
 #if USE_TR7_DEBUG && DEBUG_LINES
@@ -8633,7 +8632,7 @@ static void disassemble_any(tr7_engine_t tsc, tr7_t item, port_t *pt)
          list = closure->description;
          while(TR7_IS_PAIR(list)) {
             desc = TR7_CAR(list);
-            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Lambda_Idx_nParams));
+            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Program_Idx_nParams));
             if (idx >= 0 ? idx == nargs : -(1 + idx) <= nargs)
                return execute_program(tsc, closure->upperframes, nargs, desc);
             list = TR7_CDR(list);
@@ -9094,15 +9093,15 @@ static tr7_t call_stack(tr7_engine_t tsc)
       tr7_vector_t frame = TR7_TO_VECTOR(iter);
       tr7_t prog = TR7_VECTOR_ITEM(frame, Frame_Idx_Program);
       tr7_vector_t desc = TR7_TO_VECTOR(prog);
-      tr7_t name = TR7_VECTOR_ITEM(desc, Lambda_Idx_Name);
-      int nargs = TR7_TO_INT(TR7_VECTOR_ITEM(desc, Lambda_Idx_nParams));
+      tr7_t name = TR7_VECTOR_ITEM(desc, Program_Idx_Name);
+      int nargs = TR7_TO_INT(TR7_VECTOR_ITEM(desc, Program_Idx_nParams));
       int iarg0 = TR7_TO_INT(TR7_VECTOR_ITEM(frame, Frame_Idx_Param0));
       tr7_t *arg0 = tsc->stack.tail - iarg0;
       tr7_t args = tr7_cons_n(tsc, nargs < 0 ? -nargs : nargs, arg0, TR7_NIL);
 #if DEBUG_LINES
-      tr7_t file = TR7_VECTOR_ITEM(desc, Lambda_Idx_Filename);
-      tr7_t code = TR7_VECTOR_ITEM(desc, Lambda_Idx_Code);
-      tr7_uint_t offlin = TR7_TO_UINT(TR7_VECTOR_ITEM(desc, Lambda_Idx_Lines));
+      tr7_t file = TR7_VECTOR_ITEM(desc, Program_Idx_Filename);
+      tr7_t code = TR7_VECTOR_ITEM(desc, Program_Idx_Code);
+      tr7_uint_t offlin = TR7_TO_UINT(TR7_VECTOR_ITEM(desc, Program_Idx_Lines));
       const uint8_t *lines = &(TR7_CONTENT_BYTEVECTOR(code)[offlin]);
       unsigned szlines = (unsigned)(TR7_LENGTH_BYTEVECTOR(code) - offlin);
       unsigned pos = (unsigned)TR7_VECTOR_ITEM(frame, Frame_Idx_PC);
@@ -15572,7 +15571,7 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
 
    /* get argument count and dotted status */
    desc = TR7_TO_VECTOR(prog);
-   x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nParams);
+   x = TR7_VECTOR_ITEM(desc, Program_Idx_nParams);
    dotted = (int)TR7_TO_INT(x);
    if (dotted < 0) {
       nparams = (unsigned)-(1 + dotted);
@@ -15610,9 +15609,9 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
    }
 
    /* get count of locals and closures */
-   x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nLocals);
+   x = TR7_VECTOR_ITEM(desc, Program_Idx_nLocals);
    nlocals = (unsigned)TR7_TO_UINT(x);
-   x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nClosures);
+   x = TR7_VECTOR_ITEM(desc, Program_Idx_nClosures);
    nclosures = TR7_IS_VOID(x) ? 0 : (unsigned)TR7_TO_UINT(x);
 
    /* allocate the frame and init it */
@@ -15640,7 +15639,7 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
 
    /* evaluate the expresion in the current context */
 #if GLOBAL_STACK_SAFETY
-   x = TR7_VECTOR_ITEM(desc, Lambda_Idx_nStack);
+   x = TR7_VECTOR_ITEM(desc, Program_Idx_nStack);
    stack_safe(tsc, 1 /* for s_run */  + (unsigned)TR7_TO_INT(x)); /* TODO CHECK!!! */
 #endif
 
@@ -15700,7 +15699,7 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
          list = closure->description;
          while(TR7_IS_PAIR(list)) {
             desc = TR7_CAR(list);
-            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Lambda_Idx_nParams));
+            idx = (int)TR7_TO_INT(TR7_ITEM_VECTOR(desc, Program_Idx_nParams));
             if (idx >= 0 ? idx == nargs : -(1 + idx) <= nargs)
                return execute_program(tsc, closure->upperframes, nargs, desc);
             list = TR7_CDR(list);
@@ -15860,9 +15859,9 @@ static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
    eprog.locals = TR7_AS_VECTOR(frame);
    prog = TR7_VECTOR_ITEM(eprog.locals, Frame_Idx_Program);
    progdsc = TR7_TO_VECTOR(prog);
-   codebytarr = TR7_VECTOR_ITEM(progdsc, Lambda_Idx_Code);
+   codebytarr = TR7_VECTOR_ITEM(progdsc, Program_Idx_Code);
    eprog.prog = (uint16_t*)TR7_CONTENT_BYTEVECTOR(codebytarr);
-   eprog.holders = &TR7_VECTOR_ITEM(progdsc, Lambda_Idx_Quote0);
+   eprog.holders = &TR7_VECTOR_ITEM(progdsc, Program_Idx_Quote0);
 
    for(;;) {
       uint16_t a1, a2, op;
@@ -15871,7 +15870,7 @@ static eval_status_t do_code_loop(tr7_engine_t tsc, tr7_t frame, unsigned pc)
       if (tsc->tracing) {
          port_t *pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDERR));
 #if USE_TR7_DEBUG && DEBUG_LINES
-         tr7_uint_t offlin = TR7_TO_UINT(TR7_VECTOR_ITEM(progdsc, Lambda_Idx_Lines));
+         tr7_uint_t offlin = TR7_TO_UINT(TR7_VECTOR_ITEM(progdsc, Program_Idx_Lines));
          tr7_uint_t lenarr = TR7_LENGTH_BYTEVECTOR(codebytarr);
          unsigned szlines = (unsigned)(lenarr - offlin);
          const uint8_t *lines = &((const uint8_t*)eprog.prog)[offlin];
