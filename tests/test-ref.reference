@@ -237,6 +237,7 @@ tr7> (f 12)
 "c"
 tr7> (parameterize ((radix 0)) (f 12))
 Error: invalid radix
+   #0 at test-ref.scm:337 args ()
 tr7> (radix)
 16
 tr7> (let ((param0 (make-parameter 10)) (param1 (make-parameter 10)) (param2 (make-parameter 10))) (let ((f (lambda (n) (list (number->string n (param0)) (number->string n (param1)) (number->string n (param2)))))) (display (f 151)) (newline) (display (parameterize ((param0 2) (param1 8) (param2 16)) (f 151))) (newline) (display (f 151)) (newline)))
@@ -1440,5 +1441,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 46534 items were recovered (372272), 149987083 free now (1199896664/1200000000).
+gc...done: 42125 items were recovered (337000), 149987404 free now (1199899232/1200000000).
 tr7> 
