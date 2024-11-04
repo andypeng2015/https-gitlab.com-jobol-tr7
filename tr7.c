@@ -16620,13 +16620,18 @@ static void cpl_report_error(cpl_t cpl)
          set_error_msg_irr(tsc, "undocumented error", TR7_NIL, 0);
       else {
          char sbuf[STRBUFFSIZE];
+         const char *fname = NULL;
+         int lino = 0;
 #if USE_TR7_DEBUG && DEBUG_LINES
-         const char *fname = (const char*)TR7_CONTENT_STRING(cpl->filename);
-         int lino = error->line;
-         snprintf(sbuf, sizeof sbuf, "%s:%d: %s error: %s", fname, lino, kind, error->text);
-#else
-         snprintf(sbuf, sizeof sbuf, "%s error: %s", kind, error->text);
+         if (TR7_IS_STRING(cpl->filename)) {
+            fname = (const char*)TR7_CONTENT_STRING(cpl->filename);
+            lino = error->line;
+         }
 #endif
+         if (fname == NULL)
+            snprintf(sbuf, sizeof sbuf, "%s error: %s", kind, error->text);
+         else
+            snprintf(sbuf, sizeof sbuf, "%s:%d: %s error: %s", fname, lino, kind, error->text);
          memcpy(&sbuf[sizeof sbuf - 4], "...", 4);
          set_error_msg_obj(tsc, sbuf, error->args, 1);
       }
