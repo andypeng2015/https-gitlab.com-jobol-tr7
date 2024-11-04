@@ -9369,25 +9369,27 @@ static eval_status_t s_save_next_then_run_frame(tr7_engine_t tsc, tr7_t frame)
 /*
 * execute a procedure
 */
+static eval_status_t s_exec(tr7_engine_t tsc, tr7_t proc, unsigned nargs)
+{
+   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_UINT(nargs), proc);
+   return Cycle_Goto;
+}
 
 static eval_status_t s_exec_0(tr7_engine_t tsc, tr7_t proc)
 {
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(0), proc);
-   return Cycle_Goto;
+   return s_exec(tsc, proc, 0);
 }
 
 static eval_status_t s_exec_1(tr7_engine_t tsc, tr7_t proc, tr7_t arg1)
 {
    data_push_safe_1(tsc, arg1);
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(1), proc);
-   return Cycle_Goto;
+   return s_exec(tsc, proc, 1);
 }
 
 static eval_status_t s_exec_2(tr7_engine_t tsc, tr7_t proc, tr7_t arg1, tr7_t arg2)
 {
    data_push_safe_2(tsc, arg1, arg2);
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(2), proc);
-   return Cycle_Goto;
+   return s_exec(tsc, proc, 2);
 }
 /*
 **************************************************************************
@@ -10488,8 +10490,7 @@ static eval_status_t proc_with_exception_handler(tr7_engine_t tsc, int nargs)
    DATA_POP(tsc, 2);
    save_code_next(tsc);
    guard_push(tsc, tsc->values[0], Guard_Type_Handler);
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(0), tsc->values[1]);
-   return Cycle_Goto;
+   return s_exec_0(tsc, tsc->values[1]);
 }
 
 /* implement 'raise' */
@@ -13417,8 +13418,7 @@ static eval_status_t proc_apply(tr7_engine_t tsc, int nargs)
       }
       cargs = nargs + llen - 2;
    }
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(cargs), proc);
-   return Cycle_Goto;
+   return s_exec(tsc, proc, (unsigned)cargs);
 }
 
 /* implement 'call-with-current-continuation' */
@@ -13458,8 +13458,7 @@ static eval_status_t _oper_callvals_then(tr7_engine_t tsc)
    OPER_POP(tsc, 2);
    s = data_stack_enter_safe(tsc, tsc->nvalues);
    memcpy(s, tsc->values, tsc->nvalues * sizeof *s);
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(tsc->nvalues), proc);
-   return Cycle_Goto;
+   return s_exec(tsc, proc, tsc->nvalues);
 }
 /*
 * helper for implementation of 'map'
@@ -13496,8 +13495,7 @@ static int map_aux(tr7_engine_t tsc)
    }
 
    /* call now */
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(nargs), params[5]);
-   return Cycle_Goto;
+   return s_exec(tsc, params[5], nargs);
 }
 /*
 * implement 'map'
@@ -13561,7 +13559,7 @@ static int strmap_aux(tr7_engine_t tsc)
 
    /* call now */
    params[0] = TR7_FROM_UINT(iitm + 1);
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(nargs), params[3]);
+   return s_exec(tsc, params[3], nargs);
    return Cycle_Goto;
 }
 /*
@@ -13620,8 +13618,7 @@ static int vecmap_aux(tr7_engine_t tsc, tr7_uint_t iitm)
 
    /* call now */
    params[0] = TR7_FROM_UINT(iitm);
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(nargs), params[3]);
-   return Cycle_Goto;
+   return s_exec(tsc, params[3], nargs);
 }
 /*
 * implementation of 'vector-map'
@@ -13693,8 +13690,7 @@ static eval_status_t _oper_foreach_then(tr7_engine_t tsc)
 
    /* call now */
    params[1] = TR7_FROM_INT(cpt + 1);
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(nargs), params[3]);
-   return Cycle_Goto;
+   return s_exec(tsc, params[3], nargs);
 }
 /*
 * implementation of 'for-each'
@@ -13735,8 +13731,7 @@ static eval_status_t _oper_strforeach_then(tr7_engine_t tsc)
 
    /* call now */
    params[1] = TR7_FROM_UINT(icar + 1);
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(nargs), params[2]);
-   return Cycle_Goto;
+   return s_exec(tsc, params[2], nargs);
 }
 /*
 * implementation of 'string-for-each'
@@ -13776,8 +13771,7 @@ static eval_status_t _oper_vecforeach_then(tr7_engine_t tsc)
 
    /* call now */
    params[1] = TR7_FROM_UINT(iitm + 1);
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(nargs), params[2]);
-   return Cycle_Goto;
+   return s_exec(tsc, params[2], nargs);
 }
 /*
 * implementation of 'vector-for-each'
@@ -21240,7 +21234,7 @@ tr7_t tr7_call(tr7_engine_t tsc, tr7_t func, tr7_t args)
    save_from_C_call(tsc);
    prepare_loop_exec(tsc);
    nr = data_stack_push_list(tsc, args);
-   oper_push_safe_3(tsc, OPER(XCALL), TR7_FROM_INT(nr), func);
+   s_exec(tsc, func, (unsigned)nr);
    main_loop(tsc);
    tsc->playflags = old_loadflags;
    restore_from_C_call(tsc);
