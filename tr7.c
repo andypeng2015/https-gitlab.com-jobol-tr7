@@ -1255,7 +1255,8 @@ typedef enum
 */
 typedef enum
 {
-   Program_Idx_nParams = 0, /* count of parameters */
+   Program_Idx_nHeader = 0, /* count of values before code */
+   Program_Idx_nParams,     /* count of parameters */
    Program_Idx_nLocals,     /* count of local slots required (including args) */
    Program_Idx_nClosures,   /* count of closures or TR7_VOID */
    Program_Idx_Code,        /* the code to be executed */
@@ -2163,8 +2164,11 @@ mark_cell:
    case Tr7_Head_Kind_Box:
    case Tr7_Head_Kind_Record:
    case Tr7_Head_Kind_Vector:
-   case Tr7_Head_Kind_Program:
       exmark = TR7_CELL_VECTOR_LENGTH(cell);
+      break;
+
+   case Tr7_Head_Kind_Program:
+      exmark = TR7_TO_UINT(TR7_CELL_VECTOR_ITEM(cell, Program_Idx_nHeader));
       break;
    }
    extend = 1 + exmark;
@@ -2297,8 +2301,11 @@ mark_cell:
    case Tr7_Head_Kind_Box:
    case Tr7_Head_Kind_Record:
    case Tr7_Head_Kind_Vector:
-   case Tr7_Head_Kind_Program:
       exmark = TR7_CELL_VECTOR_LENGTH(cell);
+      break;
+
+   case Tr7_Head_Kind_Program:
+      exmark = TR7_TO_UINT(TR7_CELL_VECTOR_ITEM(cell, Program_Idx_nHeader));
       break;
    }
    extend = 1 + exmark;
@@ -5613,6 +5620,7 @@ static tr7_t make_prog(
 #if USE_TR7_DEBUG && DEBUG_LINES
       nrbytes += szlines;
 #endif
+      TR7_VECTOR_ITEM(desc, Program_Idx_nHeader) = TR7_FROM_UINT(nrval);
       TR7_VECTOR_ITEM(desc, Program_Idx_nParams) = TR7_FROM_INT(dotted ? -nparams : nparams);
       TR7_VECTOR_ITEM(desc, Program_Idx_nLocals) = TR7_FROM_INT(nlocals);
       TR7_VECTOR_ITEM(desc, Program_Idx_nClosures) = useclo || nclo ? TR7_FROM_INT(nclo) : TR7_VOID;
