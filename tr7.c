@@ -1234,17 +1234,7 @@ typedef enum
 }
    frame_index_t;
 /*
-* Constants for stack frames
-*/
-typedef enum
-{
-   SFrame_Idx_szframe = 0, /* size of the frame on stack */
-   SFrame_Idx_Loc0         /* index of first local */
-}
-   sframe_index_t;
-
-/*
-* Constants for XRUN 
+* Constants for XRUN
 */
 typedef enum
 {
@@ -9147,7 +9137,7 @@ static tr7_t call_stack(tr7_engine_t tsc)
          tr7_t name = TR7_VECTOR_ITEM(vprog, Program_Idx_Name);
          int nargs = nparams < 0 ? -nparams : nparams;
          tr7_t *frame = tsc->stack.tail - iframe;
-         tr7_t *arg0 = &frame[SFrame_Idx_Loc0 + nlocals - nargs];
+         tr7_t *arg0 = &frame[nlocals - nargs];
          tr7_t args = tr7_cons_n(tsc, nargs, arg0, TR7_NIL);
 #if DEBUG_LINES
          tr7_t file = TR7_VECTOR_ITEM(vprog, Program_Idx_Filename);
@@ -15600,10 +15590,9 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
 
    /* set locals with arguments */
    nlocals = (unsigned)TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_nLocals));
-   data_stack_enter_safe(tsc, SFrame_Idx_Loc0 + nlocals - (unsigned)nparams);
-   DATA(tsc, SFrame_Idx_szframe) = TR7_FROM_UINT(SFrame_Idx_Loc0 + nlocals);
+   data_stack_enter_safe(tsc, nlocals - (unsigned)nparams);
    for (idx = 0 ; idx < (int)nlocals - nparams ; idx++)
-      DATA(tsc, SFrame_Idx_Loc0 + idx) = TR7_VOID;
+      DATA(tsc, idx) = TR7_VOID;
 
    /* run now */
 #if USE_TR7_DEBUG
@@ -15804,7 +15793,7 @@ static unsigned do_multistore_values(exec_prog_t *eprog, unsigned pc, tr7_t valu
 static void optimize_end_tail(exec_prog_t *eprog, unsigned pc, int nargs)
 {
    if (eprog->prog[pc] == INSTRID(END)) {
-      unsigned nlocs = (unsigned)TR7_TO_UINT(DATA(eprog->tsc, nargs + SFrame_Idx_szframe));
+      unsigned nlocs = (unsigned)TR7_TO_UINT(TR7_ITEM_VECTOR(OPER_AT(eprog->tsc, XRUN_Idx_Program), Program_Idx_nLocals));
       memmove(&DATA(eprog->tsc, nlocs), &DATA(eprog->tsc, 0), (unsigned)nargs * sizeof DATA(eprog->tsc, 0));
       DATA_POP(eprog->tsc, nlocs);
       OPER_POP(eprog->tsc, _XRUN_Idx_Count_);
@@ -15866,7 +15855,7 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
 
       case INSTRID(END):
 end:
-         DATA_POP(tsc, TR7_TO_UINT(DATA(tsc, SFrame_Idx_szframe)));
+         DATA_POP(tsc, TR7_TO_UINT(TR7_ITEM_VECTOR(OPER_AT(tsc, XRUN_Idx_Program), Program_Idx_nLocals)));
          OPER_POP(tsc, _XRUN_Idx_Count_);
          return Cycle_Return;
 
@@ -16136,7 +16125,7 @@ i_proc:
 
          a1 = eprog.prog[pc];
          recdsc = eprog.holders[a1];
-         val = DATA(tsc, SFrame_Idx_Loc0);
+         val = DATA(tsc, 0);
          val = mk_record_instance(tsc, recdsc, val);
          if (TR7_IS_NIL(val))
             return raise_error_msg_obj(tsc, "error type constructor", recdsc);
@@ -16148,7 +16137,7 @@ i_proc:
 
          a1 = eprog.prog[pc];
          recdsc = eprog.holders[a1];
-         val = DATA(tsc, SFrame_Idx_Loc0);
+         val = DATA(tsc, 0);
          tsc->values[0] = tr7_is_record_type(val, recdsc) ? TR7_TRUE : TR7_FALSE;
          tsc->nvalues = 1;
          goto end;
@@ -16157,7 +16146,7 @@ i_proc:
 
          a1 = eprog.prog[pc++];
          recdsc = eprog.holders[a1];
-         val = DATA(tsc, SFrame_Idx_Loc0);
+         val = DATA(tsc, 0);
          rec = tr7_as_record_cond(val, recdsc);
          if (rec == NULL)
             return raise_error_msg_obj(tsc, "bad type", val);
@@ -16170,11 +16159,11 @@ i_proc:
 
          a1 = eprog.prog[pc++];
          recdsc = eprog.holders[a1];
-         val = DATA(tsc, SFrame_Idx_Loc0);
+         val = DATA(tsc, 0);
          rec = tr7_as_record_cond(val, recdsc);
          if (rec == NULL)
             return raise_error_msg_obj(tsc, "bad type", val);
-         val = DATA(tsc, SFrame_Idx_Loc0 + 1);
+         val = DATA(tsc, 1);
          a2 = eprog.prog[pc];
          rec->items[a2] = val;
          tsc->values[0] = val;
@@ -17116,7 +17105,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    }
    clovc = cpl->clocount;
    offclo = Frame_Idx_Clo0;
-   offloc = SFrame_Idx_Loc0 - clovc;
+   offloc = -clovc;
 
    /*
    * assign number to variables according to the below scheme
