@@ -8300,10 +8300,11 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 #define DECODE_TAG_VOID     0
 #define DECODE_TAG_UINT     1
 #define DECODE_TAG_VALUE    2
-#define DECODE_TAG_LABEL    3
+#define DECODE_TAG_LOC      3
 #define DECODE_TAG_PROC     4
 #define DECODE_TAG_SINT     5
 #define DECODE_TAG_DATA     6
+#define DECODE_TAG_RELOC    7
 
 #define DECODE_TAG_SHIFT    3
 #define DECODE_TAG_MASK     7
@@ -8315,12 +8316,13 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 #define DECODE_MODE_IU      DECODE_MODE_1(DECODE_TAG_UINT)
 #define DECODE_MODE_IS      DECODE_MODE_1(DECODE_TAG_SINT)
 #define DECODE_MODE_IV      DECODE_MODE_1(DECODE_TAG_VALUE)
-#define DECODE_MODE_IL      DECODE_MODE_1(DECODE_TAG_LABEL)
+#define DECODE_MODE_IL      DECODE_MODE_1(DECODE_TAG_LOC)
+#define DECODE_MODE_IR      DECODE_MODE_1(DECODE_TAG_RELOC)
 #define DECODE_MODE_ID      DECODE_MODE_1(DECODE_TAG_DATA)
 #define DECODE_MODE_IUU     DECODE_MODE_2(DECODE_TAG_UINT, DECODE_TAG_UINT)
 #define DECODE_MODE_IUP     DECODE_MODE_2(DECODE_TAG_UINT, DECODE_TAG_PROC)
 #define DECODE_MODE_IVU     DECODE_MODE_2(DECODE_TAG_VALUE, DECODE_TAG_UINT)
-#define DECODE_MODE_ILV     DECODE_MODE_2(DECODE_TAG_LABEL, DECODE_TAG_VALUE)
+#define DECODE_MODE_IRV     DECODE_MODE_2(DECODE_TAG_RELOC, DECODE_TAG_VALUE)
 
 #define DECODE_LENGTH(mode) (((mode) > 7) + ((mode) > 0))
 
@@ -8373,9 +8375,9 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
 
 static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(END)] = DECODE_MODE_I,
-   [INSTRID(GOTO)] = DECODE_MODE_IL,
-   [INSTRID(IFTRUE)] = DECODE_MODE_IL,
-   [INSTRID(IFFALSE)] = DECODE_MODE_IL,
+   [INSTRID(GOTO)] = DECODE_MODE_IR,
+   [INSTRID(IFTRUE)] = DECODE_MODE_IR,
+   [INSTRID(IFFALSE)] = DECODE_MODE_IR,
    [INSTRID(ARG)] = DECODE_MODE_I,
    [INSTRID(CALL)] = DECODE_MODE_IU,
    [INSTRID(PROC)] = DECODE_MODE_IUP,
@@ -8396,9 +8398,9 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(MVAL)] = DECODE_MODE_IS,
    [INSTRID(MSET)] = DECODE_MODE_IU,
    [INSTRID(LAMBDA)] = DECODE_MODE_IV,
-   [INSTRID(CASE)] = DECODE_MODE_ILV,
+   [INSTRID(CASE)] = DECODE_MODE_IRV,
    [INSTRID(GUARD)] = DECODE_MODE_IL,
-   [INSTRID(UNGUARD)] = DECODE_MODE_IL,
+   [INSTRID(UNGUARD)] = DECODE_MODE_IR,
    [INSTRID(PARAMETER)] = DECODE_MODE_I,
    [INSTRID(ENDPARAMETERIZE)] = DECODE_MODE_IU,
    [INSTRID(DEFRECORD)] = DECODE_MODE_IVU,
@@ -8515,7 +8517,10 @@ static unsigned disassemble_instruction(
             }
             do_print(tsc, pt, PRTFLG_ESCAPE | PRTFLG_SHAREDS, held);
             break;
-         case DECODE_TAG_LABEL:
+         case DECODE_TAG_RELOC:
+            val = pos - 1 + val;
+            /*@fallthrough@*/
+         case DECODE_TAG_LOC:
             sprintf(buffer, " @%u", val);
             port_write_utf8(tsc, pt, buffer);
             break;
@@ -15861,17 +15866,21 @@ end:
 
       case INSTRID(GOTO):
 
-         pc = eprog.prog[pc];
+         pc = (unsigned)((int)pc + (int)(int16_t)eprog.prog[pc]);
          break;
 
       case INSTRID(IFTRUE):
 
-         pc = TR7_IS_FALSE(tsc->values[0]) ? pc + 1 : eprog.prog[pc];
+         pc = TR7_IS_FALSE(tsc->values[0])
+                  ? pc + 1
+                  : (unsigned)((int)pc + (int)(int16_t)eprog.prog[pc]);
          break;
 
       case INSTRID(IFFALSE):
 
-         pc = TR7_IS_FALSE(tsc->values[0]) ? eprog.prog[pc] : pc + 1;
+         pc = TR7_IS_FALSE(tsc->values[0])
+                  ? (unsigned)((int)pc + (int)(int16_t)eprog.prog[pc])
+                  : pc + 1;
          break;
 
       case INSTRID(ARG):
@@ -16078,7 +16087,9 @@ i_proc:
 
          a1 = eprog.prog[pc + 1];
          val = eprog.holders[a1];
-         pc = tr7_unsafe_memv_pair(tsc->values[0], val) != NULL ? pc + 2 : eprog.prog[pc];
+         pc = tr7_unsafe_memv_pair(tsc->values[0], val) != NULL
+                  ? pc + 2
+                  : (unsigned)((int)pc + (int)(int16_t)eprog.prog[pc]);
          break;
 
       case INSTRID(GUARD):
@@ -16090,7 +16101,7 @@ i_proc:
       case INSTRID(UNGUARD):
 
          guard_pop(tsc);
-         pc = eprog.prog[pc];
+         pc = (unsigned)((int)pc + (int)(int16_t)eprog.prog[pc]);
          break;
 
       case INSTRID(PARAMETER):
@@ -17274,9 +17285,11 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(GOTO):
       case INSTRID(IFTRUE):
       case INSTRID(IFFALSE):
-      case INSTRID(GUARD):
       case INSTRID(UNGUARD):
       case INSTRID(CASE):
+         recode[rpos + 1] = renum[recode[rpos + 1]] - rpos - 1;
+         break;
+      case INSTRID(GUARD):
          recode[rpos + 1] = renum[recode[rpos + 1]];
          break;
       default:

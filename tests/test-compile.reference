@@ -148,7 +148,7 @@ L0       6.  00          END
 
 (if a b)
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  03 06       IFFALSE         @6
+L0       2.  03 03       IFFALSE         @6
 L0       4.  07 01       GETG            1=#<LOC b>
 L0       6.  00          END
   ... <b>
@@ -156,7 +156,7 @@ L0       6.  00          END
 
 (if a b c)
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  03 07       IFFALSE         @7
+L0       2.  03 04       IFFALSE         @7
 L0       4.  07 01       GETG            1=#<LOC b>
 L0       6.  00          END
 L0       7.  07 02       GETG            2=#<LOC c>
@@ -166,7 +166,7 @@ L0       9.  00          END
 
 (if (not a) b c)
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  02 07       IFTRUE          @7
+L0       2.  02 04       IFTRUE          @7
 L0       4.  07 01       GETG            1=#<LOC b>
 L0       6.  00          END
 L0       7.  07 02       GETG            2=#<LOC c>
@@ -177,9 +177,9 @@ L0       9.  00          END
 (begin 0 (if a b c) d)
   ==> L0       0.  12 01       IMM             0
 L0       2.  07 00       GETG            0=#<LOC a>
-L0       4.  03 0A       IFFALSE         @10
+L0       4.  03 05       IFFALSE         @10
 L0       6.  07 01       GETG            1=#<LOC b>
-L0       8.  01 0C       GOTO            @12
+L0       8.  01 03       GOTO            @12
 L0      10.  07 02       GETG            2=#<LOC c>
 L0      12.  07 03       GETG            3=#<LOC d>
 L0      14.  00          END
@@ -188,7 +188,7 @@ L0      14.  00          END
 
 (unless a b c)
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  02 08       IFTRUE          @8
+L0       2.  02 05       IFTRUE          @8
 L0       4.  07 01       GETG            1=#<LOC b>
 L0       6.  07 02       GETG            2=#<LOC c>
 L0       8.  00          END
@@ -197,7 +197,7 @@ L0       8.  00          END
 
 (when a b c)
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  03 08       IFFALSE         @8
+L0       2.  03 05       IFFALSE         @8
 L0       4.  07 01       GETG            1=#<LOC b>
 L0       6.  07 02       GETG            2=#<LOC c>
 L0       8.  00          END
@@ -218,7 +218,7 @@ L0       2.  00          END
 
 (or a b)
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  02 06       IFTRUE          @6
+L0       2.  02 03       IFTRUE          @6
 L0       4.  07 01       GETG            1=#<LOC b>
 L0       6.  00          END
   ... <a>
@@ -226,9 +226,9 @@ L0       6.  00          END
 
 (or a b c)
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  02 0A       IFTRUE          @10
+L0       2.  02 07       IFTRUE          @10
 L0       4.  07 01       GETG            1=#<LOC b>
-L0       6.  02 0A       IFTRUE          @10
+L0       6.  02 03       IFTRUE          @10
 L0       8.  07 02       GETG            2=#<LOC c>
 L0      10.  00          END
   ... <a>
@@ -248,7 +248,7 @@ L0       2.  00          END
 
 (and a b)
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  03 06       IFFALSE         @6
+L0       2.  03 03       IFFALSE         @6
 L0       4.  07 01       GETG            1=#<LOC b>
 L0       6.  00          END
   ... <b>
@@ -256,9 +256,9 @@ L0       6.  00          END
 
 (and a b c)
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  03 0A       IFFALSE         @10
+L0       2.  03 07       IFFALSE         @10
 L0       4.  07 01       GETG            1=#<LOC b>
-L0       6.  03 0A       IFFALSE         @10
+L0       6.  03 03       IFFALSE         @10
 L0       8.  07 02       GETG            2=#<LOC c>
 L0      10.  00          END
   ... <c>
@@ -266,7 +266,7 @@ L0      10.  00          END
 
 (cond (#t 1))
   ==> L0       0.  12 43       IMM             #t
-L0       2.  03 06       IFFALSE         @6
+L0       2.  03 03       IFFALSE         @6
 L0       4.  12 05       IMM             1
 L0       6.  00          END
   ... 1
@@ -274,11 +274,11 @@ L0       6.  00          END
 
 (cond (#t 1) (#f 6))
   ==> L0       0.  12 43       IMM             #t
-L0       2.  03 07       IFFALSE         @7
+L0       2.  03 04       IFFALSE         @7
 L0       4.  12 05       IMM             1
 L0       6.  00          END
 L0       7.  12 23       IMM             #f
-L0       9.  03 0D       IFFALSE         @13
+L0       9.  03 03       IFFALSE         @13
 L0      11.  12 19       IMM             6
 L0      13.  00          END
   ... 1
@@ -286,7 +286,7 @@ L0      13.  00          END
 
 (cond (#t 1) (else 6))
   ==> L0       0.  12 43       IMM             #t
-L0       2.  03 07       IFFALSE         @7
+L0       2.  03 04       IFFALSE         @7
 L0       4.  12 05       IMM             1
 L0       6.  00          END
 L0       7.  12 19       IMM             6
@@ -296,13 +296,13 @@ L0       9.  00          END
 
 (cond (#t 1) ((or #f #t) => x) (else 8))
   ==> L0       0.  12 43       IMM             #t
-L0       2.  03 07       IFFALSE         @7
+L0       2.  03 04       IFFALSE         @7
 L0       4.  12 05       IMM             1
 L0       6.  00          END
 L0       7.  12 23       IMM             #f
-L0       9.  02 0D       IFTRUE          @13
+L0       9.  02 03       IFTRUE          @13
 L0      11.  12 43       IMM             #t
-L0      13.  03 15       IFFALSE         @21
+L0      13.  03 07       IFFALSE         @21
 L0      15.  04          ARG
 L0      16.  07 00       GETG            0=#<LOC x>
 L0      18.  05 01       CALL            1
@@ -314,10 +314,10 @@ L0      23.  00          END
 
 (case a ((1 2 3) 1) ((4 5 6) 2) (else 3))
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  18 08 01    CASE            @8 1=(1 2 3)
+L0       2.  18 05 01    CASE            @8 1=(1 2 3)
 L0       5.  12 05       IMM             1
 L0       7.  00          END
-L0       8.  18 0E 02    CASE            @14 2=(4 5 6)
+L0       8.  18 05 02    CASE            @14 2=(4 5 6)
 L0      11.  12 09       IMM             2
 L0      13.  00          END
 L0      14.  12 0D       IMM             3
@@ -327,10 +327,10 @@ L0      16.  00          END
 
 (case a ((1 2 3) 1) ((4 <a> 6) 2) (else 3))
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  18 08 01    CASE            @8 1=(1 2 3)
+L0       2.  18 05 01    CASE            @8 1=(1 2 3)
 L0       5.  12 05       IMM             1
 L0       7.  00          END
-L0       8.  18 0E 02    CASE            @14 2=(4 <a> 6)
+L0       8.  18 05 02    CASE            @14 2=(4 <a> 6)
 L0      11.  12 09       IMM             2
 L0      13.  00          END
 L0      14.  12 0D       IMM             3
@@ -340,12 +340,12 @@ L0      16.  00          END
 
 (case a ((1 2 3) => x) ((4 5 6) => y) (else => pass))
   ==> L0       0.  07 00       GETG            0=#<LOC a>
-L0       2.  18 0B 01    CASE            @11 1=(1 2 3)
+L0       2.  18 08 01    CASE            @11 1=(1 2 3)
 L0       5.  04          ARG
 L0       6.  07 02       GETG            2=#<LOC x>
 L0       8.  05 01       CALL            1
 L0      10.  00          END
-L0      11.  18 14 03    CASE            @20 3=(4 5 6)
+L0      11.  18 08 03    CASE            @20 3=(4 5 6)
 L0      14.  04          ARG
 L0      15.  07 04       GETG            4=#<LOC y>
 L0      17.  05 01       CALL            1
@@ -418,7 +418,7 @@ L0       9.  00          END
 *** PROG=0
    L0       0.  0D 00       GETLA           0
    L0       2.  06 01 0E    PROC            1 #<zero?>:14
-   L0       5.  03 0A       IFFALSE         @10
+   L0       5.  03 04       IFFALSE         @10
    L0       7.  12 05       IMM             1
    L0       9.  00          END
    L0      10.  13 05       IMMA            1
@@ -444,7 +444,7 @@ L0      11.  00          END
 *** PROG=0
    L0       0.  0D 00       GETLA           0
    L0       2.  06 01 0E    PROC            1 #<zero?>:14
-   L0       5.  03 0A       IFFALSE         @10
+   L0       5.  03 04       IFFALSE         @10
    L0       7.  0B 01       GETL            1
    L0       9.  00          END
    L0      10.  0D 01       GETLA           1
@@ -665,9 +665,9 @@ L0      16.  00          END
 (do () (#t))
   ==> L0       0.  15 00       MSET            0
 L0       2.  12 43       IMM             #t
-L0       4.  02 0A       IFTRUE          @10
+L0       4.  02 05       IFTRUE          @10
 L0       6.  15 00       MSET            0
-L0       8.  01 02       GOTO            @2
+L0       8.  01 FF       GOTO            @2
 L0      10.  00          END
   ... #t
 
@@ -675,9 +675,9 @@ L0      10.  00          END
 (do () (#t 4))
   ==> L0       0.  15 00       MSET            0
 L0       2.  12 43       IMM             #t
-L0       4.  02 0A       IFTRUE          @10
+L0       4.  02 05       IFTRUE          @10
 L0       6.  15 00       MSET            0
-L0       8.  01 02       GOTO            @2
+L0       8.  01 FF       GOTO            @2
 L0      10.  12 11       IMM             4
 L0      12.  00          END
   ... 4
@@ -690,7 +690,7 @@ L0       4.  0F 01       SETL            1
 L0       6.  13 29       IMMA            10
 L0       8.  0D 01       GETLA           1
 L0      10.  06 02 15    PROC            2 #<>>:21
-L0      13.  02 25       IFTRUE          @37
+L0      13.  02 17       IFTRUE          @37
 L0      15.  0D 00       GETLA           0
 L0      17.  06 01 12    PROC            1 #<display>:288
 L0      20.  06 00 C0    PROC            0 #<newline>:192
@@ -700,7 +700,7 @@ L0      27.  06 02 1A    PROC            2 #<+>:26
 L0      30.  04          ARG
 L0      31.  15 01       MSET            1
 L0      33.  0F 01       SETL            1
-L0      35.  01 06       GOTO            @6
+L0      35.  01 FF       GOTO            @6
 L0      37.  00          END
   ... 1
 2
@@ -722,7 +722,7 @@ L0       4.  15 02       MSET            2
 L0       6.  0F 03       SETL            3
 L0       8.  0F 02       SETL            2
 L0      10.  12 15       IMM             5
-L0      12.  02 1E       IFTRUE          @30
+L0      12.  02 11       IFTRUE          @30
 L0      14.  12 1D       IMM             7
 L0      16.  12 21       IMM             8
 L0      18.  13 11       IMMA            4
@@ -730,7 +730,7 @@ L0      20.  13 09       IMMA            2
 L0      22.  15 02       MSET            2
 L0      24.  0F 03       SETL            3
 L0      26.  0F 02       SETL            2
-L0      28.  01 0A       GOTO            @10
+L0      28.  01 FF       GOTO            @10
 L0      30.  12 19       IMM             6
 L0      32.  00          END
   ... 6
@@ -807,20 +807,20 @@ L0       2.  00          END
 L0       2.  07 00       GETG            0=#<LOC u>
 L0       4.  07 01       GETG            1=#<LOC v>
 L0       6.  07 02       GETG            2=#<LOC w>
-L0       8.  1A 28       UNGUARD         @40
+L0       8.  1A 1F       UNGUARD         @40
 L0      10.  0F 00       SETL            0
 L0      12.  07 03       GETG            3=#<LOC a>
-L0      14.  03 17       IFFALSE         @23
+L0      14.  03 08       IFFALSE         @23
 L0      16.  04          ARG
 L0      17.  07 04       GETG            4=#<LOC b>
 L0      19.  05 01       CALL            1
-L0      21.  01 28       GOTO            @40
+L0      21.  01 12       GOTO            @40
 L0      23.  0B 00       GETL            0
-L0      25.  03 1F       IFFALSE         @31
+L0      25.  03 05       IFFALSE         @31
 L0      27.  07 05       GETG            5=#<LOC c>
-L0      29.  01 28       GOTO            @40
+L0      29.  01 0A       GOTO            @40
 L0      31.  07 06       GETG            6=#<LOC y>
-L0      33.  01 28       GOTO            @40
+L0      33.  01 06       GOTO            @40
 L0      35.  0D 00       GETLA           0
 L0      37.  06 01 9B    PROC            1 #<raise-continuable>:155
 L0      40.  07 07       GETG            7=#<LOC z>
@@ -833,16 +833,16 @@ L0      42.  00          END
 L0       2.  07 00       GETG            0=#<LOC u>
 L0       4.  07 01       GETG            1=#<LOC v>
 L0       6.  07 02       GETG            2=#<LOC w>
-L0       8.  1A 22       UNGUARD         @34
+L0       8.  1A 19       UNGUARD         @34
 L0      10.  0F 00       SETL            0
 L0      12.  07 03       GETG            3=#<LOC a>
-L0      14.  03 16       IFFALSE         @22
+L0      14.  03 07       IFFALSE         @22
 L0      16.  04          ARG
 L0      17.  07 04       GETG            4=#<LOC b>
 L0      19.  05 01       CALL            1
 L0      21.  00          END
 L0      22.  0B 00       GETL            0
-L0      24.  03 1D       IFFALSE         @29
+L0      24.  03 04       IFFALSE         @29
 L0      26.  07 05       GETG            5=#<LOC c>
 L0      28.  00          END
 L0      29.  0D 00       GETLA           0
@@ -967,7 +967,7 @@ L0      34.  00          END
   ==> L0       0.  12 43       IMM             #t
 L0       2.  0F 00       SETL            0
 L0       4.  0B 00       GETL            0
-L0       6.  03 0C       IFFALSE         @12
+L0       6.  03 05       IFFALSE         @12
 L0       8.  10 00       QUOTE           0=now
 L0      10.  0F 00       SETL            0
 L0      12.  0B 00       GETL            0
@@ -999,7 +999,7 @@ L0      18.  0F 03       SETL            3
 L0      20.  0B 07       GETL            7
 L0      22.  0F 02       SETL            2
 L0      24.  0B 02       GETL            2
-L0      26.  03 1F       IFFALSE         @31
+L0      26.  03 04       IFFALSE         @31
 L0      28.  0B 02       GETL            2
 L0      30.  00          END
 L0      31.  0D 05       GETLA           5
@@ -1007,7 +1007,7 @@ L0      33.  0B 05       GETL            5
 L0      35.  05 01       CALL            1
 L0      37.  0F 01       SETL            1
 L0      39.  0B 01       GETL            1
-L0      41.  03 2E       IFFALSE         @46
+L0      41.  03 04       IFFALSE         @46
 L0      43.  0B 01       GETL            1
 L0      45.  00          END
 L0      46.  0D 06       GETLA           6
@@ -1015,7 +1015,7 @@ L0      48.  0B 04       GETL            4
 L0      50.  05 01       CALL            1
 L0      52.  0F 00       SETL            0
 L0      54.  0B 00       GETL            0
-L0      56.  03 3D       IFFALSE         @61
+L0      56.  03 04       IFFALSE         @61
 L0      58.  0B 00       GETL            0
 L0      60.  00          END
 L0      61.  0B 06       GETL            6
