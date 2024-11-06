@@ -359,8 +359,6 @@
 * ----------------------------+---+----------------------------------
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
 *  STACKED_GC                 : 1 : GC use the program stack to mark recursively
-*  INSTR_FOR_PROC             : 0 : Use instruction for procedures
-*  INSTR_SWITCH_CASE          : 0 : Use switch case for decoding instructions
 *  GLOBAL_STACK_SAFETY        : 0 : Ensure stack safety globally
 *  HOLD_UNIQUE_INSTANCE       : 1 : Programs record only one instance of repeated data
 *
@@ -379,22 +377,6 @@
 */
 #ifndef STACKED_GC
 # define STACKED_GC 1
-#endif
-/*
-* Creates and use instructions for procedures
-* This increase the size of the code
-* On test it has not shown significant improvements
-*/
-#ifndef INSTR_FOR_PROC
-# define INSTR_FOR_PROC 0
-#endif
-/*
-* Decode instructions using witch case instead of ifs
-* Seems that on OOO speculative processors, using ifs is better
-* Tune it to get best performances
-*/
-#ifndef INSTR_SWITCH_CASE
-# define INSTR_SWITCH_CASE 0
 #endif
 /*
 * Turn on recording of stack requirements for lambdas and lets
@@ -1084,9 +1066,6 @@ typedef enum
 typedef enum
 {
 #define _INSTR__(CODE)   INSTRID(CODE),
-#if INSTR_FOR_PROC
-#define _PROC___(FUNC,NAME,MIN,MAX,TYP,CODE)   INSTRID(CODE),
-#endif
 #include __FILE__
    INSTRID(MAXDEFINED)
 }
@@ -8295,7 +8274,6 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 * SECTION DISASSEMBLE
 * -------------------
 */
-#if USE_TR7_DEBUG
 
 #define DECODE_TAG_VOID     0
 #define DECODE_TAG_UINT     1
@@ -8309,69 +8287,22 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 #define DECODE_TAG_SHIFT    3
 #define DECODE_TAG_MASK     7
 
-#define DECODE_MODE_2(x,y)  ((x) | ((y) << DECODE_TAG_SHIFT))
-#define DECODE_MODE_1(x)    DECODE_MODE_2(x,DECODE_TAG_VOID)
+#define DECODE_MODE_2(x,y)  ((DECODE_TAG_##x) | ((DECODE_TAG_##y) << DECODE_TAG_SHIFT))
+#define DECODE_MODE_1(x)    DECODE_MODE_2(x,VOID)
 
-#define DECODE_MODE_I       DECODE_MODE_1(DECODE_TAG_VOID)
-#define DECODE_MODE_IU      DECODE_MODE_1(DECODE_TAG_UINT)
-#define DECODE_MODE_IS      DECODE_MODE_1(DECODE_TAG_SINT)
-#define DECODE_MODE_IV      DECODE_MODE_1(DECODE_TAG_VALUE)
-#define DECODE_MODE_IL      DECODE_MODE_1(DECODE_TAG_LOC)
-#define DECODE_MODE_IR      DECODE_MODE_1(DECODE_TAG_RELOC)
-#define DECODE_MODE_ID      DECODE_MODE_1(DECODE_TAG_DATA)
-#define DECODE_MODE_IUU     DECODE_MODE_2(DECODE_TAG_UINT, DECODE_TAG_UINT)
-#define DECODE_MODE_IUP     DECODE_MODE_2(DECODE_TAG_UINT, DECODE_TAG_PROC)
-#define DECODE_MODE_IVU     DECODE_MODE_2(DECODE_TAG_VALUE, DECODE_TAG_UINT)
-#define DECODE_MODE_IRV     DECODE_MODE_2(DECODE_TAG_RELOC, DECODE_TAG_VALUE)
+#define DECODE_MODE_I       DECODE_MODE_1(VOID)
+#define DECODE_MODE_IU      DECODE_MODE_1(UINT)
+#define DECODE_MODE_IS      DECODE_MODE_1(SINT)
+#define DECODE_MODE_IV      DECODE_MODE_1(VALUE)
+#define DECODE_MODE_IL      DECODE_MODE_1(LOC)
+#define DECODE_MODE_IR      DECODE_MODE_1(RELOC)
+#define DECODE_MODE_ID      DECODE_MODE_1(DATA)
+#define DECODE_MODE_IUU     DECODE_MODE_2(UINT,  UINT)
+#define DECODE_MODE_IUP     DECODE_MODE_2(UINT,  PROC)
+#define DECODE_MODE_IVU     DECODE_MODE_2(VALUE, UINT)
+#define DECODE_MODE_IRV     DECODE_MODE_2(RELOC, VALUE)
 
 #define DECODE_LENGTH(mode) (((mode) > 7) + ((mode) > 0))
-
-static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
-   [INSTRID(END)] = "END",
-   [INSTRID(GOTO)] = "GOTO",
-   [INSTRID(IFTRUE)] = "IFTRUE",
-   [INSTRID(IFFALSE)] = "IFFALSE",
-   [INSTRID(ARG)] = "ARG",
-   [INSTRID(CALL)] = "CALL",
-   [INSTRID(PROC)] = "PROC",
-   [INSTRID(GETG)] = "GETG",
-   [INSTRID(GETGA)] = "GETGA",
-   [INSTRID(SETG)] = "SETG",
-   [INSTRID(GETC)] = "GETC",
-   [INSTRID(GETL)] = "GETL",
-   [INSTRID(GETCA)] = "GETCA",
-   [INSTRID(GETLA)] = "GETLA",
-   [INSTRID(SETC)] = "SETC",
-   [INSTRID(SETL)] = "SETL",
-   [INSTRID(CPC)] = "CPC",
-   [INSTRID(QUOTE)] = "QUOTE",
-   [INSTRID(QUOTA)] = "QUOTA",
-   [INSTRID(IMM)] = "IMM",
-   [INSTRID(IMMA)] = "IMMA",
-   [INSTRID(MVAL)] = "MVAL",
-   [INSTRID(MSET)] = "MSET",
-   [INSTRID(LAMBDA)] = "LAMBDA",
-   [INSTRID(CASE)] = "CASE",
-   [INSTRID(GUARD)] = "GUARD",
-   [INSTRID(UNGUARD)] = "UNGUARD",
-   [INSTRID(PARAMETER)] = "PARAMETER",
-   [INSTRID(ENDPARAMETERIZE)] = "ENDPARAMETERIZE",
-   [INSTRID(DEFRECORD)] = "DEFRECORD",
-   [INSTRID(MKRECORD)] = "MKRECORD",
-   [INSTRID(TSTRECORD)] = "TSTRECORD",
-   [INSTRID(GETRECORD)] = "GETRECORD",
-   [INSTRID(SETRECORD)] = "SETRECORD",
-#if USE_SCHEME_CASE_LAMBDA
-   [INSTRID(CASE_LAMBDA)] = "CASE_LAMBDA",
-#endif
-#if USE_SCHEME_LAZY
-   [INSTRID(DELAY)] = "DELAY",
-   [INSTRID(DELAYFORCE)] = "DELAYFORCE",
-#endif
-#if HAS_CHECK_TYPES_NO
-   [INSTRID(PROCUNSAFE)] = "PROCUNSAFE",
-#endif
-};
 
 static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(END)] = DECODE_MODE_I,
@@ -8420,7 +8351,55 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
 #endif
 };
 
-#if USE_TR7_DEBUG && DEBUG_LINES
+#if USE_TR7_DEBUG
+static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
+   [INSTRID(END)] = "END",
+   [INSTRID(GOTO)] = "GOTO",
+   [INSTRID(IFTRUE)] = "IFTRUE",
+   [INSTRID(IFFALSE)] = "IFFALSE",
+   [INSTRID(ARG)] = "ARG",
+   [INSTRID(CALL)] = "CALL",
+   [INSTRID(PROC)] = "PROC",
+   [INSTRID(GETG)] = "GETG",
+   [INSTRID(GETGA)] = "GETGA",
+   [INSTRID(SETG)] = "SETG",
+   [INSTRID(GETC)] = "GETC",
+   [INSTRID(GETL)] = "GETL",
+   [INSTRID(GETCA)] = "GETCA",
+   [INSTRID(GETLA)] = "GETLA",
+   [INSTRID(SETC)] = "SETC",
+   [INSTRID(SETL)] = "SETL",
+   [INSTRID(CPC)] = "CPC",
+   [INSTRID(QUOTE)] = "QUOTE",
+   [INSTRID(QUOTA)] = "QUOTA",
+   [INSTRID(IMM)] = "IMM",
+   [INSTRID(IMMA)] = "IMMA",
+   [INSTRID(MVAL)] = "MVAL",
+   [INSTRID(MSET)] = "MSET",
+   [INSTRID(LAMBDA)] = "LAMBDA",
+   [INSTRID(CASE)] = "CASE",
+   [INSTRID(GUARD)] = "GUARD",
+   [INSTRID(UNGUARD)] = "UNGUARD",
+   [INSTRID(PARAMETER)] = "PARAMETER",
+   [INSTRID(ENDPARAMETERIZE)] = "ENDPARAMETERIZE",
+   [INSTRID(DEFRECORD)] = "DEFRECORD",
+   [INSTRID(MKRECORD)] = "MKRECORD",
+   [INSTRID(TSTRECORD)] = "TSTRECORD",
+   [INSTRID(GETRECORD)] = "GETRECORD",
+   [INSTRID(SETRECORD)] = "SETRECORD",
+#if USE_SCHEME_CASE_LAMBDA
+   [INSTRID(CASE_LAMBDA)] = "CASE_LAMBDA",
+#endif
+#if USE_SCHEME_LAZY
+   [INSTRID(DELAY)] = "DELAY",
+   [INSTRID(DELAYFORCE)] = "DELAYFORCE",
+#endif
+#if HAS_CHECK_TYPES_NO
+   [INSTRID(PROCUNSAFE)] = "PROCUNSAFE",
+#endif
+};
+
+#if DEBUG_LINES
 static unsigned line_of_pos(const uint8_t *lines, unsigned szlines, unsigned pos)
 {
    unsigned ili = 0, lif, po;
@@ -8455,7 +8434,7 @@ static unsigned disassemble_instruction(
                unsigned poscode,
                tr7_t *holders_array,
                tr7_t holders_list
-#if USE_TR7_DEBUG && DEBUG_LINES
+#if DEBUG_LINES
                , const uint8_t *lines
                , unsigned szlines
 #endif
@@ -8467,7 +8446,7 @@ static unsigned disassemble_instruction(
    tr7_t held;
 
    /* line in source */
-#if USE_TR7_DEBUG && DEBUG_LINES
+#if DEBUG_LINES
    sprintf(buffer, "L%-4u ", line_of_pos(lines, szlines, pos));
    port_write_utf8(tsc, pt, buffer);
 #endif
@@ -8555,7 +8534,7 @@ static void disassemble(
                tr7_t *holders_array,
                unsigned szholders_array,
                tr7_t holders_list
-#if USE_TR7_DEBUG && DEBUG_LINES
+#if DEBUG_LINES
                , const uint8_t *lines
                , unsigned szlines
 #endif
@@ -8576,7 +8555,7 @@ static void disassemble(
       for (i = 0 ; i < depth ; i++)
          port_write_utf8_length(tsc, pt, indent, sizeof indent);
       pos = disassemble_instruction(tsc, pt, code, pos, holders_array, holders_list
-#if USE_TR7_DEBUG && DEBUG_LINES
+#if DEBUG_LINES
                , lines, szlines
 #endif
          );
@@ -8616,7 +8595,7 @@ static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt, int de
    unsigned nholders = poscode - Program_Idx_Quote0;
    const uint16_t *code = (uint16_t*)&TR7_VECTOR_ITEM(vprog, poscode);
    unsigned szcode = (unsigned)((ncells - poscode) * (sizeof(tr7_t) / sizeof(uint16_t)));
-#if USE_TR7_DEBUG && DEBUG_LINES
+#if DEBUG_LINES
    unsigned poslines = (unsigned)TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_Lines));
    const uint8_t *lines = (uint8_t*)&TR7_VECTOR_ITEM(vprog, poslines);
    unsigned szlines = (unsigned)((ncells - poslines) * sizeof(tr7_t));
@@ -8624,7 +8603,7 @@ static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt, int de
 #endif
 
    disassemble(tsc, pt, depth, code, szcode, holders, nholders, TR7_NIL
-#if USE_TR7_DEBUG && DEBUG_LINES
+#if DEBUG_LINES
                , lines, szlines
 #endif
          );
@@ -15031,7 +15010,7 @@ static eval_status_t _oper_repl_print(tr7_engine_t tsc)
 /* implement repl, part guard */
 static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
 {
-   tr7_t x, i, s;
+   tr7_t x, i;
    int n;
 
    /* no guard found, print the error */
@@ -15058,7 +15037,7 @@ static eval_status_t _oper_repl_guard(tr7_engine_t tsc)
 #if USE_TR7_DEBUG
       i = tr7_error_stack(x);
       for (n = 0; TR7_IS_PAIR(i) ; n++, i = TR7_CDR(i)) {
-         s = TR7_CAR(i);
+         tr7_t s = TR7_CAR(i);
          log_str(tsc, "\n   #");
          log_item(tsc, TR7_FROM_INT(n));
          if (!TR7_IS_VOID(TR7_CAR(s))) {
@@ -15898,9 +15877,6 @@ end:
 
          a1 = *eprog.pcode++;
          a2 = *eprog.pcode++;
-#if INSTR_FOR_PROC
-i_proc:
-#endif
          OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(eprog.pcode - base);
 #if USE_TR7_TRACE
          trace_invoke_proc(tsc, FROM_PROC(a2), (int)a1);
@@ -16224,14 +16200,8 @@ i_proc:
 #endif
 
       default:
-#if INSTR_FOR_PROC
-         a1 = *eprog.pcode++;
-         a2 = op - INSTRID(MAXDEFINED);
-         goto i_proc;
-#else
          /* what to do? ignore */
          break;
-#endif
       }
       ok_to_freely_gc(tsc);
    }
@@ -16950,10 +16920,6 @@ static int cpl_emit_call(cpl_t cpl, int nargs)
 
 static int cpl_emit_proc(cpl_t cpl, procid_t procid, int nargs)
 {
-#if INSTR_FOR_PROC
-   instrid_t instrid = procid + INSTRID(CAR) - PROCID(CAR);
-   return cpl_encode_instr_uint(cpl, instrid, (unsigned)nargs);
-#else
    instrid_t instrid = INSTRID(PROC);
 #if HAS_CHECK_TYPES_NO
    if (cpl->tsc->no_check_types)
@@ -16961,7 +16927,6 @@ static int cpl_emit_proc(cpl_t cpl, procid_t procid, int nargs)
 #endif
    return cpl_encode_instr_uint_uint(cpl,
                      instrid, (unsigned)nargs, (unsigned)procid);
-#endif
 }
 
 static int cpl_emit_if_true(cpl_t cpl, label_t label)
@@ -17088,21 +17053,16 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    for (idx = 0 ; idx < nvars ; idx++)
       revars[idx] = -1;
 
-//printf("nvars=%d\n",nvars);
    /* compute locvc, the effective count of local variables */
    locvc = 0;
    for(itsco = cpl->scopes ; !TR7_IS_NIL(itsco) ; itsco = TR7_CDR(itsco)) {
       vc = 0;
-//printf(" -scope:\n");
       for (itvar = TR7_CDAR(itsco) ; !TR7_IS_NIL(itvar) ; itvar = TR7_CDR(itvar)) {
-//printf("   %s",TR7_CONTENT_STRING(TR7_CAAR(itvar)));
          vdef = TR7_CDAR(itvar);
          if (TR7_IS_PAIR(vdef)) {
             if (TR7_TO_INT(TR7_CAR(vdef)) >= nargs && TR7_IS_FALSE(TR7_CDR(vdef)))
                vc++;
-//printf(" vc=%d iv=%d\n",vc,(int)TR7_TO_INT(TR7_CAR(vdef)));
          }
-//else printf(" **syntax**\n");
       }
       if (vc > locvc)
          locvc = vc;
@@ -17140,7 +17100,6 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
                ivar = clovc + locvc + (int)idx;
             else
                ivar = clovc + locvc - vc + iv++;
-//printf("  ? %d -> %d -> %d\n",idx,revars[idx],ivar);
             if (revars[idx] < 0) {
                revars[idx] = ivar;
                if (idx  < (unsigned)nargs && ivar < clovc) {
@@ -17153,8 +17112,6 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       }
    }
    cpl->varcount = (int)(locvc + nargs);
-//for (idx = 0 ; idx < nvars ; idx++) printf("  %d -> %d\n",idx,revars[idx]);
-//printf("nvarcnt=%d\n",cpl->varcount);
 
    /* init of stack depths */
    for (idx = 0 ; idx < lencode ; idx++)
@@ -17361,7 +17318,7 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
    /* reset surrent state */
    cpl->holders = TR7_NIL;
    cpl->poscode = 0;
-#if DEBUG_LINES
+#if USE_TR7_DEBUG && DEBUG_LINES
    cpl->poslines = 0;
 #endif
    return TR7_IS_NIL(*result) ? cpl_oom(cpl) : 0;
