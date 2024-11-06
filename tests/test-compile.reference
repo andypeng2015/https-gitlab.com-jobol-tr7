@@ -425,12 +425,11 @@ L0       9.  00          END
    L0      12.  0D 01       GETLA           1
    L0      14.  06 02 1C    PROC            2 #<->:28
    L0      17.  04          ARG
-   L0      18.  0A 01 01    GETC            1 1
-   L0      21.  05 01       CALL            1
-   L0      23.  04          ARG
-   L0      24.  0D 01       GETLA           1
-   L0      26.  06 02 1B    PROC            2 #<*>:27
-   L0      29.  00          END
+   L0      18.  26 01       CALLSELF        1
+   L0      20.  04          ARG
+   L0      21.  0D 01       GETLA           1
+   L0      23.  06 02 1B    PROC            2 #<*>:27
+   L0      26.  00          END
   ... 120
 
 
@@ -455,9 +454,8 @@ L0      11.  00          END
    L0      20.  0D 02       GETLA           2
    L0      22.  06 02 1C    PROC            2 #<->:28
    L0      25.  04          ARG
-   L0      26.  0A 01 01    GETC            1 1
-   L0      29.  05 02       CALL            2
-   L0      31.  00          END
+   L0      26.  26 02       CALLSELF        2
+   L0      28.  00          END
   ... 120
 
 

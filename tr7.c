@@ -1367,6 +1367,9 @@ struct cpl_s
    int           std;         /* current stack depth */
    int           maxstd;      /* max stack depth */
 
+   /* track of current lambda */
+   tr7_pair_t    self;        /* identify currently built lambda */
+
    /* generation of code */
    unsigned      szcode;      /* allocated size of the code */
    unsigned      poscode;     /* write position in code */
@@ -8349,6 +8352,7 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
 #if HAS_CHECK_TYPES_NO
    [INSTRID(PROCUNSAFE)] = DECODE_MODE_IUP,
 #endif
+   [INSTRID(CALLSELF)] = DECODE_MODE_IU,
 };
 
 #if USE_TR7_DEBUG
@@ -8397,6 +8401,7 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
 #if HAS_CHECK_TYPES_NO
    [INSTRID(PROCUNSAFE)] = "PROCUNSAFE",
 #endif
+   [INSTRID(CALLSELF)] = "CALLSELF",
 };
 
 #if DEBUG_LINES
@@ -15814,7 +15819,7 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
          unsigned szlines = (unsigned)((TR7_VECTOR_LENGTH(vprog) - poslines) * sizeof(tr7_t));
 #endif
          port_write_utf8(tsc, pt, "execute: ");
-         disassemble_instruction(tsc, pt, eprog.pcode, 0, eprog.holders, TR7_NIL
+         disassemble_instruction(tsc, pt, base, eprog.pcode - base, eprog.holders, TR7_NIL
 #if USE_TR7_DEBUG && DEBUG_LINES
                                  , lines, szlines
 #endif
@@ -15858,6 +15863,24 @@ end:
       case INSTRID(ARG):
 
          DATA_PUSH(tsc, tsc->values[0]);
+         break;
+
+      case INSTRID(CALLSELF):
+
+         a1 = *eprog.pcode++;
+         if (*eprog.pcode == INSTRID(END)) {
+            if (a1) {
+               unsigned nlocs = (unsigned)TR7_TO_UINT(TR7_ITEM_VECTOR(OPER_AT(eprog.tsc, XRUN_Idx_Program), Program_Idx_nLocals));
+               memmove(&DATA(eprog.tsc, nlocs), &DATA(eprog.tsc, 0), a1 * sizeof DATA(eprog.tsc, 0));
+               DATA_POP(eprog.tsc, a1);
+            }
+            eprog.pcode = base;
+            break;
+         }
+         
+         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(eprog.pcode - base);
+         sts = execute_program(tsc, TR7_IS_VOID(eprog.closures) ? TR7_VOID : TR7_VECTOR_ITEM(eprog.closures, Frame_Idx_Link), a1, OPER_AT(tsc, XRUN_Idx_Program));
+         return sts; /* TODO dont return */
          break;
 
       case INSTRID(CALL):
@@ -16341,6 +16364,8 @@ static void cpl_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    error->error = TR7_VOID;
    error->kind = Cpl_No_Error;
 
+   cpl->self = NULL;
+
    cpl->szcode = 0;
    cpl->code = NULL;
 
@@ -16369,6 +16394,8 @@ static void cpl_enter(cpl_t cpl, cpl_t upper)
 
    cpl->upper = upper;
    cpl->inlet = 1;
+
+   cpl->self = upper->self;
 
    cpl->szcode = upper->szcode - upper->poscode;
    cpl->code = &upper->code[upper->poscode];
@@ -16918,6 +16945,11 @@ static int cpl_emit_call(cpl_t cpl, int nargs)
    return cpl_encode_instr_uint(cpl, INSTRID(CALL), (unsigned)nargs);
 }
 
+static int cpl_emit_call_self(cpl_t cpl, int nargs)
+{
+   return cpl_encode_instr_uint(cpl, INSTRID(CALLSELF), (unsigned)nargs);
+}
+
 static int cpl_emit_proc(cpl_t cpl, procid_t procid, int nargs)
 {
    instrid_t instrid = INSTRID(PROC);
@@ -17183,6 +17215,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(QUOTA):
          curdep++;
          break;
+      case INSTRID(CALLSELF):
       case INSTRID(CALL):
       case INSTRID(PROC):
 #if HAS_CHECK_TYPES_NO
@@ -17767,6 +17800,8 @@ static int compile_lambda_body(cpl_t upper, tr7_t procname, tr7_t formals, tr7_t
 
    /* initialize context */
    cpl_enter(&lcpl, upper);
+   if (TR7_IS_VOID(procname) || compile_search_cplenvit(upper, procname, &lcpl.self, 0) <= 0)
+      lcpl.self = NULL;
    rc = cpl_scope_enter(&lcpl);
    if (rc < 0)
       return cpl_leave(&lcpl, rc);
@@ -20534,25 +20569,30 @@ static int syn_include_ci(cpl_t cpl, tr7_t args)
    return cpl_do_include(cpl, args, Tr7_Play_Fold_Case);
 }
 
-static int cpl_call(cpl_t cpl, tr7_t args, tr7_t found)
+static int cpl_call(cpl_t cpl, tr7_t proc, tr7_t args, tr7_pair_t envit)
 {
    int rc, nargs, std;
-   tr7_t proc, exprs;
-
-   /* get the proc and its args */
-   proc = TR7_CAR(args);
-   exprs = TR7_CDR(args);
 
    std = cpl->std;
-
-   rc = compile_exprlist0_args(cpl, exprs);
+   rc = compile_exprlist0_args(cpl, args);
    if (rc >= 0) {
       nargs = rc;
-      /* compile the proc */
-      if (IS_PROC(found))
-         rc = cpl_emit_proc(cpl, TO_PROC(found), nargs);
-      else {
+      if (envit == NULL) {
+         /* compile the lambda expression */
          rc = compile_expression(cpl, proc);
+         if (rc >= 0)
+            rc = cpl_emit_call(cpl, nargs);
+      }
+      else if (envit == cpl->self) {
+            rc = cpl_emit_call_self(cpl, nargs);
+      }
+      else if (IS_PROC(TR7_PAIR_CDR(envit))) {
+         /* compile the proc */
+         rc = cpl_emit_proc(cpl, TO_PROC(TR7_PAIR_CDR(envit)), nargs);
+      }
+      else {
+         /* compile the symbol */
+         rc = compile_get_var(cpl, proc);
          if (rc >= 0)
             rc = cpl_emit_call(cpl, nargs);
       }
@@ -20665,8 +20705,8 @@ static int compile_body(cpl_t cpl, tr7_t args)
 
 static int compile_expr_checked(cpl_t cpl, tr7_t expr, int predeclared)
 {
-   tr7_pair_t pair;
-   tr7_t head, vvalue, trf;
+   tr7_pair_t pair, envit;
+   tr7_t head, value, trf;
    int rc;
 
    /* is it a pair? */
@@ -20674,31 +20714,31 @@ static int compile_expr_checked(cpl_t cpl, tr7_t expr, int predeclared)
       /* yes, get the head of the pair */
       pair = TR7_TO_PAIR(expr);
       head = TR7_PAIR_CAR(pair);
-
+      envit = NULL;
       if (cpl_is_symbol(cpl, head)) {
-         /* when symbol, look at it */
-         vvalue = TR7_VOID;
-         compile_search_value(cpl, head, &vvalue);
+         /* when symbol, look at it, create it globally if not existing */
+         rc = compile_search_cplenvit(cpl, head, &envit, 1);
+         if (rc < 0)
+            return rc;
+         value = TR7_PAIR_CDR(envit);
          /* is it a predefined syntax? */
-         if (IS_SYNTAX(vvalue))
-            return compile_syntax(cpl, TR7_PAIR_CDR(pair), vvalue, predeclared);
+         if (IS_SYNTAX(value))
+            return compile_syntax(cpl, TR7_PAIR_CDR(pair), value, predeclared);
          /* is it a program syntax? */
-         if (TR7_IS_TRANSFORM(vvalue)) {
-            rc = eval_syntax_rules_transform(cpl, vvalue, expr, &trf);
+         if (TR7_IS_TRANSFORM(value)) {
+            rc = eval_syntax_rules_transform(cpl, value, expr, &trf);
             if (rc < 0)
                return rc;
             return compile_expr(cpl, trf, predeclared);
          }
       }
-      else if (TR7_IS_PAIR(head))
-         vvalue = TR7_VOID;
-      else {
+      else if (!TR7_IS_PAIR(head)) {
          /* if not pair and not symbol, it can't be a procedure */
          return -1;
       }
 
       /* compile a call */
-      return cpl_call(cpl, expr, vvalue);
+      return cpl_call(cpl, head, TR7_PAIR_CDR(pair), envit);
    }
 
    /* is it a symbol? */
@@ -21320,6 +21360,7 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 #if HAS_CHECK_TYPES_NO
    _INSTR__(PROCUNSAFE)    /* (PROCUNSAFE NARGS P ...)   call P with NARGS */
 #endif
+   _INSTR__(CALLSELF)      /* (CALLSELF NARGS ...)       call VAL with NARGS   */
 /*
 **************************************************************************
 * Definition of operators
