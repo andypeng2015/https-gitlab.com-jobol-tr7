@@ -8313,6 +8313,7 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(IFTRUE)] = DECODE_MODE_IR,
    [INSTRID(IFFALSE)] = DECODE_MODE_IR,
    [INSTRID(ARG)] = DECODE_MODE_I,
+   [INSTRID(CALLSELF)] = DECODE_MODE_IU,
    [INSTRID(CALL)] = DECODE_MODE_IU,
    [INSTRID(PROC)] = DECODE_MODE_IUP,
    [INSTRID(GETG)] = DECODE_MODE_IV,
@@ -8352,7 +8353,6 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
 #if HAS_CHECK_TYPES_NO
    [INSTRID(PROCUNSAFE)] = DECODE_MODE_IUP,
 #endif
-   [INSTRID(CALLSELF)] = DECODE_MODE_IU,
 };
 
 #if USE_TR7_DEBUG
@@ -8362,6 +8362,7 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(IFTRUE)] = "IFTRUE",
    [INSTRID(IFFALSE)] = "IFFALSE",
    [INSTRID(ARG)] = "ARG",
+   [INSTRID(CALLSELF)] = "CALLSELF",
    [INSTRID(CALL)] = "CALL",
    [INSTRID(PROC)] = "PROC",
    [INSTRID(GETG)] = "GETG",
@@ -8401,7 +8402,6 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
 #if HAS_CHECK_TYPES_NO
    [INSTRID(PROCUNSAFE)] = "PROCUNSAFE",
 #endif
-   [INSTRID(CALLSELF)] = "CALLSELF",
 };
 
 #if DEBUG_LINES
@@ -21321,6 +21321,7 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
    _INSTR__(IFTRUE)        /* (IFTRUE THEN . ELSE)   if VAL THEN ELSE      */
    _INSTR__(IFFALSE)       /* (IFFALSE THEN . ELSE)  if NOT(VAL) THEN ELSE */
    _INSTR__(ARG)           /* (ARG ...)              push VAL              */
+   _INSTR__(CALLSELF)      /* (CALLSELF NARGS ...)       call VAL with NARGS   */
    _INSTR__(CALL)          /* (CALL NARGS ...)       call VAL with NARGS   */
    _INSTR__(PROC)          /* (PROC NARGS P ...)     call P with NARGS     */
    _INSTR__(GETG)          /* (GETG LOC ...)         set VAL with [LOC]    */
@@ -21360,7 +21361,6 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 #if HAS_CHECK_TYPES_NO
    _INSTR__(PROCUNSAFE)    /* (PROCUNSAFE NARGS P ...)   call P with NARGS */
 #endif
-   _INSTR__(CALLSELF)      /* (CALLSELF NARGS ...)       call VAL with NARGS   */
 /*
 **************************************************************************
 * Definition of operators
