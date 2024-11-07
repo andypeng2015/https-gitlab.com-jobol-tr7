@@ -178,6 +178,7 @@
 * ----------------------------+---+----------------------------------
 *  HAS_GREEDY_SYNTAX          : 1 : Implement experimental #![no-]greedy-syntax
 *  DUMP_LAMBDAS               : 0 : Allows to dump code of lambdas
+*  DUMP_CLOSURES              : 0 : Allows to dump closures
 *  SHOW_OPCODES               : 1 : Allows to show names of opcodes
 *  USE_ASCII_NAMES            : 1 : Allows naming ASCII control codes
 *  USE_MATH                   : 1 : Allows use of functions of math.h
@@ -194,6 +195,9 @@
 #endif
 #ifndef DUMP_LAMBDAS
 #define DUMP_LAMBDAS 0
+#endif
+#ifndef DUMP_CLOSURES
+#define DUMP_CLOSURES 0
 #endif
 #ifndef SHOW_OPCODES
 #define SHOW_OPCODES 1
@@ -7591,6 +7595,9 @@ static tr7_t do_scan_loops(tr7_engine_t tsc, tr7_t item, tr7_t anchors, tr7_t tr
          else if (TR7_IS_LAMBDA(item)) {
 #endif
             anchors = do_scan_loops(tsc, TR7_TO_CLOSURE(item)->description, anchors, trail);
+#if DUMP_CLOSURES
+            anchors = do_scan_loops(tsc, TR7_TO_CLOSURE(item)->upperframes, anchors, trail);
+#endif
          }
 #endif
          else {
@@ -7656,6 +7663,9 @@ static tr7_t do_scan_shareds(tr7_engine_t tsc, tr7_t item, tr7_t set)
          else if (TR7_IS_LAMBDA(item)) {
 #endif
             set = do_scan_shareds(tsc, TR7_TO_CLOSURE(item)->description, set);
+#if DUMP_CLOSURES
+            set = do_scan_shareds(tsc, TR7_TO_CLOSURE(item)->upperframes, set);
+#endif
          }
 #endif
          else if (IS_BOX(item)
@@ -8112,23 +8122,35 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
          break;
 
       case Tr7_Head_Kind_Lambda:
-         port_write_utf8(tsc, pt, "#<LAMBDA");
 #if DUMP_LAMBDAS
-         port_write_char(tsc, pt, ' ');
+         port_write_utf8(tsc, pt, "#<LAMBDA ");
          print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->description, anchors);
+#if DUMP_CLOSURES
+         port_write_char(tsc, pt, ' ');
+         print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->upperframes, anchors);
 #endif
          port_write_char(tsc, pt, '>');
          return;
+#else
+         str = "#<LAMBDA>";
+         break;
+#endif
 
 #if USE_SCHEME_CASE_LAMBDA
       case Tr7_Head_Kind_Case_Lambda:
-         port_write_utf8(tsc, pt, "#<CASE-LAMBDA");
 #if DUMP_LAMBDAS
-         port_write_char(tsc, pt, ' ');
+         port_write_utf8(tsc, pt, "#<CASE-LAMBDA ");
          print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->description, anchors);
+#if DUMP_CLOSURES
+         port_write_char(tsc, pt, ' ');
+         print_item(tsc, pt, PRTFLG_ESCAPE|PRTFLG_SHAREDS, TR7_TO_CLOSURE(item)->upperframes, anchors);
 #endif
          port_write_char(tsc, pt, '>');
          return;
+#else
+         str = "#<CASE-LAMBDA>";
+         break;
+#endif
 #endif
 
       case Tr7_Head_Kind_Promise:
@@ -8190,7 +8212,17 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
          break;
 
       case Tr7_Head_Kind_Program:
+#if USE_TR7_DEBUG
+         if (!TR7_IS_VOID(TR7_ITEM_VECTOR(item, Program_Idx_Name))) {
+            port_write_utf8(tsc, pt, "#<PROGRAM ");
+            print_item(tsc, pt, pflags, TR7_ITEM_VECTOR(item, Program_Idx_Name), anchors);
+            port_write_char(tsc, pt, '>');
+            return;
+         }
+         str = "#<PROGRAM ?>";
+#else
          str = "#<PROGRAM>";
+#endif
          break;
 
       default: /*TODO*/
@@ -15832,6 +15864,11 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
             log_str(tsc, "\n");
          }
          data_stack_dump(tsc, tsc->tracing - 1);
+#if DUMP_CLOSURES
+         log_str(tsc, "   CLOSURE(s) ");
+         log_item(tsc, OPER_AT(tsc, XRUN_Idx_Closures));
+         log_str(tsc, "\n");
+#endif
 #endif
       }
 #endif
