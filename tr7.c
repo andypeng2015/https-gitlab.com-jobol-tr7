@@ -17444,24 +17444,6 @@ static int cpl_is_the_keyword(cpl_t cpl, tr7_t item, tr7_t keyword)
    return TR7EQ(cpl_get_pseudo_symbol_name(cpl, item), keyword);
 }
 /*
-* check closure requirement
-*/
-static int check_closure(cpl_t cpl, cpl_t targ, int depth, tr7_pair_t *cplenvit)
-{
-   if (depth > 0) {
-      tr7_t vinfo = TR7_PAIR_CDR(*cplenvit);
-      if (TR7_IS_FALSE(TR7_CDR(vinfo))) {
-         TR7_CDR(vinfo) = TR7_FROM_INT(targ->clocount);
-         targ->clocount++;
-      }
-      while (cpl != targ) {
-         cpl->useclo = 1;
-         cpl = cpl->upper;
-      }
-   }
-   return depth + 1;
-}
-/*
 * find the compiling environment item of symbol in a given environment
 * if not found, either return NULL or create it if create isn't null
 * return its value if found and its level as below:
@@ -17480,12 +17462,12 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
    tr7_t plo;
 
    /* search locally bound symbol */
-   for (it = cpl, depth = 0 ; it != NULL ; it = it->upper, depth++) {
+   for (it = cpl, depth = 1 ; it != NULL ; it = it->upper, depth++) {
       envit = tr7_assq_pair(symbol, it->vars);
       if (envit != NULL) {
          /* found local, return its compiling environment item and depth */
          *cplenvit = envit;
-         return check_closure(cpl, it, depth, cplenvit);
+         return depth;
       }
    }
 
@@ -17505,10 +17487,10 @@ static int compile_get_cplenvit(cpl_t cpl, tr7_t symbol, tr7_pair_t *cplenvit, t
    plo = SYNVAR_ENVIT(symbol);
    *cplenvit = TR7_TO_PAIR(plo);
    /* search if locally bound */
-   for (it = cpl, depth = 0 ; it != NULL ; it = it->upper, depth++) {
+   for (it = cpl, depth = 1 ; it != NULL ; it = it->upper, depth++) {
       envit = tr7_memq_pair(plo, it->vars);
       if (envit != NULL)
-         return check_closure(cpl, it, depth, cplenvit);
+         return depth;
    }
    return 0;
 }
@@ -17690,6 +17672,26 @@ static int compile_quote_arg(cpl_t cpl, tr7_t args)
    return rc;
 }
 
+static int local_var_index(cpl_t cpl, int depth, tr7_t envitvalue)
+{
+   tr7_t result;
+   if (depth == 0)
+      result = TR7_CAR(envitvalue);
+   else {
+      do {
+         cpl->useclo = 1;
+         cpl = cpl->upper;
+      }
+         while(--depth);
+      result = TR7_CDR(envitvalue);
+      if (TR7_IS_FALSE(result)) {
+         TR7_CDR(envitvalue) = TR7_FROM_INT(cpl->clocount);
+         return cpl->clocount++;
+      }
+   }
+   return TR7_TO_INT(result);
+}
+
 /*
 * geting and setting variable
 */
@@ -17705,10 +17707,10 @@ static int compile_set_var(cpl_t cpl, tr7_t name, int create)
       rc = compile_search_cplenvit(cpl, name, &envit, create);
       if (rc >= 0) {
          value = TR7_PAIR_CDR(envit);
-         if (rc > 1)
-            rc = cpl_emit_set_var_local(cpl, TR7_TO_INT(TR7_CDR(value)), rc - 1);
-         else if (rc == 1)
-            rc = cpl_emit_set_var_local(cpl, TR7_TO_INT(TR7_CAR(value)), 0);
+         if (rc > 0) {
+            int ivar = local_var_index(cpl, --rc, value);
+            rc = cpl_emit_set_var_local(cpl, ivar, rc);
+         }
          else if (IS_BOX(value))
             rc = cpl_emit_set_var_global(cpl, value);
          else
@@ -17732,10 +17734,10 @@ static int compile_get_var(cpl_t cpl, tr7_t name)
          value = TR7_PAIR_CDR(envit);
          if (IS_SYNTAX(value) || TR7_IS_TRANSFORM(value))
             rc = cpl_error_validity(cpl, "symbol is a syntax", name);
-         else if (rc > 1)
-            rc = cpl_emit_get_var_local(cpl, TR7_TO_INT(TR7_CDR(value)), rc - 1);
-         else if (rc == 1)
-            rc = cpl_emit_get_var_local(cpl, TR7_TO_INT(TR7_CAR(value)), 0);
+         else if (rc > 0) {
+            int ivar = local_var_index(cpl, --rc, value);
+            rc = cpl_emit_get_var_local(cpl, ivar, rc);
+         }
          else if (IS_BOX(value))
             rc = cpl_emit_get_var_global(cpl, value);
          else
