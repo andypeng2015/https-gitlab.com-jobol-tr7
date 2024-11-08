@@ -8290,6 +8290,7 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 #define DECODE_MODE_IR      DECODE_MODE_1(RELOC)
 #define DECODE_MODE_ID      DECODE_MODE_1(DATA)
 #define DECODE_MODE_IUU     DECODE_MODE_2(UINT,  UINT)
+#define DECODE_MODE_IUV     DECODE_MODE_2(UINT,  VALUE)
 #define DECODE_MODE_IUP     DECODE_MODE_2(UINT,  PROC)
 #define DECODE_MODE_IVU     DECODE_MODE_2(VALUE, UINT)
 #define DECODE_MODE_IRV     DECODE_MODE_2(RELOC, VALUE)
@@ -8303,6 +8304,7 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(IFFALSE)] = DECODE_MODE_IR,
    [INSTRID(ARG)] = DECODE_MODE_I,
    [INSTRID(CALLSELF)] = DECODE_MODE_IU,
+   [INSTRID(CALLG)] = DECODE_MODE_IUV,
    [INSTRID(CALL)] = DECODE_MODE_IU,
    [INSTRID(PROC)] = DECODE_MODE_IUP,
    [INSTRID(GETG)] = DECODE_MODE_IV,
@@ -8348,6 +8350,7 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(IFFALSE)] = "IFFALSE",
    [INSTRID(ARG)] = "ARG",
    [INSTRID(CALLSELF)] = "CALLSELF",
+   [INSTRID(CALLG)] = "CALLG",
    [INSTRID(CALL)] = "CALL",
    [INSTRID(PROC)] = "PROC",
    [INSTRID(GETG)] = "GETG",
@@ -15938,16 +15941,34 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
          return sts; /* TODO dont return */
          break;
 
+      case INSTRID(CALLG):
+
+         a1 = *eprog.pcode++;
+         a2 = *eprog.pcode++;
+         val = eprog.holders[a2];
+         if (IS_BOX(val))
+            val = GET_BOX(val);
+         if (TR7_IS_VOID(val))
+#if USE_TR7_DEBUG
+            return raise_error_msg_obj(tsc, "unbound variable", ITEM_BOX(eprog.holders[a2], 1));
+#else
+            return raise_error_msg(tsc, "unbound variable");
+#endif
+         goto call;
+
       case INSTRID(CALL):
 
+         a1 = *eprog.pcode++;
+         val = tsc->values[0];
+
+call:
          if (tsc->no_stack)
             return raise_error_msg(tsc, "stack overflow");
 
-         a1 = *eprog.pcode++;
          OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(eprog.pcode - base);
          if (optimize_end_tail(&eprog, a1))
-            return execute_call(tsc, tsc->values[0], (int16_t)a1);
-         sts = execute_call(tsc, tsc->values[0], (int16_t)a1);
+            return execute_call(tsc, val, (int16_t)a1);
+         sts = execute_call(tsc, val, (int16_t)a1);
          if (sts != Cycle_Continue)
             return sts;
          break;
@@ -16950,7 +16971,13 @@ static int cpl_emit_lambda(cpl_t cpl, tr7_t proc)
 
 static int cpl_emit_call(cpl_t cpl, int nargs)
 {
-   return cpl_encode_instr_uint(cpl, INSTRID(CALL), (unsigned)nargs);
+   uint16_t glob;
+   if (cpl->lastopos + 2 != cpl->poscode || cpl->code[cpl->lastopos] != INSTRID(GETG))
+      return cpl_encode_instr_uint(cpl, INSTRID(CALL), (unsigned)nargs);
+   cpl->code[cpl->lastopos] = INSTRID(CALLG);
+   glob = cpl->code[cpl->lastopos + 1];
+   cpl->code[cpl->lastopos + 1] = (uint16_t)nargs;
+   return cpl_encode_uint(cpl, glob);
 }
 
 static int cpl_emit_call_self(cpl_t cpl, int nargs)
@@ -17226,6 +17253,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
             maxdep = curdep;
          break;
       case INSTRID(CALLSELF):
+      case INSTRID(CALLG):
       case INSTRID(CALL):
       case INSTRID(PROC):
 #if HAS_CHECK_TYPES_NO
@@ -21374,6 +21402,7 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
    _INSTR__(IFFALSE)       /* (IFFALSE THEN . ELSE)  if NOT(VAL) THEN ELSE */
    _INSTR__(ARG)           /* (ARG ...)              push VAL              */
    _INSTR__(CALLSELF)      /* (CALLSELF NARGS ...)       call VAL with NARGS   */
+   _INSTR__(CALLG)         /* (CALLG NARGS LOC ...)   call (LOC) with NARGS */
    _INSTR__(CALL)          /* (CALL NARGS ...)       call VAL with NARGS   */
    _INSTR__(PROC)          /* (PROC NARGS P ...)     call P with NARGS     */
    _INSTR__(GETG)          /* (GETG LOC ...)         set VAL with [LOC]    */
