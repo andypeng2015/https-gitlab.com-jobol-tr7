@@ -1368,7 +1368,6 @@ struct cpl_s
    short         useclo;      /* use at least one variable of the closure */
 
    /* track of stack requirement */
-   int           std;         /* current stack depth */
    int           maxstd;      /* max stack depth */
 
    /* track of current lambda */
@@ -16385,7 +16384,6 @@ static void cpl_common_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    cpl->clocount = 0;
    cpl->useclo = 0;
 
-   cpl->std = 0;
    cpl->maxstd = 0;
 
    cpl->poscode = 0;
@@ -17126,7 +17124,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    int16_t  revars[nvars];
    tr7_t    itsco, itvar, vdef;
    int      locvc, clovc, vc, ivar, iv;
-   int      imset, nmset, curdep;
+   int      imset, nmset, curdep, maxdep;
    int      offclo, offloc;
 #if USE_TR7_DEBUG && DEBUG_LINES
    unsigned lenlines = cpl->poslines;
@@ -17203,7 +17201,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       sdepth[idx] = 0;
 
    /* first pass */
-   curdep = imset = nmset = 0;
+   curdep = maxdep = imset = nmset = 0;
    for (rpos = 0 ; rpos < lencode ; ) {
       if (nmset && imset++ == nmset) {
          curdep -= nmset;
@@ -17247,12 +17245,12 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
             recode[wpos++] = instr + 1;
             recode[wpos++] = (uint16_t)(curdep + offloc + revars[code[rpos + 1]]);
             rpos += 3;
-            if (instr == INSTRID(GETCA))
-               curdep++;
+            if (instr == INSTRID(GETCA) && ++curdep > maxdep)
+               maxdep = curdep;
             continue;
          }
-         if (instr == INSTRID(GETCA))
-            curdep++;
+         if (instr == INSTRID(GETCA) && ++curdep > maxdep)
+            maxdep = curdep;
          break;
       case INSTRID(GETL):
       case INSTRID(SETL):
@@ -17260,13 +17258,15 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          break;
       case INSTRID(GETLA):
          code[rpos + 1] = (uint16_t)(curdep + offloc + revars[code[rpos + 1]]);
-         curdep++;
+         if (++curdep > maxdep)
+            maxdep = curdep;
          break;
       case INSTRID(ARG):
       case INSTRID(GETGA):
       case INSTRID(IMMA):
       case INSTRID(QUOTA):
-         curdep++;
+         if (++curdep > maxdep)
+            maxdep = curdep;
          break;
       case INSTRID(CALLSELF):
       case INSTRID(CALL):
@@ -17335,6 +17335,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    }
    memcpy(code, recode, wpos * sizeof *code);
    cpl->poscode = wpos;
+   cpl->maxstd = maxdep;
 
 #if USE_TR7_DEBUG && DEBUG_LINES
    for(rpos = wpos = 0 ;;) {
@@ -17646,15 +17647,8 @@ static tr7_t cpl_get_quoted(cpl_t cpl, tr7_t item, tr7_pair_t guard)
    return item;
 }
 
-static void compile_declare_push_arg(cpl_t cpl)
-{
-   if (++cpl->std > cpl->maxstd)
-      cpl->maxstd = cpl->std;
-}
-
 static int compile_push_arg(cpl_t cpl)
 {
-   compile_declare_push_arg(cpl);
    return cpl_emit_push_arg(cpl);
 }
 
@@ -20623,12 +20617,9 @@ static int syn_include_ci(cpl_t cpl, tr7_t args)
 
 static int cpl_call(cpl_t cpl, tr7_t proc, tr7_t args, tr7_pair_t envit)
 {
-   int rc, nargs, std;
-
-   std = cpl->std;
-   rc = compile_exprlist0_args(cpl, args);
+   int rc = compile_exprlist0_args(cpl, args);
    if (rc >= 0) {
-      nargs = rc;
+      int nargs = rc;
       if (envit == NULL) {
          /* compile the lambda expression */
          rc = compile_expression(cpl, proc);
@@ -20649,8 +20640,6 @@ static int cpl_call(cpl_t cpl, tr7_t proc, tr7_t args, tr7_pair_t envit)
             rc = cpl_emit_call(cpl, nargs);
       }
    }
-
-   cpl->std = std;
    return rc;
 }
 
