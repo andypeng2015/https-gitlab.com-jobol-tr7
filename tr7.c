@@ -8639,6 +8639,22 @@ static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt, int de
    szcode -= (unsigned)((ncells - poslines) * (sizeof(tr7_t) / sizeof(uint16_t)));
 #endif
 
+   if (pt == NULL)
+      pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDOUT));
+
+   port_write_utf8(tsc, pt, "PROG ");
+   if (TR7_IS_VOID(TR7_VECTOR_ITEM(vprog, Program_Idx_Name)))
+      port_write_utf8(tsc, pt, "?");
+   else
+      print_item(tsc, pt, 0, TR7_VECTOR_ITEM(vprog, Program_Idx_Name), TR7_NIL);
+   port_write_utf8(tsc, pt, " n.params=");
+   print_item(tsc, pt, 0, TR7_VECTOR_ITEM(vprog, Program_Idx_nParams), TR7_NIL);
+   port_write_utf8(tsc, pt, " n.locals=");
+   print_item(tsc, pt, 0, TR7_VECTOR_ITEM(vprog, Program_Idx_nLocals), TR7_NIL);
+   port_write_utf8(tsc, pt, " n.closures=");
+   print_item(tsc, pt, PRTFLG_ESCAPE, TR7_VECTOR_ITEM(vprog, Program_Idx_nClosures), TR7_NIL);
+   port_write_utf8(tsc, pt, "\n");
+
    disassemble(tsc, pt, depth, code, szcode, holders, nholders, TR7_NIL
 #if DEBUG_LINES
                , lines, szlines
@@ -17362,14 +17378,6 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
          );
 #endif
    cpl_finalize_code(cpl, nargs, dotted);
-#if 0
-   printf("\nAFTER CPL-FINALIZE\n");
-   disassemble(cpl->tsc, NULL, 0, cpl->code, cpl->poscode, NULL, 0, cpl->holders
-#if DEBUG_LINES
-         , cpl->lines, cpl->poslines
-#endif
-         );
-#endif
 
    /* create the program */
    *result = make_prog(cpl->tsc,
@@ -17384,6 +17392,11 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
 #endif
 #endif
       );
+
+#if 0
+   printf("\nAFTER CPL-FINALIZE\n");
+   disassemble_program(cpl->tsc, *result, NULL, 0);
+#endif
 
    /* reset surrent state */
    cpl->holders = TR7_NIL;
