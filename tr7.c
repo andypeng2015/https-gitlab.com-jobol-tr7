@@ -16955,14 +16955,14 @@ static int cpl_emit_set_var_local(cpl_t cpl, int num, int depth)
    return cpl_encode_instr_uint_uint(cpl, INSTRID(SETC), (unsigned)num, (unsigned)depth);
 }
 
-static int cpl_emit_set_var_global(cpl_t cpl, tr7_t box)
-{
-   return cpl_encode_instr_value(cpl, INSTRID(SETG), box);
-}
-
 static int cpl_emit_get_var_local(cpl_t cpl, int num, int depth)
 {
    return cpl_encode_instr_uint_uint(cpl, INSTRID(GETC), (unsigned)num, (unsigned)depth);
+}
+
+static int cpl_emit_set_var_global(cpl_t cpl, tr7_t box)
+{
+   return cpl_encode_instr_value(cpl, INSTRID(SETG), box);
 }
 
 static int cpl_emit_get_var_global(cpl_t cpl, tr7_t box)
