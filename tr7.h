@@ -1217,6 +1217,7 @@ typedef enum tr7_head_kind
    Tr7_Head_Kind_Vector,         /* vectors */
    Tr7_Head_Kind_Big_Int,        /* reserved for encoding big integers */
    Tr7_Head_Kind_Program,        /* compiled code */
+   Tr7_Head_Kind_RecFun,         /* functions for record access */
    _Tr7_Head_Kind_Count_         /* total count of kinds */
 }
    tr7_head_kind_t;

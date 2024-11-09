@@ -1256,6 +1256,28 @@ typedef enum
 }
    program_index_t;
 /*
+* Constants for record functions
+*/
+typedef enum
+{
+   RecFun_Idx_OpTerm = 0,    /* operation & term */
+   RecFun_Idx_RecDesc        /* record descriptor */
+}
+   recfun_index_t;
+/*
+* Constants for record operations
+*/
+typedef enum
+{
+   RecFun_Op_Create = 0,
+   RecFun_Op_Test = 1,
+   RecFun_Op_Get = 2,
+   RecFun_Op_Set = 3,
+   _RecFun_Op_Mask_ = 3,
+   _RecFun_Op_Shift_ = 2,
+}
+   recfun_op_t;
+/*
 * Definition of eval status
 * -------------------------
 * When evaluated, procedures and operators must return a status
@@ -2146,6 +2168,7 @@ mark_cell:
    case Tr7_Head_Kind_Box:
    case Tr7_Head_Kind_Record:
    case Tr7_Head_Kind_Vector:
+   case Tr7_Head_Kind_RecFun:
       exmark = TR7_CELL_VECTOR_LENGTH(cell);
       break;
 
@@ -2284,6 +2307,7 @@ mark_cell:
    case Tr7_Head_Kind_Box:
    case Tr7_Head_Kind_Record:
    case Tr7_Head_Kind_Vector:
+   case Tr7_Head_Kind_RecFun:
       exmark = TR7_CELL_VECTOR_LENGTH(cell);
       break;
 
@@ -5781,6 +5805,22 @@ static int record_desc_put_field(tr7_engine_t tsc, tr7_t recdesc, unsigned index
 /*
 * create an instance of the record type 'recdesc' and init it with 'init'
 */
+static tr7_record_t mk_record(tr7_engine_t tsc, tr7_t recdesc)
+{
+   unsigned nrfld = record_desc_field_count(recdesc);
+   unsigned count = nrfld + Record_Idx_First;
+
+   tr7_record_t rec = get_cells(tsc, 1 + count, 0);
+   if (rec != NULL) {
+      /* Record it as a record so that gc understands it. */
+      TR7_CELL_HEAD(rec) = TR7_MAKE_HEAD(count, Tr7_Head_Kind_Record);
+      TR7_RECORD_ITEM(rec, Record_Idx_RecId) = recdesc;
+   }
+   return rec;
+}
+/*
+* create an instance of the record type 'recdesc' and init it with 'init'
+*/
 static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
 {
    tr7_vector_t vec;
@@ -5811,59 +5851,36 @@ static tr7_t mk_record_instance(tr7_engine_t tsc, tr7_t recdesc, tr7_t init)
    return push_recent_cell(tsc, rec);
 }
 
-static tr7_t mk_record_fun(
-               tr7_engine_t tsc, int nargs, int dotted, int nlocals
-               , const uint16_t *code, unsigned szcode, tr7_t quoteds
-) {
-   return mk_closure(tsc,
-      make_prog(tsc, nargs, dotted, nlocals, 0, 0, 0, code, szcode, quoteds
-#if USE_TR7_DEBUG
-                     , TR7_VOID
-#if DEBUG_LINES
-                     , TR7_VOID, NULL, 0
-#endif
-#endif
-      ),
-      TR7_NIL,
-      Tr7_Head_Kind_Lambda);
-}
-
-static tr7_t mk_record_proc2(tr7_engine_t tsc, tr7_t recdesc, instrid_t instr, int nargs, int dotted)
+static tr7_t mk_recfun(tr7_engine_t tsc, tr7_t recdesc, unsigned idx, recfun_op_t op)
 {
-   uint16_t code[2] = { (uint16_t)instr, 0 };
-   alignas(TR7_ALIGNMENT) struct tr7_pair pair = { .car = recdesc, .cdr = TR7_NIL };
-   return mk_record_fun(tsc, nargs, dotted, nargs
-      , code, 2, TR7_FROM_PAIR(&pair)
-   );
-}
-
-static tr7_t mk_record_proc3(tr7_engine_t tsc, tr7_t recdesc, unsigned idx, instrid_t instr, int nargs)
-{
-   uint16_t code[3] = { (uint16_t)instr, 0, (uint16_t)(idx + Record_Idx_First) };
-   alignas(TR7_ALIGNMENT) struct tr7_pair pair = { .car = recdesc, .cdr = TR7_NIL };
-   return mk_record_fun(tsc, nargs, 0, nargs
-      , code, 3, TR7_FROM_PAIR(&pair)
-   );
+   tr7_uint_t opterm = ((tr7_uint_t)idx << _RecFun_Op_Shift_) | (tr7_uint_t)op;
+   tr7_vector_t recfun = get_cells(tsc, 3, 0);
+   if (recfun == NULL)
+      return TR7_NIL;
+   TR7_CELL_HEAD(recfun) = TR7_MAKE_HEAD(2, Tr7_Head_Kind_RecFun);
+   TR7_RECORD_ITEM(recfun, RecFun_Idx_OpTerm) = TR7_FROM_UINT(opterm);
+   TR7_RECORD_ITEM(recfun, RecFun_Idx_RecDesc) = recdesc;
+   return push_recent_cell(tsc, recfun);
 }
 
 static tr7_t mk_record_constructor(tr7_engine_t tsc, tr7_t recdesc)
 {
-   return mk_record_proc2(tsc, recdesc, INSTRID(MKRECORD), 1, 1);
+   return mk_recfun(tsc, recdesc, 0, RecFun_Op_Create);
 }
 
 static tr7_t mk_record_predicate(tr7_engine_t tsc, tr7_t recdesc)
 {
-   return mk_record_proc2(tsc, recdesc, INSTRID(TSTRECORD), 1, 0);
+   return mk_recfun(tsc, recdesc, 0, RecFun_Op_Test);
 }
 
 static tr7_t mk_record_accessor(tr7_engine_t tsc, tr7_t recdesc, unsigned idx)
 {
-   return mk_record_proc3(tsc, recdesc, idx, INSTRID(GETRECORD), 1);
+   return mk_recfun(tsc, recdesc, idx + Record_Idx_First, RecFun_Op_Get);
 }
 
 static tr7_t mk_record_modifier(tr7_engine_t tsc, tr7_t recdesc, unsigned idx)
 {
-   return mk_record_proc3(tsc, recdesc, idx, INSTRID(SETRECORD), 2);
+   return mk_recfun(tsc, recdesc, idx + Record_Idx_First, RecFun_Op_Set);
 }
 /*
 * Is 'item' a record?
@@ -8370,10 +8387,6 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(PARAMETER)] = DECODE_MODE_I,
    [INSTRID(ENDPARAMETERIZE)] = DECODE_MODE_IU,
    [INSTRID(DEFRECORD)] = DECODE_MODE_IVU,
-   [INSTRID(MKRECORD)] = DECODE_MODE_IV,
-   [INSTRID(TSTRECORD)] = DECODE_MODE_IV,
-   [INSTRID(GETRECORD)] = DECODE_MODE_IVU,
-   [INSTRID(SETRECORD)] = DECODE_MODE_IVU,
 #if USE_SCHEME_CASE_LAMBDA
    [INSTRID(CASE_LAMBDA)] = DECODE_MODE_IV,
 #endif
@@ -8419,10 +8432,6 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(PARAMETER)] = "PARAMETER",
    [INSTRID(ENDPARAMETERIZE)] = "ENDPARAMETERIZE",
    [INSTRID(DEFRECORD)] = "DEFRECORD",
-   [INSTRID(MKRECORD)] = "MKRECORD",
-   [INSTRID(TSTRECORD)] = "TSTRECORD",
-   [INSTRID(GETRECORD)] = "GETRECORD",
-   [INSTRID(SETRECORD)] = "SETRECORD",
 #if USE_SCHEME_CASE_LAMBDA
    [INSTRID(CASE_LAMBDA)] = "CASE_LAMBDA",
 #endif
@@ -15663,6 +15672,51 @@ static eval_status_t execute_ff(tr7_engine_t tsc, const tr7_C_func_def_t *ff, in
 }
 /*
 */
+static eval_status_t execute_record_function(tr7_engine_t tsc, tr7_vector_t recfun, int nargs)
+{
+   tr7_record_t rec;
+   tr7_uint_t opterm = TR7_TO_UINT(TR7_VECTOR_ITEM(recfun, RecFun_Idx_OpTerm));
+   tr7_t val, recdesc = TR7_VECTOR_ITEM(recfun, RecFun_Idx_RecDesc);
+
+   switch (opterm & _RecFun_Op_Mask_) {
+
+   case RecFun_Op_Create:
+      rec = mk_record(tsc, recdesc);
+      if (nargs != (int)(TR7_RECORD_LENGTH(rec) - Record_Idx_First))
+         return raise_error_msg(tsc, "wrong argument count");
+      memcpy(&TR7_RECORD_ITEM(rec, Record_Idx_First), &DATA(tsc, 0), (unsigned)nargs * sizeof(tr7_t));
+      return do_pop_continue_single(tsc, nargs, push_recent_cell(tsc, rec));
+
+   case RecFun_Op_Test:
+         if (nargs != 1)
+            return raise_error_msg(tsc, "one argument only expected");
+         val = DATA(tsc, 0);
+         return do_pop_continue_boolean(tsc, 1, tr7_is_record_type(val, recdesc));
+
+   case RecFun_Op_Get:
+         if (nargs != 1)
+            return raise_error_msg(tsc, "one argument only expected");
+         val = DATA(tsc, 0);
+         rec = tr7_as_record_cond(val, recdesc);
+         if (rec == NULL)
+            return raise_error_msg_obj(tsc, "bad type", val);
+         val = rec->items[opterm >> _RecFun_Op_Shift_];
+         return do_pop_continue_single(tsc, 1, val);
+
+   case RecFun_Op_Set:
+         if (nargs != 2)
+            return raise_error_msg(tsc, "two arguments only expected");
+         val = DATA(tsc, 0);
+         rec = tr7_as_record_cond(val, recdesc);
+         if (rec == NULL)
+            return raise_error_msg_obj(tsc, "bad type", val);
+         rec->items[opterm >> _RecFun_Op_Shift_] = DATA(tsc, 1);
+         return do_pop_continue_void(tsc, 2);
+   }
+   return raise_error_msg_obj(tsc, "invalid callable", TR7_FROM_VECTOR(recfun));
+}
+/*
+*/
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 {
    int idx;
@@ -15726,6 +15780,10 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
          }
          oper_push_safe_2(tsc, OPER(PARAMCVT), oper);
          return s_exec_1(tsc, converter, value);
+
+      /* RECORD */
+      case Tr7_Head_Kind_RecFun:
+         return execute_record_function(tsc, (tr7_vector_t)cell, nargs);
 
       /* ELSE */
       default:
@@ -15840,8 +15898,7 @@ static void optimize_end_tail(exec_prog_t *eprog, int nargs)
 static eval_status_t _oper_xrun(tr7_engine_t tsc)
 {
    exec_prog_t eprog;
-   tr7_t val, recdsc, prog;
-   tr7_record_t rec;
+   tr7_t val, prog;
    eval_status_t sts;
    tr7_vector_t subclos, vprog;
    uint16_t *base;
@@ -15892,7 +15949,7 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
       switch(op) {
 
       case INSTRID(END):
-end:
+
          DATA_POP(tsc, TR7_TO_UINT(TR7_ITEM_VECTOR(OPER_AT(tsc, XRUN_Idx_Program), Program_Idx_nLocals)));
          OPER_POP(tsc, _XRUN_Idx_Count_);
          return Cycle_Return;
@@ -16175,55 +16232,6 @@ end:
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
          break;
-
-      case INSTRID(MKRECORD):
-
-         a1 = *eprog.pcode;
-         recdsc = eprog.holders[a1];
-         val = DATA(tsc, 0);
-         val = mk_record_instance(tsc, recdsc, val);
-         if (TR7_IS_NIL(val))
-            return raise_error_msg_obj(tsc, "error type constructor", recdsc);
-         tsc->values[0] = val;
-         tsc->nvalues = 1;
-         goto end;
-
-      case INSTRID(TSTRECORD):
-
-         a1 = *eprog.pcode;
-         recdsc = eprog.holders[a1];
-         val = DATA(tsc, 0);
-         tsc->values[0] = tr7_is_record_type(val, recdsc) ? TR7_TRUE : TR7_FALSE;
-         tsc->nvalues = 1;
-         goto end;
-
-      case INSTRID(GETRECORD):
-
-         a1 = *eprog.pcode++;
-         recdsc = eprog.holders[a1];
-         val = DATA(tsc, 0);
-         rec = tr7_as_record_cond(val, recdsc);
-         if (rec == NULL)
-            return raise_error_msg_obj(tsc, "bad type", val);
-         a2 = *eprog.pcode;
-         tsc->values[0] = rec->items[a2];
-         tsc->nvalues = 1;
-         goto end;
-
-      case INSTRID(SETRECORD):
-
-         a1 = *eprog.pcode;
-         recdsc = eprog.holders[a1];
-         val = DATA(tsc, 0);
-         rec = tr7_as_record_cond(val, recdsc);
-         if (rec == NULL)
-            return raise_error_msg_obj(tsc, "bad type", val);
-         val = DATA(tsc, 1);
-         a2 = eprog.pcode[1];
-         rec->items[a2] = val;
-         tsc->values[0] = val;
-         tsc->nvalues = 1;
-         goto end;
 
 #if USE_SCHEME_CASE_LAMBDA
       case INSTRID(CASE_LAMBDA):
@@ -17291,10 +17299,6 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(LAMBDA):
       case INSTRID(ENDPARAMETERIZE):
       case INSTRID(DEFRECORD):
-      case INSTRID(MKRECORD):
-      case INSTRID(TSTRECORD):
-      case INSTRID(GETRECORD):
-      case INSTRID(SETRECORD):
 #if USE_SCHEME_CASE_LAMBDA
       case INSTRID(CASE_LAMBDA):
 #endif
@@ -21388,10 +21392,6 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
    _INSTR__(PARAMETER)     /* (PARAMETER PAR ...)    push PAR parameter and call it with ARGS/1 */
    _INSTR__(ENDPARAMETERIZE) /* (ENDPARAMETERIZE NPARS ...) pop NPARS parameters */
    _INSTR__(DEFRECORD)     /* (DEFRECORD DESC S... ...) create record of DESC and parent VAL and store artifacts in S... */
-   _INSTR__(MKRECORD)      /* (MKRECORD RECDSC)      create a record of type RECDSC with args */
-   _INSTR__(TSTRECORD)     /* (TSTRECORD RECDSC)     test if first arg is of type RECDSC */
-   _INSTR__(GETRECORD)     /* (GETRECORD RECDSC IDX) set VAL with field IDX of first arg */
-   _INSTR__(SETRECORD)     /* (SETRECORD RECDSC IDX) set field IDX of first arg with value of second arg */
 #if USE_SCHEME_CASE_LAMBDA
    _INSTR__(CASE_LAMBDA)   /* (CASE_LAMBDA FUNS ...)  set VAL with lambdas(FUNS) */
 #endif

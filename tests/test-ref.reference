@@ -1361,13 +1361,9 @@ tr7> (root-get k2)
 tr7> (root-get k22)
 221
 tr7> (root-set! r 1001)
-1001
 tr7> (root-set! k1 1011)
-1011
 tr7> (root-set! k2 1021)
-1021
 tr7> (root-set! k22 1221)
-1221
 tr7> (root-get r)
 1001
 tr7> (root-get k1)
@@ -1383,11 +1379,8 @@ tr7> (kind2-get1 k2)
 tr7> (kind2-get1 k22)
 222
 tr7> (kind1-set1! k1 1012)
-1012
 tr7> (kind2-set1! k2 1022)
-1022
 tr7> (kind2-set1! k22 1222)
-1222
 tr7> (kind1-get1 k1)
 1012
 tr7> (kind2-get1 k2)
@@ -1441,5 +1434,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 42125 items were recovered (337000), 149987404 free now (1199899232/1200000000).
+gc...done: 41978 items were recovered (335824), 149987624 free now (1199900992/1200000000).
 tr7> 

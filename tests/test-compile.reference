@@ -818,7 +818,7 @@ L0       7.  00          END
 
 (delay (+ 1 2))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  24 00       DELAY           0=#<PROGRAM ?>
+L0       0.  20 00       DELAY           0=#<PROGRAM ?>
 L0       2.  00          END
 *** PROG=0
 PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
@@ -831,7 +831,7 @@ PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 
 (delay-force (+ 5 9))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  25 00       DELAYFORCE      0=#<PROGRAM ?>
+L0       0.  21 00       DELAYFORCE      0=#<PROGRAM ?>
 L0       2.  00          END
 *** PROG=0
 PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
@@ -937,7 +937,7 @@ L0      34.  00          END
 
 (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  23 00       CASE_LAMBDA     0=(#<PROGRAM ?> #<PROGRAM ?> #<PROGRAM ?> #<PROGRAM ?>)
+L0       0.  1F 00       CASE_LAMBDA     0=(#<PROGRAM ?> #<PROGRAM ?> #<PROGRAM ?> #<PROGRAM ?>)
 L0       2.  00          END
   ... #<CASE-LAMBDA>
 
