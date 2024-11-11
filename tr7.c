@@ -5598,64 +5598,6 @@ static tr7_t mk_closure(tr7_engine_t tsc, tr7_t description, tr7_t upperframes, 
    return push_recent_cell(tsc, x);
 }
 /*
-* make a program
-*/
-static tr7_t make_prog(
-   tr7_engine_t tsc,
-   int nparams, int dotted,
-   int nlocals, int stdepth,
-   int nclo, int useclo,
-   const uint16_t *code, unsigned szcode, tr7_t quoteds
-#if USE_TR7_DEBUG
-   , tr7_t name
-#if DEBUG_LINES
-   , tr7_t filename, const uint8_t *lines, unsigned szlines
-#endif
-#endif
-) {
-   unsigned idx;
-   tr7_t prog;
-   tr7_vector_t vprog;
-   unsigned nrval = Program_Idx_Quote0 + (size_t)tr7_unsafe_list_length(quoteds);
-   unsigned nrbytescode = szcode * sizeof(uint16_t);
-   unsigned ncellcode = NCELL_OF_SIZE(nrbytescode);
-   unsigned ncells = nrval + ncellcode;
-#if USE_TR7_DEBUG && DEBUG_LINES
-   size_t ncelllines = NCELL_OF_SIZE(szlines);
-   ncells += ncelllines;
-#endif
-   vprog = get_cells(tsc, 1 + ncells, 0);
-   if (vprog == NULL)
-      prog = TR7_NIL;
-   else {
-      TR7_CELL_HEAD(vprog) = TR7_MAKE_HEAD(ncells, Tr7_Head_Kind_Program);
-      prog = push_recent_cell(tsc, vprog);
-      TR7_VECTOR_ITEM(vprog, Program_Idx_Code) = TR7_FROM_UINT(nrval);
-      TR7_VECTOR_ITEM(vprog, Program_Idx_nParams) = TR7_FROM_INT(dotted ? -nparams : nparams);
-      TR7_VECTOR_ITEM(vprog, Program_Idx_nLocals) = TR7_FROM_INT(nlocals);
-      TR7_VECTOR_ITEM(vprog, Program_Idx_nClosures) = useclo || nclo ? TR7_FROM_INT(nclo) : TR7_VOID;
-#if GLOBAL_STACK_SAFETY
-      TR7_VECTOR_ITEM(vprog, Program_Idx_nStack) = TR7_FROM_INT(stdepth);
-#endif
-      for (idx = Program_Idx_Quote0 ; !TR7_IS_NIL(quoteds) ; quoteds = TR7_CDR(quoteds), idx++)
-         TR7_VECTOR_ITEM(vprog, idx) = TR7_CAR(quoteds);
-      memset(&TR7_VECTOR_ITEM(vprog, nrval + ncellcode - 1), 0xff, sizeof(tr7_t));
-      memcpy(&TR7_VECTOR_ITEM(vprog, nrval), code, nrbytescode);
-#if USE_TR7_DEBUG
-      TR7_VECTOR_ITEM(vprog, Program_Idx_Name) = name;
-#if DEBUG_LINES
-      TR7_VECTOR_ITEM(vprog, Program_Idx_Filename) = filename;
-      TR7_VECTOR_ITEM(vprog, Program_Idx_Lines) = TR7_FROM_UINT(nrval + ncellcode);
-      if (szlines) {
-         memset(&TR7_VECTOR_ITEM(vprog, ncells - 1), 0xff, sizeof(tr7_t));
-         memcpy(&TR7_VECTOR_ITEM(vprog, nrval + ncellcode), lines, szlines);
-      }
-#endif
-#endif
-   }
-   return prog;
-}
-/*
 * is procedure?
 */
 int tr7_is_procedure(tr7_t t)
@@ -17363,6 +17305,64 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    return 0;
 }
 
+/*
+* make a program
+*/
+static tr7_t make_prog(
+   tr7_engine_t tsc,
+   int nparams, int dotted,
+   int nlocals, int stdepth,
+   int nclo, int useclo,
+   const uint16_t *code, unsigned szcode, tr7_t quoteds
+#if USE_TR7_DEBUG
+   , tr7_t name
+#if DEBUG_LINES
+   , tr7_t filename, const uint8_t *lines, unsigned szlines
+#endif
+#endif
+) {
+   unsigned idx;
+   tr7_t prog;
+   tr7_vector_t vprog;
+   unsigned nrval = Program_Idx_Quote0 + (size_t)tr7_unsafe_list_length(quoteds);
+   unsigned nrbytescode = szcode * sizeof(uint16_t);
+   unsigned ncellcode = NCELL_OF_SIZE(nrbytescode);
+   unsigned ncells = nrval + ncellcode;
+#if USE_TR7_DEBUG && DEBUG_LINES
+   size_t ncelllines = NCELL_OF_SIZE(szlines);
+   ncells += ncelllines;
+#endif
+   vprog = get_cells(tsc, 1 + ncells, 0);
+   if (vprog == NULL)
+      prog = TR7_NIL;
+   else {
+      TR7_CELL_HEAD(vprog) = TR7_MAKE_HEAD(ncells, Tr7_Head_Kind_Program);
+      prog = push_recent_cell(tsc, vprog);
+      TR7_VECTOR_ITEM(vprog, Program_Idx_Code) = TR7_FROM_UINT(nrval);
+      TR7_VECTOR_ITEM(vprog, Program_Idx_nParams) = TR7_FROM_INT(dotted ? -nparams : nparams);
+      TR7_VECTOR_ITEM(vprog, Program_Idx_nLocals) = TR7_FROM_INT(nlocals);
+      TR7_VECTOR_ITEM(vprog, Program_Idx_nClosures) = useclo || nclo ? TR7_FROM_INT(nclo) : TR7_VOID;
+#if GLOBAL_STACK_SAFETY
+      TR7_VECTOR_ITEM(vprog, Program_Idx_nStack) = TR7_FROM_INT(stdepth);
+#endif
+      for (idx = Program_Idx_Quote0 ; !TR7_IS_NIL(quoteds) ; quoteds = TR7_CDR(quoteds), idx++)
+         TR7_VECTOR_ITEM(vprog, idx) = TR7_CAR(quoteds);
+      memset(&TR7_VECTOR_ITEM(vprog, nrval + ncellcode - 1), 0xff, sizeof(tr7_t));
+      memcpy(&TR7_VECTOR_ITEM(vprog, nrval), code, nrbytescode);
+#if USE_TR7_DEBUG
+      TR7_VECTOR_ITEM(vprog, Program_Idx_Name) = name;
+#if DEBUG_LINES
+      TR7_VECTOR_ITEM(vprog, Program_Idx_Filename) = filename;
+      TR7_VECTOR_ITEM(vprog, Program_Idx_Lines) = TR7_FROM_UINT(nrval + ncellcode);
+      if (szlines) {
+         memset(&TR7_VECTOR_ITEM(vprog, ncells - 1), 0xff, sizeof(tr7_t));
+         memcpy(&TR7_VECTOR_ITEM(vprog, nrval + ncellcode), lines, szlines);
+      }
+#endif
+#endif
+   }
+   return prog;
+}
 /*
 * make lambda intro from current data
 */
