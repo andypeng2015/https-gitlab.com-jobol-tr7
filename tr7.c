@@ -1106,7 +1106,6 @@ typedef enum
    Guard_Idx_Previous,   /* link to the guard of the guard */
    Guard_Idx_Handler,    /* the handler */
    Guard_Idx_Type,       /* the type as TR7_FROM_INT(type) */
-   Guard_Idx_Locals,     /* head locals of the handler */
    Guard_Idx_nData,      /* count of data in stack for the handler */
    Guard_Idx_nOper,      /* count of oper in stack for the handler */
    Guard_Idx_Params,     /* head of parameters in the handler */
@@ -15823,14 +15822,16 @@ static void do_multistore_values(exec_prog_t *eprog, tr7_t values[], unsigned nv
 /*
 * 
 */
-static void optimize_end_tail(exec_prog_t *eprog, int nargs)
+static int optimize_end_tail(exec_prog_t *eprog, int nargs)
 {
    if (*eprog->pcode == INSTRID(END)) {
       unsigned nlocs = (unsigned)TR7_TO_UINT(TR7_ITEM_VECTOR(OPER_AT(eprog->tsc, XRUN_Idx_Program), Program_Idx_nLocals));
       memmove(&DATA(eprog->tsc, nlocs), &DATA(eprog->tsc, 0), (unsigned)nargs * sizeof DATA(eprog->tsc, 0));
       DATA_POP(eprog->tsc, nlocs);
       OPER_POP(eprog->tsc, _XRUN_Idx_Count_);
+      return 1;
    }
+   return 0;
 }
 /*
 * implement OPERID(XRUN)
@@ -15941,9 +15942,10 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
 
          a1 = *eprog.pcode++;
          OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(eprog.pcode - base);
-         optimize_end_tail(&eprog, a1);
+         if (optimize_end_tail(&eprog, a1))
+            return execute_call(tsc, tsc->values[0], (int16_t)a1);
          sts = execute_call(tsc, tsc->values[0], (int16_t)a1);
-         if (sts != Cycle_Continue || *eprog.pcode == INSTRID(END))
+         if (sts != Cycle_Continue)
             return sts;
          break;
 
@@ -15958,9 +15960,10 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
          if (tsc->no_stack)
             return raise_error_msg(tsc, "stack overflow");
 
-         optimize_end_tail(&eprog, a1);
+         if (optimize_end_tail(&eprog, a1))
+            return execute_proc(tsc, a2, a1);
          sts = execute_proc(tsc, a2, a1);
-         if (sts != Cycle_Continue || *eprog.pcode == INSTRID(END))
+         if (sts != Cycle_Continue)
             return sts;
          break;
 
@@ -16217,7 +16220,8 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
          if (tsc->no_stack)
             return raise_error_msg(tsc, "stack overflow");
 
-         optimize_end_tail(&eprog, a1);
+         if (optimize_end_tail(&eprog, a1))
+            return execute_proc_unsafe(tsc, a2, a1);
          sts = execute_proc_unsafe(tsc, a2, a1);
          if (sts != Cycle_Continue || *eprog.pcode == INSTRID(END))
             return sts;
