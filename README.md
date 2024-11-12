@@ -21,11 +21,6 @@ It is meant to be used as an embedded scripting interpreter for
 other programs.  A lot of functionality in TR7 is included conditionally,
 to allow developers freedom in balancing features and footprint.
 
-Since version 1.0, TR7 has implemented pseudo compiling
-of the code in order to improve performance and conformity to
-standard (Scheme is normally compiled). It is also the first
-version that enforce use of import.
-
 This version, vTR7VERSION, is complete and efficient.
 Though released with a ***WORK IN PROGRESS*** documentation.
 
@@ -101,9 +96,9 @@ The program implementing REPL is `tr7i`.
 It's source code is in `examples/tr7i.c`.
 ~~~~~~~~~~~~~~~~~~~~ sh
 > ./tr7i
-Tiny R7RS interpreter TR7 1.0.3
+Tiny R7RS interpreter TR7 2.0.0
 tr7> (features)
-(r7rs tr7-use-math tr7-srfi-136 tr7-trace tr7-debug tr7)
+(r7rs tr7 tr7-2.0.0 tr7-use-math tr7-srfi-136 tr7-trace tr7-debug)
 tr7> (exit)
 ~~~~~~~~~~~~~~~~~~~~
 
@@ -407,13 +402,13 @@ in later versions.
 (tr7-id)
 ~~~~~~~~~~~~~~~~
 
-   Returns the string identification of current tr7 version (ex: "tr7-1.0.13")
+   Returns the string identification of current tr7 version (ex: "tr7-2.0.0")
 
 ~~~~~~~~~~~~~~~~ Scheme
 (tr7-version)
 ~~~~~~~~~~~~~~~~
 
-   Returns the string version of current tr7 version (ex: "1.0.13")
+   Returns the string version of current tr7 version (ex: "2.0.0")
 
 
 ### library (tr7 extra)
@@ -628,4 +623,15 @@ in later versions.
 
    returns a representation of the stack when the error occurred
 
+~~~~~~~~~~~~~~~~ Scheme
+(compile expression)
+~~~~~~~~~~~~~~~~
 
+   return the program given by compiling expression
+
+~~~~~~~~~~~~~~~~ Scheme
+(disass object [port])
+~~~~~~~~~~~~~~~~
+
+   print on port (default is current-output-port) the disassembly
+   of the object

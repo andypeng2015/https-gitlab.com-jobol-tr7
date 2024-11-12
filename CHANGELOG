@@ -1,4 +1,4 @@
-# 2.0.0 (???)
+# 2.0.0 (2024/11/12)
 
 * Fixes
    - detection of misplaced definitions (#18)
@@ -17,6 +17,13 @@
    - tr7i stops on first error when loading scripts and report it
      in its exit status
    - for-each procedure family now returns nothing
+   - setting record values now returns nothing
+   - improved implementation of records
+   - split of stack in two parts: data and operand
+   - use of callself optimized for tail calls or not
+   - use less memory for local variables by spoting scope
+   - separation of local variables and closure variables
+   - better report of errors and lines
 
 # 1.1.1 (2024/09/30)
 

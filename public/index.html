@@ -27,11 +27,6 @@ It is meant to be used as an embedded scripting interpreter for
 other programs.  A lot of functionality in TR7 is included conditionally,
 to allow developers freedom in balancing features and footprint.
 
-Since version 1.0, TR7 has implemented pseudo compiling
-of the code in order to improve performance and conformity to
-standard (Scheme is normally compiled). It is also the first
-version that enforce use of import.
-
 This version, v2.0.0, is complete and efficient.
 Though released with a ***WORK IN PROGRESS*** documentation.
 
@@ -107,9 +102,9 @@ The program implementing REPL is `tr7i`.
 It's source code is in `examples/tr7i.c`.
 ~~~~~~~~~~~~~~~~~~~~ sh
 > ./tr7i
-Tiny R7RS interpreter TR7 1.0.3
+Tiny R7RS interpreter TR7 2.0.0
 tr7> (features)
-(r7rs tr7-use-math tr7-srfi-136 tr7-trace tr7-debug tr7)
+(r7rs tr7 tr7-2.0.0 tr7-use-math tr7-srfi-136 tr7-trace tr7-debug)
 tr7> (exit)
 ~~~~~~~~~~~~~~~~~~~~
 
@@ -413,13 +408,13 @@ in later versions.
 (tr7-id)
 ~~~~~~~~~~~~~~~~
 
-   Returns the string identification of current tr7 version (ex: "tr7-1.0.13")
+   Returns the string identification of current tr7 version (ex: "tr7-2.0.0")
 
 ~~~~~~~~~~~~~~~~ Scheme
 (tr7-version)
 ~~~~~~~~~~~~~~~~
 
-   Returns the string version of current tr7 version (ex: "1.0.13")
+   Returns the string version of current tr7 version (ex: "2.0.0")
 
 
 ### library (tr7 extra)
@@ -605,6 +600,14 @@ in later versions.
    with an argument, set the show-result status and return the previous one
    when show-result is set to true, the result code is shown
 
+~~~~~~~~~~~~~~~~ Scheme
+(tr7-keep-playing [BOOL])
+~~~~~~~~~~~~~~~~
+
+   without argument, return the current keep-playing status
+   with an argument, set the keep-playing status and return the previous one
+   when keep-playing is set to true, programs are not stopped on uncatched errors
+
 
 ### library (tr7 debug)
 
@@ -626,7 +629,18 @@ in later versions.
 
    returns a representation of the stack when the error occurred
 
+~~~~~~~~~~~~~~~~ Scheme
+(compile expression)
+~~~~~~~~~~~~~~~~
 
+   return the program given by compiling expression
+
+~~~~~~~~~~~~~~~~ Scheme
+(disass object [port])
+~~~~~~~~~~~~~~~~
+
+   print on port (default is current-output-port) the disassembly
+   of the object
 *****************************************************************************
 TR7.H
 =====
@@ -1499,6 +1513,7 @@ Example: the macro `TR7_LIST4(tsc,a,b,c,d)` returns the list `( a b c d )`
 ### Function `tr7_list_length` and `tr7_unsafe_list_length`
 ~~~~~~~~~~~~~~~ C
 TR7_EXPORT int        tr7_list_length(tr7_t a);
+TR7_EXPORT int        tr7_unsafe_list_length(tr7_t a);
 ~~~~~~~~~~~~~~~~~
 The function `tr7_list_length` returns the length of the list `a`
 if `a` is a proper list.
@@ -1515,7 +1530,16 @@ Examples (see demo-c, show_tr7_list_length):
 **************************************************
 
 The function `tr7_unsafe_list_length` returns the length
-of the proper list `a`. It is an error if `a` is not a proper list.
+of the proper list `a`. If `a` is neither a proper list nor
+a circular list, return -1 minus length befor the dot.
+It is an error if `a` is a circular list because the function never returns.
+
+Examples (see demo-c, show_tr7_unsafe_list_length):
+**************************************************
+* tr7_list_length( '(a b c) )        -->  3
+* tr7_list_length( '(a b . c) )      --> -3
+* tr7_list_length( 42 ) --> -1
+**************************************************
 
 ### Function `tr7_reverse_in_place`
 ~~~~~~~~~~~~~~~ C
@@ -1835,6 +1859,7 @@ typedef enum tr7_head_kind
    Tr7_Head_Kind_Vector,         /* vectors */
    Tr7_Head_Kind_Big_Int,        /* reserved for encoding big integers */
    Tr7_Head_Kind_Program,        /* compiled code */
+   Tr7_Head_Kind_RecFun,         /* functions for record access */
    _Tr7_Head_Kind_Count_         /* total count of kinds */
 }
    tr7_head_kind_t;
@@ -2929,9 +2954,44 @@ TR7_EXPORT void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout, const ch
 TR7_EXPORT void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const char *fname);
 
 ~~~~~~~~~~~~~~~~~
+This enumeration is for setting options of tr7_play_file and tr7_play_string.
+~~~~~~~~~~~~~~~ C
+typedef enum tr7_play
+{
+   Tr7_Play_No_Options   = 0,
+   Tr7_Play_Show_Prompt  = 1,  /* emit the prompt before reading */
+   Tr7_Play_Show_Eval    = 2,  /* show what is to be evaluated */
+   Tr7_Play_Show_Result  = 4,  /* show the result of evaluation */
+   Tr7_Play_Show_Load    = 8,  /* show what is loaded  */
+   Tr7_Play_Fold_Case    = 16, /* should fold the case ? */
+   Tr7_Play_Show_Errors  = 32, /* should show errors */
+   Tr7_Play_Keep_Playing = 64, /* should continue playing when error is trapped */
+   Tr7_Play_Interactive  = Tr7_Play_Show_Prompt
+                         | Tr7_Play_Show_Result
+                         | Tr7_Play_Show_Load
+                         | Tr7_Play_Show_Errors
+                         | Tr7_Play_Keep_Playing,
+   Tr7_Play_Trap_Errors  = Tr7_Play_Show_Errors
+                         | Tr7_Play_Keep_Playing,
+   Tr7_Play_Show_Compile = 128, /* show the compilation result */
+   __Tr7_Play_Count_   /* NOT USED EXCEPT FOR COUNTING */
+}
+   tr7_play_t;
+
+~~~~~~~~~~~~~~~~~
+play functions are returning 0 on error and 1 on success,
+the behavior of the function, what is shown and how errors are
+treated can be controled by options.
+~~~~~~~~~~~~~~~ C
+TR7_EXPORT int  tr7_play_file(tr7_engine_t tsc, FILE * fin, const char *filename, tr7_play_t options);
+TR7_EXPORT int  tr7_play_string(tr7_engine_t tsc, const char *cmd, tr7_play_t options);
+
+~~~~~~~~~~~~~~~~~
 load functions are returning 0 on error and 1 on success,
 load functions are trapping errors
 when an error is trapped, it is printed and execution continue
+Synonym of play with either Tr7_Play_Interactive if file is stdin
+or Tr7_Play_Trap_Errors otherwise
 ~~~~~~~~~~~~~~~ C
 TR7_EXPORT int  tr7_load_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT int  tr7_load_string(tr7_engine_t tsc, const char *cmd);
@@ -2941,6 +3001,7 @@ run functions are returning 0 on error and 1 on success,
 run functions are not trapping errors
 when an error is raised it returns 0 and the error car be
 retrieved using tr7_get_last_value
+Synonym of play with Tr7_Play_No_Options
 ~~~~~~~~~~~~~~~ C
 TR7_EXPORT int  tr7_run_file(tr7_engine_t tsc, FILE * fin, const char *filename);
 TR7_EXPORT int  tr7_run_string(tr7_engine_t tsc, const char *cmd);
