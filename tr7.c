@@ -363,7 +363,7 @@
 * ----------------------------+---+----------------------------------
 *  STRESS_GC_RESILIENCE       : 0 : Enforces GC collection at each allocation
 *  STACKED_GC                 : 1 : GC use the program stack to mark recursively
-*  GLOBAL_STACK_SAFETY        : 0 : Ensure stack safety globally
+*  GLOBAL_STACK_SAFETY        : 1 : Ensure stack safety globally
 *  HOLD_UNIQUE_INSTANCE       : 1 : Programs record only one instance of repeated data
 *
 * Normally that value must be 0.
@@ -390,7 +390,7 @@
 * Tune it to get best performances
 */
 #ifndef GLOBAL_STACK_SAFETY
-# define GLOBAL_STACK_SAFETY 0
+# define GLOBAL_STACK_SAFETY 1
 #endif
 /*
 */
