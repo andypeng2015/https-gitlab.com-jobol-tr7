@@ -15865,6 +15865,17 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
          const uint8_t *lines = (uint8_t*)&TR7_VECTOR_ITEM(vprog, poslines);
          unsigned szlines = (unsigned)((TR7_VECTOR_LENGTH(vprog) - poslines) * sizeof(tr7_t));
 #endif
+#if EXTRA_TRACING
+         log_str(tsc, "\n************\n");
+         oper_stack_dump(tsc, tsc->tracing - 1);
+         log_str(tsc, "   ---\n");
+         data_stack_dump(tsc, tsc->tracing - 1);
+         for (int idx = 0 ; idx < (int)tsc->nvalues ; idx++) {
+            log_str(tsc, "   *= ");
+            log_item(tsc, tsc->values[idx]);
+            log_str(tsc, "\n");
+         }
+#endif
          port_write_utf8(tsc, pt, "execute: ");
          disassemble_instruction(tsc, pt, base, eprog.pcode - base, eprog.holders, TR7_NIL
 #if USE_TR7_DEBUG && DEBUG_LINES
@@ -15872,18 +15883,10 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
 #endif
                      );
          port_write_utf8(tsc, pt, "\n");
-#if EXTRA_TRACING
-         for (int idx = 0 ; idx < (int)tsc->nvalues ; idx++) {
-            log_str(tsc, "   *= ");
-            log_item(tsc, tsc->values[idx]);
-            log_str(tsc, "\n");
-         }
-         data_stack_dump(tsc, tsc->tracing - 1);
-#if DUMP_CLOSURES
+#if EXTRA_TRACING && DUMP_CLOSURES
          log_str(tsc, "   CLOSURE(s) ");
          log_item(tsc, OPER_AT(tsc, XRUN_Idx_Closures));
          log_str(tsc, "\n");
-#endif
 #endif
       }
 #endif
@@ -16251,15 +16254,15 @@ static eval_status_t main_loop(tr7_engine_t tsc)
       if (IS_OPER(oper)) {
 #if USE_TR7_TRACE
          if (tsc->tracing) {
-            log_str(tsc, "\nloop exec ");
-            log_item(tsc, oper);
-            log_str(tsc, "\n");
 #if EXTRA_TRACING
+            log_str(tsc, "\n************\n");
             oper_stack_dump(tsc, tsc->tracing - 1);
             log_str(tsc, "   ---\n");
             data_stack_dump(tsc, tsc->tracing - 1);
-            log_str(tsc, "\n");
 #endif
+            log_str(tsc, "\nloop exec ");
+            log_item(tsc, oper);
+            log_str(tsc, "\n");
          }
 #endif
          es = operators[TO_OPER(oper)](tsc);
