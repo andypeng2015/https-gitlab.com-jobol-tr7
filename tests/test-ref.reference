@@ -3,7 +3,8 @@
 (tr7-show-prompt #t)
 #f
 tr7> TOTO
-Error: test-ref.scm:18: validity error: undefined variable: TOTO
+Error: unbound variable: TOTO
+   #0 at test-ref.scm:18 args ()
 tr7> (define |two words| "due parole")
 tr7> |two words|
 "due parole"
@@ -1434,5 +1435,5 @@ END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 41978 items were recovered (335824), 149987624 free now (1199900992/1200000000).
+gc...done: 42779 items were recovered (342232), 149988308 free now (1199906464/1200000000).
 tr7> 
