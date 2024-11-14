@@ -8872,7 +8872,7 @@ static int stack_grow(tr7_engine_t tsc)
 
 static int stack_safe(tr7_engine_t tsc, unsigned count)
 {
-   while (tsc->stack.oper + count > tsc->stack.data)
+   while (tsc->stack.oper + count >= tsc->stack.data)
       if (stack_grow(tsc) < 0)
          return -1;
    return 0;
@@ -8952,7 +8952,7 @@ static void oper_push_safe_2(tr7_engine_t tsc, tr7_t x1, tr7_t x2)
 
 static void oper_push_safe_3(tr7_engine_t tsc, tr7_t x1, tr7_t x2, tr7_t x3)
 {
-   if (stack_safe(tsc, 4) >= 0) {
+   if (stack_safe(tsc, 3) >= 0) {
       *tsc->stack.oper++ = x3;
       *tsc->stack.oper++ = x2;
       *tsc->stack.oper++ = x1;
@@ -15573,10 +15573,6 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
          TR7_VECTOR_ITEM(vfra, Frame_Idx_Clo0 + idx) = TR7_VOID;
    }
 
-#if GLOBAL_STACK_SAFETY
-   stack_safe(tsc, (unsigned)TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_nStack)));
-#endif
-
    /* set locals with arguments */
    nlocals = (unsigned)TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_nLocals));
    data_stack_enter_safe(tsc, nlocals - (unsigned)nparams);
@@ -15589,6 +15585,10 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
    oper_push_safe_5(tsc, OPER(XRUN), prog, TR7_FROM_UINT(0), frame, TR7_FROM_INT(idx));
 #else
    oper_push_safe_4(tsc, OPER(XRUN), prog, TR7_FROM_UINT(0), frame);
+#endif
+
+#if GLOBAL_STACK_SAFETY
+   stack_safe(tsc, (unsigned)TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_nStack)));
 #endif
    return Cycle_Goto;
 }
