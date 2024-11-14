@@ -15932,12 +15932,25 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
                memmove(&DATA(eprog.tsc, nlocs), &DATA(eprog.tsc, 0), a1 * sizeof DATA(eprog.tsc, 0));
                DATA_POP(eprog.tsc, a1);
             }
+            if (eprog.closures != NULL) {
+               tr7_uint_t len = TR7_VECTOR_LENGTH(eprog.closures);
+               tr7_t nclo = alloc_vector(tsc, len);
+               if (TR7_IS_NIL(nclo))
+                  return raise_out_of_memory_error(tsc);
+               val = TR7_VECTOR_ITEM(eprog.closures, Frame_Idx_Link);
+               eprog.closures = TR7_TO_VECTOR(nclo);
+               while (--len > Frame_Idx_Link)
+                  TR7_VECTOR_ITEM(eprog.closures, len) = TR7_VOID;
+               TR7_VECTOR_ITEM(eprog.closures, Frame_Idx_Link) = val;
+               OPER_AT(tsc, XRUN_Idx_Closures) = nclo;
+            }
             eprog.pcode = base;
             break;
          }
          
          OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(eprog.pcode - base);
-         sts = execute_program(tsc, TR7_IS_VOID(eprog.closures) ? TR7_VOID : TR7_VECTOR_ITEM(eprog.closures, Frame_Idx_Link), a1, OPER_AT(tsc, XRUN_Idx_Program));
+         val = eprog.closures == NULL ? TR7_VOID : TR7_VECTOR_ITEM(eprog.closures, Frame_Idx_Link);
+         sts = execute_program(tsc, val, a1, OPER_AT(tsc, XRUN_Idx_Program));
          return sts; /* TODO dont return */
          break;
 

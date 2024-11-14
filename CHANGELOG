@@ -2,6 +2,7 @@
 
 * Fixes
    - revert no variable error
+   - bug introduced by CALLSELF (closure frame shall be fresh)
 
 # 2.0.0 (2024/11/12)
 
