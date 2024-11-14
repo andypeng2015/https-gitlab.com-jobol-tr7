@@ -952,7 +952,7 @@ typedef struct tr7_vector *tr7_box_t;
 * Push the item on the stack, take care to resize the stack if needed
 */
 #define DATA_PUSH_SAFE(tsc,item) \
-            if ((tsc)->stack.head == (tsc)->stack.data) \
+            if ((tsc)->stack.oper == (tsc)->stack.data) \
                data_stack_push_rescue((tsc), (item)); \
             else \
                DATA_PUSH_UNSAFE((tsc),(item))
