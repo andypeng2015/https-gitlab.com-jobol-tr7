@@ -261,6 +261,7 @@
 *  STACK_GROW_MUL             :     3 : Stack grow multiplier
 *  STACK_GROW_DIV             :     3 : Stack grow divisor
 *  STACK_GROW_INC             :     3 : Stack grow increment
+*  STACK_SAFEGAP_INIT         :    20 : Initial safe gap when using global stack safety
 *  STACK_SIZE_MAX           : 1000000 : Max stack size
 *  SIZE_PREFIXING_BUFFER      :   200 : Size of the buffer used when prefixing
 *  TRANSFORM_DEPTH_MAX        :     8 : Transformation depth of imbrication
@@ -340,6 +341,9 @@
 #endif
 #ifndef STACK_GROW_INC
 #define STACK_GROW_INC        0
+#endif
+#ifndef STACK_SAFEGAP_INIT
+#define STACK_SAFEGAP_INIT    20
 #endif
 #ifndef STACK_SIZE_MAX
 #define STACK_SIZE_MAX        1000000
@@ -1241,9 +1245,6 @@ typedef enum
    Program_Idx_nParams,     /* count of parameters (negative when dot) */
    Program_Idx_nLocals,     /* count of local slots required (including parameters) */
    Program_Idx_nClosures,   /* count of closures or TR7_VOID */
-#if GLOBAL_STACK_SAFETY
-   Program_Idx_nStack,      /* maximum extension of the stack */
-#endif
 #if USE_TR7_DEBUG
    Program_Idx_Name,        /* name of the lambda */
 #if DEBUG_LINES
@@ -1388,9 +1389,6 @@ struct cpl_s
    int           clocount;    /* count of closure variables for sub-lambdas */
    short         useclo;      /* use at least one variable of the closure */
 
-   /* track of stack requirement */
-   int           maxstd;      /* max stack depth */
-
    /* track of current lambda */
    tr7_pair_t    self;        /* identify currently built lambda */
 
@@ -1525,6 +1523,9 @@ struct tr7_engine
          tr7_t *oper;        /* 1 + current oper item of the stack  */
          tr7_t *head;        /* first item of the stack */
          tr7_t *tail;        /* 1 + last item of the stack */
+#if GLOBAL_STACK_SAFETY
+         unsigned safegap;
+#endif
       } stack;
    tr7_t values[NVALUESMAX]; /* returned values */
    unsigned nvalues;         /* count of items in values */
@@ -8872,6 +8873,9 @@ static int stack_grow(tr7_engine_t tsc)
 
 static int stack_safe(tr7_engine_t tsc, unsigned count)
 {
+#if GLOBAL_STACK_SAFETY
+   count += tsc->stack.safegap;
+#endif
    while (tsc->stack.oper + count >= tsc->stack.data)
       if (stack_grow(tsc) < 0)
          return -1;
@@ -9473,6 +9477,9 @@ static eval_status_t call_continuation(tr7_engine_t tsc, tr7_continuation_t cont
    tr7_uint_t size = TR7_HEAD_UVALUE(TR7_CELL_HEAD(cont));
    tr7_uint_t noper = TR7_TO_UINT(cont->noper);
    tr7_uint_t ndata = size - noper;
+#if GLOBAL_STACK_SAFETY
+   size += tsc->stack.safegap;
+#endif
    if (stack_ensure(tsc, size + (unsigned)nargs) < 0)
       return raise_out_of_memory_error(tsc);
    prv = tsc->stack.data;
@@ -15587,9 +15594,6 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int na
    oper_push_safe_4(tsc, OPER(XRUN), prog, TR7_FROM_UINT(0), frame);
 #endif
 
-#if GLOBAL_STACK_SAFETY
-   stack_safe(tsc, (unsigned)TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_nStack)));
-#endif
    return Cycle_Goto;
 }
 /*
@@ -16374,8 +16378,6 @@ static void cpl_common_init(cpl_t cpl, tr7_engine_t tsc, cpl_error_t *error)
    cpl->scopes = TR7_NIL;
    cpl->clocount = 0;
    cpl->useclo = 0;
-
-   cpl->maxstd = 0;
 
    cpl->poscode = 0;
    cpl->lastopos = 0;
@@ -17329,7 +17331,10 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    }
    memcpy(code, recode, wpos * sizeof *code);
    cpl->poscode = wpos;
-   cpl->maxstd = maxdep;
+#if GLOBAL_STACK_SAFETY
+   if ((unsigned)maxdep > cpl->tsc->stack.safegap)
+      cpl->tsc->stack.safegap = (unsigned)maxdep;
+#endif
 
 #if USE_TR7_DEBUG && DEBUG_LINES
    for(rpos = wpos = 0 ;;) {
@@ -17359,7 +17364,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
 static tr7_t make_prog(
    tr7_engine_t tsc,
    int nparams, int dotted,
-   int nlocals, int stdepth,
+   int nlocals,
    int nclo, int useclo,
    const uint16_t *code, unsigned szcode, tr7_t quoteds
 #if USE_TR7_DEBUG
@@ -17390,9 +17395,6 @@ static tr7_t make_prog(
       TR7_VECTOR_ITEM(vprog, Program_Idx_nParams) = TR7_FROM_INT(dotted ? -nparams : nparams);
       TR7_VECTOR_ITEM(vprog, Program_Idx_nLocals) = TR7_FROM_INT(nlocals);
       TR7_VECTOR_ITEM(vprog, Program_Idx_nClosures) = useclo || nclo ? TR7_FROM_INT(nclo) : TR7_VOID;
-#if GLOBAL_STACK_SAFETY
-      TR7_VECTOR_ITEM(vprog, Program_Idx_nStack) = TR7_FROM_INT(stdepth);
-#endif
       for (idx = Program_Idx_Quote0 ; !TR7_IS_NIL(quoteds) ; quoteds = TR7_CDR(quoteds), idx++)
          TR7_VECTOR_ITEM(vprog, idx) = TR7_CAR(quoteds);
       memset(&TR7_VECTOR_ITEM(vprog, nrval + ncellcode - 1), 0xff, sizeof(tr7_t));
@@ -17434,7 +17436,7 @@ static int cpl_make_prog(cpl_t cpl, tr7_t name, int nargs, int dotted, tr7_t *re
 
    /* create the program */
    *result = make_prog(cpl->tsc,
-         nargs, dotted, cpl->varcount, cpl->maxstd,
+         nargs, dotted, cpl->varcount,
          cpl->clocount, cpl->useclo,
          cpl->code, cpl->poscode,
          cpl->holders
@@ -21050,6 +21052,9 @@ static void scheme_deinit(tr7_engine_t tsc)
    tsc->stack.oper = NULL;
    tsc->stack.head = NULL;
    tsc->stack.tail = NULL;
+#if GLOBAL_STACK_SAFETY
+   tsc->stack.safegap = STACK_SAFEGAP_INIT;
+#endif
    tsc->nvalues = 0;
    tsc->loadport = TR7_NIL;
    tsc->stdports[IDX_STDIN] = TR7_NIL;
