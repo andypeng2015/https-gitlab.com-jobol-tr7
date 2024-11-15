@@ -7,3 +7,4 @@ pages:
     - public
   only:
   - v1
+  - v2
