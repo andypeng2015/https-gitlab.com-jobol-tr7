@@ -743,7 +743,7 @@
       (let recur ((lists lists))
         (if (pair? lists)
 	    (let-values (((list other-lists) (car+cdr lists)))
-	      (if (null-list? list) (abort (values '() '())) ; LIST is empty -- bail out
+	      (if (null-list? list) (abort '() '()) ; LIST is empty -- bail out
 		  (let-values (((a d) (car+cdr list)))
 		    (let-values (((cars cdrs) (recur other-lists)))
 		      (values (cons a cars) (cons d cdrs))))))
