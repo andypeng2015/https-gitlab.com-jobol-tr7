@@ -963,7 +963,7 @@ L0      57.  00          END
 (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  14 23       IMM             #f
-L0       2.  1F 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
+L0       2.  1F 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
 L0       5.  0B 01       SETG            1=#<LOC <pare>>
 L0       7.  0B 02       SETG            2=#<LOC kons>
 L0       9.  0B 03       SETG            3=#<LOC pare?>
@@ -977,7 +977,7 @@ L0      17.  00          END
 (define-record-type <pare> (kons x y) pare? (y kdr) (x kar set-kar!))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  14 23       IMM             #f
-L0       2.  1F 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
+L0       2.  1F 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
 L0       5.  0B 01       SETG            1=#<LOC <pare>>
 L0       7.  0B 02       SETG            2=#<LOC kons>
 L0       9.  0B 03       SETG            3=#<LOC pare?>
@@ -991,7 +991,7 @@ L0      17.  00          END
 (define-record-type <pare> kons pare? (x kar set-kar!) (y kdr))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  14 23       IMM             #f
-L0       2.  1F 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
+L0       2.  1F 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
 L0       5.  0B 01       SETG            1=#<LOC <pare>>
 L0       7.  0B 02       SETG            2=#<LOC kons>
 L0       9.  0B 03       SETG            3=#<LOC pare?>
@@ -1005,7 +1005,7 @@ L0      17.  00          END
 (define-record-type <pare> #f #f (x kar set-kar!) (y kdr))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  14 23       IMM             #f
-L0       2.  1F 00 04    DEFRECORD       0=(<pare> #f #f (#t . x) (#f . y)) 4
+L0       2.  1F 04 00    DEFRECORD       4 0=(<pare> #f #f (#t . x) (#f . y))
 L0       5.  0B 01       SETG            1=#<LOC <pare>>
 L0       7.  0B 02       SETG            2=#<LOC kar>
 L0       9.  0B 03       SETG            3=#<LOC set-kar!>
@@ -1017,20 +1017,20 @@ L0      13.  00          END
 (let () (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr)) (define-record-type (<sub-pare> <pare>) sub-kons sub-pare? (sub sub set-sub!)) <sub-pare>)
   ==> PROG ? n.params=0 n.locals=11 n.closures=#<VOID>
 L0       0.  14 23       IMM             #f
-L0       2.  1F 00 06    DEFRECORD       0=(<pare> kons #t (#t . x) (#f . y)) 6
-L0       5.  11 0A       SETL            10
-L0       7.  11 09       SETL            9
-L0       9.  11 08       SETL            8
-L0      11.  11 07       SETL            7
-L0      13.  11 06       SETL            6
-L0      15.  11 05       SETL            5
+L0       2.  1F 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
+L0       5.  11 10       SETL            16
+L0       7.  11 0F       SETL            15
+L0       9.  11 0E       SETL            14
+L0      11.  11 0D       SETL            13
+L0      13.  11 0C       SETL            12
+L0      15.  11 0B       SETL            11
 L0      17.  0D 0A       GETL            10
-L0      19.  1F 01 05    DEFRECORD       1=(<sub-pare> sub-kons #t (#t . sub)) 5
-L0      22.  11 04       SETL            4
-L0      24.  11 03       SETL            3
-L0      26.  11 02       SETL            2
-L0      28.  11 01       SETL            1
-L0      30.  11 00       SETL            0
+L0      19.  1F 05 01    DEFRECORD       5 1=(<sub-pare> sub-kons #t (#t . sub))
+L0      22.  11 09       SETL            9
+L0      24.  11 08       SETL            8
+L0      26.  11 07       SETL            7
+L0      28.  11 06       SETL            6
+L0      30.  11 05       SETL            5
 L0      32.  0D 04       GETL            4
 L0      34.  00          END
   ... #<RECORD-DESC <sub-pare>>

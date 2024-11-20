@@ -1654,6 +1654,7 @@ static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
 #endif
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs);
 static eval_status_t execute_program(tr7_engine_t tsc, tr7_t upperframes, int nargs, tr7_t lambda_desc);
+static tr7_t *data_stack_enter_safe(tr7_engine_t tsc, unsigned count);
 
 static void save_from_C_call(tr7_engine_t tsc);
 static void restore_from_C_call(tr7_engine_t tsc);
@@ -5888,7 +5889,7 @@ const char *tr7_record_typename_string(tr7_t item)
 }
 
 /* implementation of make record-type */
-static tr7_t make_record_type_compiled(tr7_engine_t tsc, tr7_t desc, tr7_t parent)
+static int make_record_type_compiled(tr7_engine_t tsc, tr7_t desc, tr7_t parent, unsigned count)
 {
    int mutable;
    unsigned field_count;   /* count of fields */
@@ -5899,7 +5900,7 @@ static tr7_t make_record_type_compiled(tr7_engine_t tsc, tr7_t desc, tr7_t paren
    tr7_t recdesc;
    tr7_t iter, fields;
    tr7_t field_name;  /* name of a field */
-   tr7_t head, *tail;
+   tr7_t *items;
 
    /* get typename, cons and pred */
    typename = TR7_CAR(desc);
@@ -5909,26 +5910,26 @@ static tr7_t make_record_type_compiled(tr7_engine_t tsc, tr7_t desc, tr7_t paren
    haspred = !TR7_IS_FALSE(TR7_CAR(iter));
    fields = TR7_CDR(iter);
 
-   /* check fields */
+   /* count fields */
    field_count = (unsigned)tr7_unsafe_list_length(fields);
    parent_field_count = tr7_is_record_desc(parent) ? record_desc_field_count(parent) : 0;
 
+   /* allocates */
+   items = data_stack_enter_safe(tsc, count);
+   if (items == NULL)
+      return -1;
+
    /* create the record descriptor */
    recdesc = mk_record_desc(tsc, typename, parent, field_count);
-   head = TR7_LIST1(tsc, recdesc);
-   tail = &TR7_CDR(head);
+   *items++ = recdesc;
 
    /* creates constructor if required */
-   if (hascons) {
-      *tail = TR7_LIST1(tsc, mk_record_constructor(tsc, recdesc));
-      tail = &TR7_CDR(*tail);
-   }
+   if (hascons)
+      *items++ = mk_record_constructor(tsc, recdesc);
 
    /* creates predicates if required */
-   if (haspred) {
-      *tail = TR7_LIST1(tsc, mk_record_predicate(tsc, recdesc));
-      tail = &TR7_CDR(*tail);
-   }
+   if (haspred)
+      *items++ = mk_record_predicate(tsc, recdesc);
 
    /* iterate over fields */
    for (idx = 0 ; !TR7_IS_NIL(fields) ; idx++, fields = TR7_CDR(fields)) {
@@ -5937,16 +5938,13 @@ static tr7_t make_record_type_compiled(tr7_engine_t tsc, tr7_t desc, tr7_t paren
       field_name = TR7_CDR(iter);
       if (!record_desc_put_field(tsc, recdesc, idx, field_name, mutable)) {
          /* unexpected error */
-         return TR7_VOID;
+         return -1;
       }
-      *tail = TR7_LIST1(tsc, mk_record_accessor(tsc, recdesc, idx + parent_field_count));
-      tail = &TR7_CDR(*tail);
-      if (mutable) {
-         *tail = TR7_LIST1(tsc, mk_record_modifier(tsc, recdesc, idx + parent_field_count));
-         tail = &TR7_CDR(*tail);
-      }
+      *items++ = mk_record_accessor(tsc, recdesc, idx + parent_field_count);
+      if (mutable)
+         *items++ = mk_record_modifier(tsc, recdesc, idx + parent_field_count);
    }
-   return head;
+   return 0;
 }
 
 #if USE_SRFI_136
@@ -8293,7 +8291,6 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 #define DECODE_MODE_IUU     DECODE_MODE_2(UINT,  UINT)
 #define DECODE_MODE_IUV     DECODE_MODE_2(UINT,  VALUE)
 #define DECODE_MODE_IUP     DECODE_MODE_2(UINT,  PROC)
-#define DECODE_MODE_IVU     DECODE_MODE_2(VALUE, UINT)
 #define DECODE_MODE_IRV     DECODE_MODE_2(RELOC, VALUE)
 
 #define DECODE_LENGTH(mode) (((mode) > 7) + ((mode) > 0))
@@ -8330,7 +8327,7 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(UNGUARD)] = DECODE_MODE_IR,
    [INSTRID(PARAMETER)] = DECODE_MODE_I,
    [INSTRID(ENDPARAMETERIZE)] = DECODE_MODE_IU,
-   [INSTRID(DEFRECORD)] = DECODE_MODE_IVU,
+   [INSTRID(DEFRECORD)] = DECODE_MODE_IUV,
 #if USE_SCHEME_CASE_LAMBDA
    [INSTRID(CASE_LAMBDA)] = DECODE_MODE_IV,
 #endif
@@ -15785,30 +15782,10 @@ static void do_store(exec_prog_t *eprog, tr7_t val)
 }
 /*
 */
-static void do_multistore_list(exec_prog_t *eprog, tr7_t list)
+static void do_multistore_values(exec_prog_t *eprog, tr7_t values[], unsigned nvalues, int nrv)
 {
    tr7_t val;
-   uint16_t nvals = *eprog->pcode++;
-   for(; nvals ; nvals--) {
-      /* get the value */
-      if (!TR7_IS_PAIR(list))
-         val = TR7_VOID;
-      else {
-         val = TR7_CAR(list);
-         list = TR7_CDR(list);
-      }
-
-      /* store */
-      do_store(eprog, val);
-   }
-}
-/*
-*/
-static void do_multistore_values(exec_prog_t *eprog, tr7_t values[], unsigned nvalues)
-{
-   tr7_t val;
-   int16_t nrv = (int16_t)*eprog->pcode++;
-   uint16_t ival, nvals = (uint16_t)(nrv >= 0 ? nrv : -(nrv + 1));
+   unsigned ival, nvals = (unsigned)(nrv >= 0 ? nrv : -(nrv + 1));
    for(ival = 0 ; ival < nvals ; ival++) {
       /* get the value */
       val = ival < nvalues ? values[ival] : TR7_VOID;
@@ -16150,15 +16127,16 @@ call:
 
       case INSTRID(MVAL):
 
-         do_multistore_values(&eprog, tsc->values, tsc->nvalues);
+         a1 = *eprog.pcode++;
+         do_multistore_values(&eprog, tsc->values, tsc->nvalues, (int16_t)a1);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
          break;
 
       case INSTRID(MSET):
 
-         a1 = *eprog.pcode;
-         do_multistore_values(&eprog, &DATA(tsc, 0), a1);
+         a1 = *eprog.pcode++;
+         do_multistore_values(&eprog, &DATA(tsc, 0), a1, a1);
          DATA_POP(tsc, a1);
          break;
 
@@ -16212,9 +16190,12 @@ call:
       case INSTRID(DEFRECORD):
 
          a1 = *eprog.pcode++;
-         val = eprog.holders[a1];
-         val = make_record_type_compiled(tsc, val, tsc->values[0]);
-         do_multistore_list(&eprog, val);
+         a2 = *eprog.pcode++;
+         val = eprog.holders[a2];
+         if (make_record_type_compiled(tsc, val, tsc->values[0], a1) < 0)
+            return raise_out_of_memory_error(tsc);
+         do_multistore_values(&eprog, &DATA(tsc, 0), a1, a1);
+         DATA_POP(tsc, a1);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
          break;
@@ -16899,11 +16880,11 @@ static int cpl_encode_instr_value(cpl_t cpl, instrid_t instr, tr7_t value)
    return rc;
 }
 
-static int cpl_encode_instr_value_uint(cpl_t cpl, instrid_t instr, tr7_t value, unsigned uval)
+static int cpl_encode_instr_uint_value(cpl_t cpl, instrid_t instr, unsigned uval, tr7_t value)
 {
-   int rc = cpl_encode_instr_value(cpl, instr, value);
+   int rc = cpl_encode_instr_uint(cpl, instr, uval);
    if (rc >= 0)
-      rc = cpl_encode_uint(cpl, uval);
+      rc = cpl_encode_value(cpl, value);
    return rc;
 }
 
@@ -17076,7 +17057,7 @@ static int cpl_emit_end_guard(cpl_t cpl, label_t label)
 
 static int cpl_emit_define_record(cpl_t cpl, tr7_t fspec, int count)
 {
-   return cpl_encode_instr_value_uint(cpl, INSTRID(DEFRECORD), fspec, (unsigned)count);
+   return cpl_encode_instr_uint_value(cpl, INSTRID(DEFRECORD), (unsigned)count, fspec);
 }
 
 #if USE_SCHEME_LAZY
@@ -17276,6 +17257,9 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
 #endif
          curdep -= code[rpos + 1];
          break;
+      case INSTRID(DEFRECORD):
+         curdep += code[rpos + 1];
+         /*@fallthrough@*/
       case INSTRID(MSET):
          /* mset drops the stack at end */
          nmset = code[rpos + 1];
@@ -17290,7 +17274,6 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(MVAL):
       case INSTRID(LAMBDA):
       case INSTRID(ENDPARAMETERIZE):
-      case INSTRID(DEFRECORD):
 #if USE_SCHEME_CASE_LAMBDA
       case INSTRID(CASE_LAMBDA):
 #endif
