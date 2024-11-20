@@ -982,7 +982,7 @@ typedef struct tr7_vector *tr7_box_t;
 */
 #define OPER_POP(tsc,n)    ((tsc)->stack.oper -= (n))
 /*
-* The data at offset
+* The oper at offset
 */
 #define OPER_AT(tsc,offset)   (tsc)->stack.oper[-(1 + (int)(offset))]
 /*
@@ -8320,6 +8320,7 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(IMM)] = DECODE_MODE_ID,
    [INSTRID(IMMA)] = DECODE_MODE_ID,
    [INSTRID(MVAL)] = DECODE_MODE_IS,
+   [INSTRID(MVALD)] = DECODE_MODE_IU,
    [INSTRID(MSET)] = DECODE_MODE_IU,
    [INSTRID(LAMBDA)] = DECODE_MODE_IV,
    [INSTRID(CASE)] = DECODE_MODE_IRV,
@@ -8366,6 +8367,7 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(IMM)] = "IMM",
    [INSTRID(IMMA)] = "IMMA",
    [INSTRID(MVAL)] = "MVAL",
+   [INSTRID(MVALD)] = "MVALD",
    [INSTRID(MSET)] = "MSET",
    [INSTRID(LAMBDA)] = "LAMBDA",
    [INSTRID(CASE)] = "CASE",
@@ -15752,55 +15754,35 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
 /*
 */
-static void do_store(exec_prog_t *eprog, tr7_t val)
+static void do_multistore_values(exec_prog_t *eprog, tr7_t values[], unsigned nvalues)
 {
    tr7_t symb;
    tr7_vector_t closures;
    uint16_t a1, a2, op;
-   op = *eprog->pcode++;
-   a1 = *eprog->pcode++;
-   switch (op) {
-   case INSTRID(SETG):
-      symb = eprog->holders[a1];
-      SET_BOX(symb, val);
-      break;
-   case INSTRID(SETL):
-      DATA(eprog->tsc, a1) = val;
-      break;
-   case INSTRID(SETC):
-      a2 = *eprog->pcode++;
-      closures = eprog->closures;
-      while (a2) {
-         closures = TR7_TO_VECTOR(TR7_VECTOR_ITEM(closures, Frame_Idx_Link));
-         a2--;
+   unsigned ival;
+   for(ival = 0 ; ival < nvalues ; ival++) {
+      op = *eprog->pcode++;
+      a1 = *eprog->pcode++;
+      switch (op) {
+      case INSTRID(SETG):
+         symb = eprog->holders[a1];
+         SET_BOX(symb, values[ival]);
+         break;
+      case INSTRID(SETL):
+         DATA(eprog->tsc, a1) = values[ival];
+         break;
+      case INSTRID(SETC):
+         a2 = *eprog->pcode++;
+         closures = eprog->closures;
+         while (a2) {
+            closures = TR7_TO_VECTOR(TR7_VECTOR_ITEM(closures, Frame_Idx_Link));
+            a2--;
+         }
+         TR7_VECTOR_ITEM(closures, a1) = values[ival];
+         break;
+      default:
+         break;
       }
-      TR7_VECTOR_ITEM(closures, a1) = val;
-      break;
-   default:
-      break;
-   }
-}
-/*
-*/
-static void do_multistore_values(exec_prog_t *eprog, tr7_t values[], unsigned nvalues, int nrv)
-{
-   tr7_t val;
-   unsigned ival, nvals = (unsigned)(nrv >= 0 ? nrv : -(nrv + 1));
-   for(ival = 0 ; ival < nvals ; ival++) {
-      /* get the value */
-      val = ival < nvalues ? values[ival] : TR7_VOID;
-
-      /* store */
-      do_store(eprog, val);
-   }
-   if (nrv < 0) {
-      /* dotted */
-      if (nvalues >= ival)
-         val = tr7_cons_n(eprog->tsc, (int)(nvalues - ival), &values[ival], TR7_NIL);
-      else
-         val = TR7_VOID;
-      /* store */
-      do_store(eprog, val);
    }
 }
 /*
@@ -16128,7 +16110,22 @@ call:
       case INSTRID(MVAL):
 
          a1 = *eprog.pcode++;
-         do_multistore_values(&eprog, tsc->values, tsc->nvalues, (int16_t)a1);
+         if (tsc->nvalues < a1)
+            return raise_error_msg(tsc, "missing values");
+         do_multistore_values(&eprog, tsc->values, a1);
+         tsc->values[0] = TR7_VOID;
+         tsc->nvalues = 0;
+         break;
+
+      case INSTRID(MVALD):
+
+         a1 = *eprog.pcode++;
+         a2 = a1 - 1;
+         if (tsc->nvalues < a2)
+            return raise_error_msg(tsc, "missing values");
+         val = tr7_cons_n(tsc, (int)(tsc->nvalues - a2), &tsc->values[a2], TR7_NIL);
+         tsc->values[a2] = val;
+         do_multistore_values(&eprog, tsc->values, a1);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
          break;
@@ -16136,7 +16133,7 @@ call:
       case INSTRID(MSET):
 
          a1 = *eprog.pcode++;
-         do_multistore_values(&eprog, &DATA(tsc, 0), a1, a1);
+         do_multistore_values(&eprog, &DATA(tsc, 0), a1);
          DATA_POP(tsc, a1);
          break;
 
@@ -16194,7 +16191,7 @@ call:
          val = eprog.holders[a2];
          if (make_record_type_compiled(tsc, val, tsc->values[0], a1) < 0)
             return raise_out_of_memory_error(tsc);
-         do_multistore_values(&eprog, &DATA(tsc, 0), a1, a1);
+         do_multistore_values(&eprog, &DATA(tsc, 0), a1);
          DATA_POP(tsc, a1);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
@@ -17019,8 +17016,8 @@ static int cpl_emit_not_case(cpl_t cpl, tr7_t items, label_t label)
 
 static int cpl_emit_mvalues(cpl_t cpl, int count, int dotted)
 {
-   int ival = dotted ? -count : count;
-   return cpl_encode_instr_int(cpl, INSTRID(MVAL), ival);
+   instrid_t instr = dotted ? INSTRID(MVALD) : INSTRID(MVAL);
+   return cpl_encode_instr_int(cpl, instr, count);
 }
 
 static int cpl_emit_mset(cpl_t cpl, int count)
@@ -21402,14 +21399,14 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
    _INSTR__(IFTRUE)        /* (IFTRUE THEN . ELSE)   if VAL THEN ELSE      */
    _INSTR__(IFFALSE)       /* (IFFALSE THEN . ELSE)  if NOT(VAL) THEN ELSE */
    _INSTR__(ARG)           /* (ARG ...)              push VAL              */
-   _INSTR__(CALLSELF)      /* (CALLSELF NARGS ...)       call VAL with NARGS   */
-   _INSTR__(CALLG)         /* (CALLG NARGS LOC ...)   call (LOC) with NARGS */
+   _INSTR__(CALLSELF)      /* (CALLSELF NARGS ...)   call VAL with NARGS   */
+   _INSTR__(CALLG)         /* (CALLG NARGS LOC ...)  call (LOC) with NARGS */
    _INSTR__(CALL)          /* (CALL NARGS ...)       call VAL with NARGS   */
    _INSTR__(PROC)          /* (PROC NARGS P ...)     call P with NARGS     */
    _INSTR__(GETG)          /* (GETG LOC ...)         set VAL with [LOC]    */
    _INSTR__(GETGA)         /* (GETGA LOC ...)        push [LOC]            */
    _INSTR__(SETG)          /* (SETG LOC ...)         set [LOC] with VAL    */
-   _INSTR__(GETC)          /* (GETC I N ...)         set VAL with C[N/I]    */
+   _INSTR__(GETC)          /* (GETC I N ...)         set VAL with C[N/I]   */
    _INSTR__(GETL)          /* (GETL I ...)           set VAL with L[I] !! must be just after GETC !! */
    _INSTR__(GETCA)         /* (GETCA I N ...)        push C[N/I]            */
    _INSTR__(GETLA)         /* (GETLA I ...)          push L[I]         !! must be just after GETCA !! */
@@ -21420,6 +21417,7 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
    _INSTR__(IMM)           /* (IMM X ...)            set VAL with TR7(X)   */
    _INSTR__(IMMA)          /* (IMMA X ...)           push TR7(X)           */
    _INSTR__(MVAL)          /* (MVAL S... ...)        multi set VALUES      */
+   _INSTR__(MVALD)         /* (MVALD S... ...)       multi set VALUES dotted */
    _INSTR__(MSET)          /* (MSET CNT S... ...)    multi set CNT S from ARGS */
    _INSTR__(CPC)           /* (CPC X Y)              set [0/Y] with [0/X]  */
    _INSTR__(LAMBDA)        /* (LAMBDA FUN ...)       set VAL with lambda(FUN) */

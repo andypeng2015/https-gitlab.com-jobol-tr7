@@ -346,10 +346,10 @@ L0      22.  00          END
 (case a ((1 2 3) 1) ((4 5 6) 2) (else 3))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  09 00       GETG            0=#<LOC a>
-L0       2.  1A 05 01    CASE            @8 1=(1 2 3)
+L0       2.  1B 05 01    CASE            @8 1=(1 2 3)
 L0       5.  14 05       IMM             1
 L0       7.  00          END
-L0       8.  1A 05 02    CASE            @14 2=(4 5 6)
+L0       8.  1B 05 02    CASE            @14 2=(4 5 6)
 L0      11.  14 09       IMM             2
 L0      13.  00          END
 L0      14.  14 0D       IMM             3
@@ -360,10 +360,10 @@ L0      16.  00          END
 (case a ((1 2 3) 1) ((4 <a> 6) 2) (else 3))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  09 00       GETG            0=#<LOC a>
-L0       2.  1A 05 01    CASE            @8 1=(1 2 3)
+L0       2.  1B 05 01    CASE            @8 1=(1 2 3)
 L0       5.  14 05       IMM             1
 L0       7.  00          END
-L0       8.  1A 05 02    CASE            @14 2=(4 <a> 6)
+L0       8.  1B 05 02    CASE            @14 2=(4 <a> 6)
 L0      11.  14 09       IMM             2
 L0      13.  00          END
 L0      14.  14 0D       IMM             3
@@ -374,11 +374,11 @@ L0      16.  00          END
 (case a ((1 2 3) => x) ((4 5 6) => y) (else => pass))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  09 00       GETG            0=#<LOC a>
-L0       2.  1A 07 01    CASE            @10 1=(1 2 3)
+L0       2.  1B 07 01    CASE            @10 1=(1 2 3)
 L0       5.  04          ARG
 L0       6.  06 01 02    CALLG           1 2=#<LOC x>
 L0       9.  00          END
-L0      10.  1A 07 03    CASE            @18 3=(4 5 6)
+L0      10.  1B 07 03    CASE            @18 3=(4 5 6)
 L0      13.  04          ARG
 L0      14.  06 01 04    CALLG           1 4=#<LOC y>
 L0      17.  00          END
@@ -448,7 +448,7 @@ L0      17.  00          END
 (let fact5 ((n 5)) (if (zero? n) 1 (* n (fact5 (- n 1)))))
   ==> PROG ? n.params=0 n.locals=1 n.closures=#<VOID>
 L0       0.  15 15       IMMA            5
-L0       2.  19 00       LAMBDA          0=#<PROGRAM fact5>
+L0       2.  1A 00       LAMBDA          0=#<PROGRAM fact5>
 L0       4.  11 01       SETL            1
 L0       6.  07 01       CALL            1
 L0       8.  00          END
@@ -475,7 +475,7 @@ PROG fact5 n.params=1 n.locals=1 n.closures=#<VOID>
   ==> PROG ? n.params=0 n.locals=1 n.closures=#<VOID>
 L0       0.  15 05       IMMA            1
 L0       2.  15 15       IMMA            5
-L0       4.  19 00       LAMBDA          0=#<PROGRAM fact5>
+L0       4.  1A 00       LAMBDA          0=#<PROGRAM fact5>
 L0       6.  11 02       SETL            2
 L0       8.  07 02       CALL            2
 L0      10.  00          END
@@ -517,7 +517,7 @@ L0       4.  00          END
 
 (define (1+ x) (+ x 1))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  19 00       LAMBDA          0=#<PROGRAM 1+>
+L0       0.  1A 00       LAMBDA          0=#<PROGRAM 1+>
 L0       2.  0B 01       SETG            1=#<LOC 1+>
 L0       4.  00          END
 *** PROG=0
@@ -583,7 +583,7 @@ L0      12.  00          END
 
 (lambda () e)
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  19 00       LAMBDA          0=#<PROGRAM ?>
+L0       0.  1A 00       LAMBDA          0=#<PROGRAM ?>
 L0       2.  00          END
 *** PROG=0
 PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
@@ -594,7 +594,7 @@ PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 
 (lambda (a b) e a)
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  19 00       LAMBDA          0=#<PROGRAM ?>
+L0       0.  1A 00       LAMBDA          0=#<PROGRAM ?>
 L0       2.  00          END
 *** PROG=0
 PROG ? n.params=2 n.locals=2 n.closures=#<VOID>
@@ -606,12 +606,12 @@ PROG ? n.params=2 n.locals=2 n.closures=#<VOID>
 
 (lambda (a . b) (lambda u (+ e a c)))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  19 00       LAMBDA          0=#<PROGRAM ?>
+L0       0.  1A 00       LAMBDA          0=#<PROGRAM ?>
 L0       2.  00          END
 *** PROG=0
 PROG ? n.params=-2 n.locals=2 n.closures=1
-   L0       0.  18 00 01    CPC             0 1
-   L0       3.  19 00       LAMBDA          0=#<PROGRAM ?>
+   L0       0.  19 00 01    CPC             0 1
+   L0       3.  1A 00       LAMBDA          0=#<PROGRAM ?>
    L0       5.  00          END
    *** PROG=0
 PROG ? n.params=-1 n.locals=1 n.closures=0
@@ -715,10 +715,10 @@ L0      15.  00          END
 
 (do () (#t))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  17 00       MSET            0
+L0       0.  18 00       MSET            0
 L0       2.  14 43       IMM             #t
 L0       4.  02 05       IFTRUE          @10
-L0       6.  17 00       MSET            0
+L0       6.  18 00       MSET            0
 L0       8.  01 FF       GOTO            @2
 L0      10.  00          END
   ... #t
@@ -726,10 +726,10 @@ L0      10.  00          END
 
 (do () (#t 4))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  17 00       MSET            0
+L0       0.  18 00       MSET            0
 L0       2.  14 43       IMM             #t
 L0       4.  02 05       IFTRUE          @10
-L0       6.  17 00       MSET            0
+L0       6.  18 00       MSET            0
 L0       8.  01 FF       GOTO            @2
 L0      10.  14 11       IMM             4
 L0      12.  00          END
@@ -739,7 +739,7 @@ L0      12.  00          END
 (do ((i 1 (+ i 1))) ((> i 10)) (display i) (newline))
   ==> PROG ? n.params=0 n.locals=1 n.closures=#<VOID>
 L0       0.  15 05       IMMA            1
-L0       2.  17 01       MSET            1
+L0       2.  18 01       MSET            1
 L0       4.  11 01       SETL            1
 L0       6.  15 29       IMMA            10
 L0       8.  0F 01       GETLA           1
@@ -752,7 +752,7 @@ L0      23.  15 05       IMMA            1
 L0      25.  0F 01       GETLA           1
 L0      27.  08 02 1A    PROC            2 #<+>:26
 L0      30.  04          ARG
-L0      31.  17 01       MSET            1
+L0      31.  18 01       MSET            1
 L0      33.  11 01       SETL            1
 L0      35.  01 FF       GOTO            @6
 L0      37.  00          END
@@ -773,7 +773,7 @@ L0      37.  00          END
   ==> PROG ? n.params=0 n.locals=2 n.closures=#<VOID>
 L0       0.  15 0D       IMMA            3
 L0       2.  15 05       IMMA            1
-L0       4.  17 02       MSET            2
+L0       4.  18 02       MSET            2
 L0       6.  11 03       SETL            3
 L0       8.  11 02       SETL            2
 L0      10.  14 15       IMM             5
@@ -782,7 +782,7 @@ L0      14.  14 1D       IMM             7
 L0      16.  14 21       IMM             8
 L0      18.  15 11       IMMA            4
 L0      20.  15 09       IMMA            2
-L0      22.  17 02       MSET            2
+L0      22.  18 02       MSET            2
 L0      24.  11 03       SETL            3
 L0      26.  11 02       SETL            2
 L0      28.  01 FF       GOTO            @10
@@ -802,7 +802,7 @@ L0       7.  00          END
 
 (delay (+ 1 2))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  21 00       DELAY           0=#<PROGRAM ?>
+L0       0.  22 00       DELAY           0=#<PROGRAM ?>
 L0       2.  00          END
 *** PROG=0
 PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
@@ -815,7 +815,7 @@ PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 
 (delay-force (+ 5 9))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  22 00       DELAYFORCE      0=#<PROGRAM ?>
+L0       0.  23 00       DELAYFORCE      0=#<PROGRAM ?>
 L0       2.  00          END
 *** PROG=0
 PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
@@ -870,11 +870,11 @@ L0       2.  00          END
 
 (let () (guard (x (a => b) (x c) (else y)) u v w) z)
   ==> PROG ? n.params=0 n.locals=1 n.closures=#<VOID>
-L0       0.  1B 0A       GUARD           @10
+L0       0.  1C 0A       GUARD           @10
 L0       2.  09 00       GETG            0=#<LOC u>
 L0       4.  09 01       GETG            1=#<LOC v>
 L0       6.  09 02       GETG            2=#<LOC w>
-L0       8.  1C 1E       UNGUARD         @39
+L0       8.  1D 1E       UNGUARD         @39
 L0      10.  11 00       SETL            0
 L0      12.  09 03       GETG            3=#<LOC a>
 L0      14.  03 07       IFFALSE         @22
@@ -896,11 +896,11 @@ L0      41.  00          END
 
 (guard (x (a => b) (x c)) u v w)
   ==> PROG ? n.params=0 n.locals=1 n.closures=#<VOID>
-L0       0.  1B 0A       GUARD           @10
+L0       0.  1C 0A       GUARD           @10
 L0       2.  09 00       GETG            0=#<LOC u>
 L0       4.  09 01       GETG            1=#<LOC v>
 L0       6.  09 02       GETG            2=#<LOC w>
-L0       8.  1C 18       UNGUARD         @33
+L0       8.  1D 18       UNGUARD         @33
 L0      10.  11 00       SETL            0
 L0      12.  09 03       GETG            3=#<LOC a>
 L0      14.  03 06       IFFALSE         @21
@@ -919,7 +919,7 @@ L0      33.  00          END
 
 (case-lambda ((a) a) ((a b) b) ((a b c) c) (x x))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
-L0       0.  20 00       CASE_LAMBDA     0=(#<PROGRAM ?> #<PROGRAM ?> #<PROGRAM ?> #<PROGRAM ?>)
+L0       0.  21 00       CASE_LAMBDA     0=(#<PROGRAM ?> #<PROGRAM ?> #<PROGRAM ?> #<PROGRAM ?>)
 L0       2.  00          END
   ... #<CASE-LAMBDA>
 
@@ -942,10 +942,10 @@ L0      24.  08 02 39    PROC            2 #<cons>:57
 L0      27.  04          ARG
 L0      28.  15 05       IMMA            1
 L0      30.  0D 03       GETL            3
-L0      32.  1D          PARAMETER
+L0      32.  1E          PARAMETER
 L0      33.  15 09       IMMA            2
 L0      35.  0D 02       GETL            2
-L0      37.  1D          PARAMETER
+L0      37.  1E          PARAMETER
 L0      38.  0D 01       GETL            1
 L0      40.  07 00       CALL            0
 L0      42.  04          ARG
@@ -953,7 +953,7 @@ L0      43.  0D 03       GETL            3
 L0      45.  07 00       CALL            0
 L0      47.  04          ARG
 L0      48.  08 02 39    PROC            2 #<cons>:57
-L0      51.  1E 02       ENDPARAMETERIZE 2
+L0      51.  1F 02       ENDPARAMETERIZE 2
 L0      53.  04          ARG
 L0      54.  08 02 39    PROC            2 #<cons>:57
 L0      57.  00          END
@@ -963,7 +963,7 @@ L0      57.  00          END
 (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  14 23       IMM             #f
-L0       2.  1F 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
+L0       2.  20 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
 L0       5.  0B 01       SETG            1=#<LOC <pare>>
 L0       7.  0B 02       SETG            2=#<LOC kons>
 L0       9.  0B 03       SETG            3=#<LOC pare?>
@@ -977,7 +977,7 @@ L0      17.  00          END
 (define-record-type <pare> (kons x y) pare? (y kdr) (x kar set-kar!))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  14 23       IMM             #f
-L0       2.  1F 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
+L0       2.  20 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
 L0       5.  0B 01       SETG            1=#<LOC <pare>>
 L0       7.  0B 02       SETG            2=#<LOC kons>
 L0       9.  0B 03       SETG            3=#<LOC pare?>
@@ -991,7 +991,7 @@ L0      17.  00          END
 (define-record-type <pare> kons pare? (x kar set-kar!) (y kdr))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  14 23       IMM             #f
-L0       2.  1F 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
+L0       2.  20 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
 L0       5.  0B 01       SETG            1=#<LOC <pare>>
 L0       7.  0B 02       SETG            2=#<LOC kons>
 L0       9.  0B 03       SETG            3=#<LOC pare?>
@@ -1005,7 +1005,7 @@ L0      17.  00          END
 (define-record-type <pare> #f #f (x kar set-kar!) (y kdr))
   ==> PROG ? n.params=0 n.locals=0 n.closures=#<VOID>
 L0       0.  14 23       IMM             #f
-L0       2.  1F 04 00    DEFRECORD       4 0=(<pare> #f #f (#t . x) (#f . y))
+L0       2.  20 04 00    DEFRECORD       4 0=(<pare> #f #f (#t . x) (#f . y))
 L0       5.  0B 01       SETG            1=#<LOC <pare>>
 L0       7.  0B 02       SETG            2=#<LOC kar>
 L0       9.  0B 03       SETG            3=#<LOC set-kar!>
@@ -1017,7 +1017,7 @@ L0      13.  00          END
 (let () (define-record-type <pare> (kons x y) pare? (x kar set-kar!) (y kdr)) (define-record-type (<sub-pare> <pare>) sub-kons sub-pare? (sub sub set-sub!)) <sub-pare>)
   ==> PROG ? n.params=0 n.locals=11 n.closures=#<VOID>
 L0       0.  14 23       IMM             #f
-L0       2.  1F 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
+L0       2.  20 06 00    DEFRECORD       6 0=(<pare> kons #t (#t . x) (#f . y))
 L0       5.  11 10       SETL            16
 L0       7.  11 0F       SETL            15
 L0       9.  11 0E       SETL            14
@@ -1025,7 +1025,7 @@ L0      11.  11 0D       SETL            13
 L0      13.  11 0C       SETL            12
 L0      15.  11 0B       SETL            11
 L0      17.  0D 0A       GETL            10
-L0      19.  1F 05 01    DEFRECORD       5 1=(<sub-pare> sub-kons #t (#t . sub))
+L0      19.  20 05 01    DEFRECORD       5 1=(<sub-pare> sub-kons #t (#t . sub))
 L0      22.  11 09       SETL            9
 L0      24.  11 08       SETL            8
 L0      26.  11 07       SETL            7
