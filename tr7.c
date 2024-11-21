@@ -10277,7 +10277,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
             oper_push_safe_2(tsc, OPER(RERAISE), errobj);
          return s_exec_1(tsc, handler, errobj);
       case Guard_Type_Root:
-         oper_push_safe_2(tsc, handler, errobj);
+         oper_push_safe_2(tsc, OPER(REPL_GUARD), errobj);
          return Cycle_Goto;
       case Guard_Type_Leave:
          set_value(tsc, errobj);
@@ -13532,7 +13532,6 @@ static eval_status_t strmap_aux(tr7_engine_t tsc)
    /* call now */
    params[0] = TR7_FROM_UINT(iitm + 1);
    return s_exec(tsc, params[3], nargs);
-   return Cycle_Goto;
 }
 /*
 * implement 'string-map'
@@ -14330,7 +14329,8 @@ static eval_status_t proc_load(tr7_engine_t tsc, int nargs)
    if (!load_enter_search_load(tsc, NULL, base, 0))
       return raise_error_msg_obj(tsc, "unable to open", file);
    DATA_POP(tsc, nargs);
-   oper_push_safe_3(tsc, OPER(REPL_READ), OPER(SENV), tsc->curenv);
+   oper_push_safe_2(tsc, OPER(SENV), tsc->curenv);
+   oper_push_safe_1(tsc, OPER(REPL_READ));
    tsc->curenv = env;
    return Cycle_Goto;
 }
