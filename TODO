@@ -39,5 +39,3 @@ optimisation
    (2) reverse but if detection is made in the procedure, it would be fastest.
    Also for math, it make sense to check when processing, not before.
 
- - when cmpiling (do ...) loop on the MSET
- - don't use MSET if N is 1
