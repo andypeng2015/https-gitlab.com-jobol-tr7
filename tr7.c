@@ -15731,37 +15731,6 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
 
 /*
-*/
-static void do_multistore_values(exec_prog_t *eprog, tr7_t values[], unsigned nvalues)
-{
-   tr7_t symb;
-   tr7_vector_t subclos;
-   uint16_t a1, a2, op;
-   unsigned ival;
-   for(ival = 0 ; ival < nvalues ; ival++) {
-      op = *eprog->pcode++;
-      a1 = *eprog->pcode++;
-      switch (op) {
-      case INSTRID(SETG):
-         symb = eprog->holders[a1];
-         SET_BOX(symb, values[ival]);
-         break;
-      case INSTRID(SETL):
-         TR7_VECTOR_ITEM(eprog->frame, a1) = values[ival];
-         break;
-      case INSTRID(SETC):
-         a2 = *eprog->pcode++;
-         subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(eprog->frame, Frame_Idx_Link));
-         while (--a2)
-            subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(subclos, Frame_Idx_Link));
-         TR7_VECTOR_ITEM(subclos, a1) = values[ival];
-         break;
-      default:
-         break;
-      }
-   }
-}
-/*
 * implement OPERID(XRUN)
 * this operator restore from arg0
 * and then ensure the code arg1 is executed
@@ -15769,7 +15738,7 @@ static void do_multistore_values(exec_prog_t *eprog, tr7_t values[], unsigned nv
 static eval_status_t _oper_xrun(tr7_engine_t tsc)
 {
    exec_prog_t eprog;
-   tr7_t val, val2;
+   tr7_t val, val2, *pvals;
    eval_status_t sts;
    tr7_vector_t subclos, vprog;
    uint16_t *base;
@@ -16058,10 +16027,9 @@ call:
          a1 = *eprog.pcode++;
          if (tsc->nvalues < a1)
             return raise_error_msg(tsc, "missing values");
-         do_multistore_values(&eprog, tsc->values, a1);
-         tsc->values[0] = TR7_VOID;
-         tsc->nvalues = 0;
-         break;
+         pvals = tsc->values;
+         a2 = 0;
+         goto multiset;
 
       case INSTRID(MVALD):
 
@@ -16070,17 +16038,42 @@ call:
          if (tsc->nvalues < a2)
             return raise_error_msg(tsc, "missing values");
          val = tr7_cons_n(tsc, (int)(tsc->nvalues - a2), &tsc->values[a2], TR7_NIL);
-         tsc->values[a2] = val;
-         do_multistore_values(&eprog, tsc->values, a1);
-         tsc->values[0] = TR7_VOID;
-         tsc->nvalues = 0;
-         break;
+         pvals = tsc->values;
+         pvals[a2] = val;
+         a2 = 0;
+         goto multiset;
 
       case INSTRID(MSET):
 
-         a1 = *eprog.pcode++;
-         do_multistore_values(&eprog, &DATA(tsc, 0), a1);
-         DATA_POP(tsc, a1);
+         a2 = a1 = *eprog.pcode++;
+         pvals = &DATA(tsc, 0);
+multiset:
+         for ( ; a1 != 0 ; a1--) {
+            uint16_t xp, x1, x2;
+            xp = *eprog.pcode++;
+            x1 = *eprog.pcode++;
+            switch (xp) {
+            case INSTRID(SETG):
+               val = eprog.holders[x1];
+               SET_BOX(val, *pvals++);
+               break;
+            case INSTRID(SETL):
+               TR7_VECTOR_ITEM(eprog.frame, x1) = *pvals++;
+               break;
+            case INSTRID(SETC):
+               x2 = *eprog.pcode++;
+               subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(eprog.frame, Frame_Idx_Link));
+               while (--x2)
+                  subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(subclos, Frame_Idx_Link));
+               TR7_VECTOR_ITEM(subclos, x1) = *pvals++;
+               break;
+            default:
+               break;
+            }
+         }
+         DATA_POP(tsc, a2);
+         tsc->values[0] = TR7_VOID;
+         tsc->nvalues = 0;
          break;
 
       case INSTRID(LAMBDA):
@@ -16137,11 +16130,9 @@ call:
          val = eprog.holders[a2];
          if (make_record_type_compiled(tsc, val, tsc->values[0], a1) < 0)
             return raise_out_of_memory_error(tsc);
-         do_multistore_values(&eprog, &DATA(tsc, 0), a1);
-         DATA_POP(tsc, a1);
-         tsc->values[0] = TR7_VOID;
-         tsc->nvalues = 0;
-         break;
+         a2 = a1;
+         pvals = &DATA(tsc, 0);
+         goto multiset;
 
 #if USE_SCHEME_CASE_LAMBDA
       case INSTRID(CASE_LAMBDA):
