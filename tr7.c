@@ -15747,14 +15747,14 @@ static void do_multistore_values(exec_prog_t *eprog, tr7_t values[], unsigned nv
          SET_BOX(symb, values[ival]);
          break;
       case INSTRID(SETL):
-         TR7_VECTOR_ITEM(eprog->frame, Frame_Idx_Arg0 + a1) = values[ival];
+         TR7_VECTOR_ITEM(eprog->frame, a1) = values[ival];
          break;
       case INSTRID(SETC):
          a2 = *eprog->pcode++;
          subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(eprog->frame, Frame_Idx_Link));
          while (--a2)
             subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(subclos, Frame_Idx_Link));
-         TR7_VECTOR_ITEM(subclos, Frame_Idx_Arg0 + a1) = values[ival];
+         TR7_VECTOR_ITEM(subclos, a1) = values[ival];
          break;
       default:
          break;
@@ -15974,7 +15974,7 @@ call:
          subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(eprog.frame, Frame_Idx_Link));
          while (--a2)
             subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(subclos, Frame_Idx_Link));
-         val = TR7_VECTOR_ITEM(subclos, Frame_Idx_Arg0 + a1);
+         val = TR7_VECTOR_ITEM(subclos, a1);
          tsc->values[0] = val;
          tsc->nvalues = 1;
          break;
@@ -15982,7 +15982,7 @@ call:
       case INSTRID(GETL):
 
          a1 = *eprog.pcode++;
-         val = TR7_VECTOR_ITEM(eprog.frame, Frame_Idx_Arg0 + a1);
+         val = TR7_VECTOR_ITEM(eprog.frame, a1);
          tsc->values[0] = val;
          tsc->nvalues = 1;
          break;
@@ -15994,14 +15994,14 @@ call:
          subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(eprog.frame, Frame_Idx_Link));
          while (--a2)
             subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(subclos, Frame_Idx_Link));
-         val = TR7_VECTOR_ITEM(subclos, Frame_Idx_Arg0 + a1);
+         val = TR7_VECTOR_ITEM(subclos, a1);
          DATA_PUSH(tsc, val);
          break;
 
       case INSTRID(GETLA):
 
          a1 = *eprog.pcode++;
-         val = TR7_VECTOR_ITEM(eprog.frame, Frame_Idx_Arg0 + a1);
+         val = TR7_VECTOR_ITEM(eprog.frame, a1);
          DATA_PUSH(tsc, val);
          break;
 
@@ -16013,14 +16013,14 @@ call:
          while (--a2)
             subclos = TR7_TO_VECTOR(TR7_VECTOR_ITEM(subclos, Frame_Idx_Link));
          val = tsc->values[0];
-         TR7_VECTOR_ITEM(subclos, Frame_Idx_Arg0 + a1) = val;
+         TR7_VECTOR_ITEM(subclos, a1) = val;
          break;
 
       case INSTRID(SETL):
 
          a1 = *eprog.pcode++;
          val = tsc->values[0];
-         TR7_VECTOR_ITEM(eprog.frame, Frame_Idx_Arg0 + a1) = val;
+         TR7_VECTOR_ITEM(eprog.frame, a1) = val;
          break;
 
       case INSTRID(QUOTE):
@@ -17063,6 +17063,8 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          break;
       case INSTRID(GETCA):
       case INSTRID(GETLA):
+         code[rpos + 1] = code[rpos + 1] + Frame_Idx_Arg0;
+         /*@fallthrough@*/
       case INSTRID(ARG):
       case INSTRID(GETGA):
       case INSTRID(IMMA):
@@ -17093,6 +17095,8 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(SETC):
       case INSTRID(GETL):
       case INSTRID(SETL):
+         code[rpos + 1] = code[rpos + 1] + Frame_Idx_Arg0;
+         break;
       case INSTRID(GETG):
       case INSTRID(SETG):
       case INSTRID(QUOTE):
