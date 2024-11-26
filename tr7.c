@@ -8250,11 +8250,10 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 #define DECODE_TAG_VOID     0
 #define DECODE_TAG_UINT     1
 #define DECODE_TAG_VALUE    2
-#define DECODE_TAG_LOC      3
+#define DECODE_TAG_RELOC    3
 #define DECODE_TAG_PROC     4
 #define DECODE_TAG_SINT     5
 #define DECODE_TAG_DATA     6
-#define DECODE_TAG_RELOC    7
 
 #define DECODE_TAG_SHIFT    3
 #define DECODE_TAG_MASK     7
@@ -8266,7 +8265,6 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 #define DECODE_MODE_IU      DECODE_MODE_1(UINT)
 #define DECODE_MODE_IS      DECODE_MODE_1(SINT)
 #define DECODE_MODE_IV      DECODE_MODE_1(VALUE)
-#define DECODE_MODE_IL      DECODE_MODE_1(LOC)
 #define DECODE_MODE_IR      DECODE_MODE_1(RELOC)
 #define DECODE_MODE_ID      DECODE_MODE_1(DATA)
 #define DECODE_MODE_IUU     DECODE_MODE_2(UINT,  UINT)
@@ -8304,7 +8302,7 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(MSET)] = DECODE_MODE_IU,
    [INSTRID(LAMBDA)] = DECODE_MODE_IV,
    [INSTRID(CASE)] = DECODE_MODE_IRV,
-   [INSTRID(GUARD)] = DECODE_MODE_IL,
+   [INSTRID(GUARD)] = DECODE_MODE_IR,
    [INSTRID(UNGUARD)] = DECODE_MODE_IR,
    [INSTRID(PARAMETER)] = DECODE_MODE_I,
    [INSTRID(ENDPARAMETERIZE)] = DECODE_MODE_IU,
@@ -8466,8 +8464,6 @@ static unsigned disassemble_instruction(
             break;
          case DECODE_TAG_RELOC:
             val = pos - 1 + val;
-            /*@fallthrough@*/
-         case DECODE_TAG_LOC:
             sprintf(buffer, " @%u", val);
             port_write_utf8(tsc, pt, buffer);
             break;
@@ -8532,12 +8528,12 @@ static void disassemble(
 
    if (holders_array != NULL) {
       for(pos = 0 ; pos < szholders_array ; pos++)
-         if (TR7_IS_CELL_KIND(holders_array[pos], Tr7_Head_Kind_Program)) {
+         if (TR7_IS_CELL_KIND(holders_array[pos + Program_Idx_Quote0], Tr7_Head_Kind_Program)) {
             for (i = 0 ; i < depth ; i++)
                port_write_utf8_length(tsc, pt, indent, sizeof indent);
-            sprintf(buffer, "*** PROG=%d\n", pos);
+            sprintf(buffer, "*** PROG=%d\n", pos + Program_Idx_Quote0);
             port_write_utf8(tsc, pt, buffer);
-            disassemble_program(tsc, holders_array[pos], pt, depth + 1);
+            disassemble_program(tsc, holders_array[pos + Program_Idx_Quote0], pt, depth + 1);
          }
    }
    else {
@@ -8559,7 +8555,7 @@ static void disassemble_program(tr7_engine_t tsc, tr7_t prog, port_t *pt, int de
    tr7_vector_t vprog = TR7_TO_VECTOR(prog);
    unsigned ncells = TR7_VECTOR_LENGTH(vprog);
    unsigned poscode = (unsigned)TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_Code));
-   tr7_t *holders = &TR7_VECTOR_ITEM(vprog, Program_Idx_Quote0);
+   tr7_t *holders = &TR7_VECTOR_ITEM(vprog, 0);
    unsigned nholders = poscode - Program_Idx_Quote0;
    const uint16_t *code = (uint16_t*)&TR7_VECTOR_ITEM(vprog, poscode);
    unsigned szcode = (unsigned)((ncells - poscode) * (sizeof(tr7_t) / sizeof(uint16_t)));
@@ -9098,7 +9094,9 @@ static tr7_t call_stack(tr7_engine_t tsc)
          unsigned poslines = (unsigned)TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_Lines));
          const uint8_t *lines = (uint8_t*)&TR7_VECTOR_ITEM(vprog, poslines);
          unsigned szlines = (unsigned)((ncells - poslines) * sizeof(tr7_t));
-         unsigned pc = (unsigned)TR7_TO_UINT(OPER_AT(tsc, idx + XRUN_Idx_PC));
+         unsigned pcx = (unsigned)TR7_TO_UINT(OPER_AT(tsc, idx + XRUN_Idx_PC));
+         unsigned pc0 = (unsigned)((uint16_t*)&TR7_VECTOR_ITEM(vprog, TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_Code))) - (uint16_t*)vprog);
+         unsigned pc = pcx - pc0;
          unsigned line = line_of_pos(lines, szlines, pc ? pc - 1 : pc);
          tr7_t cur = TR7_LIST4(tsc, name, args, file, TR7_FROM_UINT(line));
 #else
@@ -15533,6 +15531,15 @@ static eval_status_t prepare_frame(tr7_engine_t tsc, tr7_vector_t vfra, tr7_t li
 }
 /*
 */
+static tr7_t pc0(tr7_vector_t vprog)
+{
+   tr7_uint_t offset = TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_Code));
+   uint16_t *base = (uint16_t*)&TR7_VECTOR_ITEM(vprog, offset);
+   tr7_uint_t pc = (tr7_uint_t)(base - (uint16_t*)vprog);
+   return TR7_FROM_UINT(pc);
+}
+/*
+*/
 static eval_status_t execute_program(tr7_engine_t tsc, tr7_t link, int nargs, tr7_t prog)
 {
    eval_status_t es;
@@ -15557,7 +15564,7 @@ static eval_status_t execute_program(tr7_engine_t tsc, tr7_t link, int nargs, tr
       return es;
 
    /* run now */
-   oper_push_safe_4(tsc, OPER(XRUN), prog, TR7_FROM_UINT(0), frame);
+   oper_push_safe_4(tsc, OPER(XRUN), prog, pc0(vprog), frame);
    return Cycle_Goto;
 }
 /*
@@ -15714,15 +15721,13 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 */
 static eval_status_t _oper_xrun(tr7_engine_t tsc)
 {
-   tr7_t val, val2, *pvals, *holders;
+   tr7_t val, val2, *pvals;
    eval_status_t sts;
    tr7_vector_t subclos, vprog, frame;
-   uint16_t *base, *pcode;
+   uint16_t *pcode;
 
    vprog = TR7_TO_VECTOR(OPER_AT(tsc, XRUN_Idx_Program));
-   base = (uint16_t*)&TR7_VECTOR_ITEM(vprog, TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_Code)));
-   pcode = &base[TR7_TO_UINT(OPER_AT(tsc, XRUN_Idx_PC))];
-   holders = &TR7_VECTOR_ITEM(vprog, Program_Idx_Quote0);
+   pcode = &(((uint16_t*)vprog)[TR7_TO_UINT(OPER_AT(tsc, XRUN_Idx_PC))]);
    frame = TR7_AS_VECTOR(OPER_AT(tsc, XRUN_Idx_Frame));
 
    for(;;) {
@@ -15731,6 +15736,8 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
 #if USE_TR7_TRACE
       if (tsc->tracing) {
          port_t *pt = TR7__PORT__PORT(get_stdport(tsc, IDX_STDERR));
+         tr7_t *holders = &TR7_VECTOR_ITEM(vprog, 0);
+         uint16_t *base = (uint16_t*)&TR7_VECTOR_ITEM(vprog, TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_Code)));
 #if USE_TR7_DEBUG && DEBUG_LINES
          unsigned poslines = (unsigned)TR7_TO_UINT(TR7_VECTOR_ITEM(vprog, Program_Idx_Lines));
          const uint8_t *lines = (uint8_t*)&TR7_VECTOR_ITEM(vprog, poslines);
@@ -15808,7 +15815,7 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
             return execute_program(tsc, val, a1, val2);
          }
          
-         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(pcode - base);
+         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(pcode - (uint16_t*)vprog);
 #if USE_TR7_TRACE
          if (tsc->tracing)
             trace_invoke_proc(tsc, val2, a1);
@@ -15821,12 +15828,12 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
 
          a1 = *pcode++;
          a2 = *pcode++;
-         val = holders[a2];
+         val = TR7_VECTOR_ITEM(vprog, a2);
          if (IS_BOX(val))
             val = GET_BOX(val);
          if (TR7_IS_VOID(val))
 #if USE_TR7_DEBUG
-            return raise_error_msg_obj(tsc, "unbound variable", ITEM_BOX(holders[a2], 1));
+            return raise_error_msg_obj(tsc, "unbound variable", ITEM_BOX(TR7_VECTOR_ITEM(vprog, a2), 1));
 #else
             return raise_error_msg(tsc, "unbound variable");
 #endif
@@ -15846,7 +15853,7 @@ call:
             return execute_call(tsc, val, (int16_t)a1);
          }
 
-         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(pcode - base);
+         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(pcode - (uint16_t*)vprog);
          sts = execute_call(tsc, val, (int16_t)a1);
          if (sts != Cycle_Continue)
             return sts;
@@ -15865,7 +15872,7 @@ call:
             return execute_proc(tsc, a2, a1);
          }
 
-         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(pcode - base);
+         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(pcode - (uint16_t*)vprog);
          sts = execute_proc(tsc, a2, a1);
          if (sts != Cycle_Continue)
             return sts;
@@ -15874,12 +15881,12 @@ call:
       case INSTRID(GETG):
 
          a1 = *pcode++;
-         val = holders[a1];
+         val = TR7_VECTOR_ITEM(vprog, a1);
          if (IS_BOX(val))
             val = GET_BOX(val);
          if (TR7_IS_VOID(val))
 #if USE_TR7_DEBUG
-            return raise_error_msg_obj(tsc, "unbound variable", ITEM_BOX(holders[a1], 1));
+            return raise_error_msg_obj(tsc, "unbound variable", ITEM_BOX(TR7_VECTOR_ITEM(vprog, a1), 1));
 #else
             return raise_error_msg(tsc, "unbound variable");
 #endif
@@ -15890,12 +15897,12 @@ call:
       case INSTRID(GETGA):
 
          a1 = *pcode++;
-         val = holders[a1];
+         val = TR7_VECTOR_ITEM(vprog, a1);
          if (IS_BOX(val))
             val = GET_BOX(val);
          if (TR7_IS_VOID(val))
 #if USE_TR7_DEBUG
-            return raise_error_msg_obj(tsc, "unbound variable", ITEM_BOX(holders[a1], 1));
+            return raise_error_msg_obj(tsc, "unbound variable", ITEM_BOX(TR7_VECTOR_ITEM(vprog, a1), 1));
 #else
             return raise_error_msg(tsc, "unbound variable");
 #endif
@@ -15905,7 +15912,7 @@ call:
       case INSTRID(SETG):
 
          a1 = *pcode++;
-         val = holders[a1];
+         val = TR7_VECTOR_ITEM(vprog, a1);
          SET_BOX(val, tsc->values[0]);
          tsc->values[0] = TR7_VOID;
          tsc->nvalues = 0;
@@ -15970,7 +15977,7 @@ call:
       case INSTRID(QUOTE):
 
          a1 = *pcode++;
-         val = holders[a1];
+         val = TR7_VECTOR_ITEM(vprog, a1);
          tsc->values[0] = val;
          tsc->nvalues = 1;
          break;
@@ -15978,7 +15985,7 @@ call:
       case INSTRID(QUOTA):
 
          a1 = *pcode++;
-         val = holders[a1];
+         val = TR7_VECTOR_ITEM(vprog, a1);
          DATA_PUSH(tsc, val);
          break;
 
@@ -16029,7 +16036,7 @@ multiset:
             x1 = *pcode++;
             switch (xp) {
             case INSTRID(SETG):
-               val = holders[x1];
+               val = TR7_VECTOR_ITEM(vprog, x1);
                SET_BOX(val, *pvals++);
                break;
             case INSTRID(SETL):
@@ -16054,7 +16061,7 @@ multiset:
       case INSTRID(LAMBDA):
 
          a1 = *pcode++;
-         val = holders[a1];
+         val = TR7_VECTOR_ITEM(vprog, a1);
          tsc->values[0] = mk_closure(tsc, val, OPER_AT(tsc, XRUN_Idx_Frame), Tr7_Head_Kind_Lambda);
          tsc->nvalues = 1;
          break;
@@ -16062,7 +16069,7 @@ multiset:
       case INSTRID(CASE):
 
          a1 = pcode[1];
-         val = holders[a1];
+         val = TR7_VECTOR_ITEM(vprog, a1);
          pcode += tr7_unsafe_memv_pair(tsc->values[0], val) != NULL
                            ? 2
                            : (int16_t)*pcode;
@@ -16070,8 +16077,9 @@ multiset:
 
       case INSTRID(GUARD):
 
-         a1 = *pcode++;
-         guard_push(tsc, TR7_FROM_UINT(a1), Guard_Type_Guard);
+         a1 = *pcode;
+         guard_push(tsc, TR7_FROM_UINT((pcode + (int16_t)a1) - (uint16_t*)vprog), Guard_Type_Guard);
+         pcode++;
          break;
 
       case INSTRID(UNGUARD):
@@ -16086,7 +16094,7 @@ multiset:
          if (!TR7_IS_PARAMETER(val))
             return raise_error_msg_obj(tsc, "not a parameter", val);
          parameter_push(tsc, val, TR7_TO_PARAMETER(val)->value);
-         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(pcode - base);
+         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(pcode - (uint16_t*)vprog);
          sts = execute_call(tsc, val, 1);
          if (sts != Cycle_Continue)
             return sts;
@@ -16102,7 +16110,7 @@ multiset:
 
          a1 = *pcode++;
          a2 = *pcode++;
-         val = holders[a2];
+         val = TR7_VECTOR_ITEM(vprog, a2);
          if (make_record_type_compiled(tsc, val, tsc->values[0], a1) < 0)
             return raise_out_of_memory_error(tsc);
          a2 = a1;
@@ -16113,7 +16121,7 @@ multiset:
       case INSTRID(CASE_LAMBDA):
 
          a1 = *pcode++;
-         val = holders[a1];
+         val = TR7_VECTOR_ITEM(vprog, a1);
          tsc->values[0] = mk_closure(tsc, val, OPER_AT(tsc, XRUN_Idx_Frame), Tr7_Head_Kind_Case_Lambda);
          tsc->nvalues = 1;
          break;
@@ -16123,7 +16131,7 @@ multiset:
       case INSTRID(DELAY):
 
          a1 = *pcode++;
-         val = holders[a1];
+         val = TR7_VECTOR_ITEM(vprog, a1);
          val = mk_closure(tsc, val, OPER_AT(tsc, XRUN_Idx_Frame), Tr7_Head_Kind_Lambda);
          tsc->values[0] = mk_promise(tsc, TR7_PROMISE_HEAD_DELAY, val);
          tsc->nvalues = 1;
@@ -16132,7 +16140,7 @@ multiset:
       case INSTRID(DELAYFORCE):
 
          a1 = *pcode++;
-         val = holders[a1];
+         val = TR7_VECTOR_ITEM(vprog, a1);
          val = mk_closure(tsc, val, OPER_AT(tsc, XRUN_Idx_Frame), Tr7_Head_Kind_Lambda);
          tsc->values[0] = mk_promise(tsc, TR7_PROMISE_HEAD_DELAY_FORCE, val);
          tsc->nvalues = 1;
@@ -16152,7 +16160,7 @@ multiset:
             return execute_proc_unsafe(tsc, a2, a1);
          }
 
-         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(pcode - base);
+         OPER_AT(tsc, XRUN_Idx_PC) = TR7_FROM_UINT(pcode - (uint16_t*)vprog);
          sts = execute_proc_unsafe(tsc, a2, a1);
          if (sts != Cycle_Continue)
             return sts;
@@ -16983,7 +16991,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
    uint16_t recode[upperlencode];
    uint16_t renum[upperlencode];
    unsigned rpos, wpos;
-   int      imset, nmset, curdep, maxdep;
+   int      curdep, maxdep;
 #if USE_TR7_DEBUG && DEBUG_LINES
    unsigned lenlines = cpl->poslines;
    uint8_t  *lines = cpl->lines;
@@ -16995,12 +17003,8 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       sdepth[idx] = 0;
 
    /* first pass */
-   curdep = maxdep = imset = nmset = 0;
+   curdep = maxdep = 0;
    for (rpos = wpos = 0 ; rpos < lencode ; ) {
-      if (nmset && imset++ == nmset) {
-         curdep -= nmset;
-         imset = nmset = 0;
-      }
       if (curdep < 0)
          curdep = sdepth[rpos];
       renum[rpos] = wpos;
@@ -17019,27 +17023,29 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          }
          code[rpos + 1] = off;
          break;
+      case INSTRID(CASE):
+         code[rpos + 2] += Program_Idx_Quote0;
+         /*@fallthrough@*/
       case INSTRID(IFTRUE):
       case INSTRID(IFFALSE):
       case INSTRID(GUARD):
       case INSTRID(UNGUARD):
-      case INSTRID(CASE):
          sdepth[code[rpos + 1]] = curdep;
          code[rpos + 1] = ungoto(code, code[rpos + 1]);
          break;
       case INSTRID(GETCA):
       case INSTRID(GETLA):
-         code[rpos + 1] = code[rpos + 1] + Frame_Idx_Arg0;
+         code[rpos + 1] += Frame_Idx_Arg0;
          /*@fallthrough@*/
       case INSTRID(ARG):
-      case INSTRID(GETGA):
       case INSTRID(IMMA):
-      case INSTRID(QUOTA):
          if (++curdep > maxdep)
             maxdep = curdep;
          break;
-      case INSTRID(CALLSELF):
       case INSTRID(CALLG):
+         code[rpos + 2] += Program_Idx_Quote0;
+         /*@fallthrough@*/
+      case INSTRID(CALLSELF):
       case INSTRID(CALL):
       case INSTRID(PROC):
 #if HAS_CHECK_TYPES_NO
@@ -17048,11 +17054,12 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          curdep -= code[rpos + 1];
          break;
       case INSTRID(DEFRECORD):
-         curdep += code[rpos + 1];
-         /*@fallthrough@*/
+         code[rpos + 2] += Program_Idx_Quote0;
+         if (curdep + code[rpos + 1] > maxdep)
+            maxdep = curdep + code[rpos + 1];
+         break;
       case INSTRID(MSET):
-         /* mset drops the stack at end */
-         nmset = code[rpos + 1];
+         curdep -= code[rpos + 1];
          break;
       case INSTRID(PARAMETER):
          curdep--;
@@ -17061,15 +17068,17 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(SETC):
       case INSTRID(GETL):
       case INSTRID(SETL):
-         code[rpos + 1] = code[rpos + 1] + Frame_Idx_Arg0;
+         code[rpos + 1] += Frame_Idx_Arg0;
          break;
+      case INSTRID(GETGA):
+      case INSTRID(QUOTA):
+         if (++curdep > maxdep)
+            maxdep = curdep;
+         /*@fallthrough@*/
       case INSTRID(GETG):
       case INSTRID(SETG):
       case INSTRID(QUOTE):
-      case INSTRID(IMM):
-      case INSTRID(MVAL):
       case INSTRID(LAMBDA):
-      case INSTRID(ENDPARAMETERIZE):
 #if USE_SCHEME_CASE_LAMBDA
       case INSTRID(CASE_LAMBDA):
 #endif
@@ -17077,6 +17086,11 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(DELAY):
       case INSTRID(DELAYFORCE):
 #endif
+         code[rpos + 1] += Program_Idx_Quote0;
+         break;
+      case INSTRID(IMM):
+      case INSTRID(MVAL):
+      case INSTRID(ENDPARAMETERIZE):
       case INSTRID(END):
          break;
       }
@@ -17098,10 +17112,8 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(IFFALSE):
       case INSTRID(UNGUARD):
       case INSTRID(CASE):
-         recode[rpos + 1] = renum[recode[rpos + 1]] - rpos - 1;
-         break;
       case INSTRID(GUARD):
-         recode[rpos + 1] = renum[recode[rpos + 1]];
+         recode[rpos + 1] = renum[recode[rpos + 1]] - rpos - 1;
          break;
       default:
          break;
