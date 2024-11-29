@@ -83,19 +83,6 @@ static void addenvstr(tr7_engine_t tsc,
    tr7_set_string(tsc, strid, val ? val : defval);
 }
 
-#if defined(__APPLE__) && !defined (OSX)
-static int MacTS_main(int argc, char **argv);
-int main()
-{
-   char **argv;
-   int argc = ccommand(&argv);
-   MacTS_main(argc, argv);
-   return 0;
-}
-#undef main
-#define main MacTS_main
-#endif
-
 int main(int argc, char **argv)
 {
    tr7_engine_t tsc;

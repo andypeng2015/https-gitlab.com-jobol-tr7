@@ -158,15 +158,8 @@ void show_tr7_get_list_cars(tr7_engine_t tsc)
 */
 #include <locale.h>
 
-#if defined(__APPLE__) && !defined (OSX)
-int main()
-{
-   char **argv;
-   int argc = ccommand(&argv);
-#else
 int main(int argc, char **argv)
 {
-#endif
    tr7_engine_t tsc;
 
    setlocale(LC_ALL, "");

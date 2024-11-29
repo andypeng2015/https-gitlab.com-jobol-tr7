@@ -7246,6 +7246,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
 {
    tr7_char_t car;
    int idx, res;
+   token_type_t toktyp;
    for(;;) {
       car = port_read_char(tsc, pt);
       switch (car) {
@@ -7305,9 +7306,9 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
                return Token_EOF;
             break;
          case '!':
-            res = skip_directive_port(tsc, pt);
-            if (res != Token_Comment)
-               return res;
+            toktyp = skip_directive_port(tsc, pt);
+            if (toktyp != Token_Comment)
+               return toktyp;
             break;
          case 'u':
             idx = 0;
@@ -11812,7 +11813,7 @@ static eval_status_t proc_memv(tr7_engine_t tsc, int nargs)
 * helper to implement 'member'
 * gets: idx slow obj list proc
 */
-static int member_test(tr7_engine_t tsc)
+static eval_status_t member_test(tr7_engine_t tsc)
 {
    /*
    * STACK: CPT SLOW OBJ LIST CMP
@@ -11901,7 +11902,7 @@ static eval_status_t proc_assv(tr7_engine_t tsc, int nargs)
 * helper to implement 'assoc'
 * gets: idx slow obj list proc
 */
-static int assoc_test(tr7_engine_t tsc)
+static eval_status_t assoc_test(tr7_engine_t tsc)
 {
    /*
    * STACK: CPT SLOW OBJ LIST CMP
@@ -13435,7 +13436,7 @@ static eval_status_t _oper_callvals_then(tr7_engine_t tsc)
 /*
 * helper for implementation of 'map'
 */
-static int map_aux(tr7_engine_t tsc)
+static eval_status_t map_aux(tr7_engine_t tsc)
 {
    /*
    * STACK: NARG CPT SLOW RESU TAIL PROC ARGS...
@@ -13502,7 +13503,7 @@ static eval_status_t _oper_map_then(tr7_engine_t tsc)
 /*
 * helper of 'string-map'
 */
-static int strmap_aux(tr7_engine_t tsc)
+static eval_status_t strmap_aux(tr7_engine_t tsc)
 {
    /*
    * STACK: IDX PORT NARGS PROC ARGS...
@@ -13562,7 +13563,7 @@ static eval_status_t _oper_strmap_then(tr7_engine_t tsc)
 /*
 * helper of 'vector-map'
 */
-static int vecmap_aux(tr7_engine_t tsc, tr7_uint_t iitm)
+static eval_status_t vecmap_aux(tr7_engine_t tsc, tr7_uint_t iitm)
 {
    /*
    * STACK: IDX RESU NARGS PROC ARGS...
@@ -14918,7 +14919,7 @@ static eval_status_t read_port(tr7_engine_t tsc, port_t *pt)
 #if USE_SCHEME_READ
 static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
 {
-   int rc;
+   eval_status_t rc;
    port_t *pt = get_optional_inport(tsc, nargs, 0);
    DATA_POP(tsc, nargs);
    rc = read_port(tsc, pt);
@@ -15113,8 +15114,8 @@ static eval_status_t proc_tr7_version(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_tracing(tr7_engine_t tsc, int nargs)
 {
    tr7_t x = TR7_FROM_INT(tsc->tracing);
-   int v = TR7_TO_INT(DATA(tsc, 0));
-   tsc->tracing = 0 > v ? 0 : v < 32 ? v : 31;
+   unsigned v = (unsigned)TR7_TO_INT(DATA(tsc, 0));
+   tsc->tracing = v < 32 ? v : 31;
    return do_pop_continue_single(tsc, nargs, x);
 }
 /* implement show */
@@ -15171,7 +15172,7 @@ static eval_status_t proc_keep_playing(tr7_engine_t tsc, int nargs)
 */
 static eval_status_t proc_gc(tr7_engine_t tsc, int nargs)
 {
-   int was = tsc->gc_verbose;
+   unsigned was = tsc->gc_verbose;
    if (nargs)
       tsc->gc_verbose = !TR7_IS_FALSE(DATA(tsc, 0));
    collect_garbage(tsc);
