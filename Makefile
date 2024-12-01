@@ -12,7 +12,7 @@ LN ?= ln
 # version
 MAJOR = 2
 MINOR = 0
-REVISION = 2
+REVISION = 3
 VERSION = $(MAJOR).$(MINOR).$(REVISION)
 
 # compilation flags
