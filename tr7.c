@@ -16959,6 +16959,40 @@ static int cpl_emit_delay(cpl_t cpl, int force, tr7_t proc)
 }
 #endif
 
+static uint16_t uniffalse(uint16_t *code, uint16_t off)
+{
+   for(;;) {
+      switch(code[off]) {
+      case INSTRID(GOTO):
+      case INSTRID(IFFALSE):
+         off = code[off + 1];
+         break;
+      case INSTRID(IFTRUE):
+         off += 2;
+         break;
+      default:
+         return off;
+      }
+   }
+}
+
+static uint16_t uniftrue(uint16_t *code, uint16_t off)
+{
+   for(;;) {
+      switch(code[off]) {
+      case INSTRID(GOTO):
+      case INSTRID(IFTRUE):
+         off = code[off + 1];
+         break;
+      case INSTRID(IFFALSE):
+         off += 2;
+         break;
+      default:
+         return off;
+      }
+   }
+}
+
 static uint16_t ungoto(uint16_t *code, uint16_t off)
 {
    while (code[off] == INSTRID(GOTO))
@@ -17023,11 +17057,17 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          }
          code[rpos + 1] = off;
          break;
+      case INSTRID(IFFALSE):
+         sdepth[code[rpos + 1]] = curdep;
+         code[rpos + 1] = uniffalse(code, code[rpos + 1]);
+         break;
+      case INSTRID(IFTRUE):
+         sdepth[code[rpos + 1]] = curdep;
+         code[rpos + 1] = uniftrue(code, code[rpos + 1]);
+         break;
       case INSTRID(CASE):
          code[rpos + 2] += Program_Idx_Quote0;
          /*@fallthrough@*/
-      case INSTRID(IFTRUE):
-      case INSTRID(IFFALSE):
       case INSTRID(GUARD):
       case INSTRID(UNGUARD):
          sdepth[code[rpos + 1]] = curdep;
