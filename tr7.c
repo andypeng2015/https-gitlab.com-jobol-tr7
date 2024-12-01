@@ -1509,6 +1509,11 @@ struct tr7_engine
       } stack;
    tr7_t values[NVALUESMAX]; /* returned values */
    unsigned nvalues;         /* count of items in values */
+   tr7_t read_value;         /* last read value */
+#if USE_TR7_DEBUG && DEBUG_LINES
+   tr7_t read_file;          /* file of last read value */
+   tr7_t read_lines;         /* lines of last read value */
+#endif
    tr7_t stof_guards;        /* stack of guards */
    tr7_t stof_params;        /* head of parameters a-list */
    tr7_t stof_dynawinds;     /* head of dynamic-wind list */
@@ -2561,6 +2566,7 @@ static void collect_garbage(tr7_engine_t tsc)
    /* mark current registers */
    for (i = 0 ; i < tsc->nvalues ; i++)
       tr7_mark(tsc, tsc->values[i]);
+   tr7_mark(tsc, tsc->read_value);
    tr7_mark(tsc, tsc->stof_guards);
    tr7_mark(tsc, tsc->stof_params);
    tr7_mark(tsc, tsc->stof_dynawinds);
@@ -2568,6 +2574,8 @@ static void collect_garbage(tr7_engine_t tsc)
    tr7_mark(tsc, tsc->loadenv);
    tr7_mark(tsc, tsc->datums);
 #if USE_TR7_DEBUG && DEBUG_LINES
+   tr7_mark(tsc, tsc->read_file);
+   tr7_mark(tsc, tsc->read_lines);
    tr7_mark(tsc, tsc->line_starts);
 #endif
    for (i = 0; i < (unsigned)(sizeof tsc->stdports / sizeof *tsc->stdports); i++)
@@ -7175,7 +7183,7 @@ static token_type_t read_other_sharp_cont(tr7_engine_t tsc, port_t *pt, tr7_char
             break;
          if (car != TR7_CHAR_EOF)
             port_unread_char(tsc, pt, car);
-         tsc->values[0] = strbuff_string(tsc);
+         tsc->read_value = strbuff_string(tsc);
          return Token_Sharp;
       }
       if (!strbuff_add(tsc, car))
@@ -7215,7 +7223,7 @@ static token_type_t skip_directive_port(tr7_engine_t tsc, port_t *pt)
       tsc->no_greedy_syntax = 0;
 #endif
    else {
-      tsc->values[0] = strbuff_string(tsc);
+      tsc->read_value = strbuff_string(tsc);
       return Token_Sharp;
    }
    return sts ? Token_Comment : Token_EOF;
@@ -7267,11 +7275,11 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
          if (!read_str_like_exp_port(tsc, pt, car))
             return Token_Error;
          if (car == '"')
-            tsc->values[0] = strbuff_string(tsc);
+            tsc->read_value = strbuff_string(tsc);
          else
-            tsc->values[0] = tr7_get_symbol_length(tsc, strbuff_head(tsc), strbuff_length(tsc), 1);
+            tsc->read_value = tr7_get_symbol_length(tsc, strbuff_head(tsc), strbuff_length(tsc), 1);
 #if USE_TR7_DEBUG && DEBUG_LINES
-            line_starts_update(tsc, pt, tsc->values[0]);
+            line_starts_update(tsc, pt, tsc->read_value);
 #endif
          return Token_Value;
       case '#':
@@ -7322,9 +7330,9 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
                return Token_Error;
             if (!strbuff_stop(tsc))
                return Token_Error;
-            res = mk_sharp_const(tsc, &tsc->values[0], strbuff_head(tsc), strbuff_length(tsc));
+            res = mk_sharp_const(tsc, &tsc->read_value, strbuff_head(tsc), strbuff_length(tsc));
 #if USE_TR7_DEBUG && DEBUG_LINES
-            line_starts_update(tsc, pt, tsc->values[0]);
+            line_starts_update(tsc, pt, tsc->read_value);
 #endif
             return res < 0 ? Token_Error : Token_Value;
          default:
@@ -7338,7 +7346,7 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
                else if (car != '=' && car != '#')
                   return Token_Error;
                else if (car == '=' || car == '#') {
-                  tsc->values[0] = TR7_FROM_INT(idx);
+                  tsc->read_value = TR7_FROM_INT(idx);
                   return car == '=' ? Token_Datum_Set : Token_Datum_Ref;
                }
             }
@@ -7356,9 +7364,9 @@ static token_type_t read_token(tr7_engine_t tsc, port_t *pt)
             return Token_Error;
          if (strbuff_length(tsc) == 1 && *strbuff_head(tsc) == '.')
             return Token_Dot;
-         tsc->values[0] = mk_atom(tsc, strbuff_head(tsc), strbuff_length(tsc));
+         tsc->read_value = mk_atom(tsc, strbuff_head(tsc), strbuff_length(tsc));
 #if USE_TR7_DEBUG && DEBUG_LINES
-         line_starts_update(tsc, pt, tsc->values[0]);
+         line_starts_update(tsc, pt, tsc->read_value);
 #endif
          return Token_Value;
       }
@@ -14472,18 +14480,18 @@ static eval_status_t proc_load_extension(tr7_engine_t tsc, int nargs)
 
 static int do_read_set(tr7_engine_t tsc, tr7_t item, int stsok)
 {
-   tsc->values[0] = item;
+   tsc->read_value = item;
    return TR7_IS_NIL(item) ? -read_error_oom : stsok;
 }
 
 static int do_read_set_list2(tr7_engine_t tsc, tr7_t item, int stsok)
 {
-   return do_read_set(tsc, TR7_LIST2(tsc, item, tsc->values[0]), stsok);
+   return do_read_set(tsc, TR7_LIST2(tsc, item, tsc->read_value), stsok);
 }
 
 static int do_read_set_list3(tr7_engine_t tsc, tr7_t item, tr7_t item2, int stsok)
 {
-   return do_read_set(tsc, TR7_LIST3(tsc, item, item2, tsc->values[0]), stsok);
+   return do_read_set(tsc, TR7_LIST3(tsc, item, item2, tsc->read_value), stsok);
 }
 
 static int do_read_mix_status(int prvsts, int newsts)
@@ -14527,16 +14535,16 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
    if (sts >= 0 && tok != Token_Right_Par) {
       /* treat special cases of of quoting */
       if (tok == Token_Value) {
-         if (TR7EQ(tsc->values[0], SYMBOL(QUASIQUOTE)))
+         if (TR7EQ(tsc->read_value, SYMBOL(QUASIQUOTE)))
             funq++;
-         else if (TR7EQ(tsc->values[0], SYMBOL(UNQUOTE))
-               || TR7EQ(tsc->values[0], SYMBOL(UNQUOTE_SPLICING)))
+         else if (TR7EQ(tsc->read_value, SYMBOL(UNQUOTE))
+               || TR7EQ(tsc->read_value, SYMBOL(UNQUOTE_SPLICING)))
             sts = 1;
       }
       while(tok != Token_Right_Par && tok != Token_EOF && tok != Token_Dot) {
          insts = do_read_with_token(tsc, pt, funq, tok);
          if (insts >= 0 && sts >= 0) {
-            pair = tr7_cons(tsc, tsc->values[0], TR7_NIL);
+            pair = tr7_cons(tsc, tsc->read_value, TR7_NIL);
 #if USE_TR7_DEBUG && DEBUG_LINES
             line_starts_holder_set(tsc, holder, pair);
 #endif
@@ -14565,7 +14573,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
             sts = do_read_mix_status(sts, -read_error_dot_at_end);
          else if (tok != Token_EOF) {
             insts = do_read_with_token(tsc, pt, funq, tok);
-            *prev = tsc->values[0];
+            *prev = tsc->read_value;
             sts = do_read_mix_status(sts, insts);
             insts = do_read_true_token(tsc, pt, funq, &tok);
             sts = do_read_mix_status(sts, insts);
@@ -14583,7 +14591,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
 #if USE_TR7_DEBUG && DEBUG_LINES
    line_starts_holder_drop(tsc, holder);
 #endif
-   tsc->values[0] = sts < 0 ? TR7_NIL : head;
+   tsc->read_value = sts < 0 ? TR7_NIL : head;
    return sts;
 }
 
@@ -14595,7 +14603,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
    case Token_Byte_Vector: /* #u8( */
       sts = do_read_list(tsc, pt, funq);
       if (sts == 0)
-         sts = do_read_set(tsc, list_to_bytevector(tsc, tsc->values[0]), 0);
+         sts = do_read_set(tsc, list_to_bytevector(tsc, tsc->read_value), 0);
       else if (sts > 0) {
          sts = do_read_set_list2(tsc, SYMBOL(QUASIQUOTE), sts);
          sts = do_read_set_list3(tsc, SYMBOL(APPLY), SYMBOL(BYTEVECTOR), sts);
@@ -14606,7 +14614,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
    case Token_Vector: /* #( */
       sts = do_read_list(tsc, pt, funq);
       if (sts == 0)
-         sts = do_read_set(tsc, tr7_list_to_vector(tsc, tsc->values[0]), 0);
+         sts = do_read_set(tsc, tr7_list_to_vector(tsc, tsc->read_value), 0);
       else if (sts > 0) {
          sts = do_read_set_list2(tsc, SYMBOL(QUASIQUOTE), sts);
          sts = do_read_set_list3(tsc, SYMBOL(APPLY), SYMBOL(VECTOR), sts);
@@ -14635,7 +14643,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
          case Token_Byte_Vector: /* `#u8( */
             sts = do_read_list(tsc, pt, funq + 1);
             if (sts == 0)
-               sts = do_read_set(tsc, list_to_bytevector(tsc, tsc->values[0]), 0);
+               sts = do_read_set(tsc, list_to_bytevector(tsc, tsc->read_value), 0);
             else if (sts > 0) {
                sts = do_read_set_list2(tsc, SYMBOL(QUASIQUOTE), sts - 1);
                sts = do_read_set_list3(tsc, SYMBOL(APPLY), SYMBOL(BYTEVECTOR), sts);
@@ -14644,7 +14652,7 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
          case Token_Vector: /* `#( */
             sts = do_read_list(tsc, pt, funq + 1);
             if (sts == 0)
-               sts = do_read_set(tsc, tr7_list_to_vector(tsc, tsc->values[0]), 0);
+               sts = do_read_set(tsc, tr7_list_to_vector(tsc, tsc->read_value), 0);
             else if (sts > 0) {
                sts = do_read_set_list2(tsc, SYMBOL(QUASIQUOTE), sts - 1);
                sts = do_read_set_list3(tsc, SYMBOL(APPLY), SYMBOL(VECTOR), sts);
@@ -14694,20 +14702,20 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
       break;
 
    case Token_Datum_Set: /* #N= */
-      if (tr7_assq_pair(tsc->values[0], tsc->datums))
+      if (tr7_assq_pair(tsc->read_value, tsc->datums))
          sts = do_read_mix_status(do_read(tsc, pt, funq), -read_error_duplicated_datum);
       else {
-         tr7_t pair = tr7_cons(tsc, tsc->values[0], TR7_VOID);
+         tr7_t pair = tr7_cons(tsc, tsc->read_value, TR7_VOID);
          tsc->datums = tr7_cons(tsc, pair, tsc->datums);
          sts = do_read(tsc, pt, funq);
          if (sts >= 0)
-            TR7_CDR(pair) = tsc->values[0];
+            TR7_CDR(pair) = tsc->read_value;
       }
       break;
 
    case Token_Datum_Ref: /* #N# */
-      tsc->values[0] = tr7_assq(tsc->values[0], tsc->datums);
-      sts = TR7_IS_NIL(tsc->values[0]) ? -read_error_unbound_datum : 0;
+      tsc->read_value = tr7_assq(tsc->read_value, tsc->datums);
+      sts = TR7_IS_NIL(tsc->read_value) ? -read_error_unbound_datum : 0;
       break;
 
    case Token_EOF:
@@ -14785,13 +14793,13 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
             sts = do_read_with_token(tsc, pt, 0, tok);
          if (sts >= 0) {
             if (!TR7_IS_NIL(tsc->datums)) {
-               tsc->values[0] = solve_datums(tsc->values[0], tsc->datums);
+               tsc->read_value = solve_datums(tsc->read_value, tsc->datums);
                tsc->datums = TR7_NIL;
             }
             if (all)
-               result = TR7_CONS2(tsc, tsc->values[0], result);
+               result = TR7_CONS2(tsc, tsc->read_value, result);
             else {
-               result = tsc->values[0];
+               result = tsc->read_value;
                sts = !TR7_IS_NIL(result);
             }
          }
@@ -14830,18 +14838,15 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
       }
    }
    while (all);
-   tsc->values[0] = result;
+   tsc->read_value = result;
 #if USE_TR7_DEBUG && DEBUG_LINES
    if (TR7_IS_NIL(tsc->line_starts))
       tsc->line_starts = TR7_FROM_INT(pt->line);
    else
       tsc->line_starts = tr7_reverse_in_place(tsc->line_starts, TR7_NIL);
-   tsc->values[1] = filename;
-   tsc->values[2] = tsc->line_starts;
+   tsc->read_file = filename;
+   tsc->read_lines = tsc->line_starts;
    tsc->last_line = line;
-   tsc->nvalues = 3;
-#else
-   tsc->nvalues = 1;
 #endif
    return sts;
 }
@@ -14869,7 +14874,7 @@ static eval_status_t read_port(tr7_engine_t tsc, port_t *pt)
 {
    int sts = do_read_with_datum(tsc, pt, 0);
    if (sts < 0)
-      return raise_error(tsc, tsc->values[0]);
+      return raise_error(tsc, tsc->read_value);
    return Cycle_Return;
 }
 
@@ -14880,9 +14885,13 @@ static eval_status_t proc_read(tr7_engine_t tsc, int nargs)
    port_t *pt = get_optional_inport(tsc, nargs, 0);
    DATA_POP(tsc, nargs);
    rc = read_port(tsc, pt);
+
+   tsc->nvalues = 1;
+   tsc->values[0] = tsc->read_value;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   tsc->nvalues = 1; /* drop extra values */
+   tsc->read_file = tsc->read_lines =
 #endif
+   tsc->read_value = TR7_VOID;
    return rc;
 }
 #endif
@@ -14910,10 +14919,10 @@ static eval_status_t _oper_repl_read(tr7_engine_t tsc)
 /* implement repl, part compile */
 static eval_status_t _oper_repl_compile(tr7_engine_t tsc)
 {
-   tr7_t expr = tsc->values[0];
+   tr7_t expr = tsc->read_value;
 #if USE_TR7_DEBUG && DEBUG_LINES
-   tr7_t filename = tsc->values[1];
-   tr7_t linetrack = tsc->values[2];
+   tr7_t filename = tsc->read_file;
+   tr7_t linetrack = tsc->read_lines;
 #endif
    OPER_POP(tsc, 1);
    /* If we reached the end of file, this loop is done. */
@@ -20153,20 +20162,20 @@ static int cpl_apply_include(cpl_t cpl, tr7_t args, unsigned ci_loadflag, int (*
       load_leave(cpl->tsc);
 
       if (rc < 0)
-         return cpl_error_eval(cpl, cpl->tsc->values[0]);
+         return cpl_error_eval(cpl, cpl->tsc->read_value);
 
 #if USE_TR7_DEBUG && DEBUG_LINES
       linetrack = cpl->linetrack;
       cur_line = cpl->cur_line;
       filename = cpl->filename;
       cpl->cur_line = cpl->tsc->last_line;
-      cpl->filename = cpl->tsc->values[1];
-      cpl->linetrack = cpl->tsc->values[2];
+      cpl->filename = cpl->tsc->read_file;
+      cpl->linetrack = cpl->tsc->read_lines;
 #endif
 
       /* process the content */
       if (rc > 0) {
-         rc = fun(cpl, cpl->tsc->values[0], closure);
+         rc = fun(cpl, cpl->tsc->read_value, closure);
          if (rc < 0)
             return rc;
       }
@@ -20753,6 +20762,11 @@ static int scheme_init(tr7_engine_t tsc, tr7_config_t *config)
    tsc->null_env = TR7_NIL;
    tsc->base_env = TR7_NIL;
 #endif
+   tsc->read_value = TR7_VOID;
+#if USE_TR7_DEBUG && DEBUG_LINES
+   tsc->read_file = TR7_VOID;
+   tsc->read_lines = TR7_VOID;
+#endif
    tsc->libraries = TR7_NIL;
    tsc->stof_guards = TR7_NIL;
    tsc->stof_params = TR7_NIL;
@@ -20828,6 +20842,11 @@ static void scheme_deinit(tr7_engine_t tsc)
 #if COMMON_ROOT_ENV
    tsc->null_env = TR7_NIL;
    tsc->base_env = TR7_NIL;
+#endif
+   tsc->read_value = TR7_VOID;
+#if USE_TR7_DEBUG && DEBUG_LINES
+   tsc->read_file = TR7_VOID;
+   tsc->read_lines = TR7_VOID;
 #endif
    tsc->libraries = TR7_NIL;
    tsc->stof_guards = TR7_NIL;
@@ -20960,7 +20979,10 @@ int  tr7_run_string(tr7_engine_t tsc, const char *cmd)
 static tr7_t do_read_pt(tr7_engine_t tsc, port_t *pt)
 {
    int sts = do_read_with_datum(tsc, pt, 0);
-   return sts < 0 ? TR7_VOID : tsc->values[0];
+#if USE_TR7_DEBUG && DEBUG_LINES
+   tsc->read_file = tsc->read_lines = TR7_VOID;
+#endif
+   return sts < 0 ? TR7_VOID : tsc->read_value;
 }
 
 tr7_t tr7_read(tr7_engine_t tsc)
