@@ -8779,13 +8779,13 @@ int tr7_equal(tr7_t a, tr7_t b)
 static void data_stack_dump(tr7_engine_t tsc, int count)
 {
    char buffer[30];
-   int i = 0, n = (int)(tsc->stack.tail - tsc->stack.data);
+   int i, n = (int)(tsc->stack.tail - tsc->stack.data);
    if (n > count)
       n = count;
-   while(i < n) {
+   for(i = 0 ; i < n ; i++) {
       snprintf(buffer, sizeof buffer, "**[%d]** ", i);
       log_str(tsc, buffer);
-      log_item(tsc, tsc->stack.data[i++]);
+      log_item(tsc, DATA(tsc, i));
       log_str(tsc, "\n");
    }
 }
@@ -8795,13 +8795,13 @@ static void data_stack_dump(tr7_engine_t tsc, int count)
 static void oper_stack_dump(tr7_engine_t tsc, int count)
 {
    char buffer[30];
-   int i = 0, n = (int)(tsc->stack.oper - tsc->stack.head);
+   int i, n = (int)(tsc->stack.oper - tsc->stack.head);
    if (n > count)
       n = count;
-   while(i < n) {
+   for(i = 0 ; i < n ; i++) {
       snprintf(buffer, sizeof buffer, "++[%d]++ ", i);
       log_str(tsc, buffer);
-      log_item(tsc, tsc->stack.oper[-(++i)]);
+      log_item(tsc, OPER_AT(tsc, i));
       log_str(tsc, "\n");
    }
 }
