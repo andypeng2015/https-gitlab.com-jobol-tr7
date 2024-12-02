@@ -241,7 +241,7 @@ L0       2.  00          END
 (or a b)
   ==> PROG ? n.params=0 n.locals=0
 L0       0.  09 06       GETG            6=#<LOC a>
-L0       2.  02 03       IFTRUE          @6
+L0       2.  24 03       TESTTRUE        @6
 L0       4.  09 07       GETG            7=#<LOC b>
 L0       6.  00          END
   ... <a>
@@ -250,9 +250,9 @@ L0       6.  00          END
 (or a b c)
   ==> PROG ? n.params=0 n.locals=0
 L0       0.  09 06       GETG            6=#<LOC a>
-L0       2.  02 07       IFTRUE          @10
+L0       2.  24 07       TESTTRUE        @10
 L0       4.  09 07       GETG            7=#<LOC b>
-L0       6.  02 03       IFTRUE          @10
+L0       6.  24 03       TESTTRUE        @10
 L0       8.  09 08       GETG            8=#<LOC c>
 L0      10.  00          END
   ... <a>
@@ -275,7 +275,7 @@ L0       2.  00          END
 (and a b)
   ==> PROG ? n.params=0 n.locals=0
 L0       0.  09 06       GETG            6=#<LOC a>
-L0       2.  03 03       IFFALSE         @6
+L0       2.  25 03       TESTFALSE       @6
 L0       4.  09 07       GETG            7=#<LOC b>
 L0       6.  00          END
   ... <b>
@@ -284,9 +284,9 @@ L0       6.  00          END
 (and a b c)
   ==> PROG ? n.params=0 n.locals=0
 L0       0.  09 06       GETG            6=#<LOC a>
-L0       2.  03 07       IFFALSE         @10
+L0       2.  25 07       TESTFALSE       @10
 L0       4.  09 07       GETG            7=#<LOC b>
-L0       6.  03 03       IFFALSE         @10
+L0       6.  25 03       TESTFALSE       @10
 L0       8.  09 08       GETG            8=#<LOC c>
 L0      10.  00          END
   ... <c>
@@ -332,7 +332,7 @@ L0       2.  03 04       IFFALSE         @7
 L0       4.  14 05       IMM             1
 L0       6.  00          END
 L0       7.  14 23       IMM             #f
-L0       9.  02 05       IFTRUE          @15
+L0       9.  24 03       TESTTRUE        @13
 L0      11.  14 43       IMM             #t
 L0      13.  03 06       IFFALSE         @20
 L0      15.  04          ARG

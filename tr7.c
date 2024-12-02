@@ -8325,6 +8325,8 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
 #if HAS_CHECK_TYPES_NO
    [INSTRID(PROCUNSAFE)] = DECODE_MODE_IUP,
 #endif
+   [INSTRID(TESTTRUE)] = DECODE_MODE_IR,
+   [INSTRID(TESTFALSE)] = DECODE_MODE_IR,
 };
 
 #if USE_TR7_DEBUG
@@ -8371,6 +8373,8 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
 #if HAS_CHECK_TYPES_NO
    [INSTRID(PROCUNSAFE)] = "PROCUNSAFE",
 #endif
+   [INSTRID(TESTTRUE)] = "TESTTRUE",
+   [INSTRID(TESTFALSE)] = "TESTFALSE",
 };
 
 #if DEBUG_LINES
@@ -15791,11 +15795,13 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
          pcode += (int16_t)*pcode;
          break;
 
+      case INSTRID(TESTTRUE):
       case INSTRID(IFTRUE):
 
          pcode += TR7_IS_FALSE(tsc->values[0]) ? 1 : (int16_t)*pcode;
          break;
 
+      case INSTRID(TESTFALSE):
       case INSTRID(IFFALSE):
 
          pcode += TR7_IS_FALSE(tsc->values[0]) ? (int16_t)*pcode : 1;
@@ -16907,6 +16913,12 @@ static int cpl_emit_if(cpl_t cpl, label_t label, int neg)
    return (neg ? cpl_emit_if_false : cpl_emit_if_true)(cpl, label);
 }
 
+static int cpl_emit_test(cpl_t cpl, label_t label, int neg)
+{
+   instrid_t instrid = neg ? INSTRID(TESTFALSE) : INSTRID(TESTTRUE);
+   return cpl_encode_instr_label(cpl, instrid, label);
+}
+
 static int cpl_emit_goto(cpl_t cpl, label_t label)
 {
    return cpl_encode_instr_label(cpl, INSTRID(GOTO), label);
@@ -16968,15 +16980,15 @@ static int cpl_emit_delay(cpl_t cpl, int force, tr7_t proc)
 }
 #endif
 
-static uint16_t uniffalse(uint16_t *code, uint16_t off)
+static uint16_t untestfalse(uint16_t *code, uint16_t off)
 {
    for(;;) {
       switch(code[off]) {
       case INSTRID(GOTO):
-      case INSTRID(IFFALSE):
+      case INSTRID(TESTFALSE):
          off = code[off + 1];
          break;
-      case INSTRID(IFTRUE):
+      case INSTRID(TESTTRUE):
          off += 2;
          break;
       default:
@@ -16985,15 +16997,15 @@ static uint16_t uniffalse(uint16_t *code, uint16_t off)
    }
 }
 
-static uint16_t uniftrue(uint16_t *code, uint16_t off)
+static uint16_t untesttrue(uint16_t *code, uint16_t off)
 {
    for(;;) {
       switch(code[off]) {
       case INSTRID(GOTO):
-      case INSTRID(IFTRUE):
+      case INSTRID(TESTTRUE):
          off = code[off + 1];
          break;
-      case INSTRID(IFFALSE):
+      case INSTRID(TESTFALSE):
          off += 2;
          break;
       default:
@@ -17066,17 +17078,19 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          }
          code[rpos + 1] = off;
          break;
-      case INSTRID(IFFALSE):
+      case INSTRID(TESTFALSE):
          sdepth[code[rpos + 1]] = curdep;
-         code[rpos + 1] = uniffalse(code, code[rpos + 1]);
+         code[rpos + 1] = untestfalse(code, code[rpos + 1]);
          break;
-      case INSTRID(IFTRUE):
+      case INSTRID(TESTTRUE):
          sdepth[code[rpos + 1]] = curdep;
-         code[rpos + 1] = uniftrue(code, code[rpos + 1]);
+         code[rpos + 1] = untesttrue(code, code[rpos + 1]);
          break;
       case INSTRID(CASE):
          code[rpos + 2] += Program_Idx_Quote0;
          /*@fallthrough@*/
+      case INSTRID(IFFALSE):
+      case INSTRID(IFTRUE):
       case INSTRID(GUARD):
       case INSTRID(UNGUARD):
          sdepth[code[rpos + 1]] = curdep;
@@ -17157,6 +17171,8 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       lopa = (unsigned)DECODE_LENGTH(mode);
       switch(instr) {
       case INSTRID(GOTO):
+      case INSTRID(TESTTRUE):
+      case INSTRID(TESTFALSE):
       case INSTRID(IFTRUE):
       case INSTRID(IFFALSE):
       case INSTRID(UNGUARD):
@@ -18190,7 +18206,7 @@ static int syn_and_or(cpl_t cpl, tr7_t args, int is_and)
       /* test one expression */
       rc = compile_expression(cpl, expr);
       if (rc >= 0)
-         rc = cpl_emit_if(cpl, end, is_and);
+         rc = cpl_emit_test(cpl, end, is_and);
 
       /* next expression */
       expr = TR7_CAR(cdr);
@@ -20714,13 +20730,11 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
 /* procedure 'compile' */
 #if USE_TR7_DEBUG && DEBUG_LINES
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr, tr7_t filename, tr7_t linetrack)
-#else
-static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
-#endif
 {
-#if USE_TR7_DEBUG && DEBUG_LINES
    int rc = compile(tsc, expr, filename, linetrack);
 #else
+static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
+{
    int rc = compile(tsc, expr);
 #endif
    return rc < 0 ? Cycle_Raise : Cycle_Return;
@@ -21261,6 +21275,8 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 #if HAS_CHECK_TYPES_NO
    _INSTR__(PROCUNSAFE)    /* (PROCUNSAFE NARGS P ...)   call P with NARGS */
 #endif
+   _INSTR__(TESTTRUE)      /* (TESTTRUE THEN . ELSE)   if VAL THEN ELSE      */
+   _INSTR__(TESTFALSE)     /* (TESTFALSE THEN . ELSE)  if NOT(VAL) THEN ELSE */
 /*
 **************************************************************************
 * Definition of operators
