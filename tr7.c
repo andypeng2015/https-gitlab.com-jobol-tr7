@@ -8327,6 +8327,7 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
 #if HAS_CHECK_TYPES_NO
    [INSTRID(PROCUNSAFE)] = DECODE_MODE_IUP,
 #endif
+   [INSTRID(TESTIFFALSE)] = DECODE_MODE_IR,
 };
 
 #if USE_TR7_DEBUG
@@ -8375,6 +8376,7 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
 #if HAS_CHECK_TYPES_NO
    [INSTRID(PROCUNSAFE)] = "PROCUNSAFE",
 #endif
+   [INSTRID(TESTIFFALSE)] = "TESTIFFALSE",
 };
 
 #if DEBUG_LINES
@@ -15801,6 +15803,7 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
          pcode += TR7_IS_FALSE(tsc->values[0]) ? 1 : (int16_t)*pcode;
          break;
 
+      case INSTRID(TESTIFFALSE):
       case INSTRID(TESTFALSE):
       case INSTRID(IFFALSE):
 
@@ -16903,19 +16906,21 @@ static int cpl_emit_if_true(cpl_t cpl, label_t label)
    return cpl_encode_instr_label(cpl, INSTRID(IFTRUE), label);
 }
 
-static int cpl_emit_if_false(cpl_t cpl, label_t label)
-{
-   return cpl_encode_instr_label(cpl, INSTRID(IFFALSE), label);
-}
-
 static int cpl_emit_if(cpl_t cpl, label_t label, int neg)
 {
-   return (neg ? cpl_emit_if_false : cpl_emit_if_true)(cpl, label);
+   instrid_t instrid = neg ? INSTRID(IFFALSE) : INSTRID(IFTRUE);
+   return cpl_encode_instr_label(cpl, instrid, label);
 }
 
 static int cpl_emit_test(cpl_t cpl, label_t label, int neg)
 {
    instrid_t instrid = neg ? INSTRID(TESTFALSE) : INSTRID(TESTTRUE);
+   return cpl_encode_instr_label(cpl, instrid, label);
+}
+
+static int cpl_emit_cond(cpl_t cpl, label_t label, int feedto)
+{
+   instrid_t instrid = feedto ? INSTRID(TESTIFFALSE) : INSTRID(IFFALSE);
    return cpl_encode_instr_label(cpl, instrid, label);
 }
 
@@ -17089,6 +17094,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       case INSTRID(CASE):
          code[rpos + 2] += Program_Idx_Quote0;
          /*@fallthrough@*/
+      case INSTRID(TESTIFFALSE):
       case INSTRID(IFFALSE):
       case INSTRID(IFTRUE):
       case INSTRID(GUARD):
@@ -17171,6 +17177,7 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       lopa = (unsigned)DECODE_LENGTH(mode);
       switch(instr) {
       case INSTRID(GOTO):
+      case INSTRID(TESTIFFALSE):
       case INSTRID(TESTTRUE):
       case INSTRID(TESTFALSE):
       case INSTRID(IFTRUE):
@@ -18271,7 +18278,7 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
 {
    tr7_t clause, cond, action, iter = args;
    label_t lblend, lblelse;
-   int rc = cpl_make_label(cpl, &lblend);
+   int feedto, rc = cpl_make_label(cpl, &lblend);
    while (rc >= 0) {
 
       /* end of condition clauses without else? */
@@ -18309,13 +18316,16 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
             return rc;
       }
 
+      /* feeds to => ? */
+      feedto = TR7_IS_PAIR(action)
+          && cpl_is_the_keyword(cpl, TR7_CAR(action), SYMBOL(FEED_TO));
+
       /* is it a else condition? */
       if (cpl_is_the_keyword(cpl, cond, SYMBOL(ELSE))) {
          /* yes, else clause, check it's the last */
          if (!TR7_IS_NIL(iter))
             return cpl_error_syntax(cpl, "else isn't last clause", args);
-         if (TR7_IS_PAIR(action)
-          && cpl_is_the_keyword(cpl, TR7_CAR(action), SYMBOL(FEED_TO)))
+         if (feedto)
             return cpl_error_syntax(cpl, "else should not be followed by => (feed to)", args);
       }
       else {
@@ -18323,19 +18333,15 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
          if (rc >= 0)
             rc = compile_expression(cpl, cond);
          if (rc >= 0)
-            rc = cpl_emit_if_false(cpl, lblelse);
+            rc = cpl_emit_cond(cpl, lblelse, feedto);
          if (rc < 0)
             return rc;
       }
 
       /* compile the if true sequence */
-      if (!TR7_IS_PAIR(action)
-       || !cpl_is_the_keyword(cpl, TR7_CAR(action), SYMBOL(FEED_TO))) {
+      if (!feedto)
          /* not feeding to */
          rc = compile_optional_sequence(cpl, action);
-      }
-      else if (!TR7_IS_PAIR(TR7_CDR(action)))
-         rc = cpl_error_not_a_pair(cpl, TR7_CDR(action));
       else {
          /* with feed-to => */
          rc = compile_push_arg(cpl);
@@ -21277,6 +21283,7 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 #if HAS_CHECK_TYPES_NO
    _INSTR__(PROCUNSAFE)    /* (PROCUNSAFE NARGS P ...)   call P with NARGS */
 #endif
+   _INSTR__(TESTIFFALSE)     /* (TESTIFFALSE THEN . ELSE) if NOT(VAL) THEN ELSE */
 /*
 **************************************************************************
 * Definition of operators
