@@ -8989,6 +8989,20 @@ static void set_values(tr7_engine_t tsc, unsigned nvalues, tr7_t values[])
 
 /***********************************************************/
 
+static eval_status_t return_single(tr7_engine_t tsc, tr7_t val, eval_status_t status)
+{
+   tsc->values[0] = val;
+   tsc->nvalues = 1;
+   return status;
+}
+
+static eval_status_t return_void(tr7_engine_t tsc, eval_status_t status)
+{
+   tsc->values[0] = TR7_VOID;
+   tsc->nvalues = 0;
+   return status;
+}
+
 static eval_status_t do_pop_status(tr7_engine_t tsc, int nargs, eval_status_t status)
 {
    DATA_POP(tsc, nargs);
@@ -8997,15 +9011,14 @@ static eval_status_t do_pop_status(tr7_engine_t tsc, int nargs, eval_status_t st
 
 static eval_status_t do_pop_status_void(tr7_engine_t tsc, int nargs, eval_status_t status)
 {
-   tsc->values[0] = TR7_VOID;
-   tsc->nvalues = 0;
-   return do_pop_status(tsc, nargs, status);
+   DATA_POP(tsc, nargs);
+   return return_void(tsc, status);
 }
 
 static eval_status_t do_pop_status_single(tr7_engine_t tsc, int nargs, tr7_t a, eval_status_t status)
 {
-   set_value(tsc, a);
-   return do_pop_status(tsc, nargs, status);
+   DATA_POP(tsc, nargs);
+   return return_single(tsc, a, status);
 }
 
 static eval_status_t do_pop_status_values(tr7_engine_t tsc, int nargs, unsigned nvalues, tr7_t values[], eval_status_t status)
@@ -9254,8 +9267,7 @@ static int set_error_oom(tr7_engine_t tsc)
 */
 static eval_status_t raise_error(tr7_engine_t tsc, tr7_t error)
 {
-   set_value(tsc, error);
-   return Cycle_Raise;
+   return return_single(tsc, error, Cycle_Raise);
 }
 
 static eval_status_t raise_error_msg_irr_desc(tr7_engine_t tsc, const char *msg, tr7_t irr, tr7_t errdsc, int copy)
@@ -9326,10 +9338,8 @@ static eval_status_t raise_file_error(tr7_engine_t tsc, const char *msg, tr7_t o
 */
 static eval_status_t s_prog(tr7_engine_t tsc, tr7_t prog)
 {
-   if (TR7_IS_VOID(prog)) {
-      set_value(tsc, TR7_VOID);
-      return Cycle_Return;
-   }
+   if (TR7_IS_VOID(prog))
+      return return_void(tsc, Cycle_Return);
    return execute_program(tsc, TR7_VOID, 0, prog);
 }
 /*
@@ -9750,8 +9760,7 @@ tr7_t tr7_make_C_func(tr7_engine_t tsc, const tr7_C_func_def_t *funcdef)
 
 tr7_C_return_t tr7_C_return_single(tr7_engine_t tsc, tr7_t value)
 {
-   set_value(tsc, value);
-   return Tr7_C_Return_Ok;
+   return (tr7_C_return_t)return_single(tsc, value, (eval_status_t)Tr7_C_Return_Ok);
 }
 
 tr7_C_return_t tr7_C_return_values(tr7_engine_t tsc, unsigned count, tr7_t values[])
@@ -9768,8 +9777,7 @@ tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8msg, tr7_t ir
 
 tr7_C_return_t tr7_C_raise_single(tr7_engine_t tsc, tr7_t value)
 {
-   set_value(tsc, value);
-   return Tr7_C_Return_Raise;
+   return (tr7_C_return_t)return_single(tsc, value, (eval_status_t)Tr7_C_Return_Raise);
 }
 
 /*
@@ -10219,10 +10227,8 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
    for(;;) {
       /* get current guard */
       guard = tsc->stof_guards;
-      if (TR7_IS_NIL(guard)) {
-         set_value(tsc, errobj);
-         return Cycle_Leave_Error;
-      }
+      if (TR7_IS_NIL(guard))
+         return return_single(tsc, errobj, Cycle_Leave_Error);
       /* pop current guard and ensure it is not discarded before used */
       push_recent_alloc(tsc, guard);
       tsc->stof_guards = TR7_ITEM_VECTOR(guard, Guard_Idx_Previous);
@@ -10239,9 +10245,8 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
       /* inspect the found guard type */
       switch (type) {
       case Guard_Type_Guard:
-         set_value(tsc, errobj);
          OPER_AT(tsc, XRUN_Idx_PC) = handler;
-         return Cycle_Goto;
+         return return_single(tsc, errobj, Cycle_Goto);
       case Guard_Type_Handler:
          guard_push(tsc, tsc->stof_guards, Guard_Type_Repeat);
          if (!continuable)
@@ -10251,8 +10256,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
          oper_push_safe_2(tsc, OPER(REPL_GUARD), errobj);
          return Cycle_Goto;
       case Guard_Type_Leave:
-         set_value(tsc, errobj);
-         return Cycle_Leave_Error;
+         return return_single(tsc, errobj, Cycle_Leave_Error);
       case Guard_Type_Repeat:
          tsc->stof_guards = handler;
          break;
@@ -10378,8 +10382,7 @@ static eval_status_t _oper_mkparamcvt(tr7_engine_t tsc)
    tr7_t par = OPER_AT(tsc, 1);
    OPER_POP(tsc, 2);
    TR7_TO_PARAMETER(par)->value = tsc->values[0];
-   set_value(tsc, par);
-   return Cycle_Return;
+   return return_single(tsc, par, Cycle_Return);
 }
 /*
 * implement OPERID(PARAMCVT)
@@ -15699,19 +15702,16 @@ static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs)
 
       /* PARAMETER */
       case Tr7_Head_Kind_Parameter:
-         if (nargs == 0) {
-            set_value(tsc, parameter_get(tsc, oper));
-            return Cycle_Continue;
-         }
+         if (nargs == 0)
+            return return_single(tsc, parameter_get(tsc, oper), Cycle_Continue);
          if (nargs != 1)
             return raise_error_msg(tsc, "too much parameter argument");
          value = DATA(tsc, 0);
          converter = TR7_TO_PARAMETER(oper)->converter;
          DATA_POP(tsc, 1);
          if (TR7_IS_NIL(converter)) {
-            set_value(tsc, value);
             parameter_set(tsc, oper, value);
-            return Cycle_Continue;
+            return return_single(tsc, value, Cycle_Continue);
          }
          oper_push_safe_2(tsc, OPER(PARAMCVT), oper);
          return s_exec_1(tsc, converter, value);
