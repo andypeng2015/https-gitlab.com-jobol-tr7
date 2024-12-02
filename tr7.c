@@ -8285,7 +8285,9 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
    [INSTRID(END)] = DECODE_MODE_I,
    [INSTRID(GOTO)] = DECODE_MODE_IR,
+   [INSTRID(TESTTRUE)] = DECODE_MODE_IR,
    [INSTRID(IFTRUE)] = DECODE_MODE_IR,
+   [INSTRID(TESTFALSE)] = DECODE_MODE_IR,
    [INSTRID(IFFALSE)] = DECODE_MODE_IR,
    [INSTRID(ARG)] = DECODE_MODE_I,
    [INSTRID(CALLSELF)] = DECODE_MODE_IU,
@@ -8325,15 +8327,15 @@ static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
 #if HAS_CHECK_TYPES_NO
    [INSTRID(PROCUNSAFE)] = DECODE_MODE_IUP,
 #endif
-   [INSTRID(TESTTRUE)] = DECODE_MODE_IR,
-   [INSTRID(TESTFALSE)] = DECODE_MODE_IR,
 };
 
 #if USE_TR7_DEBUG
 static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
    [INSTRID(END)] = "END",
    [INSTRID(GOTO)] = "GOTO",
+   [INSTRID(TESTTRUE)] = "TESTTRUE",
    [INSTRID(IFTRUE)] = "IFTRUE",
+   [INSTRID(TESTFALSE)] = "TESTFALSE",
    [INSTRID(IFFALSE)] = "IFFALSE",
    [INSTRID(ARG)] = "ARG",
    [INSTRID(CALLSELF)] = "CALLSELF",
@@ -8373,8 +8375,6 @@ static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
 #if HAS_CHECK_TYPES_NO
    [INSTRID(PROCUNSAFE)] = "PROCUNSAFE",
 #endif
-   [INSTRID(TESTTRUE)] = "TESTTRUE",
-   [INSTRID(TESTFALSE)] = "TESTFALSE",
 };
 
 #if DEBUG_LINES
@@ -21235,7 +21235,9 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 */
    _INSTR__(END)           /* (END)                  end of proc           */
    _INSTR__(GOTO)          /* (GOTO ...)             do nothing but go     */
+   _INSTR__(TESTTRUE)      /* (TESTTRUE THEN . ELSE)  if VAL THEN ELSE      */
    _INSTR__(IFTRUE)        /* (IFTRUE THEN . ELSE)   if VAL THEN ELSE      */
+   _INSTR__(TESTFALSE)     /* (TESTFALSE THEN . ELSE) if NOT(VAL) THEN ELSE */
    _INSTR__(IFFALSE)       /* (IFFALSE THEN . ELSE)  if NOT(VAL) THEN ELSE */
    _INSTR__(ARG)           /* (ARG ...)              push VAL              */
    _INSTR__(CALLSELF)      /* (CALLSELF NARGS ...)   call VAL with NARGS   */
@@ -21275,8 +21277,6 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 #if HAS_CHECK_TYPES_NO
    _INSTR__(PROCUNSAFE)    /* (PROCUNSAFE NARGS P ...)   call P with NARGS */
 #endif
-   _INSTR__(TESTTRUE)      /* (TESTTRUE THEN . ELSE)   if VAL THEN ELSE      */
-   _INSTR__(TESTFALSE)     /* (TESTFALSE THEN . ELSE)  if NOT(VAL) THEN ELSE */
 /*
 **************************************************************************
 * Definition of operators
