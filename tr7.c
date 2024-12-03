@@ -1079,7 +1079,7 @@ typedef enum
 */
 typedef enum
 {
-#define _INSTR__(CODE)   INSTRID(CODE),
+#define _INSTR__(CODE,MOD1,MOD2)   INSTRID(CODE),
 #include __FILE__
    INSTRID(MAXDEFINED)
 }
@@ -1320,6 +1320,41 @@ typedef enum
    port_ownbuf = 1024      /* indicates that the port holds its buffer */
 }
    port_flag_t;
+/*
+**************************************************************************
+* SECTION DECODE_INSTR
+* --------------------
+*/
+#define DECODE_TAG_NONE     0
+#define DECODE_TAG_UINT     1
+#define DECODE_TAG_VALUE    2
+#define DECODE_TAG_RELOC    3
+#define DECODE_TAG_PROC     4
+#define DECODE_TAG_SINT     5
+#define DECODE_TAG_DATA     6
+
+#define DECODE_TAG_SHIFT    3
+#define DECODE_TAG_MASK     7
+
+#define DECODE_MODE(x,y)    ((DECODE_TAG_##x) | ((DECODE_TAG_##y) << DECODE_TAG_SHIFT))
+
+#define DECODE_LENGTH(mode) (((mode) > 7) + ((mode) > 0))
+/*
+* encoded instruction modes
+*/
+static uint8_t decode_instr_modes[] = {
+#define _INSTR__(CODE,MOD1,MOD2)   DECODE_MODE(MOD1,MOD2),
+#include __FILE__
+};
+/*
+* name of instructions
+*/
+#if USE_TR7_DEBUG
+static const char *decode_instr_names[] = {
+#define _INSTR__(CODE,MOD1,MOD2)   #CODE,
+#include __FILE__
+};
+#endif
 /*
 **************************************************************************
 * SECTION CALLBACKS - Definition of callbacks
@@ -8250,134 +8285,10 @@ static void log_item_string(tr7_engine_t tsc, tr7_t item)
 
 /*
 *************************************************************************
-* SECTION DISASSEMBLE
+* SECTION DISASSEMBLY
 * -------------------
 */
-
-#define DECODE_TAG_VOID     0
-#define DECODE_TAG_UINT     1
-#define DECODE_TAG_VALUE    2
-#define DECODE_TAG_RELOC    3
-#define DECODE_TAG_PROC     4
-#define DECODE_TAG_SINT     5
-#define DECODE_TAG_DATA     6
-
-#define DECODE_TAG_SHIFT    3
-#define DECODE_TAG_MASK     7
-
-#define DECODE_MODE_2(x,y)  ((DECODE_TAG_##x) | ((DECODE_TAG_##y) << DECODE_TAG_SHIFT))
-#define DECODE_MODE_1(x)    DECODE_MODE_2(x,VOID)
-
-#define DECODE_MODE_I       DECODE_MODE_1(VOID)
-#define DECODE_MODE_IU      DECODE_MODE_1(UINT)
-#define DECODE_MODE_IS      DECODE_MODE_1(SINT)
-#define DECODE_MODE_IV      DECODE_MODE_1(VALUE)
-#define DECODE_MODE_IR      DECODE_MODE_1(RELOC)
-#define DECODE_MODE_ID      DECODE_MODE_1(DATA)
-#define DECODE_MODE_IUU     DECODE_MODE_2(UINT,  UINT)
-#define DECODE_MODE_IUV     DECODE_MODE_2(UINT,  VALUE)
-#define DECODE_MODE_IUP     DECODE_MODE_2(UINT,  PROC)
-#define DECODE_MODE_IRV     DECODE_MODE_2(RELOC, VALUE)
-
-#define DECODE_LENGTH(mode) (((mode) > 7) + ((mode) > 0))
-
-static uint8_t decode_instr_modes[INSTRID(MAXDEFINED)] = {
-   [INSTRID(END)] = DECODE_MODE_I,
-   [INSTRID(GOTO)] = DECODE_MODE_IR,
-   [INSTRID(TESTTRUE)] = DECODE_MODE_IR,
-   [INSTRID(IFTRUE)] = DECODE_MODE_IR,
-   [INSTRID(TESTFALSE)] = DECODE_MODE_IR,
-   [INSTRID(IFFALSE)] = DECODE_MODE_IR,
-   [INSTRID(ARG)] = DECODE_MODE_I,
-   [INSTRID(CALLSELF)] = DECODE_MODE_IU,
-   [INSTRID(CALLG)] = DECODE_MODE_IUV,
-   [INSTRID(CALL)] = DECODE_MODE_IU,
-   [INSTRID(PROC)] = DECODE_MODE_IUP,
-   [INSTRID(GETG)] = DECODE_MODE_IV,
-   [INSTRID(GETGA)] = DECODE_MODE_IV,
-   [INSTRID(SETG)] = DECODE_MODE_IV,
-   [INSTRID(GETC)] = DECODE_MODE_IUU,
-   [INSTRID(GETL)] = DECODE_MODE_IU,
-   [INSTRID(GETCA)] = DECODE_MODE_IUU,
-   [INSTRID(GETLA)] = DECODE_MODE_IU,
-   [INSTRID(SETC)] = DECODE_MODE_IUU,
-   [INSTRID(SETL)] = DECODE_MODE_IU,
-   [INSTRID(QUOTE)] = DECODE_MODE_IV,
-   [INSTRID(QUOTA)] = DECODE_MODE_IV,
-   [INSTRID(IMM)] = DECODE_MODE_ID,
-   [INSTRID(IMMA)] = DECODE_MODE_ID,
-   [INSTRID(MVAL)] = DECODE_MODE_IS,
-   [INSTRID(MVALD)] = DECODE_MODE_IU,
-   [INSTRID(MSET)] = DECODE_MODE_IU,
-   [INSTRID(LAMBDA)] = DECODE_MODE_IV,
-   [INSTRID(CASE)] = DECODE_MODE_IRV,
-   [INSTRID(GUARD)] = DECODE_MODE_IR,
-   [INSTRID(UNGUARD)] = DECODE_MODE_IR,
-   [INSTRID(PARAMETER)] = DECODE_MODE_I,
-   [INSTRID(ENDPARAMETERIZE)] = DECODE_MODE_IU,
-   [INSTRID(DEFRECORD)] = DECODE_MODE_IUV,
-#if USE_SCHEME_CASE_LAMBDA
-   [INSTRID(CASE_LAMBDA)] = DECODE_MODE_IV,
-#endif
-#if USE_SCHEME_LAZY
-   [INSTRID(DELAY)] = DECODE_MODE_IV,
-   [INSTRID(DELAYFORCE)] = DECODE_MODE_IV,
-#endif
-#if HAS_CHECK_TYPES_NO
-   [INSTRID(PROCUNSAFE)] = DECODE_MODE_IUP,
-#endif
-   [INSTRID(TESTIFFALSE)] = DECODE_MODE_IR,
-};
-
 #if USE_TR7_DEBUG
-static const char *decode_instr_names[INSTRID(MAXDEFINED)] = {
-   [INSTRID(END)] = "END",
-   [INSTRID(GOTO)] = "GOTO",
-   [INSTRID(TESTTRUE)] = "TESTTRUE",
-   [INSTRID(IFTRUE)] = "IFTRUE",
-   [INSTRID(TESTFALSE)] = "TESTFALSE",
-   [INSTRID(IFFALSE)] = "IFFALSE",
-   [INSTRID(ARG)] = "ARG",
-   [INSTRID(CALLSELF)] = "CALLSELF",
-   [INSTRID(CALLG)] = "CALLG",
-   [INSTRID(CALL)] = "CALL",
-   [INSTRID(PROC)] = "PROC",
-   [INSTRID(GETG)] = "GETG",
-   [INSTRID(GETGA)] = "GETGA",
-   [INSTRID(SETG)] = "SETG",
-   [INSTRID(GETC)] = "GETC",
-   [INSTRID(GETL)] = "GETL",
-   [INSTRID(GETCA)] = "GETCA",
-   [INSTRID(GETLA)] = "GETLA",
-   [INSTRID(SETC)] = "SETC",
-   [INSTRID(SETL)] = "SETL",
-   [INSTRID(QUOTE)] = "QUOTE",
-   [INSTRID(QUOTA)] = "QUOTA",
-   [INSTRID(IMM)] = "IMM",
-   [INSTRID(IMMA)] = "IMMA",
-   [INSTRID(MVAL)] = "MVAL",
-   [INSTRID(MVALD)] = "MVALD",
-   [INSTRID(MSET)] = "MSET",
-   [INSTRID(LAMBDA)] = "LAMBDA",
-   [INSTRID(CASE)] = "CASE",
-   [INSTRID(GUARD)] = "GUARD",
-   [INSTRID(UNGUARD)] = "UNGUARD",
-   [INSTRID(PARAMETER)] = "PARAMETER",
-   [INSTRID(ENDPARAMETERIZE)] = "ENDPARAMETERIZE",
-   [INSTRID(DEFRECORD)] = "DEFRECORD",
-#if USE_SCHEME_CASE_LAMBDA
-   [INSTRID(CASE_LAMBDA)] = "CASE_LAMBDA",
-#endif
-#if USE_SCHEME_LAZY
-   [INSTRID(DELAY)] = "DELAY",
-   [INSTRID(DELAYFORCE)] = "DELAYFORCE",
-#endif
-#if HAS_CHECK_TYPES_NO
-   [INSTRID(PROCUNSAFE)] = "PROCUNSAFE",
-#endif
-   [INSTRID(TESTIFFALSE)] = "TESTIFFALSE",
-};
-
 #if DEBUG_LINES
 static unsigned line_of_pos(const uint8_t *lines, unsigned szlines, unsigned pos)
 {
@@ -21233,7 +21144,7 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 # define ___OPER_(FUNC,CODE)
 #endif
 #ifndef _INSTR__
-# define _INSTR__(CODE)
+# define _INSTR__(CODE,MOD1,MOD2)
 #endif
 /*
 **************************************************************************
@@ -21271,51 +21182,51 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 **************************************************************************
 * Definition of instructions
 */
-   _INSTR__(END)           /* (END)                  end of proc           */
-   _INSTR__(GOTO)          /* (GOTO ...)             do nothing but go     */
-   _INSTR__(TESTTRUE)      /* (TESTTRUE THEN . ELSE)  if VAL THEN ELSE      */
-   _INSTR__(IFTRUE)        /* (IFTRUE THEN . ELSE)   if VAL THEN ELSE      */
-   _INSTR__(TESTFALSE)     /* (TESTFALSE THEN . ELSE) if NOT(VAL) THEN ELSE */
-   _INSTR__(IFFALSE)       /* (IFFALSE THEN . ELSE)  if NOT(VAL) THEN ELSE */
-   _INSTR__(ARG)           /* (ARG ...)              push VAL              */
-   _INSTR__(CALLSELF)      /* (CALLSELF NARGS ...)   call VAL with NARGS   */
-   _INSTR__(CALLG)         /* (CALLG NARGS LOC ...)  call (LOC) with NARGS */
-   _INSTR__(CALL)          /* (CALL NARGS ...)       call VAL with NARGS   */
-   _INSTR__(PROC)          /* (PROC NARGS P ...)     call P with NARGS     */
-   _INSTR__(GETG)          /* (GETG LOC ...)         set VAL with [LOC]    */
-   _INSTR__(GETGA)         /* (GETGA LOC ...)        push [LOC]            */
-   _INSTR__(SETG)          /* (SETG LOC ...)         set [LOC] with VAL    */
-   _INSTR__(GETC)          /* (GETC I N ...)         set VAL with C[N/I]   */
-   _INSTR__(GETL)          /* (GETL I ...)           set VAL with L[I] !! must be just after GETC !! */
-   _INSTR__(GETCA)         /* (GETCA I N ...)        push C[N/I]            */
-   _INSTR__(GETLA)         /* (GETLA I ...)          push L[I]         !! must be just after GETCA !! */
-   _INSTR__(SETC)          /* (SETC I N ...)         set C[N/I] with VAL    */
-   _INSTR__(SETL)          /* (SETL I ...)           set L[I] with VAL !! must be just after SETC !! */
-   _INSTR__(QUOTE)         /* (QUOTE X ...)          set VAL with X        */
-   _INSTR__(QUOTA)         /* (QUOTA X ...)          push X                */
-   _INSTR__(IMM)           /* (IMM X ...)            set VAL with TR7(X)   */
-   _INSTR__(IMMA)          /* (IMMA X ...)           push TR7(X)           */
-   _INSTR__(MVAL)          /* (MVAL S... ...)        multi set VALUES      */
-   _INSTR__(MVALD)         /* (MVALD S... ...)       multi set VALUES dotted */
-   _INSTR__(MSET)          /* (MSET CNT S... ...)    multi set CNT S from ARGS */
-   _INSTR__(LAMBDA)        /* (LAMBDA FUN ...)       set VAL with lambda(FUN) */
-   _INSTR__(CASE)          /* (CASE (V...) IFIN . ELSE...) if VAL in V... IFIN ELSE */
-   _INSTR__(GUARD)         /* (GUARD CLAUSE ...)     push guard CLAUSE     */
-   _INSTR__(UNGUARD)       /* (UNGUARD ...)          pop last guard        */
-   _INSTR__(PARAMETER)     /* (PARAMETER PAR ...)    push PAR parameter and call it with ARGS/1 */
-   _INSTR__(ENDPARAMETERIZE) /* (ENDPARAMETERIZE NPARS ...) pop NPARS parameters */
-   _INSTR__(DEFRECORD)     /* (DEFRECORD DESC S... ...) create record of DESC and parent VAL and store artifacts in S... */
+   _INSTR__(END,             NONE,  NONE)  /* (END)                  end of proc           */
+   _INSTR__(GOTO,            RELOC, NONE)  /* (GOTO ...)             do nothing but go     */
+   _INSTR__(TESTTRUE,        RELOC, NONE)  /* (TESTTRUE THEN . ELSE)  if VAL THEN ELSE      */
+   _INSTR__(IFTRUE,          RELOC, NONE)  /* (IFTRUE THEN . ELSE)   if VAL THEN ELSE      */
+   _INSTR__(TESTFALSE,       RELOC, NONE)  /* (TESTFALSE THEN . ELSE) if NOT(VAL) THEN ELSE */
+   _INSTR__(IFFALSE,         RELOC, NONE)  /* (IFFALSE THEN . ELSE)  if NOT(VAL) THEN ELSE */
+   _INSTR__(ARG,             NONE,  NONE)  /* (ARG ...)              push VAL              */
+   _INSTR__(CALLSELF,        UINT,  NONE)  /* (CALLSELF NARGS ...)   call VAL with NARGS   */
+   _INSTR__(CALLG,           UINT,  VALUE) /* (CALLG NARGS LOC ...)  call (LOC) with NARGS */
+   _INSTR__(CALL,            UINT,  NONE)  /* (CALL NARGS ...)       call VAL with NARGS   */
+   _INSTR__(PROC,            UINT,  PROC)  /* (PROC NARGS P ...)     call P with NARGS     */
+   _INSTR__(GETG,            VALUE, NONE)  /* (GETG LOC ...)         set VAL with [LOC]    */
+   _INSTR__(GETGA,           VALUE, NONE)  /* (GETGA LOC ...)        push [LOC]            */
+   _INSTR__(SETG,            VALUE, NONE)  /* (SETG LOC ...)         set [LOC] with VAL    */
+   _INSTR__(GETC,            UINT,  UINT)  /* (GETC I N ...)         set VAL with C[N/I]   */
+   _INSTR__(GETL,            UINT,  NONE)  /* (GETL I ...)           set VAL with L[I] !! must be just after GETC !! */
+   _INSTR__(GETCA,           UINT,  UINT)  /* (GETCA I N ...)        push C[N/I]            */
+   _INSTR__(GETLA,           UINT,  NONE)  /* (GETLA I ...)          push L[I]         !! must be just after GETCA !! */
+   _INSTR__(SETC,            UINT,  UINT)  /* (SETC I N ...)         set C[N/I] with VAL    */
+   _INSTR__(SETL,            UINT,  NONE)  /* (SETL I ...)           set L[I] with VAL !! must be just after SETC !! */
+   _INSTR__(QUOTE,           VALUE, NONE)  /* (QUOTE X ...)          set VAL with X        */
+   _INSTR__(QUOTA,           VALUE, NONE)  /* (QUOTA X ...)          push X                */
+   _INSTR__(IMM,             DATA,  NONE)  /* (IMM X ...)            set VAL with TR7(X)   */
+   _INSTR__(IMMA,            DATA,  NONE)  /* (IMMA X ...)           push TR7(X)           */
+   _INSTR__(MVAL,            SINT,  NONE)  /* (MVAL S... ...)        multi set VALUES      */
+   _INSTR__(MVALD,           UINT,  NONE)  /* (MVALD S... ...)       multi set VALUES dotted */
+   _INSTR__(MSET,            UINT,  NONE)  /* (MSET CNT S... ...)    multi set CNT S from ARGS */
+   _INSTR__(LAMBDA,          VALUE, NONE)  /* (LAMBDA FUN ...)       set VAL with lambda(FUN) */
+   _INSTR__(CASE,            RELOC, VALUE) /* (CASE (V...) IFIN . ELSE...) if VAL in V... IFIN ELSE */
+   _INSTR__(GUARD,           RELOC, NONE)  /* (GUARD CLAUSE ...)     push guard CLAUSE     */
+   _INSTR__(UNGUARD,         RELOC, NONE)  /* (UNGUARD ...)          pop last guard        */
+   _INSTR__(PARAMETER,       NONE,  NONE)  /* (PARAMETER PAR ...)    push PAR parameter and call it with ARGS/1 */
+   _INSTR__(ENDPARAMETERIZE, UINT,  NONE)  /* (ENDPARAMETERIZE NPARS ...) pop NPARS parameters */
+   _INSTR__(DEFRECORD,       UINT,  VALUE) /* (DEFRECORD DESC S... ...) create record of DESC and parent VAL and store artifacts in S... */
 #if USE_SCHEME_CASE_LAMBDA
-   _INSTR__(CASE_LAMBDA)   /* (CASE_LAMBDA FUNS ...)  set VAL with lambdas(FUNS) */
+   _INSTR__(CASE_LAMBDA,     VALUE, NONE)  /* (CASE_LAMBDA FUNS ...)  set VAL with lambdas(FUNS) */
 #endif
 #if USE_SCHEME_LAZY
-   _INSTR__(DELAY)         /* (DELAY EXPR ...)   set VAL with delay(expr) */
-   _INSTR__(DELAYFORCE)    /* (DELAYFORCE EXPR ...)   set VAL with delayforce(expr) */
+   _INSTR__(DELAY,           VALUE, NONE)  /* (DELAY EXPR ...)   set VAL with delay(expr) */
+   _INSTR__(DELAYFORCE,      VALUE, NONE)  /* (DELAYFORCE EXPR ...)   set VAL with delayforce(expr) */
 #endif
 #if HAS_CHECK_TYPES_NO
-   _INSTR__(PROCUNSAFE)    /* (PROCUNSAFE NARGS P ...)   call P with NARGS */
+   _INSTR__(PROCUNSAFE,      UINT,  PROC)  /* (PROCUNSAFE NARGS P ...)   call P with NARGS */
 #endif
-   _INSTR__(TESTIFFALSE)     /* (TESTIFFALSE THEN . ELSE) if NOT(VAL) THEN ELSE */
+   _INSTR__(TESTIFFALSE,     RELOC, NONE)  /* (TESTIFFALSE THEN . ELSE) if NOT(VAL) THEN ELSE */
 /*
 **************************************************************************
 * Definition of operators
