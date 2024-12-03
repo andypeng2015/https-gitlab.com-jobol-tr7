@@ -267,6 +267,7 @@
 *  TRANSFORM_DEPTH_MAX        :     8 : Transformation depth of imbrication
 *  DEBUG_SYNTAX               :     0 : Show syntax processing (high level)
 *  TRACE_SYNTAX               :     0 : Trace syntax processing (low level)
+*  SWITCHED_OPERATORS         :     1 : Use a switch case for operators
 */
 #ifndef VERSION
 #define VERSION         "unknown-version"
@@ -360,6 +361,9 @@
 #ifndef TRACE_SYNTAX
 #define TRACE_SYNTAX 0
 #endif
+#ifndef SWITCHED_OPERATORS
+#define SWITCHED_OPERATORS 1
+#endif
 /*
 * Tunable code optimizations:
 * ----------------------------+---+----------------------------------
@@ -397,6 +401,8 @@
 # define GLOBAL_STACK_SAFETY 1
 #endif
 /*
+* make unique instace of data in programs or not.
+* ex: (lambda (x) (if x '(a b) '(a b))) holds only one '(a b) or two
 */
 #ifndef HOLD_UNIQUE_INSTANCE
 #define HOLD_UNIQUE_INSTANCE 1
@@ -1690,13 +1696,6 @@ static cplcb_t syncbs[] = {
 */
 #define _SYNTAX_(FUNC,NAME,CODE)                  SYMBOLID(CODE),
 static unsigned synsymbs[] = {
-#include __FILE__
-};
-/*
-* array of operator's callbacks
-*/
-static tr7_oper_t operators[] = {
-#define ___OPER_(FUNC,CODE)       FUNC,
 #include __FILE__
 };
 /*
@@ -16204,59 +16203,92 @@ static eval_status_t main_loop(tr7_engine_t tsc)
 {
    eval_status_t es;
    while(HAS_OPER(tsc)) {
+      /* get current operator */
       tr7_t oper = OPER_AT(tsc, 0);
-      if (IS_OPER(oper)) {
+
+      /* tracing or not tracing? */
 #if USE_TR7_TRACE
-         if (tsc->tracing) {
+      if (tsc->tracing) {
 #if EXTRA_TRACING
-            log_str(tsc, "\n************\n");
-            oper_stack_dump(tsc, tsc->tracing - 1);
-            log_str(tsc, "   ---\n");
-            data_stack_dump(tsc, tsc->tracing - 1);
+         log_str(tsc, "\n************\n");
+         oper_stack_dump(tsc, tsc->tracing - 1);
+         log_str(tsc, "   ---\n");
+         data_stack_dump(tsc, tsc->tracing - 1);
 #endif
-            log_str(tsc, "\nloop exec ");
-            log_item(tsc, oper);
-            log_str(tsc, "\n");
-         }
+         log_str(tsc, "\nloop exec ");
+         log_item(tsc, oper);
+         log_str(tsc, "\n");
+      }
 #endif
+
+      /* action */
+#if SWITCHED_OPERATORS
+      /* using switch+case */
+      switch(TO_OPER(oper)) {
+#        define ___OPER_(FUNC,CODE)  case OPERID(CODE): es = FUNC(tsc); break;
+#        include __FILE__
+      default:
+#else
+      /* using vector */
+      if (IS_OPER(oper)) {
+         static tr7_oper_t operators[] = {
+#           define ___OPER_(FUNC,CODE)       FUNC,
+#           include __FILE__
+         };
          es = operators[TO_OPER(oper)](tsc);
-         if (tsc->no_memory) {
-            log_str(tsc, "No memory!\n");
-            es = Cycle_OOM;
-         }
-#if USE_TR7_TRACE
-         if (tsc->tracing) {
-            log_str(tsc, "\n---loop exec -> ");
-            switch(es) {
-            case Cycle_Goto:    log_str(tsc, "GOTO\n"); break;
-            case Cycle_Return:  log_str(tsc, "RETURN"); if (tsc->tracing) trace_return_proc(tsc); break;
-            case Cycle_Raise:   log_str(tsc, "RAISE\n"); break;
-            case Cycle_Raise_Cont: log_str(tsc, "RAISECONT\n"); break;
-            case Cycle_OOM:     log_str(tsc, "OOM\n"); break;
-            case Cycle_Leave:   log_str(tsc, "LEAVE\n"); break;
-            case Cycle_Leave_Error: log_str(tsc, "LEAVEERROR\n"); break;
-            default:            log_str(tsc, "?\n"); break;
-            }
-            log_str(tsc, "\n");
-         }
+      }
+      else {
 #endif
-         ok_to_freely_gc(tsc);
-         if (es == Cycle_Raise)
-            es = do_raise(tsc, 0);
-         else if(es == Cycle_Raise_Cont)
-            es = do_raise(tsc, 1);
+         log_str(tsc, "Unexpected operator!\n");
+         es = Cycle_Leave_Error;
+         break;
+      }
+
+      /* safe memory */
+      if (tsc->no_memory) {
+         log_str(tsc, "No memory!\n");
+         es = Cycle_OOM;
+      }
+
+      /* retracing or not */
+#if USE_TR7_TRACE
+      if (tsc->tracing) {
+         log_str(tsc, "\n---loop exec -> ");
          switch(es) {
-         default:
-         case Cycle_Return:
-            break;
-         case Cycle_Goto:
-            tsc->nvalues = 0;
-            break;
-         case Cycle_OOM:
-         case Cycle_Leave:
-         case Cycle_Leave_Error:
-            return es;
+         case Cycle_Goto:    log_str(tsc, "GOTO\n"); break;
+         case Cycle_Return:  log_str(tsc, "RETURN"); if (tsc->tracing) trace_return_proc(tsc); break;
+         case Cycle_Raise:   log_str(tsc, "RAISE\n"); break;
+         case Cycle_Raise_Cont: log_str(tsc, "RAISECONT\n"); break;
+         case Cycle_OOM:     log_str(tsc, "OOM\n"); break;
+         case Cycle_Leave:   log_str(tsc, "LEAVE\n"); break;
+         case Cycle_Leave_Error: log_str(tsc, "LEAVEERROR\n"); break;
+         default:            log_str(tsc, "?\n"); break;
          }
+         log_str(tsc, "\n");
+      }
+#endif
+
+      /* okay for gc */
+      ok_to_freely_gc(tsc);
+
+      /* */
+      if (es == Cycle_Raise)
+         es = do_raise(tsc, 0);
+      else if(es == Cycle_Raise_Cont)
+         es = do_raise(tsc, 1);
+
+      /* continue */
+      switch(es) {
+      default:
+      case Cycle_Return:
+         break;
+      case Cycle_Goto:
+         tsc->nvalues = 0;
+         break;
+      case Cycle_OOM:
+      case Cycle_Leave:
+      case Cycle_Leave_Error:
+         return es;
       }
    }
    return Cycle_Leave;
