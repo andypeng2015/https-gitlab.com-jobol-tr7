@@ -34,7 +34,7 @@
 (if #t 1)
 (if #f 1)
 (if #f 1 2)
-(if #f 1 2)
+(if #t 1 2)
 
 (tr7-gc)
 ;;; at end

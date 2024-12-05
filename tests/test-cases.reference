@@ -1,10 +1,10 @@
-gc...done: 113 items were recovered (904), 149996004 free now (1199968032/1200000000).
+gc...done: 115 items were recovered (920), 149996004 free now (1199968032/1200000000).
 (tr7-show-result #t)
 #f
 (tr7-show-prompt #t)
 #f
 tr7> (tr7-gc)
-gc...done: 73 items were recovered (584), 149995972 free now (1199967776/1200000000).
+gc...done: 76 items were recovered (608), 149995971 free now (1199967768/1200000000).
 tr7> #\alarm
 #\alarm
 tr7> #\backspace
@@ -54,7 +54,7 @@ tr7> #\"
 tr7> #\'
 #\'
 tr7> (tr7-gc)
-gc...done: 255 items were recovered (2040), 149995771 free now (1199966168/1200000000).
+gc...done: 281 items were recovered (2248), 149995771 free now (1199966168/1200000000).
 tr7> (+ 1 2 3 4 5)
 15
 tr7> (* 1 2 3 4 5)
@@ -62,7 +62,7 @@ tr7> (* 1 2 3 4 5)
 tr7> (* 3.14 5)
 15.7
 tr7> (tr7-gc)
-gc...done: 99 items were recovered (792), 149995738 free now (1199965904/1200000000).
+gc...done: 102 items were recovered (816), 149995737 free now (1199965896/1200000000).
 tr7> (memq 'a '(a b c))
 (a b c)
 tr7> (memq 'b '(a b c))
@@ -80,15 +80,15 @@ tr7> (memq 101 '(100 101 102))
 tr7> (memv 101 '(100 101 102))
 (101 102)
 tr7> (tr7-gc)
-gc...done: 419 items were recovered (3352), 149995650 free now (1199965200/1200000000).
+gc...done: 428 items were recovered (3424), 149995649 free now (1199965192/1200000000).
 tr7> (if #t 1)
 1
 tr7> (if #f 1)
 #f
 tr7> (if #f 1 2)
 2
-tr7> (if #f 1 2)
-2
+tr7> (if #t 1 2)
+1
 tr7> (tr7-gc)
-gc...done: 130 items were recovered (1040), 149995610 free now (1199964880/1200000000).
+gc...done: 132 items were recovered (1056), 149995606 free now (1199964848/1200000000).
 tr7> 
