@@ -1950,7 +1950,7 @@ TR7_EXPORT tr7_C_return_t tr7_C_raise_error(tr7_engine_t tsc, const char *utf8ms
 * C callbacks implementing foreign functions have the the type `tr7_C_func_t`
 * defined as:
 */
-typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t tsc, int nvalues, tr7_t *values, void *closure);
+typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t tsc, int nvalues, const tr7_t *values, void *closure);
 /*
 * These callbacks are receiving four arguments:
 *
