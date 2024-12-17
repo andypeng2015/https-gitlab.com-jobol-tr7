@@ -202,9 +202,17 @@
    (write-shared expr)
    (display "\n  ==> ")
    (disass (compile expr))
-   (display "  ... ")
-   (write-shared (eval expr))
-   (newline)
+   (call-with-values
+      (lambda () (eval expr))
+      (lambda result
+         (if (null? result)
+            (display "  no result!!\n")
+            (for-each
+               (lambda (item)
+                  (display "  ... ")
+                  (display item)
+                  (newline))
+               result))))
    (newline))
 
 (for-each test test-cases)
