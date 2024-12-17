@@ -15709,14 +15709,11 @@ static eval_status_t _oper_xrun(tr7_engine_t tsc)
          pcode += (int16_t)*pcode;
          break;
 
-      case INSTRID(TESTTRUE):
       case INSTRID(IFTRUE):
 
          pcode += TR7_IS_FALSE(tsc->values[0]) ? 1 : (int16_t)*pcode;
          break;
 
-      case INSTRID(TESTIFFALSE):
-      case INSTRID(TESTFALSE):
       case INSTRID(IFFALSE):
 
          pcode += TR7_IS_FALSE(tsc->values[0]) ? (int16_t)*pcode : 1;
@@ -16859,13 +16856,12 @@ static int cpl_emit_if(cpl_t cpl, label_t label, int neg)
 
 static int cpl_emit_test(cpl_t cpl, label_t label, int neg)
 {
-   instrid_t instrid = neg ? INSTRID(TESTFALSE) : INSTRID(TESTTRUE);
-   return cpl_encode_instr_label(cpl, instrid, label);
+   return cpl_emit_if(cpl, label, neg);
 }
 
 static int cpl_emit_cond(cpl_t cpl, label_t label, int feedto)
 {
-   instrid_t instrid = feedto ? INSTRID(TESTIFFALSE) : INSTRID(IFFALSE);
+   instrid_t instrid = INSTRID(IFFALSE);
    return cpl_encode_instr_label(cpl, instrid, label);
 }
 
@@ -16929,40 +16925,6 @@ static int cpl_emit_delay(cpl_t cpl, int force, tr7_t proc)
    return cpl_encode_instr_value(cpl, instr, proc);
 }
 #endif
-
-static uint16_t untestfalse(uint16_t *code, uint16_t off)
-{
-   for(;;) {
-      switch(code[off]) {
-      case INSTRID(GOTO):
-      case INSTRID(TESTFALSE):
-         off = code[off + 1];
-         break;
-      case INSTRID(TESTTRUE):
-         off += 2;
-         break;
-      default:
-         return off;
-      }
-   }
-}
-
-static uint16_t untesttrue(uint16_t *code, uint16_t off)
-{
-   for(;;) {
-      switch(code[off]) {
-      case INSTRID(GOTO):
-      case INSTRID(TESTTRUE):
-         off = code[off + 1];
-         break;
-      case INSTRID(TESTFALSE):
-         off += 2;
-         break;
-      default:
-         return off;
-      }
-   }
-}
 
 static uint16_t ungoto(uint16_t *code, uint16_t off)
 {
@@ -17028,18 +16990,9 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
          }
          code[rpos + 1] = off;
          break;
-      case INSTRID(TESTFALSE):
-         sdepth[code[rpos + 1]] = curdep;
-         code[rpos + 1] = untestfalse(code, code[rpos + 1]);
-         break;
-      case INSTRID(TESTTRUE):
-         sdepth[code[rpos + 1]] = curdep;
-         code[rpos + 1] = untesttrue(code, code[rpos + 1]);
-         break;
       case INSTRID(CASE):
          code[rpos + 2] += Program_Idx_Quote0;
          /*@fallthrough@*/
-      case INSTRID(TESTIFFALSE):
       case INSTRID(IFFALSE):
       case INSTRID(IFTRUE):
       case INSTRID(GUARD):
@@ -17122,9 +17075,6 @@ static int cpl_finalize_code(cpl_t cpl, int nargs, int dotted)
       lopa = (unsigned)DECODE_LENGTH(mode);
       switch(instr) {
       case INSTRID(GOTO):
-      case INSTRID(TESTIFFALSE):
-      case INSTRID(TESTTRUE):
-      case INSTRID(TESTFALSE):
       case INSTRID(IFTRUE):
       case INSTRID(IFFALSE):
       case INSTRID(UNGUARD):
@@ -21186,9 +21136,7 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 */
    _INSTR__(END,             NONE,  NONE)  /* (END)                  end of proc           */
    _INSTR__(GOTO,            RELOC, NONE)  /* (GOTO ...)             do nothing but go     */
-   _INSTR__(TESTTRUE,        RELOC, NONE)  /* (TESTTRUE THEN . ELSE)  if VAL THEN ELSE      */
    _INSTR__(IFTRUE,          RELOC, NONE)  /* (IFTRUE THEN . ELSE)   if VAL THEN ELSE      */
-   _INSTR__(TESTFALSE,       RELOC, NONE)  /* (TESTFALSE THEN . ELSE) if NOT(VAL) THEN ELSE */
    _INSTR__(IFFALSE,         RELOC, NONE)  /* (IFFALSE THEN . ELSE)  if NOT(VAL) THEN ELSE */
    _INSTR__(ARG,             NONE,  NONE)  /* (ARG ...)              push VAL              */
    _INSTR__(CALLSELF,        UINT,  NONE)  /* (CALLSELF NARGS ...)   call VAL with NARGS   */
@@ -21228,7 +21176,6 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 #if HAS_CHECK_TYPES_NO
    _INSTR__(PROCUNSAFE,      UINT,  PROC)  /* (PROCUNSAFE NARGS P ...)   call P with NARGS */
 #endif
-   _INSTR__(TESTIFFALSE,     RELOC, NONE)  /* (TESTIFFALSE THEN . ELSE) if NOT(VAL) THEN ELSE */
 /*
 **************************************************************************
 * Definition of operators
