@@ -957,15 +957,17 @@ typedef struct tr7_vector *tr7_box_t;
 * Push the item on the stack without checking if push is possible
 */
 #define DATA_PUSH_UNSAFE(tsc,item) \
-            *(--((tsc)->stack.data)) = (item);
+            (*(--((tsc)->stack.data)) = (item))
 /*
 * Push the item on the stack, take care to resize the stack if needed
 */
 #define DATA_PUSH_SAFE(tsc,item) \
-            if ((tsc)->stack.oper == (tsc)->stack.data) \
-               data_stack_push_rescue((tsc), (item)); \
-            else \
-               DATA_PUSH_UNSAFE((tsc),(item))
+            do { \
+               if ((tsc)->stack.oper == (tsc)->stack.data) \
+                  data_stack_push_rescue((tsc), (item)); \
+               else \
+                  DATA_PUSH_UNSAFE((tsc),(item)); \
+            } while(0)
 /*
 * Push item on the stack, using the default strategy
 */
