@@ -1674,10 +1674,10 @@ static void print_item(tr7_engine_t tsc, port_t *pt, unsigned pflags, tr7_t item
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t tok);
 static int play(tr7_engine_t tsc);
 #if USE_TR7_DEBUG && DEBUG_LINES
-static int compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
+static int main_compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr, tr7_t file, tr7_t linetrack);
 #else
-static int compile(tr7_engine_t tsc, tr7_t expr);
+static int main_compile(tr7_engine_t tsc, tr7_t expr);
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr);
 #endif
 static eval_status_t execute_call(tr7_engine_t tsc, tr7_t oper, int nargs);
@@ -10188,9 +10188,9 @@ static eval_status_t _oper_ieval(tr7_engine_t tsc)
 {
    tr7_t prog = OPER_AT(tsc, 1);
 #if USE_TR7_DEBUG && DEBUG_LINES
-   int rc = compile(tsc, prog, TR7_VOID, TR7_NIL);
+   int rc = main_compile(tsc, prog, TR7_VOID, TR7_NIL);
 #else
-   int rc = compile(tsc, prog);
+   int rc = main_compile(tsc, prog);
 #endif
    OPER_POP(tsc, 2);
    return rc >= 0 ? s_prog(tsc, tsc->values[0]) : Cycle_Raise;
@@ -15175,9 +15175,9 @@ static eval_status_t proc_error_stack(tr7_engine_t tsc, int nargs)
 static eval_status_t proc_compile(tr7_engine_t tsc, int nargs)
 {
 #if USE_TR7_DEBUG && DEBUG_LINES
-   int rc = compile(tsc, DATA(tsc, 0), TR7_VOID, TR7_NIL);
+   int rc = main_compile(tsc, DATA(tsc, 0), TR7_VOID, TR7_NIL);
 #else
-   int rc = compile(tsc, DATA(tsc, 0));
+   int rc = main_compile(tsc, DATA(tsc, 0));
 #endif
    return do_pop_status(tsc, 1 /*nargs==1*/, rc >= 0 ? Cycle_Continue : Cycle_Raise);
 }
@@ -20646,11 +20646,11 @@ static int compile_make_prog(cpl_t cpl, tr7_t *prog)
    return rc;
 }
 
-/* procedure 'compile' */
+/* procedure 'main_compile' */
 #if USE_TR7_DEBUG && DEBUG_LINES
-static int compile(tr7_engine_t tsc, tr7_t expr, tr7_t filename, tr7_t linetrack)
+static int main_compile(tr7_engine_t tsc, tr7_t expr, tr7_t filename, tr7_t linetrack)
 #else
-static int compile(tr7_engine_t tsc, tr7_t expr)
+static int main_compile(tr7_engine_t tsc, tr7_t expr)
 #endif
 {
    int rc;
@@ -20682,11 +20682,11 @@ static int compile(tr7_engine_t tsc, tr7_t expr)
 #if USE_TR7_DEBUG && DEBUG_LINES
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr, tr7_t filename, tr7_t linetrack)
 {
-   int rc = compile(tsc, expr, filename, linetrack);
+   int rc = main_compile(tsc, expr, filename, linetrack);
 #else
 static eval_status_t do_compile(tr7_engine_t tsc, tr7_t expr)
 {
-   int rc = compile(tsc, expr);
+   int rc = main_compile(tsc, expr);
 #endif
    return rc < 0 ? Cycle_Raise : Cycle_Return;
 }
@@ -21067,9 +21067,9 @@ tr7_t tr7_eval(tr7_engine_t tsc, tr7_t expr)
    tsc->playflags = 0;
    save_from_C_call(tsc);
 #if USE_TR7_DEBUG && DEBUG_LINES
-   rc = compile(tsc, expr, TR7_VOID, TR7_NIL);
+   rc = main_compile(tsc, expr, TR7_VOID, TR7_NIL);
 #else
-   rc = compile(tsc, expr);
+   rc = main_compile(tsc, expr);
 #endif
    if (rc >= 0)
       execute_prog(tsc, tsc->values[0]);
