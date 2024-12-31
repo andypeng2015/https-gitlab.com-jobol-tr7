@@ -8,6 +8,7 @@ CC ?= cc
 AR ?= ar
 RM ?= rm
 LN ?= ln
+LD ?= ld
 
 # version
 MAJOR = 2
@@ -34,6 +35,10 @@ FFLAGS =
 EFLAGS =
 MFLAGS = '-DVERSION="${VERSION}"'
 LDFLAGS = -Wl,--gc-sections,-z,relro,-z,now
+# Detect darwin linker, which is not compatible with gnu linker
+ifneq ($(findstring PROJECT,$(shell $(LD) -v 2>&1)),)
+	LDFLAGS = -Wl,-dead_strip,-pie
+endif
 SYSLIBS += -lm
 
 # name of binary targets
