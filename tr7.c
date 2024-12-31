@@ -18462,7 +18462,7 @@ static int cpl_set_vars(cpl_t cpl, tr7_t vars, int values)
 static int cpl_let(cpl_t cpl, tr7_t args, int options)
 {
    tr7_t iter, term, epart, bindings, body;
-   int rc;
+   int rc = 0;
    cpl_vars_t oldvars, evalvars, setvars;
 
    /* get bindings, body and check them */
