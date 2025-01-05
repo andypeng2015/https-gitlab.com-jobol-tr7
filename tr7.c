@@ -1002,7 +1002,7 @@ typedef struct tr7_vector *tr7_box_t;
 *
 * Reference to a descriptor of name
 */
-#define RECORD_DESC(name) STATIC_CELL(recdesc_##name)
+#define RECORD_DESC(name)  STATIC_CELL(recdesc_##name)
 /*
 * Start description of a record with no parent:
 *   - name   the name for referencing later using RECORD_DESC
@@ -1550,8 +1550,8 @@ struct tr7_engine
          unsigned safegap;
 #endif
       } stack;
-   tr7_t values[NVALUESMAX]; /* returned values */
    unsigned nvalues;         /* count of items in values */
+   tr7_t values[NVALUESMAX]; /* returned values */
    tr7_t read_value;         /* last read value */
 #if USE_TR7_DEBUG && DEBUG_LINES
    tr7_t read_file;          /* file of last read value */
@@ -15354,11 +15354,6 @@ static void trace_invoke_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
    log_str(tsc, " ");
    log_item(tsc, proc);
    log_str(tsc, " to:\n");
-   for (idx = 0 ; idx < (int)tsc->nvalues ; idx++) {
-      log_str(tsc, "   *= ");
-      log_item(tsc, tsc->values[idx]);
-      log_str(tsc, "\n");
-   }
    for (idx = 0 ; idx < nargs ; idx++) {
       log_str(tsc, "   ");
       log_item(tsc, TR7_FROM_INT(idx));
@@ -15369,8 +15364,13 @@ static void trace_invoke_proc(tr7_engine_t tsc, tr7_t proc, int nargs)
 }
 static void trace_return_proc(tr7_engine_t tsc)
 {
-   log_str(tsc, "\nReturns: ");
-   log_item(tsc, tsc->values[0]);
+   unsigned idx;
+   log_str(tsc, "\nReturns:\n");
+   for (idx = 0 ; idx < tsc->nvalues ; idx++) {
+      log_str(tsc, "  - ");
+      log_item(tsc, tsc->values[idx]);
+      log_str(tsc, "\n");
+   }
    log_str(tsc, "\n");
 }
 #endif
