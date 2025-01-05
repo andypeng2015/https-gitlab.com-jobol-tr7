@@ -10193,7 +10193,7 @@ static eval_status_t do_raise(tr7_engine_t tsc, int continuable)
       switch (type) {
       case Guard_Type_Guard:
          OPER_AT(tsc, XRUN_Idx_PC) = handler;
-         return return_single(tsc, errobj, Cycle_Goto);
+         return return_single(tsc, errobj, Cycle_Return);
       case Guard_Type_Handler:
          guard_push(tsc, tsc->stof_guards, Guard_Type_Repeat);
          if (!continuable)
