@@ -1430,10 +1430,24 @@ tr7> (hash-by-identity #t)
 16
 tr7> (hash-by-identity #\A)
 522
+tr7> (define-record-type foo (make-foo) foo? (bar bar-get bar-set!))
+tr7> (define second-bar-get bar-get)
+tr7> (make-foo)
+#<RECORD foo #<VOID>>
+tr7> (make-foo 1)
+Error: wrong argument count
+tr7> (define-record-type foo (make-foo bar) foo? (bar bar-get bar-set!) (baz baz-get baz-set!))
+tr7> (define second-bar-get bar-get)
+tr7> (make-foo)
+Error: wrong argument count
+tr7> (make-foo 1)
+#<RECORD foo 1 #<VOID>>
+tr7> (make-foo 1 2)
+Error: wrong argument count
 tr7> (display "END\n")
 END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 41983 items were recovered (335864), 149988334 free now (1199906672/1200000000).
+gc...done: 42405 items were recovered (339240), 149988160 free now (1199905280/1200000000).
 tr7> 

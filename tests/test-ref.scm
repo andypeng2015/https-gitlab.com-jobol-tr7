@@ -1451,6 +1451,28 @@ radix
 ;(symbol-hash '|a string| 1024)
 ;(string-ci-hash "A StRinG" 1024)
 
+;;;; bug #43
+
+(define-record-type foo
+  (make-foo)
+  foo?
+  (bar bar-get bar-set!))
+
+(define second-bar-get bar-get)
+(make-foo)
+(make-foo 1)
+
+(define-record-type foo
+  (make-foo bar)
+  foo?
+  (bar bar-get bar-set!)
+  (baz baz-get baz-set!))
+
+(define second-bar-get bar-get)
+(make-foo)
+(make-foo 1)
+(make-foo 1 2)
+
 ;;;; END
 
 (display "END\n")
