@@ -1202,7 +1202,6 @@ typedef enum
    read_error_dot_at_end,           /* dot not followed by a value */
    read_error_unclosed_parenthesis, /* closing parenthesis is missing */
    read_error_unopened_parenthesis, /* opening parenthesis is missing */
-   read_error_unbound_unquote,      /* unquoting but no quasi quoting */
    read_error_unbound_datum,        /* invalid datum reference */
    read_error_duplicated_datum,     /* already set datum */
    read_error_illegal_token         /* invalid token */
@@ -14489,7 +14488,7 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
 #endif
    sts = do_read_true_token(tsc, pt, funq, &tok);
    if (sts >= 0 && tok != Token_Right_Par) {
-      /* treat special cases of of quoting */
+      /* treat special cases of quoting */
       if (tok == Token_Value) {
          if (TR7EQ(tsc->read_value, SYMBOL(QUASIQUOTE)))
             funq++;
@@ -14626,20 +14625,12 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
 
    case Token_Comma: /* , */
       sts = do_read(tsc, pt, funq - !!funq);
-#if 1
-      if (!funq)
-         sts = -read_error_unbound_unquote;
-#endif
       if (sts >= 0)
          sts = do_read_set_list2(tsc, SYMBOL(UNQUOTE), sts + 1);
       break;
 
    case Token_At: /* @, */
       sts = do_read(tsc, pt, funq - !!funq);
-#if 1
-      if (!funq)
-         sts = -read_error_unbound_unquote;
-#endif
       if (sts >= 0)
          sts = do_read_set_list2(tsc, SYMBOL(UNQUOTE_SPLICING), sts + 1);
       break;
@@ -14770,7 +14761,6 @@ static int do_read_with_datum(tr7_engine_t tsc, port_t *pt, int all)
             case read_error_dot_at_end:           msg = "dot not followed by a value"; break;
             case read_error_unclosed_parenthesis: msg = "closing parenthesis is missing"; break;
             case read_error_unopened_parenthesis: msg = "opening parenthesis is missing"; break;
-            case read_error_unbound_unquote:      msg = "unquoting but no quasi quoting"; break;
             case read_error_unbound_datum:        msg = "invalid datum reference"; break;
             case read_error_duplicated_datum:     msg = "already set datum"; break;
             case read_error_illegal_token:        msg = "invalid token"; break;
@@ -18020,6 +18010,17 @@ static int syn_quasiquote(cpl_t cpl, tr7_t args)
       : compile_qq(cpl, item, 0);
 }
 /*
+* hold unexpected unquotings
+*/
+static int syn_unquote(cpl_t cpl, tr7_t args)
+{
+   return cpl_error_syntax(cpl, "unexpected unquote", args);
+}
+static int syn_unquote_splicing(cpl_t cpl, tr7_t args)
+{
+   return cpl_error_syntax(cpl, "unexpected unquote-splicing", args);
+}
+/*
 * compile (check-types ...)
 */
 #if USE_TR7_EXTRA
@@ -21130,8 +21131,6 @@ tr7_t tr7_get_last_value(tr7_engine_t tsc)
 * Definition of symbols
 */
    _SYMBOL_("call/cc", CALL_CC)
-   _SYMBOL_("unquote", UNQUOTE)
-   _SYMBOL_("unquote-splicing", UNQUOTE_SPLICING)
    _SYMBOL_("λ", LAMBDA_CHAR)
    _SYMBOL_("else", ELSE)
    _SYMBOL_("=>", FEED_TO)
@@ -21295,6 +21294,8 @@ _BEGIN_LIBRARY_(base, "scheme/base")
    _SYNTAX_(syn_guard, "guard", GUARD)
 
    _SYNTAX_(syn_quasiquote, "quasiquote", QUASIQUOTE)
+   _SYNTAX_(syn_unquote, "unquote", UNQUOTE)
+   _SYNTAX_(syn_unquote_splicing, "unquote-splicing", UNQUOTE_SPLICING)
 
    /*------- macro (4.3) ----------*/
    _SYNTAX_(syn_let_syntax, "let-syntax", LET0SYN)
