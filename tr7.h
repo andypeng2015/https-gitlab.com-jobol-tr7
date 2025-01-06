@@ -23,6 +23,11 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /*
 *****************************************************************************
 * Default values of TR7_EXPORT used for exporting symbols.
@@ -2478,6 +2483,10 @@ typedef enum tr7_compare
 **************************************************************************
 *
 */
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* _TR7_H */
 /*
