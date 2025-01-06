@@ -1444,10 +1444,17 @@ tr7> (make-foo 1)
 #<RECORD foo 1 #<VOID>>
 tr7> (make-foo 1 2)
 Error: wrong argument count
+tr7> (define-syntax foo (syntax-rules () ((_ x (l ...) y ...) (display '(x (l ...) : y ...)))))
+tr7> (foo X () A B C)
+(X () : A B C)tr7> (newline)
+
+tr7> (foo X (u))
+(X (u) :)tr7> (newline)
+
 tr7> (display "END\n")
 END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 42405 items were recovered (339240), 149988160 free now (1199905280/1200000000).
+gc...done: 42775 items were recovered (342200), 149988043 free now (1199904344/1200000000).
 tr7> 

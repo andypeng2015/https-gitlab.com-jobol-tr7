@@ -1,8 +1,13 @@
+# 2.0.5 (?)
+
+* Fixes
+   - syntax expansion of empty lists (bug #44)
+
 # 2.0.4 (2025/01/06)
 
 * Fixes
    - allow unquote and unquote-splicing in syntax definitions
-   - conformity of define-record-type constructors
+   - conformity of define-record-type constructors (bug #43)
 
 * Improvements
    - included extern "C" for c++

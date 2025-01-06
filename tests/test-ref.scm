@@ -1473,6 +1473,18 @@ radix
 (make-foo 1)
 (make-foo 1 2)
 
+;;;; bug #44
+
+(define-syntax foo
+  (syntax-rules ()
+    ((_ x (l ...) y ...)
+     (display '(x (l ...) : y ...)))))
+
+(foo X () A B C)
+(newline)
+(foo X (u))
+(newline)
+
 ;;;; END
 
 (display "END\n")

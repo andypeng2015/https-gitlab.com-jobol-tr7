@@ -19729,7 +19729,7 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t pair, int depth, tr7_t *re
             *tail = x;
          }
          *result = head;
-         return status;
+         return status | TR7_APPLY_ANY;
       }
    }
 }
