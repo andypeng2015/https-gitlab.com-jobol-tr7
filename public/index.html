@@ -27,7 +27,7 @@ It is meant to be used as an embedded scripting interpreter for
 other programs.  A lot of functionality in TR7 is included conditionally,
 to allow developers freedom in balancing features and footprint.
 
-This version, v2.0.2, is complete and efficient.
+This version, v2.0.4, is complete and efficient.
 Though released with a ***WORK IN PROGRESS*** documentation.
 
 Effort is now put on documentation, so the next version,
@@ -651,8 +651,6 @@ SPDX-License-Identifier: 0BSD
 
 https://gitlab.com/jobol/tr7
 
-C++ programmer MUST include that file in an export "C" { ... } section!
-
 Summary of conventions used:
   - names in upper case only are macro, so use it, but with caution
     because pre/post increments might have unexpected effect
@@ -665,6 +663,11 @@ Summary of conventions used:
 #include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 ~~~~~~~~~~~~~~~~~
 *****************************************************************************
 Default values of TR7_EXPORT used for exporting symbols.
@@ -2592,7 +2595,7 @@ tr7_C_return_t raise_x(tr7_engine_t tsc, int nval, tr7_t *values, void *closure)
 C callbacks implementing foreign functions have the the type `tr7_C_func_t`
 defined as:
 ~~~~~~~~~~~~~~~ C
-typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t tsc, int nvalues, tr7_t *values, void *closure);
+typedef tr7_C_return_t (*tr7_C_func_t)(tr7_engine_t tsc, int nvalues, const tr7_t *values, void *closure);
 ~~~~~~~~~~~~~~~~~
 These callbacks are receiving four arguments:
 
@@ -3120,6 +3123,10 @@ typedef enum tr7_compare
 **************************************************************************
 
 ~~~~~~~~~~~~~~~ C
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* _TR7_H */
 ~~~~~~~~~~~~~~~~~

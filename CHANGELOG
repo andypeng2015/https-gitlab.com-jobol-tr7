@@ -1,7 +1,17 @@
-# next
+# 2.0.4 (2025/01/06)
+
+* Fixes
+   - allow unquote and unquote-splicing in syntax definitions
+   - conformity of define-record-type constructors
 
 * Improvements
+   - included extern "C" for c++
+   - improved linking with MacOS linker
    - improved if/true/false branching
+   - improvement of stack dump
+   - foreign functions receive const pointer
+   - switched operators
+   - improve management of instruction
 
 # 2.0.3 (2024/12/01)
 

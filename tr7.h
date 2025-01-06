@@ -9,8 +9,6 @@
 *
 * https://gitlab.com/jobol/tr7
 *
-* C++ programmer MUST include that file in an export "C" { ... } section!
-*
 * Summary of conventions used:
 *   - names in upper case only are macro, so use it, but with caution
 *     because pre/post increments might have unexpected effect
