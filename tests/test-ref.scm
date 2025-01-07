@@ -1485,6 +1485,17 @@ radix
 (foo X (u))
 (newline)
 
+;;;; bug #45
+
+(define-syntax foo
+  (syntax-rules ()
+    ((_ x (l ...) y ...)
+     (display '(_ (l x) ... : y ...)))))
+
+(foo X (u))
+(foo X () A B C)
+(foo X (a b c) A B C)
+
 ;;;; END
 
 (display "END\n")

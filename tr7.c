@@ -19701,6 +19701,8 @@ static int syntax_apply_pair(struct trfmr *trf, tr7_t pair, int depth, tr7_t *re
             trf->indexes[updepth - 1]++;
          }
          else {
+            if (depth == updepth)
+               return 0;
             /* got none, iterate over next depths */
             d = updepth - 1;
             while (d > depth && trf->indexes[d] == 0)

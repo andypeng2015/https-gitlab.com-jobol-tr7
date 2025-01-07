@@ -1,7 +1,7 @@
 # 2.0.5 (?)
 
 * Fixes
-   - syntax expansion of empty lists (bug #44)
+   - syntax expansion of empty lists (bug #44 & #45)
 
 # 2.0.4 (2025/01/06)
 

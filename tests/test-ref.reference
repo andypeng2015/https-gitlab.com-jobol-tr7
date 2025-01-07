@@ -1451,10 +1451,14 @@ tr7> (foo X () A B C)
 tr7> (foo X (u))
 (X (u) :)tr7> (newline)
 
-tr7> (display "END\n")
+tr7> (define-syntax foo (syntax-rules () ((_ x (l ...) y ...) (display '(_ (l x) ... : y ...)))))
+tr7> (foo X (u))
+(_ (u X) :)tr7> (foo X () A B C)
+(_ : A B C)tr7> (foo X (a b c) A B C)
+(_ (a X) (b X) (c X) : A B C)tr7> (display "END\n")
 END
 tr7> (tr7-gc-verbose #t)
 #f
 tr7> (tr7-gc)
-gc...done: 42775 items were recovered (342200), 149988043 free now (1199904344/1200000000).
+gc...done: 43361 items were recovered (346888), 149988002 free now (1199904016/1200000000).
 tr7> 
