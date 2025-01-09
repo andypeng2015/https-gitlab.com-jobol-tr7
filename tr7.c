@@ -19007,7 +19007,7 @@ static int syn_delay_force(cpl_t cpl, tr7_t args)
 */
 static int declare_define_record_type(cpl_t cpl, tr7_t args)
 {
-   int rc, len, cons_count, fld_count, idx;
+   int rc, len, cons_count, fld_count;
    tr7_t iter;
    tr7_t type, typname;
    tr7_t constr, const_name, const_args;
@@ -19111,7 +19111,7 @@ static int declare_define_record_type(cpl_t cpl, tr7_t args)
 
    /* validate constructor arguments */
    if (cons_count > 0) {
-      for (idx = 0, iter = const_args ; TR7_IS_PAIR(iter) ; idx++) {
+      for (iter = const_args ; TR7_IS_PAIR(iter) ;) {
          fname = TR7_CAR(iter);
          iter = TR7_CDR(iter);
 
