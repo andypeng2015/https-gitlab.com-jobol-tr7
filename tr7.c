@@ -20957,11 +20957,11 @@ int  tr7_run_string(tr7_engine_t tsc, const char *cmd)
 
 static tr7_t do_read_pt(tr7_engine_t tsc, port_t *pt)
 {
-   int sts = do_read_with_datum(tsc, pt, 0);
+   do_read_with_datum(tsc, pt, 0);
 #if USE_TR7_DEBUG && DEBUG_LINES
    tsc->read_file = tsc->read_lines = TR7_VOID;
 #endif
-   return sts < 0 ? TR7_VOID : tsc->read_value;
+   return tsc->read_value;
 }
 
 tr7_t tr7_read(tr7_engine_t tsc)
