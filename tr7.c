@@ -6303,6 +6303,16 @@ static tr7_t port_rep_get_bytevector(tr7_engine_t tsc, port_t * pt)
    return TR7_FALSE;
 }
 
+static size_t port_rep_position(tr7_engine_t tsc, port_t * pt)
+{
+   size_t result = 0;
+   if (pt->flags & (port_string | port_bytevector))
+      result = (size_t)(pt->rep.inmem.curr - pt->rep.inmem.start);
+   else if (pt->flags & port_file)
+      result = (size_t)ftell(pt->rep.stdio.file);
+   return pt->unread.count < result ? pt->unread.count - result : 0;
+}
+
 /*
 **************************************************************************
 *
