@@ -2235,6 +2235,42 @@ TR7_EXPORT int tr7_is_infinite(tr7_t t);
 * predicates `number?`, `real?`, `exact?`, `exact-integer?`, `nan?`,
 * `finite?` and `infinite?`
 *
+* ### other predicates
+*/
+TR7_EXPORT int tr7_is_procedure(tr7_t t);
+TR7_EXPORT int tr7_is_error(tr7_t item);
+TR7_EXPORT int tr7_is_read_error(tr7_t item);
+TR7_EXPORT int tr7_is_file_error(tr7_t item);
+/*
+* The functions above are the C equivalent functions of the Scheme
+* predicates `procedure?`, `error-object?`, `read-error?` and `file-error?`.
+*
+* Most other R7RS predicates are implemented as C macros documented
+* above and recalled on that table:
+*
+*    C macro              | Scheme predicate
+*    ----------------------------------------------
+*    TR7_IS_BOOLEAN(t)    | (boolean? t)
+*    TR7_IS_CHAR(t)       | (char? t)
+*    TR7_IS_CHARACTER(t)  | (char? t)
+*    TR7_IS_STRING(t)     | (string? t)
+*    TR7_IS_SYMBOL(t)     | (symbol? t)
+*    TR7_IS_NIL(t)        | (null? t)
+*    TR7_IS_PAIR(t)       | (pair? t)
+*    TR7_IS_VECTOR(t)     | (vector? t)
+*    TR7_IS_BYTEVECTOR(t) | (bytevector? t)
+*    TR7_IS_EOF(t)        | (eof-object? t)
+*
+* Also some other predicates previously explained could be useful in C:
+*
+*    C macro                  | Utility
+*    --------------------------------------------------
+*    TR7_IS_VOID(t)           | is TR7_VOID? (used for undefined value)
+*    TR7_IS_INT(t)            | is small integer?
+*    TR7_IS_DOUBLE(t)         | is IEEE double? 
+*    TR7_IS_FALSE(t)          | is #false?
+*    TR7_IS_TRUE(t)           | is #true?
+* 
 * ### convert list to/from vector
 */
 TR7_EXPORT tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list);
@@ -2242,7 +2278,6 @@ TR7_EXPORT tr7_t tr7_vector_to_list(tr7_engine_t tsc, tr7_t vector);
 
 
 
-TR7_EXPORT int tr7_is_procedure(tr7_t t);
 
 
 
@@ -2315,7 +2350,8 @@ TR7_EXPORT void tr7_set_output_port_file(tr7_engine_t tsc, FILE * fout, const ch
 TR7_EXPORT void tr7_set_error_port_file(tr7_engine_t tsc, FILE * ferr, const char *fname);
 
 /*
-* This enumeration is for setting options of tr7_play_file and tr7_play_string.
+* This enumeration is for setting options of tr7_play_file
+* and tr7_play_string.
 */
 typedef enum tr7_play
 {
@@ -2326,7 +2362,8 @@ typedef enum tr7_play
    Tr7_Play_Show_Load    = 8,  /* show what is loaded  */
    Tr7_Play_Fold_Case    = 16, /* should fold the case ? */
    Tr7_Play_Show_Errors  = 32, /* should show errors */
-   Tr7_Play_Keep_Playing = 64, /* should continue playing when error is trapped */
+   Tr7_Play_Keep_Playing = 64, /* should continue playing even after
+                                  error is trapped */
    Tr7_Play_Interactive  = Tr7_Play_Show_Prompt
                          | Tr7_Play_Show_Result
                          | Tr7_Play_Show_Load
@@ -2335,7 +2372,7 @@ typedef enum tr7_play
    Tr7_Play_Trap_Errors  = Tr7_Play_Show_Errors
                          | Tr7_Play_Keep_Playing,
    Tr7_Play_Show_Compile = 128, /* show the compilation result */
-   __Tr7_Play_Count_   /* NOT USED EXCEPT FOR COUNTING */
+   __Tr7_Play_Count_            /* NOT USED EXCEPT FOR COUNTING */
 }
    tr7_play_t;
 
@@ -2385,11 +2422,23 @@ TR7_EXPORT unsigned tr7_get_values(tr7_engine_t tsc, unsigned count, tr7_t *valu
 
 
 /*
-* holding values keep them out of GC
+* ### Interaction with GC
 */
 TR7_EXPORT void tr7_mark(tr7_engine_t tsc, tr7_t value);
 TR7_EXPORT void tr7_hold(tr7_engine_t tsc, tr7_t value);
 TR7_EXPORT void tr7_unhold(tr7_engine_t tsc, tr7_t value);
+/*
+* The function `tr7_mark` marks the value. Don't used it at the moment.
+*
+* The functions `tr7_hold` tells that `value` is hold in C. Consequently,
+* the value will not be reclaimed by GC.
+*
+* The function `tr7_unhold` does the opposite and tells that `value`
+* can be reclaimed by GC. It is safe to call this function even if no
+* call to `tr7_hold` was made for the value. Also, there is no counting
+* on how many time `tr7_hold` was called, the first call to `tr7_unhold`
+* unholds the value.
+*/
 
 
 TR7_EXPORT tr7_t tr7_apply0(tr7_engine_t tsc, const char *procname);
@@ -2398,9 +2447,34 @@ TR7_EXPORT tr7_t tr7_eval(tr7_engine_t tsc, tr7_t obj);
 
 TR7_EXPORT void tr7_define(tr7_engine_t tsc, tr7_t env, tr7_t symbol, tr7_t value);
 
+/*
+* ### reading
+*/
 TR7_EXPORT tr7_t tr7_read(tr7_engine_t tsc);
 TR7_EXPORT tr7_t tr7_from_utf8_length(tr7_engine_t tsc, const char *expr, size_t length);
 TR7_EXPORT tr7_t tr7_from_utf8(tr7_engine_t tsc, const char *expr);
+/*
+* All these functions are returning either the read value or the eof object
+* or an error. So it is recommended to process result using below testing:
+*
+* ```C
+* r = tr7_read(tsc);
+* if (TR7_IS_EOF(r))
+*   ...process end of file
+* else if (tr7_is_error(r))
+*   ...process read error
+* else
+*   ...process read value
+* ```
+*
+* The function `tr7_read` read one value from current input port.
+*
+* The function `tr7_from_utf8_length` read one value from the given string
+* `expr` of `length`.
+*
+* The function `tr7_from_utf8` call `tr7_from_utf8_length` with the length
+* of `expr` returned by `strlen`.
+*/ 
 
 /*
 * Function to set the 'value' of the string of id 'strid'
@@ -2418,9 +2492,6 @@ TR7_EXPORT void tr7_flush(tr7_engine_t tsc);
 
 /*
 */
-TR7_EXPORT int tr7_is_error(tr7_t item);
-TR7_EXPORT int tr7_is_read_error(tr7_t item);
-TR7_EXPORT int tr7_is_file_error(tr7_t item);
 
 TR7_EXPORT tr7_t tr7_error_message(tr7_t errobj);
 TR7_EXPORT tr7_t tr7_error_irritants(tr7_t errobj);
