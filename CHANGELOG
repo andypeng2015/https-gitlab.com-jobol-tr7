@@ -2,6 +2,7 @@
 
 * Fixes
    - syntax expansion of empty lists (bug #44 & #45)
+   - match of literal in expanded macro
 
 * Changes
    - tr7_read functions now return an error object

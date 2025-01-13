@@ -19426,11 +19426,11 @@ static int syntax_match_symbol(struct trfmr *trf, tr7_t pattern, tr7_t scan, int
       /* if found, is a literal */
       tr7_pair_t locx = syntax_search_in_definition(trf, pattern);
       if (locx == NULL) {
-         /* literal unbounded matche only unbounded same symbol */
+         /* literal unbounded match only unbounded same symbol */
          return TR7EQ(pattern, scan) /* if true, scan is a symbol */
              && NULL == syntax_search_for_expression(trf, scan);
       }
-      if (TR7_IS_SYMBOL(scan)) {
+      if (cpl_is_symbol(trf->cpl, scan)) {
          tr7_pair_t locy = syntax_search_for_expression(trf, scan);
          return locx == locy
              || (locy != NULL && TR7_PAIR_CDR(locx) == TR7_PAIR_CDR(locy));
