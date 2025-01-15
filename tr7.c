@@ -16669,7 +16669,7 @@ static int cpl_encode_line(cpl_t cpl)
 
 
 
-
+/* TODO comment */
 typedef
 struct {
    tr7_t value;

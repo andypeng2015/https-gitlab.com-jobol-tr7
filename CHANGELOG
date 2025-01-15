@@ -3,6 +3,8 @@
 * Fixes
    - syntax expansion of empty lists (bug #44 & #45)
    - match of literal in expanded macro
+   - fix matching literals in macros
+   - fix quasiquoting in macros
 
 * Changes
    - tr7_read functions now return an error object
