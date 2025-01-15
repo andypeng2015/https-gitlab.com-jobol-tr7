@@ -20,7 +20,7 @@ L0       2.  00          END
   ... (a b)
 
 
-'a
+`a
   ==> PROG ? n.params=0 n.locals=0
 L0       0.  12 06       QUOTE           6=a
 L0       2.  00          END

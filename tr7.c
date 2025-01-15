@@ -14531,6 +14531,10 @@ static int do_read(tr7_engine_t tsc, port_t *pt, int funq)
    return sts < 0 ? sts : do_read_with_token(tsc, pt, funq, token);
 }
 
+/*
+* read a scheme started list, vector or bytevector (will be stopped by a closing par)
+* returns a negative value on error or 0 if okay or 1 if okay but with an unquoting
+*/
 static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
 {
    tr7_t pair, head = TR7_NIL;
@@ -14605,6 +14609,10 @@ static int do_read_list(tr7_engine_t tsc, port_t *pt, int funq)
    return sts;
 }
 
+/*
+* read a scheme expression starting with token 'tok'
+* returns a negative value on error or 0 if okay or 1 if okay but with an unquoting
+*/
 static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type_t tok)
 {
    int sts;
@@ -14670,10 +14678,8 @@ static int do_read_with_token(tr7_engine_t tsc, port_t *pt, int funq, token_type
             break;
          default: /* ` ? */
             sts = do_read_with_token(tsc, pt, funq + 1, tok);
-            if (sts == 0)
-               sts = do_read_set_list2(tsc, SYMBOL(QUOTE), 0);
-            else if (sts > 0)
-               sts = do_read_set_list2(tsc, SYMBOL(QUASIQUOTE), sts - 1);
+            if (sts >= 0)
+               sts = do_read_set_list2(tsc, SYMBOL(QUASIQUOTE), 0);
             break;
          }
       break;
