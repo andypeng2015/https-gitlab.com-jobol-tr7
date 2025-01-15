@@ -266,6 +266,7 @@
 *  SIZE_PREFIXING_BUFFER      :   200 : Size of the buffer used when prefixing
 *  TRANSFORM_DEPTH_MAX        :     8 : Transformation depth of imbrication
 *  DEBUG_SYNTAX               :     0 : Show syntax processing (high level)
+*                                     : 0 show nothing, 1 show match, >1 show any
 *  TRACE_SYNTAX               :     0 : Trace syntax processing (low level)
 *  SWITCHED_OPERATORS         :     1 : Use a switch case for operators
 */
@@ -19778,20 +19779,18 @@ static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr,
       /* inspect the rule */
       pattern = TR7_CAAR(rules);
       /* skip heads */
-#if DEBUG_SYNTAX
-      log_str(trf.tsc, "\nmatching\n");
-      log_str(trf.tsc, "      syntax match expr:    ");
-      log_item(trf.tsc, expr);
-      log_str(trf.tsc, "\n");
-      log_str(trf.tsc, "      syntax match pattern: ");
-      log_item(trf.tsc, pattern);
-      log_str(trf.tsc, "\n");
-#endif
       pattern = TR7_CDR(pattern);
       /* init match */
       trf.variables = TR7_NIL;
       if (syntax_match_pattern(&trf, pattern, scanned, -1)) {
 #if DEBUG_SYNTAX
+         log_str(trf.tsc, "\nmatching\n");
+         log_str(trf.tsc, "      syntax match expr:    ");
+         log_item(trf.tsc, expr);
+         log_str(trf.tsc, "\n");
+         log_str(trf.tsc, "      syntax match pattern: ");
+         log_item(trf.tsc, pattern);
+         log_str(trf.tsc, "\n");
          log_str(trf.tsc, "      MATCHES\n");
 #endif
          syntax_match_pattern(&trf, pattern, scanned, 0);
@@ -19815,7 +19814,14 @@ static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr,
 #endif
          return rc;
       }
-#if DEBUG_SYNTAX
+#if DEBUG_SYNTAX > 1
+      log_str(trf.tsc, "\nmatching\n");
+      log_str(trf.tsc, "      syntax match expr:    ");
+      log_item(trf.tsc, expr);
+      log_str(trf.tsc, "\n");
+      log_str(trf.tsc, "      syntax match pattern: ");
+      log_item(trf.tsc, pattern);
+      log_str(trf.tsc, "\n");
       log_str(trf.tsc, "      NO MATCH\n");
 #endif
       /* no match try next */
@@ -19823,7 +19829,6 @@ static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr,
    }
    return -1;
 }
-#undef DEBUG_SYNTAX
 
 static int declare_transformer_spec(cpl_t cpl, tr7_t trfspec, tr7_t keyword, tr7_t *result)
 {

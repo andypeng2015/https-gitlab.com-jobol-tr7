@@ -6,6 +6,7 @@
 * Changes
    - tr7_read functions now return an error object
      instead of TR7_VOID (bug #46)
+   - improved DEBUG_SYNTAX
 
 # 2.0.4 (2025/01/06)
 
