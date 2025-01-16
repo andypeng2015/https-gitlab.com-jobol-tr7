@@ -1,4 +1,9 @@
-# 2.0.5 (?)
+# 2.0.6 (2025/01/16)
+
+* Fixes
+   - (substring "012" 3 3) now work
+
+# 2.0.5 (2025/01/15)
 
 * Fixes
    - syntax expansion of empty lists (bug #44 & #45)

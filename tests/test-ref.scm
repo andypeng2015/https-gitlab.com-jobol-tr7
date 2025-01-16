@@ -1074,14 +1074,19 @@ radix
 (string-copy "0123456789")
 (string-copy "0123456789" 3)
 (string-copy "0123456789" 3 8)
+(string-copy "0123456789" 10 10)
 
 (let ((s (string-copy "0123456789"))) (string-copy! s 3 "ABCD") s)
 (let ((s (string-copy "0123456789"))) (string-copy! s 3 "ABCD" 2) s)
 (let ((s (string-copy "0123456789"))) (string-copy! s 3 "ABCD" 1 3) s)
+(let ((s (string-copy "0123456789"))) (string-copy! s 3 "ABCD" 3 3) s)
+(let ((s (string-copy "0123456789"))) (string-copy! s 10 "ABCD" 3 3
+) s)
 
 (let ((s (string-copy "0123456789"))) (string-fill! s #\x) s)
 (let ((s (string-copy "0123456789"))) (string-fill! s #\x 3) s)
 (let ((s (string-copy "0123456789"))) (string-fill! s #\x 3 7) s)
+(let ((s (string-copy "0123456789"))) (string-fill! s #\x 10 10) s)
 
 ;;;; section 6.8 - vectors
 
@@ -1110,16 +1115,20 @@ radix
 (vector-copy (string->vector "0123456789"))
 (vector-copy (string->vector "0123456789") 3)
 (vector-copy (string->vector "0123456789") 3 8)
+(vector-copy (string->vector "0123456789") 10 10)
 
 (let ((s (string->vector "0123456789"))) (vector-copy! s 3 #(#\a #\b #\c)) s)
 (let ((s (string->vector "0123456789"))) (vector-copy! s 3 #(#\a #\b #\c) 2) s)
 (let ((s (string->vector "0123456789"))) (vector-copy! s 3 #(#\a #\b #\c) 1 3) s)
+(let ((s (string->vector "0123456789"))) (vector-copy! s 3 #(#\a #\b #\c) 3 3) s)
+(let ((s (string->vector "0123456789"))) (vector-copy! s 10 #(#\a #\b #\c) 3 3) s)
 
 (vector-append #(0 1 2) #(3 4 5) #(6 7 8 9 10))
 
 (let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash) a)
 (let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash 2) a)
 (let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash 2 4) a)
+(let ((a (vector 1 2 3 4 5))) (vector-fill! a 'smash 5 5) a)
 
 ;;;; section 6.9 - byte arrays
 

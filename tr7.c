@@ -12412,7 +12412,7 @@ static int make_substring_desc(tr7_t args[], int nargs, struct substring_desc *s
       subd->offsets[0] = 0;
    }
    else {
-      ssz = utf8str_offset((uint8_t*)subd->string, len, subd->indexes[0]);
+      ssz = utf8str_offset_end((uint8_t*)subd->string, len, subd->indexes[0]);
       if (ssz < 0)
          return 0;
       subd->offsets[0] = (tr7_uint_t)ssz;
@@ -12503,7 +12503,7 @@ static eval_status_t proc_string_copy_to(tr7_engine_t tsc, int nargs)
    str = TR7_CONTENT_STRING(to);
    len = TR7_SIZE_STRING(to);
    at = TR7_TO_UINT(DATA(tsc, 1));
-   ssz = utf8str_offset(str, len, at);
+   ssz = utf8str_offset_end(str, len, at);
    if (ssz < 0)
       goto bound_error;
 
