@@ -1,8 +1,8 @@
 (define-library (life)
    (export life)
    (import
-;         (except (scheme base) set!)
-;         (scheme write)
+         (except (scheme base) set!)
+         (scheme write)
          (grid))
    (begin
       (define (life-count grid i j)

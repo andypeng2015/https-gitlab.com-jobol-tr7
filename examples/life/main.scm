@@ -1,6 +1,6 @@
 ;; Main program.
 (import
-;   (scheme base)
+   (scheme base)
    (only (life) life)
    (rename (prefix (grid) grid-)
            (grid-make make-grid)))

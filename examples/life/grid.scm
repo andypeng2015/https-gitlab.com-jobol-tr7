@@ -1,7 +1,7 @@
 (define-library (grid)
    (export make rows cols ref each
       (rename put! set!))
-;   (import (scheme base))
+   (import (scheme base))
    (begin
       ;; Create an NxM grid.
       (define (make n m)
