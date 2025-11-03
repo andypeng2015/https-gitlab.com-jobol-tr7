@@ -1784,7 +1784,7 @@ static const libdef_t builtin_libs[] = {
 /*
 * possible extensions when search a scheme file
 */
-static const char *suffixes_scheme[] = { ".sld", ".scm", "/init.scm" };
+static const char *suffixes_scheme[] = { ".sld", ".scm", "/init.scm", "" };
 /*
 * constants for loadable libraries
 */
@@ -1798,6 +1798,7 @@ static const char *extensions_suffixes[] = {
 #else
    ".so"
 #endif
+   , ""
 };
 /*
 * name of the symbol to search
@@ -4255,22 +4256,16 @@ static unsigned search_access_file_in(
    }
    path[len] = 0;
 
-   /* try with suffixes */
-   for (idx = 0 ;; idx++) {
-      if (access(path, R_OK) == 0)
-         return 1;
-
-      /* search next possible suffix */
-      for ( ;; idx++) {
-         if (idx >= nrsuffixes)
-            return 0;
-         slen = 1 + strlen(suffixes[idx]);
-         if (len + slen <= pathsize) {
-            memcpy(&path[len], suffixes[idx], slen);
-            break;
-         }
+   /* try given suffixes */
+   for (idx = 0 ; idx < nrsuffixes ; idx++) {
+      slen = 1 + strlen(suffixes[idx]);
+      if (len + slen <= pathsize) {
+         memcpy(&path[len], suffixes[idx], slen);
+         if (access(path, R_OK) == 0)
+            return 1;
       }
    }
+   return 0;
 }
 /*
 * locate a file based basename of baselength, current context and envar
