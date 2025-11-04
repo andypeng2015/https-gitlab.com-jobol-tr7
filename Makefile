@@ -1,5 +1,11 @@
 # Makefile for TR7
 
+# version
+MAJOR = 2
+MINOR = 0
+REVISION = 8
+VERSION = $(MAJOR).$(MINOR).$(REVISION)
+
 # targets
 .PHONY: all test chkopt clean updtref libtr7.so
 
@@ -9,12 +15,6 @@ AR ?= ar
 RM ?= rm
 LN ?= ln
 LD ?= ld
-
-# version
-MAJOR = 2
-MINOR = 0
-REVISION = 7
-VERSION = $(MAJOR).$(MINOR).$(REVISION)
 
 # compilation flags
 # SFLAGS  source conformity flags
