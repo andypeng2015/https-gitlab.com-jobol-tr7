@@ -552,6 +552,7 @@ typedef struct tr7_continuation
 {
    tr7_head_t head;
    tr7_t dynawind;
+   tr7_t params;
    tr7_t noper;
    tr7_t stack[];
 }
@@ -9441,6 +9442,7 @@ static tr7_t mk_continuation(tr7_engine_t tsc)
    tr7_continuation_t x = get_cells(tsc, size + NCELL_OF_PTR(x), 0);
    TR7_CELL_HEAD(x) = TR7_MAKE_HEAD(size, Tr7_Head_Kind_Continuation);
    x->dynawind = tsc->stof_dynawinds;
+   x->params = tsc->stof_params;
    x->noper = TR7_FROM_UINT(noper);
    memcpy(&x->stack, tsc->stack.head, noper * sizeof(tr7_t));
    memcpy(&x->stack[noper], tsc->stack.data, ndata * sizeof(tr7_t));
@@ -10331,6 +10333,7 @@ static eval_status_t _oper_cont(tr7_engine_t tsc)
    int nargs = (int)TR7_TO_INT(OPER_AT(tsc, 2));
    OPER_POP(tsc, 3);
    tsc->stof_dynawinds = item->dynawind;
+   tsc->stof_params = item->params;
    return do_pop_status_pop(tsc, nargs, Cycle_Return);
 }
 /*
