@@ -5657,6 +5657,7 @@ static tr7_t mk_parameter(tr7_engine_t tsc, tr7_t init, tr7_t converter)
    return push_recent_cell(tsc, p);
 }
 /*
+* Get the current value of the parameter
 */
 static tr7_t parameter_get(tr7_engine_t tsc, tr7_t param)
 {
@@ -5664,6 +5665,7 @@ static tr7_t parameter_get(tr7_engine_t tsc, tr7_t param)
    return latest ? TR7_PAIR_CDR(latest) : TR7_TO_PARAMETER(param)->value;
 }
 /*
+* Set the value of the current parameter
 */
 static void parameter_set(tr7_engine_t tsc, tr7_t param, tr7_t value)
 {
@@ -5674,12 +5676,14 @@ static void parameter_set(tr7_engine_t tsc, tr7_t param, tr7_t value)
       TR7_TO_PARAMETER(param)->value = value;
 }
 /*
+* Push a current value for the parameter
 */
 static void parameter_push(tr7_engine_t tsc, tr7_t param, tr7_t value)
 {
    tsc->stof_params = tr7_cons(tsc, tr7_cons(tsc, param, value), tsc->stof_params);
 }
 /*
+* Removes 'count' top values of parameters
 */
 static void parameter_pop(tr7_engine_t tsc, int count)
 {
@@ -5694,7 +5698,7 @@ static void parameter_pop(tr7_engine_t tsc, int count)
 **************************************************************************
 * SECTION PROMISE
 * ---------------
-*
+* Creation of promises
 */
 #if USE_SCHEME_LAZY
 static tr7_t mk_promise(tr7_engine_t tsc, tr7_head_t head, tr7_t item)
