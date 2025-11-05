@@ -89,6 +89,7 @@ int main(int argc, char **argv)
    tr7_play_t playopt = Tr7_Play_Show_Errors;
    int retcode;
    int isfile = 1;
+   char *args[2] = { NULL, NULL };
 
    setlocale(LC_ALL, "");
    setlocale(LC_NUMERIC, "C");
@@ -133,13 +134,22 @@ int main(int argc, char **argv)
       tr7_display_string(tsc, BANNER);
    tr7_load_file(tsc, NULL, getenv(INITVAR) != NULL ? getenv(INITVAR) : INITFILE);
    retcode = 1;
-   if (argc == 1)
+   if (argc == 1) {
+      args[0] = "<interactive>";
+      tr7_set_argv(args);
       retcode = tr7_play_file(tsc, stdin, "<stdin>", Tr7_Play_Interactive);
+   }
    for (argv++ ; retcode && *argv != NULL ; argv++) {
-      if (strcmp(*argv, "-") == 0)
+      if (strcmp(*argv, "-") == 0) {
+         args[0] = "<stdin>";
+         tr7_set_argv(args);
          retcode = tr7_play_file(tsc, stdin, "<stdin>", playopt);
-      else if (strcmp(*argv, "-1") != 0 && strcmp(*argv, "-c") != 0)
+      }
+      else if (strcmp(*argv, "-1") != 0 && strcmp(*argv, "-c") != 0) {
+         args[0] = *argv;
+         tr7_set_argv(args);
          retcode = tr7_play_file(tsc, NULL, *argv, playopt);
+      }
       else {
          isfile = (*argv++)[1] == '1';
          if (*argv == NULL) {
