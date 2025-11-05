@@ -251,7 +251,7 @@ TR7 also provides some utility libraries in the directory `tr7libs`.
   (scheme box)    | boxes library, equals (srfi 111), R7RS-large (but also builtin see above)
   (scheme r5rs)   | compatibility to R5RS, from R7RS-small (not built-in)
 
-TR7 also prides few helper functions in more than the standards:
+TR7 also provides few helper functions in more than the standards:
 
    library            | helpers
  ---------------------|------------------------------
@@ -358,6 +358,22 @@ followed by
 Use - as filename for stdin.
 ~~~~~~~~~~~~~~~~~~~~~
 
+`tr7i` command line is inherited of its ancestor TinyScheme.
+
+The usage is as follow:
+
+- `tr7i`: start the interactive REPL
+
+- `tr7i <file> ...`: interpret files in sequence
+
+- `tr7i [<file> ...] -c <scheme code> [<arg> ...]`:
+  interpret files in sequence and then evaluate
+  the scheme code with given arguments
+
+- `tr7i [<init> ...] -1 <file> [<arg> ...]`:
+  interpret init in sequence and then
+  the file with given arguments
+
 The `-1` flag is meant for #! usage in shell scripts.
 If you specify
 
@@ -373,8 +389,6 @@ then `tr7i` will be called to process the file.
 On the example, it echoes its arguments.
 See *examples/my-args*.
 
-The `-c` flag permits execution of arbitrary Scheme code.
-
 The following environment variables are understood by `tr7i`:
 
   variable        |  meaning
@@ -384,8 +398,12 @@ The following environment variables are understood by `tr7i`:
   TR7_INC_PATH    |  path for including files
   TR7_EXT_PATH    |  path for 'load-extension'
   TR7_PROMPT      |  string of the prompt (default is "tr7> ")
+  TR7INIT         |  path of the initialisation file (default: tr7-init.scm)
 
-
+When started, `tr7i` automatically loads the initialisation
+script if it exists. The default initialisation script is
+`tr7-init.scm`. It can be changed using the environment variable
+`TR7INIT`.
 
 
 
