@@ -3,7 +3,7 @@
 # version
 MAJOR = 2
 MINOR = 0
-REVISION = 9
+REVISION = 10
 VERSION = $(MAJOR).$(MINOR).$(REVISION)
 
 # targets
