@@ -1662,6 +1662,7 @@ typedef struct
 * forward declarations of some functions
 */
 static int eval_syntax_rules_transform(cpl_t cpl, tr7_t transformer, tr7_t expr, tr7_t *result);
+static int syntaxic_expansion(cpl_t cpl, tr7_t expr, tr7_t *result);
 static int compile_expression_arg(cpl_t cpl, tr7_t args);
 static int compile_expr(cpl_t cpl, tr7_t expr, int predeclared);
 static int compile_expression(cpl_t cpl, tr7_t args);
@@ -18295,6 +18296,9 @@ static int compile_cond_or_guard(cpl_t cpl, tr7_t args, tr7_t gvar)
 
       /* extract the clause and check it */
       clause = TR7_CAR(iter);
+      rc = syntaxic_expansion(cpl, clause, &clause);
+      if (rc < 0)
+         return rc;
       if (!TR7_IS_PAIR(clause))
          return cpl_error_not_a_pair(cpl, clause);
       cond = TR7_CAR(clause);
@@ -18390,8 +18394,11 @@ static int syn_case(cpl_t cpl, tr7_t args)
       if (!TR7_IS_PAIR(cases))
          return cpl_error_not_a_pair(cpl, cases);
 
-      /* extract and check the clause */
+      /* extract, expand and check the clause */
       clause = TR7_CAR(cases);
+      rc = syntaxic_expansion(cpl, clause, &clause);
+      if (rc < 0)
+         return rc;
       if (!TR7_IS_PAIR(clause))
          return cpl_error_not_a_pair(cpl, clause);
       match = TR7_CAR(clause);
@@ -20584,6 +20591,38 @@ static int compile_body(cpl_t cpl, tr7_t args)
          rc = cpl_sequence(cpl, args, 1);
    }
    return rc;
+}
+
+static int syntaxic_expansion(cpl_t cpl, tr7_t expr, tr7_t *result)
+{
+   tr7_pair_t pair, envit;
+   tr7_t head, value;
+   int rc;
+
+   /* is it a pair? */
+   if (TR7_IS_PAIR(expr)) {
+      /* yes, get the head of the pair */
+      pair = TR7_TO_PAIR(expr);
+      head = TR7_PAIR_CAR(pair);
+      envit = NULL;
+      if (cpl_is_symbol(cpl, head)) {
+         /* when symbol, look at it, create it globally if not existing */
+         rc = compile_search_cplenvit(cpl, head, &envit, 1);
+         if (rc < 0)
+            return rc;
+         value = TR7_PAIR_CDR(envit);
+         /* is it a program syntax? */
+         if (TR7_IS_TRANSFORM(value)) {
+            rc = eval_syntax_rules_transform(cpl, value, expr, result);
+            if (rc < 0)
+               return rc;
+            return syntaxic_expansion(cpl, *result, result);
+         }
+      }
+   }
+   /* the value for itself */
+   *result = expr;
+   return 0;
 }
 
 static int compile_expr_checked(cpl_t cpl, tr7_t expr, int predeclared)
