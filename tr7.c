@@ -19601,8 +19601,9 @@ static int syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, t
 static int hook_syntax_apply_template(struct trfmr *trf, tr7_t template, int depth, tr7_t *result)
 {
    int r = syntax_apply_template(trf, template, depth, result);
-   log_str(trf->tsc, "\n---------------------   transform\n");
-   log_str(trf->tsc, "      from: ");
+   log_str(trf->tsc, "\n---------------------   transform depth=");
+   log_item(trf->tsc, TR7_FROM_INT(depth));
+   log_str(trf->tsc, "\n      from: ");
    log_item(trf->tsc, template);
    log_str(trf->tsc, "\n");
    log_str(trf->tsc, "      to:   ");
@@ -19661,7 +19662,7 @@ static int syntax_apply_symbol(struct trfmr *trf, tr7_t symbol, int depth, tr7_t
    if (!TR7_IS_PAIR(x))
       return TR7_APPLY_NONE;
    *result = TR7_CAR(x);
-   return TR7_APPLY_VARIABLE;
+   return idth == depth ? TR7_APPLY_VARIABLE : TR7_APPLY_ANY;
 }
 
 /*
