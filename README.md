@@ -237,6 +237,7 @@ Current builtin libraries from R7RS-small and other:
    (tr7 gc)                  | yes except if USE_TR7_GC=0
    (tr7 trace)               | yes except if USE_TR7_TRACE=0
    (tr7 debug)               | yes except if USE_TR7_DEBUG=0
+   (tr7 tagged-closures)     | yes except if USE_TR7_TAGGED_CLOSURES=0
 
 
 TR7 also provides some utility libraries in the directory `tr7libs`.
@@ -247,6 +248,7 @@ TR7 also provides some utility libraries in the directory `tr7libs`.
   (srfi 69)       | basic hash tables, [SRFI-69](https://srfi.schemers.org/srfi-69/srfi-69.html)
   (srfi 111)      | boxes, [SRFI-111](https://srfi.schemers.org/srfi-111/srfi-111.html)
   (srfi 232)      | flexible curried, [SRFI-232](https://srfi.schemers.org/srfi-232/srfi-232.html)
+  (srfi 259)      | Tagged procedures with type safety [SRFI-259](https://srfi.schemers.org/srfi-259/srfi-259.html)
   (scheme list)   | lists library, equals (srfi 1), R7RS-large
   (scheme box)    | boxes library, equals (srfi 111), R7RS-large (but also builtin see above)
   (scheme r5rs)   | compatibility to R5RS, from R7RS-small (not built-in)
@@ -653,3 +655,36 @@ in later versions.
 
    print on port (default is current-output-port) the disassembly
    of the object
+
+### library (tr7 tagged-closures)
+
+This library is a low-level library suitable for implementing SRFI-259
+or SRFI-229.
+
+~~~~~~~~~~~~~~~~ Scheme
+(closure? x)
+~~~~~~~~~~~~~~~~
+
+Returns `#t` if `x` is a closure object: i.e. a procedure that has a tag.
+Closures are created with `lambda` and `case-lambda`.
+
+~~~~~~~~~~~~~~~~ Scheme
+(closure-get-tag x)
+~~~~~~~~~~~~~~~~
+
+Returns the closure tag associated with the closure `x`. An exception will
+be raised if `x` is not `closure?`. The default tag is the empty list.
+
+~~~~~~~~~~~~~~~~ Scheme
+(closure-set-tag! x value)
+~~~~~~~~~~~~~~~~
+
+Set the closure tag in `x` to `value`. An exception will be raised if
+`x` is not `closure?`. `value` can be any Scheme object.
+
+~~~~~~~~~~~~~~~~ Scheme
+(closure-copy x)
+~~~~~~~~~~~~~~~~
+
+Copy the closure `x` to a newly allocated closure `y`. An exception will
+be raised if `x` is not `closure?`.

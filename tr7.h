@@ -2271,6 +2271,17 @@ TR7_EXPORT int tr7_is_file_error(tr7_t item);
 *    TR7_IS_FALSE(t)          | is #false?
 *    TR7_IS_TRUE(t)           | is #true?
 * 
+* ### closures
+*/
+TR7_EXPORT int tr7_is_closure(tr7_t t);
+TR7_EXPORT void tr7_closure_set_tag(tr7_t closure, tr7_t value);
+TR7_EXPORT tr7_t tr7_closure_get_tag(tr7_t closure);
+/* 
+* Closures are TR7 items handling lambdas and case-lambdas.
+* When option USE_TR7_TAGGED_CLOSURES is defined, the closures
+* are able to record one tag (a tag is any TR7 value).
+* Otherwise, tr7_closure_get_tag always returns TR7_FALSE.
+*
 * ### convert list to/from vector
 */
 TR7_EXPORT tr7_t tr7_list_to_vector(tr7_engine_t tsc, tr7_t list);

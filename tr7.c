@@ -101,6 +101,7 @@
 *  USE_TR7_GC                 : 1 : Implement (tr7 gc)
 *  USE_TR7_DEBUG              : 1 : Implement (tr7 debug)
 *  USE_TR7_TRACE              : 1 : Implement (tr7 trace)
+*  USE_TR7_TAGGED_CLOSURES    : 1 : Implement (tr7 tagged-closures)
 */
 #ifndef USE_SCHEME_CASE_LAMBDA
 #define USE_SCHEME_CASE_LAMBDA 1
@@ -170,6 +171,9 @@
 #endif
 #ifndef USE_TR7_TRACE
 #define USE_TR7_TRACE 1
+#endif
+#ifndef USE_TR7_TAGGED_CLOSURES
+#define USE_TR7_TAGGED_CLOSURES 1
 #endif
 /*
 * TR7 specific features
@@ -572,6 +576,9 @@ typedef struct tr7_closure
    tr7_head_t head;
    tr7_t description;
    tr7_t upperframes;
+#ifdef USE_TR7_TAGGED_CLOSURES
+   tr7_t tag;
+#endif
 }
    *tr7_closure_t;
 
@@ -5621,6 +5628,9 @@ static tr7_t mk_closure(tr7_engine_t tsc, tr7_t description, tr7_t upperframes, 
    TR7_CELL_HEAD(x) = kind;
    x->description = description;
    x->upperframes = upperframes;
+#if USE_TR7_TAGGED_CLOSURES
+   x->tag = TR7_NIL;
+#endif
    return push_recent_cell(tsc, x);
 }
 /*
@@ -5640,6 +5650,39 @@ int tr7_is_procedure(tr7_t t)
 #endif
           || TR7_IS_CONTINUATION(t)
           || TR7_IS_CFUNC(t);
+}
+/*
+* is closure?
+*/
+int tr7_is_closure(tr7_t proc)
+{
+   return TR7_IS_LAMBDA(proc)
+#if USE_SCHEME_CASE_LAMBDA
+      || TR7_IS_CASE_LAMBDA(proc)
+#endif
+   ;
+}
+/*
+* Closure must be a closure object in a cell.
+* Set the tag of the closure to value.
+*/
+void tr7_closure_set_tag(tr7_t closure, tr7_t value)
+{
+#if USE_TR7_TAGGED_CLOSURES
+   TR7_TO_CLOSURE(closure)->tag = value;
+#endif
+}
+/*
+* Closure must be a closure object in a cell.
+* Return the tag of the closure.
+*/
+tr7_t tr7_closure_get_tag(tr7_t closure)
+{
+#if USE_TR7_TAGGED_CLOSURES
+   return TR7_TO_CLOSURE(closure)->tag;
+#else
+   return TR7_FALSE;
+#endif
 }
 /*
 **************************************************************************
@@ -13320,7 +13363,61 @@ static eval_status_t proc_set_box(tr7_engine_t tsc, int nargs)
    return do_pop_continue_void(tsc, 2);
 }
 #endif
+/*************************************************************************
+* SECTION PROC_TR7_TAGGED_CLOSURES
+* --------------------------------
+*/
+#if USE_TR7_TAGGED_CLOSURES
+/*
+* implement 'closure?'
+*/
+static eval_status_t proc_is_closure(tr7_engine_t tsc, int nargs)
+{
+   return do_pop_continue_boolean(tsc, 1, tr7_is_closure(DATA(tsc, 0)));
+}
+/*
+* implement 'closure-copy'
+*/
+static eval_status_t proc_closure_copy(tr7_engine_t tsc, int nargs)
+{
+   tr7_closure_t closure;
+   tr7_t copy, x = DATA(tsc, 0);
 
+   if (!tr7_is_closure(x))
+      return raise_error_msg_obj(tsc, "not a closure", x);
+
+   closure = TR7_TO_CLOSURE(x);
+   copy = mk_closure(tsc, closure->description, closure->upperframes,
+                     TR7_CELL_HEAD(closure));
+   tr7_closure_set_tag(copy, closure->tag);
+   return do_pop_continue_single(tsc, 1, copy);
+}
+/*
+* implement 'closure-set-tag!'
+*/
+static eval_status_t proc_closure_set_tag(tr7_engine_t tsc, int nargs)
+{
+   tr7_t x = DATA(tsc, 0);
+
+   if (!tr7_is_closure(x))
+      return raise_error_msg_obj(tsc, "not a closure", x);
+
+   tr7_closure_set_tag(x, DATA(tsc, 1));
+   return do_pop_continue_void(tsc, 2);
+}
+/*
+* implement 'closure-get-tag'
+*/
+static eval_status_t proc_closure_get_tag(tr7_engine_t tsc, int nargs)
+{
+   tr7_t x = DATA(tsc, 0);
+
+   if (!tr7_is_closure(x))
+      return raise_error_msg_obj(tsc, "not a closure", x);
+
+   return do_pop_continue_single(tsc, 1, tr7_closure_get_tag(x));
+}
+#endif
 /*************************************************************************
 * SECTION PROC_CONTROL
 * --------------------
@@ -21953,6 +22050,16 @@ _BEGIN_LIBRARY_(tr7_debug, "tr7/debug")
    _PROC___(proc_compile, "compile", 1, 1, TR7ARG_ANY, COMPILE)
    _PROC___(proc_disass, "disass", 1, 2, TR7ARG_ANY TR7ARG_TXT_OUTPORT, DISASS)
 _END_LIBRARY_(tr7_debug)
+#endif
+
+/*================= (tr7 tagged-closures) ====================*/
+#if USE_TR7_TAGGED_CLOSURES
+_BEGIN_LIBRARY_(tagged_closures, "tr7/tagged-closures")
+   _PROC___(proc_is_closure, "closure?", 1, 1, TR7ARG_ANY, CLOSUREP)
+   _PROC___(proc_closure_copy, "closure-copy", 1, 1, TR7ARG_PROC, COPYCLOSURE)
+   _PROC___(proc_closure_set_tag, "closure-set-tag!", 2, 2, TR7ARG_PROC TR7ARG_ANY, SETCLOSURETAG)
+   _PROC___(proc_closure_get_tag, "closure-get-tag", 1, 1, TR7ARG_PROC, GETCLOSURETAG)
+_END_LIBRARY_(tagged_closures)
 #endif
 
 /*================= tuning ====================*/
