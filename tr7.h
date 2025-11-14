@@ -390,7 +390,7 @@ TR7_EXPORT void tr7_set_immutable(tr7_t t);
 #define TR7_FROM_INT(i)   TR7_FROM_UINT((tr7_int_t)(i))
 /*
 * ### Macros returning integer's limits
-* 
+*
 * The limits of the integer in that system are:
 *
 * - `TR7_INT_MAX`: maximum signed integer value for full type tr7_int_t
@@ -1020,7 +1020,7 @@ TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7
 * It returns the count of cars extracted that can be less than count.
 *
 * If `list` is not a pair, zero is returned and if not NULL `cdr`
-* is set to `list`. 
+* is set to `list`.
 *
 * Example (see demo-c, show_tr7_get_list_cars):
 * **************************************************************************
@@ -1036,7 +1036,7 @@ TR7_EXPORT int        tr7_get_list_cars(tr7_t list, int count, tr7_t cars[], tr7
 * *       +---------+                                +-------+-------+
 * *       |    *----+------------------------------->|   C   |   /   |
 * *       +---------+                                +-------+-------+
-* *                  
+* *
 * *
 * * tr7_get_list_cars( '1, cars, 6, &cdr)         --> 0
 * * tr7_get_list_cars( '(A B C), cars, 6, &cdr)   --> 3
@@ -1058,7 +1058,7 @@ TR7_EXPORT tr7_pair_t tr7_unsafe_memv_pair(tr7_t x, tr7_t list);
 * - it returns a pointer to the pair found or NULL if not found
 * - it does not check if the list is circular, that is the reason
 *   why it is tagged as 'unsafe'
-* 
+*
 * ### Functions `tr7_assoc_pair` and `tr7_member_pair`
 */
 TR7_EXPORT tr7_pair_t tr7_assoc_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
@@ -1074,7 +1074,7 @@ TR7_EXPORT tr7_pair_t tr7_member_pair(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_
 *   must return a non zero value.
 *
 * Both detect the circular lists, returning NULL in that case.
-* 
+*
 * ### Function `tr7_ass?_pair` and `tr7_mem?_pair`
 */
 TR7_EXPORT tr7_pair_t tr7_assq_pair(tr7_t x, tr7_t list);
@@ -1091,7 +1091,7 @@ TR7_EXPORT tr7_pair_t tr7_meme_pair(tr7_t x, tr7_t list);
 * - they return a pointer to the pair found or NULL if not found
 *
 * They detect the circular lists, returning TR7_FALSE in that case.
-* 
+*
 * ### Function `tr7_assoc` and `tr7_member`
 */
 TR7_EXPORT tr7_t      tr7_assoc(tr7_t x, tr7_t list, int (*eq)(tr7_t, tr7_t));
@@ -1119,7 +1119,7 @@ TR7_EXPORT tr7_t      tr7_meme(tr7_t x, tr7_t list);
 * procedure `assq`, `assv`, `asse`, `memq`, `memv`, `meme`.
 *
 * They detect the circular lists, returning TR7_FALSE in that case.
-* 
+*
 *****************************************************************************
 * Defining tr7_head_t
 * -------------------
@@ -1771,7 +1771,7 @@ TR7_EXPORT tr7_t  tr7_vector_set(tr7_t vec, size_t ielem, tr7_t value);
 * !!! CAUTION
 *    For aa these functions `vec` MUST be a vector and `ielem` MUST be
 *    a valid index: `0 <= ielem < tr7_vector_length(vec)`
-* 
+*
 **************************************************************************
 * Defining foreign pointers
 * -------------------------
@@ -2093,7 +2093,7 @@ TR7_EXPORT void  tr7_register_C_functions(tr7_engine_t tsc, const tr7_C_func_def
 *    .min_args = 2,
 *    .max_args = 2
 * };
-* 
+*
 * tr7_register_C_func(tsc, &mydef);
 * ```
 *
@@ -2267,16 +2267,16 @@ TR7_EXPORT int tr7_is_file_error(tr7_t item);
 *    --------------------------------------------------
 *    TR7_IS_VOID(t)           | is TR7_VOID? (used for undefined value)
 *    TR7_IS_INT(t)            | is small integer?
-*    TR7_IS_DOUBLE(t)         | is IEEE double? 
+*    TR7_IS_DOUBLE(t)         | is IEEE double?
 *    TR7_IS_FALSE(t)          | is #false?
 *    TR7_IS_TRUE(t)           | is #true?
-* 
+*
 * ### closures
 */
 TR7_EXPORT int tr7_is_closure(tr7_t t);
 TR7_EXPORT void tr7_closure_set_tag(tr7_t closure, tr7_t value);
 TR7_EXPORT tr7_t tr7_closure_get_tag(tr7_t closure);
-/* 
+/*
 * Closures are TR7 items handling lambdas and case-lambdas.
 * When option USE_TR7_TAGGED_CLOSURES is defined, the closures
 * are able to record one tag (a tag is any TR7 value).
@@ -2485,7 +2485,7 @@ TR7_EXPORT tr7_t tr7_from_utf8(tr7_engine_t tsc, const char *expr);
 *
 * The function `tr7_from_utf8` call `tr7_from_utf8_length` with the length
 * of `expr` returned by `strlen`.
-*/ 
+*/
 
 /*
 * Function to set the 'value' of the string of id 'strid'
