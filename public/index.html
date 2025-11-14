@@ -68,15 +68,16 @@ download the latest version.
 
 Using `git`:
 ~~~~~~~~~~~~~~~~~~~~ sh
-> git clone https://gitlab.com/jobol/tr7.git
-> cd tr7
+git clone https://gitlab.com/jobol/tr7.git
+cd tr7
 ~~~~~~~~~~~~~~~~~~~~
 
 Using `curl` and `tar` for latest commits
 ~~~~~~~~~~~~~~~~~~~~ sh
-> URL=https://gitlab.com/jobol/tr7/-/archive/v1/tr7-v1.tar.gz
-> curl $URL | tar zx
-> cd tr7-v1
+VER=v2.0.10
+URL=https://gitlab.com/jobol/tr7/-/archive/$VER/tr7-$VER.tar.gz
+curl $URL | tar zx
+cd tr7-$VER
 ~~~~~~~~~~~~~~~~~~~~
 
 ### compile tr7i
@@ -88,12 +89,12 @@ To compile TR7 you need:
 
 Compile using `make`
 ~~~~~~~~~~~~~~~~~~~~ sh
-> make
+make
 ~~~~~~~~~~~~~~~~~~~~
 
 Compile directly with your compiler `CC`
 ~~~~~~~~~~~~~~~~~~~~ sh
-> CC -I. -o tr7i examples/tr7i.c tr7.c -lm
+CC -I. -o tr7i examples/tr7i.c tr7.c -lm
 ~~~~~~~~~~~~~~~~~~~~
 
 ### run TR7's REPL
@@ -101,7 +102,7 @@ Compile directly with your compiler `CC`
 The program implementing REPL is `tr7i`.
 It's source code is in `examples/tr7i.c`.
 ~~~~~~~~~~~~~~~~~~~~ sh
-> ./tr7i
+./tr7i
 Tiny R7RS interpreter TR7 2.0.0
 tr7> (features)
 (r7rs tr7 tr7-2.0.0 tr7-use-math tr7-srfi-136 tr7-trace tr7-debug)
@@ -168,10 +169,10 @@ for tuning the build. These variables are:
 
 So for example, the following command:
 ~~~~~~~~~~~~~~~~~~ sh
-> NOTR7="-DUSE_TR7_EXTENSION=0 -DUSE_TR7_EXTENSION=0"
-> NOTR7="$NOTR7 -DUSE_TR7_GC=0 -DUSE_TR7_TRACE=0 -DUSE_TR7_DEBUG=0"
-> make FFLAGS="$NOTR7" OFLAGS=-Os EFLAGS="-Wl,--strip-all" -B tr7i
-> ls -l tr7i
+NOTR7="-DUSE_TR7_EXTENSION=0 -DUSE_TR7_EXTENSION=0"
+NOTR7="$NOTR7 -DUSE_TR7_GC=0 -DUSE_TR7_TRACE=0 -DUSE_TR7_DEBUG=0"
+make FFLAGS="$NOTR7" OFLAGS=-Os EFLAGS="-Wl,--strip-all" -B tr7i
+ls -l tr7i
 ~~~~~~~~~~~~~~~~~~
 
 removes all TR7 specific features, compiles optimizing the size
@@ -243,6 +244,7 @@ Current builtin libraries from R7RS-small and other:
    (tr7 gc)                  | yes except if USE_TR7_GC=0
    (tr7 trace)               | yes except if USE_TR7_TRACE=0
    (tr7 debug)               | yes except if USE_TR7_DEBUG=0
+   (tr7 tagged-closures)     | yes except if USE_TR7_TAGGED_CLOSURES=0
 
 
 TR7 also provides some utility libraries in the directory `tr7libs`.
@@ -253,6 +255,7 @@ TR7 also provides some utility libraries in the directory `tr7libs`.
   (srfi 69)       | basic hash tables, [SRFI-69](https://srfi.schemers.org/srfi-69/srfi-69.html)
   (srfi 111)      | boxes, [SRFI-111](https://srfi.schemers.org/srfi-111/srfi-111.html)
   (srfi 232)      | flexible curried, [SRFI-232](https://srfi.schemers.org/srfi-232/srfi-232.html)
+  (srfi 259)      | Tagged procedures with type safety [SRFI-259](https://srfi.schemers.org/srfi-259/srfi-259.html)
   (scheme list)   | lists library, equals (srfi 1), R7RS-large
   (scheme box)    | boxes library, equals (srfi 111), R7RS-large (but also builtin see above)
   (scheme r5rs)   | compatibility to R5RS, from R7RS-small (not built-in)
@@ -659,6 +662,39 @@ in later versions.
 
    print on port (default is current-output-port) the disassembly
    of the object
+
+### library (tr7 tagged-closures)
+
+This library is a low-level library suitable for implementing SRFI-259
+or SRFI-229.
+
+~~~~~~~~~~~~~~~~ Scheme
+(closure? x)
+~~~~~~~~~~~~~~~~
+
+Returns `#t` if `x` is a closure object: i.e. a procedure that has a tag.
+Closures are created with `lambda` and `case-lambda`.
+
+~~~~~~~~~~~~~~~~ Scheme
+(closure-get-tag x)
+~~~~~~~~~~~~~~~~
+
+Returns the closure tag associated with the closure `x`. An exception will
+be raised if `x` is not `closure?`. The default tag is the empty list.
+
+~~~~~~~~~~~~~~~~ Scheme
+(closure-set-tag! x value)
+~~~~~~~~~~~~~~~~
+
+Set the closure tag in `x` to `value`. An exception will be raised if
+`x` is not `closure?`. `value` can be any Scheme object.
+
+~~~~~~~~~~~~~~~~ Scheme
+(closure-copy x)
+~~~~~~~~~~~~~~~~
+
+Copy the closure `x` to a newly allocated closure `y`. An exception will
+be raised if `x` is not `closure?`.
 *****************************************************************************
 TR7.H
 =====
@@ -1680,7 +1716,7 @@ it receives the CDR value corresponding to the last stored CAR.
 It returns the count of cars extracted that can be less than count.
 
 If `list` is not a pair, zero is returned and if not NULL `cdr`
-is set to `list`. 
+is set to `list`.
 
 Example (see demo-c, show_tr7_get_list_cars):
 **************************************************************************
@@ -1696,7 +1732,7 @@ Example (see demo-c, show_tr7_get_list_cars):
 *       +---------+                                +-------+-------+
 *       |    *----+------------------------------->|   C   |   /   |
 *       +---------+                                +-------+-------+
-*                  
+*
 *
 * tr7_get_list_cars( '1, cars, 6, &cdr)         --> 0
 * tr7_get_list_cars( '(A B C), cars, 6, &cdr)   --> 3
@@ -2927,9 +2963,20 @@ Also some other predicates previously explained could be useful in C:
    --------------------------------------------------
    TR7_IS_VOID(t)           | is TR7_VOID? (used for undefined value)
    TR7_IS_INT(t)            | is small integer?
-   TR7_IS_DOUBLE(t)         | is IEEE double? 
+   TR7_IS_DOUBLE(t)         | is IEEE double?
    TR7_IS_FALSE(t)          | is #false?
    TR7_IS_TRUE(t)           | is #true?
+
+### closures
+~~~~~~~~~~~~~~~ C
+TR7_EXPORT int tr7_is_closure(tr7_t t);
+TR7_EXPORT void tr7_closure_set_tag(tr7_t closure, tr7_t value);
+TR7_EXPORT tr7_t tr7_closure_get_tag(tr7_t closure);
+~~~~~~~~~~~~~~~~~
+Closures are TR7 items handling lambdas and case-lambdas.
+When option USE_TR7_TAGGED_CLOSURES is defined, the closures
+are able to record one tag (a tag is any TR7 value).
+Otherwise, tr7_closure_get_tag always returns TR7_FALSE.
 
 ### convert list to/from vector
 ~~~~~~~~~~~~~~~ C

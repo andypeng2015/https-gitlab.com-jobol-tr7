@@ -62,15 +62,16 @@ download the latest version.
 
 Using `git`:
 ~~~~~~~~~~~~~~~~~~~~ sh
-> git clone https://gitlab.com/jobol/tr7.git
-> cd tr7
+git clone https://gitlab.com/jobol/tr7.git
+cd tr7
 ~~~~~~~~~~~~~~~~~~~~
 
 Using `curl` and `tar` for latest commits
 ~~~~~~~~~~~~~~~~~~~~ sh
-> URL=https://gitlab.com/jobol/tr7/-/archive/v1/tr7-v1.tar.gz
-> curl $URL | tar zx
-> cd tr7-v1
+VER=vTR7VERSION
+URL=https://gitlab.com/jobol/tr7/-/archive/$VER/tr7-$VER.tar.gz
+curl $URL | tar zx
+cd tr7-$VER
 ~~~~~~~~~~~~~~~~~~~~
 
 ### compile tr7i
@@ -82,12 +83,12 @@ To compile TR7 you need:
 
 Compile using `make`
 ~~~~~~~~~~~~~~~~~~~~ sh
-> make
+make
 ~~~~~~~~~~~~~~~~~~~~
 
 Compile directly with your compiler `CC`
 ~~~~~~~~~~~~~~~~~~~~ sh
-> CC -I. -o tr7i examples/tr7i.c tr7.c -lm
+CC -I. -o tr7i examples/tr7i.c tr7.c -lm
 ~~~~~~~~~~~~~~~~~~~~
 
 ### run TR7's REPL
@@ -95,7 +96,7 @@ Compile directly with your compiler `CC`
 The program implementing REPL is `tr7i`.
 It's source code is in `examples/tr7i.c`.
 ~~~~~~~~~~~~~~~~~~~~ sh
-> ./tr7i
+./tr7i
 Tiny R7RS interpreter TR7 2.0.0
 tr7> (features)
 (r7rs tr7 tr7-2.0.0 tr7-use-math tr7-srfi-136 tr7-trace tr7-debug)
@@ -162,10 +163,10 @@ for tuning the build. These variables are:
 
 So for example, the following command:
 ~~~~~~~~~~~~~~~~~~ sh
-> NOTR7="-DUSE_TR7_EXTENSION=0 -DUSE_TR7_EXTENSION=0"
-> NOTR7="$NOTR7 -DUSE_TR7_GC=0 -DUSE_TR7_TRACE=0 -DUSE_TR7_DEBUG=0"
-> make FFLAGS="$NOTR7" OFLAGS=-Os EFLAGS="-Wl,--strip-all" -B tr7i
-> ls -l tr7i
+NOTR7="-DUSE_TR7_EXTENSION=0 -DUSE_TR7_EXTENSION=0"
+NOTR7="$NOTR7 -DUSE_TR7_GC=0 -DUSE_TR7_TRACE=0 -DUSE_TR7_DEBUG=0"
+make FFLAGS="$NOTR7" OFLAGS=-Os EFLAGS="-Wl,--strip-all" -B tr7i
+ls -l tr7i
 ~~~~~~~~~~~~~~~~~~
 
 removes all TR7 specific features, compiles optimizing the size
