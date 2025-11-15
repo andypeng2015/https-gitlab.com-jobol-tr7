@@ -4,6 +4,10 @@
    - support of srfi-259 for tagged procedures (thanks to Peter McGoron)
    - add tr7-major.minor in features (without revision)
 
+* Changes
+   - removes features tr7-srfi-136, tr7-trace, tr7-debug that
+     can cond-expand using (library ...)
+
 # 2.0.10 (2025/11/11)
 
 * Fixes

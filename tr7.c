@@ -9882,15 +9882,6 @@ static const char *feature_list[] = {
 #if USE_MATH
    ,"tr7-use-math"
 #endif
-#if USE_SRFI_136
-   ,"tr7-srfi-136"
-#endif
-#if USE_TR7_TRACE
-   ,"tr7-trace"
-#endif
-#if USE_TR7_DEBUG
-   ,"tr7-debug"
-#endif
 };
 /*
 * get the tr7 identifier string
