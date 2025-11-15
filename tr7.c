@@ -243,7 +243,8 @@
 * ----------------------------+-------+----------------------------------
 *  Macro                       Default  Description
 * ----------------------------+-------+----------------------------------
-*  VERSION          : unknown-version : Default TR7 version (see Makefile)
+*  VERSION                  : unknown : Default TR7 full version (see Makefile)
+*  MINVERSION               : unknown : Default TR7 minor version (see Makefile)
 *  ITEM_NSEGMENT              :    10 : Maximum count of segments
 *  ITEM_SEGSIZE           : 150000000 : Count of cell per segment
 *  NSEGMENT_INITIAL           :     1 : Initial count of segment
@@ -275,7 +276,10 @@
 *  SWITCHED_OPERATORS         :     1 : Use a switch case for operators
 */
 #ifndef VERSION
-#define VERSION         "unknown-version"
+#define VERSION         "unknown"
+#endif
+#ifndef MINVERSION
+#define MINVERSION      "unknown"
 #endif
 #ifndef ITEM_NSEGMENT
 #define ITEM_NSEGMENT   10
@@ -9870,7 +9874,8 @@ tr7_foreign_t tr7_get_foreign(tr7_t value)
 static const char *feature_list[] = {
    "r7rs",        /* always first  */
    "tr7",         /* always second */
-   ("tr7-"VERSION)  /* always third, see tr7_get_id */
+   ("tr7-"VERSION),  /* always third, see tr7_get_id */
+   ("tr7-"MINVERSION)
 #if USE_RATIOS
    ,"ratios"
 #endif

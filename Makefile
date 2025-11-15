@@ -5,6 +5,7 @@ MAJOR = 2
 MINOR = 0
 REVISION = 10
 VERSION = $(MAJOR).$(MINOR).$(REVISION)
+MINVERSION = $(MAJOR).$(MINOR)
 
 # targets
 .PHONY: all test chkopt clean updtref libtr7.so
@@ -33,7 +34,7 @@ OFLAGS = -O3
 DFLAGS = -g
 FFLAGS =
 EFLAGS =
-MFLAGS = '-DVERSION="${VERSION}"'
+MFLAGS = '-DVERSION="${VERSION}"' '-DMINVERSION="${MINVERSION}"'
 LDFLAGS = -Wl,--gc-sections,-z,relro,-z,now
 # Detect darwin linker, which is not compatible with gnu linker
 ifneq ($(findstring PROJECT,$(shell $(LD) -v 2>&1)),)
